@@ -636,6 +636,11 @@ and [IDevice](IDEVICE.md#19-brokenpipe-end-to-end-investigation-and-decision-tre
 alternative libimobiledevice RP backend, not that exact IDevice Lockdown path. Root cause remains
 **unproven**. [M01](#m01) [D03](#d03)
 
+The native gateway’s classic Lockdown and separate RP/RSD paths, including its
+unresolved bootstrap blockers, are traced in the
+[libimobiledevice audit](LIBIMOBILEDEVICE.md#18-remote-pairing-and-rsd-integration).
+Ordinary pairing records and Remote Pairing identities remain distinct formats.
+
 ## 18. Security findings register
 
 Severity is an engineering priority, not CVSS. Each row separates confirmed source behavior from conditional impact.
@@ -772,8 +777,9 @@ profiles or authorize certificates. Its generic stream is below AFC/Installation
 implemented by Minimuxer. Tunnel success does not prove installation or profile refresh.
 
 LocalDevVPN remains a separate external route/connectivity app; RPK implements device Remote Pairing/tunnel protocol. It
-neither embeds nor invokes the VPN app. Historical BrokenPipe is the distinct IDevice Lockdown path (`17), with root
-cause still unknown. [M01](#m01) [M02](#m02) [D03](#d03)
+neither embeds nor invokes the VPN app. Historical BrokenPipe is the distinct IDevice Lockdown path in
+[IDEVICE.md](IDEVICE.md#19-brokenpipe-end-to-end-investigation-and-decision-tree), with root cause still unknown.
+[M01](#m01) [M02](#m02) [D03](#d03)
 
 ## 23. Compatibility matrix
 

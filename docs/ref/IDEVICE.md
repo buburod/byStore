@@ -1182,6 +1182,11 @@ or `unknown`. Record optional ProductVersion lookup failure rather than silently
 it. No plist payload, PIN, pairing record, certificate/private-key bytes, raw device
 identifier or account data in logs. These fields require future implementation.
 
+For the separate C Lockdown backend’s handshake, TLS behavior and comparison with
+IDevice, see the [libimobiledevice audit](LIBIMOBILEDEVICE.md#10-lockdown-protocol-and-call-order)
+and its [backend comparison](LIBIMOBILEDEVICE.md#19-idevice-comparison). The historical
+BrokenPipe cause remains unproven in both audits.
+
 ## 20. Security findings, evidence and severity
 
 Severity here is engineering triage for the inspected source, conditional on feature,

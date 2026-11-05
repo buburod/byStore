@@ -579,6 +579,10 @@ continuation; stop skips work while started is false. Shared flags/current endpo
 also lack actor/queue confinement. These are source limitations and potential lifecycle/
 exposure risks, not executed exploit/race results. [M08](#m08), [M09](#m09)
 
+For the native library’s request framing, transport behavior and downstream C/Swift
+call sites, see the [libimobiledevice audit](LIBIMOBILEDEVICE.md#9-libusbmuxd-and-minimuxers-metadata-proxy)
+and its [Minimuxer integration inventory](LIBIMOBILEDEVICE.md#17-minimuxer-integration-and-cswift-call-site-inventory).
+
 ## 13. Complete installation execution trace
 
 ### SideStore caller and transfer contract

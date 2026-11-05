@@ -1819,6 +1819,10 @@ not a claim that every line in every dependency was audited.
 - [Dependencies/minimuxer/DeviceGateway/libimobiledevice/LibimobiledeviceGateway.swift](https://github.com/SideStore/minimuxer/blob/12be70dc2627307a16bfd2dc7a009080d5bec909/DeviceGateway/libimobiledevice/LibimobiledeviceGateway.swift) —
   `LibimobiledeviceGateway`, `DeviceService`, `withLockdown`, `withService`, `withRSDService`,
   `syncInstallProvisioningProfile`, `syncInstallIpa`.
+- See [native installation](LIBIMOBILEDEVICE.md#14-installation-proxy),
+  [Misagent/profile-only refresh](LIBIMOBILEDEVICE.md#16-misagent-and-profile-refresh),
+  [Minimuxer call sites](LIBIMOBILEDEVICE.md#17-minimuxer-integration-and-cswift-call-site-inventory),
+  and [RP/RSD integration blockers](LIBIMOBILEDEVICE.md#18-remote-pairing-and-rsd-integration).
 
 <a id="e30"></a>
 
