@@ -319,6 +319,11 @@ RSD connect/service lookup → stream/checkin. It sends RSDCheckin then reads tw
 without validating their semantic success. Presence of that code is not a working
 backend contract: initialization/cached-UDID/proxy blockers are documented in §9. [G05](#g05), [D12](#d12)
 
+The pinned RemotePairingKit implementation, public C API, identity/authentication
+limits, TLS/CDTunnel, userspace TCP/RSD parsing and native ownership contracts are
+audited in [REMOTEPAIRINGKIT.md](REMOTEPAIRINGKIT.md). This adds source-level risk and
+ABI detail; it does not change the reachability finding in §9 or imply runtime validation.
+
 ### Storage, invalidation and wireless setup
 
 Minimuxer normally receives record text; SideStore owns saved files and protocol
@@ -354,14 +359,15 @@ output/saved record is not proof every later device service will authenticate. [
 | lib + wireless pair         | Public methods immediately throw unsupportedOperation                                       | N/A                                           | No native pairing-setup equivalence                                                     |
 | IDevice + PID debug         | RP only; Lockdown throws unsupportedOperation                                               | Optional                                      | Does not change install/refresh requirements                                            |
 
-**Verified source issue: lib RP bootstrap.** syncStart cleans cachedUDID, then for RP
-sets only rpIdentity. verifyInitialized requires initialized **and cachedUDID != nil**,
-and withRPClient/fetchUDID depend on it. Additionally core restartMuxerServer requires
-a `UDID` field in pairingDataDict, absent from the ordinary three-key RP schema. No
-public operation populates the private cachedUDID for that RP startup path before
-these guards. Therefore the existing RP implementation cannot be treated as usable
-through normal façade startup. This is a static control-flow finding, not a device
-experiment. [G05](#g05), [M02](#m02), [C01](#c01)
+**Verified source issue: lib RP bootstrap.** `syncStart` cleans `cachedUDID`, then for RP
+sets only `rpIdentity`. `verifyInitialized` requires initialized **and `cachedUDID != nil`**,
+and `withRPClient`/`fetchUDID` depend on it. Core `restartMuxerServer` separately requires a
+`UDID` field in `pairingDataDict`, absent from the ordinary three-key RP schema. An RP plist
+augmented with `UDID` can satisfy that first restart guard, because the base gateway retains
+its parsed dictionary, but it still does not populate the private `cachedUDID`; `syncFetchUDID`
+also hits `verifyInitialized` before any RSD query. Therefore the existing RP implementation
+cannot be treated as usable through normal façade startup/use. This is a static control-flow
+finding, not a device experiment. [G05](#g05), [M02](#m02), [C01](#c01)
 
 **Verified limitation: cached identity fallback.** In lib Lockdown mode, failed live
 UniqueDeviceID queries are caught and the stored record UDID is returned. The app

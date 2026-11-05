@@ -4,8 +4,8 @@
 
 - **Purpose:** dependency and runtime map for the independent byStore design. Detailed execution traces are
   in [SIDESTORE.md](ref/SIDESTORE.md).
-- **Audit date:** 2026-11-04, Europe/Lisbon; SideSign, CodeSignKit, Minimuxer and IDevice source follow-ups on
-  2026-11-05.
+- **Audit date:** 2026-11-04, Europe/Lisbon; SideSign, CodeSignKit, Minimuxer, IDevice and
+  RemotePairingKit source follow-ups on 2026-11-05.
 - **Primary source:** [SideStore/SideStore](https://github.com/SideStore/SideStore), branch `develop`, commit
   `cd260851ae99bf1fc946b123db24e89c8cd21dc6`.
 - **SideSign submodule:** `752d1ef602aa792a432ffa1e71646dc1ecf7363c`.
@@ -427,10 +427,9 @@ source-to-binary correspondence were not established from an unavailable XCFrame
 
 ## 11. Prioritized dependency audit backlog
 
-The **thirteen** work items below distinguish the completed SideSign, CodeSignKit, Minimuxer and IDevice source audits
-from
-planned
-dependency audits. Completion means static source/integration coverage; runtime and native assurance remain open.
+The **thirteen** work items below track completed SideSign, CodeSignKit, Minimuxer, IDevice and RemotePairingKit source
+audits alongside remaining dependency audits. Completion means static source/integration coverage; runtime and native
+assurance remain open.
 
 | Priority | Component                 | Planned Document                     | Reason                                                                               | Investigation Status                                                                                                                      |
 |----------|---------------------------|--------------------------------------|--------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
@@ -443,7 +442,7 @@ dependency audits. Completion means static source/integration coverage; runtime 
 | P0       | ADI/provider libraries    | `docs/ref/ADI.md`                    | Proprietary/native library origins, blob security, replacement/licensing constraints | State and integration established; internals unverified                                                                                   |
 | P1       | CodeSignKit               | [CODESIGNKIT.md](ref/CODESIGNKIT.md) | Mach-O/CMS/P12/DER/resources, consumer contracts and security                        | Complete static audit at d0c6771; P0 identity/parser/verifier gates and independent/device validation open                                |
 | P1       | GSACryptoKit              | `docs/ref/GSACRYPTOKIT.md`           | SRP implementation, proof verification and crypto tests                              | Authentication call chain verified                                                                                                        |
-| P1       | RemotePairingKit/OpenSSL  | `docs/ref/REMOTEPAIRINGKIT.md`       | RSD tunnel/session trust, endpoint discovery and native packages                     | Products/imports verified                                                                                                                 |
+| P1       | RemotePairingKit/OpenSSL  | [REMOTEPAIRINGKIT.md](ref/REMOTEPAIRINGKIT.md)       | RSD tunnel/session trust, endpoint discovery and native packages                     | Complete static architecture/ABI/security/integration audit at `e3f70d1`; bootstrap blockers and binary/device/runtime gates recorded |
 | P1       | EMProxy                   | `docs/ref/EMPROXY.md`                | WireGuard loopback packet handling, artifacts and protocol assumptions               | Package and compatibility path verified                                                                                                   |
 | P2       | Archive libraries         | `docs/ref/ARCHIVES.md`               | libdeflate/ZIPFoundation safety, paths/permissions, resource limits                  | Integration verified                                                                                                                      |
 | P2       | AltStore heritage         | `docs/ref/ALTSTORE.md`               | Source schema, historical model/migration/UI attribution and reusable concepts       | Local inherited sources inspected; upstream comparison pending                                                                            |
