@@ -740,6 +740,23 @@ status loop; IDevice's Rust implementation also watches completion. Both lack an
 does not independently launch/attest the app after return. Released-binary equivalence remains unverified.
 [Install trace](MINIMUXER.md#13-complete-installation-execution-trace). [E28] [E29]
 
+The completed [IDevice source investigation](IDEVICE.md) supplies the Rust/ABI side
+of these contracts: AFC upload uses per-chunk acknowledgments, Installation Proxy
+requires its completion loop to reach Complete, and misagent install requires a typed
+unsigned zero Status. Each profile acknowledgment is separate; no shared native batch
+rollback or independent app/profile readback is provided. Connection, authenticated
+identity, service startup and mutation completion remain distinct.
+See [installation](IDEVICE.md#13-native-installation-and-application-management-contracts)
+and [normal refresh](IDEVICE.md#14-misagent-and-normal-profile-only-refresh).
+
+The native audit also confirms nonuniform provider failure ownership, optional legacy
+debug consumed-handle defects and incomplete Lockdown/RP peer-authentication checks.
+These are [classified source findings](IDEVICE.md#20-security-findings-evidence-and-severity),
+not binary/runtime certification. [BrokenPipe](IDEVICE.md#19-brokenpipe-end-to-end-investigation-and-decision-tree)
+can arise at several native session I/O/TLS phases; its conversion to invalidVPN does
+not establish a routing cause. byStore's proposed owner/state model and unexecuted
+device validation matrix are in [IDevice §§23–24](IDEVICE.md#23-proposed-bystore-integration-architecture).
+
 ## 17. VPN and LocalDevVPN
 
 ### What SideStore actually does

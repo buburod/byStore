@@ -7,7 +7,8 @@
   public/internal APIs, gateway implementations, test source and actual SideStore
   integration. Native sources were followed only far enough to establish the consumed
   protocol, completion, ownership and error boundaries.
-- **Status:** source audit complete; no device/runtime acceptance is implied.
+- **Status:** source audit complete; no device/runtime acceptance is implied. The
+  2026-11-05 [IDevice follow-up](IDEVICE.md) expands native internals separately.
 - **Product constraint:** byStore keeps **LocalDevVPN as a separate external application**.
   No embedded VPN provider is proposed or implemented.
 - **Execution:** documentation only. No build, dependency resolution/update, credential
@@ -426,6 +427,36 @@ executor. Cached RP adapter/handshake are passed to Rust mutable references; a c
 invalidation can free those handles. Thread safety, callback lifetime, allocation
 limits and cancellation require a dedicated native-boundary review. No native library
 internals were certified by this audit. [C04](#c04), [G04](#g04), [G05](#g05), [D11](#d11)
+
+### IDevice native follow-up, 2026-11-05
+
+The [native ownership table](IDEVICE.md#16-native-ownership-and-swift-cross-check)
+confirms the provider mismatch above and refines its scope: Lockdown/image-mounter
+consume provider on connection failure; AFC/misagent/IP/House Arrest/heartbeat retain
+it. Temporary pairing handles also lack a cleanup path when address/provider creation
+fails before transfer. House Arrest vend consumes its handle, so the empty Swift
+cleanup closure on that conversion is intentional. AFC file-close consumes the file
+even if remote close fails; ignored mkdir/close error pointers can leak.
+
+Established jktcp service streams own channel handles; they do not permanently borrow
+the cached RSD metadata. Dropping the adapter's outer Box may leave the background
+transport alive while stream/channel clones remain. This refines the blanket lifetime
+concern: concurrent raw-pointer connect/free remains unsafe, while lifetime of an
+already-established stream is a separate issue.
+See [concurrency and cancellation](IDEVICE.md#17-concurrency-cancellation-cache-and-deterministic-cleanup).
+
+The optional legacy debug route has additional confirmed source defects: native
+usbmux connect moves the inner connection with ptr::read then drops the original
+wrapper/inner; Swift defers free on that consumed connection and on a device handle
+consumed by idevice_to_stream. These are possible double-free/UAF paths, not a proven
+cause of ordinary direct-TCP installation failure. CString/outer-buffer allocator
+findings remain conditional where the actual binary allocator is unknown. RP byte
+serialization forgets a Vec whose capacity is not returned; generic data_free assumes
+capacity=len. No sanitizer/heap/device test was run.
+
+The [exact integration map](IDEVICE.md#22-exact-minimuxer-integration-map) lists all
+92 referenced IDevice symbols and eight plist declarations. It preserves the distinction
+between the IDevice and libimobiledevice backends, including identically named symbols.
 
 ## 11. VPN and transport architecture
 
@@ -867,6 +898,27 @@ has become unusable; it does not identify who closed it, when the route changed 
 which prior request failed. No packet capture, device log, native trace or current
 runtime observation is available here. The original stage and native numeric codes
 should be retained before core/app text classification obscures them. [D04](#d04), [D05](#d05), [M14](#m14)
+
+### Native phase refinement from IDEVICE.md
+
+The [complete native trace and decision tree](IDEVICE.md#19-brokenpipe-end-to-end-investigation-and-decision-tree)
+confirms Socket has FFI code1/subcode0; OS errno32 is only in Debug text. The best-effort
+ProductVersion query can swallow an earlier I/O failure before the next StartSession
+write exposes BrokenPipe. A Rustls handshake may also surface Socket. No phase in the
+historical string distinguishes these cases. The explicit-session prefix favors the
+traditional branch; RSD in syncGetLockdownValue does not execute that call there.
+Synthetic jktcp BrokenPipe errors have a different origin and need not contain an OS
+errno. No new runtime cause is established.
+
+The source build recipe selects Rustls/AWS-LC with certificate **and handshake-signature**
+verification bypasses; a failed TLS upgrade removes the socket from the client. The
+separate selected RP path uses handwritten TLS-PSK and continues on Finished mismatch;
+RP expected-peer identity checks are incomplete. These
+are [native security findings](IDEVICE.md#20-security-findings-evidence-and-severity),
+not proof the actual release binary has identical flags or that trust caused BrokenPipe.
+Global native timeout applies only at explicit call sites, not every provider/session
+I/O or job. Preserve phase, backend/protocol, errno, generation and mutation outcome
+before Swift text classification; do not turn every failure into a VPN repair prompt.
 
 ### Hypotheses and discriminating evidence
 
