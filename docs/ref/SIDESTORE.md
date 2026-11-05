@@ -446,8 +446,10 @@ flowchart TD
 
 `CertificateManager.setActiveCertificate` exports PKCS#12, stores the archive and password in Keychain, stores a local
 imported-certificate cache and updates in-memory `ActiveSigningCertificate`. Legacy separate certificate/private-key
-slots migrate to PKCS#12 when possible. `CertificateStore` supports encrypted or unencrypted PKCS#12 load/export;
-settings expose import/export/private-key management. Persistence is byte-based storage, not proof of a hardware-backed
+slots migrate to PKCS#12 when possible. `CertificateStore` accepts password-based P12 import and exposes password-named
+export helpers; settings expose import/export/private-key management. The detailed [SideSign P12 audit](SIDESIGN.md#9-pkcs12--p12--pfx-implementation)
+found that the pinned CodeSignKit export builder ignores its password parameter and writes an unencrypted key bag.
+Do not infer encrypted export from helper names. Persistence is byte-based storage, not proof of a hardware-backed
 non-exportable key. [E12] [E34] [E42]
 
 **Security observation:** `CertificateManager.getPassword(for:)` returns the certificate serial number.
@@ -551,6 +553,13 @@ directory, team, a key-bearing certificate and authorized provisioning-profile a
 bundle directory; IPA packaging is separately owned by SideStore. Errors propagate to the operation and group
 result. [E16] [E17]
 
+The detailed [SideSign source audit](SIDESIGN.md) traces the public APIs, implementation and
+[complete SideStore usage inventory](SIDESIGN.md#22-exactly-how-official-sidestore-uses-sidesign).
+SideStore owns session/identity retention, profile and identifier policy, staging/plist changes and device handoff.
+SideSign owns the portal request/parsing and profile-entitlement preparation façades; CodeSignKit owns the delegated
+binary/CMS/resource signing. SideStore's post-sign model reparse establishes parseability, not independent signature
+verification. The normal profile-only refresh path does not call the local signer or create an IPA.
+
 ```mermaid
 sequenceDiagram
     participant Op as ResignAppOperation
@@ -569,14 +578,16 @@ sequenceDiagram
 
 `AppBundleSigner.signApp` parses the app bundle, maps profiles by bundle ID with a first-profile fallback, prepares XML
 entitlements and writes `embedded.mobileprovision` for the main app and each extension. Its entitlement provider
-classifies main bundle/executable, app-extension bundle/executable, frameworks and dylibs. Framework/dylib entries
-receive empty entitlement XML; app and extension code receives the appropriate prepared XML. CodeSignKit owns
-lower-level Mach-O/resource signing. [E17]
+classifies main bundle/executable, app-extension bundle/executable, frameworks and dylibs. Extension matching takes
+precedence over framework/dylib matching: code inside a matched direct extension subtree can receive its extension XML,
+including nested frameworks/dylibs. Other framework/dylib matches receive empty XML; remaining app descendants can
+receive main XML. CodeSignKit owns lower-level Mach-O/resource signing. See the
+[exact routing rules](SIDESIGN.md#112-ordered-path-routing). [E17]
 
 The fallback profile-selection rule is not equivalent to verifying every extension's authorization. Bundle/profile
 correspondence, key matching and compatibility of every entitlement must remain explicit validation concerns for a new
-adapter. Complete Mach-O signing algorithms, cryptographic verification and archive safety belong in the individual
-SideSign/CodeSignKit audits.
+adapter. The [SideSign audit](SIDESIGN.md#21-security-and-assurance-boundaries) records current profile/P12/archive
+limitations; complete delegated algorithm/crypto verification remains in the future CodeSignKit and dependency audits.
 
 ## 14. Device pairing
 
@@ -598,12 +609,17 @@ trust validation: several property casts remain optional or default to empty str
 | Record structurally recognized | Plist parses and protocol-required keys present           | `PairingFileParser.parse/validatePairingFile`      |
 | Record selected                | Preferred/persisted protocol resolves a nonempty file     | `fetchPairingFile`                                 |
 | Record loaded                  | Gateway start accepts pairing content and tracks protocol | `minimuxerStart`, gateway `start`                  |
-| Device matches/trust works     | Live authenticated service call returns expected identity | `fetchUDID(forceLive:)`, gateway/session handshake |
+| Device matches/trust works     | Required proof: authenticated live identity matches the selected device; not guaranteed uniformly by fetchUDID | Gateway/session handshake plus explicit expected-identity comparison |
 | Operation service usable       | Requested AFC/misagent/install service succeeds           | Readiness plus actual operation result             |
 
 `AppBootManager` fetches the persisted file and calls `startMinimuxer`; `minimuxerStart` binds connection configuration
 then calls `minimuxer.core.start(pairingFile:mountPath:preferred:)`. The gateway parses/loads the record. The exact
 import-to-stack transition is here, not simply creation of the Documents file. [E04] [E23] [E24] [E25]
+
+The [Minimuxer source follow-up](MINIMUXER.md#9-gateway-implementations-and-compatibility-matrix) found that
+`forceLive` bypasses SideStore's Keychain cache only. IDevice requires a nonempty live query, but libimobiledevice can
+return the pairing record's cached UDID after a live query fails. Neither core path independently enforces an expected
+target-identity comparison. A successful fetch therefore does not establish identical trust guarantees across backends.
 
 ```mermaid
 sequenceDiagram
@@ -642,10 +658,16 @@ fake network usbmuxd proxy server. Only then does it mark status started. “Sta
 readiness. [E25]
 
 `isReady` checks loaded pairing, start status, optional Wi-Fi satisfaction, connection mode, tunnel availability,
-endpoint resolution, TCP reachability, live UDID and required usbmuxd listener. In localVPN mode it requires a `utun`;
+endpoint resolution, TCP reachability, a backend UDID fetch and required usbmuxd listener. The lib backend may return a
+cached identity as described above. In localVPN mode it requires a `utun`;
 for Lockdown on the source's iOS 26.4+ branch it additionally checks IKEv2/IPsec availability. RemoteServer bypasses the
 local tunnel requirement but still needs a reachable configured endpoint. Optional DDI mounting is a separate check and
 should not be required conceptually for ordinary IPA/profile installation. [E25]
+
+`runWithChecks` maps errors and task priority; it does not automatically call `isReady` for each mutation. Core stop
+does not stop the network observer, EMProxy or wireless pairing; replacing the gateway does not stop/load the old/new
+gateway as one transaction. See the [lifecycle and concurrency audit](MINIMUXER.md#16-concurrency-and-lifecycle-safety)
+for classified limits and native-handle ownership findings. “Started” remains distinct from authentication/service readiness.
 
 ```mermaid
 sequenceDiagram
@@ -661,7 +683,7 @@ sequenceDiagram
     end
     App ->> MM: isReady network check
     MM ->> Net: tunnel, peer and TCP probe
-    MM ->> GW: live identity/service check
+    MM ->> GW: backend identity fetch with cache caveat
     GW -->> App: ready or typed error
 ```
 
@@ -673,6 +695,10 @@ operations; a simulator success does not validate pairing, install or refresh. [
 failure, when Bonjour resolves a **different** port. This is not an unlimited retry loop for all broken pipes or invalid
 pairing. Errors from a device gateway are mapped to Minimuxer error types by `runWithChecks` and then to app-visible
 errors. [E24] [E25] [E47]
+
+Specifically, BrokenPipe text in connection/service errors becomes `invalidVPN`, which is excluded from the typed
+RP port retry eligibility. That classification can also occur in remoteServer/session failures; it does not prove the
+VPN caused the error. See [error mapping and retry boundaries](MINIMUXER.md#18-error-taxonomy-and-recovery-boundaries).
 
 The Swift gateway adapters execute native calls through managed service boundaries; binaries still own important
 protocol details. Stopping/reinitializing gateway/network/proxy state is different from establishing a new trusted
@@ -689,21 +715,27 @@ cancellation/session recovery across every FFI call was not established. [E28] [
 | AFC                                | IPA or directory upload and file operations                                   | Upload is separate from installation; staged paths must match subsequent install command                                 |
 | Installation Proxy                 | `syncInstallIpa` / `syncInstallAppBundle`, app remove                         | Installs from PublicStaging; return/error/result interpreted by backend                                                  |
 | misagent / remote profile shim     | `installProvisioningProfile`, remove/dump                                     | Implements profile-only refresh; RP path uses RSD service framing                                                        |
-| House Arrest                       | App container file access / wipe and supporting backup tools                  | App-specific container service; not needed to claim every baseline install uses it                                       |
+| House Arrest                       | IDevice container file access/wipe; lib wipe only vends and its AFC file APIs use general AFC | Backend scopes differ; not needed for baseline install/refresh |
 | mobile_image_mounter / debugserver | DDI/JIT/debug features                                                        | Separate developer-service prerequisites and compatibility limits                                                        |
-| heartbeat                          | Minimuxer heartbeat support                                                   | Connection maintenance; not a guarantee against iOS suspension                                                           |
+| heartbeat                          | Gateway/helper implementation exists; no core/public start call found at this pin | Not evidence of an active boot keepalive or protection against suspension |
 | Remote Pairing / RSD               | Alternative paired tunnel/service discovery and connections                   | Different record/protocol and dynamic port handling; should not be treated as an ordinary Lockdown record                |
 
 The `DeviceService` enum names `com.apple.mobile.MCInstall.shim.remote`, `com.apple.mobile.installation_proxy`,
 `com.apple.mobile.house_arrest`, `com.apple.afc`, image-mounter/debugserver/heartbeat services. These are the inspected
-enum values; the native library may select a related underlying service per protocol. [E27] [E28] [E29]
+enum values. The follow-up found that lib uses that MCInstall string even in Lockdown startup; inspected native sources
+name `com.apple.misagent` for Lockdown and IDevice uses `com.apple.misagent.shim.remote` for RP. These literal differences
+require device/service-advertisement validation. Ordinary lib RP startup is blocked by its cached-UDID initialization
+guard and the core proxy's required UDID field; implemented RP methods do not imply usable façade support.
+[Gateway comparison](MINIMUXER.md#9-gateway-implementations-and-compatibility-matrix). [E27] [E28] [E29]
 
 The two native backends have different staging layouts. Idevice's IPA install path is
 `PublicStaging/<bundleID>/app.ipa`; libimobiledevice uses `PublicStaging/<bundleID>.ipa`. Do not share one backend's
 staging-path assumption with another without its adapter. RP libimobiledevice installation sends an Install plist with
 Developer package type, reads responses until `Status == Complete`, and throws on an Error field. The Lockdown branch
-checks the native `instproxy_install` result. The binary-level completion contract remains an audit item; the UI does
-not independently launch/attest the new app after that return. [E28] [E29]
+checks the native `instproxy_install` result. The consumed C source handles nil-callback install synchronously through a
+status loop; IDevice's Rust implementation also watches completion. Both lack an overall Swift job deadline, and the UI
+does not independently launch/attest the app after return. Released-binary equivalence remains unverified.
+[Install trace](MINIMUXER.md#13-complete-installation-execution-trace). [E28] [E29]
 
 ## 17. VPN and LocalDevVPN
 
@@ -731,8 +763,15 @@ uses discovery/override rather than an assumed fixed Lockdown port. [E05] [E24] 
 
 A `utun` check can identify some tunnel, not prove the desired provider is installed, active, routing correctly or
 trusted. Onboarding's `10.7.*` heuristic is weaker than `MinimuxerImpl.isReady`, which probes the endpoint and fetches
-live UDID. Conversely, the source's `iOS 26.4` IKEv2/IPsec requirement is a coded compatibility condition; this audit
-did not validate that OS claim on a device. [E05] [E25]
+the backend UDID (with lib's cached fallback). Conversely, the source's `iOS 26.4` IKEv2/IPsec requirement is a coded
+compatibility condition; this audit did not validate that OS claim on a device. [E05] [E25]
+
+The follow-up traced IPv4-only utun candidate selection; a manual override still depends on successful automatic
+interface selection. The pinned LocalDevVPN implements a packet tunnel, which does not itself establish satisfaction
+of that ipsec guard. The fake usbmux server supplies metadata rather than general stream forwarding; its source has
+no explicit loopback host binding and returns raw pairing bytes without request authentication. Actual network
+exposure is untested. [Transport](MINIMUXER.md#11-vpn-and-transport-architecture),
+[proxy security boundary](MINIMUXER.md#12-usbmuxd-metadata-proxy-behavior).
 
 ### Embedded VPN feasibility background
 
@@ -905,6 +944,11 @@ It has no download/stage/sign/createIPA/send/install sequence. Verify-certificat
 the last bundle signing certificate; provisioning reuses/prepares App IDs/features/groups and asks Apple for profiles.
 `RefreshAppOperation` then calls `installProvisioningProfiles` for profile data, through Minimuxer into misagent or its
 remote shim. [E13] [E14] [E20] [E22]
+
+The [Minimuxer refresh trace](MINIMUXER.md#14-complete-profile-refresh-execution-trace) distinguishes backend
+acknowledgments: IDevice/native misagent requires a typed zero status, while lib's RP Swift branch can accept a missing
+or incorrectly typed Status (and ordinary RP startup is blocked at this pin). No shared post-install profile/entitlement
+readback proves OS acceptance, and a later failure does not roll back earlier profiles.
 
 ```mermaid
 sequenceDiagram
@@ -1162,7 +1206,7 @@ single global “ready” boolean reliably represents all readiness dimensions.
 | Pairing boot        | Invalid trust versus unavailable route                      | Start/live UDID error category                                   | Pairing prompt for explicit invalid-pairing; other errors may only log | Retry prompt/protocol mismatch flow; preserve distinct network diagnosis                                           | [E04]             |
 | VPN                 | Missing utun, incompatible IPsec branch or unreachable peer | Minimuxer isReady                                                | VPN/device readiness error                                             | Enable appropriate external VPN/fix route; do not reset account/key material                                       | [E25]             |
 | Lockdown/service    | Handshake/start/client creation fails                       | Gateway return codes/FFI errors                                  | Mapped device operation error                                          | Scoped client cleanup; user retry; RP port retry only under specific conditions                                    | [E24] [E28] [E29] |
-| Broken pipe/RP port | Classified retriable error and changed discovered port      | `withRemotePairingRetry`                                         | May succeed on one retry or surface error                              | One rediscovery/retry when configured; no universal socket-healing promise                                         | [E24]             |
+| Broken pipe / RP port | BrokenPipe maps to invalidVPN; eligible RP reachability errors are a separate path | core error mapping / withRemotePairingRetry | BrokenPipe normally surfaces; eligible changed-port case can retry once | No proven root cause; preserve phase evidence; invalidVPN is excluded from typed port retry | [E24]; [diagnostic trace](MINIMUXER.md#19-brokenpipe-diagnostic-investigation) |
 | IPA                 | Missing bundle, hash/size/version/permission mismatch       | Download/VerifyApp                                               | Detailed verification error or permission decision                     | Correct source/artifact; checks can be user-disabled                                                               | [E18]             |
 | Signing             | Missing key/profile or signer error                         | Context guards/SideSign throws                                   | Per-app failure                                                        | Fix inputs; staged/cache retention varies by helper                                                                | [E16] [E17] [E20] |
 | Installation        | AFC/Installation Proxy error                                | Backend result/status                                            | Per-app install failure                                                | Scoped cleanup; explicit reinstall/retry; device effects may be partial                                            | [E21] [E28] [E29] |
@@ -1423,7 +1467,7 @@ All relationships in this diagram are **proposed**. They do not claim these modu
 | Priority | Question / risk                  | Next investigation and required evidence                                                                                                                              |
 |----------|----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | P0       | Free-team integrated VPN blocker | LocalDevVPN/Apple provisioning audit; real issued profiles for host/provider and physical-device activation. Preserve external fallback until demonstrated            |
-| P0       | Device compatibility matrix      | Minimuxer/IDevice/libimobiledevice/RP audit across supported iOS versions, protocols and local/remote routes; validate the source's iOS 26.4 conditional              |
+| P0       | Device compatibility matrix      | Minimuxer static source audit complete; native internal/binary assurance and real-device OS/protocol/backend/local/remote matrix remain open, including the iOS 26.4 conditional |
 | P0       | Signing key transfer/retention   | Define byServer bootstrap contract; cryptographically match CSR/key/cert/profile; prohibit accidental third-party IPA key distribution; test failure and recovery     |
 | P0       | License/provenance               | Resolve SideSign full grant, AGPL/GPL integration, custom VPN restrictions, all binary/ODA notices and source provenance                                              |
 | P0       | Native binary internals          | Audit pinned artifact source revisions/builds, Rust crate graph, FFI ownership, TLS/paired-session authentication and install completion semantics                    |

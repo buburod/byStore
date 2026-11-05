@@ -9,3 +9,6 @@ xcuserdata/
 # Local configuration
 .env
 .env.local
+
+# IDEs and AIs
+.idea
