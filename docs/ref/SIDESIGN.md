@@ -12,6 +12,7 @@ Audit date: 2026-11-05 (Europe/Lisbon).
 - **Evidence:** **Verified** means inspected code establishes the claim; **Inferred** identifies a conclusion;
   **Unverified** needs more source or execution; **Not found** records a scoped negative search.
 -
+
 **Navigation:** [ecosystem inventory](../REF.md), [SideStore architecture](SIDESTORE.md), [CodeSignKit internals](CODESIGNKIT.md).
 Evidence IDs link to the pinned file/symbol index in section 27. `S` = SideSign, `T` = official SideStore, `D` =
 dependency boundary.
@@ -1110,8 +1111,8 @@ SideSign or dependency Git repositories. No binary archive or provider library w
 | Dependency              | Questions that this audit must not pretend to close                                                                                                                                                                                                                                           |
 |-------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | CodeSignKit             | [Static audit complete](CODESIGNKIT.md); P12 MAC/algorithm/key correspondence, special-slot/trust verification, Mach-O bounds/header slack/FAT64, DER/requirements constants and resource safety findings now documented. Fixes, negative cases and independent/device validation remain open |
-| GSACryptoKit            | SRP groups/proofs, KDF parameters, AES/GCM/CBC implementation/error handling, secret lifetime and platform backend                                                                                                                                                                            |
-| AnisetteKit/Unicorn     | [Static provider, persistence, cancellation, native memory/threading and trust audit](ANISSETTEKIT.md); exact binary/source correspondence, current platform builds and runtime behavior remain open                                                                                                                                 |
+| GSACryptoKit            | [Static source/integration audit complete](GSACRYPTOKIT.md); custom variable-time SRP arithmetic, unbounded server KDF input, proof-gate API, token logging and CBC integrity boundary are documented. Tests/builds, runtime timing/memory and Apple acceptance remain open                   |
+| AnisetteKit/Unicorn     | [Static provider, persistence, cancellation, native memory/threading and trust audit](ANISSETTEKIT.md); exact binary/source correspondence, current platform builds and runtime behavior remain open                                                                                          |
 | libdeflate              | Native buffer contracts/platform builds; SideSign must separately fix its ZIP container policy/limits                                                                                                                                                                                         |
 | swift-crypto/swift-asn1 | Exact used APIs/backends, bundled notices, updates and malformed-data contracts                                                                                                                                                                                                               |
 

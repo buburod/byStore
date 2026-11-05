@@ -318,7 +318,11 @@ with SHA-256/PBKDF2 from server salt/iterations, computes SRP proof, sends `comp
 derives the shared secret and decrypts the SPD payload. It handles account repair through a callback. Supported 2FA
 branches include trusted-device and phone/SMS/voice/pushed-code variants; after successful verification it reruns
 authentication with a task-local pushed-code guard. It then requests the configured Xcode app token and fetches account
-information. Cryptographic primitives cross into GSACryptoKit/Crypto; their correctness is a separate audit. [E10]
+information. Cryptographic primitives cross into GSACryptoKit/Crypto;
+the [GSACryptoKit source and integration audit](GSACRYPTOKIT.md)
+now documents the implementation and caller-side proof ordering. Runtime behavior, timing, build portability, and
+Apple-service
+acceptance remain unverified. [E10]
 
 ```mermaid
 sequenceDiagram
