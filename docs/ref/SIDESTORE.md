@@ -771,7 +771,9 @@ device validation matrix are in [IDevice §§23–24](IDEVICE.md#23-proposed-bys
 **Verified:** LocalDevVPN is separately installed. Onboarding queries its URL scheme, opens
 `localdevvpn://enable?scheme=sidestore`, and observes interface/peer reachability. There is no embedded packet-tunnel
 target or Network Extension import/entitlement in the inspected SideStore integration. Optional in-app EMProxy is a
-WireGuard compatibility proxy rather than the iOS VPN provider. [E01] [E05] [E25] [E30]
+WireGuard compatibility component rather than the iOS VPN provider. Its audited data path is a UDP WireGuard endpoint
+that reflects IPv4 address fields; the source does not establish direct device-service forwarding. [E01] [E05] [E25]
+[E30] [EMPROXY.md §§6–8](EMPROXY.md#6-emproxy-functional-architecture)
 
 ```mermaid
 flowchart LR
@@ -779,8 +781,8 @@ flowchart LR
     LD --> VPN[iOS VPN interface]
     MM[Minimuxer device client] -->|peer IP and service port| VPN
     VPN --> Device[On-device paired services]
-    WG[Alternative WireGuard client] --> EMP[Optional EMProxy inside SideStore]
-    EMP --> Device
+    WG[Alternative WireGuard client] -->|Encrypted WireGuard UDP| EMP[Optional EMProxy UDP endpoint<br/>IPv4 address reflector]
+    EMP -->|Reply to datagram sender after address reflection| WG
 ```
 
 The canonical local address family visible in onboarding is `10.7.*`, with peer fallback `10.7.0.1`. ConnectionConfig

@@ -524,6 +524,10 @@ different operators can receive the identifier and ADI/provisioning data.
 Severity indicates source-level priority, not exploitability. **Demonstrated: No** for every item; this investigation
 did not execute code or construct malicious fixtures.
 
+The P2 shared account/provider finding below is limited to possible Anisette identifier/blob crossover. It does not rate
+the broader application credential and active-account/team separation design gate described in
+[ALTSTORE.md §19.1](ALTSTORE.md#191-findings). Neither audit demonstrates successful cross-account misuse.
+
 ### P1 — ODA archive trust, path handling, and code loading
 
 - **Confirmed source:** Metadata can provide an archive URL or inline payload and optional checksum. Checksum mismatch
