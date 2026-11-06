@@ -793,6 +793,12 @@ trusted. Onboarding's `10.7.*` heuristic is weaker than `MinimuxerImpl.isReady`,
 the backend UDID (with lib's cached fallback). Conversely, the source's `iOS 26.4` IKEv2/IPsec requirement is a coded
 compatibility condition; this audit did not validate that OS claim on a device. [E05] [E25]
 
+The pinned AltSideStore onboarding also requests `scheme=sidestore`, but its `AltStore/Info.plist` registers `bystore`
+as its app scheme. LocalDevVPN returns to the requested scheme after a fixed one-second delay, so this copied callback
+does not target AltSideStore; a manual return can still trigger its foreground check. See
+the [LocalDevVPN source audit](LOCALDEVVPN.md#12-altsidestore-comparison) for exact pinned source ranges and runtime
+limits.
+
 The follow-up traced IPv4-only utun candidate selection; a manual override still depends on successful automatic
 interface selection. The pinned LocalDevVPN implements a packet tunnel, which does not itself establish satisfaction
 of that ipsec guard. The fake usbmux server supplies metadata rather than general stream forwarding; its source has

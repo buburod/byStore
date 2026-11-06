@@ -308,6 +308,8 @@ The completed [Minimuxer source audit](ref/MINIMUXER.md) separates record parsin
 TCP reachability, authenticated device identity and per-service readiness. IDevice uses direct TCP or a native RP/RSD
 tunnel; libimobiledevice uses fake usbmux metadata and has different service/transfer contracts. Normal refresh injects
 profiles through misagent without re-signing or transferring an IPA. byStore keeps LocalDevVPN external.
+The [LocalDevVPN source audit](ref/LOCALDEVVPN.md) traces its IPv4 packet reflection and separates tunnel status,
+endpoint reachability, device identity and service readiness; iOS and physical-device gates remain open.
 
 Material adoption gates include lib's cached-UDID fallback and blocked ordinary RP bootstrap, service-name/status
 differences, concurrent mutable native handles and cancellation limits, FFI error-path ownership, unauthenticated
@@ -439,7 +441,7 @@ assurance remain open.
 | P0       | Minimuxer                 | [MINIMUXER.md](ref/MINIMUXER.md)               | Device connectivity, protocol/backend matrix, session lifetimes and errors           | Complete static source/integration audit at `12be70d`; classified findings and runtime/native assurance gates remain                         |
 | P0       | idevice                   | [IDEVICE.md](ref/IDEVICE.md)                   | Rust FFI, binary provenance, pairing/installation results and crates                 | Complete static architecture/API/protocol/FFI audit at `3e55c84`; source trust/ownership/parser findings and binary/device gates recorded    |
 | P0       | libimobiledevice artifact | [LIBIMOBILEDEVICE.md](ref/LIBIMOBILEDEVICE.md) | Alternate backend, native dependencies, TLS/service semantics and licensing          | Complete static native/component/license and integration audit at `0f88f7b`; artifact provenance, build and runtime/device gates remain open |
-| P0       | LocalDevVPN               | `docs/ref/LOCALDEVVPN.md`                      | Entitlements, IKEv2/packet-tunnel evolution, free-team feasibility, custom license   | Exact audited HEAD retrieved; detailed audit pending                                                                                         |
+| P0       | LocalDevVPN               | [LOCALDEVVPN.md](ref/LOCALDEVVPN.md)           | Packet-tunnel behavior, routes, URL integration, security, device-service boundary   | Static source audit complete at `af3fd69`; local service routing, signing, OS compatibility and physical-device validation remain open       |
 | P0       | AnisetteKit               | [ANISSETTEKIT.md](ref/ANISSETTEKIT.md)         | Provider modes, native ADI execution, Apple provisioning traffic and auth boundary   | Static source/integration audit complete at `db8b410`; shipped native artifact and runtime validation remain open                            |
 | P0       | ADI/provider libraries    | `docs/ref/ADI.md`                              | Proprietary/native library origins, blob security, replacement/licensing constraints | State and integration established; internals unverified                                                                                      |
 | P1       | CodeSignKit               | [CODESIGNKIT.md](ref/CODESIGNKIT.md)           | Mach-O/CMS/P12/DER/resources, consumer contracts and security                        | Complete static audit at d0c6771; P0 identity/parser/verifier gates and independent/device validation open                                   |
