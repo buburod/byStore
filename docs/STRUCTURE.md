@@ -459,7 +459,8 @@ prerequisite bypass to make a checkbox pass.
 Every future implementation task MUST:
 
 1. Read Architecture, Structure, the relevant Roadmap task/dependency/acceptance section, current Decisions and
-   applicable repository instructions. Use the populated Phase 2 task IDs and current dependencies; planning itself does not authorize implementation.
+   applicable repository instructions. Use the populated Phase 2 task IDs and current dependencies; planning itself does
+   not authorize implementation.
 2. Inspect current git state before edits; preserve unrelated/pre-existing work. Verify relevant reference pins and read
    applicable audits plus exact original source bodies, not just a previous assistant summary.
 3. State requested scope, FEAT/SET/WF IDs, owning contracts/files, relevant decision status, reuse classification, known
@@ -536,7 +537,9 @@ protocol or ADR.
 
 ## Contract implementation invariants
 
-- Each task begins by naming its actual ROADMAP task ID, FEAT/SET/WF, CON-M, ENT/P, ADR and T/G requirements. Phase 2 task IDs now exist in ROADMAP.md; a scoped implementation request selects them. Read original pinned source/audit; task-specific changes must preserve accepted interfaces.
+- Each task begins by naming its actual ROADMAP task ID, FEAT/SET/WF, CON-M, ENT/P, ADR and T/G requirements. Phase 2
+  task IDs now exist in ROADMAP.md; a scoped implementation request selects them. Read original pinned source/audit;
+  task-specific changes must preserve accepted interfaces.
   Implement, add appropriate meaningful tests, run available authorized checks, report unexecuted validation, then
   update independent roadmap statuses. Do not add planning files.
 - CON-M01–CON-M18 signatures/DTO ownership are semantic contracts, not private function mandates. ByStoreDomain owns
@@ -623,7 +626,10 @@ manifests/SBOMs and corresponding-source archives are product/release deliverabl
 planning authority. None were added to this repository now. A planning-file restriction never waives mandatory legal
 delivery conditions; DG-001 must authorize final project/source release terms before publication.
 
-
 ## Phase 2 execution linkage
 
-[ROADMAP.md](ROADMAP.md#future-codex-execution-contract) now supplies actual task IDs, stages, file expectations, acceptance, crosswalks and separate implementation/validation states. Preserve these rules and the mandatory dependency policy when executing any selected task; readiness does not waive runtime, rights or distribution gates. The roadmap extends the dependency schema with explicit redistribution/release edges while retaining all existing categories. No source/project/package/test files were created in Phase 2.
+[ROADMAP.md](roadmap/execution-contract-and-validation.md#future-codex-execution-contract) now supplies actual task IDs,
+stages, file expectations, acceptance, crosswalks and separate implementation/validation states. Preserve these rules
+and the mandatory dependency policy when executing any selected task; readiness does not waive runtime, rights or
+distribution gates. The roadmap extends the dependency schema with explicit redistribution/release edges while retaining
+all existing categories. No source/project/package/test files were created in Phase 2.

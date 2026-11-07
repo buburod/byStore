@@ -928,7 +928,11 @@ Accepted architecture cannot be weakened by a local TODO or a new Markdown file.
 repaired adapter or explicit bounded unavailable matrix, not deletion of parity. License clearance requires actual
 evidence, not architectural opinion.
 
-
 ## Phase 2 planning allocation
 
-All 26 ADR policies and their individual bodies remain accepted and unchanged by roadmap generation. Their contract, qualification and remaining-evidence implications are allocated in [Roadmap decision/gate crosswalks](ROADMAP.md#decisions-tests-runtime-gates-and-questions); historical references to unpopulated tasks describe the earlier phases. DG-001 owner source/channel commitment, exact grants, native/security/artifact/device and redistribution qualifications remain separate from architectural acceptance. No decision was reopened, no grant invented and no release cleared.
+All 26 ADR policies and their individual bodies remain accepted and unchanged by roadmap generation. Their contract,
+qualification and remaining-evidence implications are allocated
+in [Roadmap decision/gate crosswalks](roadmap/crosswalks-workflows-contracts-decisions.md#decisions-tests-runtime-gates-and-questions);
+historical references to unpopulated tasks describe the earlier phases. DG-001 owner source/channel commitment, exact
+grants, native/security/artifact/device and redistribution qualifications remain separate from architectural acceptance.
+No decision was reopened, no grant invented and no release cleared.
