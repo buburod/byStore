@@ -1,14 +1,154 @@
-# External reference source repositories
+# Reference checkouts are independent repositories/evidence trees, not root-repo content.
 /ref/
-# macOS
-.DS_Store
-# Xcode
-DerivedData/
-*.xcuserstate
-xcuserdata/
-# Local configuration
-.env
-.env.local
 
-# IDEs and AIs
-.idea
+# Swift and Swift Package Manager build state.
+.build/
+.swiftpm/xcode/package.xcworkspace/xcuserdata/
+
+# Xcode-generated state and distributable build products.
+DerivedData/
+build/
+Build/
+/dist/
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.moved-aside
+*.hmap
+*.xcresult/
+*.xcarchive/
+*.dSYM/
+*.xcuserdatad/
+*.xcactivitylog
+*.xccovreport
+*.xccovarchive
+*.noindex/
+*.ipa
+*.app/
+*.appex/
+
+# Rust and native build output. Keep dependency manifests and lockfiles tracked.
+target/
+Pods/
+Carthage/Build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+Testing/Temporary/
+.ninja_deps
+.ninja_log
+build.ninja
+*.o
+*.obj
+*.pch
+
+# Keep prebuilt libraries/frameworks visible for provenance and license review;
+# generated outputs belong in the ignored build directories above.
+
+# OS metadata.
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+Desktop.ini
+
+# Editor and local developer state. Shared project settings remain visible.
+.idea/workspace.xml
+.idea/modules.xml
+.idea/tasks.xml
+.idea/shelf/
+.idea/httpRequests/
+.idea/dataSources.local.xml
+*.iml
+.vscode-test/
+.history/
+
+# Tool caches and installed/generated development dependencies.
+.cache/
+node_modules/
+.npm/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+coverage/
+htmlcov/
+
+# Logs, temporary files and editor swap/backup files.
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+*.bak
+*.orig
+*.rej
+
+# Local environment and registry credentials. Commit sanitized examples instead.
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.*.sample
+!.env.template
+!.env.*.template
+.envrc.local
+*.local.xcconfig
+Secrets.xcconfig
+secrets.xcconfig
+Secrets.*.xcconfig
+secrets.*.xcconfig
+.netrc
+.authinfo
+.npmrc
+.pypirc
+**/.swiftpm/configuration/registries.json
+**/.cargo/credentials
+**/.cargo/credentials.toml
+**/credentials.json
+**/secrets.json
+**/service-account*.json
+**/application_default_credentials.json
+.credentials/
+.secrets/
+
+# Signing identities, provisioning profiles and private-key containers.
+# Vetted public key/certificate fixtures may use the explicit suffixes below.
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.pfx
+*.p8
+*.key
+!*.pub.key
+*.pem
+!*.pub.pem
+!*.cert.pem
+!*.crt.pem
+id_rsa
+id_ed25519
+id_ecdsa
+id_dsa
+
+# Device pairing records, diagnostics and local device dumps can identify devices
+# or contain account/device secrets. Keep project plists and JSON files visible.
+pairing-records/
+pairing_records/
+PairingRecords/
+lockdown/
+Lockdown/
+device-data/
+device-dumps/
+sysdiagnose/
+*.udid
+*.logarchive
+*.crash
+*.ips

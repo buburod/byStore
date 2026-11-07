@@ -1,0 +1,23 @@
+{
+  "configurations": [
+    {
+      "id": "D2CBC2C0-5B3A-46C5-9D96-0C9DAAEE2383",
+      "name": "Default Configuration",
+      "options": {
+      }
+    }
+  ],
+  "defaultOptions": {
+  },
+  "testTargets": [
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:ByStore.xcodeproj",
+        "identifier": "32730B1978D7166E3C0F554E",
+        "name": "ByStoreIntegrationTests"
+      }
+    }
+  ],
+  "version": 1
+}

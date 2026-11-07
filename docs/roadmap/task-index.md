@@ -2,9 +2,11 @@
 
 ## Task index and current counts
 
-Actual catalog: **351 tasks**, **7 READY**, **323 DRAFT**, **21 BLOCKED**, zero IN_PROGRESS/IMPLEMENTED/DONE. The graph
-has **351 nodes and 2,294 task edges**. No application/native tests ran; task validation is NOT_RUN or BLOCKED, never
-PASS.
+Actual catalog: **351 tasks**, **6 READY**, **323 DRAFT**, **21 BLOCKED**, **1 IMPLEMENTED**, zero IN_PROGRESS/DONE. The
+graph
+has **351 nodes and 2,294 task edges**. BST-APP-0001 host package tests, generic target builds and XCTest bundle
+compilation passed; its simulator execution is BLOCKED because no runtime is installed. Other task validation
+remains NOT_RUN or BLOCKED; no task has aggregate validation PASS.
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -30,7 +32,7 @@ PASS.
 
 | Task                                          | Title                                                                            | Owner | Implementation | Validation |
 |-----------------------------------------------|----------------------------------------------------------------------------------|-------|----------------|------------|
-| [BST-APP-0001](tasks-001-038.md#bst-app-0001) | Create the independent app and four-package testable workspace                   | M01   | READY          | NOT_RUN    |
+| [BST-APP-0001](tasks-001-038.md#bst-app-0001) | Create the independent app and four-package testable workspace                   | M01   | IMPLEMENTED    | BLOCKED    |
 | [BST-APP-0002](tasks-001-038.md#bst-app-0002) | Introduce distinct identity and frozen-context values                            | M01   | DRAFT          | NOT_RUN    |
 | [BST-APP-0003](tasks-001-038.md#bst-app-0003) | Implement typed failures, deadlines and interaction decisions                    | M01   | DRAFT          | NOT_RUN    |
 | [BST-OPS-0001](tasks-197-233.md#bst-ops-0001) | Implement the complete operation reducer and effect model                        | M11   | DRAFT          | NOT_RUN    |

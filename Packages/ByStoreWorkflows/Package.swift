@@ -1,0 +1,28 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "ByStoreWorkflows",
+    platforms: [.iOS(.v15)],
+    products: [
+        .library(name: "ByStoreWorkflows", targets: ["ByStoreWorkflows"])
+    ],
+    dependencies: [
+        .package(path: "../ByStoreDomain")
+    ],
+    targets: [
+        .target(
+            name: "ByStoreWorkflows",
+            dependencies: [
+                .product(name: "ByStoreDomain", package: "ByStoreDomain")
+            ],
+            path: "Sources"
+        ),
+        .testTarget(
+            name: "ByStoreWorkflowsTests",
+            dependencies: ["ByStoreWorkflows"],
+            path: "Tests"
+        )
+    ],
+    swiftLanguageModes: [.v6]
+)

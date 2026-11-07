@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="VcsDirectoryMappings">
+    <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/AltSideStore" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/AltSideStore/Dependencies/SideSign" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/AltSideStore/Dependencies/minimuxer" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/SideStore" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/SideStore/Dependencies/SideSign" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/SideStore/Dependencies/minimuxer" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/external-apps/LocalDevVPN" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/AnisetteKit" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/CodeSignKit" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/GSACryptoKit" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/KeychainAccess" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/OpenSSL" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/RemotePairingKit" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/SemanticVersion" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/ZIPFoundation" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/em_proxy" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/idevice" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/idevice/cpp/plist_ffi" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/libdeflate" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/libimobiledevice-xcframework" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/libimobiledevice-xcframework/Dependencies/libimobiledevice-glue" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/libimobiledevice-xcframework/Dependencies/libplist" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/libimobiledevice-xcframework/Dependencies/libusbmuxd" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/swift-asn1" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/swift-crypto" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/unicorn" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ref/sources/unicorn/docs/Unicorn_Engine_Documentation" vcs="Git" />
+  </component>
+</project>
