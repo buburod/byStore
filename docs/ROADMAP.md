@@ -37,3 +37,10 @@ and open the linked task definitions.
 - [Execution positions 101–120](roadmap/execution.md#batch-101)
 - [Execution positions 121–140](roadmap/execution.md#batch-122)
 - [Execution positions 141–156](roadmap/execution.md#batch-143)
+
+## Current foundation status
+
+- [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator gate.
+- [BST-APP-0002](roadmap/tasks-001-038.md#bst-app-0002) is IMPLEMENTED; 12 package tests, cross-ID type checks and generic iOS/simulator builds passed. Its simulator test-plan execution remains BLOCKED because this host has no installed runtime.
+
+Per-task commands, evidence and blocker resolution are recorded in the linked specifications and [task index](roadmap/task-index.md).

@@ -2,11 +2,12 @@
 
 ## Task index and current counts
 
-Actual catalog: **351 tasks**, **6 READY**, **323 DRAFT**, **21 BLOCKED**, **1 IMPLEMENTED**, zero IN_PROGRESS/DONE. The
-graph
-has **351 nodes and 2,294 task edges**. BST-APP-0001 host package tests, generic target builds and XCTest bundle
-compilation passed; its simulator execution is BLOCKED because no runtime is installed. Other task validation
-remains NOT_RUN or BLOCKED; no task has aggregate validation PASS.
+Actual catalog: **351 tasks**, **6 READY**, **322 DRAFT**, **21 BLOCKED**, **2 IMPLEMENTED**, zero IN_PROGRESS/DONE. The
+graph has **351 nodes and 2,294 task edges**. BST-APP-0001 host package tests, generic target builds and XCTest bundle
+compilation passed; its simulator execution remains BLOCKED because no runtime is installed. BST-APP-0002 has 12
+passing package tests, passing cross-ID type checks and passing generic iOS/simulator builds; its required simulator
+test remains BLOCKED by the same missing runtime. Other task validation remains NOT_RUN or BLOCKED; no task has
+aggregate validation PASS.
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -33,7 +34,7 @@ remains NOT_RUN or BLOCKED; no task has aggregate validation PASS.
 | Task                                          | Title                                                                            | Owner | Implementation | Validation |
 |-----------------------------------------------|----------------------------------------------------------------------------------|-------|----------------|------------|
 | [BST-APP-0001](tasks-001-038.md#bst-app-0001) | Create the independent app and four-package testable workspace                   | M01   | IMPLEMENTED    | BLOCKED    |
-| [BST-APP-0002](tasks-001-038.md#bst-app-0002) | Introduce distinct identity and frozen-context values                            | M01   | DRAFT          | NOT_RUN    |
+| [BST-APP-0002](tasks-001-038.md#bst-app-0002) | Introduce distinct identity and frozen-context values                            | M01   | IMPLEMENTED    | BLOCKED    |
 | [BST-APP-0003](tasks-001-038.md#bst-app-0003) | Implement typed failures, deadlines and interaction decisions                    | M01   | DRAFT          | NOT_RUN    |
 | [BST-OPS-0001](tasks-197-233.md#bst-ops-0001) | Implement the complete operation reducer and effect model                        | M11   | DRAFT          | NOT_RUN    |
 | [BST-PST-0001](tasks-274-313.md#bst-pst-0001) | Open a private independent versioned Core Data store                             | M17   | DRAFT          | NOT_RUN    |
