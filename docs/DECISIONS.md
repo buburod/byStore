@@ -1,8 +1,8 @@
 # byStore architecture decision register
 
-Phase 1.6 • 2026-11-06. Architecture decisions, not implementation/runtime evidence. [ARCHITECTURE](ARCHITECTURE.md)
+Phase 2 • 2026-11-06. Architecture decisions, not implementation/runtime evidence. [ARCHITECTURE](ARCHITECTURE.md)
 owns contracts, [STRUCTURE](STRUCTURE.md) implementation rules, [ROADMAP](ROADMAP.md) planning/status. No implementation
-tasks are generated.
+tasks are executed by this documentation phase; planned tasks are in ROADMAP.md.
 
 ## Status and change policy
 
@@ -927,3 +927,8 @@ implementation cannot solve the problem; compare alternatives and update all fou
 Accepted architecture cannot be weakened by a local TODO or a new Markdown file. Runtime incompatibility may require a
 repaired adapter or explicit bounded unavailable matrix, not deletion of parity. License clearance requires actual
 evidence, not architectural opinion.
+
+
+## Phase 2 planning allocation
+
+All 26 ADR policies and their individual bodies remain accepted and unchanged by roadmap generation. Their contract, qualification and remaining-evidence implications are allocated in [Roadmap decision/gate crosswalks](ROADMAP.md#decisions-tests-runtime-gates-and-questions); historical references to unpopulated tasks describe the earlier phases. DG-001 owner source/channel commitment, exact grants, native/security/artifact/device and redistribution qualifications remain separate from architectural acceptance. No decision was reopened, no grant invented and no release cleared.

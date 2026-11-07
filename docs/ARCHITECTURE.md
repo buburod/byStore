@@ -1,6 +1,6 @@
 # byStore architecture and functional baseline
 
-Phase 1.6 • 2026-11-06 • architecture consolidation and documentation-only source investigation • **implementation and
+Phase 2 • 2026-11-06 • architecture consolidation and documentation-only source investigation • **implementation and
 runtime qualification have not
 started**.
 
@@ -9,7 +9,7 @@ started**.
 This is the authoritative capability inventory and accepted technical architecture for an **independent iOS byStore with
 complete SideStore functional parity**. It is neither an MVP plan nor a renamed SideStore
 checkout. [STRUCTURE.md](STRUCTURE.md) governs future implementation; [DECISIONS.md](DECISIONS.md) owns decision
-status; [ROADMAP.md](ROADMAP.md) defines the future planning contract and deliberately contains no implementation tasks.
+status; [ROADMAP.md](ROADMAP.md) contains the Phase 2 task catalog, dependency graph and bidirectional coverage under the preserved planning contract.
 
 Parity includes advanced, optional, hidden, external-app-dependent, native, background, OS/device-specific,
 experimental, legacy and currently broken surfaces. “Optional at runtime” never means removed from the product
@@ -3744,7 +3744,7 @@ components remain conditional/blocked, and no release is cleared. All current
 native security defects remain remediation prerequisites, not accepted risk waivers. Runtime methods may return
 unsupportedCapability until the corresponding qualified cell exists. Do not count this as functional parity completed.
 
-Phase 2 readiness answers: (1) contracts precise: yes, CON-M01–18; (2) responsibilities unambiguous: yes, logical
+Phase 1.5 readiness answers (historical basis for Phase 2): (1) contracts precise: yes, CON-M01–18; (2) responsibilities unambiguous: yes, logical
 ownership and compiled import graph separate; (3) data/storage ownership: yes, ENT/P+M17 mechanics; (4) transitions:
 yes, ten states and guarded recovery; (5) stable gateway: yes, capability/command/query/readiness/lease schema; (6)
 auth/signing boundary: yes, scoped leases/key/profile/transfer format; (7) catalog identities: yes, normalization/source
@@ -3755,7 +3755,7 @@ remaining component qualifications depend on genuinely missing evidence: yes, DG
 primary rights and full build/source/runtime evidence; (13)
 exhaustive roadmap can be generated without inventing major new contracts: **yes**, including precisely scoped native
 remediation, source/interop investigations and runtime/external qualification tasks. Not every resulting task can be
-READY or DONE immediately. ROADMAP remains schema/policy only; no implementation tasks generated.
+READY or DONE immediately. Phase 2 now populates ROADMAP under that schema/policy; this historical architecture closure did not implement application code.
 
 Preserved totals: **179 FEAT, 187 SET, 42 WF, 18 M, 20 P, 36 EV, 24 Q, 16 T, 14 G, 26 ADR**; new stable interface/entity
 registers **18 CON-M, 26 ENT**. Reference has 3 native product targets (2 apps/1 extension), 4 widget kinds and no
@@ -3841,3 +3841,8 @@ repository integrity; they do not certify a release or replace legal review wher
   authentication/provisioning, Apple account operation or external permission request was performed. Relevant
   application/security/device gates remain NOT_RUN. Primary legal texts, exact source grants, package metadata and
   static bytes were checked; no universal patent, platform-contract or artifact redistribution clearance is asserted.
+
+
+## Phase 2 roadmap allocation
+
+The [populated roadmap](ROADMAP.md#task-index-and-current-counts) allocates every accepted FEAT/SET/WF/CON/ENT/P/ADR/T/G/Q/DEP/CRATE/BIN/DG record to concrete work, including material audit qualifications. Task counts/readiness/milestones/batches and execution evidence belong there. This changes no public contract, source pin, component disposition, iOS15 floor or full-parity requirement; all implementation/runtime/release work remains unexecuted. Prior Phase 1.5/1.6 validation records remain dated historical evidence.
