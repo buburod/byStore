@@ -87,7 +87,7 @@ byStore/
 │   │   ├── Package.swift
 │   │   ├── Sources/
 │   │   │   ├── Identity/               # typed account/team/device/app/source/generation IDs
-│   │   │   ├── Accounts/               # session/challenge/provider ports, secret references
+│   │   │   ├── Accounts/               # session/challenge/provider ports
 │   │   │   ├── Provisioning/           # key/profile/bundle plan, entitlement authorization
 │   │   │   ├── Artifacts/              # manifests, policies, stage/artifact lifetime contracts
 │   │   │   ├── Device/                 # pairing/route/capability/service-lease contracts
@@ -95,9 +95,9 @@ byStore/
 │   │   │   ├── Catalog/                # feed/version/track/news/permission value models
 │   │   │   ├── Backups/                # helper identity/copy/result/backup schema
 │   │   │   ├── DeveloperTools/         # JIT/DDI prerequisites and observed result contracts
-│   │   │   ├── Operations/             # phase/effect ledger, progress, errors/decision ports
+│   │   │   ├── Operations/             # reducer, evidence, decision and observation contracts
 │   │   │   ├── Settings/               # typed key schema, defaults and change plans
-│   │   │   └── Repositories/           # only genuinely shared storage capability contracts
+│   │   │   └── Repositories/           # shared protected values and storage capabilities
 │   │   └── Tests/                      # pure domain/state/policy tests and synthetic fixtures
 │   ├── ByStoreWorkflows/
 │   │   ├── Package.swift
@@ -161,7 +161,7 @@ byStore/
 ├── Tests/
 │   ├── Integration/                    # real adapter + local synthetic service tests
 │   ├── UI/                             # onboarding/settings/progress/editor/intent presentation
-│   ├── DeviceAcceptance/               # authorized physical-device harness and evidence capture
+│   ├── DeviceAcceptance/               # opt-in ByStoreDeviceAcceptanceTests target
 │   ├── Fixtures/
 │   │   ├── Catalogs/                   # schema/track/permission/news compatibility
 │   │   ├── Archives/                   # small legal hostile-path/ZIP fixtures
@@ -169,7 +169,7 @@ byStore/
 │   │   ├── PairingProtocols/           # synthetic/masked field shapes and protocol peers
 │   │   ├── Backups/                    # synthetic container trees and helper manifests
 │   │   └── Migrations/                 # independent byStore store/DTO revisions
-│   └── TestPlans/                      # runnable suites; hardware/network gates explicit
+│   └── TestPlans/                      # ByStoreLocal and separate ByStoreDeviceAcceptance plans
 ├── scripts/                            # reviewed build/package/check tooling, no secret fixtures
 └── docs/                               # exactly the four planning docs + unchanged references
 ```
@@ -225,6 +225,17 @@ Code comments explain non-obvious protocol/ownership/compatibility reasons and c
 do not add meaningless test reminders or copy broad stale comments from reference code.
 
 ## Domain models and interfaces
+
+Use the canonical shared declarations in
+[Architecture's module contracts](ARCHITECTURE.md#shared-contract-vocabulary). `DecisionPort` uses the existing
+attempt-bound Domain values. Translate SwiftUI lifecycle state in the app. Observation ports expose the committed
+envelope over the existing reducer events and snapshots. The owner applies recovery through the reducer, and M17
+commits and replays its results. Preserve the reducer's types at the boundary.
+
+Declare the protected input/reference/export contracts in Domain independently of the owner-approved mutation
+batches. Keep backing bytes, raw paths and native handles with their authorized adapter, with owner/scope,
+generation, deadline, one-use claim and drain checks before access or cleanup. Wire DTOs are separate from Domain
+DTOs. Map them at app composition or ingress. Widget/helper products have no Domain or vault dependency.
 
 Domain types **MUST** be immutable Sendable values wherever possible. Wrap IDs so AccountID, TeamMembershipID, DeviceID,
 CertificateFingerprint, OriginalBundleID, EffectiveBundleID and OperationID cannot be interchanged. Use typed enums for
@@ -395,6 +406,18 @@ repaired behavior. No clone-and-delete/rename foundation, no blind broad refacto
 framework, no rewriting SRP/signing/device protocols merely for stylistic consistency.
 
 ## Testing standards and quality gates
+
+Use the app-hosted `ByStoreIntegrationTests` target and the existing `ByStoreLocal` plan for app integration and
+fixture-driven presentation tests. SwiftPM unit tests remain in their packages. Give new Xcode-managed source and
+test files explicit target membership in `project.pbxproj`. Record the membership edit in the task's expected paths
+and require the target producer before compiling any test. Keep fixture checks independently runnable.
+
+BST-APP-0014 supplies the separate app-hosted `ByStoreDeviceAcceptanceTests` XCTest target, shared
+`ByStoreDeviceAcceptance` scheme and same-named test plan. Device files belong only to that test bundle.
+The [device validation contract](roadmap/execution-contract-and-validation.md#physical-device-validation) defines
+compile and execution commands, isolated configuration, authorization, result capture and gate ownership. Use
+Swift 6 complete concurrency and the iOS 15 floor. An unavailable authorized cell is BLOCKED. Local and unsigned
+SDK builds record their own evidence, and every required platform behavior needs its own observed receipt.
 
 Use XCTest for iOS integration/UI and suitable package tests; Swift Testing may be used for pure/package tests if the
 selected toolchain/deployment execution matrix supports it. Do not add a test framework dependency without need. Tests

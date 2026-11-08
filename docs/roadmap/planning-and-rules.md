@@ -2,11 +2,9 @@
 
 # byStore implementation roadmap
 
-Phase 2 baseline 2026-11-06. [Phase 2.5 execution audit](execution.md#phase-25-execution-readiness) 2026-11-07.
-Application
-implementation and runtime/release
-qualification have not started. Tasks below are planned work, not execution authorization for restricted operations. All
-statuses derive from the actual records; all DONE values are false.
+The Phase 2 baseline dates to 2026-11-06 and the [Phase 2.5 execution audit](execution.md#phase-25-execution-readiness)
+to 2026-11-07. The [current index](task-index.md#canonical-execution-sequence) shows the actual recorded statuses and
+derived completion. A plan does not authorize restricted operations.
 
 ## Purpose and full-parity requirement
 
@@ -350,17 +348,31 @@ equivalent-compatibility procedure.
 
 ## Execution strategy and graph semantics
 
-The implementation dependency DAG below is authoritative; phase/batch labels are scheduling aids. Each task dependency
-supplies its required output, evidence, accountable owner and `blocks` stage. The preserved schema adds an explicit
-`redistribution_release` list to distinguish release-only edges; the original four dependency categories remain intact.
-Capability/data requirements carry their own typed evidence rather than treating cached flags as prerequisites met.
+Task specifications own the dependency edges, their required outputs, evidence, owners and `blocks` stages. The
+[canonical index](task-index.md#canonical-execution-sequence) derives its order from those edges. The execution batch
+table supplies stable membership and tie preferences. Order batches and their members topologically, using the
+previous listed order and then the stable ID to break ties among available nodes. Batch IDs, milestone numbers and
+task-file ranges do not encode execution positions.
 
-A task consumes predecessor artifacts, not just their status label. READY means there is no missing implementation input
-for that task's declared scope. DRAFT means named producer outputs are not implemented yet; re-evaluate readiness after
-their required checks. BLOCKED names a genuinely missing external decision/artifact/grant/environment for that task;
-synthetic preparation can continue. Integration/redistribution approval is independent of those code states. Runtime
-gate rows refer to exact target/mode cells; remote Anisette acceptance is separated from the aggregate local+remote G03
+The `redistribution_release` list identifies distribution inputs. The graph schedules all declared task handoffs so
+later validation and release receipts have a place in the plan. The `implementation` stage alone controls task-output
+readiness for starting implementation. Capability and external data predicates still require their own scoped evidence.
+
+A task consumes the named predecessor artifacts and scoped checks. The index counts undelivered implementation
+producers using the recorded status, which is a planning signal. READY also requires review of the actual output,
+contract scope and applicable prerequisites. DRAFT can remain after the graph inputs are delivered if the exact scope
+or evidence needs review. BLOCKED names the missing implementation input or external decision. Runtime gate rows refer
+to exact target and mode cells. Remote Anisette acceptance remains separate from the aggregate local and remote G03
 gate.
+
+Existing `Unimplemented producer outputs` blocker strings and `No current application files exist` path notes record
+their planning snapshot. Use the typed stages and current index for live producer readiness. Preserve those recorded
+blockers and all separately named external or validation gates when updating a task. Integration tests use the
+workspace's ByStoreIntegrationTests target. Each task that creates an app-hosted XCTest needs the workspace target
+as an implementation prerequisite, directly or through an earlier implementation edge. Name any concrete interface,
+fixture or runner compiled by the suite. Record Xcode target membership in the task paths. Device suites use the
+separate opt-in [physical-device validation contract](execution-contract-and-validation.md#physical-device-validation).
+Actual signing, service, grant and hardware evidence stays at the required validation or distribution stage.
 
 Interpret the existing edge categories by the output consumed.
 
@@ -387,7 +399,7 @@ No feature→its-own-validation-task back edge is introduced: the feature implem
 later qualification task consumes that implementation. Mandatory use restrictions remain in validation_gates/capability
 predicates; they are not fictitious code prerequisites. Final parity audits every task output, mandatory evidence and
 gate qualification. Its direct release edges are a
-scheduling frontier over all 350 prerequisite tasks. All raw task edges are acyclic, as are the stage-specific handoffs.
+scheduling frontier over the other 351 tasks. All raw task edges are acyclic, as are the stage-specific handoffs.
 
 Use the computed chain in the canonical graph. Independent work includes typed ports and pure configuration,
 native source and toolchain evidence, fake-driven UI, and bounded catalog policies. Selected native repairs,

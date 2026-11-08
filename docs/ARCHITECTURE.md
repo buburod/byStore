@@ -1811,7 +1811,7 @@ modules.
 |------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Scope                                    | installationID, optional accountID + teamID, deviceID, appID, sourceID; only meaningful fields for the operation. TeamID is always paired with AccountID for authorization.                                                                               |
 | FrozenContext                            | operationID, Scope, configuration revision, account/session/team/device/pairing generations, deadline, interaction policy, artifact/profile/identity plan digests. Persist references, never credentials.                                                 |
-| DecisionRequest / DecisionAnswer         | request UUID, operation ID, kind, redacted choices, scope generation, expiry; answer is selected/cancelled/unavailable. Only the matching unexpired request accepts an answer once.                                                                       |
+| DecisionRequest / DecisionAnswer         | BST-APP-0003 values bind redacted choices and answers to a request, operation, attempt, generations and monotonic expiry. The owner validates and consumes an offered answer once. Cancellation and unavailable interaction use Failure.                  |
 | OperationHandle                          | OperationID + observation cursor. Detaching observation never cancels the operation. Events are sequenced, bounded, replayable from journal checkpoints; progress may be coalesced, state/effect/result events may not be dropped.                        |
 | SecretInput / SecretRef / SessionLease   | Consume-once protected input; scoped opaque vault reference; in-memory expiring authorized session with generation. No description/Codable of secret material. Adapter may borrow bytes only for the call.                                                |
 | ArtifactRef / ArtifactLease / StageLease | Immutable content digest + manifest ID; bounded read lease; exclusive operation-owned writable stage. Only M08 creates/promotes stages, M17 supplies mechanics. Explicit async release, idempotent close; deinit is a leak backstop, not awaited cleanup. |
@@ -1835,22 +1835,116 @@ Reads may stop promptly. Mutations journal their accepted/unknown effects before
 exactly once with final snapshot or typed observation error. Public synchronous functions are pure validation/formatting
 only.
 
-All operation owners M08/M11/M12/M13 additionally implement this shared observation/lifecycle seam; it defines real
-shared behavior, not an implementation-per-type abstraction:
+### Decision interaction boundary
+
+M01 owns the shared Domain declaration. BST-APP-0031 publishes `DecisionPort` in
+`ByStoreDomain/Sources/Operations/DecisionPort.swift`. It depends on BST-APP-0002/0003 values. BST-ACC-0012 and
+BST-DEV-0028 consume it in `login` and `pair`. BST-APP-0005 injects a scene-bound adapter or an explicit unavailable
+adapter. BST-APP-0015 presents prompts and routes `AppShellPort.answer` to the same in-flight rendezvous. Accounts and
+DeviceConnectivity need only the injected port and retain authority over their own decisions.
+
+```swift
+protocol DecisionPort: Sendable {
+    func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer
+}
+```
+
+The broker correlates one pending wait by `DecisionID`, bounds it by the injected monotonic deadline and resolves it
+once
+on answer, expiry, cancellation or scene loss. A nonforeground policy or missing eligible scene returns a redacted
+`Failure` with `.userInteraction / .unavailable / .awaitingDecision` and user-action disposition. Expiry at or after
+the deadline returns `.deadlineExceeded`; caller cancellation returns `.cancelled`. An explicitly offered cancel or
+reject choice can also be returned as an answer. After the await the workflow validates the answer against the live
+`DecisionValidationContext` and consumes its request ID in the same owner-isolated step before any effect. A replay,
+late callback, generation change or mismatched request/attempt cannot supply consent. Neither queue nor persist prompts
+or answers across process death. The next live attempt must obtain fresh authority. Typed team/device/challenge
+selection stays with the owning workflow. Password, OTP, PIN and pairing data stay on the protected input boundary.
+The workflow-facing labels in this contract describe outcomes. Use the delivered `Failure` / `FailureClassification`
+and its typed codes for this boundary. Do not duplicate the error envelope.
+
+### Shared operation observation and recovery
+
+BST-OPS-0001 owns `OperationSnapshot`, `OperationEvent`, `OperationPlan`, `OperationEffectIntent`,
+`OperationResumeEvidence`, `OperationRecoveryResumeEvidence` and `OperationCommitReceipt`. BST-APP-0002/0003
+own the referenced IDs, generations, evidence, certainty, failures and deadlines. The semantic `EffectIntent` in
+CON-M05/06/10 means the existing `OperationEffectIntent`. Exact resource/version preconditions live in the owning
+typed command and write-ahead record bound to that intent's operation, attempt and effect IDs. Reconcile from those
+same preconditions and independent readback.
+
+BST-ART-0022 owns the first shared Domain declaration in
+`ByStoreDomain/Sources/Operations/OperationObservationPort.swift`. It is compiled with the M08 contract using the
+existing reducer values and before the M11 port, which itself consumes M08's artifact contract. M08, M11, M12 and M13
+implement the seam for their own operations. BST-PST-0009 consumes the shared owner/event values for the journal
+contract. BST-PST-0004/0005 implement commit, replay and fan-out. Each operation owner implements its own execution
+and recovery policy.
 
 ```swift
 protocol OperationObservationPort: Sendable {
     func snapshot(_ id: OperationID) async throws -> OperationSnapshot
-    func events(_ id: OperationID, after: EventSequence) async throws -> AsyncThrowingStream<OperationEvent, Error>
+    func events(_ id: OperationID, after: EventSequence) async throws -> AsyncThrowingStream<CommittedOperationEvent, Error>
     func cancel(_ id: OperationID) async throws -> CancelDisposition
     func reconcile(_ id: OperationID) async throws -> RecoveryPlan
 }
 ```
 
-The owning module checks operation kind/owner, calls M17 journal mechanics, and alone chooses a recovery plan; observer
-cancellation detaches only. Unknown ID is invalidInput, wrong owner conflict. SigningExportRequest contains original
-artifact+customization/profile/identity plan and package/export policy; it follows signExport journal states, not a
-hidden untracked task.
+- `OperationOwner` is the fixed mapping from reducer kind to M08 (signExport), M11 (app commands including child
+  installs), M12 (backup/deactivate/activate/restore) or M13 (jit). A journal request verifies the recorded owner,
+  operation and scope. Unknown IDs and out-of-range cursors fail as invalid input. A wrong owner is an authorization
+  conflict. `OperationHandle` holds the durable `OperationID` and a committed `EventSequence` cursor. Submitting
+  the same request with the same plan returns the existing operation; observing or detaching it cannot submit it again.
+- A `CommittedOperationEvent` carries the accepted reducer `OperationEvent` and its committed revision, attempt,
+  generations and aggregate effect certainty. Include the final committed `OperationSnapshot` on a terminal
+  transition. Derive every resulting field from the same post-CAS snapshot.
+  Its cursor is the reducer's post-transition revision, independent of progress sequence. A recovery transition can
+  change the resulting attempt ID. The event retains the pre-transition attempt it validated. No uncommitted, rejected
+  or duplicate event is published. Replay strictly after the supplied cursor, then follow live commits without gaps or
+  duplicates at the handoff. Only progress can be coalesced. On a pruned cursor return a typed unavailable error with
+  snapshot resync; never skip a retained state/effect/result event. A terminal event ends the stream once. An observer
+  already at the terminal cursor gets an empty completed stream and can read the immutable terminal snapshot.
+- `CancelDisposition` is `accepted`, `alreadyTerminal` or `awaitingUninterruptibleCall`. A repeated cancel is
+  idempotent. Detaching an observer only ends its stream. Cancel stops new work and drains outstanding calls under
+  their original ownership. The reducer and committed evidence determine the outcome, including partial or unknown.
+- `RecoveryPlan` is a redacted owner proposal bound to operation ID, attempt ID, scope, plan version, committed
+  revision, current generations and a monotonic expiry. It classifies resume local checkpoint, start new attempt,
+  observe/reconcile effects or require user action. Carry the exact checkpoint/effect IDs, certainty and available
+  `Observation` / `EffectReceipt` facts. Use the existing reducer evidence to record accepted transitions, and the
+  existing commit receipt to assert a committed outcome. Readback must match the subject, service and generation.
+  A service acknowledgement cannot substitute for independently required evidence.
+- M11's `recover` consumes a one-use `RecoveryAuthorization` bound to the exact plan revision, action, live
+  scope/generations and expiry. The owner creates it after required policy/user approval. Validate it and commit its
+  use in the reducer/journal CAS so concurrent or stale recoveries fail. Other owners use the same plan semantics and
+  their existing entry points. Reconciliation is observe-only until uncertainty is resolved. A compatible local
+  checkpoint can resume only through the reducer's allowed transition. A permitted retry uses a fresh attempt, or a
+  new linked operation after a terminal failure/cancellation. Process restart revalidates durable wall-clock bounds,
+  inputs and live generations; it invalidates transient monotonic deadlines and approvals.
+
+`SigningExportRequest` retains the original artifact, customization/profile/identity plan and package/export policy.
+Standalone signing uses the same `signExport` journal states. All observed values and recovery proposals exclude
+credentials, raw replies, native resources and unredacted diagnostics.
+
+### Shared protected values
+
+M17 owns the shared Domain declarations in `ByStoreDomain/Sources/Repositories/ProtectedValues.swift`
+(BST-PST-0010). The declarations depend only on delivered identity, deadline and failure values. They can compile
+before the M03/M04/M06/M10/M12/M18 ports. BST-PST-0009 uses the same types for its command and receipt layer, after
+those business owners publish their own approval DTOs. BST-PST-0002/0003 implement vault/file mechanics. The
+business owner authorizes the use; possession of a value or knowledge of an ID alone grants no access.
+
+| Contract                              | Lifetime and authorized use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `SecretInput`                         | Opaque consume-once in-memory handle to owner-isolated protected input. Bind issuance to intended owner, purpose, scope, attempt/generations and deadline. App presentation captures and hands off; only the named Accounts challenge/login or approved pairing, provider, identity or transfer adapter can consume its corresponding input. Actor claim occurs before lending, and concurrent/late/double claims fail. Discard on cancellation, rejection or expiry.                                                                                                                                                                                                    |
+| `SecretRef`                           | Opaque, scoped identifier for M17-vault material. An entity may persist a ref only where its ENT/P contract permits it. M17 verifies the calling owner, expected scope, generation, purpose and protection class for every borrow. M03 sessions, M04 provider state, M06 signing keys and M10 pairing records remain separately scoped. Presentation, extensions and diagnostics receive no vault capability.                                                                                                                                                                                                                                                            |
+| `ExportProtection` and `ExportLease`  | The exporting owner validates purpose, recipient/destination, approved format and protection, explicit consent and any consume-once passphrase before issuing an opaque bounded lease on an immutable staged output. M06 (identity), M10 (pairing), M12 (protected transfer) and M18 (sanitized diagnostics) authorize only their own outputs. The app share bridge may claim once for that exact handoff. M17 enforces root, scope/generation, use and expiry and closes idempotently. Every abort, cancellation, timeout or completion releases the lease. Drain an active read before cleanup; process restart invalidates the lease and reclaims its staging output. |
+| `FileScope` and `DeleteAuthorization` | FileScope binds the protected root, owner, operation/scope, allowed actions and validity bounds. Paths are resolved descriptor-relative inside M17. A deletion approval binds the exact pairing or backup identity and expected revision, scope, generation, owner and expiry. M10 and M12 each authorize their own subjects and validate reference/drain/tombstone rules before deletion. Diagnostics accepts only its supplied explorer scope and existing owner maintenance approvals.                                                                                                                                                                                |
+
+Across actors only immutable Sendable opaque values or explicitly scoped leases cross. The issuing actor or adapter
+owns the backing resource and releases it after the call drains. No escaping borrowed pointers, byte buffers or raw
+URLs that act as reusable authority. Live handles and leases are transient and non-Codable. Persist only the allowed
+opaque `SecretRef` or committed redacted receipt. No secret data or private paths in descriptions, diagnostics,
+operation snapshots, ordinary persistence or test fixtures. Scope change, lock, expiry or cancellation prevents further
+use; drain, release and best-effort clear active protected resources without freeing bytes still in use.
+Portal and Provisioning use the M03-issued `SessionLease` within its approved purpose. The M08 signing adapter borrows
+key material only through M06's `SigningLease`. The leases are limited to their exact calls and purposes.
 
 ### Execution and dependency policy
 
@@ -1887,7 +1981,7 @@ protocol AppShellPort: Sendable {
     func bootstrap(_ launch: LaunchInput) async throws -> LaunchSnapshot
     func route(_ input: UntrustedRoute, interaction: InteractionPolicy) async throws -> RouteDecision
     func answer(_ request: DecisionID, with answer: DecisionAnswer) async throws
-    func transition(_ phase: ScenePhase) async
+    func transition(_ phase: AppScenePhase) async
 }
 ```
 
@@ -1895,6 +1989,8 @@ protocol AppShellPort: Sendable {
 schema/config readiness, interrupted operation IDs, onboarding steps. UntrustedRoute parses only registered
 install/source/pairing/certificate/backup-response/action hosts, bounded parameters and expected one-use nonce; returns
 preview/confirmation/operation navigation, never executes a secret export merely because a URL arrived.
+`AppScenePhase` is a Domain value with active, inactive and background cases. The app adapter maps SwiftUI scene
+updates at the composition boundary. BST-APP-0031 declares the value and BST-APP-0005 wires the mapping.
 
 **Concurrency, cancellation, errors, lifecycle and security:** MainActor UI; startup waits for store/config migration
 then reconciliation. Scene cancellation detaches observers; explicit user cancellation goes to the operation owner.
@@ -1966,6 +2062,9 @@ protocol AccountsPort: Sendable {
 AccountSnapshot never contains tokens. ChallengeProgress is waiting/succeeded/repairRequired; attempt-bound
 trusted-device/SMS/repair answers cannot be reused. SessionStatus distinguishes stored/unverified, live accepted,
 expired, invalidated and locked; a stored token is not live validity.
+`AccountTransferCandidate` belongs to the M03 Domain contract (BST-ACC-0012). M12 supplies a validated staged
+candidate to M03 for approval. M04 and M06 likewise own their candidate/approval values. No M03 dependency on M12
+is needed. Candidate records carry scoped protected references and allowlisted metadata.
 
 **Concurrency, cancellation, errors, lifecycle and security:** Actor per account plus a selection actor; serialize
 login/2FA per account. Fresh SRP client per attempt, server proof precedes accepted session/key use. Network cancel
@@ -2033,8 +2132,9 @@ protocol PortalPort: Sendable {
 
 **Inputs/outputs and resource ownership:** PortalQuery enumerates device/AppID/group/certificate/profile by account+team
 and pagination. PortalCommand registers/updates/removes a device, AppID, group, association, certificate CSR or profile;
-typed commands validate team resource IDs. EffectIntent includes operation/effect UUID, resource key and expected
-revision. Receipts retain remote IDs/status, not credentials. Server IDs are scoped, not global authority.
+typed commands validate team resource IDs. The typed command and write-ahead record bind the exact resource key
+and expected revision to the common `OperationEffectIntent`. Receipts retain remote IDs/status, not credentials.
+Server IDs are scoped, not global authority.
 
 **Concurrency, cancellation, errors, lifecycle and security:** Account/team-scoped serial mutation lane; reads may
 overlap with bounded concurrency. Cancel before request sends no mutation; sent request with lost response becomes
@@ -2134,7 +2234,7 @@ baseline:** [EV-09](#ev-09), [EV-12](#ev-12), [EV-14](#ev-14).
 packaging, content cache and cleanup. Signing engine is an adapter behind this contract.
 
 ```swift
-protocol ArtifactsPort: Sendable {
+protocol ArtifactsPort: OperationObservationPort {
     func submitExport(_ request: SigningExportRequest, idempotencyKey: RequestID) async throws -> OperationHandle
     func acquire(_ input: AcquisitionSpec, policy: AcquisitionPolicy) async throws -> ArtifactLease
     func inspect(_ artifact: ArtifactRef, policy: ArchivePolicy) async throws -> BundleManifest
@@ -2233,6 +2333,13 @@ protocol DeviceConnectivityPort: Sendable {
 Device gateway section. PairingInput is an untrusted copied record plus protocol and expected identity; parsing does not
 establish authentication. PairingRequest includes active/client or passive/listener role, interface/endpoint, consent
 challenge and bounded deadline. Native resources never leave the actor.
+For a protocol that requests a user PIN after peer discovery, inject the M10-only `PairingPINPort` from
+BST-DEV-0028. Its `requestPIN(for: PairingPINChallenge) async throws -> SecretInput` takes a transient typed
+challenge bound to the expected peer, operation/attempt, scope/generations and deadline. M10 verifies the returned
+handle and claims it once before protocol use. BST-APP-0024 owns protected entry and BST-APP-0033 binds it.
+Consent still travels through DecisionPort. Passive listeners that generate their own PIN keep it in their
+protected session; if required, present it only through the scoped active pairing UI. No PIN enters decision
+choices, journals, URL callbacks or diagnostic DTOs.
 
 **Concurrency, cancellation, errors, lifecycle and security:** One lifecycle actor and one serialized blocking lane per
 live device session; no actor reentrancy around a raw handle. Target/backend/record/route generation change drains
@@ -2255,13 +2362,9 @@ baseline:** [EV-03](#ev-03), [EV-04](#ev-04), [EV-05](#ev-05), [EV-25](#ev-25), 
 installed metadata and durable effects. This is the sole writer of installed application state.
 
 ```swift
-protocol AppManagementPort: Sendable {
+protocol AppManagementPort: OperationObservationPort {
     func prepare(_ command: AppCommand, context: SelectionContext) async throws -> AppPlan
     func submit(_ plan: AppPlan, idempotencyKey: RequestID) async throws -> OperationHandle
-    func snapshot(_ id: OperationID) async throws -> OperationSnapshot
-    func events(_ id: OperationID, after: EventSequence) async throws -> AsyncThrowingStream<OperationEvent, Error>
-    func cancel(_ id: OperationID) async throws -> CancelDisposition
-    func reconcile(_ id: OperationID) async throws -> RecoveryPlan
     func recover(_ plan: RecoveryPlan, authorization: RecoveryAuthorization) async throws -> OperationHandle
 }
 ```
@@ -2270,6 +2373,10 @@ protocol AppManagementPort: Sendable {
 (trigger), fullResign, remove, installHelper, reinstallOriginal. AppPlan contains frozen scope, expected installed
 revision/signer/IDs, exact required capabilities/artifact/profile plan and user approvals. It cannot be mutated after
 enqueue. RecoveryPlan classifies resume local work, restart attempt, reconcile device, or request user action.
+`SelectionContext` is a shared Domain value from BST-OPS-0025 used by M11 and M12. It captures the selected IDs,
+configuration revision, live generations, expected installed revision, interaction policy and deadline. The owner
+validates current selection and freezes the plan before submit. No session credential, live handle or mutable UI
+selection crosses the port. BST-OPS-0025 consumes M08's artifact values, M07's profile plan and M10's capabilities.
 
 **Concurrency, cancellation, errors, lifecycle and security:** App coordinator actor plus DB-backed lock on
 (DeviceID,effective main bundle ID), including child extension/profile effects; self-update additionally locks product
@@ -2293,7 +2400,7 @@ baseline:** [EV-13](#ev-13), [EV-14](#ev-14), [EV-15](#ev-15), [EV-16](#ev-16), 
 account-transfer candidates. Backups is not device-wide backup or Keychain extraction.
 
 ```swift
-protocol BackupsPort: Sendable {
+protocol BackupsPort: OperationObservationPort {
     func plan(_ request: BackupRequest, context: SelectionContext) async throws -> BackupPlan
     func submit(_ plan: BackupPlan, idempotencyKey: RequestID) async throws -> OperationHandle
     func acceptHelper(_ response: HelperResponse) async throws -> HelperReceipt
@@ -2301,8 +2408,6 @@ protocol BackupsPort: Sendable {
     func restore(_ request: RestoreRequest, idempotencyKey: RequestID) async throws -> OperationHandle
     func importAccount(_ input: ProtectedTransferInput) async throws -> AccountTransferCandidate
     func delete(_ id: BackupID, authorization: DeleteAuthorization) async throws
-    func cancel(_ id: OperationID) async throws -> CancelDisposition
-    func reconcile(_ id: OperationID) async throws -> RecoveryPlan
 }
 ```
 
@@ -2311,6 +2416,8 @@ installed ID/revision/original payload/identity/groups, helper nonce and expecte
 AccountTransferCandidate is fully decrypted/validated in isolation and handed to Accounts/Identities/Anisette through an
 app-composed commit protocol, never an implicit signout. HelperResponse only identifies a manifest receipt; never a path
 to trust without validation.
+BST-BAK-0019 owns the Domain `HelperResponse`. BST-BAK-0003 owns the versioned `HelperTransfer` wire DTOs.
+BST-BAK-0006 maps validated callback input at the app boundary before it reaches the Backups port.
 
 **Concurrency, cancellation, errors, lifecycle and security:** Coordinator actor holds same target lock through child
 M11 installs using explicit parent lock token; child may not reacquire/deadlock. M12 cannot mutate another owner
@@ -2334,13 +2441,11 @@ baseline:** [EV-23](#ev-23), [EV-24](#ev-24), [EV-30](#ev-30).
 ephemeral JIT sessions.
 
 ```swift
-protocol DeveloperToolsPort: Sendable {
+protocol DeveloperToolsPort: OperationObservationPort {
     func prerequisites(_ request: JITRequest) async throws -> DeveloperPrerequisites
     func prepareImage(_ target: DeveloperTarget) async throws -> DeveloperImagePlan
     func submit(_ request: JITRequest, idempotencyKey: RequestID) async throws -> OperationHandle
     func session(_ id: JITSessionID) async throws -> JITObservation
-    func cancel(_ id: OperationID) async throws -> CancelDisposition
-    func reconcile(_ id: OperationID) async throws -> RecoveryPlan
 }
 ```
 
@@ -2450,6 +2555,11 @@ protocol WidgetBridgePort: Sendable {
 display name/icon refs/expiry/activity and bounded error summary; excludes account/team/device identifiers and
 signing/profile/pairing/backup bytes. AppActionEnvelope has nonce, action kind, selected opaque ID and expiry; app
 revalidates against private truth. Selection/instance/pagination settings follow OS/session rules.
+BST-WGT-0010 declares the Domain envelope. BST-WGT-0005 owns the independently versioned projection and action
+DTOs in the widget wire namespace. BST-BGD-0009 decodes the action in the app intent adapter, rejects stale,
+unsupported or replayed input and routes the validated Domain value. M01 maps Domain projections to wire DTOs in
+BST-APP-0035. Widget code never imports Domain. The two schemas share behavior at the boundary and evolve under
+separate validation.
 
 **Concurrency, cancellation, errors, lifecycle and security:** App actor serializes atomic JSON+icon generation then
 reload request; extension reads immutable generation, falls back on missing/incompatible data. Cancel publication leaves
@@ -2481,12 +2591,15 @@ protocol PersistenceSecurityPort: Sendable {
 ```
 
 **Inputs/outputs and resource ownership:** OwnerMutationBatch is an allowlisted owner-specific enum, not arbitrary
-dictionary/object graph. A transfer batch contains M03/M04/M06 approved candidate records with matching import
+dictionary/object graph. BST-PST-0009 defines the allowlisted storage record payloads for nontransfer cases. Business
+repositories map their own values and retain authority over the operation. A transfer batch contains M03/M04/M06
+approved candidate records with matching import
 transaction ID and expected scope generation; M17 verifies all approvals and atomically promotes their DB
 visibility/selection only after vault/file receipts exist. Owners consume a commit notification to update actor
 snapshots; a crash rebuilds from the committed revision. Staging never publishes the candidate to active readers.
 Missing approval/stale generation aborts with conflict; release staged refs on abort. JournalCommand atomically creates
-plan+dedup+lock, compare-and-swaps transitions/effects, or commits outcome+installed state+outbox. VaultReceipt returns
+plan+dedup+lock, compare-and-swaps transitions/effects, or commits outcome+installed state+outbox. It uses the common
+OperationOwner and committed observation types. VaultReceipt returns
 opaque refs or bounded borrow lease, never secret bytes in a general DTO. FileScope grants exact root+operation+allowed
 actions; paths are validated descriptor-relative.
 
@@ -3467,11 +3580,12 @@ hanging continuation if no operation is created. Widgets do not open Apple sessi
 scheduling is an outbox consumer with independent error, warning times and OS authorization; failures cannot falsify
 mutation results.
 
-tvOS HTTP upload remains an M08 acquisition adapter with explicit listener lifetime/bind/nonce/size/path checks; Top
-Shelf is a platform projection target requirement and unmatched historical `apps` deep links receive explicit
-unsupported route until implemented. Architectural scope is fixed: preserve these branches, add availability-specific
-targets/adapters only for their qualified platform delivery. Their unqualified status does not block iOS domain/store
-tests or remove feature IDs. No new targets or source files were created by this phase.
+M10 owns the tvOS HTTP listener transport (FEAT-168, BST-DEV-0027), including scoped bind, nonce, size and lifetime
+checks. It delivers bounded, untrusted input to the app for typed dispatch. M08 owns IPA acquisition and archive
+validation, M10 owns pairing records, and M12 owns backup inputs and export authorization. BST-WGT-0009 wires those
+platform routes at the app boundary while keeping the separate Top Shelf target projection-only. There is no
+cross-workflow import or generic listener access to owner roots. Unmatched historical `apps` links return an
+explicit unsupported route. Qualify each platform and delivery cell separately from the iOS Domain/store work.
 
 ## Testing and functional equivalence
 
@@ -3514,6 +3628,12 @@ boundaries. Enumerate meaningful supported combinations; do not claim the Cartes
 evidence. Qualify unavailable branches explicitly without deleting their requirement.
 
 ## Runtime validation gates
+
+The physical iOS XCTest suites run through the separate opt-in app-hosted device plan defined in
+[the roadmap validation contract](roadmap/execution-contract-and-validation.md#physical-device-validation).
+Local fixture runs and generic builds can qualify their own assertions. Each physical cell needs authorization,
+an exact signed product and observed platform/service behavior. OS-driven or destructive steps that replace or
+terminate the test host require the gate's separately recorded device procedure.
 
 | Gate                                             | Required result before functional qualification                                                                                                                                                                                  |
 |--------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -3849,6 +3969,6 @@ repository integrity; they do not certify a release or replace legal review wher
 
 The [populated roadmap](roadmap/task-index.md#task-index-and-current-counts) allocates every accepted
 FEAT/SET/WF/CON/ENT/P/ADR/T/G/Q/DEP/CRATE/BIN/DG record to concrete work, including material audit qualifications. Task
-counts/readiness/milestones/batches and execution evidence belong there. This changes no public contract, source pin,
-component disposition, iOS15 floor or full-parity requirement; all implementation/runtime/release work remains
-unexecuted. Prior Phase 1.5/1.6 validation records remain dated historical evidence.
+counts/readiness/milestones/batches and execution evidence belong there. The stabilization allocations above refine
+previously unimplemented signatures and ownership under the accepted contracts. The source pins, component
+dispositions, iOS 15 floor and full-parity requirements are preserved. Prior validation records remain dated evidence.

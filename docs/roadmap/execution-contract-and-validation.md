@@ -16,6 +16,84 @@ extra planning documents. Update the same four authorities through established c
 changes. Recompute both crosswalks and DAG after dependency changes; preserve original IDs/status history and
 distinguish new source facts from observations.
 
+## Physical-device validation
+
+[BST-APP-0014](tasks-001-038.md#bst-app-0014) creates `ByStoreDeviceAcceptanceTests`, an iOS XCTest bundle with
+`ByStore.app` as its test host. The shared `ByStoreDeviceAcceptance` scheme and
+`Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan` select only that test target. Inherit the app's supported
+configuration, iOS 15 deployment floor and Swift 6 complete concurrency checks. Use serial execution and bounded
+timeouts. Keep membership explicit in `project.pbxproj`. The runner does not become a dependency of any shipping
+product. `ByStoreLocal` continues to select app-hosted `ByStoreIntegrationTests`, including fixture-driven
+presentation tests under `Tests/UI/`. Package XCTest remains independent.
+
+The pure preflight predicate in `Tests/Fixtures/DeviceAcceptancePreflight.swift` is shared between test bundles.
+`BSTAPP0014Tests` checks it in the local plan. The device harness checks the requested cases, device/OS
+and exact product configuration against the approved test cell before constructing any effectful adapters. Missing
+or mismatched input refuses the run. Give each cell disposable isolated data and scoped accounts/teams,
+companions and test subjects where required. Approval must cover the actual actions, including destructive steps
+and cleanup. Use an externally supplied local configuration and the intended signed host and test bundle. Use
+the exact product namespace and signed grants from the target evidence for continuity checks. An isolated
+synthetic namespace can qualify only its own behavior. Keep account secrets and machine-specific identifiers out
+of shared plans, fixtures and the roadmap.
+
+Compile-only validation can use the generic iOS SDK with signing disabled. Test-plan listing confirms selection;
+it cannot prove execution or availability on an iOS 15 device. Check effective `TEST_HOST`, `BUNDLE_LOADER`,
+minimum OS, target settings, membership and the fixture preflight assertions independently.
+
+```sh
+xcodebuild -project ByStore.xcodeproj -scheme ByStoreDeviceAcceptance -showTestPlans
+xcodebuild -project ByStore.xcodeproj -scheme ByStoreDeviceAcceptance \
+  -testPlan ByStoreDeviceAcceptance -destination 'generic/platform=iOS' \
+  build-for-testing CODE_SIGNING_ALLOWED=NO
+```
+
+For a signed run, first confirm the chosen Xcode/SDK supports the device OS, developer/trust state, authorized signing
+configuration, installed companions, service reachability and applicable rights/ABI/security gates. Set the local
+variables below for one approved cell. Use one case or a suite only when all selected cases are authorized. Use
+a fresh result path outside the checkout. Do not use an unsigned compile product for execution.
+
+```sh
+xcodebuild -project ByStore.xcodeproj -scheme ByStoreDeviceAcceptance \
+  -testPlan ByStoreDeviceAcceptance -configuration "$BST_ACCEPTANCE_CONFIGURATION" \
+  -destination "platform=iOS,id=$BST_ACCEPTANCE_DEVICE_ID" \
+  -only-testing:"ByStoreDeviceAcceptanceTests/$BST_ACCEPTANCE_TEST_FILTER" \
+  -parallel-testing-enabled NO -resultBundlePath "$BST_ACCEPTANCE_RESULT_PATH" test
+```
+
+For a host-replacing, kill/reboot, system extension or external companion action, record the separately authorized
+device procedure, before/after observations and subsequent launch or readback. A test process's disappearance
+or pre-action success cannot qualify that step. Use the separately planned tvOS target and its platform runner for
+tvOS delivery evidence. The iOS target can exercise only its own slice of G14.
+
+| Device suite and owner task                                                           | Requires live evidence                                                                                                                                    | Local deterministic coverage                                                                   |
+|---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| `G01AcceptanceTests.swift` · [BST-VAL-0027](tasks-314-351.md#bst-val-0027)            | Signed launch on the iOS deployment floor and required OS/device/team cells.                                                                              | SDK compiles, target settings and availability predicates.                                     |
+| `G02AcceptanceTests.swift` · [BST-VAL-0028](tasks-314-351.md#bst-val-0028)            | Authorized account/team session, each supported challenge/repair and applicable Apple service effects. Use the actual trusted-device path where required. | SRP/challenge/proof, stale answers, token rejection and typed failure.                         |
+| `G03AcceptanceTests.swift` · [BST-VAL-0029](tasks-314-351.md#bst-val-0029)            | Qualified local execution on the intended device/ABI and each required real provider mode.                                                                | Provider protocol, transport, mode isolation and state corruption.                             |
+| `G04AcceptanceTests.swift` · [BST-VAL-0030](tasks-314-351.md#bst-val-0030)            | Actual install and launch of independently verified signed output under the selected identity/grants.                                                     | P12/proof/cert/profile and nested code verification with synthetic vectors.                    |
+| `G05AcceptanceTests.swift` · [BST-VAL-0031](tasks-314-351.md#bst-val-0031)            | Actual route, LocalDevVPN return, requested service, authenticated peer, pairing and network/reboot/VPN changes.                                          | Trust/consent, parser, readiness and state transitions with controlled peers.                  |
+| `G06AcceptanceTests.swift` · [BST-VAL-0032](tasks-314-351.md#bst-val-0032)            | Exact backend artifact, selected device operations, IPA and bundle install, profile readback and teardown.                                                | Controlled peer faults, ABI/lifetime checks, short writes and independent result mapping.      |
+| `G07AcceptanceTests.swift` · [BST-VAL-0033](tasks-314-351.md#bst-val-0033)            | Manual/all/background refresh, signer and device-observed main/extension profiles and expiry.                                                             | Profile-only vs full-resign separation, partial and missing receipt.                           |
+| `G08AcceptanceTests.swift` · [BST-VAL-0034](tasks-314-351.md#bst-val-0034)            | Old/new signed product, App Group/Keychain continuity, relaunch/kill/reboot and actual metadata.                                                          | Handoff corruption/replay, reducer recovery and receipt integrity.                             |
+| `G09AcceptanceTests.swift` · [BST-VAL-0035](tasks-314-351.md#bst-val-0035)            | Authorized helper launch, group/container behavior, restore/activate/deactivate and original reinstall.                                                   | Manifest confinement, nonce/receipt validation and interrupted copy.                           |
+| `G10AcceptanceTests.swift` · [BST-VAL-0036](tasks-314-351.md#bst-val-0036)            | Selected hardware/OS image/personalization and independently observed target JIT result.                                                                  | Image/protocol/error fixtures and cancellation/drain.                                          |
+| `G11AcceptanceTests.swift` · [BST-VAL-0037](tasks-314-351.md#bst-val-0037)            | Actual background/suspension/termination, expiration, permission and shortcut effects.                                                                    | Injected budget/deadline, denied permissions and once-only completion.                         |
+| `G12AcceptanceTests.swift` · [BST-VAL-0038](tasks-314-351.md#bst-val-0038)            | OS widget/intent execution, actual group and iOS availability cells.                                                                                      | Versioned projection, selection/pagination and ingress replay.                                 |
+| `G14AcceptanceTests.swift` · [BST-VAL-0040](tasks-314-351.md#bst-val-0040)            | Named platform/optional feature compatibility cells with qualified signed products. Rights and channel inspection remain separate evidence.               | Gate policies, inventory and unsupported-cell classification.                                  |
+| `RemoteAnisetteAcceptanceTests.swift` · [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | Selected authorized real provider/operator and native-free device client cell, independent of local ADI.                                                  | Controlled legacy/v3 requests, operator consent, denial, rotation and native-free link checks. |
+
+G13 keeps its controlled input/security suite under `Tests/Integration`. A fixture can satisfy its bounded parser
+or peer assertion. It cannot certify behavior that needs an exact signed, native or platform cell. Apply the same
+evidence separation to final signed-artifact checks such as BST-VAL-0042.
+
+Record the gate/task/case, redacted command and result-bundle location or digest, counts and skips, matrix revision,
+hardware model/architecture, OS build, Xcode/Swift/SDK, artifact digest and target configuration, redacted
+authorization/team/capability/route identities and required independent observations. Keep raw result bundles
+protected and inspect them for secrets before sharing any evidence. A missing compatible signed host, device, service,
+grant, observer, toolchain or operator authorization keeps that mandatory cell BLOCKED with the reason, owner and
+required evidence. An XCTest skip or an empty filtered result cannot pass a required cell. Track compile, fixture,
+signed execution and platform readback separately.
+
 ## Phase 2 planning validation record
 
 Completed 2026-11-06. This is planning/documentation consistency evidence, not implementation, application tests, device
@@ -48,3 +126,157 @@ success or release clearance.
 Readiness is exhaustive allocation against the accepted pinned inventory. Unknown native internals, actual current
 services/OS/device cells, precise component rights and release materials remain the explicit planned work above;
 planning completeness never certifies their implementation or compatibility.
+
+## Dependency integrity audit
+
+<!-- roadmap-history-checkpoint: 30267b4b8fd6b1c1e00b5751282b4b5137a134e8 -->
+
+For a planning edit, read dependencies and stages from the task records. Check that the full task DAG and its
+batch grouping are acyclic. Order batches and their tasks by prerequisites, retaining the previous relative order
+as the tie-breaker for otherwise eligible entries. Review the index, adjacency list, batch/milestone membership
+and crosswalks together. Preserve the delivered prefix and compare the original records, validation evidence and
+blockers against the review baseline. The checkpoint anchors the five-task delivery sequence in Git.
+
+Verify each task appears once in the index, once in its batch and once in the adjacency view. Verify actual counts,
+links, exact staged edges, producer paths and the final parity closure. Check the current required outputs and
+evidence in a task before treating it as ready. Recheck immutable references, the planned change scope and
+`git diff --check`.
+
+### Findings and repairs
+
+Phase 2's index at `fda42b3` had 266 reversed implementation edges. Phase 2.5 at `d8055d7` added the correct M17
+contract edge and moved BATCH-012 before BATCH-007 in the batch table. It retained the older task index. The roadmap
+split at `a0b97f5` retained that order again. Before this audit, the index placed BST-PST-0001 at 5 and BST-PST-0009
+at 332. Across the catalog, 294
+implementation edges affecting 228 consumers and 24 later-stage edges were reversed. The displayed batch order
+already satisfied all declared edges. Stable batch IDs do not define row order.
+
+CON-M17 and ADR-007/012 put the typed store boundary in Domain and private store mechanics in Infrastructure.
+BST-PST-0009 must supply the typed schema, owner batches and receipts before the store, vault and file implementations
+consume them. Its original input template called for its own outputs. The 18 public-port records now start from their
+accepted contract, shared foundations and the specifically named predecessor outputs. The previous BST-PST-0001
+blocker and all execution evidence are retained.
+
+| Added implementation producer | Consumers                                                                                                      | Accepted output consumed                                                                                    |
+|-------------------------------|----------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| BST-OPS-0001                  | BST-POR-0007, BST-IDN-0017, BST-ART-0022, BST-DEV-0028, BST-OPS-0025, BST-BAK-0019, BST-JIT-0008, BST-PST-0009 | Shared typed effect, observation and journal value baselines under ADR-019 and the relevant CON signatures. |
+| BST-ACC-0012                  | BST-POR-0007, BST-IDN-0017, BST-PRV-0010, BST-PST-0009                                                         | Scoped SessionLease and the M03 owner-approved transfer value under CON-M03/05/06/07/17.                    |
+| BST-ANI-0012                  | BST-PST-0009                                                                                                   | M04 owner-approved transfer value for CON-M17.                                                              |
+| BST-IDN-0017                  | BST-ART-0022, BST-PST-0009                                                                                     | SigningLease and M06 owner-approved transfer value under CON-M06/08/17.                                     |
+| BST-ART-0022                  | BST-CFG-0027, BST-CAT-0018                                                                                     | ArtifactRef and AcquisitionSpec in CON-M02/08/09 signatures.                                                |
+| BST-DEV-0028                  | BST-JIT-0008                                                                                                   | Typed CapabilityRequest under CON-M10/13.                                                                   |
+| BST-VAL-0009                  | BST-DEV-0037                                                                                                   | Recorded toolchain and generation pins required by the final artifact recipe.                               |
+
+These edges carry Domain values or a named build input. Portal still receives a lease as a value, and M17 verifies
+owner approvals without taking authority over the owners. The eight stage corrections move IDevice source and repair
+outputs from qualification to implementation for BST-DEV-0037 (three), live product and G04/G06 receipts from
+implementation to qualification for BST-BAK-0004 (three), and actual resource and composition evidence to
+qualification for BST-VAL-0041 (two). The device ownership and fixture receipts for the final IDevice consumer ABI
+check retain their qualification stages.
+
+Fifteen unnecessary implementation edges were removed. The twelve scoped metadata or file repositories
+BST-APP-0006, BST-CFG-0003, BST-POR-0001, BST-PRV-0001, BST-ART-0001, BST-CAT-0001, BST-OPS-0002,
+BST-JIT-0001, BST-BGD-0001, BST-NTF-0001, BST-WGT-0001 and BST-DIA-0001 do not consume the concrete vault
+implementation. BST-WGT-0001 also uses the protected projection file capability instead of the private store or
+operation journal. BST-WGT-0005 retains the committed-event publication and wire encoding work. The separately built
+emulator in BST-ANI-0004 uses the approved engine strategy before the repository integration in BST-ANI-0006.
+
+Five test paths now follow their concrete adapter or workflow package. BST-CFG-0003 uses Infrastructure tests.
+BST-CFG-0024, BST-CFG-0025, BST-CFG-0026 and BST-ART-0023 use Workflows tests. BST-CFG-0027 moves from
+BATCH-003 to BATCH-004 after BST-ART-0022. The durable standalone sign/export task BST-ART-0023 moves from
+MS-01 to MS-06 because it consumes the signer, export path and journal. Existing batch and milestone IDs remain stable.
+Milestone completion still follows the transitive evidence at the stage named by each edge.
+
+### Cross-milestone inputs
+
+Using each task's first listed milestone, 18 direct inputs cross from a later numbered milestone into an earlier
+one. One is an implementation input and 17 are qualification inputs. The task schedule respects the edges without
+requiring an entire later milestone to finish first. The 53 tasks outside direct milestone lists remain in the
+full-parity closure.
+
+| Consumer milestone | Later producer milestone | Task handoffs                                                                                                       |
+|--------------------|--------------------------|---------------------------------------------------------------------------------------------------------------------|
+| MS-03              | MS-06                    | BST-VAL-0015 uses BST-ART-0018.                                                                                     |
+| MS-04              | MS-05                    | BST-VAL-0028 uses BST-VAL-0031. BST-VAL-0030 uses BST-VAL-0032.                                                     |
+| MS-04              | MS-06                    | BST-IDN-0014 uses BST-ART-0006 at implementation. BST-VAL-0030 uses BST-ART-0017 and BST-ART-0006 at qualification. |
+| MS-05              | MS-06                    | BST-VAL-0032 uses BST-DEV-0026.                                                                                     |
+| MS-06              | MS-09                    | BST-VAL-0033 uses BST-BGD-0004.                                                                                     |
+| MS-06              | MS-10                    | BST-VAL-0034 uses BST-VAL-0027 and BST-APP-0030.                                                                    |
+| MS-07              | MS-10                    | BST-BAK-0004 uses BST-APP-0030 for the real helper cell.                                                            |
+| MS-08              | MS-11                    | BST-ANI-0006 uses BST-VAL-0006 for authorized ADI evidence.                                                         |
+| MS-09              | MS-10                    | BST-VAL-0038 uses BST-APP-0030.                                                                                     |
+| MS-10              | MS-11                    | BST-VAL-0041 uses BST-VAL-0005, BST-VAL-0008 and BST-VAL-0009. BST-VAL-0040 uses BST-VAL-0007 and BST-VAL-0010.     |
+
+### Readiness and allocations identified by the prior audit
+
+The audit parsed all 351 specifications, their planned paths and staged task edges. It compared the 18 typed port
+and owner repository boundaries with accepted CON, ENT, P and ADR contracts. It also checked task, batch, milestone
+and requirement links and reviewed the current workspace, package boundaries, test target and recorded evidence.
+It found no duplicate task ID, dangling task edge, missing task specification or dependency cycle. The final parity
+task still reaches all 350 other tasks through the task graph.
+
+The old producer-blocker prose named already delivered outputs in 271 tasks, with 716 such references. It also
+included qualification or distribution producers in 26 task records. The index now computes undelivered
+implementation producers from the typed edges. The task records retain the historical prose and real blockers.
+BATCH-001's missing simulator receipt and OPS-0001's downstream integration matrices still gate their validation.
+They do not gate code that consumes their delivered local outputs. BST-VAL-0002 is the first unfinished task in the
+corrected sequence with recorded READY status. Its scope is the source grant and notice inventory.
+
+The audit identified missing producers for DecisionPort and the shared operation observation and recovery types,
+an unresolved Domain placement for secret and export lease values, and no named runner for the physical-device
+test suites. The stabilization below records their allocations. The exact emulator implementation and ADI evidence
+remain gated by the existing rights, source, ABI and channel decisions. BST-ANI-0004 retains its conditional path.
+
+### Audit verification
+
+- The prior integrity check passed with 351 specifications, 156 batches and 2,298 task edges. That sequence satisfied
+  all
+  1,941 implementation, 292 qualification and 65 distribution edges. The longest staged chain has 22 tasks.
+  The 1,707 task source references were checked against the 208 catalog IDs.
+- The original index reproduced the 318 reversed edges and identified the BST-PST-0001 / BST-PST-0009 positions.
+  All 16 Python tests passed, including that ordering regression, cycle and batch conflict diagnostics, evidence
+  checks and the repository schedule test. Regeneration under two Python hash seeds produced identical views.
+- Compared all task IDs, statuses, derived completion, evidence, gate records and blockers against the pre-audit
+  worktree. All matched, including the existing BST-PST-0001 blocker and all five delivered records. The accepted
+  authorities and allocation crosswalks matched their pre-audit contents. `git diff --check` passed.
+
+## Architectural stabilization
+
+The [accepted allocations](../DECISIONS.md#stabilization-allocations) identify where each shared contract is
+declared, which owners use it and which concrete implementation owns each effect. The complete Domain contracts
+are in [Architecture](../ARCHITECTURE.md#shared-contract-vocabulary). The task records carry the exact code edges
+and local acceptance tests. The [device validation arrangement](#physical-device-validation) carries the distinct
+signed-cell evidence requirements.
+
+| Missing or ambiguous handoff       | Resolved allocation                                                                                                                                                                                                                                                                                                                                                     |
+|------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Decisions and protected PIN        | APP-0031 publishes DecisionPort and AppScenePhase over the delivered decision types. ACC-0012 and DEV-0028 consume the port. APP-0005 composes it and APP-0015 supplies the scene broker used by APP-0032/0033. DEV-0028 separately declares the protected pairing challenge for DEV-0014/0015 and APP-0024/0033. The business owner validates and consumes the answer. |
+| Operation observation and recovery | ART-0022 publishes the shared committed observation/recovery values over OPS-0001. OPS-0025, BAK-0019, JIT-0008 and PST-0009 consume them. PST-0004/0005 supply CAS, replay and fan-out. ART-0023, OPS-0003/0008, BAK-0015 and JIT-0002 implement their owner behavior.                                                                                                 |
+| Shared protected values            | PST-0010 is the one new Domain task, in BATCH-003 and MS-01. ACC-0012, ANI-0012, IDN-0017, DEV-0028, BAK-0019, PST-0009 and DIA-0016 consume it. The full M17 port then takes the owner approval DTOs and precedes the store/vault/file implementations.                                                                                                                |
+| Device test execution              | APP-0014 supplies the isolated test target, shared scheme and test plan. The fourteen device suites and T16 build validation use its workspace output. G13 remains in the local integration target. Signed/device/service authorization and exact observed outcomes remain separate gates.                                                                              |
+| Other typed handoffs               | OPS-0025 owns SelectionContext used by BAK-0019 and consumes ART-0022, PRV-0010 and DEV-0028 for its frozen plan. ACC-0012 owns the transfer candidate returned by BAK-0019. M05/M06/M10 use the reducer's existing OperationEffectIntent. PST-0009 owns typed nontransfer storage payloads.                                                                            |
+| Wire and platform boundaries       | BAK-0003 and WGT-0005 own wire codecs. BAK-0006, BGD-0009 and APP-0035 map the protected callback or widget data at the app boundary. DEV-0027 owns the tvOS listener transport, while WGT-0009 wires the platform routes to M08/M10/M12 owners.                                                                                                                        |
+| Compilation versus qualification   | The regression tasks that create app-hosted XCTest files require the workspace and name the interfaces or fixtures they compile against. Actual selected adapter, hardware and signed artifact evidence stays scoped to its qualifying cell.                                                                                                                            |
+
+The first five positions retain the delivered history. BST-VAL-0002 remains the first recorded READY task. The
+new protected-value task follows APP-0031 and precedes the first consuming port. BST-PST-0009 precedes
+BST-PST-0001, which remains BLOCKED pending the full M17 contract. The catalog now has 352 tasks, 156 batches and
+12 milestones. BST-VAL-0043 still reaches every other task through its staged dependencies.
+
+The four planning gaps have allocated producers and acceptance criteria. Under DG-001 the project owner must choose
+compatible public corresponding-source terms for covered reuse or a source-restricted profile using independently
+implemented or separately permitted components, and select the delivery channel. The release remains gated by that
+choice and exact grant/channel evidence. The emulator/ADI/C paths still require the scoped rights, source, ABI and
+runtime evidence in ADR-025. Exact signed target/platform cells, including Q02/G14 tvOS, remain qualification work.
+The next source inventory task can proceed independently.
+
+### Stabilization verification
+
+The temporary roadmap checks passed against all 352 records, 2,369 staged edges and 156 batches, including all
+16 regression tests. Regeneration under two hash seeds produced identical index, graph and batch views. A separate
+review reconciled the 12 milestones, confirmed all 351 parity predecessors, compared every prior status, gate,
+blocker and evidence record, and checked 208 source catalog hashes and 1,710 source citations. The 27 reference Git
+states and 15 immutable document hashes matched the starting snapshot. The five delivered records and BST-PST-0001
+record matched exactly. After removal of the temporary checks and their invocation instructions, the independent
+review and `git diff --check` passed again. A repository search found no remaining references or CI invocations.
+This is planning evidence.
