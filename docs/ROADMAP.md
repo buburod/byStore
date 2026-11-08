@@ -52,32 +52,47 @@ and IPA handling inventory in [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0008-res
 BLOCKED: the Xcode project names `AppIcon`/`AccentColor` without source catalogs; local AltSideStore IPA files lack
 verified producer/source correspondence and redistribution grants; and byStore has no per-target license, project
 LICENSE, selected delivery channel or release artifact. The owner has specified public, free, open-source intent;
-that does not itself select license terms or clear assets and binaries. [BST-VAL-0009](roadmap/tasks-314-351.md#bst-val-0009)
+that does not itself select license terms or clear assets and
+binaries. [BST-VAL-0009](roadmap/tasks-314-351.md#bst-val-0009)
 is IMPLEMENTED with an exact local Xcode/Swift/SDK pin, current package/target/generated-input inventory, a read-only
-toolchain check and synthetic provenance/notice tests recorded in [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0009-build-input-inventory).
+toolchain check and synthetic provenance/notice tests recorded
+in [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0009-build-input-inventory).
 Its validation remains BLOCKED: no compatible simulator runtime is installed, and release-only target, source-license,
-runtime provenance and distribution gates remain open. [BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) at position 009
-is now IMPLEMENTED; all 46 Domain package tests, all four package suites (49 tests total), generic iOS/simulator builds and
-simulator test-bundle compilation passed. Simulator execution remains BLOCKED because no runtime is installed; T14/T16
-qualification is still open. Position 010, [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010), is now IMPLEMENTED/PASS:
-eight focused tests, all 57 package tests, generic iOS and simulator builds, and app-hosted XCTest build-for-testing passed.
-No simulator runtime is installed, so no simulator tests were executed; runtime behavior and system-vault behavior are not
-claimed. Position 011, [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012), is now IMPLEMENTED/PASS: 12 focused tests, all
+runtime provenance and distribution gates remain open. [BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) at position
+009 is now IMPLEMENTED; all 46 Domain package tests, all four package suites (49 tests total), generic iOS/simulator
+builds
+and simulator test-bundle compilation passed. Simulator execution remains BLOCKED because no runtime is installed;
+T14/T16
+qualification is still open. Position 010, [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010), is now
+IMPLEMENTED/PASS:
+eight focused tests, all 57 package tests, generic iOS and simulator builds, and app-hosted XCTest build-for-testing
+passed.
+No simulator runtime is installed, so no simulator tests were executed; runtime behavior and system-vault behavior are
+not
+claimed. Position 011, [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012), is now IMPLEMENTED/PASS: 12 focused tests,
+all
 four package suites (69 tests), generic iOS and simulator builds, and app-hosted XCTest build-for-testing passed. The
 task delivers immutable Accounts values and ports only; no authentication, persistence or live account workflow is
 claimed. No simulator runtime is installed, so simulator tests were not executed. The directly affected Accounts,
 Portal, Identities, Provisioning and T02 regression task records now reflect delivered implementation inputs and
-  their remaining qualification gates. Position 012, [BST-ANI-0012](roadmap/tasks-080-119.md#bst-ani-0012), is now
-IMPLEMENTED with immutable M04 provider/lease/configuration/ADI reference contracts, nine typed configuration overrides,
-a separate nine-key transient response-header allowlist and 9 focused tests. All four package suites passed (78 tests
-total); generic iOS and simulator builds and simulator build-for-testing succeeded.
-Validation remains BLOCKED: no simulator runtime is installed, and the full T03 provider/ADI, T07 native/FFI and T15
-durable persistence/security matrices are owned by later adapter and persistence work. No provider runtime, native,
-persistence or device behavior is claimed. Its delivery reduces direct consumer pending-input counts: BST-APP-0017 3→2,
-BST-ANI-0001 5→4, BST-ANI-0007/0008/0009/0010/0011 4→3 each, BST-PST-0009 3→2 and BST-VAL-0013 1→0; none were
-promoted to READY because remaining task prerequisites and qualification gates remain. The next canonical task is
-position 013, [BST-POR-0007](roadmap/tasks-080-119.md#bst-por-0007). See the
-[task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
+their remaining qualification gates. Position 012, [BST-ANI-0012](roadmap/tasks-080-119.md#bst-ani-0012), is IMPLEMENTED
+with immutable M04 provider,
+lease, configuration and ADI reference contracts, nine typed configuration overrides, a separate nine-key transient
+response-header allowlist and nine focused tests. All four package suites passed (78 tests total); generic iOS and
+simulator builds and simulator build-for-testing succeeded. Validation remains BLOCKED at the T03 provider/ADI, T07
+native/FFI and T15 durable persistence/security matrices owned by later adapter and persistence work. No provider
+runtime, native, persistence or device behavior is claimed. Its delivery reduced direct consumer pending counts:
+BST-APP-0017 3→2, BST-ANI-0001 5→4, BST-ANI-0007/0008/0009/0010/0011 4→3 each, BST-PST-0009 3→2 and
+BST-VAL-0013 1→0; none were promoted because remaining prerequisites and qualification gates remain. Position 013,
+[BST-POR-0007](roadmap/tasks-080-119.md#bst-por-0007), is now IMPLEMENTED: its immutable M05 values and exact
+CON-M05 protocol passed 10 focused tests and all four package suites (88 tests total), generic iOS and simulator builds,
+and simulator app-hosted build-for-testing. Validation remains BLOCKED at full mandatory T02/T04/T15 account,
+identity/profile and persistence/security matrices; no authentication transport, live Portal behavior, real certificate
+or profile effect, or persistence adapter is claimed. Its delivery reduces pending implementation inputs for
+BST-APP-0019 2→1, BST-POR-0001 4→3, BST-POR-0002–0006 5→4 each and BST-POR-0008 2→1; none were promoted because
+other implementation inputs remain. The next canonical READY task is position
+014, [BST-IDN-0017](roadmap/tasks-080-119.md#bst-idn-0017).
+See the [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
   gate.
@@ -96,12 +111,22 @@ position 013, [BST-POR-0007](roadmap/tasks-080-119.md#bst-por-0007). See the
   compilation passed. Its simulator test-plan execution remains BLOCKED because no runtime is installed. BATCH-001 also
   retains the unchanged BST-OPS-0001 T08/T09/T15 integration blockers.
 - [BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) is IMPLEMENTED; nine focused contract tests and all 46 Domain
-  package tests passed. All four package suites passed (49 tests total), as did generic iOS/simulator builds and simulator
-  test-bundle compilation. Simulator execution remains BLOCKED because this host has no runtime; T14 UI/route execution and
+  package tests passed. All four package suites passed (49 tests total), as did generic iOS/simulator builds and
+  simulator
+  test-bundle compilation. Simulator execution remains BLOCKED because this host has no runtime; T14 UI/route execution
+  and
   T16 distribution qualification remain open.
+- [BST-POR-0007](roadmap/tasks-080-119.md#bst-por-0007) is IMPLEMENTED with immutable scoped Developer Portal values,
+  effect-bound mutation/reconciliation inputs and the exact CON-M05 port. Ten focused tests and all four package suites
+  (88 tests total) passed; generic iOS and simulator builds plus simulator app-hosted build-for-testing passed.
+  Validation
+  remains BLOCKED at the mandatory full T02/T04/T15 owner integration matrices; no live Portal behavior or M17
+  persistence
+  qualification is claimed. The next canonical READY task is BST-IDN-0017 at position 014.
 - [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010) is IMPLEMENTED/PASS. It publishes scoped protected input,
   opaque persistable vault references, owner-bound export protection/leases, protected file scopes and typed deletion
-  authorization. Eight focused tests and all four package suites (57 tests) passed; generic iOS and simulator builds plus
+  authorization. Eight focused tests and all four package suites (57 tests) passed; generic iOS and simulator builds
+  plus
   app-hosted XCTest build-for-testing passed. No simulator runtime is installed, so simulator tests were not executed.
   Owner adapters still own atomic claiming, secure borrowing, read draining and cleanup; the task does not claim system
   vault, protected filesystem or hardware behavior.

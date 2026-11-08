@@ -98,6 +98,7 @@ public enum ExternalIdentifierTag {
     public enum NotificationKind: Sendable {}
     public enum Provider: Sendable {}
     public enum DeviceService: Sendable {}
+    public enum AccountTeamResource: Sendable {}
 }
 
 public typealias AppleRealmID = ExternalIdentifier<ExternalIdentifierTag.AppleRealm>
@@ -115,6 +116,7 @@ public typealias ArtifactKindID = ExternalIdentifier<ExternalIdentifierTag.Artif
 public typealias NotificationKindID = ExternalIdentifier<ExternalIdentifierTag.NotificationKind>
 public typealias ProviderID = ExternalIdentifier<ExternalIdentifierTag.Provider>
 public typealias DeviceServiceID = ExternalIdentifier<ExternalIdentifierTag.DeviceService>
+public typealias AccountTeamResourceID = ExternalIdentifier<ExternalIdentifierTag.AccountTeamResource>
 
 /// The 32-byte result of SHA-256. This value represents a digest; it does not compute one.
 public struct SHA256Digest: Hashable, Codable, Sendable {
@@ -344,6 +346,36 @@ public struct AccountTeamKey: Hashable, Codable, Sendable {
     public init(accountID: AccountID, appleTeamID: AppleTeamID) {
         self.accountID = accountID
         self.appleTeamID = appleTeamID
+    }
+}
+
+/// Closed kinds for remote resources owned by one Apple developer team. The identity remains
+/// scoped to the owning account because the same Apple team can be authorized through multiple
+/// accounts.
+public enum AccountTeamResourceKind: String, CaseIterable, Codable, Hashable, Sendable {
+    case device
+    case appID
+    case appGroup
+    case association
+    case certificate
+    case profile
+}
+
+/// Stable external key for a team-owned resource. `resourceID` may be the provider's exact ID or
+/// a canonical natural key used before creation; it is never a global authority by itself.
+public struct AccountTeamResourceKey: Hashable, Codable, Sendable {
+    public let accountTeam: AccountTeamKey
+    public let kind: AccountTeamResourceKind
+    public let resourceID: AccountTeamResourceID
+
+    public init(
+        accountTeam: AccountTeamKey,
+        kind: AccountTeamResourceKind,
+        resourceID: AccountTeamResourceID
+    ) {
+        self.accountTeam = accountTeam
+        self.kind = kind
+        self.resourceID = resourceID
     }
 }
 

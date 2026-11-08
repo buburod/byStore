@@ -38,6 +38,7 @@ public struct RedactedEvidence: Hashable, Codable, Sendable {
 public enum EvidenceSubjectID: Hashable, Codable, Sendable {
     case account(AccountID)
     case team(AccountTeamKey)
+    case accountTeamResource(AccountTeamResourceKey)
     case device(DeviceID)
     case installedApplication(InstalledApplicationKey)
     case sourceApplication(SourceApplicationKey)
