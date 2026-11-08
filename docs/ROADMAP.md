@@ -56,10 +56,13 @@ that does not itself select license terms or clear assets and binaries. [BST-VAL
 is IMPLEMENTED with an exact local Xcode/Swift/SDK pin, current package/target/generated-input inventory, a read-only
 toolchain check and synthetic provenance/notice tests recorded in [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0009-build-input-inventory).
 Its validation remains BLOCKED: no compatible simulator runtime is installed, and release-only target, source-license,
-runtime provenance and distribution gates remain open. The next canonical task is position 009,
-[BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) (READY, zero undelivered implementation inputs). Independent
-implementation may proceed. See the [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts
-and readiness.
+runtime provenance and distribution gates remain open. [BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) at position 009
+is now IMPLEMENTED; all 46 Domain package tests, all four package suites (49 tests total), generic iOS/simulator builds and
+simulator test-bundle compilation passed. Simulator execution remains BLOCKED because no runtime is installed; T14/T16
+qualification is still open. The next canonical task is position 010, [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010)
+(READY, zero undelivered implementation inputs). Its declared APP-0001/0002/0003 outputs and accepted ADR decisions are
+available; its validation remains NOT_RUN. See the [task index](roadmap/task-index.md#task-index-and-current-counts) for
+current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
   gate.
@@ -77,6 +80,10 @@ and readiness.
   deterministic operation cases in a temporary host-only runner, six generic scheme builds and simulator test-bundle
   compilation passed. Its simulator test-plan execution remains BLOCKED because no runtime is installed. BATCH-001 also
   retains the unchanged BST-OPS-0001 T08/T09/T15 integration blockers.
+- [BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) is IMPLEMENTED; nine focused contract tests and all 46 Domain
+  package tests passed. All four package suites passed (49 tests total), as did generic iOS/simulator builds and simulator
+  test-bundle compilation. Simulator execution remains BLOCKED because this host has no runtime; T14 UI/route execution and
+  T16 distribution qualification remain open.
 - [BST-PST-0001](roadmap/tasks-274-313.md#bst-pst-0001) is BLOCKED before implementation because its hard
   dependency [BST-PST-0009](roadmap/tasks-274-313.md#bst-pst-0009) remains DRAFT/NOT_RUN and the required Domain-owned
   CON-M17 types are absent. Existing package tests and ByStoreLocal generic iOS/simulator builds passed as baseline
