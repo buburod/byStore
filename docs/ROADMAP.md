@@ -59,10 +59,12 @@ Its validation remains BLOCKED: no compatible simulator runtime is installed, an
 runtime provenance and distribution gates remain open. [BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) at position 009
 is now IMPLEMENTED; all 46 Domain package tests, all four package suites (49 tests total), generic iOS/simulator builds and
 simulator test-bundle compilation passed. Simulator execution remains BLOCKED because no runtime is installed; T14/T16
-qualification is still open. The next canonical task is position 010, [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010)
-(READY, zero undelivered implementation inputs). Its declared APP-0001/0002/0003 outputs and accepted ADR decisions are
-available; its validation remains NOT_RUN. See the [task index](roadmap/task-index.md#task-index-and-current-counts) for
-current counts and readiness.
+qualification is still open. Position 010, [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010), is now IMPLEMENTED/PASS:
+eight focused tests, all 57 package tests, generic iOS and simulator builds, and app-hosted XCTest build-for-testing passed.
+No simulator runtime is installed, so no simulator tests were executed; runtime behavior and system-vault behavior are not
+claimed. The newly ready owner-contract tasks include Accounts, Anisette, DeviceConnectivity and Diagnostics. The next
+canonical task is position 011, [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012). See the
+[task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
   gate.
@@ -84,6 +86,12 @@ current counts and readiness.
   package tests passed. All four package suites passed (49 tests total), as did generic iOS/simulator builds and simulator
   test-bundle compilation. Simulator execution remains BLOCKED because this host has no runtime; T14 UI/route execution and
   T16 distribution qualification remain open.
+- [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010) is IMPLEMENTED/PASS. It publishes scoped protected input,
+  opaque persistable vault references, owner-bound export protection/leases, protected file scopes and typed deletion
+  authorization. Eight focused tests and all four package suites (57 tests) passed; generic iOS and simulator builds plus
+  app-hosted XCTest build-for-testing passed. No simulator runtime is installed, so simulator tests were not executed.
+  Owner adapters still own atomic claiming, secure borrowing, read draining and cleanup; the task does not claim system
+  vault, protected filesystem or hardware behavior.
 - [BST-PST-0001](roadmap/tasks-274-313.md#bst-pst-0001) is BLOCKED before implementation because its hard
   dependency [BST-PST-0009](roadmap/tasks-274-313.md#bst-pst-0009) remains DRAFT/NOT_RUN and the required Domain-owned
   CON-M17 types are absent. Existing package tests and ByStoreLocal generic iOS/simulator builds passed as baseline
