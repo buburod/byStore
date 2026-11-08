@@ -2,7 +2,7 @@
 
 ## Task index and current counts
 
-Actual catalog: **351 tasks**, **6 READY**, **320 DRAFT**, **21 BLOCKED**, **4 IMPLEMENTED**, zero IN_PROGRESS/DONE. The
+Actual catalog: **351 tasks**, **6 READY**, **319 DRAFT**, **21 BLOCKED**, **5 IMPLEMENTED**, zero IN_PROGRESS/DONE. The
 graph has **351 nodes and 2,294 task edges**. BST-APP-0001 host package tests, generic target builds and XCTest
 bundle compilation passed; its simulator execution remains BLOCKED because no runtime is installed. BST-APP-0002
 has 12 passing package tests, passing cross-ID type checks and passing generic iOS/simulator builds; its required
@@ -10,8 +10,11 @@ simulator test remains BLOCKED by the same missing runtime. BST-APP-0003 has 10 
 suites and generic target/test-bundle builds; its simulator gate is BLOCKED by that missing runtime. BST-OPS-0001 has
 18 focused reducer tests (37 Domain tests total); all four package suites passed (40 tests total), as did generic iOS
 and simulator builds plus simulator test-bundle compilation. Its mandatory full T08/T09/T15 integration matrices
-remain BLOCKED pending the M11 and M17 owner implementations. Other task validation remains NOT_RUN or BLOCKED; no
-task has aggregate validation PASS.
+remain BLOCKED pending the M11 and M17 owner implementations. BST-APP-0004 is IMPLEMENTED; all four package suites
+(40 tests) and its 10 deterministic operation cases in a temporary host runner passed; its generic scheme builds and
+simulator test-bundle compilation passed. Its required simulator test-plan execution remains BLOCKED because no
+runtime is installed. BATCH-001 also retains the unchanged BST-OPS-0001 T08/T09/T15 integration blockers. Other
+task validation remains NOT_RUN or BLOCKED; no task has aggregate validation PASS.
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -47,7 +50,7 @@ task has aggregate validation PASS.
 | [BST-PST-0004](tasks-274-313.md#bst-pst-0004) | Persist deduplication, locks and write-ahead effect receipts                     | M17   | DRAFT          | NOT_RUN    |
 | [BST-PST-0005](tasks-274-313.md#bst-pst-0005) | Publish committed events with replay and acknowledgement                         | M17   | DRAFT          | NOT_RUN    |
 | [BST-PST-0006](tasks-274-313.md#bst-pst-0006) | Migrate independent schema and recover staged vault/file references              | M17   | DRAFT          | NOT_RUN    |
-| [BST-APP-0004](tasks-001-038.md#bst-app-0004) | Wire deterministic fixtures and fault-injection test plans                       | M01   | DRAFT          | NOT_RUN    |
+| [BST-APP-0004](tasks-001-038.md#bst-app-0004) | Wire deterministic fixtures and fault-injection test plans                       | M01   | IMPLEMENTED    | BLOCKED    |
 | [BST-CFG-0001](tasks-001-038.md#bst-cfg-0001) | Implement typed CFG-v1 schemas and accepted default overrides                    | M02   | DRAFT          | NOT_RUN    |
 | [BST-CFG-0002](tasks-001-038.md#bst-cfg-0002) | Apply scoped configuration change plans with drain and reprobe                   | M02   | DRAFT          | NOT_RUN    |
 | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | Compose scoped services and committed-event consumers                            | M01   | DRAFT          | NOT_RUN    |

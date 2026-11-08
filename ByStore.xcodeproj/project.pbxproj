@@ -20,6 +20,8 @@
 		6FA1B46521F2A24AAD83F1C7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B8D67A9F1D1B7A68E0F8BE06 /* Foundation.framework */; };
 		7CB17194F53377D04C8DFDCE /* ByStoreWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = 32B387C054D92468B18A3D13 /* ByStoreWidgetShared */; };
 		A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */; };
+		B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */; };
+		B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */; };
 		A960E554861B3EAA3E09D077 /* ByStoreWorkflows in Frameworks */ = {isa = PBXBuildFile; productRef = 4C3C4289115A6D910F351EDB /* ByStoreWorkflows */; };
 		BDC1D0A7CD5E5D8A0B62C698 /* ByStoreWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		BE34F693D23EEB99B3E0EF90 /* BackupHelperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33FD8F47CCBB3364A430BB3 /* BackupHelperApp.swift */; };
@@ -56,6 +58,8 @@
 		00A8CC69E574AA181333DA23 /* ByStoreLocal.xctestplan */ = {isa = PBXFileReference; includeInIndex = 1; path = ByStoreLocal.xctestplan; sourceTree = "<group>"; };
 		0AD1789D6953DAE1A8B5CEBA /* ByStoreApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ByStoreApp.swift; sourceTree = "<group>"; };
 		0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0001Tests.swift; sourceTree = "<group>"; };
+		B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0004Tests.swift; sourceTree = "<group>"; };
+		B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeterministicOperationFixtures.swift; sourceTree = "<group>"; };
 		13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStoreBackupHelper.xcconfig; sourceTree = "<group>"; };
 		1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ByStoreIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStore.xcconfig; sourceTree = "<group>"; };
@@ -188,6 +192,8 @@
 			isa = PBXGroup;
 			children = (
 				0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */,
+				B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */,
+				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
 			);
 			name = Integration;
 			path = Integration;
@@ -444,6 +450,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */,
+				B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */,
+				B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -673,6 +681,7 @@
 		};
 		647F07350AAB60FF97E27FE2 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = DC089D6F5F6CA96172896259 /* Base.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
@@ -727,6 +736,7 @@
 		};
 		E1D5872BA0AC9A6F82DC0490 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = DC089D6F5F6CA96172896259 /* Base.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
