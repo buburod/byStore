@@ -62,8 +62,13 @@ simulator test-bundle compilation passed. Simulator execution remains BLOCKED be
 qualification is still open. Position 010, [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010), is now IMPLEMENTED/PASS:
 eight focused tests, all 57 package tests, generic iOS and simulator builds, and app-hosted XCTest build-for-testing passed.
 No simulator runtime is installed, so no simulator tests were executed; runtime behavior and system-vault behavior are not
-claimed. The newly ready owner-contract tasks include Accounts, Anisette, DeviceConnectivity and Diagnostics. The next
-canonical task is position 011, [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012). See the
+claimed. Position 011, [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012), is now IMPLEMENTED/PASS: 12 focused tests, all
+four package suites (69 tests), generic iOS and simulator builds, and app-hosted XCTest build-for-testing passed. The
+task delivers immutable Accounts values and ports only; no authentication, persistence or live account workflow is
+claimed. No simulator runtime is installed, so simulator tests were not executed. The directly affected Accounts,
+Portal, Identities, Provisioning and T02 regression task records now reflect delivered implementation inputs and
+their remaining qualification gates. The next canonical task is position 012,
+[BST-ANI-0012](roadmap/tasks-080-119.md#bst-ani-0012). See the
 [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator

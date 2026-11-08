@@ -1,0 +1,1128 @@
+import Foundation
+
+private enum AccountsContractFailure {
+    static func invalidInput(
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil
+    ) -> Failure {
+        make(
+            code: .invalidInput,
+            retry: .never,
+            recovery: .none,
+            operation: operation,
+            scope: scope
+        )
+    }
+
+    static func staleContext(
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil
+    ) -> Failure {
+        make(
+            code: .staleGeneration,
+            retry: .newAttempt,
+            recovery: .startNewAttempt,
+            operation: operation,
+            scope: scope
+        )
+    }
+
+    static func expired(
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil
+    ) -> Failure {
+        make(
+            code: .deadlineExceeded,
+            retry: .newAttempt,
+            recovery: .startNewAttempt,
+            operation: operation,
+            scope: scope
+        )
+    }
+
+    private static func make(
+        code: FailureCode,
+        retry: RetryDisposition,
+        recovery: RecoveryAction,
+        operation: OperationIdentity?,
+        scope: Scope?
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: .authentication,
+                code: code,
+                phase: .validating,
+                retry: retry,
+                effectCertainty: .unavailable,
+                recoveryAction: recovery
+            ),
+            operationID: operation?.operationID,
+            attemptID: operation?.attemptID,
+            scope: scope
+        )
+    }
+}
+
+private func isSafeDisplayText(_ value: String, maximumUTF8Count: Int) -> Bool {
+    guard !value.isEmpty, value.utf8.count <= maximumUTF8Count else { return false }
+    return !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+}
+
+private func isSafeExternalCode(_ value: String) -> Bool {
+    guard (1...128).contains(value.utf8.count) else { return false }
+    return value.utf8.allSatisfy { byte in
+        (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte)
+            || byte == 45 || byte == 46 || byte == 58 || byte == 95
+    }
+}
+
+private func isSafeOpaqueIdentifier(_ value: String, maximumUTF8Count: Int = 256) -> Bool {
+    guard !value.isEmpty, value.utf8.count <= maximumUTF8Count else { return false }
+    let forbidden = CharacterSet.controlCharacters.union(.whitespacesAndNewlines)
+    return !value.unicodeScalars.contains(where: forbidden.contains)
+}
+
+private func accountSessionVaultScope(for scope: AccountTeamScope) throws -> Scope {
+    try Scope(installationID: scope.installationID, accountID: scope.accountID)
+}
+
+/// A login locator, not a stable account identity. The exact spelling is preserved for the
+/// authentication adapter; descriptions and debug output never reveal it.
+public struct AccountEmailLocator: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let rawValue: String
+
+    public init(rawValue: String) throws {
+        let parts = rawValue.split(separator: "@", omittingEmptySubsequences: false)
+        let forbidden = CharacterSet.controlCharacters.union(.whitespacesAndNewlines)
+        guard rawValue.utf8.count <= 320,
+              parts.count == 2,
+              !parts[0].isEmpty,
+              !parts[1].isEmpty,
+              !rawValue.unicodeScalars.contains(where: forbidden.contains) else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        self.rawValue = rawValue
+    }
+
+    public var description: String { "AccountEmailLocator(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Unverified external identity data. A claim imported from a transfer is not proof of ownership.
+public struct AppleAccountIdentityClaim: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let realmID: AppleRealmID
+    public let dsid: AppleDSID
+
+    public init(realmID: AppleRealmID, dsid: AppleDSID) throws {
+        guard isSafeOpaqueIdentifier(realmID.rawValue), isSafeOpaqueIdentifier(dsid.rawValue) else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        self.realmID = realmID
+        self.dsid = dsid
+    }
+
+    public var description: String { "AppleAccountIdentityClaim(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Identity observed after an accepted Apple authentication response. Constructing this DTO
+/// does not itself establish service proof; the M03 adapter is the authority that may issue it.
+public struct VerifiedAppleAccountIdentity: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let claim: AppleAccountIdentityClaim
+
+    public init(claim: AppleAccountIdentityClaim) {
+        self.claim = claim
+    }
+
+    public var description: String { "VerifiedAppleAccountIdentity(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct AccountRecordRevision: Hashable, Codable, Sendable {
+    public let rawValue: UInt64
+
+    public init(rawValue: UInt64) {
+        self.rawValue = rawValue
+    }
+}
+
+public struct TeamMembershipRevision: Hashable, Codable, Sendable {
+    public let rawValue: UInt64
+
+    public init(rawValue: UInt64) {
+        self.rawValue = rawValue
+    }
+}
+
+public struct TransferCandidateRevision: Hashable, Codable, Sendable {
+    public let rawValue: UInt64
+
+    public init(rawValue: UInt64) {
+        self.rawValue = rawValue
+    }
+}
+
+/// A reference to one account metadata revision and its owner generation.
+public struct AccountReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let accountID: AccountID
+    public let revision: AccountRecordRevision
+    public let generation: AccountGeneration
+
+    public init(accountID: AccountID, revision: AccountRecordRevision, generation: AccountGeneration) {
+        self.accountID = accountID
+        self.revision = revision
+        self.generation = generation
+    }
+
+    public var description: String { "AccountReference(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Team authorization always names both the account and the Apple team.
+public struct TeamMembershipReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let membershipID: TeamMembershipID
+    public let accountTeam: AccountTeamKey
+    public let revision: TeamMembershipRevision
+
+    public init(
+        membershipID: TeamMembershipID,
+        accountTeam: AccountTeamKey,
+        revision: TeamMembershipRevision
+    ) {
+        self.membershipID = membershipID
+        self.accountTeam = accountTeam
+        self.revision = revision
+    }
+
+    public var description: String { "TeamMembershipReference(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Account/team scope frozen with the owner generations that authorize its use.
+/// A team requires both a live session generation and a team generation.
+public struct AccountTeamScope: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let scope: Scope
+    public let generations: ContextGenerations
+
+    public var installationID: InstallationID { scope.installationID }
+    public var accountID: AccountID { scope.accountID! }
+    public var teamID: AppleTeamID? { scope.teamID }
+
+    public init(scope: Scope, generations: ContextGenerations) throws {
+        guard scope.accountID != nil, generations.account != nil else {
+            throw AccountsContractFailure.invalidInput(scope: scope)
+        }
+        if scope.teamID == nil {
+            guard generations.team == nil else {
+                throw AccountsContractFailure.invalidInput(scope: scope)
+            }
+        } else {
+            guard generations.session != nil, generations.team != nil else {
+                throw AccountsContractFailure.invalidInput(scope: scope)
+            }
+        }
+        self.scope = scope
+        self.generations = generations
+    }
+
+    public init(
+        installationID: InstallationID,
+        accountID: AccountID,
+        accountGeneration: AccountGeneration,
+        sessionGeneration: SessionGeneration? = nil,
+        teamID: AppleTeamID? = nil,
+        teamGeneration: TeamGeneration? = nil
+    ) throws {
+        let scope = try Scope(
+            installationID: installationID,
+            accountID: accountID,
+            teamID: teamID
+        )
+        try self.init(
+            scope: scope,
+            generations: ContextGenerations(
+                account: accountGeneration,
+                session: sessionGeneration,
+                team: teamGeneration
+            )
+        )
+    }
+
+    public func validate(scope expectedScope: Scope, generations expectedGenerations: ContextGenerations) throws {
+        guard scope == expectedScope, generations == expectedGenerations else {
+            throw AccountsContractFailure.staleContext(scope: scope)
+        }
+    }
+
+    public var description: String { "AccountTeamScope(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Immutable reference to one selected provider policy revision. Endpoint trust and policy
+/// approval remain the provider owner's responsibility.
+public struct ProviderPolicyReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let providerID: ProviderID
+    public let revision: ProviderConfigurationRevision
+
+    public init(providerID: ProviderID, revision: ProviderConfigurationRevision) throws {
+        guard isSafeOpaqueIdentifier(providerID.rawValue) else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        self.providerID = providerID
+        self.revision = revision
+    }
+
+    public var description: String { "ProviderPolicyReference(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Closed list of Apple-authenticated scopes that may receive an M03 session lease.
+public enum ApplePurpose: String, CaseIterable, Hashable, Sendable {
+    case portalRead
+    case portalMutation
+    case signingIdentity
+    case provisioning
+}
+
+public enum AccountLifecycleStatus: String, CaseIterable, Hashable, Sendable {
+    case unverified
+    case verified
+    case signedOut
+    case locked
+}
+
+public enum AppleTeamKind: String, CaseIterable, Hashable, Sendable {
+    case individual
+    case organization
+    case unknown
+}
+
+public enum AppleDeveloperProgram: String, CaseIterable, Hashable, Sendable {
+    case free
+    case paid
+    case unknown
+}
+
+public struct TeamPermissionCode: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let rawValue: String
+
+    public init(rawValue: String) throws {
+        guard isSafeExternalCode(rawValue) else { throw AccountsContractFailure.invalidInput() }
+        self.rawValue = rawValue
+    }
+
+    public var description: String { "TeamPermissionCode(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct TeamQuotaCode: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let rawValue: String
+
+    public init(rawValue: String) throws {
+        guard isSafeExternalCode(rawValue) else { throw AccountsContractFailure.invalidInput() }
+        self.rawValue = rawValue
+    }
+
+    public var description: String { "TeamQuotaCode(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct TeamPermissionEvidence: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let code: TeamPermissionCode
+    public let granted: Bool
+    public let evidenceLevel: EvidenceLevel
+    public let observedAt: Date
+
+    public init(code: TeamPermissionCode, granted: Bool, evidenceLevel: EvidenceLevel, observedAt: Date) throws {
+        guard observedAt.timeIntervalSince1970.isFinite else { throw AccountsContractFailure.invalidInput() }
+        self.code = code
+        self.granted = granted
+        self.evidenceLevel = evidenceLevel
+        self.observedAt = observedAt
+    }
+
+    public var description: String { "TeamPermissionEvidence(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct TeamQuotaEvidence: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let code: TeamQuotaCode
+    public let observedValue: UInt64?
+    public let limit: UInt64?
+    public let evidenceLevel: EvidenceLevel
+    public let observedAt: Date
+
+    public init(
+        code: TeamQuotaCode,
+        observedValue: UInt64?,
+        limit: UInt64?,
+        evidenceLevel: EvidenceLevel,
+        observedAt: Date
+    ) throws {
+        guard observedAt.timeIntervalSince1970.isFinite,
+              observedValue != nil || limit != nil else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        self.code = code
+        self.observedValue = observedValue
+        self.limit = limit
+        self.evidenceLevel = evidenceLevel
+        self.observedAt = observedAt
+    }
+
+    public var description: String { "TeamQuotaEvidence(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// An immutable account-owned team snapshot. Permission and quota observations retain their
+/// evidence level instead of becoming unqualified Boolean capabilities.
+public struct TeamMembershipSnapshot: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let reference: TeamMembershipReference
+    public let displayName: String
+    public let kind: AppleTeamKind
+    public let program: AppleDeveloperProgram
+    public let permissionEvidence: Set<TeamPermissionEvidence>
+    public let quotaEvidence: Set<TeamQuotaEvidence>
+    public let fetchedAt: Date
+
+    public init(
+        reference: TeamMembershipReference,
+        displayName: String,
+        kind: AppleTeamKind,
+        program: AppleDeveloperProgram,
+        permissionEvidence: Set<TeamPermissionEvidence> = [],
+        quotaEvidence: Set<TeamQuotaEvidence> = [],
+        fetchedAt: Date
+    ) throws {
+        guard isSafeDisplayText(displayName, maximumUTF8Count: 256),
+              isSafeExternalCode(reference.accountTeam.appleTeamID.rawValue),
+              fetchedAt.timeIntervalSince1970.isFinite else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        self.reference = reference
+        self.displayName = displayName
+        self.kind = kind
+        self.program = program
+        self.permissionEvidence = permissionEvidence
+        self.quotaEvidence = quotaEvidence
+        self.fetchedAt = fetchedAt
+    }
+
+    public var description: String { "TeamMembershipSnapshot(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Private owner record. Only an opaque scoped vault reference may be present; raw credentials
+/// and live session handles have no representation here.
+public struct AccountRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let reference: AccountReference
+    public let installationID: InstallationID
+    public let emailLocator: AccountEmailLocator
+    public let displayName: String?
+    public let verifiedIdentity: VerifiedAppleAccountIdentity?
+    public let status: AccountLifecycleStatus
+    public let selectedMembership: TeamMembershipReference?
+    public let credentialReference: SecretRef?
+
+    public init(
+        reference: AccountReference,
+        installationID: InstallationID,
+        emailLocator: AccountEmailLocator,
+        displayName: String?,
+        verifiedIdentity: VerifiedAppleAccountIdentity?,
+        status: AccountLifecycleStatus,
+        selectedMembership: TeamMembershipReference?,
+        credentialReference: SecretRef?
+    ) throws {
+        guard (status != .verified || verifiedIdentity != nil),
+              (status != .unverified || verifiedIdentity == nil) else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        guard status == .verified || credentialReference == nil else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        if let displayName, !isSafeDisplayText(displayName, maximumUTF8Count: 256) {
+            throw AccountsContractFailure.invalidInput()
+        }
+        if let selectedMembership, selectedMembership.accountTeam.accountID != reference.accountID {
+            throw AccountsContractFailure.invalidInput()
+        }
+        if let credentialReference {
+            let scope = try Scope(installationID: installationID, accountID: reference.accountID)
+            try credentialReference.validate(
+                owner: .accounts,
+                purpose: .accountCredential,
+                scope: scope,
+                generations: ContextGenerations(account: reference.generation),
+                protectionClass: .accountCredential
+            )
+        }
+        self.reference = reference
+        self.installationID = installationID
+        self.emailLocator = emailLocator
+        self.displayName = displayName
+        self.verifiedIdentity = verifiedIdentity
+        self.status = status
+        self.selectedMembership = selectedMembership
+        self.credentialReference = credentialReference
+    }
+
+    public func snapshot(memberships: [TeamMembershipSnapshot]) throws -> AccountSnapshot {
+        try AccountSnapshot(
+            reference: reference,
+            emailLocator: emailLocator,
+            displayName: displayName,
+            verifiedIdentity: verifiedIdentity,
+            status: status,
+            selectedMembership: selectedMembership,
+            memberships: memberships
+        )
+    }
+
+    public var description: String { "AccountRecord(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Public account view. It deliberately omits credential and session references.
+public struct AccountSnapshot: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let reference: AccountReference
+    public let emailLocator: AccountEmailLocator
+    public let displayName: String?
+    public let verifiedIdentity: VerifiedAppleAccountIdentity?
+    public let status: AccountLifecycleStatus
+    public let selectedMembership: TeamMembershipReference?
+    public let memberships: [TeamMembershipSnapshot]
+
+    public init(
+        reference: AccountReference,
+        emailLocator: AccountEmailLocator,
+        displayName: String?,
+        verifiedIdentity: VerifiedAppleAccountIdentity?,
+        status: AccountLifecycleStatus,
+        selectedMembership: TeamMembershipReference?,
+        memberships: [TeamMembershipSnapshot]
+    ) throws {
+        guard (status != .verified || verifiedIdentity != nil),
+              (status != .unverified || verifiedIdentity == nil) else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        if let displayName, !isSafeDisplayText(displayName, maximumUTF8Count: 256) {
+            throw AccountsContractFailure.invalidInput()
+        }
+        guard memberships.allSatisfy({ $0.reference.accountTeam.accountID == reference.accountID }) else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        let membershipIDs = memberships.map(\.reference.membershipID)
+        let teamIDs = memberships.map(\.reference.accountTeam.appleTeamID)
+        guard Set(membershipIDs).count == membershipIDs.count,
+              Set(teamIDs).count == teamIDs.count else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        if let selectedMembership {
+            guard selectedMembership.accountTeam.accountID == reference.accountID,
+                  memberships.contains(where: { $0.reference == selectedMembership }) else {
+                throw AccountsContractFailure.invalidInput()
+            }
+        }
+        self.reference = reference
+        self.emailLocator = emailLocator
+        self.displayName = displayName
+        self.verifiedIdentity = verifiedIdentity
+        self.status = status
+        self.selectedMembership = selectedMembership
+        self.memberships = memberships.sorted {
+            $0.reference.membershipID.rawValue.uuidString < $1.reference.membershipID.rawValue.uuidString
+        }
+    }
+
+    public var description: String { "AccountSnapshot(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Login request bound to one account candidate and one operation attempt.
+public struct LoginInput: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let operation: OperationIdentity
+    public let scope: AccountTeamScope
+    public let emailLocator: AccountEmailLocator
+    public let password: SecretInput
+    public let providerPolicy: ProviderPolicyReference
+    public let deadline: MonotonicDeadline
+    public let interactionPolicy: InteractionPolicy
+
+    public init(
+        operation: OperationIdentity,
+        scope: AccountTeamScope,
+        emailLocator: AccountEmailLocator,
+        password: SecretInput,
+        providerPolicy: ProviderPolicyReference,
+        deadline: MonotonicDeadline,
+        interactionPolicy: InteractionPolicy
+    ) {
+        self.operation = operation
+        self.scope = scope
+        self.emailLocator = emailLocator
+        self.password = password
+        self.providerPolicy = providerPolicy
+        self.deadline = deadline
+        self.interactionPolicy = interactionPolicy
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(operation: operation, scope: scope.scope)
+        }
+        guard password.deadline.instant <= deadline.instant else {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
+        }
+        try password.validate(
+            issuer: .appPresentation,
+            consumer: .accounts,
+            purpose: .accountCredential,
+            operation: operation,
+            scope: scope.scope,
+            generations: scope.generations,
+            at: now
+        )
+    }
+
+    public var description: String { "LoginInput(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ChallengeKind: String, CaseIterable, Hashable, Sendable {
+    case twoFactor
+    case trustedDevice
+    case accountRepair
+}
+
+public enum ChallengeMethod: String, CaseIterable, Hashable, Sendable {
+    case trustedDevice
+    case sms
+    case voice
+    case pushedCode
+}
+
+/// Attempt-bound challenge descriptor. Answers are supplied separately as consume-once SecretInput.
+public struct ChallengeID: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let rawValue: UUID
+    public let operation: OperationIdentity
+    public let scope: AccountTeamScope
+    public let kind: ChallengeKind
+    public let permittedMethods: Set<ChallengeMethod>
+    public let deadline: MonotonicDeadline
+
+    public init(
+        rawValue: UUID,
+        operation: OperationIdentity,
+        scope: AccountTeamScope,
+        kind: ChallengeKind,
+        permittedMethods: Set<ChallengeMethod>,
+        deadline: MonotonicDeadline
+    ) throws {
+        guard kind == .accountRepair || !permittedMethods.isEmpty else {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
+        }
+        self.rawValue = rawValue
+        self.operation = operation
+        self.scope = scope
+        self.kind = kind
+        self.permittedMethods = permittedMethods
+        self.deadline = deadline
+    }
+
+    public func validate(answer: SecretInput, at now: MonotonicInstant) throws {
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(operation: operation, scope: scope.scope)
+        }
+        guard answer.deadline.instant <= deadline.instant else {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
+        }
+        try answer.validate(
+            issuer: .appPresentation,
+            consumer: .accounts,
+            purpose: .accountChallenge,
+            operation: operation,
+            scope: scope.scope,
+            generations: scope.generations,
+            at: now
+        )
+    }
+
+    public var description: String { "ChallengeID(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum AccountRepairReason: String, CaseIterable, Hashable, Sendable {
+    case verificationRequired
+    case termsReview
+    case passwordChangeRequired
+    case accountLocked
+    case providerRepairRequired
+}
+
+public struct AccountRepairRequirement: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let operation: OperationIdentity
+    public let scope: AccountTeamScope
+    public let reason: AccountRepairReason
+    public let deadline: MonotonicDeadline
+
+    public init(
+        id: UUID,
+        operation: OperationIdentity,
+        scope: AccountTeamScope,
+        reason: AccountRepairReason,
+        deadline: MonotonicDeadline
+    ) {
+        self.id = id
+        self.operation = operation
+        self.scope = scope
+        self.reason = reason
+        self.deadline = deadline
+    }
+
+    public var description: String { "AccountRepairRequirement(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ChallengeProgress: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case waiting(ChallengeID)
+    case succeeded(AccountSnapshot)
+    case repairRequired(AccountRepairRequirement)
+
+    public var description: String {
+        switch self {
+        case .waiting: "ChallengeProgress(waiting, <redacted>)"
+        case .succeeded: "ChallengeProgress(succeeded, <redacted>)"
+        case .repairRequired: "ChallengeProgress(repairRequired, <redacted>)"
+        }
+    }
+
+    public var debugDescription: String { description }
+}
+
+/// Session identity metadata contains no token. Its generations distinguish a new login from
+/// an old accepted session, even when the account ID is unchanged.
+public struct SessionReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let sessionID: SessionID
+    public let accountID: AccountID
+    public let accountGeneration: AccountGeneration
+    public let sessionGeneration: SessionGeneration
+    public let providerPolicy: ProviderPolicyReference
+
+    public init(
+        sessionID: SessionID,
+        accountID: AccountID,
+        accountGeneration: AccountGeneration,
+        sessionGeneration: SessionGeneration,
+        providerPolicy: ProviderPolicyReference
+    ) {
+        self.sessionID = sessionID
+        self.accountID = accountID
+        self.accountGeneration = accountGeneration
+        self.sessionGeneration = sessionGeneration
+        self.providerPolicy = providerPolicy
+    }
+
+    public var description: String { "SessionReference(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum SessionExpiryEvidence: Hashable, Sendable {
+    case known(Date)
+    case unknown
+}
+
+/// Owner record for an accepted or restorable session. The token is represented only by its
+/// account-scoped opaque reference; expiry uncertainty remains explicit.
+public struct AuthenticationSessionRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let reference: SessionReference
+    public let verifiedIdentity: VerifiedAppleAccountIdentity
+    public let credentialReference: SecretRef
+    public let acquiredAt: Date
+    public let lastAcceptedAt: Date?
+    public let expiryEvidence: SessionExpiryEvidence
+
+    public init(
+        reference: SessionReference,
+        verifiedIdentity: VerifiedAppleAccountIdentity,
+        credentialReference: SecretRef,
+        installationID: InstallationID,
+        acquiredAt: Date,
+        lastAcceptedAt: Date?,
+        expiryEvidence: SessionExpiryEvidence
+    ) throws {
+        guard acquiredAt.timeIntervalSince1970.isFinite,
+              lastAcceptedAt?.timeIntervalSince1970.isFinite ?? true else {
+            throw AccountsContractFailure.invalidInput()
+        }
+        let scope = try Scope(installationID: installationID, accountID: reference.accountID)
+        try credentialReference.validate(
+            owner: .accounts,
+            purpose: .accountCredential,
+            scope: scope,
+            generations: ContextGenerations(
+                account: reference.accountGeneration,
+                session: reference.sessionGeneration
+            ),
+            protectionClass: .accountCredential
+        )
+        if case .known(let expiry) = expiryEvidence, !expiry.timeIntervalSince1970.isFinite {
+            throw AccountsContractFailure.invalidInput()
+        }
+        self.reference = reference
+        self.verifiedIdentity = verifiedIdentity
+        self.credentialReference = credentialReference
+        self.acquiredAt = acquiredAt
+        self.lastAcceptedAt = lastAcceptedAt
+        self.expiryEvidence = expiryEvidence
+    }
+
+    public var description: String { "AuthenticationSessionRecord(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Purpose-scoped, in-memory authorization for an accepted Apple session.
+public struct SessionLease: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let leaseID: UUID
+    public let reference: SessionReference
+    public let scope: AccountTeamScope
+    public let purpose: ApplePurpose
+    public let credentialReference: SecretRef
+    public let deadline: MonotonicDeadline
+
+    public init(
+        leaseID: UUID,
+        reference: SessionReference,
+        scope: AccountTeamScope,
+        purpose: ApplePurpose,
+        credentialReference: SecretRef,
+        deadline: MonotonicDeadline,
+        issuedAt now: MonotonicInstant
+    ) throws {
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(scope: scope.scope)
+        }
+        guard scope.accountID == reference.accountID,
+              scope.generations.account == reference.accountGeneration,
+              scope.generations.session == reference.sessionGeneration else {
+            throw AccountsContractFailure.staleContext(scope: scope.scope)
+        }
+        let vaultScope = try accountSessionVaultScope(for: scope)
+        try credentialReference.validate(
+            owner: .accounts,
+            purpose: .accountCredential,
+            scope: vaultScope,
+            generations: ContextGenerations(
+                account: scope.generations.account,
+                session: scope.generations.session
+            ),
+            protectionClass: .accountCredential
+        )
+        self.leaseID = leaseID
+        self.reference = reference
+        self.scope = scope
+        self.purpose = purpose
+        self.credentialReference = credentialReference
+        self.deadline = deadline
+    }
+
+    public func validate(
+        scope expectedScope: AccountTeamScope,
+        purpose expectedPurpose: ApplePurpose,
+        at now: MonotonicInstant
+    ) throws {
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(scope: scope.scope)
+        }
+        guard scope == expectedScope,
+              purpose == expectedPurpose,
+              reference.accountID == expectedScope.accountID,
+              reference.accountGeneration == expectedScope.generations.account,
+              reference.sessionGeneration == expectedScope.generations.session else {
+            throw AccountsContractFailure.staleContext(scope: scope.scope)
+        }
+        let vaultScope = try accountSessionVaultScope(for: expectedScope)
+        try credentialReference.validate(
+            owner: .accounts,
+            purpose: .accountCredential,
+            scope: vaultScope,
+            generations: ContextGenerations(
+                account: expectedScope.generations.account,
+                session: expectedScope.generations.session
+            ),
+            protectionClass: .accountCredential
+        )
+    }
+
+    public var description: String { "SessionLease(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum SessionStatus: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case storedUnverified(SessionReference)
+    case liveAccepted(SessionLease)
+    case expired(SessionReference)
+    case invalidated(SessionReference)
+    case locked(SessionReference)
+
+    public var description: String {
+        switch self {
+        case .storedUnverified: "SessionStatus(storedUnverified)"
+        case .liveAccepted: "SessionStatus(liveAccepted)"
+        case .expired: "SessionStatus(expired)"
+        case .invalidated: "SessionStatus(invalidated)"
+        case .locked: "SessionStatus(locked)"
+        }
+    }
+
+    public var debugDescription: String { description }
+}
+
+public enum SessionInvalidation: String, CaseIterable, Hashable, Sendable {
+    case explicit
+    case logout
+    case accountSwitch
+    case credentialsRejected
+    case providerIdentityChanged
+    case expired
+    case securityPolicy
+}
+
+/// Policy selected by the caller before changing account scope. It describes drain behavior;
+/// it does not itself cancel or replan operations.
+public enum DrainPolicy: String, CaseIterable, Hashable, Sendable {
+    case waitForSafeBoundary
+    case cancelQueuedWork
+    case requireExplicitReplan
+}
+
+public enum AccountRecordRetention: String, CaseIterable, Hashable, Sendable {
+    case retainSignedOutMetadata
+    case removeAccountRecord
+}
+
+public enum ScopedMaterialRetention: String, CaseIterable, Hashable, Sendable {
+    case retainWithinOwnerScope
+    case remove
+}
+
+/// Logout choices for owner-scoped data. Account credentials are intentionally not a choice:
+/// local session authority and credential references are always invalidated and removed.
+public struct LogoutRetention: Hashable, Sendable {
+    public let accountRecord: AccountRecordRetention
+    public let signingIdentities: ScopedMaterialRetention
+    public let providerState: ScopedMaterialRetention
+    public let headerCustomization: ScopedMaterialRetention
+
+    public init(
+        accountRecord: AccountRecordRetention,
+        signingIdentities: ScopedMaterialRetention,
+        providerState: ScopedMaterialRetention,
+        headerCustomization: ScopedMaterialRetention
+    ) {
+        self.accountRecord = accountRecord
+        self.signingIdentities = signingIdentities
+        self.providerState = providerState
+        self.headerCustomization = headerCustomization
+    }
+
+    public var accountCredentialsAreRemoved: Bool { true }
+}
+
+public struct LogoutReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let accountID: AccountID
+    public let invalidatedAccountGeneration: AccountGeneration
+    public let accountGeneration: AccountGeneration
+    public let invalidatedSessionGeneration: SessionGeneration
+    public let sessionGeneration: SessionGeneration
+    public let retention: LogoutRetention
+    public let accountCredentialsRemoved: Bool
+
+    public init(
+        accountID: AccountID,
+        invalidatedAccountGeneration: AccountGeneration,
+        accountGeneration: AccountGeneration,
+        invalidatedSessionGeneration: SessionGeneration,
+        sessionGeneration: SessionGeneration,
+        retention: LogoutRetention
+    ) throws {
+        let expectedAccountGeneration: AccountGeneration
+        let expectedSessionGeneration: SessionGeneration
+        do {
+            expectedAccountGeneration = try invalidatedAccountGeneration.successor()
+            expectedSessionGeneration = try invalidatedSessionGeneration.successor()
+        } catch {
+            throw AccountsContractFailure.invalidInput()
+        }
+        guard accountGeneration == expectedAccountGeneration,
+              sessionGeneration == expectedSessionGeneration else {
+            throw AccountsContractFailure.staleContext()
+        }
+        self.accountID = accountID
+        self.invalidatedAccountGeneration = invalidatedAccountGeneration
+        self.accountGeneration = accountGeneration
+        self.invalidatedSessionGeneration = invalidatedSessionGeneration
+        self.sessionGeneration = sessionGeneration
+        self.retention = retention
+        self.accountCredentialsRemoved = true
+    }
+
+    public var description: String { "LogoutReceipt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct AccountTransferCandidateID: Hashable, Codable, Sendable {
+    public let rawValue: UUID
+
+    public init(rawValue: UUID) {
+        self.rawValue = rawValue
+    }
+}
+
+/// M12's isolated, validated account-transfer result. It carries allowlisted metadata and an
+/// opaque staged reference only; it contains no decoded password, token, key or provider blob.
+public struct AccountTransferCandidate: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: AccountTransferCandidateID
+    public let operation: OperationIdentity
+    public let scope: AccountTeamScope
+    public let revision: TransferCandidateRevision
+    public let emailLocator: AccountEmailLocator
+    public let claimedIdentity: AppleAccountIdentityClaim?
+    public let stagedMaterial: SecretRef
+    public let deadline: MonotonicDeadline
+
+    public init(
+        id: AccountTransferCandidateID,
+        operation: OperationIdentity,
+        scope: AccountTeamScope,
+        revision: TransferCandidateRevision,
+        emailLocator: AccountEmailLocator,
+        claimedIdentity: AppleAccountIdentityClaim?,
+        stagedMaterial: SecretRef,
+        deadline: MonotonicDeadline
+    ) {
+        self.id = id
+        self.operation = operation
+        self.scope = scope
+        self.revision = revision
+        self.emailLocator = emailLocator
+        self.claimedIdentity = claimedIdentity
+        self.stagedMaterial = stagedMaterial
+        self.deadline = deadline
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(operation: operation, scope: scope.scope)
+        }
+        try stagedMaterial.validate(
+            owner: .accountTransfer,
+            purpose: .accountTransfer,
+            scope: scope.scope,
+            generations: scope.generations,
+            protectionClass: .transferMaterial
+        )
+    }
+
+    public var description: String { "AccountTransferCandidate(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// One M03-authorized account metadata batch for M17's later compare-and-swap commit.
+/// Possession of this value is not a storage or authentication capability.
+public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let candidateID: AccountTransferCandidateID
+    public let candidateRevision: TransferCandidateRevision
+    public let operation: OperationIdentity
+    public let scope: AccountTeamScope
+    public let account: AccountRecord
+    public let memberships: [TeamMembershipSnapshot]
+    public let expectedAccountRevision: AccountRecordRevision?
+    public let stagedMaterial: SecretRef
+
+    public init(
+        id: UUID,
+        candidateID: AccountTransferCandidateID,
+        candidateRevision: TransferCandidateRevision,
+        operation: OperationIdentity,
+        scope: AccountTeamScope,
+        account: AccountRecord,
+        memberships: [TeamMembershipSnapshot],
+        expectedAccountRevision: AccountRecordRevision?,
+        stagedMaterial: SecretRef
+    ) throws {
+        guard account.reference.accountID == scope.accountID,
+              account.reference.generation == scope.generations.account,
+              account.installationID == scope.installationID,
+              memberships.allSatisfy({ $0.reference.accountTeam.accountID == scope.accountID }) else {
+            throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+        }
+        if let expectedAccountRevision {
+            let next: AccountRecordRevision
+            let (rawValue, overflow) = expectedAccountRevision.rawValue.addingReportingOverflow(1)
+            guard !overflow else { throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope) }
+            next = AccountRecordRevision(rawValue: rawValue)
+            guard next == account.reference.revision else {
+                throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+            }
+        }
+        if let selectedMembership = account.selectedMembership,
+           !memberships.contains(where: { $0.reference == selectedMembership }) {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
+        }
+        try stagedMaterial.validate(
+            owner: .accountTransfer,
+            purpose: .accountTransfer,
+            scope: scope.scope,
+            generations: scope.generations,
+            protectionClass: .transferMaterial
+        )
+        self.id = id
+        self.candidateID = candidateID
+        self.candidateRevision = candidateRevision
+        self.operation = operation
+        self.scope = scope
+        self.account = account
+        self.memberships = memberships.sorted {
+            $0.reference.membershipID.rawValue.uuidString < $1.reference.membershipID.rawValue.uuidString
+        }
+        self.expectedAccountRevision = expectedAccountRevision
+        self.stagedMaterial = stagedMaterial
+    }
+
+    public func validate(candidate: AccountTransferCandidate, at now: MonotonicInstant) throws {
+        try candidate.validate(at: now)
+        guard candidateID == candidate.id,
+              candidateRevision == candidate.revision,
+              operation == candidate.operation,
+              scope == candidate.scope,
+              stagedMaterial == candidate.stagedMaterial,
+              account.emailLocator == candidate.emailLocator else {
+            throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+        }
+        if let claimedIdentity = candidate.claimedIdentity,
+           let verifiedIdentity = account.verifiedIdentity,
+           verifiedIdentity.claim != claimedIdentity {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
+        }
+    }
+
+    public var description: String { "OwnerApprovedAccountBatch(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Owner-facing M03 contract. Implementations are injected by app composition; this Domain
+/// declaration performs no authentication, persistence, network, UI, or Keychain effects.
+public protocol AccountsPort: Sendable {
+    func login(_ input: LoginInput, decisions: DecisionPort) async throws -> AccountSnapshot
+    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> ChallengeProgress
+    func restore(_ account: AccountID) async throws -> SessionStatus
+    func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease
+    func selectTeam(_ membership: TeamMembershipID, expectedGeneration: UInt64) async throws
+    func invalidate(_ account: AccountID, reason: SessionInvalidation) async
+    func switchAccount(_ account: AccountID, policy: DrainPolicy) async throws
+    func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch
+    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt
+}
