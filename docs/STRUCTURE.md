@@ -632,7 +632,10 @@ do not choose a restrictive or permissive overall license silently.
    served/mirrored; no universal publisher-liability or no-liability claim substitutes for actual conduct review.
 8. Classify build tools, generated templates and linked compiler/runtime code separately. Record exact tool
    licenses/versions and relevant output exceptions. Execution of a GPL/MPL generator does not automatically license
-   every output, while copied templates/runtime can impose real terms.
+   every output, while copied templates/runtime can impose real terms. Before changing a project target, package graph,
+   SDK/deployment setting or generator input, run scripts/tools.py --check and include its source-input hash receipt in
+   the existing task record. A pin mismatch requires an explicit toolchain update; do not weaken the check. This check
+   qualifies declared inputs only and does not pass artifact provenance, notices or release gates.
 9. Future Codex dependency changes must read ADR-025 and applicable DEP/CRATE/BIN/DG records, inspect exact primary
    evidence, report unresolved rights, update dispositions/gates in these same four docs, preserve source pins unless
    authorized, and run appropriate authorized validation. Never silently add an unverified release binary or claim legal

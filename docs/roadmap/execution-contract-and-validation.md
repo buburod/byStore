@@ -258,8 +258,13 @@ signed-cell evidence requirements.
 | Wire and platform boundaries       | BAK-0003 and WGT-0005 own wire codecs. BAK-0006, BGD-0009 and APP-0035 map the protected callback or widget data at the app boundary. DEV-0027 owns the tvOS listener transport, while WGT-0009 wires the platform routes to M08/M10/M12 owners.                                                                                                                        |
 | Compilation versus qualification   | The regression tasks that create app-hosted XCTest files require the workspace and name the interfaces or fixtures they compile against. Actual selected adapter, hardware and signed artifact evidence stays scoped to its qualifying cell.                                                                                                                            |
 
-The first five positions retain the delivered history. BST-VAL-0002 remains the first recorded READY task. The
-new protected-value task follows APP-0031 and precedes the first consuming port. BST-PST-0009 precedes
+The first five positions retain the delivered history. BST-VAL-0002 has delivered its source-grant inventory; its
+validation remains BLOCKED on exact historical attribution and release qualification. BST-VAL-0008 and BST-VAL-0009
+have delivered their asset/IPA and build-input inventories; their release, provenance and simulator qualification
+remains BLOCKED. BST-APP-0031 at position 009 is the next READY task: its three mandatory implementation producers
+have delivered their outputs. Their simulator validation remains BLOCKED separately and does not block these
+implementation edges. The new protected-value task follows APP-0031 and precedes the first consuming port.
+BST-PST-0009 precedes
 BST-PST-0001, which remains BLOCKED pending the full M17 contract. The catalog now has 352 tasks, 156 batches and
 12 milestones. BST-VAL-0043 still reaches every other task through its staged dependencies.
 

@@ -22,6 +22,7 @@
 		A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */; };
 		B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */; };
 		B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */; };
+		7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */; };
 		A960E554861B3EAA3E09D077 /* ByStoreWorkflows in Frameworks */ = {isa = PBXBuildFile; productRef = 4C3C4289115A6D910F351EDB /* ByStoreWorkflows */; };
 		BDC1D0A7CD5E5D8A0B62C698 /* ByStoreWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		BE34F693D23EEB99B3E0EF90 /* BackupHelperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33FD8F47CCBB3364A430BB3 /* BackupHelperApp.swift */; };
@@ -60,6 +61,7 @@
 		0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0001Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0004Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeterministicOperationFixtures.swift; sourceTree = "<group>"; };
+		97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0009Tests.swift; sourceTree = "<group>"; };
 		13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStoreBackupHelper.xcconfig; sourceTree = "<group>"; };
 		1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ByStoreIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStore.xcconfig; sourceTree = "<group>"; };
@@ -68,7 +70,7 @@
 		5F8E65151985CE22384BA124 /* ByStore.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ByStore.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8C621D6F152067427531268 /* ByStoreWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStoreWidgets.xcconfig; sourceTree = "<group>"; };
 		B33FD8F47CCBB3364A430BB3 /* BackupHelperApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupHelperApp.swift; sourceTree = "<group>"; };
-		B8D67A9F1D1B7A68E0F8BE06 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		B8D67A9F1D1B7A68E0F8BE06 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		DC089D6F5F6CA96172896259 /* Base.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		EDDA657BD370586D7101EFF2 /* ByStoreWidgetBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ByStoreWidgetBundle.swift; sourceTree = "<group>"; };
 		F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ByStoreWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -194,6 +196,7 @@
 				0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */,
 				B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */,
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
+				97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */,
 			);
 			name = Integration;
 			path = Integration;
@@ -452,6 +455,7 @@
 				A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */,
 				B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */,
 				B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */,
+				7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

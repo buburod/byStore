@@ -801,11 +801,12 @@ notices/manifests/lockfiles, all 14 audit licensing/provenance findings, officia
 five downloaded XCFrameworks, two public ODA ELF inputs and 62 tracked native/debug/test payload paths (60 OpenSSL, two
 Unicorn fixtures). Existing references/pins and accepted backend/contracts remain unchanged.
 
-**Owner instruction / distribution model:** Public free-of-charge byStore distribution; user has no objection in
-principle to publishing source but final source/license/release terms undecided. Analyze public open source, public
-binary+required source, source-restricted and private scenarios separately; DG-001 requires the final owner
-commitment/channel profile before release. This ADR does not add a project LICENSE or silently choose owner copyright
-terms.
+**Owner instruction / distribution model (updated 2026-11-08):** byStore is intended to be an independent, free,
+publicly available, open-source iOS application. This resolves the project-level direction away from source-restricted
+distribution. The project still has no LICENSE or selected per-target SPDX grant for the app, helper and widget; exact
+license terms, source-delivery method and public IPA/channel route remain open under DG-001/007. The owner’s direction
+does not license third-party code/assets, qualify copyleft combinations or itself provide corresponding source/build
+materials for a release. This ADR does not silently choose owner copyright terms.
 
 **Alternatives considered:** Treat public distribution/checksum/root license as blanket clearance (rejected); keep all
 development blocked until every release artifact qualified (rejected); assume dynamic/process/external boundaries remove

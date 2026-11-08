@@ -44,9 +44,22 @@ A later qualification gate can remain open after its implementation output is av
 
 ## Current foundation status
 
-The first unfinished task with recorded READY status is [BST-VAL-0002](roadmap/tasks-274-313.md#bst-val-0002).
-Its source grant and notice inventory has no undelivered implementation inputs. Use the
-[task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
+The [BST-VAL-0002](roadmap/tasks-274-313.md#bst-val-0002) source grant and notice inventory is implemented. Its
+validation remains BLOCKED because the historical AltSign/PyDunk source spans and final project distribution profile
+are not established, and selected dependency target closure/release evidence does not exist. The next READY task in the
+canonical sequence was [BST-VAL-0008](roadmap/tasks-314-351.md#bst-val-0008), now IMPLEMENTED with an asset, companion
+and IPA handling inventory in [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0008-resource-ipa-inventory). Validation is
+BLOCKED: the Xcode project names `AppIcon`/`AccentColor` without source catalogs; local AltSideStore IPA files lack
+verified producer/source correspondence and redistribution grants; and byStore has no per-target license, project
+LICENSE, selected delivery channel or release artifact. The owner has specified public, free, open-source intent;
+that does not itself select license terms or clear assets and binaries. [BST-VAL-0009](roadmap/tasks-314-351.md#bst-val-0009)
+is IMPLEMENTED with an exact local Xcode/Swift/SDK pin, current package/target/generated-input inventory, a read-only
+toolchain check and synthetic provenance/notice tests recorded in [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0009-build-input-inventory).
+Its validation remains BLOCKED: no compatible simulator runtime is installed, and release-only target, source-license,
+runtime provenance and distribution gates remain open. The next canonical task is position 009,
+[BST-APP-0031](roadmap/tasks-001-038.md#bst-app-0031) (READY, zero undelivered implementation inputs). Independent
+implementation may proceed. See the [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts
+and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
   gate.
@@ -68,6 +81,20 @@ Its source grant and notice inventory has no undelivered implementation inputs. 
   dependency [BST-PST-0009](roadmap/tasks-274-313.md#bst-pst-0009) remains DRAFT/NOT_RUN and the required Domain-owned
   CON-M17 types are absent. Existing package tests and ByStoreLocal generic iOS/simulator builds passed as baseline
   only; no Core Data implementation or task tests were added.
+- [BST-VAL-0002](roadmap/tasks-274-313.md#bst-val-0002) delivered the pinned-source grant/notice inventory in
+  [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0002-source-trace). It found no
+  selected third-party copied source in the current byStore targets. Its historical AltSign/PyDunk lineage and
+  redistribution qualification remain blocked; no component is approved for release by this inventory.
+- [BST-VAL-0008](roadmap/tasks-314-351.md#bst-val-0008) delivered the asset, companion and IPA handling ledger in
+  [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0008-resource-ipa-inventory). It distinguishes external metadata links,
+  user-local acquisition, project caching/mirroring and public redistribution; no reference asset, companion binary or
+  IPA is approved for bundling. Its target/release validation remains BLOCKED at the recorded packaging and rights
+  gates.
+- [BST-VAL-0009](roadmap/tasks-314-351.md#bst-val-0009) is IMPLEMENTED: Xcode/Swift/SDK and effective target settings
+  were pinned; current local package, build-input and generated-input closure is recorded; six synthetic provenance and
+  notice tests, 40 package tests and generic iOS Simulator test-bundle compilation passed. The test plan was not run
+  because no simulator runtime is installed. Release T16/DG qualification remains BLOCKED until real target artifacts,
+  runtime notices, source-to-binary receipts, source license and channel terms exist.
 
 Per-task commands, evidence and blocker resolution are recorded in the linked specifications
 and [task index](roadmap/task-index.md).

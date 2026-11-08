@@ -5,10 +5,10 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,369 task edges** (2,022 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 319 DRAFT, 6 READY, 0 IN_PROGRESS, 5 IMPLEMENTED, 22 BLOCKED.
-Validation totals are 146 NOT_RUN, 0 IN_PROGRESS, 0 PASS, 0 FAIL, 206 BLOCKED. Derived DONE is 0.
+Implementation totals are 318 DRAFT, 4 READY, 0 IN_PROGRESS, 8 IMPLEMENTED, 22 BLOCKED.
+Validation totals are 143 NOT_RUN, 0 IN_PROGRESS, 0 PASS, 0 FAIL, 209 BLOCKED. Derived DONE is 0.
 
-5 tasks have delivered implementation. 25 unfinished tasks have no undelivered implementation producer in the task
+8 tasks have delivered implementation. 23 unfinished tasks have no undelivered implementation producer in the task
 graph. Recorded scope and evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -26,6 +26,15 @@ runtime is installed. BATCH-001 also retains the unchanged BST-OPS-0001 T08/T09/
 task validation remains NOT_RUN or BLOCKED; no task has aggregate validation PASS. BST-PST-0001 is BLOCKED before
 implementation because its hard dependency BST-PST-0009 is still DRAFT/NOT_RUN; no infrastructure-local copies of
 the missing CON-M17 DTOs were created. Existing package tests and generic ByStoreLocal builds pass as baseline only.
+BST-VAL-0008 is IMPLEMENTED with its resource/companion/IPA ledger in ARCHITECTURE.md. Validation remains BLOCKED:
+the project has no AppIcon/AccentColor resource catalog, the ignored AltSideStore IPA files lack verified source/build
+correspondence and redistribution rights, and exact per-target licenses and distribution channel remain unselected.
+The owner has now specified public, free, open-source intent; the exact license grants and release evidence remain
+separate gates. BST-VAL-0009 is IMPLEMENTED with its toolchain, build-input and generated-input inventory in
+ARCHITECTURE.md. Its Xcode/Swift/SDK/settings checks, 6 synthetic tests, 40 package tests and generic simulator test-bundle
+compilation passed. Validation remains BLOCKED because no simulator runtime exists for app-hosted execution and T16/DG
+release gates still lack target artifacts, source-to-binary/runtime closure, per-target license terms and distribution
+channel evidence. The next canonical task is BST-APP-0031 at position 009 (DRAFT; 0 pending implementation inputs).
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -64,10 +73,10 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 003      | [BST-APP-0003](tasks-001-038.md#bst-app-0003) | [BATCH-001](execution.md#batch-001) | Implement typed failures, deadlines and interaction decisions                    | M01   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 004      | [BST-OPS-0001](tasks-197-233.md#bst-ops-0001) | [BATCH-001](execution.md#batch-001) | Implement the complete operation reducer and effect model                        | M11   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 005      | [BST-APP-0004](tasks-001-038.md#bst-app-0004) | [BATCH-001](execution.md#batch-001) | Wire deterministic fixtures and fault-injection test plans                       | M01   | IMPLEMENTED    | BLOCKED    | 0                             |
-| 006      | [BST-VAL-0002](tasks-274-313.md#bst-val-0002) | [BATCH-002](execution.md#batch-002) | Qualify exact copied/adapted grants and notices                                  | M01   | READY          | NOT_RUN    | 0                             |
-| 007      | [BST-VAL-0008](tasks-314-351.md#bst-val-0008) | [BATCH-002](execution.md#batch-002) | Inventory planned assets, external apps and IPA handling                         | M01   | READY          | NOT_RUN    | 0                             |
-| 008      | [BST-VAL-0009](tasks-314-351.md#bst-val-0009) | [BATCH-002](execution.md#batch-002) | Inventory and pin build tooling and generated inputs                             | M17   | READY          | NOT_RUN    | 0                             |
-| 009      | [BST-APP-0031](tasks-001-038.md#bst-app-0031) | [BATCH-003](execution.md#batch-003) | Implement AppShell public values and ports                                       | M01   | DRAFT          | NOT_RUN    | 0                             |
+| 006      | [BST-VAL-0002](tasks-274-313.md#bst-val-0002) | [BATCH-002](execution.md#batch-002) | Qualify exact copied/adapted grants and notices                                  | M01   | IMPLEMENTED    | BLOCKED    | 0                             |
+| 007      | [BST-VAL-0008](tasks-314-351.md#bst-val-0008) | [BATCH-002](execution.md#batch-002) | Inventory planned assets, external apps and IPA handling                         | M01   | IMPLEMENTED    | BLOCKED    | 0                             |
+| 008      | [BST-VAL-0009](tasks-314-351.md#bst-val-0009) | [BATCH-002](execution.md#batch-002) | Inventory and pin build tooling and generated inputs                             | M17   | IMPLEMENTED    | BLOCKED    | 0                             |
+| 009      | [BST-APP-0031](tasks-001-038.md#bst-app-0031) | [BATCH-003](execution.md#batch-003) | Implement AppShell public values and ports                                       | M01   | READY          | NOT_RUN    | 0                             |
 | 010      | [BST-PST-0010](tasks-274-313.md#bst-pst-0010) | [BATCH-003](execution.md#batch-003) | Publish shared protected input, reference and export lease values                | M17   | DRAFT          | NOT_RUN    | 0                             |
 | 011      | [BST-ACC-0012](tasks-039-079.md#bst-acc-0012) | [BATCH-003](execution.md#batch-003) | Implement Accounts public values and ports                                       | M03   | DRAFT          | NOT_RUN    | 2                             |
 | 012      | [BST-ANI-0012](tasks-080-119.md#bst-ani-0012) | [BATCH-003](execution.md#batch-003) | Implement Anisette public values and ports                                       | M04   | DRAFT          | NOT_RUN    | 1                             |
