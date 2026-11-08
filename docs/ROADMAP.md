@@ -67,8 +67,16 @@ four package suites (69 tests), generic iOS and simulator builds, and app-hosted
 task delivers immutable Accounts values and ports only; no authentication, persistence or live account workflow is
 claimed. No simulator runtime is installed, so simulator tests were not executed. The directly affected Accounts,
 Portal, Identities, Provisioning and T02 regression task records now reflect delivered implementation inputs and
-their remaining qualification gates. The next canonical task is position 012,
-[BST-ANI-0012](roadmap/tasks-080-119.md#bst-ani-0012). See the
+  their remaining qualification gates. Position 012, [BST-ANI-0012](roadmap/tasks-080-119.md#bst-ani-0012), is now
+IMPLEMENTED with immutable M04 provider/lease/configuration/ADI reference contracts, nine typed configuration overrides,
+a separate nine-key transient response-header allowlist and 9 focused tests. All four package suites passed (78 tests
+total); generic iOS and simulator builds and simulator build-for-testing succeeded.
+Validation remains BLOCKED: no simulator runtime is installed, and the full T03 provider/ADI, T07 native/FFI and T15
+durable persistence/security matrices are owned by later adapter and persistence work. No provider runtime, native,
+persistence or device behavior is claimed. Its delivery reduces direct consumer pending-input counts: BST-APP-0017 3→2,
+BST-ANI-0001 5→4, BST-ANI-0007/0008/0009/0010/0011 4→3 each, BST-PST-0009 3→2 and BST-VAL-0013 1→0; none were
+promoted to READY because remaining task prerequisites and qualification gates remain. The next canonical task is
+position 013, [BST-POR-0007](roadmap/tasks-080-119.md#bst-por-0007). See the
 [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
