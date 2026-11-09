@@ -102,8 +102,13 @@ build-for-testing, the 69-check integrity check and `git diff --check` passed. V
 certificate/profile trust, T06 signing/verifier and T09 profile-only device refresh; no compatible Simulator runtime is
 installed, and no live Portal/CMS/device effects are claimed. Its 13 direct consumers each have one fewer pending
 implementation input. BST-VAL-0014 moved DRAFT→READY after its two implementation dependencies were delivered; its T04
-qualification dependencies remain open. The next canonical READY task is position 016,
-[BST-ART-0022](roadmap/tasks-120-157.md#bst-art-0022).
+qualification dependencies remain open. Position 016, [BST-ART-0022](roadmap/tasks-120-157.md#bst-art-0022), is
+IMPLEMENTED with 15 focused synthetic tests and all four package suites (126 tests total) passing. Generic iOS and
+Simulator builds and simulator app-hosted build-for-testing passed. Validation remains BLOCKED at T05/T06/T15 owner
+integration matrices; this host has no simulator runtime and no live archive/signing/persistence behavior is
+claimed. Its 31 direct consumers each have one fewer pending implementation input; BST-CFG-0027, BST-CAT-0018,
+BST-PST-0009, BST-VAL-0015 and BST-VAL-0016 became READY after their implementation inputs and scopes were checked.
+The next canonical READY task is position 017, [BST-CFG-0027](roadmap/tasks-039-079.md#bst-cfg-0027).
 See the [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
@@ -139,7 +144,10 @@ See the [task index](roadmap/task-index.md#task-index-and-current-counts) for cu
   generic iOS/simulator builds and simulator app-hosted build-for-testing. Validation remains
   BLOCKED at T04 real certificate/key/profile qualification, T06 signing/verifier integration and
   T15 M17 persistence/security qualification; no simulator runtime is installed and no real signing
-  or device operation was run. BST-ART-0022 is READY after its implementation inputs were verified.
+  or device operation was run. BST-ART-0022 is IMPLEMENTED/BLOCKED with 15 focused Domain tests; all four package
+  suites (126 tests), generic iOS/Simulator builds and simulator app-hosted test-bundle compilation passed. T05/T06/T15
+  integration qualification and simulator execution remain blocked. Its 31 direct consumers have one fewer pending
+  implementation input; five are READY after their implementation prerequisites and exact scopes were reviewed.
 - [BST-PRV-0010](roadmap/tasks-120-157.md#bst-prv-0010) is IMPLEMENTED/BLOCKED: the exact six-method CON-M07 port and
   immutable provisioning values have 13 focused tests; all four package suites passed (111 tests), along with generic
   iOS/Simulator builds and simulator app-hosted build-for-testing. The 69-check integrity check and diff check passed.
@@ -154,9 +162,9 @@ See the [task index](roadmap/task-index.md#task-index-and-current-counts) for cu
   Owner adapters still own atomic claiming, secure borrowing, read draining and cleanup; the task does not claim system
   vault, protected filesystem or hardware behavior.
 - [BST-PST-0001](roadmap/tasks-274-313.md#bst-pst-0001) is BLOCKED before implementation because its hard
-  dependency [BST-PST-0009](roadmap/tasks-274-313.md#bst-pst-0009) remains DRAFT/NOT_RUN and the required Domain-owned
-  CON-M17 types are absent. Existing package tests and ByStoreLocal generic iOS/simulator builds passed as baseline
-  only; no Core Data implementation or task tests were added.
+  dependency [BST-PST-0009](roadmap/tasks-274-313.md#bst-pst-0009) is now READY/NOT_RUN with the required Domain-owned
+  CON-M17 types available; persistence mechanics remain unimplemented. Existing package tests and ByStoreLocal generic
+  iOS/simulator builds passed as baseline only; no Core Data implementation or task tests were added.
 - [BST-VAL-0002](roadmap/tasks-274-313.md#bst-val-0002) delivered the pinned-source grant/notice inventory in
   [ARCHITECTURE.md](ARCHITECTURE.md#bst-val-0002-source-trace). It found no
   selected third-party copied source in the current byStore targets. Its historical AltSign/PyDunk lineage and
