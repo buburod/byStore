@@ -128,9 +128,11 @@ iOS 15.0 link warnings, and Foundation IDNA mapping behavior has not been qualif
 No live catalog, network, persistence, UI, widget or device behavior is claimed. Its 22 direct implementation
 consumers each have one fewer pending input. [BST-VAL-0020](roadmap/tasks-314-351.md#bst-val-0020) at position 258 moved
 DRAFT→READY after its only implementation input and accepted decisions were verified; its qualification-only M09
-dependencies remain open. The next canonical READY task is position 019,
+dependencies remain open. At that point, the next canonical READY task was position 019,
 [BST-DEV-0028](roadmap/tasks-158-196.md#bst-dev-0028). See the
 [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
+
+Position 019, [BST-DEV-0028](roadmap/tasks-158-196.md#bst-dev-0028), is IMPLEMENTED with the accepted CON-M10 Domain values and `DeviceConnectivityPort`, including typed mutation commands, bounded queries, fact-based readiness, qualification-bound capabilities and protected pairing references. Its 17 focused synthetic tests and all four package suites (205 tests total) pass. Generic iOS and Simulator builds and ByStoreLocal app-hosted simulator `build-for-testing` pass; the test bundle emitted XCTest 17.0 versus iOS 15.0 linker warnings. `python3 scripts/tools.py --check --json` and `git diff --check` pass. No Simulator runtime is installed, so simulator test execution was not run. Validation remains BLOCKED at mandatory T07 native ABI/peer/lifetime, T08 install/journal integration and T09 profile-only refresh/readback qualification; no native backend, live peer, install, refresh, or physical-device behavior is claimed. Its 28 direct consumers each have one fewer pending implementation input. BST-OPS-0025, BST-JIT-0008 and BST-VAL-0017 moved DRAFT→READY after their complete implementation inputs and accepted decisions were checked. The next canonical READY task is position 020, [BST-OPS-0025](roadmap/tasks-197-233.md#bst-ops-0025).
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
   gate.
