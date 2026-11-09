@@ -5,10 +5,10 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,369 task edges** (2,022 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 291 DRAFT, 18 READY, 0 IN_PROGRESS, 21 IMPLEMENTED, 22 BLOCKED.
-Validation totals are 130 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 220 BLOCKED. Derived DONE is 2.
+Implementation totals are 290 DRAFT, 18 READY, 0 IN_PROGRESS, 22 IMPLEMENTED, 22 BLOCKED.
+Validation totals are 129 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 221 BLOCKED. Derived DONE is 2.
 
-21 tasks have delivered implementation. 38 unfinished tasks have no undelivered implementation producer in the task
+22 tasks have delivered implementation. 38 unfinished tasks have no undelivered implementation producer in the task
 graph. Recorded scope and evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -103,8 +103,19 @@ builds and app-hosted Simulator `build-for-testing` passed; no Simulator runtime
 helper/restore/callback, T15 persistence/security and the M11 same-parent lock-token handoff remain qualification
 blockers. Its 20 direct consumers each have one fewer pending implementation input. BST-BAK-0003 at position 191 and
 BST-VAL-0021 at position 323 moved DRAFT→READY after their implementation inputs and accepted decisions were
-rechecked; qualification-only dependencies remain open. The next canonical READY task is position 022,
-[BST-JIT-0008](tasks-234-273.md#bst-jit-0008).
+rechecked; qualification-only dependencies remain open.
+
+Position 022, [BST-JIT-0008](tasks-234-273.md#bst-jit-0008), is IMPLEMENTED/BLOCKED with the accepted CON-M13
+DeveloperTools Domain contract, typed prerequisites, verified developer-image plan, attempt-scoped plaintext consent,
+process/session generation binding and shared operation observation/recovery seam. Its 11 focused tests and all four
+package suites (253 tests total) passed. Generic iOS and Simulator builds and app-hosted Simulator build-for-testing
+passed; the test build emits XCTest 17.0 versus iOS 15.0 linker warnings. `python3 scripts/tools.py --check --json`
+passed. No Simulator runtime is installed, so no simulator test, device JIT, DDI mount, server or live activation was
+run. Mandatory T07/T12/T15/G10/G13 qualification remains BLOCKED. Eight of nine direct consumers received their
+named Domain input and each pending implementation count fell by one; BST-JIT-0001 remains pending because its owner
+repository and persistence-mapping boundary were not part of this task. BST-VAL-0022 moved DRAFT→READY after its sole
+implementation input and accepted ADRs were verified; its JIT owner qualification dependencies remain open. The next
+canonical READY task is position 026, [BST-DEV-0002](tasks-158-196.md#bst-dev-0002).
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -159,7 +170,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 019 x    | [BST-DEV-0028](tasks-158-196.md#bst-dev-0028) | [BATCH-005](execution.md#batch-005) | Implement DeviceConnectivity public values and ports                             | M10   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 020 x    | [BST-OPS-0025](tasks-197-233.md#bst-ops-0025) | [BATCH-005](execution.md#batch-005) | Implement AppManagement public values and ports                                  | M11   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 021 x      | [BST-BAK-0019](tasks-234-273.md#bst-bak-0019) | [BATCH-005](execution.md#batch-005) | Implement Backups public values and ports                                        | M12   | IMPLEMENTED          | BLOCKED    | 0                             |
-| 022      | [BST-JIT-0008](tasks-234-273.md#bst-jit-0008) | [BATCH-006](execution.md#batch-006) | Implement DeveloperTools public values and ports                                 | M13   | READY          | NOT_RUN    | 0                             |
+| 022 x    | [BST-JIT-0008](tasks-234-273.md#bst-jit-0008) | [BATCH-006](execution.md#batch-006) | Implement DeveloperTools public values and ports                                 | M13   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 023      | [BST-BGD-0011](tasks-234-273.md#bst-bgd-0011) | [BATCH-006](execution.md#batch-006) | Implement Background public values and ports                                     | M14   | DRAFT          | NOT_RUN    | 0                             |
 | 024      | [BST-NTF-0008](tasks-234-273.md#bst-ntf-0008) | [BATCH-006](execution.md#batch-006) | Implement Notifications public values and ports                                  | M15   | DRAFT          | NOT_RUN    | 0                             |
 | 025      | [BST-WGT-0010](tasks-274-313.md#bst-wgt-0010) | [BATCH-006](execution.md#batch-006) | Implement WidgetBridge public values and ports                                   | M16   | DRAFT          | NOT_RUN    | 0                             |
@@ -223,7 +234,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 083      | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [BATCH-026](execution.md#batch-026) | Present per-bundle customization and profile editors                             | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 084      | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [BATCH-026](execution.md#batch-026) | Present pairing, route and backend readiness tools                               | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 085      | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [BATCH-026](execution.md#batch-026) | Present backup/restore, activation and transfer recovery                         | M01   | DRAFT          | NOT_RUN    | 1                             |
-| 086      | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [BATCH-026](execution.md#batch-026) | Present JIT, DDI and server diagnostics                                          | M01   | DRAFT          | NOT_RUN    | 3                             |
+| 086      | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [BATCH-026](execution.md#batch-026) | Present JIT, DDI and server diagnostics                                          | M01   | DRAFT          | NOT_RUN    | 2                             |
 | 087      | [BST-APP-0011](tasks-001-038.md#bst-app-0011) | [BATCH-027](execution.md#batch-027) | View app and shortcut donation                                                   | M01   | DRAFT          | BLOCKED    | 3                             |
 | 088      | [BST-APP-0012](tasks-001-038.md#bst-app-0012) | [BATCH-027](execution.md#batch-027) | Themes and alternate byStore icon                                                | M01   | DRAFT          | BLOCKED    | 2                             |
 | 089      | [BST-APP-0013](tasks-001-038.md#bst-app-0013) | [BATCH-027](execution.md#batch-027) | Support, feedback and licenses                                                   | M01   | DRAFT          | BLOCKED    | 1                             |
@@ -340,12 +351,12 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 200      | [BST-ACC-0006](tasks-039-079.md#bst-acc-0006) | [BATCH-068](execution.md#batch-068) | Team selection                                                                   | M03   | DRAFT          | BLOCKED    | 3                             |
 | 201      | [BST-ACC-0011](tasks-039-079.md#bst-acc-0011) | [BATCH-068](execution.md#batch-068) | Account configuration bootstrap                                                  | M03   | DRAFT          | BLOCKED    | 3                             |
 | 202      | [BST-JIT-0001](tasks-234-273.md#bst-jit-0001) | [BATCH-069](execution.md#batch-069) | Implement Developer tools owner repository and lifecycle                         | M13   | DRAFT          | NOT_RUN    | 4                             |
-| 203      | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [BATCH-070](execution.md#batch-070) | Direct device JIT                                                                | M13   | DRAFT          | BLOCKED    | 6                             |
-| 204      | [BST-JIT-0004](tasks-234-273.md#bst-jit-0004) | [BATCH-070](execution.md#batch-070) | SideJITServer integration                                                        | M13   | DRAFT          | BLOCKED    | 3                             |
-| 205      | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [BATCH-070](execution.md#batch-070) | DDI acquisition and mounting                                                     | M13   | DRAFT          | BLOCKED    | 5                             |
-| 206      | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [BATCH-070](execution.md#batch-070) | Developer Mode and permissions                                                   | M13   | DRAFT          | BLOCKED    | 4                             |
-| 207      | [BST-JIT-0003](tasks-234-273.md#bst-jit-0003) | [BATCH-071](execution.md#batch-071) | JIT protocol selection                                                           | M13   | DRAFT          | BLOCKED    | 4                             |
-| 208      | [BST-JIT-0007](tasks-234-273.md#bst-jit-0007) | [BATCH-071](execution.md#batch-071) | SideJIT diagnostics and response inspector                                       | M13   | DRAFT          | BLOCKED    | 4                             |
+| 203      | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [BATCH-070](execution.md#batch-070) | Direct device JIT                                                                | M13   | DRAFT          | BLOCKED    | 5                             |
+| 204      | [BST-JIT-0004](tasks-234-273.md#bst-jit-0004) | [BATCH-070](execution.md#batch-070) | SideJITServer integration                                                        | M13   | DRAFT          | BLOCKED    | 2                             |
+| 205      | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [BATCH-070](execution.md#batch-070) | DDI acquisition and mounting                                                     | M13   | DRAFT          | BLOCKED    | 4                             |
+| 206      | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [BATCH-070](execution.md#batch-070) | Developer Mode and permissions                                                   | M13   | DRAFT          | BLOCKED    | 3                             |
+| 207      | [BST-JIT-0003](tasks-234-273.md#bst-jit-0003) | [BATCH-071](execution.md#batch-071) | JIT protocol selection                                                           | M13   | DRAFT          | BLOCKED    | 3                             |
+| 208      | [BST-JIT-0007](tasks-234-273.md#bst-jit-0007) | [BATCH-071](execution.md#batch-071) | SideJIT diagnostics and response inspector                                       | M13   | DRAFT          | BLOCKED    | 3                             |
 | 209      | [BST-BGD-0001](tasks-234-273.md#bst-bgd-0001) | [BATCH-072](execution.md#batch-072) | Implement Background execution owner repository and lifecycle                    | M14   | DRAFT          | NOT_RUN    | 4                             |
 | 210      | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [BATCH-073](execution.md#batch-073) | Suspension and termination                                                       | M14   | DRAFT          | BLOCKED    | 4                             |
 | 211      | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [BATCH-073](execution.md#batch-073) | Background eligible-app selection                                                | M14   | DRAFT          | BLOCKED    | 4                             |
@@ -377,7 +388,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 237      | [BST-ACC-0004](tasks-039-079.md#bst-acc-0004) | [BATCH-084](execution.md#batch-084) | Two-factor methods                                                               | M03   | DRAFT          | BLOCKED    | 3                             |
 | 238      | [BST-ACC-0005](tasks-039-079.md#bst-acc-0005) | [BATCH-084](execution.md#batch-084) | Account repair                                                                   | M03   | DRAFT          | BLOCKED    | 3                             |
 | 239      | [BST-VAL-0012](tasks-314-351.md#bst-val-0012) | [BATCH-085](execution.md#batch-085) | Authentication proof, challenge and session regressions                          | M03   | READY          | NOT_RUN    | 0                             |
-| 240      | [BST-VAL-0022](tasks-314-351.md#bst-val-0022) | [BATCH-085](execution.md#batch-085) | JIT/DDI and server protocol regressions                                          | M13   | DRAFT          | NOT_RUN    | 1                             |
+| 240      | [BST-VAL-0022](tasks-314-351.md#bst-val-0022) | [BATCH-085](execution.md#batch-085) | JIT/DDI and server protocol regressions                                          | M13   | READY          | NOT_RUN    | 0                             |
 | 241      | [BST-ANI-0006](tasks-080-119.md#bst-ani-0006) | [BATCH-086](execution.md#batch-086) | Integrate only qualified local/native and remoteODA execution                    | M04   | BLOCKED        | BLOCKED    | 5                             |
 | 242      | [BST-ANI-0007](tasks-080-119.md#bst-ani-0007) | [BATCH-087](execution.md#batch-087) | Anisette remote acquisition                                                      | M04   | DRAFT          | BLOCKED    | 3                             |
 | 243      | [BST-ANI-0008](tasks-080-119.md#bst-ani-0008) | [BATCH-087](execution.md#batch-087) | On-device anisette                                                               | M04   | DRAFT          | BLOCKED    | 3                             |
