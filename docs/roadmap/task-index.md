@@ -5,10 +5,10 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,369 task edges** (2,022 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 293 DRAFT, 17 READY, 0 IN_PROGRESS, 20 IMPLEMENTED, 22 BLOCKED.
-Validation totals are 131 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 219 BLOCKED. Derived DONE is 2.
+Implementation totals are 291 DRAFT, 18 READY, 0 IN_PROGRESS, 21 IMPLEMENTED, 22 BLOCKED.
+Validation totals are 130 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 220 BLOCKED. Derived DONE is 2.
 
-20 tasks have delivered implementation. 37 unfinished tasks have no undelivered implementation producer in the task
+21 tasks have delivered implementation. 38 unfinished tasks have no undelivered implementation producer in the task
 graph. Recorded scope and evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -23,9 +23,10 @@ remain BLOCKED pending the M11 and M17 owner implementations. BST-APP-0004 is IM
 tests) and its 10 deterministic operation cases in a temporary host runner passed; its generic scheme builds and
 simulator test-bundle compilation passed. Its required simulator test-plan execution remains BLOCKED because no
 runtime is installed. BATCH-001 also retains the unchanged BST-OPS-0001 T08/T09/T15 integration blockers. BST-PST-0010
-is IMPLEMENTED/PASS with eight focused tests, all 57 package tests, generic iOS and simulator builds, and app-hosted
-XCTest build-for-testing. No simulator runtime is installed, so simulator tests were not run; this task requires
-compilation rather than runtime execution. BST-PST-0001 is BLOCKED before implementation because its hard dependency
+is IMPLEMENTED/PASS with 10 focused tests and a current four-package revalidation of 223 tests (Domain 220, each
+other package 1), generic unsigned iOS and Simulator builds, and app-hosted XCTest build-for-testing. No simulator
+runtime is installed, so simulator tests were not run; this task requires compilation rather than runtime execution.
+BST-PST-0001 is BLOCKED before implementation because its hard dependency
 BST-PST-0009 is now READY/NOT_RUN but has not yet delivered the required CON-M17 Domain store DTOs. No
 infrastructure-local copies were created. Existing package tests and generic ByStoreLocal builds pass as baseline only.
 BST-VAL-0008 is IMPLEMENTED with its resource/companion/IPA ledger in ARCHITECTURE.md. Validation remains BLOCKED:
@@ -94,10 +95,16 @@ Its focused 16-test suite and all four package suites (221 tests total) passed; 
 app-hosted Simulator build-for-testing compiled. `python3 scripts/tools.py --check --json` and `git diff --check`
 pass. No Simulator runtime is installed, so simulator tests were not executed. Mandatory T08 installation/journal,
 T09 profile-only/readback and T15 persistence/security qualification remain blocked; no live device or owner-effect
-behavior is claimed. Its 28 direct consumers each have one fewer pending implementation input. BST-BAK-0019,
-BST-VAL-0018 and BST-VAL-0019 moved DRAFT→READY after their implementation inputs and accepted decisions were checked;
-qualification-only dependencies remain open. The next canonical READY task is position 021,
-[BST-BAK-0019](tasks-234-273.md#bst-bak-0019).
+behavior is claimed. Its 28 direct consumers each have one fewer pending implementation input. BST-VAL-0018 and
+BST-VAL-0019 moved DRAFT→READY after their implementation inputs and accepted decisions were checked;
+qualification-only dependencies remain open. Position 021, [BST-BAK-0019](tasks-234-273.md#bst-bak-0019), is
+IMPLEMENTED/BLOCKED with 19 focused tests and 242 tests across all four packages passing. Generic iOS and Simulator
+builds and app-hosted Simulator `build-for-testing` passed; no Simulator runtime is installed. T05 archive, T11
+helper/restore/callback, T15 persistence/security and the M11 same-parent lock-token handoff remain qualification
+blockers. Its 20 direct consumers each have one fewer pending implementation input. BST-BAK-0003 at position 191 and
+BST-VAL-0021 at position 323 moved DRAFT→READY after their implementation inputs and accepted decisions were
+rechecked; qualification-only dependencies remain open. The next canonical READY task is position 022,
+[BST-JIT-0008](tasks-234-273.md#bst-jit-0008).
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -151,7 +158,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 018 x    | [BST-CAT-0018](tasks-158-196.md#bst-cat-0018) | [BATCH-005](execution.md#batch-005) | Implement Catalog public values and ports                                        | M09   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 019 x    | [BST-DEV-0028](tasks-158-196.md#bst-dev-0028) | [BATCH-005](execution.md#batch-005) | Implement DeviceConnectivity public values and ports                             | M10   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 020 x    | [BST-OPS-0025](tasks-197-233.md#bst-ops-0025) | [BATCH-005](execution.md#batch-005) | Implement AppManagement public values and ports                                  | M11   | IMPLEMENTED    | BLOCKED    | 0                             |
-| 021      | [BST-BAK-0019](tasks-234-273.md#bst-bak-0019) | [BATCH-005](execution.md#batch-005) | Implement Backups public values and ports                                        | M12   | READY          | NOT_RUN    | 0                             |
+| 021 x      | [BST-BAK-0019](tasks-234-273.md#bst-bak-0019) | [BATCH-005](execution.md#batch-005) | Implement Backups public values and ports                                        | M12   | IMPLEMENTED          | BLOCKED    | 0                             |
 | 022      | [BST-JIT-0008](tasks-234-273.md#bst-jit-0008) | [BATCH-006](execution.md#batch-006) | Implement DeveloperTools public values and ports                                 | M13   | READY          | NOT_RUN    | 0                             |
 | 023      | [BST-BGD-0011](tasks-234-273.md#bst-bgd-0011) | [BATCH-006](execution.md#batch-006) | Implement Background public values and ports                                     | M14   | DRAFT          | NOT_RUN    | 0                             |
 | 024      | [BST-NTF-0008](tasks-234-273.md#bst-ntf-0008) | [BATCH-006](execution.md#batch-006) | Implement Notifications public values and ports                                  | M15   | DRAFT          | NOT_RUN    | 0                             |
@@ -201,7 +208,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 068      | [BST-CFG-0023](tasks-039-079.md#bst-cfg-0023) | [BATCH-021](execution.md#batch-021) | Implement session setting schema, migration and owner delivery                   | M02   | DRAFT          | NOT_RUN    | 2                             |
 | 069      | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | [BATCH-022](execution.md#batch-022) | Compose scoped services and committed-event consumers                            | M01   | DRAFT          | NOT_RUN    | 0                             |
 | 070      | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [BATCH-022](execution.md#batch-022) | Implement Application shell owner repository and lifecycle                       | M01   | DRAFT          | NOT_RUN    | 3                             |
-| 071      | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [BATCH-023](execution.md#batch-023) | Build independent navigation and decision presentation                           | M01   | DRAFT          | NOT_RUN    | 2                             |
+| 071      | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [BATCH-023](execution.md#batch-023) | Build independent navigation and decision presentation                           | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 072      | [BST-APP-0016](tasks-001-038.md#bst-app-0016) | [BATCH-023](execution.md#batch-023) | Present account, challenge, repair and team workflows                            | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 073      | [BST-APP-0017](tasks-001-038.md#bst-app-0017) | [BATCH-023](execution.md#batch-023) | Present provider consent, registry and configuration editors                     | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 074      | [BST-APP-0018](tasks-001-038.md#bst-app-0018) | [BATCH-023](execution.md#batch-023) | Present certificates, keys and protected import/export                           | M01   | DRAFT          | NOT_RUN    | 1                             |
@@ -215,7 +222,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 082      | [BST-APP-0010](tasks-001-038.md#bst-app-0010) | [BATCH-025](execution.md#batch-025) | Deep-link installation                                                           | M01   | DRAFT          | BLOCKED    | 3                             |
 | 083      | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [BATCH-026](execution.md#batch-026) | Present per-bundle customization and profile editors                             | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 084      | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [BATCH-026](execution.md#batch-026) | Present pairing, route and backend readiness tools                               | M01   | DRAFT          | NOT_RUN    | 1                             |
-| 085      | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [BATCH-026](execution.md#batch-026) | Present backup/restore, activation and transfer recovery                         | M01   | DRAFT          | NOT_RUN    | 2                             |
+| 085      | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [BATCH-026](execution.md#batch-026) | Present backup/restore, activation and transfer recovery                         | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 086      | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [BATCH-026](execution.md#batch-026) | Present JIT, DDI and server diagnostics                                          | M01   | DRAFT          | NOT_RUN    | 3                             |
 | 087      | [BST-APP-0011](tasks-001-038.md#bst-app-0011) | [BATCH-027](execution.md#batch-027) | View app and shortcut donation                                                   | M01   | DRAFT          | BLOCKED    | 3                             |
 | 088      | [BST-APP-0012](tasks-001-038.md#bst-app-0012) | [BATCH-027](execution.md#batch-027) | Themes and alternate byStore icon                                                | M01   | DRAFT          | BLOCKED    | 2                             |
@@ -223,7 +230,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 090      | [BST-APP-0014](tasks-001-038.md#bst-app-0014) | [BATCH-027](execution.md#batch-027) | Build variants and entitlements                                                  | M01   | DRAFT          | BLOCKED    | 0                             |
 | 091      | [BST-APP-0027](tasks-001-038.md#bst-app-0027) | [BATCH-028](execution.md#batch-028) | Present typed settings, compatibility and personalization                        | M01   | DRAFT          | NOT_RUN    | 2                             |
 | 092      | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [BATCH-028](execution.md#batch-028) | Present health, logs, resources and scoped maintenance                           | M01   | DRAFT          | NOT_RUN    | 3                             |
-| 093      | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [BATCH-028](execution.md#batch-028) | Qualify independent UI accessibility and localization                            | M01   | DRAFT          | NOT_RUN    | 3                             |
+| 093      | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [BATCH-028](execution.md#batch-028) | Qualify independent UI accessibility and localization                            | M01   | DRAFT          | NOT_RUN    | 2                             |
 | 094      | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [BATCH-029](execution.md#batch-029) | Keychain maintenance                                                             | M17   | DRAFT          | BLOCKED    | 4                             |
 | 095      | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [BATCH-029](execution.md#batch-029) | Persistent migrations and shared state                                           | M17   | DRAFT          | BLOCKED    | 4                             |
 | 096      | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [BATCH-030](execution.md#batch-030) | Pure domain and operation invariants                                             | M01   | DRAFT          | NOT_RUN    | 2                             |
@@ -319,17 +326,17 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 186      | [BST-OPS-0011](tasks-197-233.md#bst-ops-0011) | [BATCH-063](execution.md#batch-063) | Update detection and UI                                                          | M11   | DRAFT          | BLOCKED    | 4                             |
 | 187      | [BST-OPS-0017](tasks-197-233.md#bst-ops-0017) | [BATCH-063](execution.md#batch-063) | Remove tracked record                                                            | M11   | DRAFT          | BLOCKED    | 3                             |
 | 188      | [BST-OPS-0018](tasks-197-233.md#bst-ops-0018) | [BATCH-063](execution.md#batch-063) | Active app limits                                                                | M11   | DRAFT          | BLOCKED    | 3                             |
-| 189      | [BST-BAK-0001](tasks-197-233.md#bst-bak-0001) | [BATCH-064](execution.md#batch-064) | Implement Backup and recovery owner repository and lifecycle                     | M12   | DRAFT          | NOT_RUN    | 5                             |
+| 189      | [BST-BAK-0001](tasks-197-233.md#bst-bak-0001) | [BATCH-064](execution.md#batch-064) | Implement Backup and recovery owner repository and lifecycle                     | M12   | DRAFT          | NOT_RUN    | 4                             |
 | 190      | [BST-BAK-0002](tasks-197-233.md#bst-bak-0002) | [BATCH-065](execution.md#batch-065) | Stage and atomically publish owner-approved account transfers                    | M12   | DRAFT          | NOT_RUN    | 6                             |
-| 191      | [BST-BAK-0003](tasks-197-233.md#bst-bak-0003) | [BATCH-065](execution.md#batch-065) | Create minimal separate backup helper target and scoped wire DTO                 | M12   | DRAFT          | NOT_RUN    | 1                             |
+| 191      | [BST-BAK-0003](tasks-197-233.md#bst-bak-0003) | [BATCH-065](execution.md#batch-065) | Create minimal separate backup helper target and scoped wire DTO                 | M12   | READY          | NOT_RUN    | 0                             |
 | 192      | [BST-BAK-0005](tasks-197-233.md#bst-bak-0005) | [BATCH-065](execution.md#batch-065) | Implement streaming authenticated BSTB v1 backup portability                     | M12   | DRAFT          | NOT_RUN    | 3                             |
-| 193      | [BST-BAK-0006](tasks-197-233.md#bst-bak-0006) | [BATCH-066](execution.md#batch-066) | Backup result callback                                                           | M12   | DRAFT          | BLOCKED    | 4                             |
-| 194      | [BST-BAK-0007](tasks-197-233.md#bst-bak-0007) | [BATCH-066](execution.md#batch-066) | Account backup export/import                                                     | M12   | DRAFT          | BLOCKED    | 5                             |
-| 195      | [BST-BAK-0012](tasks-234-273.md#bst-bak-0012) | [BATCH-066](execution.md#batch-066) | Backup content semantics                                                         | M12   | DRAFT          | BLOCKED    | 5                             |
-| 196      | [BST-BAK-0013](tasks-234-273.md#bst-bak-0013) | [BATCH-066](execution.md#batch-066) | Backup temporary promotion                                                       | M12   | DRAFT          | BLOCKED    | 4                             |
-| 197      | [BST-BAK-0014](tasks-234-273.md#bst-bak-0014) | [BATCH-067](execution.md#batch-067) | Backup import/export                                                             | M12   | DRAFT          | BLOCKED    | 5                             |
-| 198      | [BST-BAK-0015](tasks-234-273.md#bst-bak-0015) | [BATCH-067](execution.md#batch-067) | Helper callback and progress                                                     | M12   | DRAFT          | BLOCKED    | 7                             |
-| 199      | [BST-BAK-0017](tasks-234-273.md#bst-bak-0017) | [BATCH-067](execution.md#batch-067) | Backup settings placeholders                                                     | M12   | DRAFT          | BLOCKED    | 3                             |
+| 193      | [BST-BAK-0006](tasks-197-233.md#bst-bak-0006) | [BATCH-066](execution.md#batch-066) | Backup result callback                                                           | M12   | DRAFT          | BLOCKED    | 3                             |
+| 194      | [BST-BAK-0007](tasks-197-233.md#bst-bak-0007) | [BATCH-066](execution.md#batch-066) | Account backup export/import                                                     | M12   | DRAFT          | BLOCKED    | 4                             |
+| 195      | [BST-BAK-0012](tasks-234-273.md#bst-bak-0012) | [BATCH-066](execution.md#batch-066) | Backup content semantics                                                         | M12   | DRAFT          | BLOCKED    | 4                             |
+| 196      | [BST-BAK-0013](tasks-234-273.md#bst-bak-0013) | [BATCH-066](execution.md#batch-066) | Backup temporary promotion                                                       | M12   | DRAFT          | BLOCKED    | 3                             |
+| 197      | [BST-BAK-0014](tasks-234-273.md#bst-bak-0014) | [BATCH-067](execution.md#batch-067) | Backup import/export                                                             | M12   | DRAFT          | BLOCKED    | 4                             |
+| 198      | [BST-BAK-0015](tasks-234-273.md#bst-bak-0015) | [BATCH-067](execution.md#batch-067) | Helper callback and progress                                                     | M12   | DRAFT          | BLOCKED    | 6                             |
+| 199      | [BST-BAK-0017](tasks-234-273.md#bst-bak-0017) | [BATCH-067](execution.md#batch-067) | Backup settings placeholders                                                     | M12   | DRAFT          | BLOCKED    | 2                             |
 | 200      | [BST-ACC-0006](tasks-039-079.md#bst-acc-0006) | [BATCH-068](execution.md#batch-068) | Team selection                                                                   | M03   | DRAFT          | BLOCKED    | 3                             |
 | 201      | [BST-ACC-0011](tasks-039-079.md#bst-acc-0011) | [BATCH-068](execution.md#batch-068) | Account configuration bootstrap                                                  | M03   | DRAFT          | BLOCKED    | 3                             |
 | 202      | [BST-JIT-0001](tasks-234-273.md#bst-jit-0001) | [BATCH-069](execution.md#batch-069) | Implement Developer tools owner repository and lifecycle                         | M13   | DRAFT          | NOT_RUN    | 4                             |
@@ -393,7 +400,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 260      | [BST-VAL-0007](tasks-314-351.md#bst-val-0007) | [BATCH-099](execution.md#batch-099) | Qualify chosen distribution channel and installation terms                       | M01   | DRAFT          | NOT_RUN    | 0                             |
 | 261      | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [BATCH-100](execution.md#batch-100) | Persistence, security and redaction regressions                                  | M17   | DRAFT          | NOT_RUN    | 1                             |
 | 262      | [BST-APP-0030](tasks-001-038.md#bst-app-0030) | [BATCH-101](execution.md#batch-101) | Freeze deployable product, URL, Keychain and group namespaces                    | M01   | BLOCKED        | BLOCKED    | 0                             |
-| 263      | [BST-WGT-0009](tasks-274-313.md#bst-wgt-0009) | [BATCH-102](execution.md#batch-102) | Implement and qualify separate tvOS Top Shelf target and app route               | M16   | BLOCKED        | BLOCKED    | 4                             |
+| 263      | [BST-WGT-0009](tasks-274-313.md#bst-wgt-0009) | [BATCH-102](execution.md#batch-102) | Implement and qualify separate tvOS Top Shelf target and app route               | M16   | BLOCKED        | BLOCKED    | 3                             |
 | 264      | [BST-DEV-0033](tasks-197-233.md#bst-dev-0033) | [BATCH-103](execution.md#batch-103) | Repair C AFC/proxy errors, framing and lifetime                                  | M10   | DRAFT          | NOT_RUN    | 1                             |
 | 265      | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [BATCH-104](execution.md#batch-104) | Repair and qualify explicit libimobiledevice backend                             | M10   | DRAFT          | NOT_RUN    | 4                             |
 | 266      | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [BATCH-105](execution.md#batch-105) | Qualify optional C/OpenSSL licensing and relink deliverables                     | M01   | DRAFT          | NOT_RUN    | 0                             |
@@ -439,12 +446,12 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 306      | [BST-OPS-0014](tasks-197-233.md#bst-ops-0014) | [BATCH-131](execution.md#batch-131) | Self-install and self-update                                                     | M11   | DRAFT          | BLOCKED    | 5                             |
 | 307      | [BST-OPS-0019](tasks-197-233.md#bst-ops-0019) | [BATCH-131](execution.md#batch-131) | Manual app refresh                                                               | M11   | DRAFT          | BLOCKED    | 4                             |
 | 308      | [BST-OPS-0023](tasks-197-233.md#bst-ops-0023) | [BATCH-131](execution.md#batch-131) | Refresh timing/history                                                           | M11   | DRAFT          | BLOCKED    | 4                             |
-| 309      | [BST-BAK-0008](tasks-234-273.md#bst-bak-0008) | [BATCH-132](execution.md#batch-132) | App-data manual backup                                                           | M12   | DRAFT          | BLOCKED    | 7                             |
-| 310      | [BST-BAK-0011](tasks-234-273.md#bst-bak-0011) | [BATCH-132](execution.md#batch-132) | Manual app-data restore                                                          | M12   | DRAFT          | BLOCKED    | 6                             |
-| 311      | [BST-BAK-0016](tasks-234-273.md#bst-bak-0016) | [BATCH-132](execution.md#batch-132) | Legacy deactivation/activation                                                   | M12   | DRAFT          | BLOCKED    | 4                             |
-| 312      | [BST-BAK-0009](tasks-234-273.md#bst-bak-0009) | [BATCH-133](execution.md#batch-133) | Deactivation with backup                                                         | M12   | DRAFT          | BLOCKED    | 5                             |
-| 313      | [BST-BAK-0010](tasks-234-273.md#bst-bak-0010) | [BATCH-133](execution.md#batch-133) | Activation with restore                                                          | M12   | DRAFT          | BLOCKED    | 4                             |
-| 314      | [BST-BAK-0018](tasks-234-273.md#bst-bak-0018) | [BATCH-133](execution.md#batch-133) | Previous backup recovery and deletion                                            | M12   | DRAFT          | BLOCKED    | 5                             |
+| 309      | [BST-BAK-0008](tasks-234-273.md#bst-bak-0008) | [BATCH-132](execution.md#batch-132) | App-data manual backup                                                           | M12   | DRAFT          | BLOCKED    | 6                             |
+| 310      | [BST-BAK-0011](tasks-234-273.md#bst-bak-0011) | [BATCH-132](execution.md#batch-132) | Manual app-data restore                                                          | M12   | DRAFT          | BLOCKED    | 5                             |
+| 311      | [BST-BAK-0016](tasks-234-273.md#bst-bak-0016) | [BATCH-132](execution.md#batch-132) | Legacy deactivation/activation                                                   | M12   | DRAFT          | BLOCKED    | 3                             |
+| 312      | [BST-BAK-0009](tasks-234-273.md#bst-bak-0009) | [BATCH-133](execution.md#batch-133) | Deactivation with backup                                                         | M12   | DRAFT          | BLOCKED    | 4                             |
+| 313      | [BST-BAK-0010](tasks-234-273.md#bst-bak-0010) | [BATCH-133](execution.md#batch-133) | Activation with restore                                                          | M12   | DRAFT          | BLOCKED    | 3                             |
+| 314      | [BST-BAK-0018](tasks-234-273.md#bst-bak-0018) | [BATCH-133](execution.md#batch-133) | Previous backup recovery and deletion                                            | M12   | DRAFT          | BLOCKED    | 4                             |
 | 315      | [BST-OPS-0020](tasks-197-233.md#bst-ops-0020) | [BATCH-134](execution.md#batch-134) | Refresh all and partial results                                                  | M11   | DRAFT          | BLOCKED    | 3                             |
 | 316      | [BST-OPS-0024](tasks-197-233.md#bst-ops-0024) | [BATCH-134](execution.md#batch-134) | Install IPA shortcut                                                             | M11   | DRAFT          | BLOCKED    | 3                             |
 | 317      | [BST-BGD-0004](tasks-234-273.md#bst-bgd-0004) | [BATCH-135](execution.md#batch-135) | Automatic/background refresh trigger                                             | M14   | DRAFT          | BLOCKED    | 5                             |
@@ -453,7 +460,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 320      | [BST-BGD-0010](tasks-234-273.md#bst-bgd-0010) | [BATCH-135](execution.md#batch-135) | Siri/Shortcuts refresh                                                           | M14   | DRAFT          | BLOCKED    | 4                             |
 | 321      | [BST-VAL-0018](tasks-314-351.md#bst-val-0018) | [BATCH-136](execution.md#batch-136) | Install journal and unknown-effect recovery regressions                          | M11   | READY          | NOT_RUN    | 0                             |
 | 322      | [BST-VAL-0019](tasks-314-351.md#bst-val-0019) | [BATCH-136](execution.md#batch-136) | Profile-only and full-resign separation regressions                              | M11   | READY          | NOT_RUN    | 0                             |
-| 323      | [BST-VAL-0021](tasks-314-351.md#bst-val-0021) | [BATCH-136](execution.md#batch-136) | Backup/helper/restore and previous-generation regressions                        | M12   | DRAFT          | NOT_RUN    | 1                             |
+| 323      | [BST-VAL-0021](tasks-314-351.md#bst-val-0021) | [BATCH-136](execution.md#batch-136) | Backup/helper/restore and previous-generation regressions                        | M12   | READY          | NOT_RUN    | 0                             |
 | 324      | [BST-VAL-0024](tasks-314-351.md#bst-val-0024) | [BATCH-136](execution.md#batch-136) | Widget, intent and independent UI regressions                                    | M16   | DRAFT          | NOT_RUN    | 2                             |
 | 325      | [BST-BGD-0006](tasks-234-273.md#bst-bgd-0006) | [BATCH-137](execution.md#batch-137) | Background audio keepalive                                                       | M14   | DRAFT          | BLOCKED    | 4                             |
 | 326      | [BST-BGD-0007](tasks-234-273.md#bst-bgd-0007) | [BATCH-137](execution.md#batch-137) | Background location keepalive                                                    | M14   | DRAFT          | BLOCKED    | 4                             |

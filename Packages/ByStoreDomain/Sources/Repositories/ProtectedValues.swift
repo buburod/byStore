@@ -102,6 +102,53 @@ public struct SecretInput: Hashable, Sendable, CustomStringConvertible, CustomDe
     public var debugDescription: String { description }
 }
 
+/// The one-use protected input accepted by M12 for an account-transfer import. It wraps the
+/// existing M17 input handle with a transfer-specific consumer and purpose, without carrying
+/// bytes, a path, or a platform resource. M17 still owns the atomic claim; validation here is
+/// only a pure check of the immutable binding.
+public struct ProtectedTransferInput: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    private let input: SecretInput
+
+    public var id: UUID { input.id }
+    public var operation: OperationIdentity { input.operation }
+    public var scope: Scope { input.scope }
+    public var generations: ContextGenerations { input.generations }
+    public var deadline: MonotonicDeadline { input.deadline }
+
+    public init(input: SecretInput) throws {
+        guard input.issuer == .appPresentation,
+              input.intendedConsumer == .accountTransfer,
+              input.purpose == .accountTransfer else {
+            throw ProtectedValueFailure.invalidInput()
+        }
+        self.input = input
+    }
+
+    /// Checks the exact M12 transfer binding but does not claim, consume, decrypt, or stage it.
+    public func validate(
+        operation expectedOperation: OperationIdentity,
+        scope expectedScope: Scope,
+        generations expectedGenerations: ContextGenerations,
+        at now: MonotonicInstant
+    ) throws {
+        guard !Task.isCancelled else {
+            throw ProtectedValueFailure.cancelled(operation: operation, scope: scope)
+        }
+        try input.validate(
+            issuer: .appPresentation,
+            consumer: .accountTransfer,
+            purpose: .accountTransfer,
+            operation: expectedOperation,
+            scope: expectedScope,
+            generations: expectedGenerations,
+            at: now
+        )
+    }
+
+    public var description: String { "ProtectedTransferInput(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// Opaque, scoped vault identity. This metadata is persistable only in the owner record
 /// permitted by its entity contract.
 public struct SecretRef: Hashable, Codable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -526,6 +573,22 @@ private enum ProtectedValueFailure {
             retry: .userAction,
             certainty: .cancelled,
             recovery: .none
+        )
+    }
+
+    static func cancelled(operation: OperationIdentity, scope: Scope) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: .cancellation,
+                code: .cancelled,
+                phase: .validating,
+                retry: .newAttempt,
+                effectCertainty: .cancelled,
+                recoveryAction: .startNewAttempt
+            ),
+            operationID: operation.operationID,
+            attemptID: operation.attemptID,
+            scope: scope
         )
     }
 

@@ -56,6 +56,72 @@ final class BSTPST0010Tests: XCTestCase {
         }
     }
 
+    func testProtectedTransferInputBindsTransferPurposeAndFrozenContext() throws {
+        let fixture = try Fixture()
+        let input = try fixture.protectedTransferInput()
+
+        XCTAssertEqual(input.id, Fixture.uuid(29))
+        XCTAssertEqual(input.operation, fixture.operation)
+        XCTAssertEqual(input.scope, fixture.scope)
+        XCTAssertEqual(input.generations, fixture.generations)
+        XCTAssertEqual(input.deadline, fixture.deadline)
+        XCTAssertNoThrow(try fixture.validate(input))
+        requireSendable(input)
+        XCTAssertFalse(isEncodable(input))
+        XCTAssertFalse(input.description.contains(input.id.uuidString))
+        XCTAssertFalse(input.debugDescription.contains(input.id.uuidString))
+
+        XCTAssertThrowsError(try ProtectedTransferInput(input: fixture.input(
+            id: Fixture.uuid(30), consumer: .accounts, purpose: .accountChallenge
+        ))) { XCTAssertEqual(($0 as? Failure)?.code, .invalidInput) }
+        XCTAssertThrowsError(try ProtectedTransferInput(input: fixture.input(
+            id: Fixture.uuid(31), consumer: .accountTransfer, purpose: .providerState
+        ))) { XCTAssertEqual(($0 as? Failure)?.code, .invalidInput) }
+        XCTAssertThrowsError(try ProtectedTransferInput(input: fixture.input(
+            id: Fixture.uuid(32), issuer: .accounts, consumer: .accountTransfer, purpose: .accountTransfer
+        ))) { XCTAssertEqual(($0 as? Failure)?.code, .invalidInput) }
+
+        XCTAssertThrowsError(try fixture.validate(input, operation: fixture.otherOperation)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        XCTAssertThrowsError(try fixture.validate(input, operation: fixture.otherAttempt)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        XCTAssertThrowsError(try fixture.validate(input, scope: fixture.otherScope)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        XCTAssertThrowsError(try fixture.validate(input, generations: fixture.otherGenerations)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        XCTAssertNoThrow(try fixture.validate(input, at: MonotonicInstant(uptimeNanoseconds: 199)))
+        XCTAssertThrowsError(try fixture.validate(input, at: MonotonicInstant(uptimeNanoseconds: 200))) {
+            XCTAssertEqual(($0 as? Failure)?.code, .deadlineExceeded)
+        }
+    }
+
+    func testProtectedTransferInputReportsCancellationWithoutClaimingOrExposingInput() async throws {
+        let fixture = try Fixture()
+        let input = try fixture.protectedTransferInput()
+        let failureCode = await Task.detached { () -> FailureCode? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            do {
+                try input.validate(
+                    operation: fixture.operation,
+                    scope: fixture.scope,
+                    generations: fixture.generations,
+                    at: fixture.now
+                )
+                return nil
+            } catch let failure as Failure {
+                return failure.code
+            } catch {
+                return nil
+            }
+        }.value
+
+        XCTAssertEqual(failureCode, .cancelled)
+    }
+
     func testSecretRefIsScopedMetadataAndRejectsOwnerPurposeProtectionAndContextReuse() throws {
         let fixture = try Fixture()
         let reference = fixture.secretRef()
@@ -534,12 +600,13 @@ final class BSTPST0010Tests: XCTestCase {
 
         func input(
             id: UUID = Self.uuid(20),
+            issuer: ProtectedValueOwner = .appPresentation,
             consumer: ProtectedValueOwner = .accounts,
             purpose: ProtectedValuePurpose = .accountChallenge
         ) -> SecretInput {
             SecretInput(
                 id: id,
-                issuer: .appPresentation,
+                issuer: issuer,
                 intendedConsumer: consumer,
                 purpose: purpose,
                 operation: operation,
@@ -547,6 +614,14 @@ final class BSTPST0010Tests: XCTestCase {
                 generations: generations,
                 deadline: deadline
             )
+        }
+
+        func protectedTransferInput(id: UUID = Self.uuid(29)) throws -> ProtectedTransferInput {
+            try ProtectedTransferInput(input: input(
+                id: id,
+                consumer: .accountTransfer,
+                purpose: .accountTransfer
+            ))
         }
 
         func validate(
@@ -563,6 +638,21 @@ final class BSTPST0010Tests: XCTestCase {
                 issuer: issuer,
                 consumer: consumer,
                 purpose: purpose,
+                operation: operation ?? self.operation,
+                scope: scope ?? self.scope,
+                generations: generations ?? self.generations,
+                at: instant ?? now
+            )
+        }
+
+        func validate(
+            _ input: ProtectedTransferInput,
+            operation: OperationIdentity? = nil,
+            scope: Scope? = nil,
+            generations: ContextGenerations? = nil,
+            at instant: MonotonicInstant? = nil
+        ) throws {
+            try input.validate(
                 operation: operation ?? self.operation,
                 scope: scope ?? self.scope,
                 generations: generations ?? self.generations,

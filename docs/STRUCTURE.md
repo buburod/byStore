@@ -44,7 +44,6 @@ Specific names can change only with consistent ownership updates; this phase cre
 
 ```text
 byStore/
-├── ByStore.xcodeproj/                    # app/helper/widget + executable test targets/plans
 ├── Apps/
 │   ├── ByStore/
 │   │   ├── App/                         # M01 lifecycle and construction only
@@ -75,6 +74,13 @@ byStore/
 │       ├── HelperRequestRouter.swift    # validated operation-bound command/callback
 │       ├── ContainerCopyEngine.swift    # M12 file copy/report/promotion implementation
 │       └── Resources/                  # helper plist, entitlements, local strings/icons
+├── ByStore.xcodeproj/                    # app/helper/widget + executable test targets/plans
+├── Configuration/
+│   ├── Base.xcconfig                   # product IDs, deployment/toolchain, audited endpoint refs
+│   ├── Targets/                        # coordinated app/widget/helper identity/grants
+│   └── Variants/                       # Debug/Release/alpha/beta/nightly selection policy
+├── Dependencies/                       # only approved pinned sources/binary artifacts/notices
+├── docs/                               # exactly the four planning docs + unchanged references
 ├── Extensions/
 │   └── ByStoreWidgets/
 │       ├── ByStoreWidgetBundle.swift
@@ -84,94 +90,88 @@ byStore/
 │       └── Resources/                  # widget plist/entitlements/icons
 ├── Packages/
 │   ├── ByStoreDomain/
-│   │   ├── Package.swift
 │   │   ├── Sources/
-│   │   │   ├── Identity/               # typed account/team/device/app/source/generation IDs
 │   │   │   ├── Accounts/               # session/challenge/provider ports
-│   │   │   ├── Provisioning/           # key/profile/bundle plan, entitlement authorization
-│   │   │   ├── Artifacts/              # manifests, policies, stage/artifact lifetime contracts
-│   │   │   ├── Device/                 # pairing/route/capability/service-lease contracts
 │   │   │   ├── Apps/                   # installed snapshots, commands, updates/renewal plans
-│   │   │   ├── Catalog/                # feed/version/track/news/permission value models
+│   │   │   ├── Artifacts/              # manifests, policies, stage/artifact lifetime contracts
 │   │   │   ├── Backups/                # helper identity/copy/result/backup schema
+│   │   │   ├── Catalog/                # feed/version/track/news/permission value models
 │   │   │   ├── DeveloperTools/         # JIT/DDI prerequisites and observed result contracts
+│   │   │   ├── Device/                 # pairing/route/capability/service-lease contracts
+│   │   │   ├── Identity/               # typed account/team/device/app/source/generation IDs
 │   │   │   ├── Operations/             # reducer, evidence, decision and observation contracts
-│   │   │   ├── Settings/               # typed key schema, defaults and change plans
-│   │   │   └── Repositories/           # shared protected values and storage capabilities
-│   │   └── Tests/                      # pure domain/state/policy tests and synthetic fixtures
-│   ├── ByStoreWorkflows/
-│   │   ├── Package.swift
-│   │   ├── Sources/
-│   │   │   ├── Accounts/               # M03 sign-in/session/team/switch/logout
-│   │   │   ├── Anisette/               # M04 mode/trust/state coordination
-│   │   │   ├── Identities/             # M06 usable signer/import/export/revocation policy
-│   │   │   ├── Provisioning/           # M07 exact profile/entitlement/identifier plans
-│   │   │   ├── Artifacts/              # M08 acquire/inspect/customize/sign/package orchestration
-│   │   │   ├── Catalog/                # M09 source/update/search/news policy
-│   │   │   ├── Device/                 # M10 selected device lifecycle/readiness state owner
-│   │   │   ├── Apps/
-│   │   │   │   ├── AppOperationService.swift
-│   │   │   │   ├── InstallCoordinator.swift
-│   │   │   │   ├── ProfileRefreshCoordinator.swift
-│   │   │   │   ├── InstalledAppReconciler.swift
-│   │   │   │   └── SelfUpdateCoordinator.swift
-│   │   │   ├── Backups/                # M12 helper replacement and recovery workflow
-│   │   │   ├── DeveloperTools/         # M13 JIT/DDI/server coordination
-│   │   │   ├── Background/             # M14 budget/trigger/eligible/cellular orchestration
-│   │   │   ├── Notifications/          # M15 committed-event scheduling/dedup policy
-│   │   │   ├── WidgetProjection/       # M16 read-only shared status projection
-│   │   │   ├── Configuration/          # M02 schema change effects
-│   │   │   └── Diagnostics/            # M18 redacted health/maintenance use cases
-│   │   └── Tests/                      # fakes, cancellation/fault/reconciliation tests
+│   │   │   ├── Provisioning/           # key/profile/bundle plan, entitlement authorization
+│   │   │   ├── Repositories/           # shared protected values and storage capabilities
+│   │   │   └── Settings/               # typed key schema, defaults and change plans
+│   │   ├── Tests/                      # pure domain/state/policy tests and synthetic fixtures
+│   │   └── Package.swift
 │   ├── ByStoreInfrastructure/
-│   │   ├── Package.swift
 │   │   ├── Sources/
-│   │   │   ├── AppleServices/          # M03 auth/GSA adapter + M05 Portal adapter; separate ports
 │   │   │   ├── AnisetteAdapters/       # remote + reviewed local provider, separate state
-│   │   │   ├── BackupBridge/           # scoped manager-to-helper launcher; private ObjC only if qualified
-│   │   │   ├── Signing/                # SideSign/CodeSignKit adapter, verifier/key boundary
+│   │   │   ├── AppleServices/          # M03 auth/GSA adapter + M05 Portal adapter; separate ports
 │   │   │   ├── Archives/               # ZIPFoundation + bounded no-follow filesystem writer
+│   │   │   ├── BackupBridge/           # scoped manager-to-helper launcher; private ObjC only if qualified
 │   │   │   ├── Downloads/              # URLSession, secure redirect/response/temp ownership
 │   │   │   ├── DeviceBackends/
 │   │   │   │   ├── MinimuxerAdapter.swift
 │   │   │   │   ├── IDeviceBackend.swift
 │   │   │   │   ├── NativeHandleOwners.swift
 │   │   │   │   └── NativeBlockingExecutor.swift
-│   │   │   ├── ExternalRoutes/         # LocalDevVPN activation/return, optional WG adapter
+│   │   │   ├── Diagnostics/            # bounded redacted sinks/export plumbing
 │   │   │   ├── Discovery/              # route/network/Bonjour observations and port discovery
+│   │   │   ├── ExternalRoutes/         # LocalDevVPN activation/return, optional WG adapter
+│   │   │   ├── Files/                  # protected roots, leases, promotion and cleanup
 │   │   │   ├── Persistence/
 │   │   │   │   ├── Model/              # independent Core Data model/versioning
 │   │   │   │   ├── Repositories/       # DTO mapping, qualified queries/transactions
 │   │   │   │   ├── Migrations/         # only byStore schema fixtures/policies
 │   │   │   │   └── OperationJournalStore.swift
 │   │   │   ├── Security/               # Keychain vault, protection/encrypted transfers/redaction
-│   │   │   ├── Files/                  # protected roots, leases, promotion and cleanup
-│   │   │   ├── SystemServices/         # notifications/budgets/audio/location/Shortcuts/clock
-│   │   │   └── Diagnostics/            # bounded redacted sinks/export plumbing
-│   │   └── Tests/                      # adapter fixtures/native harness contracts
-│   └── ByStoreWidgetShared/
+│   │   │   ├── Signing/                # SideSign/CodeSignKit adapter, verifier/key boundary
+│   │   │   └── SystemServices/         # notifications/budgets/audio/location/Shortcuts/clock
+│   │   ├── Tests/                      # adapter fixtures/native harness contracts
+│   │   └── Package.swift
+│   ├── ByStoreWidgetShared/
+│   │   ├── Package.swift
+│   │   ├── Tests/                      # previous/current snapshot compatibility
+│   │   └── Sources/                    # Widgets and HelperTransfer DTO namespaces/codecs; no DB/native/vault imports
+│   └── ByStoreWorkflows/
 │       ├── Package.swift
-│       ├── Sources/                    # Widgets and HelperTransfer DTO namespaces/codecs; no DB/native/vault imports
-│       └── Tests/                      # previous/current snapshot compatibility
-├── Configuration/
-│   ├── Base.xcconfig                   # product IDs, deployment/toolchain, audited endpoint refs
-│   ├── Targets/                        # coordinated app/widget/helper identity/grants
-│   └── Variants/                       # Debug/Release/alpha/beta/nightly selection policy
-├── Dependencies/                       # only approved pinned sources/binary artifacts/notices
-├── Tests/
-│   ├── Integration/                    # real adapter + local synthetic service tests
-│   ├── UI/                             # onboarding/settings/progress/editor/intent presentation
-│   ├── DeviceAcceptance/               # opt-in ByStoreDeviceAcceptanceTests target
-│   ├── Fixtures/
-│   │   ├── Catalogs/                   # schema/track/permission/news compatibility
-│   │   ├── Archives/                   # small legal hostile-path/ZIP fixtures
-│   │   ├── Signing/                    # synthetic keys, profile/binary vectors; never real identity
-│   │   ├── PairingProtocols/           # synthetic/masked field shapes and protocol peers
-│   │   ├── Backups/                    # synthetic container trees and helper manifests
-│   │   └── Migrations/                 # independent byStore store/DTO revisions
-│   └── TestPlans/                      # ByStoreLocal and separate ByStoreDeviceAcceptance plans
+│       ├── Sources/
+│       │   ├── Accounts/               # M03 sign-in/session/team/switch/logout
+│       │   ├── Anisette/               # M04 mode/trust/state coordination
+│       │   ├── Apps/
+│       │   │   ├── AppOperationService.swift
+│       │   │   ├── InstallCoordinator.swift
+│       │   │   ├── InstalledAppReconciler.swift
+│       │   │   ├── ProfileRefreshCoordinator.swift
+│       │   │   └── SelfUpdateCoordinator.swift
+│       │   ├── Artifacts/              # M08 acquire/inspect/customize/sign/package orchestration
+│       │   ├── Background/             # M14 budget/trigger/eligible/cellular orchestration
+│       │   ├── Backups/                # M12 helper replacement and recovery workflow
+│       │   ├── Catalog/                # M09 source/update/search/news policy
+│       │   ├── Configuration/          # M02 schema change effects
+│       │   ├── Device/                 # M10 selected device lifecycle/readiness state owner
+│       │   ├── DeveloperTools/         # M13 JIT/DDI/server coordination
+│       │   ├── Diagnostics/            # M18 redacted health/maintenance use cases
+│       │   ├── Identities/             # M06 usable signer/import/export/revocation policy
+│       │   ├── Notifications/          # M15 committed-event scheduling/dedup policy
+│       │   ├── Provisioning/           # M07 exact profile/entitlement/identifier plans
+│       │   └── WidgetProjection/       # M16 read-only shared status projection
+│       └── Tests/                      # fakes, cancellation/fault/reconciliation tests
 ├── scripts/                            # reviewed build/package/check tooling, no secret fixtures
-└── docs/                               # exactly the four planning docs + unchanged references
+└── Tests/
+    ├── Integration/                    # real adapter + local synthetic service tests
+    ├── DeviceAcceptance/               # opt-in ByStoreDeviceAcceptanceTests target
+    ├── Fixtures/
+    │   ├── Archives/                   # small legal hostile-path/ZIP fixtures
+    │   ├── Backups/                    # synthetic container trees and helper manifests
+    │   ├── Catalogs/                   # schema/track/permission/news compatibility
+    │   ├── Migrations/                 # independent byStore store/DTO revisions
+    │   ├── PairingProtocols/           # synthetic/masked field shapes and protocol peers
+    │   └── Signing/                    # synthetic keys, profile/binary vectors; never real identity
+    ├── UI/                             # onboarding/settings/progress/editor/intent presentation
+    └── TestPlans/                      # ByStoreLocal and separate ByStoreDeviceAcceptance plans
 ```
 
 A second native backend, tvOS app/Top Shelf target, packet tunnel or new package is not pre-created. Add one only when
