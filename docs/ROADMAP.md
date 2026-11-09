@@ -90,8 +90,14 @@ and simulator app-hosted build-for-testing. Validation remains BLOCKED at full m
 identity/profile and persistence/security matrices; no authentication transport, live Portal behavior, real certificate
 or profile effect, or persistence adapter is claimed. Its delivery reduces pending implementation inputs for
 BST-APP-0019 2→1, BST-POR-0001 4→3, BST-POR-0002–0006 5→4 each and BST-POR-0008 2→1; none were promoted because
-other implementation inputs remain. The next canonical READY task is position
-014, [BST-IDN-0017](roadmap/tasks-080-119.md#bst-idn-0017).
+other implementation inputs remain. Position 014,
+[BST-IDN-0017](roadmap/tasks-080-119.md#bst-idn-0017), is IMPLEMENTED with 10 focused tests, all four package suites
+(98 tests), generic iOS and simulator builds, and app-hosted simulator build-for-testing passed. The 69-check build-input
+integrity check and `git diff --check` passed. Validation remains BLOCKED at T04/T06/T15 owner integrations and simulator
+runtime execution; no live certificate, signer, persistence or device behavior is claimed. Its 19 direct consumers each
+have one fewer pending implementation input; BST-ART-0022 was promoted to READY after its complete contract and remaining
+inputs were verified. The next canonical READY task is position 015,
+[BST-PRV-0010](roadmap/tasks-120-157.md#bst-prv-0010).
 See the [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
@@ -122,7 +128,14 @@ See the [task index](roadmap/task-index.md#task-index-and-current-counts) for cu
   Validation
   remains BLOCKED at the mandatory full T02/T04/T15 owner integration matrices; no live Portal behavior or M17
   persistence
-  qualification is claimed. The next canonical READY task is BST-IDN-0017 at position 014.
+  qualification is claimed. The next canonical READY task is BST-PRV-0010 at position 015.
+- [BST-IDN-0017](roadmap/tasks-080-119.md#bst-idn-0017) is IMPLEMENTED with the exact CON-M06
+  identity values and port, 10 focused tests, 98 passing tests across all four package suites,
+  generic iOS/simulator builds and simulator app-hosted build-for-testing. Validation remains
+  BLOCKED at T04 real certificate/key/profile qualification, T06 signing/verifier integration and
+  T15 M17 persistence/security qualification; no simulator runtime is installed and no real signing
+  or device operation was run. BST-ART-0022 is now READY after its implementation inputs were
+  verified. The next canonical READY task is BST-PRV-0010 at position 015.
 - [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010) is IMPLEMENTED/PASS. It publishes scoped protected input,
   opaque persistable vault references, owner-bound export protection/leases, protected file scopes and typed deletion
   authorization. Eight focused tests and all four package suites (57 tests) passed; generic iOS and simulator builds

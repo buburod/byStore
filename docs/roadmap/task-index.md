@@ -5,10 +5,10 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,369 task edges** (2,022 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 308 DRAFT, 9 READY, 0 IN_PROGRESS, 13 IMPLEMENTED, 22 BLOCKED.
-Validation totals are 138 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 212 BLOCKED. Derived DONE is 2.
+Implementation totals are 307 DRAFT, 9 READY, 0 IN_PROGRESS, 14 IMPLEMENTED, 22 BLOCKED.
+Validation totals are 137 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 213 BLOCKED. Derived DONE is 2.
 
-13 tasks have delivered implementation. 30 unfinished tasks have no undelivered implementation producer in the task
+14 tasks have delivered implementation. 29 unfinished tasks have no undelivered implementation producer in the task
 graph. Recorded scope and evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -40,18 +40,22 @@ channel evidence. BST-APP-0031 at position 009 is IMPLEMENTED; validation is BLO
 position 010 is IMPLEMENTED/PASS with the documented shared protected values and synthetic validation. Its completion
 made the Accounts, Anisette, DeviceConnectivity and Diagnostics public-contract tasks eligible as their inputs arrived.
 BST-ACC-0012 at position 011 is now IMPLEMENTED/PASS. Its completion also made BST-ACC-0002, BST-POR-0007,
-BST-IDN-0017, BST-PRV-0010 and BST-VAL-0012 eligible; BST-VAL-0012 retains its separate qualification prerequisites.
+BST-PRV-0010, BST-ART-0022 and BST-VAL-0012 eligible; BST-VAL-0012 retains its separate qualification prerequisites.
 BST-ANI-0012 at position 012 is IMPLEMENTED with nine typed configuration overrides, a separate allowlisted transient
 response-header type, nine focused tests, all 78 package tests, generic iOS/simulator builds and simulator build-for-testing
 passed. Its mandatory T03/T07/T15 qualification remains BLOCKED; simulator runtime
 execution was unavailable. Direct consumer pending counts were reduced by one; no task was promoted solely by that delivery.
 Position 013, [BST-POR-0007](tasks-080-119.md#bst-por-0007), is IMPLEMENTED with 10 focused tests, all 88 tests
 across four package suites, generic iOS and simulator builds, and simulator app-hosted build-for-testing passed. Its
-validation remains BLOCKED at mandatory full T02/T04/T15 account, identity/profile and persistence/security matrices;
-no authentication transport, live Portal behavior, certificate/profile effect or persistence adapter is claimed. Its
-delivery changes pending implementation counts for BST-APP-0019 2→1, BST-POR-0001 4→3, BST-POR-0002–0006 5→4 each,
-and BST-POR-0008 2→1; none were promoted because other implementation inputs remain. The next canonical READY task is
-[BST-IDN-0017](tasks-080-119.md#bst-idn-0017) at position 014.
+validation remains BLOCKED at mandatory full T02/T04/T15 owner integration matrices. Position 014,
+[BST-IDN-0017](tasks-080-119.md#bst-idn-0017), is IMPLEMENTED: 10 focused tests and all four package suites (98 tests
+total) passed; generic iOS and simulator builds and simulator app-hosted build-for-testing passed.
+`python3 scripts/tools.py --check --json` passed all 69 checks, and `git diff --check` passed. Its validation is BLOCKED
+at mandatory T04 certificate/key/profile, T06 signing/verifier and T15 persistence/security qualification; no simulator
+runtime is installed, and no live certificate, signing, persistence or device behavior is claimed. Pending implementation
+counts decreased by one for its 19 direct consumers. BST-ART-0022 moved DRAFT→READY after the exact CON-M08 contract,
+implementation files and all named implementation inputs were rechecked; other consumers remain DRAFT because they have
+undelivered inputs. The next canonical READY task is position 015, [BST-PRV-0010](tasks-120-157.md#bst-prv-0010).
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -98,9 +102,9 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 011 x     | [BST-ACC-0012](tasks-039-079.md#bst-acc-0012) | [BATCH-003](execution.md#batch-003) | Implement Accounts public values and ports                                       | M03   | IMPLEMENTED    | PASS       | 0                             |
 | 012 x     | [BST-ANI-0012](tasks-080-119.md#bst-ani-0012) | [BATCH-003](execution.md#batch-003) | Implement Anisette public values and ports                                       | M04   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 013 x    | [BST-POR-0007](tasks-080-119.md#bst-por-0007) | [BATCH-004](execution.md#batch-004) | Implement Portal public values and ports                                         | M05   | IMPLEMENTED    | BLOCKED    | 0                             |
-| 014      | [BST-IDN-0017](tasks-080-119.md#bst-idn-0017) | [BATCH-004](execution.md#batch-004) | Implement Identities public values and ports                                     | M06   | READY          | NOT_RUN    | 0                             |
+| 014 x    | [BST-IDN-0017](tasks-080-119.md#bst-idn-0017) | [BATCH-004](execution.md#batch-004) | Implement Identities public values and ports                                     | M06   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 015      | [BST-PRV-0010](tasks-120-157.md#bst-prv-0010) | [BATCH-004](execution.md#batch-004) | Implement Provisioning public values and ports                                   | M07   | READY          | NOT_RUN    | 0                             |
-| 016      | [BST-ART-0022](tasks-120-157.md#bst-art-0022) | [BATCH-004](execution.md#batch-004) | Implement Artifacts public values and ports                                      | M08   | DRAFT          | NOT_RUN    | 1                             |
+| 016      | [BST-ART-0022](tasks-120-157.md#bst-art-0022) | [BATCH-004](execution.md#batch-004) | Implement Artifacts public values and ports                                      | M08   | READY          | NOT_RUN    | 0                             |
 | 017      | [BST-CFG-0027](tasks-039-079.md#bst-cfg-0027) | [BATCH-004](execution.md#batch-004) | Implement Configuration public values and ports                                  | M02   | DRAFT          | NOT_RUN    | 1                             |
 | 018      | [BST-CAT-0018](tasks-158-196.md#bst-cat-0018) | [BATCH-005](execution.md#batch-005) | Implement Catalog public values and ports                                        | M09   | DRAFT          | NOT_RUN    | 1                             |
 | 019      | [BST-DEV-0028](tasks-158-196.md#bst-dev-0028) | [BATCH-005](execution.md#batch-005) | Implement DeviceConnectivity public values and ports                             | M10   | READY          | NOT_RUN    | 0                             |
@@ -120,7 +124,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 033      | [BST-ANI-0005](tasks-080-119.md#bst-ani-0005) | [BATCH-010](execution.md#batch-010) | Investigate ADI provenance and use rights                                        | M04   | READY          | NOT_RUN    | 0                             |
 | 034      | [BST-VAL-0001](tasks-274-313.md#bst-val-0001) | [BATCH-011](execution.md#batch-011) | Record final source/license and release profile                                  | M01   | BLOCKED        | BLOCKED    | 0                             |
 | 035      | [BST-VAL-0006](tasks-274-313.md#bst-val-0006) | [BATCH-011](execution.md#batch-011) | Qualify ADI rights and integrity evidence per mode                               | M01   | BLOCKED        | BLOCKED    | 0                             |
-| 036      | [BST-PST-0009](tasks-274-313.md#bst-pst-0009) | [BATCH-012](execution.md#batch-012) | Implement PersistenceSecurity public values and ports                            | M17   | DRAFT          | NOT_RUN    | 2                             |
+| 036      | [BST-PST-0009](tasks-274-313.md#bst-pst-0009) | [BATCH-012](execution.md#batch-012) | Implement PersistenceSecurity public values and ports                            | M17   | DRAFT          | NOT_RUN    | 1                             |
 | 037      | [BST-DIA-0016](tasks-274-313.md#bst-dia-0016) | [BATCH-012](execution.md#batch-012) | Implement Diagnostics public values and ports                                    | M18   | READY          | NOT_RUN    | 0                             |
 | 038      | [BST-PST-0001](tasks-274-313.md#bst-pst-0001) | [BATCH-007](execution.md#batch-007) | Open a private independent versioned Core Data store                             | M17   | BLOCKED        | BLOCKED    | 1                             |
 | 039      | [BST-PST-0002](tasks-274-313.md#bst-pst-0002) | [BATCH-007](execution.md#batch-007) | Implement scoped system Security vault and borrow leases                         | M17   | DRAFT          | NOT_RUN    | 1                             |
@@ -155,10 +159,10 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 068      | [BST-CFG-0023](tasks-039-079.md#bst-cfg-0023) | [BATCH-021](execution.md#batch-021) | Implement session setting schema, migration and owner delivery                   | M02   | DRAFT          | NOT_RUN    | 2                             |
 | 069      | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | [BATCH-022](execution.md#batch-022) | Compose scoped services and committed-event consumers                            | M01   | DRAFT          | NOT_RUN    | 0                             |
 | 070      | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [BATCH-022](execution.md#batch-022) | Implement Application shell owner repository and lifecycle                       | M01   | DRAFT          | NOT_RUN    | 3                             |
-| 071      | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [BATCH-023](execution.md#batch-023) | Build independent navigation and decision presentation                           | M01   | DRAFT          | NOT_RUN    | 6                             |
+| 071      | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [BATCH-023](execution.md#batch-023) | Build independent navigation and decision presentation                           | M01   | DRAFT          | NOT_RUN    | 5                             |
 | 072      | [BST-APP-0016](tasks-001-038.md#bst-app-0016) | [BATCH-023](execution.md#batch-023) | Present account, challenge, repair and team workflows                            | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 073      | [BST-APP-0017](tasks-001-038.md#bst-app-0017) | [BATCH-023](execution.md#batch-023) | Present provider consent, registry and configuration editors                     | M01   | DRAFT          | NOT_RUN    | 2                             |
-| 074      | [BST-APP-0018](tasks-001-038.md#bst-app-0018) | [BATCH-023](execution.md#batch-023) | Present certificates, keys and protected import/export                           | M01   | DRAFT          | NOT_RUN    | 2                             |
+| 074      | [BST-APP-0018](tasks-001-038.md#bst-app-0018) | [BATCH-023](execution.md#batch-023) | Present certificates, keys and protected import/export                           | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 075      | [BST-APP-0019](tasks-001-038.md#bst-app-0019) | [BATCH-024](execution.md#batch-024) | Present Developer Portal resource tools                                          | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 076      | [BST-APP-0020](tasks-001-038.md#bst-app-0020) | [BATCH-024](execution.md#batch-024) | Present browse, search, categories and featured releases                         | M01   | DRAFT          | NOT_RUN    | 2                             |
 | 077      | [BST-APP-0021](tasks-001-038.md#bst-app-0021) | [BATCH-024](execution.md#batch-024) | Present screenshots, release notes, news and outbound links                      | M01   | DRAFT          | NOT_RUN    | 3                             |
@@ -213,21 +217,21 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 126      | [BST-DEV-0025](tasks-158-196.md#bst-dev-0025) | [BATCH-041](execution.md#batch-041) | Readiness recovery and reconnect                                                 | M10   | DRAFT          | BLOCKED    | 5                             |
 | 127      | [BST-DEV-0026](tasks-158-196.md#bst-dev-0026) | [BATCH-041](execution.md#batch-041) | AFC artifact upload                                                              | M10   | DRAFT          | BLOCKED    | 4                             |
 | 128      | [BST-DEV-0035](tasks-197-233.md#bst-dev-0035) | [BATCH-041](execution.md#batch-041) | Implement scoped app-container service capabilities                              | M10   | DRAFT          | NOT_RUN    | 4                             |
-| 129      | [BST-IDN-0001](tasks-080-119.md#bst-idn-0001) | [BATCH-042](execution.md#batch-042) | Implement Signing identities owner repository and lifecycle                      | M06   | DRAFT          | NOT_RUN    | 5                             |
-| 130      | [BST-IDN-0005](tasks-080-119.md#bst-idn-0005) | [BATCH-043](execution.md#batch-043) | Certificate discovery                                                            | M06   | DRAFT          | BLOCKED    | 3                             |
-| 131      | [BST-IDN-0007](tasks-080-119.md#bst-idn-0007) | [BATCH-043](execution.md#batch-043) | Certificate reuse                                                                | M06   | DRAFT          | BLOCKED    | 3                             |
-| 132      | [BST-IDN-0008](tasks-080-119.md#bst-idn-0008) | [BATCH-043](execution.md#batch-043) | Certificate revocation                                                           | M06   | DRAFT          | BLOCKED    | 4                             |
-| 133      | [BST-IDN-0009](tasks-080-119.md#bst-idn-0009) | [BATCH-043](execution.md#batch-043) | Certificate expiration/status                                                    | M06   | DRAFT          | BLOCKED    | 3                             |
+| 129      | [BST-IDN-0001](tasks-080-119.md#bst-idn-0001) | [BATCH-042](execution.md#batch-042) | Implement Signing identities owner repository and lifecycle                      | M06   | DRAFT          | NOT_RUN    | 4                             |
+| 130      | [BST-IDN-0005](tasks-080-119.md#bst-idn-0005) | [BATCH-043](execution.md#batch-043) | Certificate discovery                                                            | M06   | DRAFT          | BLOCKED    | 2                             |
+| 131      | [BST-IDN-0007](tasks-080-119.md#bst-idn-0007) | [BATCH-043](execution.md#batch-043) | Certificate reuse                                                                | M06   | DRAFT          | BLOCKED    | 2                             |
+| 132      | [BST-IDN-0008](tasks-080-119.md#bst-idn-0008) | [BATCH-043](execution.md#batch-043) | Certificate revocation                                                           | M06   | DRAFT          | BLOCKED    | 3                             |
+| 133      | [BST-IDN-0009](tasks-080-119.md#bst-idn-0009) | [BATCH-043](execution.md#batch-043) | Certificate expiration/status                                                    | M06   | DRAFT          | BLOCKED    | 2                             |
 | 134      | [BST-IDN-0002](tasks-080-119.md#bst-idn-0002) | [BATCH-044](execution.md#batch-044) | Implement protected interoperable PKCS12 import/export                           | M06   | DRAFT          | NOT_RUN    | 1                             |
 | 135      | [BST-IDN-0003](tasks-080-119.md#bst-idn-0003) | [BATCH-044](execution.md#batch-044) | Implement authenticated BSTX v1 protected transfer codec                         | M06   | DRAFT          | NOT_RUN    | 1                             |
-| 136      | [BST-IDN-0004](tasks-080-119.md#bst-idn-0004) | [BATCH-045](execution.md#batch-045) | Certificate export callback                                                      | M06   | DRAFT          | BLOCKED    | 5                             |
-| 137      | [BST-IDN-0010](tasks-080-119.md#bst-idn-0010) | [BATCH-045](execution.md#batch-045) | P12 identity import                                                              | M06   | DRAFT          | BLOCKED    | 4                             |
-| 138      | [BST-IDN-0011](tasks-080-119.md#bst-idn-0011) | [BATCH-045](execution.md#batch-045) | P12 identity export                                                              | M06   | DRAFT          | BLOCKED    | 4                             |
-| 139      | [BST-IDN-0012](tasks-080-119.md#bst-idn-0012) | [BATCH-045](execution.md#batch-045) | Private key inspection and editing                                               | M06   | DRAFT          | BLOCKED    | 4                             |
+| 136      | [BST-IDN-0004](tasks-080-119.md#bst-idn-0004) | [BATCH-045](execution.md#batch-045) | Certificate export callback                                                      | M06   | DRAFT          | BLOCKED    | 4                             |
+| 137      | [BST-IDN-0010](tasks-080-119.md#bst-idn-0010) | [BATCH-045](execution.md#batch-045) | P12 identity import                                                              | M06   | DRAFT          | BLOCKED    | 3                             |
+| 138      | [BST-IDN-0011](tasks-080-119.md#bst-idn-0011) | [BATCH-045](execution.md#batch-045) | P12 identity export                                                              | M06   | DRAFT          | BLOCKED    | 3                             |
+| 139      | [BST-IDN-0012](tasks-080-119.md#bst-idn-0012) | [BATCH-045](execution.md#batch-045) | Private key inspection and editing                                               | M06   | DRAFT          | BLOCKED    | 3                             |
 | 140      | [BST-DEV-0010](tasks-158-196.md#bst-dev-0010) | [BATCH-046](execution.md#batch-046) | Pairing export callback                                                          | M10   | DRAFT          | BLOCKED    | 4                             |
 | 141      | [BST-DEV-0036](tasks-197-233.md#bst-dev-0036) | [BATCH-046](execution.md#batch-046) | Implement bounded device diagnostics and heartbeat leases                        | M10   | DRAFT          | NOT_RUN    | 3                             |
-| 142      | [BST-IDN-0013](tasks-080-119.md#bst-idn-0013) | [BATCH-047](execution.md#batch-047) | Signing identity persistence                                                     | M06   | DRAFT          | BLOCKED    | 4                             |
-| 143      | [BST-IDN-0015](tasks-080-119.md#bst-idn-0015) | [BATCH-047](execution.md#batch-047) | Embedded identity convention                                                     | M06   | DRAFT          | BLOCKED    | 5                             |
+| 142      | [BST-IDN-0013](tasks-080-119.md#bst-idn-0013) | [BATCH-047](execution.md#batch-047) | Signing identity persistence                                                     | M06   | DRAFT          | BLOCKED    | 3                             |
+| 143      | [BST-IDN-0015](tasks-080-119.md#bst-idn-0015) | [BATCH-047](execution.md#batch-047) | Embedded identity convention                                                     | M06   | DRAFT          | BLOCKED    | 4                             |
 | 144      | [BST-POR-0001](tasks-080-119.md#bst-por-0001) | [BATCH-048](execution.md#batch-048) | Implement Developer Portal owner repository and lifecycle                        | M05   | DRAFT          | NOT_RUN    | 3                             |
 | 145      | [BST-PRV-0001](tasks-080-119.md#bst-prv-0001) | [BATCH-049](execution.md#batch-049) | Implement Provisioning owner repository and lifecycle                            | M07   | DRAFT          | NOT_RUN    | 4                             |
 | 146      | [BST-ART-0001](tasks-120-157.md#bst-art-0001) | [BATCH-050](execution.md#batch-050) | Implement Artifacts and signing owner repository and lifecycle                   | M08   | DRAFT          | NOT_RUN    | 4                             |
@@ -328,7 +332,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 241      | [BST-ANI-0006](tasks-080-119.md#bst-ani-0006) | [BATCH-086](execution.md#batch-086) | Integrate only qualified local/native and remoteODA execution                    | M04   | BLOCKED        | BLOCKED    | 5                             |
 | 242      | [BST-ANI-0007](tasks-080-119.md#bst-ani-0007) | [BATCH-087](execution.md#batch-087) | Anisette remote acquisition                                                      | M04   | DRAFT          | BLOCKED    | 3                             |
 | 243      | [BST-ANI-0008](tasks-080-119.md#bst-ani-0008) | [BATCH-087](execution.md#batch-087) | On-device anisette                                                               | M04   | DRAFT          | BLOCKED    | 3                             |
-| 244      | [BST-IDN-0014](tasks-080-119.md#bst-idn-0014) | [BATCH-088](execution.md#batch-088) | Running signature diagnostics                                                    | M06   | DRAFT          | BLOCKED    | 4                             |
+| 244      | [BST-IDN-0014](tasks-080-119.md#bst-idn-0014) | [BATCH-088](execution.md#batch-088) | Running signature diagnostics                                                    | M06   | DRAFT          | BLOCKED    | 3                             |
 | 245      | [BST-PRV-0008](tasks-120-157.md#bst-prv-0008) | [BATCH-089](execution.md#batch-089) | Bundle identifier customization                                                  | M07   | DRAFT          | BLOCKED    | 4                             |
 | 246      | [BST-OPS-0022](tasks-197-233.md#bst-ops-0022) | [BATCH-090](execution.md#batch-090) | Certificate validation before refresh                                            | M11   | DRAFT          | BLOCKED    | 4                             |
 | 247      | [BST-WGT-0005](tasks-274-313.md#bst-wgt-0005) | [BATCH-091](execution.md#batch-091) | Widget snapshot publication                                                      | M16   | DRAFT          | BLOCKED    | 4                             |
@@ -362,14 +366,14 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 275      | [BST-PRV-0002](tasks-080-119.md#bst-prv-0002) | [BATCH-112](execution.md#batch-112) | App ID creation and reuse                                                        | M07   | DRAFT          | BLOCKED    | 5                             |
 | 276      | [BST-PRV-0003](tasks-080-119.md#bst-prv-0003) | [BATCH-112](execution.md#batch-112) | Entitlement capability registration                                              | M07   | DRAFT          | BLOCKED    | 5                             |
 | 277      | [BST-PRV-0004](tasks-080-119.md#bst-prv-0004) | [BATCH-112](execution.md#batch-112) | App Group provisioning                                                           | M07   | DRAFT          | BLOCKED    | 5                             |
-| 278      | [BST-IDN-0006](tasks-080-119.md#bst-idn-0006) | [BATCH-113](execution.md#batch-113) | Certificate creation                                                             | M06   | DRAFT          | BLOCKED    | 5                             |
+| 278      | [BST-IDN-0006](tasks-080-119.md#bst-idn-0006) | [BATCH-113](execution.md#batch-113) | Certificate creation                                                             | M06   | DRAFT          | BLOCKED    | 4                             |
 | 279      | [BST-PRV-0005](tasks-080-119.md#bst-prv-0005) | [BATCH-114](execution.md#batch-114) | Main and extension profiles                                                      | M07   | DRAFT          | BLOCKED    | 7                             |
 | 280      | [BST-PRV-0006](tasks-080-119.md#bst-prv-0006) | [BATCH-115](execution.md#batch-115) | Manual profile assignment                                                        | M07   | DRAFT          | BLOCKED    | 4                             |
 | 281      | [BST-PRV-0009](tasks-120-157.md#bst-prv-0009) | [BATCH-115](execution.md#batch-115) | Entitlements customization                                                       | M07   | DRAFT          | BLOCKED    | 4                             |
-| 282      | [BST-IDN-0016](tasks-080-119.md#bst-idn-0016) | [BATCH-116](execution.md#batch-116) | Custom certificate assignment                                                    | M06   | DRAFT          | BLOCKED    | 4                             |
+| 282      | [BST-IDN-0016](tasks-080-119.md#bst-idn-0016) | [BATCH-116](execution.md#batch-116) | Custom certificate assignment                                                    | M06   | DRAFT          | BLOCKED    | 3                             |
 | 283      | [BST-POR-0006](tasks-080-119.md#bst-por-0006) | [BATCH-117](execution.md#batch-117) | Manual developer-device CRUD                                                     | M05   | DRAFT          | BLOCKED    | 4                             |
 | 284      | [BST-ART-0017](tasks-120-157.md#bst-art-0017) | [BATCH-118](execution.md#batch-118) | Local signing and nested code                                                    | M08   | DRAFT          | BLOCKED    | 7                             |
-| 285      | [BST-VAL-0014](tasks-314-351.md#bst-val-0014) | [BATCH-119](execution.md#batch-119) | Identity, protected transfer and profile regressions                             | M06   | DRAFT          | NOT_RUN    | 2                             |
+| 285      | [BST-VAL-0014](tasks-314-351.md#bst-val-0014) | [BATCH-119](execution.md#batch-119) | Identity, protected transfer and profile regressions                             | M06   | DRAFT          | NOT_RUN    | 1                             |
 | 286      | [BST-VAL-0016](tasks-314-351.md#bst-val-0016) | [BATCH-119](execution.md#batch-119) | Independent signing equivalence corpus                                           | M08   | DRAFT          | NOT_RUN    | 1                             |
 | 287      | [BST-ART-0018](tasks-120-157.md#bst-art-0018) | [BATCH-120](execution.md#batch-120) | IPA repackaging and export                                                       | M08   | DRAFT          | BLOCKED    | 5                             |
 | 288      | [BST-ART-0021](tasks-120-157.md#bst-art-0021) | [BATCH-121](execution.md#batch-121) | Cache item export and sharing                                                    | M08   | DRAFT          | BLOCKED    | 5                             |
