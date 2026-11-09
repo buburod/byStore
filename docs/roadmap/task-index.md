@@ -5,10 +5,10 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,369 task edges** (2,022 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 300 DRAFT, 13 READY, 0 IN_PROGRESS, 17 IMPLEMENTED, 22 BLOCKED.
-Validation totals are 134 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 216 BLOCKED. Derived DONE is 2.
+Implementation totals are 299 DRAFT, 13 READY, 0 IN_PROGRESS, 18 IMPLEMENTED, 22 BLOCKED.
+Validation totals are 133 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 217 BLOCKED. Derived DONE is 2.
 
-17 tasks have delivered implementation. 33 unfinished tasks have no undelivered implementation producer in the task
+18 tasks have delivered implementation. 33 unfinished tasks have no undelivered implementation producer in the task
 graph. Recorded scope and evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -73,8 +73,20 @@ remains BLOCKED at T05/T06/T15 adapter, signing/verifier and persistence qualifi
 runtime is installed, and no live archive/signing/store/device behavior is claimed. Its 31 direct consumers each
 have one fewer pending implementation input. BST-CFG-0027, BST-CAT-0018, BST-PST-0009, BST-VAL-0015 and
 BST-VAL-0016 moved DRAFT→READY because their exact implementation inputs and scopes are now available;
-validation-only prerequisites remain open. The next canonical READY task is position 017,
+validation-only prerequisites remain open. At that point the next canonical READY task was position 017,
 [BST-CFG-0027](tasks-039-079.md#bst-cfg-0027).
+
+Position 018, [BST-CAT-0018](tasks-158-196.md#bst-cat-0018), is IMPLEMENTED with the exact seven-operation CON-M09
+`CatalogPort`, immutable scoped Catalog/Source/Release values, bounded validation, URL identity/alias handling,
+revision-bound release selection and removal receipts. Its 34 focused synthetic tests and all four package suites (188
+tests total) passed. Unsigned generic iOS and Simulator builds and app-hosted simulator `build-for-testing` compiled;
+`python3 scripts/tools.py --check --json` exited 0. Validation remains BLOCKED at mandatory T05/T10/T14 owner
+integration and presentation matrices; no simulator runtime is installed, the test bundle emitted XCTest 17.0 versus
+iOS 15.0 link warnings, and Foundation IDNA mapping behavior has not been qualified across the supported OS matrix.
+No live catalog, network, persistence, UI, widget or device behavior is claimed. Its 22 direct implementation
+consumers each have one fewer pending input. BST-VAL-0020 at position 258 moved DRAFT→READY after its sole
+implementation input and accepted decisions were checked; its qualification-only M09 dependencies remain open. The
+next canonical READY task is position 019, [BST-DEV-0028](tasks-158-196.md#bst-dev-0028).
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -125,7 +137,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 015 x    | [BST-PRV-0010](tasks-120-157.md#bst-prv-0010) | [BATCH-004](execution.md#batch-004) | Implement Provisioning public values and ports                                   | M07   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 016 x    | [BST-ART-0022](tasks-120-157.md#bst-art-0022) | [BATCH-004](execution.md#batch-004) | Implement Artifacts public values and ports                                      | M08   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 017 x    | [BST-CFG-0027](tasks-039-079.md#bst-cfg-0027) | [BATCH-004](execution.md#batch-004) | Implement Configuration public values and ports                                  | M02   | IMPLEMENTED    | BLOCKED    | 0                             |
-| 018      | [BST-CAT-0018](tasks-158-196.md#bst-cat-0018) | [BATCH-005](execution.md#batch-005) | Implement Catalog public values and ports                                        | M09   | READY          | NOT_RUN    | 0                             |
+| 018 x    | [BST-CAT-0018](tasks-158-196.md#bst-cat-0018) | [BATCH-005](execution.md#batch-005) | Implement Catalog public values and ports                                        | M09   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 019      | [BST-DEV-0028](tasks-158-196.md#bst-dev-0028) | [BATCH-005](execution.md#batch-005) | Implement DeviceConnectivity public values and ports                             | M10   | READY          | NOT_RUN    | 0                             |
 | 020      | [BST-OPS-0025](tasks-197-233.md#bst-ops-0025) | [BATCH-005](execution.md#batch-005) | Implement AppManagement public values and ports                                  | M11   | DRAFT          | NOT_RUN    | 1                             |
 | 021      | [BST-BAK-0019](tasks-234-273.md#bst-bak-0019) | [BATCH-005](execution.md#batch-005) | Implement Backups public values and ports                                        | M12   | DRAFT          | NOT_RUN    | 1                             |
@@ -178,13 +190,13 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 068      | [BST-CFG-0023](tasks-039-079.md#bst-cfg-0023) | [BATCH-021](execution.md#batch-021) | Implement session setting schema, migration and owner delivery                   | M02   | DRAFT          | NOT_RUN    | 2                             |
 | 069      | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | [BATCH-022](execution.md#batch-022) | Compose scoped services and committed-event consumers                            | M01   | DRAFT          | NOT_RUN    | 0                             |
 | 070      | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [BATCH-022](execution.md#batch-022) | Implement Application shell owner repository and lifecycle                       | M01   | DRAFT          | NOT_RUN    | 3                             |
-| 071      | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [BATCH-023](execution.md#batch-023) | Build independent navigation and decision presentation                           | M01   | DRAFT          | NOT_RUN    | 4                             |
+| 071      | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [BATCH-023](execution.md#batch-023) | Build independent navigation and decision presentation                           | M01   | DRAFT          | NOT_RUN    | 3                             |
 | 072      | [BST-APP-0016](tasks-001-038.md#bst-app-0016) | [BATCH-023](execution.md#batch-023) | Present account, challenge, repair and team workflows                            | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 073      | [BST-APP-0017](tasks-001-038.md#bst-app-0017) | [BATCH-023](execution.md#batch-023) | Present provider consent, registry and configuration editors                     | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 074      | [BST-APP-0018](tasks-001-038.md#bst-app-0018) | [BATCH-023](execution.md#batch-023) | Present certificates, keys and protected import/export                           | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 075      | [BST-APP-0019](tasks-001-038.md#bst-app-0019) | [BATCH-024](execution.md#batch-024) | Present Developer Portal resource tools                                          | M01   | DRAFT          | NOT_RUN    | 1                             |
-| 076      | [BST-APP-0020](tasks-001-038.md#bst-app-0020) | [BATCH-024](execution.md#batch-024) | Present browse, search, categories and featured releases                         | M01   | DRAFT          | NOT_RUN    | 2                             |
-| 077      | [BST-APP-0021](tasks-001-038.md#bst-app-0021) | [BATCH-024](execution.md#batch-024) | Present screenshots, release notes, news and outbound links                      | M01   | DRAFT          | NOT_RUN    | 2                             |
+| 076      | [BST-APP-0020](tasks-001-038.md#bst-app-0020) | [BATCH-024](execution.md#batch-024) | Present browse, search, categories and featured releases                         | M01   | DRAFT          | NOT_RUN    | 1                             |
+| 077      | [BST-APP-0021](tasks-001-038.md#bst-app-0021) | [BATCH-024](execution.md#batch-024) | Present screenshots, release notes, news and outbound links                      | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 078      | [BST-APP-0022](tasks-001-038.md#bst-app-0022) | [BATCH-024](execution.md#batch-024) | Present installed slots, updates and operation outcomes                          | M01   | DRAFT          | NOT_RUN    | 2                             |
 | 079      | [BST-APP-0007](tasks-001-038.md#bst-app-0007) | [BATCH-025](execution.md#batch-025) | First-launch identity hygiene                                                    | M01   | DRAFT          | BLOCKED    | 3                             |
 | 080      | [BST-APP-0008](tasks-001-038.md#bst-app-0008) | [BATCH-025](execution.md#batch-025) | Boot dependency initialization                                                   | M01   | DRAFT          | BLOCKED    | 4                             |
@@ -200,7 +212,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 090      | [BST-APP-0014](tasks-001-038.md#bst-app-0014) | [BATCH-027](execution.md#batch-027) | Build variants and entitlements                                                  | M01   | DRAFT          | BLOCKED    | 0                             |
 | 091      | [BST-APP-0027](tasks-001-038.md#bst-app-0027) | [BATCH-028](execution.md#batch-028) | Present typed settings, compatibility and personalization                        | M01   | DRAFT          | NOT_RUN    | 2                             |
 | 092      | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [BATCH-028](execution.md#batch-028) | Present health, logs, resources and scoped maintenance                           | M01   | DRAFT          | NOT_RUN    | 3                             |
-| 093      | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [BATCH-028](execution.md#batch-028) | Qualify independent UI accessibility and localization                            | M01   | DRAFT          | NOT_RUN    | 5                             |
+| 093      | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [BATCH-028](execution.md#batch-028) | Qualify independent UI accessibility and localization                            | M01   | DRAFT          | NOT_RUN    | 4                             |
 | 094      | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [BATCH-029](execution.md#batch-029) | Keychain maintenance                                                             | M17   | DRAFT          | BLOCKED    | 4                             |
 | 095      | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [BATCH-029](execution.md#batch-029) | Persistent migrations and shared state                                           | M17   | DRAFT          | BLOCKED    | 4                             |
 | 096      | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [BATCH-030](execution.md#batch-030) | Pure domain and operation invariants                                             | M01   | DRAFT          | NOT_RUN    | 2                             |
@@ -271,22 +283,22 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 161      | [BST-ART-0016](tasks-120-157.md#bst-art-0016) | [BATCH-054](execution.md#batch-054) | Alternate application icon                                                       | M08   | DRAFT          | BLOCKED    | 3                             |
 | 162      | [BST-ART-0005](tasks-120-157.md#bst-art-0005) | [BATCH-055](execution.md#batch-055) | Repair contained nested resource signing and transactional output                | M08   | DRAFT          | NOT_RUN    | 3                             |
 | 163      | [BST-ART-0006](tasks-120-157.md#bst-art-0006) | [BATCH-055](execution.md#batch-055) | Implement independent full signed-output verification                            | M08   | DRAFT          | NOT_RUN    | 3                             |
-| 164      | [BST-CAT-0001](tasks-120-157.md#bst-cat-0001) | [BATCH-056](execution.md#batch-056) | Implement Sources and catalog owner repository and lifecycle                     | M09   | DRAFT          | NOT_RUN    | 4                             |
-| 165      | [BST-CAT-0004](tasks-120-157.md#bst-cat-0004) | [BATCH-057](execution.md#batch-057) | Source discovery registry                                                        | M09   | DRAFT          | BLOCKED    | 3                             |
-| 166      | [BST-CAT-0008](tasks-120-157.md#bst-cat-0008) | [BATCH-057](execution.md#batch-057) | Legacy and modern source formats                                                 | M09   | DRAFT          | BLOCKED    | 3                             |
-| 167      | [BST-CAT-0011](tasks-120-157.md#bst-cat-0011) | [BATCH-057](execution.md#batch-057) | Screenshots and preview                                                          | M09   | DRAFT          | BLOCKED    | 4                             |
-| 168      | [BST-CAT-0005](tasks-120-157.md#bst-cat-0005) | [BATCH-058](execution.md#batch-058) | Source add validation                                                            | M09   | DRAFT          | BLOCKED    | 4                             |
-| 169      | [BST-CAT-0009](tasks-120-157.md#bst-cat-0009) | [BATCH-058](execution.md#batch-058) | Catalog app metadata                                                             | M09   | DRAFT          | BLOCKED    | 4                             |
-| 170      | [BST-CAT-0010](tasks-120-157.md#bst-cat-0010) | [BATCH-058](execution.md#batch-058) | Versions and release notes                                                       | M09   | DRAFT          | BLOCKED    | 4                             |
-| 171      | [BST-CAT-0016](tasks-158-196.md#bst-cat-0016) | [BATCH-058](execution.md#batch-058) | Source authentication and pledge heritage                                        | M09   | DRAFT          | BLOCKED    | 4                             |
-| 172      | [BST-CAT-0002](tasks-120-157.md#bst-cat-0002) | [BATCH-059](execution.md#batch-059) | Deep-link source addition                                                        | M09   | DRAFT          | BLOCKED    | 4                             |
-| 173      | [BST-CAT-0003](tasks-120-157.md#bst-cat-0003) | [BATCH-059](execution.md#batch-059) | Source release selection                                                         | M09   | DRAFT          | BLOCKED    | 4                             |
-| 174      | [BST-CAT-0006](tasks-120-157.md#bst-cat-0006) | [BATCH-059](execution.md#batch-059) | Source refresh and per-source errors                                             | M09   | DRAFT          | BLOCKED    | 4                             |
-| 175      | [BST-CAT-0012](tasks-158-196.md#bst-cat-0012) | [BATCH-059](execution.md#batch-059) | Search, category and sorting                                                     | M09   | DRAFT          | BLOCKED    | 2                             |
-| 176      | [BST-CAT-0007](tasks-120-157.md#bst-cat-0007) | [BATCH-060](execution.md#batch-060) | Source removal                                                                   | M09   | DRAFT          | BLOCKED    | 4                             |
-| 177      | [BST-CAT-0013](tasks-158-196.md#bst-cat-0013) | [BATCH-060](execution.md#batch-060) | Featured and recently updated                                                    | M09   | DRAFT          | BLOCKED    | 4                             |
-| 178      | [BST-CAT-0014](tasks-158-196.md#bst-cat-0014) | [BATCH-060](execution.md#batch-060) | Source detail and external links                                                 | M09   | DRAFT          | BLOCKED    | 4                             |
-| 179      | [BST-CAT-0015](tasks-158-196.md#bst-cat-0015) | [BATCH-060](execution.md#batch-060) | News and linked installation                                                     | M09   | DRAFT          | BLOCKED    | 4                             |
+| 164      | [BST-CAT-0001](tasks-120-157.md#bst-cat-0001) | [BATCH-056](execution.md#batch-056) | Implement Sources and catalog owner repository and lifecycle                     | M09   | DRAFT          | NOT_RUN    | 3                             |
+| 165      | [BST-CAT-0004](tasks-120-157.md#bst-cat-0004) | [BATCH-057](execution.md#batch-057) | Source discovery registry                                                        | M09   | DRAFT          | BLOCKED    | 2                             |
+| 166      | [BST-CAT-0008](tasks-120-157.md#bst-cat-0008) | [BATCH-057](execution.md#batch-057) | Legacy and modern source formats                                                 | M09   | DRAFT          | BLOCKED    | 2                             |
+| 167      | [BST-CAT-0011](tasks-120-157.md#bst-cat-0011) | [BATCH-057](execution.md#batch-057) | Screenshots and preview                                                          | M09   | DRAFT          | BLOCKED    | 3                             |
+| 168      | [BST-CAT-0005](tasks-120-157.md#bst-cat-0005) | [BATCH-058](execution.md#batch-058) | Source add validation                                                            | M09   | DRAFT          | BLOCKED    | 3                             |
+| 169      | [BST-CAT-0009](tasks-120-157.md#bst-cat-0009) | [BATCH-058](execution.md#batch-058) | Catalog app metadata                                                             | M09   | DRAFT          | BLOCKED    | 3                             |
+| 170      | [BST-CAT-0010](tasks-120-157.md#bst-cat-0010) | [BATCH-058](execution.md#batch-058) | Versions and release notes                                                       | M09   | DRAFT          | BLOCKED    | 3                             |
+| 171      | [BST-CAT-0016](tasks-158-196.md#bst-cat-0016) | [BATCH-058](execution.md#batch-058) | Source authentication and pledge heritage                                        | M09   | DRAFT          | BLOCKED    | 3                             |
+| 172      | [BST-CAT-0002](tasks-120-157.md#bst-cat-0002) | [BATCH-059](execution.md#batch-059) | Deep-link source addition                                                        | M09   | DRAFT          | BLOCKED    | 3                             |
+| 173      | [BST-CAT-0003](tasks-120-157.md#bst-cat-0003) | [BATCH-059](execution.md#batch-059) | Source release selection                                                         | M09   | DRAFT          | BLOCKED    | 3                             |
+| 174      | [BST-CAT-0006](tasks-120-157.md#bst-cat-0006) | [BATCH-059](execution.md#batch-059) | Source refresh and per-source errors                                             | M09   | DRAFT          | BLOCKED    | 3                             |
+| 175      | [BST-CAT-0012](tasks-158-196.md#bst-cat-0012) | [BATCH-059](execution.md#batch-059) | Search, category and sorting                                                     | M09   | DRAFT          | BLOCKED    | 1                             |
+| 176      | [BST-CAT-0007](tasks-120-157.md#bst-cat-0007) | [BATCH-060](execution.md#batch-060) | Source removal                                                                   | M09   | DRAFT          | BLOCKED    | 3                             |
+| 177      | [BST-CAT-0013](tasks-158-196.md#bst-cat-0013) | [BATCH-060](execution.md#batch-060) | Featured and recently updated                                                    | M09   | DRAFT          | BLOCKED    | 3                             |
+| 178      | [BST-CAT-0014](tasks-158-196.md#bst-cat-0014) | [BATCH-060](execution.md#batch-060) | Source detail and external links                                                 | M09   | DRAFT          | BLOCKED    | 3                             |
+| 179      | [BST-CAT-0015](tasks-158-196.md#bst-cat-0015) | [BATCH-060](execution.md#batch-060) | News and linked installation                                                     | M09   | DRAFT          | BLOCKED    | 3                             |
 | 180      | [BST-OPS-0002](tasks-197-233.md#bst-ops-0002) | [BATCH-061](execution.md#batch-061) | Implement Application operations owner repository and lifecycle                  | M11   | DRAFT          | NOT_RUN    | 4                             |
 | 181      | [BST-OPS-0003](tasks-197-233.md#bst-ops-0003) | [BATCH-062](execution.md#batch-062) | Foreground reconciliation                                                        | M11   | DRAFT          | BLOCKED    | 5                             |
 | 182      | [BST-OPS-0004](tasks-197-233.md#bst-ops-0004) | [BATCH-062](execution.md#batch-062) | Permission review                                                                | M11   | DRAFT          | BLOCKED    | 4                             |
@@ -363,9 +375,9 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 253      | [BST-WGT-0008](tasks-274-313.md#bst-wgt-0008) | [BATCH-093](execution.md#batch-093) | tvOS Top Shelf                                                                   | M16   | DRAFT          | BLOCKED    | 4                             |
 | 254      | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [BATCH-094](execution.md#batch-094) | Configuration import/export/reset                                                | M02   | DRAFT          | BLOCKED    | 3                             |
 | 255      | [BST-DEV-0027](tasks-158-196.md#bst-dev-0027) | [BATCH-095](execution.md#batch-095) | tvOS file transfer                                                               | M10   | DRAFT          | BLOCKED    | 4                             |
-| 256      | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [BATCH-096](execution.md#batch-096) | Conditional source flavor validation                                             | M09   | DRAFT          | BLOCKED    | 4                             |
+| 256      | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [BATCH-096](execution.md#batch-096) | Conditional source flavor validation                                             | M09   | DRAFT          | BLOCKED    | 3                             |
 | 257      | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [BATCH-097](execution.md#batch-097) | Provider trust, state and mode regressions                                       | M04   | DRAFT          | NOT_RUN    | 0                             |
-| 258      | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | [BATCH-097](execution.md#batch-097) | Catalog schema, identity and update regressions                                  | M09   | DRAFT          | NOT_RUN    | 1                             |
+| 258      | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | [BATCH-097](execution.md#batch-097) | Catalog schema, identity and update regressions                                  | M09   | READY          | NOT_RUN    | 0                             |
 | 259      | [BST-DIA-0015](tasks-274-313.md#bst-dia-0015) | [BATCH-098](execution.md#batch-098) | Console and widget log analysis                                                  | M18   | DRAFT          | BLOCKED    | 4                             |
 | 260      | [BST-VAL-0007](tasks-314-351.md#bst-val-0007) | [BATCH-099](execution.md#batch-099) | Qualify chosen distribution channel and installation terms                       | M01   | DRAFT          | NOT_RUN    | 0                             |
 | 261      | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [BATCH-100](execution.md#batch-100) | Persistence, security and redaction regressions                                  | M17   | DRAFT          | NOT_RUN    | 1                             |

@@ -116,8 +116,20 @@ authorization, import previews and saved-versus-active observations. Its 28 focu
 pure Domain contract; validation remains BLOCKED at mandatory T14 presentation/widget and T15 M17 persistence/security
 qualification. No compatible simulator runtime is installed, and no durable store, UI/widget consumer or external
 configuration effect is claimed. Its eight direct implementation consumers each have one fewer pending input;
-BST-CFG-0001 moved DRAFT→READY after all three implementation providers were verified. The next canonical READY task is
-position 018, [BST-CAT-0018](roadmap/tasks-158-196.md#bst-cat-0018). See the
+BST-CFG-0001 moved DRAFT→READY after all three implementation providers were verified. At that point the next
+canonical READY task was position 018, [BST-CAT-0018](roadmap/tasks-158-196.md#bst-cat-0018).
+Position 018, [BST-CAT-0018](roadmap/tasks-158-196.md#bst-cat-0018), is IMPLEMENTED with the exact seven-operation
+CON-M09 `CatalogPort`, immutable scoped Catalog/Source/Release values, bounded validation, URL identity/alias handling,
+revision-bound release selection and removal receipts. Its 34 focused synthetic tests and all four package suites (188
+tests total) passed. Unsigned generic iOS and Simulator builds and app-hosted simulator `build-for-testing` compiled;
+`python3 scripts/tools.py --check --json` exited 0. Validation remains BLOCKED at mandatory T05/T10/T14 owner
+integration and presentation matrices; no simulator runtime is installed, the test bundle emitted XCTest 17.0 versus
+iOS 15.0 link warnings, and Foundation IDNA mapping behavior has not been qualified across the supported OS matrix.
+No live catalog, network, persistence, UI, widget or device behavior is claimed. Its 22 direct implementation
+consumers each have one fewer pending input. [BST-VAL-0020](roadmap/tasks-314-351.md#bst-val-0020) at position 258 moved
+DRAFT→READY after its only implementation input and accepted decisions were verified; its qualification-only M09
+dependencies remain open. The next canonical READY task is position 019,
+[BST-DEV-0028](roadmap/tasks-158-196.md#bst-dev-0028). See the
 [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
