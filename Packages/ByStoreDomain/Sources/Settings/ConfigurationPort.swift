@@ -1,0 +1,1266 @@
+import Foundation
+
+private enum ConfigurationContractFailure {
+    static func make(
+        _ code: FailureCode,
+        domain: FailureDomain = .configuration,
+        phase: FailurePhase = .validating,
+        certainty: EffectCertainty = .unavailable,
+        retry: RetryDisposition = .never,
+        recovery: RecoveryAction = .none,
+        context: FrozenContext? = nil,
+        scope: SettingScope? = nil
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: domain,
+                code: code,
+                phase: phase,
+                retry: retry,
+                effectCertainty: certainty,
+                recoveryAction: recovery
+            ),
+            operationID: context?.operationID,
+            scope: scope?.identity ?? context?.scope
+        )
+    }
+
+    static func invalid(context: FrozenContext? = nil, scope: SettingScope? = nil) -> Failure {
+        make(.invalidInput, context: context, scope: scope)
+    }
+
+    static func stale(context: FrozenContext? = nil, scope: SettingScope? = nil) -> Failure {
+        make(
+            .staleGeneration,
+            domain: .configuration,
+            retry: .newAttempt,
+            recovery: .repairConfiguration,
+            context: context,
+            scope: scope
+        )
+    }
+
+    static func expired(context: FrozenContext? = nil, scope: SettingScope? = nil) -> Failure {
+        make(
+            .deadlineExceeded,
+            domain: .cancellation,
+            retry: .newAttempt,
+            recovery: .startNewAttempt,
+            context: context,
+            scope: scope
+        )
+    }
+
+    static func cancelled(context: FrozenContext? = nil, scope: SettingScope? = nil) -> Failure {
+        make(
+            .cancelled,
+            domain: .cancellation,
+            certainty: .cancelled,
+            retry: .newAttempt,
+            recovery: .startNewAttempt,
+            context: context,
+            scope: scope
+        )
+    }
+
+    static func unauthorized(context: FrozenContext? = nil, scope: SettingScope? = nil) -> Failure {
+        make(
+            .userRejected,
+            domain: .authorization,
+            retry: .userAction,
+            recovery: .none,
+            context: context,
+            scope: scope
+        )
+    }
+
+    static func persistence(context: FrozenContext? = nil, scope: SettingScope? = nil) -> Failure {
+        make(
+            .persistenceFailure,
+            domain: .persistence,
+            phase: .committing,
+            certainty: .unavailable,
+            retry: .newAttempt,
+            recovery: .repairConfiguration,
+            context: context,
+            scope: scope
+        )
+    }
+}
+
+/// A stable SET-### key. Concrete setting leaves, defaults and aliases belong to their owner tasks.
+public struct SettingID: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumValue = 999
+
+    public let rawValue: String
+
+    public init(_ rawValue: String) throws {
+        let suffix = rawValue.dropFirst(4)
+        guard rawValue.utf8.count == 7,
+              rawValue.hasPrefix("SET-"),
+              suffix.count == 3,
+              suffix.allSatisfy(\.isNumber),
+              let number = Int(suffix),
+              (1...Self.maximumValue).contains(number) else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        self.rawValue = rawValue
+    }
+
+    public var description: String { rawValue }
+    public var debugDescription: String { description }
+}
+
+/// Owners and writers refer to the accepted M01–M18 module allocation.
+public enum ConfigurationModule: String, CaseIterable, Codable, Hashable, Sendable {
+    case application = "M01"
+    case configuration = "M02"
+    case accounts = "M03"
+    case anisette = "M04"
+    case developerPortal = "M05"
+    case signingIdentities = "M06"
+    case provisioning = "M07"
+    case artifacts = "M08"
+    case sourcesAndCatalog = "M09"
+    case deviceConnectivity = "M10"
+    case operations = "M11"
+    case dataTransfer = "M12"
+    case jit = "M13"
+    case background = "M14"
+    case notifications = "M15"
+    case widgets = "M16"
+    case persistenceSecurity = "M17"
+    case diagnostics = "M18"
+}
+
+/// Durable setting scope kinds accepted by CON-M02. Session and OS-owned values are excluded.
+public enum SettingScopeKind: String, CaseIterable, Codable, Hashable, Sendable {
+    case global
+    case account
+    case accountProvider
+    case team
+    case device
+    case application
+    case source
+}
+
+/// A configuration key scope. The shared `Scope` remains the identity source; provider identity
+/// is an additional qualifier for the accepted account+provider setting family.
+public struct SettingScope: Hashable, Sendable, Codable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let identity: Scope
+    public let providerID: ProviderID?
+    public let kind: SettingScopeKind
+
+    public var scope: Scope { identity }
+
+    public init(identity: Scope, providerID: ProviderID? = nil) throws {
+        let accountOnly = identity.teamID == nil
+            && identity.deviceID == nil
+            && identity.appID == nil
+            && identity.sourceID == nil
+
+        let kind: SettingScopeKind
+        if let providerID {
+            let providerName = providerID.rawValue
+            guard identity.accountID != nil,
+                  accountOnly,
+                  !providerName.isEmpty,
+                  providerName.utf8.count <= 128,
+                  !providerName.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+                throw ConfigurationContractFailure.invalid()
+            }
+            kind = .accountProvider
+        } else if identity.appID != nil {
+            kind = .application
+        } else if identity.teamID != nil {
+            guard identity.accountID != nil,
+                  identity.deviceID == nil,
+                  identity.sourceID == nil else {
+                throw ConfigurationContractFailure.invalid()
+            }
+            kind = .team
+        } else if identity.deviceID != nil {
+            guard identity.accountID == nil, identity.sourceID == nil else {
+                throw ConfigurationContractFailure.invalid()
+            }
+            kind = .device
+        } else if identity.sourceID != nil {
+            guard identity.accountID == nil, identity.deviceID == nil else {
+                throw ConfigurationContractFailure.invalid()
+            }
+            kind = .source
+        } else if identity.accountID != nil {
+            kind = .account
+        } else {
+            kind = .global
+        }
+
+        self.identity = identity
+        self.providerID = providerID
+        self.kind = kind
+    }
+
+    public init(
+        installationID: InstallationID,
+        accountID: AccountID? = nil,
+        teamID: AppleTeamID? = nil,
+        deviceID: DeviceID? = nil,
+        appID: ApplicationScopeID? = nil,
+        sourceID: SourceID? = nil,
+        providerID: ProviderID? = nil
+    ) throws {
+        let identity = try Scope(
+            installationID: installationID,
+            accountID: accountID,
+            teamID: teamID,
+            deviceID: deviceID,
+            appID: appID,
+            sourceID: sourceID
+        )
+        try self.init(identity: identity, providerID: providerID)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let identity = try container.decode(Scope.self, forKey: .identity)
+        let providerID = try container.decodeIfPresent(ProviderID.self, forKey: .providerID)
+        do {
+            try self.init(identity: identity, providerID: providerID)
+        } catch {
+            throw DecodingError.dataCorruptedError(
+                forKey: .identity,
+                in: container,
+                debugDescription: "Invalid durable configuration scope."
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(identity, forKey: .identity)
+        try container.encodeIfPresent(providerID, forKey: .providerID)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case identity
+        case providerID
+    }
+
+    public var description: String { "SettingScope(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum SettingValueKind: String, CaseIterable, Codable, Hashable, Sendable {
+    case boolean
+    case integer
+    case decimal
+    case string
+    case date
+    case stringList
+    case stringMap
+}
+
+public struct SettingMapEntry: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumKeyBytes = 128
+    public static let maximumValueBytes = 4_096
+
+    public let key: String
+    public let value: String
+
+    public init(key: String, value: String) throws {
+        guard !key.isEmpty,
+              key.utf8.count <= Self.maximumKeyBytes,
+              key.unicodeScalars.allSatisfy({
+                  CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.")).contains($0)
+              }),
+              value.utf8.count <= Self.maximumValueBytes,
+              !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        self.key = key
+        self.value = value
+    }
+
+    public var description: String { "SettingMapEntry(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A bounded typed string map used by settings whose accepted schema is map-shaped.
+public struct SettingStringMap: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumEntries = 128
+    public static let maximumUTF8Bytes = 65_536
+
+    public let entries: [SettingMapEntry]
+
+    public init(entries: [SettingMapEntry]) throws {
+        let canonicalKeys = entries.map { $0.key.lowercased() }
+        let byteCount = entries.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
+        guard entries.count <= Self.maximumEntries,
+              Set(canonicalKeys).count == entries.count,
+              byteCount <= Self.maximumUTF8Bytes else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        self.entries = entries.sorted { $0.key < $1.key }
+    }
+
+    public var description: String { "SettingStringMap(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Typed configuration data. It intentionally is not Codable: secrets and unvalidated imported
+/// payloads cannot cross this public value boundary through synthesized serialization.
+public struct SettingValue: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumStringBytes = 4_096
+    public static let maximumListCount = 256
+
+    private enum Storage: Hashable, Sendable {
+        case boolean(Bool)
+        case integer(Int64)
+        case decimal(Double)
+        case string(String)
+        case date(Date)
+        case stringList([String])
+        case stringMap(SettingStringMap)
+    }
+
+    private let storage: Storage
+
+    public var kind: SettingValueKind {
+        switch storage {
+        case .boolean: .boolean
+        case .integer: .integer
+        case .decimal: .decimal
+        case .string: .string
+        case .date: .date
+        case .stringList: .stringList
+        case .stringMap: .stringMap
+        }
+    }
+
+    public init(boolean: Bool) { storage = .boolean(boolean) }
+    public init(integer: Int64) { storage = .integer(integer) }
+
+    public init(decimal: Double) throws {
+        guard decimal.isFinite else { throw ConfigurationContractFailure.invalid() }
+        storage = .decimal(decimal)
+    }
+
+    public init(string: String) throws {
+        guard string.utf8.count <= Self.maximumStringBytes,
+              !string.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        storage = .string(string)
+    }
+
+    public init(date: Date) throws {
+        guard date.timeIntervalSinceReferenceDate.isFinite else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        storage = .date(date)
+    }
+
+    public init(stringList: [String]) throws {
+        guard stringList.count <= Self.maximumListCount,
+              stringList.allSatisfy({
+                  $0.utf8.count <= Self.maximumStringBytes
+                      && !$0.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+              }) else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        storage = .stringList(stringList)
+    }
+
+    public init(stringMap: SettingStringMap) { storage = .stringMap(stringMap) }
+
+    public var booleanValue: Bool? {
+        guard case .boolean(let value) = storage else { return nil }
+        return value
+    }
+
+    public var integerValue: Int64? {
+        guard case .integer(let value) = storage else { return nil }
+        return value
+    }
+
+    public var decimalValue: Double? {
+        guard case .decimal(let value) = storage else { return nil }
+        return value
+    }
+
+    public var stringValue: String? {
+        guard case .string(let value) = storage else { return nil }
+        return value
+    }
+
+    public var dateValue: Date? {
+        guard case .date(let value) = storage else { return nil }
+        return value
+    }
+
+    public var stringListValue: [String]? {
+        guard case .stringList(let value) = storage else { return nil }
+        return value
+    }
+
+    public var stringMapValue: SettingStringMap? {
+        guard case .stringMap(let value) = storage else { return nil }
+        return value
+    }
+
+    fileprivate var boundedUTF8ByteCount: Int {
+        switch storage {
+        case .boolean:
+            1
+        case .integer, .decimal, .date:
+            MemoryLayout<UInt64>.size
+        case .string(let value):
+            value.utf8.count
+        case .stringList(let values):
+            values.reduce(0) { $0 + $1.utf8.count }
+        case .stringMap(let map):
+            map.entries.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
+        }
+    }
+
+    public var description: String { "SettingValue(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ConfigurationDefault: Hashable, Sendable {
+    case absent
+    case value(SettingValue)
+}
+
+public enum ConfigurationMigrationPolicy: String, CaseIterable, Codable, Hashable, Sendable {
+    case none
+    case versionedRevalidation
+    case explicitAliasMapping
+    case ownerReconstruction
+    case quarantineUnknown
+}
+
+public enum ConfigurationEffect: String, CaseIterable, Codable, Hashable, Sendable {
+    case none
+    case nextOperation
+    case invalidateGeneration
+    case applyLive
+    case drainOwnerWork
+    case restartOwnerService
+    case reprobeReadiness
+    case ownerManaged
+}
+
+public enum ConfigurationTransitionRequirement: String, CaseIterable, Codable, Hashable, Sendable {
+    case none
+    case drain
+    case restart
+    case reprobe
+    case drainRestartReprobe
+}
+
+/// Generic schema contract for future owner-registered SET leaves; it contains no concrete setting.
+public struct SettingDefinition: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumAllowedValues = 256
+
+    public let id: SettingID
+    public let valueKind: SettingValueKind
+    public let defaultValue: ConfigurationDefault
+    public let allowedValues: [SettingValue]?
+    public let businessOwner: ConfigurationModule
+    public let writer: ConfigurationModule
+    public let scopes: Set<SettingScopeKind>
+    public let migration: ConfigurationMigrationPolicy
+    public let effect: ConfigurationEffect
+    public let transition: ConfigurationTransitionRequirement
+    public let requiresExplicitAuthorization: Bool
+
+    public init(
+        id: SettingID,
+        valueKind: SettingValueKind,
+        defaultValue: ConfigurationDefault = .absent,
+        allowedValues: [SettingValue]? = nil,
+        businessOwner: ConfigurationModule,
+        writer: ConfigurationModule = .configuration,
+        scopes: Set<SettingScopeKind>,
+        migration: ConfigurationMigrationPolicy,
+        effect: ConfigurationEffect,
+        transition: ConfigurationTransitionRequirement,
+        requiresExplicitAuthorization: Bool = true
+    ) throws {
+        let defaultMatches: Bool
+        switch defaultValue {
+        case .absent:
+            defaultMatches = true
+        case .value(let value):
+            defaultMatches = value.kind == valueKind
+                && (allowedValues == nil || allowedValues?.contains(value) == true)
+        }
+        let allowedValuesMatch = allowedValues.map { values in
+            values.count <= Self.maximumAllowedValues
+                && !values.isEmpty
+                && Set(values).count == values.count
+                && values.allSatisfy { $0.kind == valueKind }
+        } ?? true
+
+        guard !scopes.isEmpty,
+              scopes.count <= SettingScopeKind.allCases.count,
+              defaultMatches,
+              allowedValuesMatch else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        self.id = id
+        self.valueKind = valueKind
+        self.defaultValue = defaultValue
+        self.allowedValues = allowedValues
+        self.businessOwner = businessOwner
+        self.writer = writer
+        self.scopes = scopes
+        self.migration = migration
+        self.effect = effect
+        self.transition = transition
+        self.requiresExplicitAuthorization = requiresExplicitAuthorization
+    }
+
+    public func accepts(_ change: SettingChange) -> ConfigurationValidationIssueCode? {
+        guard change.identity.id == id else { return .unknownSetting }
+        guard writer == .configuration else { return .wrongWriter }
+        guard scopes.contains(change.identity.scope.kind) else { return .wrongScope }
+        if case .set(let value) = change.action {
+            guard value.kind == valueKind else { return .wrongValueType }
+            if let allowedValues, !allowedValues.contains(value) { return .valueNotAllowed }
+        }
+        return nil
+    }
+
+    public var description: String { "SettingDefinition(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct SettingIdentity: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: SettingID
+    public let scope: SettingScope
+
+    public init(id: SettingID, scope: SettingScope) {
+        self.id = id
+        self.scope = scope
+    }
+
+    public var description: String { "SettingIdentity(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct ConfigurationSetting: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let identity: SettingIdentity
+    public let value: SettingValue
+    public let businessOwner: ConfigurationModule
+
+    public init(identity: SettingIdentity, value: SettingValue, businessOwner: ConfigurationModule) {
+        self.identity = identity
+        self.value = value
+        self.businessOwner = businessOwner
+    }
+
+    public var description: String { "ConfigurationSetting(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct ConfigurationCompatibilityEntry: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumKeyBytes = 256
+
+    public let legacyKey: String
+    public let value: SettingValue
+
+    public init(legacyKey: String, value: SettingValue) throws {
+        guard !legacyKey.isEmpty,
+              legacyKey.utf8.count <= Self.maximumKeyBytes,
+              !legacyKey.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        self.legacyKey = legacyKey
+        self.value = value
+    }
+
+    public var description: String { "ConfigurationCompatibilityEntry(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Immutable validated settings at one scoped schema revision. Compatibility values are inert
+/// and never participate in normal setting lookup or change application.
+public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumSettings = 512
+    public static let maximumCompatibilityEntries = 256
+
+    public let id: ConfigSnapshotID
+    public let scope: SettingScope
+    public let settings: [ConfigurationSetting]
+    public let compatibilityEntries: [ConfigurationCompatibilityEntry]
+
+    public var schemaVersion: UInt32 { id.schemaVersion }
+    public var revision: ConfigurationRevision { id.revision }
+
+    public init(
+        id: ConfigSnapshotID,
+        scope: SettingScope,
+        settings: [ConfigurationSetting],
+        compatibilityEntries: [ConfigurationCompatibilityEntry] = []
+    ) throws {
+        let settingIDs = settings.map(\.identity)
+        let compatibilityKeys = compatibilityEntries.map { $0.legacyKey.lowercased() }
+        let compatibilityBytes = compatibilityEntries.reduce(0) {
+            $0 + $1.legacyKey.utf8.count + $1.value.boundedUTF8ByteCount
+        }
+        let settingBytes = settings.reduce(0) { $0 + $1.value.boundedUTF8ByteCount }
+        guard id.schemaVersion > 0,
+              id.scope == scope.identity,
+              settings.count <= Self.maximumSettings,
+              settingBytes <= 1_048_576,
+              Set(settingIDs).count == settingIDs.count,
+              settings.allSatisfy({ $0.identity.scope == scope }),
+              compatibilityEntries.count <= Self.maximumCompatibilityEntries,
+              Set(compatibilityKeys).count == compatibilityKeys.count,
+              compatibilityBytes <= 65_536 else {
+            throw ConfigurationContractFailure.invalid(scope: scope)
+        }
+        self.id = id
+        self.scope = scope
+        self.settings = settings
+        self.compatibilityEntries = compatibilityEntries
+    }
+
+    public func setting(_ id: SettingID) -> ConfigurationSetting? {
+        settings.first { $0.identity.id == id }
+    }
+
+    public var description: String { "ConfigSnapshot(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum SettingChangeAction: Hashable, Sendable {
+    case set(SettingValue)
+    /// Removing an override requests its accepted default; it does not assign a guessed value.
+    case reset
+}
+
+public struct SettingChange: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let identity: SettingIdentity
+    public let action: SettingChangeAction
+
+    public init(identity: SettingIdentity, action: SettingChangeAction) {
+        self.identity = identity
+        self.action = action
+    }
+
+    public static func set(_ value: SettingValue, for identity: SettingIdentity) -> Self {
+        Self(identity: identity, action: .set(value))
+    }
+
+    public static func reset(_ identity: SettingIdentity) -> Self {
+        Self(identity: identity, action: .reset)
+    }
+
+    public var description: String { "SettingChange(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ConfigurationValidationIssueCode: String, CaseIterable, Codable, Hashable, Sendable {
+    case unknownSetting
+    case wrongWriter
+    case wrongOwner
+    case wrongScope
+    case wrongValueType
+    case valueNotAllowed
+}
+
+public struct ConfigurationValidationIssue: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let code: ConfigurationValidationIssueCode
+    public let settingID: SettingID
+
+    public init(code: ConfigurationValidationIssueCode, settingID: SettingID) {
+        self.code = code
+        self.settingID = settingID
+    }
+
+    public var description: String { "ConfigurationValidationIssue(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ConfigurationValidationStatus: String, CaseIterable, Codable, Hashable, Sendable {
+    case valid
+    case invalid
+}
+
+/// A validation result is evidence about a candidate only; it is not a persistence receipt or
+/// proof that a service adopted the candidate.
+public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let status: ConfigurationValidationStatus
+    public let scope: SettingScope
+    public let baseSnapshotID: ConfigSnapshotID
+    public let proposedSnapshotID: ConfigSnapshotID?
+    public let context: FrozenContext
+    public let changes: [SettingChange]
+    public let affectedOwners: Set<ConfigurationModule>
+    public let effects: Set<ConfigurationEffect>
+    public let transitions: Set<ConfigurationTransitionRequirement>
+    public let requiresExplicitAuthorization: Bool
+    public let issues: [ConfigurationValidationIssue]
+    public let validatedAt: Date
+
+    public var isValid: Bool { status == .valid && proposedSnapshotID != nil && issues.isEmpty }
+
+    fileprivate init(
+        status: ConfigurationValidationStatus,
+        scope: SettingScope,
+        baseSnapshotID: ConfigSnapshotID,
+        proposedSnapshotID: ConfigSnapshotID?,
+        context: FrozenContext,
+        changes: [SettingChange],
+        affectedOwners: Set<ConfigurationModule>,
+        effects: Set<ConfigurationEffect>,
+        transitions: Set<ConfigurationTransitionRequirement>,
+        requiresExplicitAuthorization: Bool,
+        issues: [ConfigurationValidationIssue],
+        validatedAt: Date
+    ) {
+        self.status = status
+        self.scope = scope
+        self.baseSnapshotID = baseSnapshotID
+        self.proposedSnapshotID = proposedSnapshotID
+        self.context = context
+        self.changes = changes
+        self.affectedOwners = affectedOwners
+        self.effects = effects
+        self.transitions = transitions
+        self.requiresExplicitAuthorization = requiresExplicitAuthorization
+        self.issues = issues
+        self.validatedAt = validatedAt
+    }
+
+    public var description: String { "ConfigurationValidation(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Candidate values are immutable and tied to the exact snapshot and frozen context they edit.
+public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumChanges = 512
+
+    public let scope: SettingScope
+    public let baseSnapshotID: ConfigSnapshotID
+    public let context: FrozenContext
+    public let changes: [SettingChange]
+
+    public init(
+        scope: SettingScope,
+        baseSnapshotID: ConfigSnapshotID,
+        context: FrozenContext,
+        changes: [SettingChange]
+    ) throws {
+        let identities = changes.map(\.identity)
+        guard baseSnapshotID.schemaVersion > 0,
+              baseSnapshotID.scope == scope.identity,
+              context.scope == scope.identity,
+              context.configurationRevision == baseSnapshotID.revision,
+              changes.count > 0,
+              changes.count <= Self.maximumChanges,
+              changes.allSatisfy({ $0.identity.scope == scope }),
+              Set(identities).count == identities.count else {
+            throw ConfigurationContractFailure.invalid(context: context, scope: scope)
+        }
+        self.scope = scope
+        self.baseSnapshotID = baseSnapshotID
+        self.context = context
+        self.changes = changes
+    }
+
+    /// Pure whole-candidate validation. No active snapshot or revision is mutated on any path.
+    public func validate(
+        against current: ConfigSnapshot,
+        definitions: [SettingID: SettingDefinition],
+        expectedRevision: UInt64,
+        currentGenerations: ContextGenerations,
+        at now: Date
+    ) throws -> ConfigurationValidation {
+        if Task.isCancelled {
+            throw ConfigurationContractFailure.cancelled(context: context, scope: scope)
+        }
+        guard !context.isExpired(at: now) else {
+            throw ConfigurationContractFailure.expired(context: context, scope: scope)
+        }
+        guard current.scope == scope,
+              current.id == baseSnapshotID,
+              current.id.revision.rawValue == expectedRevision,
+              context.scope == scope.identity,
+              context.configurationRevision == current.id.revision,
+              context.hasCurrentGenerations(currentGenerations) else {
+            throw ConfigurationContractFailure.stale(context: context, scope: scope)
+        }
+
+        var issues: [ConfigurationValidationIssue] = []
+        var owners: Set<ConfigurationModule> = []
+        var effects: Set<ConfigurationEffect> = []
+        var transitions: Set<ConfigurationTransitionRequirement> = []
+        var authorizationRequired = false
+
+        for change in changes {
+            guard let definition = definitions[change.identity.id] else {
+                issues.append(ConfigurationValidationIssue(code: .unknownSetting, settingID: change.identity.id))
+                continue
+            }
+            if let issue = definition.accepts(change) {
+                issues.append(ConfigurationValidationIssue(code: issue, settingID: change.identity.id))
+                continue
+            }
+            if let existing = current.setting(change.identity.id),
+               existing.businessOwner != definition.businessOwner {
+                issues.append(ConfigurationValidationIssue(code: .wrongOwner, settingID: change.identity.id))
+                continue
+            }
+            owners.insert(definition.businessOwner)
+            effects.insert(definition.effect)
+            transitions.insert(definition.transition)
+            authorizationRequired = authorizationRequired || definition.requiresExplicitAuthorization
+        }
+
+        guard issues.isEmpty else {
+            return ConfigurationValidation(
+                status: .invalid,
+                scope: scope,
+                baseSnapshotID: baseSnapshotID,
+                proposedSnapshotID: nil,
+                context: context,
+                changes: changes,
+                affectedOwners: owners,
+                effects: effects,
+                transitions: transitions,
+                requiresExplicitAuthorization: authorizationRequired,
+                issues: issues,
+                validatedAt: now
+            )
+        }
+
+        let nextRevision: ConfigurationRevision
+        do {
+            nextRevision = try current.id.revision.successor()
+        } catch {
+            throw ConfigurationContractFailure.make(
+                .invariantViolation,
+                context: context,
+                scope: scope
+            )
+        }
+        let proposedSnapshotID = ConfigSnapshotID(
+            scope: scope.identity,
+            schemaVersion: current.id.schemaVersion,
+            revision: nextRevision
+        )
+        return ConfigurationValidation(
+            status: .valid,
+            scope: scope,
+            baseSnapshotID: current.id,
+            proposedSnapshotID: proposedSnapshotID,
+            context: context,
+            changes: changes,
+            affectedOwners: owners,
+            effects: effects,
+            transitions: transitions,
+            requiresExplicitAuthorization: authorizationRequired,
+            issues: [],
+            validatedAt: now
+        )
+    }
+
+    public var description: String { "ConfigDraft(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Untrusted import metadata. An artifact reference identifies bytes; it proves neither archive
+/// verification nor installation, Apple trust, or safe configuration contents.
+public struct ConfigurationImportCandidate: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let artifact: ArtifactRef
+    public let targetScope: SettingScope
+
+    public init(artifact: ArtifactRef, targetScope: SettingScope) throws {
+        guard artifact.byteCount > 0 else {
+            throw ConfigurationContractFailure.invalid(scope: targetScope)
+        }
+        self.artifact = artifact
+        self.targetScope = targetScope
+    }
+
+    public var description: String { "ConfigurationImportCandidate(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Explicit, expiring approval bound to one preview plan and its exact scope/revisions/generations.
+public struct ConfigurationChangeAuthorization: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let planID: UUID
+    public let scope: SettingScope
+    public let baseSnapshotID: ConfigSnapshotID
+    public let proposedSnapshotID: ConfigSnapshotID
+    public let operationID: OperationID
+    public let generations: ContextGenerations
+    public let decisionID: DecisionID
+    public let attemptID: AttemptID
+    public let expiresAt: Date
+
+    public init(
+        plan: ChangePlan,
+        request: DecisionRequest,
+        answer: DecisionAnswer,
+        validationContext: DecisionValidationContext,
+        at now: MonotonicInstant,
+        expiresAt: Date
+    ) throws {
+        guard plan.requiresExplicitAuthorization,
+              expiresAt.timeIntervalSinceReferenceDate.isFinite,
+              expiresAt <= plan.validation.context.deadline.instant,
+              request.operationID == plan.validation.context.operationID,
+              request.generations == plan.validation.context.generations,
+              answer.choice == .approve else {
+            throw ConfigurationContractFailure.unauthorized(
+                context: plan.validation.context,
+                scope: plan.scope
+            )
+        }
+        do {
+            guard try request.validate(answer, in: validationContext, at: now) == .approve else {
+                throw ConfigurationContractFailure.unauthorized(
+                    context: plan.validation.context,
+                    scope: plan.scope
+                )
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw ConfigurationContractFailure.unauthorized(
+                context: plan.validation.context,
+                scope: plan.scope
+            )
+        }
+
+        planID = plan.id
+        scope = plan.scope
+        baseSnapshotID = plan.baseSnapshotID
+        proposedSnapshotID = plan.proposedSnapshotID
+        operationID = plan.validation.context.operationID
+        generations = plan.validation.context.generations
+        decisionID = request.id
+        attemptID = answer.attemptID
+        self.expiresAt = expiresAt
+    }
+
+    public func validate(for plan: ChangePlan, at now: Date) throws {
+        guard !Task.isCancelled else {
+            throw ConfigurationContractFailure.cancelled(context: plan.validation.context, scope: plan.scope)
+        }
+        guard now < expiresAt else {
+            throw ConfigurationContractFailure.expired(context: plan.validation.context, scope: plan.scope)
+        }
+        guard plan.requiresExplicitAuthorization,
+              plan.id == planID,
+              plan.scope == scope,
+              plan.baseSnapshotID == baseSnapshotID,
+              plan.proposedSnapshotID == proposedSnapshotID,
+              plan.validation.context.operationID == operationID,
+              plan.validation.context.generations == generations else {
+            throw ConfigurationContractFailure.stale(context: plan.validation.context, scope: plan.scope)
+        }
+    }
+
+    public var description: String { "ConfigurationChangeAuthorization(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A validated preview. Committing it persists the saved snapshot; it does not execute the
+/// listed owner effects or assert that affected services adopted the new revision.
+public struct ChangePlan: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let proposedSnapshotID: ConfigSnapshotID
+    public let validation: ConfigurationValidation
+    public let importCandidate: ConfigurationImportCandidate?
+    public let authorization: ConfigurationChangeAuthorization?
+
+    public var scope: SettingScope { validation.scope }
+    public var baseSnapshotID: ConfigSnapshotID { validation.baseSnapshotID }
+    public var requiresExplicitAuthorization: Bool { validation.requiresExplicitAuthorization }
+    public var isAuthorized: Bool { authorization != nil }
+
+    public init(
+        id: UUID,
+        validation: ConfigurationValidation,
+        importCandidate: ConfigurationImportCandidate? = nil
+    ) throws {
+        guard validation.isValid,
+              let proposedSnapshotID = validation.proposedSnapshotID,
+              importCandidate == nil || importCandidate?.targetScope == validation.scope else {
+            throw ConfigurationContractFailure.invalid(context: validation.context, scope: validation.scope)
+        }
+        self.id = id
+        self.proposedSnapshotID = proposedSnapshotID
+        self.validation = validation
+        self.importCandidate = importCandidate
+        authorization = nil
+    }
+
+    private init(
+        id: UUID,
+        proposedSnapshotID: ConfigSnapshotID,
+        validation: ConfigurationValidation,
+        importCandidate: ConfigurationImportCandidate?,
+        authorization: ConfigurationChangeAuthorization?
+    ) {
+        self.id = id
+        self.proposedSnapshotID = proposedSnapshotID
+        self.validation = validation
+        self.importCandidate = importCandidate
+        self.authorization = authorization
+    }
+
+    public func authorizing(
+        _ authorization: ConfigurationChangeAuthorization,
+        at now: Date
+    ) throws -> ChangePlan {
+        guard requiresExplicitAuthorization else {
+            throw ConfigurationContractFailure.invalid(context: validation.context, scope: scope)
+        }
+        try authorization.validate(for: self, at: now)
+        return ChangePlan(
+            id: id,
+            proposedSnapshotID: proposedSnapshotID,
+            validation: validation,
+            importCandidate: importCandidate,
+            authorization: authorization
+        )
+    }
+
+    public func validateForCommit(
+        current: ConfigSnapshot,
+        currentGenerations: ContextGenerations,
+        at now: Date
+    ) throws {
+        if Task.isCancelled {
+            throw ConfigurationContractFailure.cancelled(context: validation.context, scope: scope)
+        }
+        guard !validation.context.isExpired(at: now) else {
+            throw ConfigurationContractFailure.expired(context: validation.context, scope: scope)
+        }
+        guard current.scope == scope,
+              current.id == baseSnapshotID,
+              currentGenerations == validation.context.generations else {
+            throw ConfigurationContractFailure.stale(context: validation.context, scope: scope)
+        }
+        if requiresExplicitAuthorization {
+            guard let authorization else {
+                throw ConfigurationContractFailure.unauthorized(context: validation.context, scope: scope)
+            }
+            try authorization.validate(for: self, at: now)
+        }
+    }
+
+    public var description: String { "ChangePlan(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ConfigurationObservationPhase: String, CaseIterable, Codable, Hashable, Sendable {
+    case saved
+    case effectsPending
+    case active
+    case partiallyApplied
+    case unknown
+}
+
+/// Owner observation distinguishes a durable saved revision from adoption by dependent services.
+public struct ConfigurationObservation: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let scope: SettingScope
+    public let snapshotID: ConfigSnapshotID
+    public let sequence: EventSequence
+    public let phase: ConfigurationObservationPhase
+    public let activeRevision: ConfigurationRevision?
+    public let effectCertainty: EffectCertainty
+
+    public init(
+        scope: SettingScope,
+        snapshotID: ConfigSnapshotID,
+        sequence: EventSequence,
+        phase: ConfigurationObservationPhase,
+        activeRevision: ConfigurationRevision? = nil,
+        effectCertainty: EffectCertainty
+    ) throws {
+        let certaintyMatchesPhase: Bool
+        switch phase {
+        case .saved, .effectsPending, .active:
+            certaintyMatchesPhase = effectCertainty == .confirmed
+        case .partiallyApplied:
+            certaintyMatchesPhase = effectCertainty == .partial
+        case .unknown:
+            certaintyMatchesPhase = effectCertainty == .unknown
+        }
+        let activeRevisionMatchesPhase: Bool
+        switch phase {
+        case .active:
+            activeRevisionMatchesPhase = activeRevision == snapshotID.revision
+        case .saved, .effectsPending, .partiallyApplied:
+            activeRevisionMatchesPhase = activeRevision.map { $0.rawValue < snapshotID.revision.rawValue } ?? true
+        case .unknown:
+            activeRevisionMatchesPhase = activeRevision.map { $0.rawValue <= snapshotID.revision.rawValue } ?? true
+        }
+        guard snapshotID.scope == scope.identity,
+              certaintyMatchesPhase,
+              activeRevisionMatchesPhase else {
+            throw ConfigurationContractFailure.invalid(scope: scope)
+        }
+        self.scope = scope
+        self.snapshotID = snapshotID
+        self.sequence = sequence
+        self.phase = phase
+        self.activeRevision = activeRevision
+        self.effectCertainty = effectCertainty
+    }
+
+    public var description: String { "ConfigurationObservation(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Monotonic observation cursor. Duplicate, stale, cross-scope or regressing events are rejected.
+public struct ConfigurationObservationCursor: Hashable, Sendable {
+    public let scope: SettingScope
+    public let snapshotID: ConfigSnapshotID
+    public let sequence: EventSequence
+
+    public init(scope: SettingScope, snapshotID: ConfigSnapshotID, sequence: EventSequence) throws {
+        guard snapshotID.scope == scope.identity else {
+            throw ConfigurationContractFailure.invalid(scope: scope)
+        }
+        self.scope = scope
+        self.snapshotID = snapshotID
+        self.sequence = sequence
+    }
+
+    public func advancing(to observation: ConfigurationObservation) throws -> ConfigurationObservationCursor {
+        guard observation.scope == scope,
+              observation.snapshotID.revision.rawValue >= snapshotID.revision.rawValue,
+              observation.snapshotID.schemaVersion >= snapshotID.schemaVersion,
+              observation.sequence.rawValue > sequence.rawValue else {
+            throw ConfigurationContractFailure.stale(scope: scope)
+        }
+        return try ConfigurationObservationCursor(
+            scope: observation.scope,
+            snapshotID: observation.snapshotID,
+            sequence: observation.sequence
+        )
+    }
+}
+
+public enum ConfigurationMigrationOutcome: String, CaseIterable, Codable, Hashable, Sendable {
+    case unchanged
+    case migrated
+    case defaultsApplied
+    case valuesQuarantined
+    case failed
+}
+
+/// Migration evidence carries counts and stable IDs only; invalid payloads remain inert/quarantined.
+public struct ConfigurationMigrationEvidence: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let sourceSchemaVersion: UInt32
+    public let targetSchemaVersion: UInt32
+    public let outcome: ConfigurationMigrationOutcome
+    public let migratedSettingIDs: [SettingID]
+    public let defaultedCount: Int
+    public let quarantinedCount: Int
+    public let failureCode: FailureCode?
+
+    public init(
+        sourceSchemaVersion: UInt32,
+        targetSchemaVersion: UInt32,
+        outcome: ConfigurationMigrationOutcome,
+        migratedSettingIDs: [SettingID] = [],
+        defaultedCount: Int = 0,
+        quarantinedCount: Int = 0,
+        failureCode: FailureCode? = nil
+    ) throws {
+        let validVersions: Bool
+        switch outcome {
+        case .unchanged:
+            validVersions = sourceSchemaVersion == targetSchemaVersion
+        case .failed:
+            validVersions = targetSchemaVersion > 0 && failureCode != nil
+        default:
+            validVersions = targetSchemaVersion > sourceSchemaVersion && targetSchemaVersion > 0
+        }
+        guard validVersions,
+              migratedSettingIDs.count <= ConfigSnapshot.maximumSettings,
+              Set(migratedSettingIDs).count == migratedSettingIDs.count,
+              (0...ConfigSnapshot.maximumSettings).contains(defaultedCount),
+              (0...ConfigSnapshot.maximumCompatibilityEntries).contains(quarantinedCount),
+              (outcome == .failed) == (failureCode != nil) else {
+            throw ConfigurationContractFailure.invalid()
+        }
+        self.sourceSchemaVersion = sourceSchemaVersion
+        self.targetSchemaVersion = targetSchemaVersion
+        self.outcome = outcome
+        self.migratedSettingIDs = migratedSettingIDs
+        self.defaultedCount = defaultedCount
+        self.quarantinedCount = quarantinedCount
+        self.failureCode = failureCode
+    }
+
+    public var description: String { "ConfigurationMigrationEvidence(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Recovery retains the last-good revision and keeps cleanup failure distinct from the primary error.
+public struct ConfigurationRecoveryEvidence: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let scope: SettingScope
+    public let lastGoodSnapshotID: ConfigSnapshotID
+    public let candidateSnapshotID: ConfigSnapshotID?
+    public let primaryFailure: Failure
+    public let cleanupFailure: Failure?
+    public let effectCertainty: EffectCertainty
+
+    public init(
+        scope: SettingScope,
+        lastGoodSnapshotID: ConfigSnapshotID,
+        candidateSnapshotID: ConfigSnapshotID? = nil,
+        primaryFailure: Failure,
+        cleanupFailure: Failure? = nil,
+        effectCertainty: EffectCertainty
+    ) throws {
+        guard lastGoodSnapshotID.scope == scope.identity,
+              candidateSnapshotID.map({ $0.scope == scope.identity }) ?? true,
+              primaryFailure.domain == .configuration || primaryFailure.domain == .persistence else {
+            throw ConfigurationContractFailure.invalid(scope: scope)
+        }
+        self.scope = scope
+        self.lastGoodSnapshotID = lastGoodSnapshotID
+        self.candidateSnapshotID = candidateSnapshotID
+        self.primaryFailure = primaryFailure
+        self.cleanupFailure = cleanupFailure
+        self.effectCertainty = effectCertainty
+    }
+
+    public var description: String { "ConfigurationRecoveryEvidence(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Public M02 boundary. This port owns durable preference snapshots and revisions only; it does
+/// not execute owner effects, import secrets, or treat ArtifactRef as verification/trust evidence.
+/// Business-owner configuration boundary. Implementations serialize durable commits and retain
+/// M17 storage mechanics behind this port. A commit persists the validated snapshot only; it does
+/// not execute owner effects or claim that consumers adopted the new revision.
+public protocol ConfigurationPort: Sendable {
+    /// Returns an immutable snapshot for exactly this installation/account/team/device/app/source scope.
+    func snapshot(_ scope: SettingScope) async throws -> ConfigSnapshot
+
+    /// Validates a whole candidate against the expected revision and freezes a change plan.
+    /// Preview never changes persisted or active configuration.
+    func preview(_ draft: ConfigDraft, expectedRevision: UInt64) async throws -> ChangePlan
+
+    /// Persists an authorized plan with compare-and-swap semantics. Cancellation before durable
+    /// commit must leave the last-good snapshot unchanged; after commit, return the committed
+    /// snapshot even if observation is cancelled. Required owner effects remain separately observed.
+    func commit(_ plan: ChangePlan) async throws -> ConfigSnapshot
+
+    /// Parses an untrusted artifact reference into a scoped preview plan. This operation does not
+    /// imply byte verification, trust, persistence or activation.
+    func importCandidate(_ file: ArtifactRef, scope: SettingScope) async throws -> ChangePlan
+}

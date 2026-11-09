@@ -108,8 +108,17 @@ Simulator builds and simulator app-hosted build-for-testing passed. Validation r
 integration matrices; this host has no simulator runtime and no live archive/signing/persistence behavior is
 claimed. Its 31 direct consumers each have one fewer pending implementation input; BST-CFG-0027, BST-CAT-0018,
 BST-PST-0009, BST-VAL-0015 and BST-VAL-0016 became READY after their implementation inputs and scopes were checked.
-The next canonical READY task is position 017, [BST-CFG-0027](roadmap/tasks-039-079.md#bst-cfg-0027).
-See the [task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
+Position 017, [BST-CFG-0027](roadmap/tasks-039-079.md#bst-cfg-0027), is IMPLEMENTED with the exact four-operation
+CON-M02 port, immutable scoped configuration values, candidate validation, revision/generation-bound plans, typed
+authorization, import previews and saved-versus-active observations. Its 28 focused tests and all four package suites
+(154 tests total) passed; generic iOS, generic Simulator and simulator app-hosted build-for-testing passed. The
+`python3 scripts/tools.py --check --json` and `git diff --check` results are recorded in the task card. T01 passed for the
+pure Domain contract; validation remains BLOCKED at mandatory T14 presentation/widget and T15 M17 persistence/security
+qualification. No compatible simulator runtime is installed, and no durable store, UI/widget consumer or external
+configuration effect is claimed. Its eight direct implementation consumers each have one fewer pending input;
+BST-CFG-0001 moved DRAFT→READY after all three implementation providers were verified. The next canonical READY task is
+position 018, [BST-CAT-0018](roadmap/tasks-158-196.md#bst-cat-0018). See the
+[task index](roadmap/task-index.md#task-index-and-current-counts) for current counts and readiness.
 
 - [BST-APP-0001](roadmap/tasks-001-038.md#bst-app-0001) is IMPLEMENTED; validation remains BLOCKED at its simulator
   gate.
