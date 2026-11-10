@@ -113,13 +113,50 @@ passed; the test build emits XCTest 17.0 versus iOS 15.0 linker warnings. `pytho
 passed. No Simulator runtime is installed, so no simulator test, device JIT, DDI mount, server or live activation was
 run. Mandatory T07/T12/T15/G10/G13 qualification remains BLOCKED. Eight of nine direct consumers received their
 named Domain input and each pending implementation count fell by one; BST-JIT-0001 remains pending because its owner
-repository and persistence-mapping boundary were not part of this task. BST-VAL-0022 moved DRAFT→READY after its sole implementation input and accepted ADRs were verified; its JIT owner qualification dependencies remain open. Positions 023–025, BST-BGD-0011, BST-NTF-0008 and BST-WGT-0010, were also READY by their dependency graph but had stale DRAFT statuses and blocker text naming the already-delivered APP-0001/0002/0003 outputs. The producer evidence, accepted CON-M14/15/16 contracts and listed ADR decisions were verified; the stale blockers were cleared and all three records are now READY with validation still NOT_RUN. They are independent BATCH-006 members and retain the canonical position order. At that checkpoint, position 023 was next; positions 024 and 025 were also READY.
+repository and persistence-mapping boundary were not part of this task. BST-VAL-0022 moved DRAFT→READY after its sole
+implementation input and accepted ADRs were verified; its JIT owner qualification dependencies remain open. Positions
+023–025, BST-BGD-0011, BST-NTF-0008 and BST-WGT-0010, were also READY by their dependency graph but had stale DRAFT
+statuses and blocker text naming the already-delivered APP-0001/0002/0003 outputs. The producer evidence, accepted
+CON-M14/15/16 contracts and listed ADR decisions were verified; the stale blockers were cleared and all three records
+are now READY with validation still NOT_RUN. They are independent BATCH-006 members and retain the canonical position
+order. At that checkpoint, position 023 was next; positions 024 and 025 were also READY.
 
-Position 023, [BST-BGD-0011](tasks-234-273.md#bst-bgd-0011), is now IMPLEMENTED/BLOCKED. It delivers immutable M14 trigger, completion, refresh-selection, work-authorization, finite budget/cancellation, keepalive, service-observation and cellular-restoration values with the exact `BackgroundPort` contract. BSTBGD0011Tests passes 10/10; all four package suites pass (260 Domain + 1 Workflows + 1 Infrastructure + 1 WidgetShared = 263 tests). Generic unsigned iOS and Simulator builds plus ByStoreLocal app-hosted build-for-testing pass. No compatible Simulator runtime is installed, so runtime tests were not run. Mandatory T08/T13/T14 owner integration remains BLOCKED; no scheduler, refresh effect, persistence, notification, widget, UI, cellular cleanup or physical-device behavior is claimed. Ten direct-consumer dependency outputs are verified and their pending counts each fell by one; BST-BGD-0001 remains pending its owner repository/persistence mapping boundary. The next canonical READY task is position 024, [BST-NTF-0008](tasks-234-273.md#bst-ntf-0008).
+Position 023, [BST-BGD-0011](tasks-234-273.md#bst-bgd-0011), is now IMPLEMENTED/BLOCKED. It delivers immutable M14
+trigger, completion, refresh-selection, work-authorization, finite budget/cancellation, keepalive, service-observation
+and cellular-restoration values with the exact `BackgroundPort` contract. BSTBGD0011Tests passes 10/10; all four package
+suites pass (260 Domain + 1 Workflows + 1 Infrastructure + 1 WidgetShared = 263 tests). Generic unsigned iOS and
+Simulator builds plus ByStoreLocal app-hosted build-for-testing pass. No compatible Simulator runtime is installed, so
+runtime tests were not run. Mandatory T08/T13/T14 owner integration remains BLOCKED; no scheduler, refresh effect,
+persistence, notification, widget, UI, cellular cleanup or physical-device behavior is claimed. Ten direct-consumer
+dependency outputs are verified and their pending counts each fell by one; BST-BGD-0001 remains pending its owner
+repository/persistence mapping boundary. The next canonical READY task is position
+024, [BST-NTF-0008](tasks-234-273.md#bst-ntf-0008).
 
-Position 024, [BST-NTF-0008](tasks-234-273.md#bst-ntf-0008), is IMPLEMENTED/BLOCKED. It delivers the exact CON-M15 `NotificationsPort`, immutable scoped authorization/event/projection/schedule/interaction values, redacted typed receipts and independent delivery evidence. Twelve focused tests and all four package suites (275 tests) pass. Generic unsigned iOS/Simulator builds and app-hosted Simulator build-for-testing pass. No Simulator runtime is installed, so runtime execution is BLOCKED. T13/T14/T15 owner/security integration and G11/G12 OS/runtime qualification remain open; no notification service, persistence, app routing, widget, presentation or device behavior is claimed. All nine direct consumers now have their exact Domain inputs and each pending implementation count fell by one; BST-NTF-0001 remains DRAFT with three separate M17 persistence dependencies. The next canonical READY task is position 025, [BST-WGT-0010](tasks-274-313.md#bst-wgt-0010).
+Position 024, [BST-NTF-0008](tasks-234-273.md#bst-ntf-0008), is IMPLEMENTED/BLOCKED. It delivers the exact CON-M15
+`NotificationsPort`, immutable scoped authorization/event/projection/schedule/interaction values, redacted typed
+receipts and independent delivery evidence. Twelve focused tests and all four package suites (275 tests) pass. Generic
+unsigned iOS/Simulator builds and app-hosted Simulator build-for-testing pass. No Simulator runtime is installed, so
+runtime execution is BLOCKED. T13/T14/T15 owner/security integration and G11/G12 OS/runtime qualification remain open;
+no notification service, persistence, app routing, widget, presentation or device behavior is claimed. All nine direct
+consumers now have their exact Domain inputs and each pending implementation count fell by one; BST-NTF-0001 remains
+DRAFT with three separate M17 persistence dependencies. The next canonical READY task is position
+025, [BST-WGT-0010](tasks-274-313.md#bst-wgt-0010).
 
-Position 025, [BST-WGT-0010](tasks-274-313.md#bst-wgt-0010), remains IMPLEMENTED/BLOCKED. The corrective pass fixed two validation gaps: `WidgetProjection.validateForPublication` now rejects `generatedAt` later than its caller-supplied validation time with `staleGeneration`, while an expired projection retains `deadlineExceeded`; `AppActionEnvelope.validate` now confirms the current projection still supports the navigation action. Two focused tests were added; BSTWGT0010Tests passes 16/16 and all four package suites pass (288 Domain + 1 Workflows + 1 Infrastructure + 1 WidgetShared = 291 tests). Generic unsigned iOS and Simulator builds pass. App-hosted Simulator `build-for-testing` passes with the validation-only override `ENABLE_DEBUG_DYLIB=NO`; the default YES setting fails to link because Xcode emits `ByStore.debug.dylib` while `TEST_HOST` expects `ByStore.app/ByStore`. No project setting was changed. The test build warns that XCTest 17.0 is newer than the iOS 15.0 deployment target, and generic destinations emit a missing `operatingSystemVersion` placeholder warning. `python3 scripts/tools.py --check --json` passes all 69 checks and `git diff --check` passes. No compatible Simulator runtime is installed. T14/T15/G12 integration, persistence/security, WidgetKit and OS qualification remain BLOCKED; no App Group persistence, widget adapter, timeline, intent execution or device behavior is claimed. Nine direct consumers retain their evidence and one fewer pending implementation input each; their other prerequisites remain open. The next canonical READY task is position 026, [BST-DEV-0002](tasks-158-196.md#bst-dev-0002).
+Position 025, [BST-WGT-0010](tasks-274-313.md#bst-wgt-0010), remains IMPLEMENTED/BLOCKED. The corrective pass fixed two
+validation gaps: `WidgetProjection.validateForPublication` now rejects `generatedAt` later than its caller-supplied
+validation time with `staleGeneration`, while an expired projection retains `deadlineExceeded`;
+`AppActionEnvelope.validate` now confirms the current projection still supports the navigation action. Two focused tests
+were added; BSTWGT0010Tests passes 16/16 and all four package suites pass (288 Domain + 1 Workflows + 1 Infrastructure +
+1 WidgetShared = 291 tests). Generic unsigned iOS and Simulator builds pass. App-hosted Simulator `build-for-testing`
+passes with the validation-only override `ENABLE_DEBUG_DYLIB=NO`; the default YES setting fails to link because Xcode
+emits `ByStore.debug.dylib` while `TEST_HOST` expects `ByStore.app/ByStore`. No project setting was changed. The test
+build warns that XCTest 17.0 is newer than the iOS 15.0 deployment target, and generic destinations emit a missing
+`operatingSystemVersion` placeholder warning. `python3 scripts/tools.py --check --json` passes all 69 checks and
+`git diff --check` passes. No compatible Simulator runtime is installed. T14/T15/G12 integration, persistence/security,
+WidgetKit and OS qualification remain BLOCKED; no App Group persistence, widget adapter, timeline, intent execution or
+device behavior is claimed. Nine direct consumers retain their evidence and one fewer pending implementation input each;
+their other prerequisites remain open. The next canonical READY task is position
+026, [BST-DEV-0002](tasks-158-196.md#bst-dev-0002).
 
 | Domain | Tasks | Primary responsibility          |
 |--------|-------|---------------------------------|
@@ -151,6 +188,24 @@ for this task. Check the recorded scope, exact output and local evidence before 
 
 <!-- BEGIN ROADMAP SEQUENCE -->
 
+Position 026, [BST-DEV-0002](tasks-158-196.md#bst-dev-0002), is IMPLEMENTED/BLOCKED. The exact pinned 485-file IDevice
+source, independent arm64 iOS15 device and Simulator static archives, generated headers,
+toolchain/lock/feature/runtime-versus-build dependency receipts, member platform/minOS/symbol inventories and strict C
+ABI compile/link probes are recorded. Both artifacts reproduce to the same SHA256 across separate output roots: device
+531a77412e319267a8d4cea429465b726e01ac40672aab24218907a1a4142924 and Simulator
+17816bf46762dbd1aac0e2d7e0188f94779bda13903b5ec6cc5411cdf090f4fd. All four Swift package suites pass (291 total); pinned
+Rust builds emitted 11 upstream idevice dead-code warnings and one FFI unused-import warning, with no source fixes;
+generic unsigned iOS, generic Simulator and app-hosted Simulator build-for-testing pass. Xcode reports
+generic-destination operatingSystemVersion placeholder warnings and XCTest 17.0 versus the iOS15 target warnings. No
+Simulator runtime or physical-device route is available, so no runtime/device effects were tested. T07/T08/T09 native
+owner, install and profile qualification and DG-002/003/004/005/009/010 release gates remain BLOCKED; the baseline is
+for controlled local evaluation only and is not approved for release. Four implementation consumers had their pending
+input count reduced by one; four validation consumers now record baseline-only evidence without changing their
+qualification status. A prior DRAFT at position 027, [BST-DEV-0003](tasks-158-196.md#bst-dev-0003), had zero pending
+implementation inputs and blocker text naming only the now-implemented APP-0001/0002/0003 providers. Their exact outputs
+and applicable package/generic-build checks were verified; that row is now READY with validation NOT_RUN. No DEV-0003
+implementation was started; it is the next canonical READY task.
+
 | Position | Task                                          | Batch                               | Title                                                                            | Owner | Implementation | Validation | Pending implementation inputs |
 |----------|-----------------------------------------------|-------------------------------------|----------------------------------------------------------------------------------|-------|----------------|------------|-------------------------------|
 | 001 x    | [BST-APP-0001](tasks-001-038.md#bst-app-0001) | [BATCH-001](execution.md#batch-001) | Create the independent app and four-package testable workspace                   | M01   | IMPLEMENTED    | BLOCKED    | 0                             |
@@ -173,13 +228,13 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 018 x    | [BST-CAT-0018](tasks-158-196.md#bst-cat-0018) | [BATCH-005](execution.md#batch-005) | Implement Catalog public values and ports                                        | M09   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 019 x    | [BST-DEV-0028](tasks-158-196.md#bst-dev-0028) | [BATCH-005](execution.md#batch-005) | Implement DeviceConnectivity public values and ports                             | M10   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 020 x    | [BST-OPS-0025](tasks-197-233.md#bst-ops-0025) | [BATCH-005](execution.md#batch-005) | Implement AppManagement public values and ports                                  | M11   | IMPLEMENTED    | BLOCKED    | 0                             |
-| 021 x      | [BST-BAK-0019](tasks-234-273.md#bst-bak-0019) | [BATCH-005](execution.md#batch-005) | Implement Backups public values and ports                                        | M12   | IMPLEMENTED          | BLOCKED    | 0                             |
+| 021 x    | [BST-BAK-0019](tasks-234-273.md#bst-bak-0019) | [BATCH-005](execution.md#batch-005) | Implement Backups public values and ports                                        | M12   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 022 x    | [BST-JIT-0008](tasks-234-273.md#bst-jit-0008) | [BATCH-006](execution.md#batch-006) | Implement DeveloperTools public values and ports                                 | M13   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 023 x    | [BST-BGD-0011](tasks-234-273.md#bst-bgd-0011) | [BATCH-006](execution.md#batch-006) | Implement Background public values and ports                                     | M14   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 024 x    | [BST-NTF-0008](tasks-234-273.md#bst-ntf-0008) | [BATCH-006](execution.md#batch-006) | Implement Notifications public values and ports                                  | M15   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 025 x    | [BST-WGT-0010](tasks-274-313.md#bst-wgt-0010) | [BATCH-006](execution.md#batch-006) | Implement WidgetBridge public values and ports                                   | M16   | IMPLEMENTED    | BLOCKED    | 0                             |
-| 026      | [BST-DEV-0002](tasks-158-196.md#bst-dev-0002) | [BATCH-008](execution.md#batch-008) | Qualify and build iOS15 IDevice artifacts                                        | M10   | READY          | NOT_RUN    | 0                             |
-| 027      | [BST-DEV-0003](tasks-158-196.md#bst-dev-0003) | [BATCH-008](execution.md#batch-008) | Implement allocator-aware native owners and serial blocking execution            | M10   | DRAFT          | NOT_RUN    | 0                             |
+| 026 x    | [BST-DEV-0002](tasks-158-196.md#bst-dev-0002) | [BATCH-008](execution.md#batch-008) | Qualify and build iOS15 IDevice artifacts                                        | M10   | IMPLEMENTED    | BLOCKED    | 0                             |
+| 027      | [BST-DEV-0003](tasks-158-196.md#bst-dev-0003) | [BATCH-008](execution.md#batch-008) | Implement allocator-aware native owners and serial blocking execution            | M10   | READY          | NOT_RUN    | 0                             |
 | 028      | [BST-DEV-0029](tasks-158-196.md#bst-dev-0029) | [BATCH-009](execution.md#batch-009) | Repair RPK peer proof and pair-state completion                                  | M10   | DRAFT          | NOT_RUN    | 1                             |
 | 029      | [BST-DEV-0030](tasks-158-196.md#bst-dev-0030) | [BATCH-009](execution.md#batch-009) | Bound RPK packet, RSD and service parsing                                        | M10   | DRAFT          | NOT_RUN    | 1                             |
 | 030      | [BST-DEV-0031](tasks-158-196.md#bst-dev-0031) | [BATCH-009](execution.md#batch-009) | Repair RPK TLS negotiation, ABI errors and reader shutdown                       | M10   | DRAFT          | NOT_RUN    | 1                             |
@@ -238,7 +293,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 083      | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [BATCH-026](execution.md#batch-026) | Present per-bundle customization and profile editors                             | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 084      | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [BATCH-026](execution.md#batch-026) | Present pairing, route and backend readiness tools                               | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 085      | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [BATCH-026](execution.md#batch-026) | Present backup/restore, activation and transfer recovery                         | M01   | DRAFT          | NOT_RUN    | 1                             |
-| 086      | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [BATCH-026](execution.md#batch-026) | Present JIT, DDI and server diagnostics                                          | M01   | DRAFT          | NOT_RUN    | 1                            |
+| 086      | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [BATCH-026](execution.md#batch-026) | Present JIT, DDI and server diagnostics                                          | M01   | DRAFT          | NOT_RUN    | 1                             |
 | 087      | [BST-APP-0011](tasks-001-038.md#bst-app-0011) | [BATCH-027](execution.md#batch-027) | View app and shortcut donation                                                   | M01   | DRAFT          | BLOCKED    | 3                             |
 | 088      | [BST-APP-0012](tasks-001-038.md#bst-app-0012) | [BATCH-027](execution.md#batch-027) | Themes and alternate byStore icon                                                | M01   | DRAFT          | BLOCKED    | 2                             |
 | 089      | [BST-APP-0013](tasks-001-038.md#bst-app-0013) | [BATCH-027](execution.md#batch-027) | Support, feedback and licenses                                                   | M01   | DRAFT          | BLOCKED    | 1                             |
@@ -269,8 +324,8 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 114      | [BST-DEV-0016](tasks-158-196.md#bst-dev-0016) | [BATCH-038](execution.md#batch-038) | Bonjour service discovery                                                        | M10   | DRAFT          | BLOCKED    | 3                             |
 | 115      | [BST-DEV-0018](tasks-158-196.md#bst-dev-0018) | [BATCH-038](execution.md#batch-038) | Device readiness                                                                 | M10   | DRAFT          | BLOCKED    | 3                             |
 | 116      | [BST-DEV-0020](tasks-158-196.md#bst-dev-0020) | [BATCH-038](execution.md#batch-038) | Local route override                                                             | M10   | DRAFT          | BLOCKED    | 3                             |
-| 117      | [BST-DEV-0004](tasks-158-196.md#bst-dev-0004) | [BATCH-039](execution.md#batch-039) | Repair IDevice Lockdown and RP peer authentication                               | M10   | DRAFT          | NOT_RUN    | 2                             |
-| 118      | [BST-DEV-0005](tasks-158-196.md#bst-dev-0005) | [BATCH-039](execution.md#batch-039) | Expose installed-app and profile readback through exact FFI                      | M10   | DRAFT          | NOT_RUN    | 3                             |
+| 117      | [BST-DEV-0004](tasks-158-196.md#bst-dev-0004) | [BATCH-039](execution.md#batch-039) | Repair IDevice Lockdown and RP peer authentication                               | M10   | DRAFT          | NOT_RUN    | 1                             |
+| 118      | [BST-DEV-0005](tasks-158-196.md#bst-dev-0005) | [BATCH-039](execution.md#batch-039) | Expose installed-app and profile readback through exact FFI                      | M10   | DRAFT          | NOT_RUN    | 2                             |
 | 119      | [BST-DEV-0008](tasks-158-196.md#bst-dev-0008) | [BATCH-039](execution.md#batch-039) | Repair and qualify RemotePairingKit native path                                  | M10   | DRAFT          | NOT_RUN    | 5                             |
 | 120      | [BST-DEV-0009](tasks-158-196.md#bst-dev-0009) | [BATCH-039](execution.md#batch-039) | Repair and qualify optional EMProxy product                                      | M10   | DRAFT          | NOT_RUN    | 2                             |
 | 121      | [BST-DEV-0017](tasks-158-196.md#bst-dev-0017) | [BATCH-040](execution.md#batch-040) | Device identity lookup                                                           | M10   | DRAFT          | BLOCKED    | 3                             |
@@ -365,13 +420,13 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 210      | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [BATCH-073](execution.md#batch-073) | Suspension and termination                                                       | M14   | DRAFT          | BLOCKED    | 3                             |
 | 211      | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [BATCH-073](execution.md#batch-073) | Background eligible-app selection                                                | M14   | DRAFT          | BLOCKED    | 3                             |
 | 212      | [BST-BGD-0008](tasks-234-273.md#bst-bgd-0008) | [BATCH-073](execution.md#batch-073) | Idle-timer management                                                            | M14   | DRAFT          | BLOCKED    | 3                             |
-| 213      | [BST-NTF-0001](tasks-234-273.md#bst-ntf-0001) | [BATCH-074](execution.md#batch-074) | Implement Notifications owner repository and lifecycle                           | M15   | DRAFT          | NOT_RUN    | 3                            |
-| 214      | [BST-NTF-0002](tasks-234-273.md#bst-ntf-0002) | [BATCH-075](execution.md#batch-075) | Update and news notifications                                                    | M15   | DRAFT          | BLOCKED    | 3                            |
-| 215      | [BST-NTF-0003](tasks-234-273.md#bst-ntf-0003) | [BATCH-075](execution.md#batch-075) | JIT success/error reporting                                                      | M15   | DRAFT          | BLOCKED    | 3                            |
-| 216      | [BST-NTF-0004](tasks-234-273.md#bst-ntf-0004) | [BATCH-075](execution.md#batch-075) | Notification authorization                                                       | M15   | DRAFT          | BLOCKED    | 3                            |
-| 217      | [BST-NTF-0007](tasks-234-273.md#bst-ntf-0007) | [BATCH-075](execution.md#batch-075) | Install/update results                                                           | M15   | DRAFT          | BLOCKED    | 3                            |
-| 218      | [BST-NTF-0005](tasks-234-273.md#bst-ntf-0005) | [BATCH-076](execution.md#batch-076) | Expiration warning milestones                                                    | M15   | DRAFT          | BLOCKED    | 3                            |
-| 219      | [BST-NTF-0006](tasks-234-273.md#bst-ntf-0006) | [BATCH-076](execution.md#batch-076) | Refresh result notifications                                                     | M15   | DRAFT          | BLOCKED    | 4                            |
+| 213      | [BST-NTF-0001](tasks-234-273.md#bst-ntf-0001) | [BATCH-074](execution.md#batch-074) | Implement Notifications owner repository and lifecycle                           | M15   | DRAFT          | NOT_RUN    | 3                             |
+| 214      | [BST-NTF-0002](tasks-234-273.md#bst-ntf-0002) | [BATCH-075](execution.md#batch-075) | Update and news notifications                                                    | M15   | DRAFT          | BLOCKED    | 3                             |
+| 215      | [BST-NTF-0003](tasks-234-273.md#bst-ntf-0003) | [BATCH-075](execution.md#batch-075) | JIT success/error reporting                                                      | M15   | DRAFT          | BLOCKED    | 3                             |
+| 216      | [BST-NTF-0004](tasks-234-273.md#bst-ntf-0004) | [BATCH-075](execution.md#batch-075) | Notification authorization                                                       | M15   | DRAFT          | BLOCKED    | 3                             |
+| 217      | [BST-NTF-0007](tasks-234-273.md#bst-ntf-0007) | [BATCH-075](execution.md#batch-075) | Install/update results                                                           | M15   | DRAFT          | BLOCKED    | 3                             |
+| 218      | [BST-NTF-0005](tasks-234-273.md#bst-ntf-0005) | [BATCH-076](execution.md#batch-076) | Expiration warning milestones                                                    | M15   | DRAFT          | BLOCKED    | 3                             |
+| 219      | [BST-NTF-0006](tasks-234-273.md#bst-ntf-0006) | [BATCH-076](execution.md#batch-076) | Refresh result notifications                                                     | M15   | DRAFT          | BLOCKED    | 4                             |
 | 220      | [BST-WGT-0001](tasks-234-273.md#bst-wgt-0001) | [BATCH-077](execution.md#batch-077) | Implement Widgets owner repository and lifecycle                                 | M16   | DRAFT          | NOT_RUN    | 1                             |
 | 221      | [BST-DIA-0001](tasks-274-313.md#bst-dia-0001) | [BATCH-078](execution.md#batch-078) | Implement Diagnostics owner repository and lifecycle                             | M18   | DRAFT          | NOT_RUN    | 4                             |
 | 222      | [BST-DIA-0002](tasks-274-313.md#bst-dia-0002) | [BATCH-079](execution.md#batch-079) | Debug account JSON transfer                                                      | M18   | DRAFT          | BLOCKED    | 4                             |
@@ -444,7 +499,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 289      | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [BATCH-122](execution.md#batch-122) | Archive, acquisition and path-confinement regressions                            | M08   | READY          | NOT_RUN    | 0                             |
 | 290      | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [BATCH-124](execution.md#batch-124) | Implement durable standalone signing/export operations                           | M08   | DRAFT          | NOT_RUN    | 4                             |
 | 291      | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [BATCH-125](execution.md#batch-125) | Compose remote account and Portal production adapters                            | M01   | DRAFT          | NOT_RUN    | 20                            |
-| 292      | [BST-DEV-0037](tasks-197-233.md#bst-dev-0037) | [BATCH-126](execution.md#batch-126) | Produce the final repaired IDevice source/artifact/ABI bundle                    | M10   | DRAFT          | NOT_RUN    | 4                             |
+| 292      | [BST-DEV-0037](tasks-197-233.md#bst-dev-0037) | [BATCH-126](execution.md#batch-126) | Produce the final repaired IDevice source/artifact/ABI bundle                    | M10   | DRAFT          | NOT_RUN    | 3                             |
 | 293      | [BST-DEV-0006](tasks-158-196.md#bst-dev-0006) | [BATCH-127](execution.md#batch-127) | Factor Minimuxer selected products and preserve capability gateway               | M10   | DRAFT          | NOT_RUN    | 3                             |
 | 294      | [BST-VAL-0017](tasks-314-351.md#bst-val-0017) | [BATCH-106](execution.md#batch-106) | Native ABI, protocol and lifetime regressions                                    | M10   | READY          | NOT_RUN    | 0                             |
 | 295      | [BST-VAL-0039](tasks-314-351.md#bst-val-0039) | [BATCH-123](execution.md#batch-123) | Qualify G13: Input/security                                                      | M17   | DRAFT          | NOT_RUN    | 0                             |
@@ -483,8 +538,8 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 328      | [BST-VAL-0005](tasks-274-313.md#bst-val-0005) | [BATCH-138](execution.md#batch-138) | Qualify all ten BIN records and selected artifact correspondences                | M17   | DRAFT          | NOT_RUN    | 0                             |
 | 329      | [BST-PRV-0007](tasks-120-157.md#bst-prv-0007) | [BATCH-141](execution.md#batch-141) | Profile dump/install/remove                                                      | M07   | DRAFT          | BLOCKED    | 4                             |
 | 330      | [BST-DIA-0009](tasks-274-313.md#bst-dia-0009) | [BATCH-142](execution.md#batch-142) | Profile diagnostics export                                                       | M18   | DRAFT          | BLOCKED    | 4                             |
-| 331      | [BST-VAL-0023](tasks-314-351.md#bst-val-0023) | [BATCH-143](execution.md#batch-143) | Budget, cellular and notification regressions                                    | M14   | DRAFT          | NOT_RUN    | 0                            |
-| 332      | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [BATCH-144](execution.md#batch-144) | Compose selected device and route production adapters                            | M01   | DRAFT          | NOT_RUN    | 23                            |
+| 331      | [BST-VAL-0023](tasks-314-351.md#bst-val-0023) | [BATCH-143](execution.md#batch-143) | Budget, cellular and notification regressions                                    | M14   | DRAFT          | NOT_RUN    | 0                             |
+| 332      | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [BATCH-144](execution.md#batch-144) | Compose selected device and route production adapters                            | M01   | DRAFT          | NOT_RUN    | 22                            |
 | 333      | [BST-VAL-0031](tasks-314-351.md#bst-val-0031) | [BATCH-145](execution.md#batch-145) | Qualify G05: Route and pairing                                                   | M10   | BLOCKED        | BLOCKED    | 1                             |
 | 334      | [BST-VAL-0028](tasks-314-351.md#bst-val-0028) | [BATCH-146](execution.md#batch-146) | Qualify G02: Account/Apple services                                              | M03   | BLOCKED        | BLOCKED    | 1                             |
 | 335      | [BST-VAL-0032](tasks-314-351.md#bst-val-0032) | [BATCH-146](execution.md#batch-146) | Qualify G06: Device backend                                                      | M10   | BLOCKED        | BLOCKED    | 1                             |

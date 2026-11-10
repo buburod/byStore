@@ -1,0 +1,25 @@
+/target
+BuildManifest.plist
+Image.dmg
+Image.dmg.trustcache
+.DS_Store
+*.pcap
+idevice.h
+/ffi/examples/build
+/.cache
+/ffi/examples/.cache
+.vscode
+build
+# byStore's source-controlled iOS 15 baseline recipe lives in this directory.
+!Build/
+*.xcframework
+bundle.zip
+/swift/libs
+/swift/include/*.h
+/swift/.build
+/swift/.swiftpm
+xcuserdata
+
+._*
+*.vcxproj.user
+.vs

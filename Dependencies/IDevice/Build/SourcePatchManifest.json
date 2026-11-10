@@ -1,0 +1,184 @@
+{
+  "formatVersion": 1,
+  "component": "IDevice",
+  "upstream": {
+    "repository": "https://github.com/SideStore/idevice.git",
+    "releaseTag": "v0.1.68-ss-3e55c84",
+    "revision": "3e55c8486b2057e40c1f74aaaa1155c82341cf76",
+    "gitTree": "5df506b11db33b97d3b963e3be3f095729a409da",
+    "sourceArchiveSHA256": "c2bc0c7d442c53430f21ddda3605a437f03cc42155bcbcea0fc3ab69f752844e",
+    "cargoLockSHA256": "3c1a7710f0cd02f9100e91b97c9f8abc6546f115f7f3255551c990628aea0e16",
+    "license": "MIT",
+    "licenseFile": "LICENSE.txt"
+  },
+  "staging": {
+    "method": "git archive from exact source revision",
+    "path": "Dependencies/IDevice",
+    "submodules": [
+      {
+        "path": "cpp/plist_ffi",
+        "revision": "66e6e6362b58bc361725c3e1b0a34af498aa2b3a",
+        "included": false,
+        "reason": "The selected Rust idevice-ffi static library does not build the separate C++ wrapper."
+      }
+    ],
+    "stagingAdjustments": [
+      {
+        "path": ".gitignore",
+        "change": "Unignore the canonical Build/ directory so byStore's source-controlled recipe and probe are visible to Git; generated artifacts remain under the ignored repository build/ directory."
+      }
+    ]
+  },
+  "sourcePatches": [],
+  "generatedInputs": [
+    {
+      "path": "ffi/idevice.h",
+      "producer": "ffi/build.rs",
+      "generator": "cbindgen 0.29.2 from the pinned Cargo.lock",
+      "distribution": "Generated build output; not an upstream source patch"
+    },
+    {
+      "path": "cpp/include/idevice.h",
+      "producer": "ffi/build.rs",
+      "generator": "cbindgen 0.29.2 from the pinned Cargo.lock",
+      "distribution": "Generated build output; not an upstream source patch"
+    }
+  ],
+  "buildMetadata": {
+    "generatorProbe": "cbindgen resolves the plist_ffi crate during the pinned FFI build",
+    "probeCrate": "plist_ffi 0.1.6",
+    "probeCrateLockSHA256": "a8eb8e93279bfdf1f01ed5427c0d81dbab68ac330178fef1d364af4b31e0d13a",
+    "probeLockReason": "The pinned crate build script invokes cbindgen, which runs Cargo metadata against plist_ffi's packaged manifest and lockfile. Its locked registry inputs are fetched explicitly before offline compilation."
+  },
+  "baseline": {
+    "purpose": "Controlled local evaluation only. This baseline cannot enter a release and does not qualify the repaired M10 backend.",
+    "crate": "idevice-ffi 0.1.68",
+    "linkage": "staticlib",
+    "minimumDeploymentTarget": "15.0",
+    "architectures": {
+      "iosDevice": ["arm64"],
+      "iosSimulator": ["arm64"]
+    },
+    "features": {
+      "noDefaultFeatures": true,
+      "common": [
+        "afc",
+        "debug_proxy",
+        "installation_proxy",
+        "misagent",
+        "usbmuxd",
+        "rsd",
+        "tcp",
+        "core_device",
+        "core_device_proxy",
+        "xpc",
+        "tunnel_tcp_stack",
+        "dvt",
+        "remote_pairing",
+        "aws-lc",
+        "springboardservices",
+        "heartbeat",
+        "mobile_image_mounter",
+        "tss",
+        "house_arrest"
+      ],
+      "iosDeviceAdditional": ["obfuscate"],
+      "iosSimulatorAdditional": [],
+      "iosDeviceDisabled": [
+        "amfi",
+        "application_listing",
+        "bt_packet_logger",
+        "companion_proxy",
+        "condition_inducer",
+        "crashreportcopymobile",
+        "cryptexd",
+        "device_info",
+        "diagnostics_relay",
+        "energy_monitor",
+        "full",
+        "graphics",
+        "installcoordination_proxy",
+        "location_simulation",
+        "mobileactivationd",
+        "mobilebackup2",
+        "network_monitor",
+        "notification_proxy",
+        "openssl",
+        "pair",
+        "pcapd",
+        "preboard_service",
+        "restore",
+        "restore_recovery",
+        "restore_service",
+        "ring",
+        "rustcrypto",
+        "screenshotr",
+        "syslog_relay",
+        "sysmontap",
+        "tunnel_tcp_stack_pcap",
+        "tunneld",
+        "wda"
+      ],
+      "iosSimulatorDisabled": [
+        "amfi",
+        "application_listing",
+        "bt_packet_logger",
+        "companion_proxy",
+        "condition_inducer",
+        "crashreportcopymobile",
+        "cryptexd",
+        "device_info",
+        "diagnostics_relay",
+        "energy_monitor",
+        "full",
+        "graphics",
+        "installcoordination_proxy",
+        "location_simulation",
+        "mobileactivationd",
+        "mobilebackup2",
+        "network_monitor",
+        "notification_proxy",
+        "obfuscate",
+        "openssl",
+        "pair",
+        "pcapd",
+        "preboard_service",
+        "restore",
+        "restore_recovery",
+        "restore_service",
+        "ring",
+        "rustcrypto",
+        "screenshotr",
+        "syslog_relay",
+        "sysmontap",
+        "tunnel_tcp_stack_pcap",
+        "tunneld",
+        "wda"
+      ]
+    },
+    "crypto": "AWS-LC selected by the pinned FFI default feature set; OpenSSL, ring and RustCrypto features are not selected.",
+    "toolchain": {
+      "rustc": "1.89.0",
+      "cargo": "1.89.0",
+      "xcodeVersion": "27.2",
+      "xcodeBuild": "27B52",
+      "iosSDK": "27.2",
+      "iosSimulatorSDK": "27.2",
+      "cbindgenCargoCrate": "0.29.2"
+    }
+  },
+  "reproducibility": {
+    "cargoEncodedRustFlags": [
+      "--remap-path-prefix=<controlled-source-root>=IDeviceSource",
+      "--remap-path-prefix=<controlled-target-root>=IDeviceTarget",
+      "--remap-path-prefix=<cargo-registry-source-root>=RustRegistry",
+      "--remap-path-prefix=<cargo-git-checkouts-root>=RustGit"
+    ],
+    "reason": "The optimized Rust FFI object embeds source-location paths; remapping source, target and Cargo cache roots keeps archive bytes stable across controlled output directories."
+  },
+  "redistribution": {
+    "approved": false,
+    "gates": ["DG-002", "DG-003", "DG-004", "DG-005", "DG-009", "DG-010"],
+    "note": "A local build, digest, signature or upstream MIT notice does not establish the complete transitive license closure or release permission."
+  }
+}
