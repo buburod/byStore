@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <mutex>
 #include <shared_mutex>
+#include <string>
 #include <vector>
 #include <openssl/ssl.h>
 
@@ -24,6 +25,7 @@ static constexpr int kInvalidSocket = -1;
 static constexpr int kSocketBufferSize = 2 * 1024 * 1024; // 2 MB
 static constexpr int kTlsDefaultConnectTimeoutMs = 5'000;
 static constexpr int kTlsDefaultSendTimeoutMs = 60'000;
+static constexpr size_t kTlsMaximumPskLength = 256;
 
 enum class TlsOperationStatus {
     Complete,
@@ -32,7 +34,8 @@ enum class TlsOperationStatus {
     Disconnected,
     SocketError,
     TLSFailure,
-    InvalidArgument
+    InvalidArgument,
+    Unavailable
 };
 
 struct TlsTransferResult {
@@ -77,6 +80,11 @@ public:
     uint64_t interrupt_generation() const { return interrupt_generation_.load(); }
     bool is_connected() const;
 
+    // Reports the negotiated protocol and cipher only after a completed
+    // handshake. These values are immutable for the lifetime of a session.
+    int negotiated_version() const;
+    std::string negotiated_cipher() const;
+
     // Compatibility entry point with a finite default deadline.
     int send(const uint8_t* data, size_t len);
     TlsTransferResult send(const uint8_t* data, size_t len, int timeout_ms);
@@ -92,6 +100,12 @@ public:
     const std::vector<uint8_t>& psk() const { return psk_; }
 
 private:
+#if defined(RPPAIRING_TESTING)
+    friend unsigned int invoke_psk_callback_for_test(
+        TlsPskClient&, const uint8_t*, size_t, char*, unsigned int,
+        unsigned char*, unsigned int
+    );
+#endif
     bool cancelled(
         uint64_t expected_interrupt_generation,
         const std::atomic<uint64_t>* owner_generation,
@@ -110,6 +124,7 @@ private:
     void close_socket_locked();
     void stop_and_cleanup();
     void mark_unusable();
+    void clear_psk() noexcept;
 
     int fd_ = kInvalidSocket;
     SSL_CTX* ctx_ = nullptr;
@@ -130,6 +145,30 @@ private:
     mutable std::mutex fd_mutex_;
     std::atomic<uint64_t> interrupt_generation_{0};
 };
+
+enum class TlsTestFault {
+    None,
+    ContextAllocation,
+    MinimumVersionSetter,
+    MaximumVersionSetter,
+    CipherListSetter,
+    SSLAllocation,
+    SocketBinding,
+    UnexpectedVersion,
+    UnexpectedCipher
+};
+#if defined(RPPAIRING_TESTING)
+void set_tls_test_fault(TlsTestFault fault);
+unsigned int invoke_psk_callback_for_test(
+    TlsPskClient& client,
+    const uint8_t* key,
+    size_t key_length,
+    char* identity,
+    unsigned int identity_capacity,
+    unsigned char* output_key,
+    unsigned int key_capacity
+);
+#endif
 
 } // namespace rppairing
 

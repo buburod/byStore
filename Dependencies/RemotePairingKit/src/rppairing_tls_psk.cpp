@@ -21,10 +21,41 @@
 #include <limits>
 #include <algorithm>
 #include <cstdio>
+#include <new>
+#include <openssl/crypto.h>
+#include <openssl/obj_mac.h>
 
 namespace rppairing {
 
 namespace {
+
+#if defined(RPPAIRING_TESTING)
+thread_local TlsTestFault tls_test_fault = TlsTestFault::None;
+
+static bool consume_test_fault(TlsTestFault expected) {
+    if (tls_test_fault != expected) return false;
+    tls_test_fault = TlsTestFault::None;
+    return true;
+}
+#else
+static bool consume_test_fault(TlsTestFault) { return false; }
+#endif
+
+static constexpr const char* kAllowedPskCiphers =
+    "PSK-AES256-CBC-SHA384:PSK-AES128-CBC-SHA";
+
+static bool accepted_tls_negotiation(SSL* ssl) {
+    if (!ssl || SSL_version(ssl) != TLS1_2_VERSION) return false;
+    const SSL_CIPHER* cipher = SSL_get_current_cipher(ssl);
+    if (!cipher) return false;
+    const char* name = SSL_CIPHER_get_name(cipher);
+    if (!name || (std::strcmp(name, "PSK-AES256-CBC-SHA384") != 0 &&
+                  std::strcmp(name, "PSK-AES128-CBC-SHA") != 0)) return false;
+    // The exact allow-list is the protocol contract; these negotiated NIDs
+    // provide an additional check that the selected suite is PSK-authenticated.
+    return SSL_CIPHER_get_kx_nid(cipher) == NID_kx_psk &&
+           SSL_CIPHER_get_auth_nid(cipher) == NID_auth_psk;
+}
 
 static int remaining_poll_ms(std::chrono::steady_clock::time_point deadline) {
     const auto now = std::chrono::steady_clock::now();
@@ -44,11 +75,12 @@ static unsigned int psk_client_cb(
     unsigned int max_psk_len
 ) {
     TlsPskClient* self = reinterpret_cast<TlsPskClient*>(SSL_get_app_data(ssl));
-    if (!self) return 0;
-
-    if (max_identity_len > 0) identity[0] = '\0';
+    if (!self || !identity || max_identity_len == 0 || !psk || max_psk_len == 0) return 0;
+    // Pinned Pairing's TLS-PSK protocol intentionally uses an empty identity.
+    identity[0] = '\0';
     const auto& key = self->psk();
-    if (key.empty() || key.size() > max_psk_len) return 0;
+    if (key.empty() || key.size() > kTlsMaximumPskLength || key.size() > max_psk_len ||
+        key.size() > std::numeric_limits<unsigned int>::max()) return 0;
 
     std::memcpy(psk, key.data(), key.size());
     return static_cast<unsigned int>(key.size());
@@ -70,10 +102,54 @@ static TlsOperationStatus classify_ssl_failure(int ssl_error, int system_error) 
 
 } // namespace
 
+#if defined(RPPAIRING_TESTING)
+void set_tls_test_fault(TlsTestFault fault) {
+    tls_test_fault = fault;
+}
+
+unsigned int invoke_psk_callback_for_test(
+    TlsPskClient& client,
+    const uint8_t* key,
+    size_t key_length,
+    char* identity,
+    unsigned int identity_capacity,
+    unsigned char* output_key,
+    unsigned int key_capacity
+) {
+    client.clear_psk();
+    if (key && key_length > 0 && key_length <= kTlsMaximumPskLength) {
+        try {
+            client.psk_.assign(key, key + key_length);
+        } catch (...) {
+            return 0;
+        }
+    }
+    SSL_CTX* context = SSL_CTX_new(TLS_method());
+    if (!context) {
+        client.clear_psk();
+        return 0;
+    }
+    SSL* ssl = SSL_new(context);
+    if (!ssl || SSL_set_app_data(ssl, &client) != 1) {
+        if (ssl) SSL_free(ssl);
+        SSL_CTX_free(context);
+        client.clear_psk();
+        return 0;
+    }
+    const unsigned int result = psk_client_cb(
+        ssl, nullptr, identity, identity_capacity, output_key, key_capacity
+    );
+    SSL_free(ssl);
+    SSL_CTX_free(context);
+    client.clear_psk();
+    return result;
+}
+#endif
+
 TlsPskClient::TlsPskClient() = default;
 
 TlsPskClient::~TlsPskClient() {
-    disconnect();
+    try { disconnect(); } catch (...) { }
 }
 
 bool TlsPskClient::connect(
@@ -108,7 +184,7 @@ TlsOperationStatus TlsPskClient::connect_until(
     uint64_t expected_interrupt_generation
 ) {
     if (!host || host[0] == '\0' || port == 0 || !psk || psk_len == 0 ||
-        psk_len > static_cast<size_t>(std::numeric_limits<unsigned int>::max()) ||
+        psk_len > kTlsMaximumPskLength ||
         deadline == std::chrono::steady_clock::time_point::max()) {
         return TlsOperationStatus::InvalidArgument;
     }
@@ -135,6 +211,9 @@ TlsOperationStatus TlsPskClient::connect_until(
 
     try {
         psk_.assign(psk, psk + psk_len);
+    } catch (const std::bad_alloc&) {
+        disconnect_locked();
+        return TlsOperationStatus::Unavailable;
     } catch (...) {
         disconnect_locked();
         return TlsOperationStatus::TLSFailure;
@@ -260,17 +339,37 @@ TlsOperationStatus TlsPskClient::connect_until(
         return TlsOperationStatus::TimedOut;
     }
 
-    ctx_ = SSL_CTX_new(TLS_client_method());
-    if (!ctx_ || SSL_CTX_set_min_proto_version(ctx_, TLS1_2_VERSION) != 1 ||
-        SSL_CTX_set_max_proto_version(ctx_, TLS1_2_VERSION) != 1 ||
-        SSL_CTX_set_cipher_list(ctx_, "PSK-AES256-CBC-SHA384:PSK-AES128-CBC-SHA") != 1) {
+    ctx_ = consume_test_fault(TlsTestFault::ContextAllocation) ? nullptr : SSL_CTX_new(TLS_client_method());
+    if (!ctx_) {
+        disconnect_locked();
+        return TlsOperationStatus::Unavailable;
+    }
+    if (consume_test_fault(TlsTestFault::MinimumVersionSetter) ||
+        SSL_CTX_set_min_proto_version(ctx_, TLS1_2_VERSION) != 1) {
         disconnect_locked();
         return TlsOperationStatus::TLSFailure;
     }
+    if (consume_test_fault(TlsTestFault::MaximumVersionSetter) ||
+        SSL_CTX_set_max_proto_version(ctx_, TLS1_2_VERSION) != 1) {
+        disconnect_locked();
+        return TlsOperationStatus::TLSFailure;
+    }
+    if (consume_test_fault(TlsTestFault::CipherListSetter) ||
+        SSL_CTX_set_cipher_list(ctx_, kAllowedPskCiphers) != 1) {
+        disconnect_locked();
+        return TlsOperationStatus::TLSFailure;
+    }
+    // SSL_CTX_set_psk_client_callback returns void in supported OpenSSL APIs;
+    // its behavior is exercised by the required-PSK handshake and callback tests.
     SSL_CTX_set_psk_client_callback(ctx_, psk_client_cb);
 
-    ssl_ = SSL_new(ctx_);
-    if (!ssl_ || SSL_set_app_data(ssl_, this) != 1 || SSL_set_fd(ssl_, fd_) != 1) {
+    ssl_ = consume_test_fault(TlsTestFault::SSLAllocation) ? nullptr : SSL_new(ctx_);
+    if (!ssl_) {
+        disconnect_locked();
+        return TlsOperationStatus::Unavailable;
+    }
+    if (SSL_set_app_data(ssl_, this) != 1 ||
+        consume_test_fault(TlsTestFault::SocketBinding) || SSL_set_fd(ssl_, fd_) != 1) {
         disconnect_locked();
         return TlsOperationStatus::TLSFailure;
     }
@@ -296,6 +395,12 @@ TlsOperationStatus TlsPskClient::connect_until(
             if (std::chrono::steady_clock::now() >= deadline) {
                 disconnect_locked();
                 return TlsOperationStatus::TimedOut;
+            }
+            if (!accepted_tls_negotiation(ssl_) ||
+                consume_test_fault(TlsTestFault::UnexpectedVersion) ||
+                consume_test_fault(TlsTestFault::UnexpectedCipher)) {
+                disconnect_locked();
+                return TlsOperationStatus::TLSFailure;
             }
             connected_.store(true);
             return TlsOperationStatus::Complete;
@@ -352,6 +457,11 @@ void TlsPskClient::disconnect_locked() {
         ctx_ = nullptr;
     }
     close_socket_locked();
+    clear_psk();
+}
+
+void TlsPskClient::clear_psk() noexcept {
+    if (!psk_.empty()) OPENSSL_cleanse(psk_.data(), psk_.size());
     psk_.clear();
 }
 
@@ -381,6 +491,21 @@ void TlsPskClient::interrupt() {
 
 bool TlsPskClient::is_connected() const {
     return connected_.load();
+}
+
+int TlsPskClient::negotiated_version() const {
+    std::shared_lock<std::shared_mutex> lifetime_lock(lifetime_mutex_);
+    std::lock_guard<std::mutex> io_lock(ssl_io_mutex_);
+    return connected_.load() && ssl_ ? SSL_version(ssl_) : 0;
+}
+
+std::string TlsPskClient::negotiated_cipher() const {
+    std::shared_lock<std::shared_mutex> lifetime_lock(lifetime_mutex_);
+    std::lock_guard<std::mutex> io_lock(ssl_io_mutex_);
+    if (!connected_.load() || !ssl_) return {};
+    const SSL_CIPHER* cipher = SSL_get_current_cipher(ssl_);
+    const char* name = cipher ? SSL_CIPHER_get_name(cipher) : nullptr;
+    return name ? name : "";
 }
 
 void TlsPskClient::mark_unusable() {

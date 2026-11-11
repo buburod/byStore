@@ -48,7 +48,7 @@ static bool validate_tcp_packet_size(size_t payload_len, size_t mtu, size_t* out
 }
 
 VirtualTcpStream::VirtualTcpStream(CdTunnel& tunnel)
-    : tunnel_(tunnel), src_port_(0), dst_port_(0), seq_num_(0), ack_num_(0),
+    : tunnel_lifetime_(tunnel.lifetime_), src_port_(0), dst_port_(0), seq_num_(0), ack_num_(0),
       peer_ack_num_(0), peer_window_(kTcpDefaultWindowSize), mtu_(0), mss_(0), connected_(false),
       bytes_in_flight_(0) {
     std::memset(client_ip6_, 0, sizeof(client_ip6_));
@@ -56,7 +56,7 @@ VirtualTcpStream::VirtualTcpStream(CdTunnel& tunnel)
 }
 
 VirtualTcpStream::~VirtualTcpStream() {
-    close();
+    try { close(); } catch (...) { }
 }
 
 uint16_t VirtualTcpStream::checksum(
@@ -96,6 +96,8 @@ uint16_t VirtualTcpStream::checksum(
 }
 
 bool VirtualTcpStream::send_packet(uint8_t flags, const uint8_t* payload, size_t payload_len, int64_t custom_seq) {
+    CdTunnel::LifetimeLease tunnel_use(tunnel_lifetime_, false);
+    if (!tunnel_use) return false;
     size_t tcp_len = 0;
     size_t total_len = 0;
     if ((payload_len > 0 && !payload) || custom_seq < -1 ||
@@ -164,7 +166,7 @@ bool VirtualTcpStream::send_packet(uint8_t flags, const uint8_t* payload, size_t
     tcp[16] = static_cast<uint8_t>((csum >> 8) & 0xFF);
     tcp[17] = static_cast<uint8_t>(csum & 0xFF);
 
-    return (tunnel_.send_packet(packet, total_len) == RPPAIRING_E_SUCCESS);
+    return (tunnel_use.get()->send_packet(packet, total_len) == RPPAIRING_E_SUCCESS);
 }
 
 int VirtualTcpStream::handle_incoming_packet(const uint8_t* buf, size_t received) {
@@ -289,13 +291,16 @@ int VirtualTcpStream::handle_incoming_packet(const uint8_t* buf, size_t received
 }
 
 bool VirtualTcpStream::connect(const std::string& server_ip6, uint16_t dest_port, int timeout_ms) {
+    CdTunnel::LifetimeLease tunnel_use(tunnel_lifetime_, false);
+    if (!tunnel_use) return false;
+    CdTunnel* tunnel = tunnel_use.get();
     if (connected_) return true;
     size_t validated_mss = 0;
-    const rppairing_tunnel_info_t* info = tunnel_.info();
-    if (!info || dest_port == 0 || timeout_ms <= 0 || timeout_ms > kTcpMaximumBlockingDurationMs ||
-        !validate_tcp_mtu(info->mtu, &validated_mss)) return false;
+    rppairing_tunnel_info_t info{};
+    if (!tunnel->copy_info(&info) || dest_port == 0 || timeout_ms <= 0 || timeout_ms > kTcpMaximumBlockingDurationMs ||
+        !validate_tcp_mtu(info.mtu, &validated_mss)) return false;
 
-    if (inet_pton(AF_INET6, info->client_address, client_ip6_) != 1) return false;
+    if (inet_pton(AF_INET6, info.client_address, client_ip6_) != 1) return false;
     if (inet_pton(AF_INET6, server_ip6.c_str(), server_ip6_) != 1) return false;
 
     // Pick a random ephemeral source port 50000-65000 (thread-safe)
@@ -310,50 +315,65 @@ bool VirtualTcpStream::connect(const std::string& server_ip6, uint16_t dest_port
     ack_num_ = 0;
     peer_ack_num_ = seq_num_;
     peer_window_ = kTcpDefaultWindowSize;
-    mtu_ = info->mtu;
+    mtu_ = info.mtu;
     mss_ = validated_mss;
     unacked_.clear();
     bytes_in_flight_ = 0;
     connected_ = false;
 
-    tunnel_.register_stream(src_port_, this);
+    if (!tunnel->register_stream(src_port_, this)) {
+        src_port_ = 0;
+        return false;
+    }
 
     // Send SYN
     std::cout << "[VirtualTcp] Sending SYN from port " << src_port_ << " to port " << dst_port_ << " (seq " << seq_num_ << ")..." << std::endl;
     if (!send_packet(TCP_SYN)) {
-        tunnel_.unregister_stream(src_port_);
+        tunnel->unregister_stream(src_port_);
         return false;
     }
 
     // Wait for SYN-ACK event (zero polling)
     std::unique_lock<std::mutex> lock(stream_mutex_);
     cv_.wait_for(lock, std::chrono::milliseconds(timeout_ms), [this] { return connected_; });
+    const bool did_connect = connected_;
 
-    if (!connected_) {
+    if (!did_connect) {
         std::cout << "[VirtualTcp] SYN timeout on port " << src_port_ << std::endl;
-        tunnel_.unregister_stream(src_port_);
+        lock.unlock();
+        tunnel->unregister_stream(src_port_);
     } else {
         std::cout << "[VirtualTcp] Stream connected successfully on port " << src_port_ << " to " << dst_port_ << std::endl;
+        lock.unlock();
     }
 
-    return connected_;
+    return did_connect;
 }
 
 void VirtualTcpStream::close() {
-    if (connected_) {
-        send_packet(TCP_FIN | TCP_ACK);
-        seq_num_++;
+    CdTunnel::LifetimeLease tunnel_use(tunnel_lifetime_, true);
+    // Remove every registration for this object and drain active reader leases
+    // before reading or changing stream state. No stream mutex is held while
+    // unregister waits, so a packet handler can finish its own critical section.
+    if (tunnel_use) tunnel_use.get()->unregister_stream_instance(this);
+
+    bool should_send_fin = false;
+    {
+        std::lock_guard<std::mutex> lock(stream_mutex_);
+        should_send_fin = connected_;
+    }
+    if (should_send_fin) send_packet(TCP_FIN | TCP_ACK);
+
+    {
+        std::lock_guard<std::mutex> lock(stream_mutex_);
+        if (should_send_fin) seq_num_++;
         connected_ = false;
-    }
-    if (src_port_ != 0) {
-        tunnel_.unregister_stream(src_port_);
         src_port_ = 0;
+        rx_buffer_.clear();
+        unacked_.clear();
+        bytes_in_flight_ = 0;
+        cv_.notify_all();
     }
-    std::lock_guard<std::mutex> lock(stream_mutex_);
-    rx_buffer_.clear();
-    unacked_.clear();
-    bytes_in_flight_ = 0;
-    cv_.notify_all();
 }
 
 bool VirtualTcpStream::send(const uint8_t* data, size_t len) {

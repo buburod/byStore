@@ -12,10 +12,12 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <new>
 #include <sstream>
 #include <cstdlib>
 #include <algorithm>
 #include <cctype>
+#include <openssl/crypto.h>
 
 using namespace rppairing;
 
@@ -82,11 +84,13 @@ static std::string extract_tag_content(const std::string& xml, const std::string
 
 extern "C" {
 
-rppairing_error_t rppairing_identity_generate(const char *hostname, rppairing_identity_t *identity) {
+rppairing_error_t rppairing_identity_generate(const char *hostname, rppairing_identity_t *identity) try {
     if (!identity) return RPPAIRING_E_INVALID_ARG;
     std::memset(identity, 0, sizeof(*identity));
+    if (hostname && strnlen(hostname, 256) >= 256) return RPPAIRING_E_INVALID_ARG;
 
     if (!Crypto::ed25519_keypair(identity->private_key, identity->public_key)) {
+        OPENSSL_cleanse(identity, sizeof(*identity));
         return RPPAIRING_E_CRYPTO_ERROR;
     }
 
@@ -95,9 +99,15 @@ rppairing_error_t rppairing_identity_generate(const char *hostname, rppairing_id
     std::strncpy(identity->identifier, uuid.c_str(), sizeof(identity->identifier) - 1);
 
     return RPPAIRING_E_SUCCESS;
+} catch (const std::bad_alloc&) {
+    if (identity) OPENSSL_cleanse(identity, sizeof(*identity));
+    return RPPAIRING_E_UNAVAILABLE;
+} catch (...) {
+    if (identity) OPENSSL_cleanse(identity, sizeof(*identity));
+    return RPPAIRING_E_UNKNOWN_ERROR;
 }
 
-rppairing_error_t rppairing_identity_validate(const rppairing_identity_t *identity) {
+rppairing_error_t rppairing_identity_validate(const rppairing_identity_t *identity) try {
     if (!identity) return RPPAIRING_E_INVALID_ARG;
     const void *terminator = std::memchr(identity->identifier, '\0', sizeof(identity->identifier));
     if (!terminator) return RPPAIRING_E_INVALID_ARG;
@@ -112,9 +122,13 @@ rppairing_error_t rppairing_identity_validate(const rppairing_identity_t *identi
         return RPPAIRING_E_INVALID_ARG;
     }
     return RPPAIRING_E_SUCCESS;
+} catch (const std::bad_alloc&) {
+    return RPPAIRING_E_UNAVAILABLE;
+} catch (...) {
+    return RPPAIRING_E_UNKNOWN_ERROR;
 }
 
-rppairing_error_t rppairing_identity_from_plist(const char *plist_xml, size_t len, rppairing_identity_t *identity) {
+rppairing_error_t rppairing_identity_from_plist(const char *plist_xml, size_t len, rppairing_identity_t *identity) try {
     if (!plist_xml || len == 0 || len > 64 * 1024 || !identity) return RPPAIRING_E_INVALID_ARG;
 
     std::string xml(plist_xml, len);
@@ -141,9 +155,15 @@ rppairing_error_t rppairing_identity_from_plist(const char *plist_xml, size_t le
     *identity = candidate;
 
     return RPPAIRING_E_SUCCESS;
+} catch (const std::bad_alloc&) {
+    return RPPAIRING_E_UNAVAILABLE;
+} catch (...) {
+    return RPPAIRING_E_UNKNOWN_ERROR;
 }
 
-rppairing_error_t rppairing_identity_to_plist(const rppairing_identity_t *identity, char **plist_xml, size_t *out_len) {
+rppairing_error_t rppairing_identity_to_plist(const rppairing_identity_t *identity, char **plist_xml, size_t *out_len) try {
+    if (plist_xml) *plist_xml = nullptr;
+    if (out_len) *out_len = 0;
     if (!identity || !plist_xml || rppairing_identity_validate(identity) != RPPAIRING_E_SUCCESS) return RPPAIRING_E_INVALID_ARG;
 
     std::string pub_b64 = Crypto::base64_encode(identity->public_key, 32);
@@ -165,7 +185,7 @@ rppairing_error_t rppairing_identity_to_plist(const rppairing_identity_t *identi
 
     std::string str = oss.str();
     char *buf = static_cast<char*>(std::malloc(str.size() + 1));
-    if (!buf) return RPPAIRING_E_CRYPTO_ERROR;
+    if (!buf) return RPPAIRING_E_UNAVAILABLE;
 
     std::memcpy(buf, str.c_str(), str.size() + 1);
     *plist_xml = buf;
@@ -174,12 +194,20 @@ rppairing_error_t rppairing_identity_to_plist(const rppairing_identity_t *identi
     }
 
     return RPPAIRING_E_SUCCESS;
+} catch (const std::bad_alloc&) {
+    if (plist_xml) *plist_xml = nullptr;
+    if (out_len) *out_len = 0;
+    return RPPAIRING_E_UNAVAILABLE;
+} catch (...) {
+    if (plist_xml) *plist_xml = nullptr;
+    if (out_len) *out_len = 0;
+    return RPPAIRING_E_UNKNOWN_ERROR;
 }
 
-void rppairing_plist_free(char *plist_xml) {
+void rppairing_plist_free(char *plist_xml) try {
     if (plist_xml) {
         std::free(plist_xml);
     }
-}
+} catch (...) { return; }
 
 } // extern "C"

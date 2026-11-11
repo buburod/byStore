@@ -19,6 +19,7 @@
 #include <mutex>
 #include <chrono>
 #include <condition_variable>
+#include <memory>
 
 namespace rppairing {
 
@@ -58,6 +59,10 @@ struct UnackedSegment {
 
 class VirtualTcpStream {
 public:
+    // The stream retains a shutdown-aware lifetime gate rather than a raw
+    // tunnel reference. It may be destroyed after tunnel shutdown; ordinary
+    // operations then fail closed, while close() synchronizes teardown if the
+    // tunnel is still alive.
     VirtualTcpStream(CdTunnel& tunnel);
     ~VirtualTcpStream();
 
@@ -76,7 +81,7 @@ public:
     int handle_incoming_packet(const uint8_t* buf, size_t received);
 
 private:
-    CdTunnel& tunnel_;
+    std::shared_ptr<CdTunnel::LifetimeState> tunnel_lifetime_;
     uint8_t client_ip6_[16];
     uint8_t server_ip6_[16];
     uint16_t src_port_;

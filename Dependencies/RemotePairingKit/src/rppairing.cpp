@@ -27,12 +27,29 @@
 #include <string>
 #include <utility>
 #include <new>
+#include <memory>
+#include <atomic>
+#include <stdexcept>
 #include <openssl/crypto.h>
 #include <openssl/sha.h>
 
 using namespace rppairing;
 
 static int g_debug_level = 0;
+
+#if defined(RPPAIRING_TESTING)
+static std::atomic<int> g_test_abi_exception{0};
+extern "C" void rppairing_test_throw_next_abi_exception(int kind) {
+    g_test_abi_exception.store(kind);
+}
+static void maybe_throw_test_abi_exception() {
+    const int kind = g_test_abi_exception.exchange(0);
+    if (kind == 1) throw std::bad_alloc();
+    if (kind == 2) throw std::runtime_error("injected ABI exception");
+}
+#else
+static void maybe_throw_test_abi_exception() {}
+#endif
 
 #define LOG_DEBUG(msg) do { if (g_debug_level > 0) std::cout << "[librppairing] " << msg << std::endl; } while(0)
 
@@ -60,7 +77,8 @@ struct rppairing_client_s {
 };
 
 struct rppairing_tunnel_s {
-    CdTunnel tunnel;
+    std::shared_ptr<CdTunnel> tunnel;
+    rppairing_tunnel_s() : tunnel(std::make_shared<CdTunnel>()) {}
 };
 
 namespace {
@@ -813,37 +831,36 @@ static bool valid_setup_test_device_info(const PairingSetupTestDeviceInfo *info)
 
 extern "C" {
 
-void rppairing_set_debug_level(int level) {
+void rppairing_set_debug_level(int level) try {
     g_debug_level = level;
-}
+} catch (...) { return; }
 
-rppairing_error_t rppairing_client_new(const char *device_host, uint16_t port, const char *hostname, rppairing_client_t *client) {
-    if (!device_host || !client) return RPPAIRING_E_INVALID_ARG;
+rppairing_error_t rppairing_client_new(const char *device_host, uint16_t port, const char *hostname, rppairing_client_t *client) try {
+    if (client) *client = nullptr;
+    maybe_throw_test_abi_exception();
+    if (!device_host || !client || port == 0 || strnlen(device_host, 256) == 0 ||
+        strnlen(device_host, 256) >= 256 || (hostname && strnlen(hostname, 256) >= 256)) return RPPAIRING_E_INVALID_ARG;
 
-    rppairing_client_s *c = new rppairing_client_s();
+    std::unique_ptr<rppairing_client_s> c(new rppairing_client_s());
     c->device_host = device_host;
     c->port = port;
     c->hostname = (hostname && hostname[0] != '\0') ? hostname : "RPPairing-Host";
 
-    if (!c->transport.connect(device_host, port)) {
-        delete c;
-        return RPPAIRING_E_CONN_FAILED;
-    }
+    if (!c->transport.connect(device_host, port)) return RPPAIRING_E_CONN_FAILED;
 
-    *client = c;
+    *client = c.release();
     return RPPAIRING_E_SUCCESS;
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
-void rppairing_client_free(rppairing_client_t client) {
-    if (client) {
-        client->transport.disconnect();
-        reset_pairing_output(client);
-        OPENSSL_cleanse(&client->pairing_context, sizeof(client->pairing_context));
-        delete client;
-    }
-}
+void rppairing_client_free(rppairing_client_t client) try {
+    std::unique_ptr<rppairing_client_s> owned(client);
+    if (!owned) return;
+    owned->transport.disconnect();
+    reset_pairing_output(owned.get());
+    OPENSSL_cleanse(&owned->pairing_context, sizeof(owned->pairing_context));
+} catch (...) { return; }
 
-rppairing_error_t rppairing_get_encryption_key(rppairing_client_t client, uint8_t *key_buf, size_t *key_len) {
+rppairing_error_t rppairing_get_encryption_key(rppairing_client_t client, uint8_t *key_buf, size_t *key_len) try {
     if (!client || !key_buf || !key_len) return RPPAIRING_E_INVALID_ARG;
     if (client->encryption_key.empty()) return RPPAIRING_E_NOT_FOUND;
     if (*key_len < client->encryption_key.size()) return RPPAIRING_E_INVALID_ARG;
@@ -851,34 +868,35 @@ rppairing_error_t rppairing_get_encryption_key(rppairing_client_t client, uint8_
     std::memcpy(key_buf, client->encryption_key.data(), client->encryption_key.size());
     *key_len = client->encryption_key.size();
     return RPPAIRING_E_SUCCESS;
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_client_set_pairing_context(
     rppairing_client_t client,
     const rppairing_pairing_context_t *context
-) {
+) try {
     if (!client || !context || client->has_pairing_context || client->is_paired || client->pairing_started ||
         !context_is_valid(context)) return RPPAIRING_E_INVALID_ARG;
     client->pairing_context = *context;
     client->has_pairing_context = true;
     reset_pairing_output(client);
     return RPPAIRING_E_SUCCESS;
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_client_get_pairing_result(
     rppairing_client_t client,
     rppairing_pairing_result_t *result
-) {
+) try {
+    if (result) std::memset(result, 0, sizeof(*result));
     if (!client || !result) return RPPAIRING_E_INVALID_ARG;
     if (!client->has_pairing_result || !client->pairing_result.peer_key_authenticated) return RPPAIRING_E_NOT_FOUND;
     *result = client->pairing_result;
     return RPPAIRING_E_SUCCESS;
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_pair_verify(
     rppairing_client_t client,
     const rppairing_identity_t *identity
-) {
+) try {
     if (!client || !identity) return RPPAIRING_E_INVALID_ARG;
     if (client->pairing_started || client->is_paired) return RPPAIRING_E_INVALID_ARG;
     if (!client->has_pairing_context ||
@@ -1055,7 +1073,8 @@ rppairing_error_t rppairing_pair_verify(
     publish_pairing_result(client, expected_peer_identifier, frozen.expected_peer_public_key);
     client->is_paired = true;
     return RPPAIRING_E_SUCCESS;
-}
+} catch (const std::bad_alloc&) { reset_pairing_output(client); return RPPAIRING_E_UNAVAILABLE; }
+  catch (...) { reset_pairing_output(client); return RPPAIRING_E_UNKNOWN_ERROR; }
 
 #if defined(RPPAIRING_ENABLE_TEST_FIXTURES)
 static rppairing_error_t rppairing_pair_setup_with_test_metadata(
@@ -1328,7 +1347,7 @@ rppairing_error_t rppairing_pair_setup(
     rppairing_identity_t *identity,
     rppairing_pin_callback_t pin_callback,
     void *user_data
-) {
+) try {
     (void)pin_callback;
     (void)user_data;
     if (!client || !identity) return RPPAIRING_E_INVALID_ARG;
@@ -1342,6 +1361,14 @@ rppairing_error_t rppairing_pair_setup(
     // No production source for the host's altIRK, Bluetooth/MAC identity or
     // serial is qualified. Never send inherited synthetic placeholders.
     return RPPAIRING_E_UNAVAILABLE;
+} catch (const std::bad_alloc&) {
+    if (identity) OPENSSL_cleanse(identity, sizeof(*identity));
+    reset_pairing_output(client);
+    return RPPAIRING_E_UNAVAILABLE;
+} catch (...) {
+    if (identity) OPENSSL_cleanse(identity, sizeof(*identity));
+    reset_pairing_output(client);
+    return RPPAIRING_E_UNKNOWN_ERROR;
 }
 
 rppairing_error_t rppairing_connect(
@@ -1349,15 +1376,17 @@ rppairing_error_t rppairing_connect(
     rppairing_identity_t *identity,
     rppairing_pin_callback_t pin_callback,
     void *user_data
-) {
+) try {
     (void)pin_callback;
     (void)user_data;
     if (!client || !identity) return RPPAIRING_E_INVALID_ARG;
     // Pairing intent is explicit. A verify failure can never silently enroll or prompt for a PIN.
     return rppairing_pair_verify(client, identity);
-}
+} catch (const std::bad_alloc&) { reset_pairing_output(client); return RPPAIRING_E_UNAVAILABLE; }
+  catch (...) { reset_pairing_output(client); return RPPAIRING_E_UNKNOWN_ERROR; }
 
-rppairing_error_t rppairing_create_tunnel_listener(rppairing_client_t client, uint16_t *tunnel_port) {
+rppairing_error_t rppairing_create_tunnel_listener(rppairing_client_t client, uint16_t *tunnel_port) try {
+    if (tunnel_port) *tunnel_port = 0;
     if (!client || !tunnel_port) return RPPAIRING_E_INVALID_ARG;
     if (!client->is_paired || client->encryption_key.empty()) return RPPAIRING_E_VERIFY_FAILED;
 
@@ -1424,11 +1453,19 @@ rppairing_error_t rppairing_create_tunnel_listener(rppairing_client_t client, ui
     size_t p_end = p_pos;
     while (p_end < dec_json.size() && (dec_json[p_end] >= '0' && dec_json[p_end] <= '9')) p_end++;
 
-    uint16_t port_num = static_cast<uint16_t>(std::stoul(dec_json.substr(p_pos, p_end - p_pos)));
+    if (p_end == p_pos) return RPPAIRING_E_TUNNEL_FAILED;
+    uint32_t port_value = 0;
+    for (size_t index = p_pos; index < p_end; ++index) {
+        const uint32_t digit = static_cast<uint32_t>(dec_json[index] - '0');
+        if (port_value > (UINT16_MAX - digit) / 10) return RPPAIRING_E_MALFORMED_MESSAGE;
+        port_value = port_value * 10 + digit;
+    }
+    if (port_value == 0) return RPPAIRING_E_MALFORMED_MESSAGE;
+    const uint16_t port_num = static_cast<uint16_t>(port_value);
     *tunnel_port = port_num;
     LOG_DEBUG("Tunnel listener created on device port: " << port_num);
     return RPPAIRING_E_SUCCESS;
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_tunnel_connect(
     const char *device_host,
@@ -1437,14 +1474,15 @@ rppairing_error_t rppairing_tunnel_connect(
     size_t key_len,
     rppairing_tunnel_info_t *tunnel_info,
     rppairing_tunnel_t *tunnel
-) {
+) try {
     if (tunnel) *tunnel = nullptr;
     if (tunnel_info) std::memset(tunnel_info, 0, sizeof(*tunnel_info));
-    if (!device_host || !encryption_key || key_len == 0 || !tunnel) return RPPAIRING_E_INVALID_ARG;
+    if (!device_host || strnlen(device_host, 256) == 0 || strnlen(device_host, 256) >= 256 ||
+        tunnel_port == 0 || !encryption_key || key_len == 0 || key_len > kTlsMaximumPskLength || !tunnel) return RPPAIRING_E_INVALID_ARG;
     rppairing_tunnel_s *t = nullptr;
     try {
         t = new rppairing_tunnel_s();
-        const rppairing_error_t err = t->tunnel.connect(device_host, tunnel_port, encryption_key, key_len, tunnel_info);
+        const rppairing_error_t err = t->tunnel->connect(device_host, tunnel_port, encryption_key, key_len, tunnel_info);
         if (err != RPPAIRING_E_SUCCESS) {
             delete t;
             return err;
@@ -1458,57 +1496,58 @@ rppairing_error_t rppairing_tunnel_connect(
         delete t;
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
-rppairing_error_t rppairing_tunnel_send_packet(rppairing_tunnel_t tunnel, const uint8_t *packet, size_t len) {
+rppairing_error_t rppairing_tunnel_send_packet(rppairing_tunnel_t tunnel, const uint8_t *packet, size_t len) try {
     if (!tunnel) return RPPAIRING_E_INVALID_ARG;
     try {
-        return tunnel->tunnel.send_packet(packet, len);
+        return tunnel->tunnel->send_packet(packet, len);
     } catch (const std::bad_alloc&) {
         return RPPAIRING_E_UNAVAILABLE;
     } catch (...) {
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
-rppairing_error_t rppairing_tunnel_recv_packet(rppairing_tunnel_t tunnel, uint8_t *buf, size_t buf_len, size_t *received_len, int timeout_ms) {
+rppairing_error_t rppairing_tunnel_recv_packet(rppairing_tunnel_t tunnel, uint8_t *buf, size_t buf_len, size_t *received_len, int timeout_ms) try {
     if (received_len) *received_len = 0;
     if (!tunnel) return RPPAIRING_E_INVALID_ARG;
     try {
-        return tunnel->tunnel.recv_packet(buf, buf_len, received_len, timeout_ms);
+        return tunnel->tunnel->recv_packet(buf, buf_len, received_len, timeout_ms);
     } catch (const std::bad_alloc&) {
         return RPPAIRING_E_UNAVAILABLE;
     } catch (...) {
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
-bool rppairing_tunnel_is_open(rppairing_tunnel_t tunnel) {
+bool rppairing_tunnel_is_open(rppairing_tunnel_t tunnel) try {
     if (!tunnel) return false;
-    return tunnel->tunnel.is_open();
-}
+    return tunnel->tunnel->is_open();
+} catch (const std::bad_alloc&) { return false; } catch (...) { return false; }
 
-void rppairing_tunnel_close(rppairing_tunnel_t tunnel) {
-    if (tunnel) {
-        tunnel->tunnel.close();
-        delete tunnel;
-    }
-}
+void rppairing_tunnel_close(rppairing_tunnel_t tunnel) try {
+    std::unique_ptr<rppairing_tunnel_s> owned(tunnel);
+    if (!owned) return;
+    try { owned->tunnel->close(); } catch (...) { }
+} catch (...) { return; }
 
 struct rppairing_rsd_s {
+    std::shared_ptr<rppairing::CdTunnel> tunnel;
     rppairing::RsdClient client;
-    rppairing_rsd_s(rppairing::CdTunnel& tunnel) : client(tunnel) {}
+    explicit rppairing_rsd_s(std::shared_ptr<rppairing::CdTunnel> owner)
+        : tunnel(std::move(owner)), client(*tunnel) {}
 };
 
-rppairing_error_t rppairing_rsd_connect(rppairing_tunnel_t tunnel, rppairing_rsd_t *rsd) {
+rppairing_error_t rppairing_rsd_connect(rppairing_tunnel_t tunnel, rppairing_rsd_t *rsd) try {
     if (rsd) *rsd = nullptr;
     if (!tunnel || !rsd) return RPPAIRING_E_INVALID_ARG;
-    const rppairing_tunnel_info_t *info = tunnel->tunnel.info();
-    if (!info || info->server_rsd_port == 0) return RPPAIRING_E_INVALID_ARG;
+    rppairing_tunnel_info_t info{};
+    if (!tunnel->tunnel->copy_info(&info) || info.server_rsd_port == 0) return RPPAIRING_E_INVALID_ARG;
     rppairing_rsd_s *r = nullptr;
     try {
         r = new rppairing_rsd_s(tunnel->tunnel);
-        const rppairing_error_t err = r->client.connect(info->server_address, info->server_rsd_port, 10000);
+        const rppairing_error_t err = r->client.connect(info.server_address, info.server_rsd_port, 10000);
         if (err != RPPAIRING_E_SUCCESS) {
             delete r;
             return err;
@@ -1522,11 +1561,11 @@ rppairing_error_t rppairing_rsd_connect(rppairing_tunnel_t tunnel, rppairing_rsd
         delete r;
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
-rppairing_error_t rppairing_rsd_get_service_port(rppairing_rsd_t rsd, const char *service_name, uint16_t *port) {
+rppairing_error_t rppairing_rsd_get_service_port(rppairing_rsd_t rsd, const char *service_name, uint16_t *port) try {
     if (port) *port = 0;
-    if (!rsd || !service_name || !port) return RPPAIRING_E_INVALID_ARG;
+    if (!rsd || !service_name || strnlen(service_name, 256) == 0 || strnlen(service_name, 256) >= 256 || !port) return RPPAIRING_E_INVALID_ARG;
     try {
         const uint16_t p = rsd->client.get_service_port(service_name);
         if (p == 0) return RPPAIRING_E_NOT_FOUND;
@@ -1537,17 +1576,17 @@ rppairing_error_t rppairing_rsd_get_service_port(rppairing_rsd_t rsd, const char
     } catch (...) {
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
-void rppairing_rsd_free(rppairing_rsd_t rsd) {
-    if (rsd) {
-        delete rsd;
-    }
-}
+void rppairing_rsd_free(rppairing_rsd_t rsd) try {
+    delete rsd;
+} catch (...) { return; }
 
 struct rppairing_service_stream_s {
+    std::shared_ptr<rppairing::CdTunnel> tunnel;
     rppairing::VirtualTcpStream tcp;
-    rppairing_service_stream_s(rppairing::CdTunnel& tunnel) : tcp(tunnel) {}
+    explicit rppairing_service_stream_s(std::shared_ptr<rppairing::CdTunnel> owner)
+        : tunnel(std::move(owner)), tcp(*tunnel) {}
 };
 
 static rppairing_error_t tcp_receive_error(rppairing::TcpReceiveResult result) {
@@ -1565,15 +1604,15 @@ rppairing_error_t rppairing_connect_service_stream(
     rppairing_tunnel_t tunnel,
     uint16_t service_port,
     rppairing_service_stream_t *stream
-) {
+) try {
     if (stream) *stream = nullptr;
     if (!tunnel || service_port == 0 || !stream) return RPPAIRING_E_INVALID_ARG;
-    const rppairing_tunnel_info_t *info = tunnel->tunnel.info();
-    if (!info) return RPPAIRING_E_INVALID_ARG;
+    rppairing_tunnel_info_t info{};
+    if (!tunnel->tunnel->copy_info(&info)) return RPPAIRING_E_INVALID_ARG;
     rppairing_service_stream_s *s = nullptr;
     try {
         s = new rppairing_service_stream_s(tunnel->tunnel);
-        if (!s->tcp.connect(info->server_address, service_port, 10000)) {
+        if (!s->tcp.connect(info.server_address, service_port, 10000)) {
             delete s;
             return RPPAIRING_E_CONN_FAILED;
         }
@@ -1586,14 +1625,14 @@ rppairing_error_t rppairing_connect_service_stream(
         delete s;
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_service_stream_send_plist(
     rppairing_service_stream_t stream,
     const char *plist_xml,
     size_t xml_len
-) {
-    if (!stream || !plist_xml || xml_len == 0) return RPPAIRING_E_INVALID_ARG;
+) try {
+    if (!stream || !plist_xml || xml_len == 0 || xml_len > rppairing::kTcpMaximumExactReceive) return RPPAIRING_E_INVALID_ARG;
 
     if (xml_len > std::numeric_limits<uint32_t>::max()) return RPPAIRING_E_INVALID_ARG;
     uint32_t be_len = static_cast<uint32_t>(xml_len);
@@ -1609,18 +1648,18 @@ rppairing_error_t rppairing_service_stream_send_plist(
         if (!stream->tcp.send(reinterpret_cast<const uint8_t*>(plist_xml), xml_len)) return RPPAIRING_E_CONN_FAILED;
         return RPPAIRING_E_SUCCESS;
     } catch (const std::bad_alloc&) {
-        return RPPAIRING_E_UNKNOWN_ERROR;
+        return RPPAIRING_E_UNAVAILABLE;
     } catch (...) {
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_service_stream_recv_plist(
     rppairing_service_stream_t stream,
     char **out_plist_xml,
     size_t *out_xml_len,
     int timeout_ms
-) {
+) try {
     if (out_plist_xml) *out_plist_xml = nullptr;
     if (out_xml_len) *out_xml_len = 0;
     if (!stream || !out_plist_xml || !out_xml_len) return RPPAIRING_E_INVALID_ARG;
@@ -1634,66 +1673,66 @@ rppairing_error_t rppairing_service_stream_recv_plist(
     uint32_t len = (static_cast<uint32_t>(hdr[0]) << 24) | (static_cast<uint32_t>(hdr[1]) << 16) | (static_cast<uint32_t>(hdr[2]) << 8) | hdr[3];
     if (len == 0 || len > 10 * 1024 * 1024) return RPPAIRING_E_MALFORMED_TLV;
 
-    char *buf = static_cast<char*>(std::malloc(len + 1));
-    if (!buf) return RPPAIRING_E_UNAVAILABLE;
+    std::unique_ptr<char, decltype(&std::free)> owned(
+        static_cast<char*>(std::malloc(static_cast<size_t>(len) + 1)), &std::free);
+    if (!owned) return RPPAIRING_E_UNAVAILABLE;
 
     const auto now = std::chrono::steady_clock::now();
     if (now >= deadline) {
-        std::free(buf);
         return RPPAIRING_E_TIMEOUT;
     }
     const auto remaining_ms = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
     const int body_timeout_ms = static_cast<int>(std::min<int64_t>(remaining_ms + 1, rppairing::kTcpMaximumBlockingDurationMs));
     const rppairing_error_t body_result = tcp_receive_error(
-        stream->tcp.recv_exact_status(reinterpret_cast<uint8_t*>(buf), len, body_timeout_ms));
+        stream->tcp.recv_exact_status(reinterpret_cast<uint8_t*>(owned.get()), len, body_timeout_ms));
     if (body_result != RPPAIRING_E_SUCCESS) {
-        std::free(buf);
         return body_result;
     }
-    buf[len] = '\0';
+    owned.get()[len] = '\0';
 
-    *out_plist_xml = buf;
+    *out_plist_xml = owned.release();
     *out_xml_len = len;
     return RPPAIRING_E_SUCCESS;
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_service_stream_send_raw(
     rppairing_service_stream_t stream,
     const uint8_t *data,
     size_t len
-) {
+) try {
     if (!stream || !data || len == 0) return RPPAIRING_E_INVALID_ARG;
     try {
         if (!stream->tcp.send(data, len)) return RPPAIRING_E_CONN_FAILED;
         return RPPAIRING_E_SUCCESS;
     } catch (const std::bad_alloc&) {
-        return RPPAIRING_E_UNKNOWN_ERROR;
+        return RPPAIRING_E_UNAVAILABLE;
     } catch (...) {
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
 rppairing_error_t rppairing_service_stream_recv_exact(
     rppairing_service_stream_t stream,
     uint8_t *buf,
     size_t len,
     int timeout_ms
-) {
+) try {
     if (!stream || !buf || len == 0) return RPPAIRING_E_INVALID_ARG;
     try {
+        if (timeout_ms <= 0 || timeout_ms > rppairing::kTcpMaximumBlockingDurationMs ||
+            len > rppairing::kTcpMaximumExactReceive) return RPPAIRING_E_INVALID_ARG;
         return tcp_receive_error(stream->tcp.recv_exact_status(buf, len, timeout_ms));
     } catch (const std::bad_alloc&) {
-        return RPPAIRING_E_UNKNOWN_ERROR;
+        return RPPAIRING_E_UNAVAILABLE;
     } catch (...) {
         return RPPAIRING_E_UNKNOWN_ERROR;
     }
-}
+} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
 
-void rppairing_service_stream_close(rppairing_service_stream_t stream) {
-    if (stream) {
-        stream->tcp.close();
-        delete stream;
-    }
-}
+void rppairing_service_stream_close(rppairing_service_stream_t stream) try {
+    std::unique_ptr<rppairing_service_stream_s> owned(stream);
+    if (!owned) return;
+    try { owned->tcp.close(); } catch (...) { }
+} catch (...) { return; }
 
 } // extern "C"

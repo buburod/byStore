@@ -18,6 +18,11 @@
 extern "C" {
 #endif
 
+/* ABI error mapping: allocation failures return RPPAIRING_E_UNAVAILABLE and
+ * unexpected C++ exceptions return RPPAIRING_E_UNKNOWN_ERROR. No C++ exception
+ * crosses this interface. Handle, pairing-result, listener-port, tunnel-info,
+ * packet-length and plist outputs are initialized before fallible work. */
+
 typedef struct rppairing_client_s* rppairing_client_t;
 typedef struct rppairing_tunnel_s* rppairing_tunnel_t;
 
@@ -66,13 +71,16 @@ rppairing_error_t rppairing_connect(
     void *user_data
 );
 
-// Exports the established shared encryption key (used as TLS-PSK)
+// Exports the established shared encryption key (used as TLS-PSK). key_len is
+// input capacity and is replaced with bytes written only on success.
 rppairing_error_t rppairing_get_encryption_key(rppairing_client_t client, uint8_t *key_buf, size_t *key_len);
 
 // Tunnel Listener Creation & CDTunnel
 rppairing_error_t rppairing_create_tunnel_listener(rppairing_client_t client, uint16_t *tunnel_port);
 
-// Connect to the TLS 1.2 PSK tunnel and perform CDTunnel handshake
+// Connect to the TLS 1.2 PSK tunnel and perform CDTunnel handshake. On failure,
+// tunnel is NULL and tunnel_info is zeroed. Child handles retain a closed
+// tunnel allocation until those children are freed.
 rppairing_error_t rppairing_tunnel_connect(
     const char *device_host,
     uint16_t tunnel_port,
@@ -115,6 +123,8 @@ rppairing_error_t rppairing_service_stream_recv_plist(
     size_t *out_xml_len,
     int timeout_ms
 );
+/* Successful plist output is malloc-allocated and released with
+ * rppairing_plist_free. Failure returns NULL and a zero length. */
 
 rppairing_error_t rppairing_service_stream_send_raw(
     rppairing_service_stream_t stream,
