@@ -26,6 +26,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <new>
 #include <openssl/crypto.h>
 #include <openssl/sha.h>
 
@@ -1437,27 +1438,49 @@ rppairing_error_t rppairing_tunnel_connect(
     rppairing_tunnel_info_t *tunnel_info,
     rppairing_tunnel_t *tunnel
 ) {
+    if (tunnel) *tunnel = nullptr;
+    if (tunnel_info) std::memset(tunnel_info, 0, sizeof(*tunnel_info));
     if (!device_host || !encryption_key || key_len == 0 || !tunnel) return RPPAIRING_E_INVALID_ARG;
-
-    rppairing_tunnel_s *t = new rppairing_tunnel_s();
-    rppairing_error_t err = t->tunnel.connect(device_host, tunnel_port, encryption_key, key_len, tunnel_info);
-    if (err != RPPAIRING_E_SUCCESS) {
+    rppairing_tunnel_s *t = nullptr;
+    try {
+        t = new rppairing_tunnel_s();
+        const rppairing_error_t err = t->tunnel.connect(device_host, tunnel_port, encryption_key, key_len, tunnel_info);
+        if (err != RPPAIRING_E_SUCCESS) {
+            delete t;
+            return err;
+        }
+        *tunnel = t;
+        return RPPAIRING_E_SUCCESS;
+    } catch (const std::bad_alloc&) {
         delete t;
-        return err;
+        return RPPAIRING_E_UNAVAILABLE;
+    } catch (...) {
+        delete t;
+        return RPPAIRING_E_UNKNOWN_ERROR;
     }
-
-    *tunnel = t;
-    return RPPAIRING_E_SUCCESS;
 }
 
 rppairing_error_t rppairing_tunnel_send_packet(rppairing_tunnel_t tunnel, const uint8_t *packet, size_t len) {
     if (!tunnel) return RPPAIRING_E_INVALID_ARG;
-    return tunnel->tunnel.send_packet(packet, len);
+    try {
+        return tunnel->tunnel.send_packet(packet, len);
+    } catch (const std::bad_alloc&) {
+        return RPPAIRING_E_UNAVAILABLE;
+    } catch (...) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    }
 }
 
 rppairing_error_t rppairing_tunnel_recv_packet(rppairing_tunnel_t tunnel, uint8_t *buf, size_t buf_len, size_t *received_len, int timeout_ms) {
+    if (received_len) *received_len = 0;
     if (!tunnel) return RPPAIRING_E_INVALID_ARG;
-    return tunnel->tunnel.recv_packet(buf, buf_len, received_len, timeout_ms);
+    try {
+        return tunnel->tunnel.recv_packet(buf, buf_len, received_len, timeout_ms);
+    } catch (const std::bad_alloc&) {
+        return RPPAIRING_E_UNAVAILABLE;
+    } catch (...) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    }
 }
 
 bool rppairing_tunnel_is_open(rppairing_tunnel_t tunnel) {
@@ -1478,26 +1501,42 @@ struct rppairing_rsd_s {
 };
 
 rppairing_error_t rppairing_rsd_connect(rppairing_tunnel_t tunnel, rppairing_rsd_t *rsd) {
+    if (rsd) *rsd = nullptr;
     if (!tunnel || !rsd) return RPPAIRING_E_INVALID_ARG;
     const rppairing_tunnel_info_t *info = tunnel->tunnel.info();
     if (!info || info->server_rsd_port == 0) return RPPAIRING_E_INVALID_ARG;
-
-    rppairing_rsd_s *r = new rppairing_rsd_s(tunnel->tunnel);
-    rppairing_error_t err = r->client.connect(info->server_address, info->server_rsd_port, 10000);
-    if (err != RPPAIRING_E_SUCCESS) {
+    rppairing_rsd_s *r = nullptr;
+    try {
+        r = new rppairing_rsd_s(tunnel->tunnel);
+        const rppairing_error_t err = r->client.connect(info->server_address, info->server_rsd_port, 10000);
+        if (err != RPPAIRING_E_SUCCESS) {
+            delete r;
+            return err;
+        }
+        *rsd = r;
+        return RPPAIRING_E_SUCCESS;
+    } catch (const std::bad_alloc&) {
         delete r;
-        return err;
+        return RPPAIRING_E_UNAVAILABLE;
+    } catch (...) {
+        delete r;
+        return RPPAIRING_E_UNKNOWN_ERROR;
     }
-    *rsd = r;
-    return RPPAIRING_E_SUCCESS;
 }
 
 rppairing_error_t rppairing_rsd_get_service_port(rppairing_rsd_t rsd, const char *service_name, uint16_t *port) {
+    if (port) *port = 0;
     if (!rsd || !service_name || !port) return RPPAIRING_E_INVALID_ARG;
-    uint16_t p = rsd->client.get_service_port(service_name);
-    if (p == 0) return RPPAIRING_E_TUNNEL_FAILED;
-    *port = p;
-    return RPPAIRING_E_SUCCESS;
+    try {
+        const uint16_t p = rsd->client.get_service_port(service_name);
+        if (p == 0) return RPPAIRING_E_NOT_FOUND;
+        *port = p;
+        return RPPAIRING_E_SUCCESS;
+    } catch (const std::bad_alloc&) {
+        return RPPAIRING_E_UNAVAILABLE;
+    } catch (...) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    }
 }
 
 void rppairing_rsd_free(rppairing_rsd_t rsd) {
@@ -1511,22 +1550,42 @@ struct rppairing_service_stream_s {
     rppairing_service_stream_s(rppairing::CdTunnel& tunnel) : tcp(tunnel) {}
 };
 
+static rppairing_error_t tcp_receive_error(rppairing::TcpReceiveResult result) {
+    switch (result) {
+        case rppairing::TcpReceiveResult::Complete: return RPPAIRING_E_SUCCESS;
+        case rppairing::TcpReceiveResult::Timeout: return RPPAIRING_E_TIMEOUT;
+        case rppairing::TcpReceiveResult::PartialTimeout: return RPPAIRING_E_MALFORMED_MESSAGE;
+        case rppairing::TcpReceiveResult::Disconnected: return RPPAIRING_E_CONN_FAILED;
+        case rppairing::TcpReceiveResult::InvalidArgument: return RPPAIRING_E_INVALID_ARG;
+    }
+    return RPPAIRING_E_UNKNOWN_ERROR;
+}
+
 rppairing_error_t rppairing_connect_service_stream(
     rppairing_tunnel_t tunnel,
     uint16_t service_port,
     rppairing_service_stream_t *stream
 ) {
+    if (stream) *stream = nullptr;
     if (!tunnel || service_port == 0 || !stream) return RPPAIRING_E_INVALID_ARG;
     const rppairing_tunnel_info_t *info = tunnel->tunnel.info();
     if (!info) return RPPAIRING_E_INVALID_ARG;
-
-    rppairing_service_stream_s *s = new rppairing_service_stream_s(tunnel->tunnel);
-    if (!s->tcp.connect(info->server_address, service_port, 10000)) {
+    rppairing_service_stream_s *s = nullptr;
+    try {
+        s = new rppairing_service_stream_s(tunnel->tunnel);
+        if (!s->tcp.connect(info->server_address, service_port, 10000)) {
+            delete s;
+            return RPPAIRING_E_CONN_FAILED;
+        }
+        *stream = s;
+        return RPPAIRING_E_SUCCESS;
+    } catch (const std::bad_alloc&) {
         delete s;
-        return RPPAIRING_E_CONN_FAILED;
+        return RPPAIRING_E_UNAVAILABLE;
+    } catch (...) {
+        delete s;
+        return RPPAIRING_E_UNKNOWN_ERROR;
     }
-    *stream = s;
-    return RPPAIRING_E_SUCCESS;
 }
 
 rppairing_error_t rppairing_service_stream_send_plist(
@@ -1536,6 +1595,7 @@ rppairing_error_t rppairing_service_stream_send_plist(
 ) {
     if (!stream || !plist_xml || xml_len == 0) return RPPAIRING_E_INVALID_ARG;
 
+    if (xml_len > std::numeric_limits<uint32_t>::max()) return RPPAIRING_E_INVALID_ARG;
     uint32_t be_len = static_cast<uint32_t>(xml_len);
     uint8_t hdr[4] = {
         static_cast<uint8_t>((be_len >> 24) & 0xFF),
@@ -1544,9 +1604,15 @@ rppairing_error_t rppairing_service_stream_send_plist(
         static_cast<uint8_t>(be_len & 0xFF)
     };
 
-    if (!stream->tcp.send(hdr, 4)) return RPPAIRING_E_CONN_FAILED;
-    if (!stream->tcp.send(reinterpret_cast<const uint8_t*>(plist_xml), xml_len)) return RPPAIRING_E_CONN_FAILED;
-    return RPPAIRING_E_SUCCESS;
+    try {
+        if (!stream->tcp.send(hdr, 4)) return RPPAIRING_E_CONN_FAILED;
+        if (!stream->tcp.send(reinterpret_cast<const uint8_t*>(plist_xml), xml_len)) return RPPAIRING_E_CONN_FAILED;
+        return RPPAIRING_E_SUCCESS;
+    } catch (const std::bad_alloc&) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    } catch (...) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    }
 }
 
 rppairing_error_t rppairing_service_stream_recv_plist(
@@ -1555,20 +1621,34 @@ rppairing_error_t rppairing_service_stream_recv_plist(
     size_t *out_xml_len,
     int timeout_ms
 ) {
+    if (out_plist_xml) *out_plist_xml = nullptr;
+    if (out_xml_len) *out_xml_len = 0;
     if (!stream || !out_plist_xml || !out_xml_len) return RPPAIRING_E_INVALID_ARG;
+    if (timeout_ms <= 0 || timeout_ms > rppairing::kTcpMaximumBlockingDurationMs) return RPPAIRING_E_INVALID_ARG;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
 
     uint8_t hdr[4];
-    if (!stream->tcp.recv_exact(hdr, 4, timeout_ms)) return RPPAIRING_E_TIMEOUT;
+    const rppairing_error_t header_result = tcp_receive_error(stream->tcp.recv_exact_status(hdr, sizeof(hdr), timeout_ms));
+    if (header_result != RPPAIRING_E_SUCCESS) return header_result;
 
     uint32_t len = (static_cast<uint32_t>(hdr[0]) << 24) | (static_cast<uint32_t>(hdr[1]) << 16) | (static_cast<uint32_t>(hdr[2]) << 8) | hdr[3];
     if (len == 0 || len > 10 * 1024 * 1024) return RPPAIRING_E_MALFORMED_TLV;
 
     char *buf = static_cast<char*>(std::malloc(len + 1));
-    if (!buf) return RPPAIRING_E_CRYPTO_ERROR;
+    if (!buf) return RPPAIRING_E_UNAVAILABLE;
 
-    if (!stream->tcp.recv_exact(reinterpret_cast<uint8_t*>(buf), len, timeout_ms)) {
+    const auto now = std::chrono::steady_clock::now();
+    if (now >= deadline) {
         std::free(buf);
         return RPPAIRING_E_TIMEOUT;
+    }
+    const auto remaining_ms = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+    const int body_timeout_ms = static_cast<int>(std::min<int64_t>(remaining_ms + 1, rppairing::kTcpMaximumBlockingDurationMs));
+    const rppairing_error_t body_result = tcp_receive_error(
+        stream->tcp.recv_exact_status(reinterpret_cast<uint8_t*>(buf), len, body_timeout_ms));
+    if (body_result != RPPAIRING_E_SUCCESS) {
+        std::free(buf);
+        return body_result;
     }
     buf[len] = '\0';
 
@@ -1583,8 +1663,14 @@ rppairing_error_t rppairing_service_stream_send_raw(
     size_t len
 ) {
     if (!stream || !data || len == 0) return RPPAIRING_E_INVALID_ARG;
-    if (!stream->tcp.send(data, len)) return RPPAIRING_E_CONN_FAILED;
-    return RPPAIRING_E_SUCCESS;
+    try {
+        if (!stream->tcp.send(data, len)) return RPPAIRING_E_CONN_FAILED;
+        return RPPAIRING_E_SUCCESS;
+    } catch (const std::bad_alloc&) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    } catch (...) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    }
 }
 
 rppairing_error_t rppairing_service_stream_recv_exact(
@@ -1594,8 +1680,13 @@ rppairing_error_t rppairing_service_stream_recv_exact(
     int timeout_ms
 ) {
     if (!stream || !buf || len == 0) return RPPAIRING_E_INVALID_ARG;
-    if (!stream->tcp.recv_exact(buf, len, timeout_ms)) return RPPAIRING_E_TIMEOUT;
-    return RPPAIRING_E_SUCCESS;
+    try {
+        return tcp_receive_error(stream->tcp.recv_exact_status(buf, len, timeout_ms));
+    } catch (const std::bad_alloc&) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    } catch (...) {
+        return RPPAIRING_E_UNKNOWN_ERROR;
+    }
 }
 
 void rppairing_service_stream_close(rppairing_service_stream_t stream) {

@@ -15,6 +15,8 @@ set(SOURCES
     src/rppairing_srp.cpp
     src/rppairing_tls_psk.cpp
     src/rppairing_cdtunnel.cpp
+    src/rppairing_tcp.cpp
+    src/rppairing_rsd.cpp
     src/rppairing_file.cpp
 )
 

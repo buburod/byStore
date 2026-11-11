@@ -32,8 +32,8 @@ final class BSTDEV0029Tests: XCTestCase {
         try Self.nativeHarness.write(to: harness, atomically: true, encoding: .utf8)
 
         let pkgConfig = try runProcess(
-            executable: "/usr/bin/env",
-            arguments: ["pkg-config", "--cflags", "--libs", "openssl"],
+            executable: "/opt/homebrew/bin/pkg-config",
+            arguments: ["--cflags", "--libs", "openssl"],
             currentDirectory: root
         )
         XCTAssertEqual(pkgConfig.status, 0, pkgConfig.output)
@@ -47,7 +47,7 @@ final class BSTDEV0029Tests: XCTestCase {
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
 
         let compilerArguments = [
-            "clang++", "-std=c++17", "-Wno-deprecated-declarations", "-fsanitize=address,undefined",
+            "-std=c++17", "-Wno-deprecated-declarations", "-fsanitize=address,undefined",
             "-fno-omit-frame-pointer", "-pthread",
             "-I", dependency.path,
             "-I", dependency.appendingPathComponent("include").path,
@@ -56,7 +56,7 @@ final class BSTDEV0029Tests: XCTestCase {
         ] + nativeSources.map(\.path) + opensslFlags + ["-o", executable.path]
 
         let compilation = try runProcess(
-            executable: "/usr/bin/env",
+            executable: "/usr/bin/clang++",
             arguments: compilerArguments,
             currentDirectory: root
         )

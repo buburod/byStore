@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <thread>
 #include <atomic>
+#include <chrono>
 
 namespace rppairing {
 
@@ -43,7 +44,7 @@ public:
     );
 
     void close();
-    bool is_open() const { return tls_client_.is_connected(); }
+    bool is_open() const { return connection_usable_.load(); }
     const rppairing_tunnel_info_t* info() const { return &info_; }
 
     virtual rppairing_error_t send_packet(const uint8_t* packet, size_t len);
@@ -57,17 +58,56 @@ public:
         return streams_.size();
     }
 
-private:
+protected:
+    // Narrow transport seam used by deterministic native fixtures. Production
+    // remains owned by tls_client_; no alternate production ownership exists.
+    virtual int receive_transport(uint8_t* buffer, size_t length, int timeout_ms);
+    virtual TlsTransferResult send_transport_until(
+        const uint8_t* buffer,
+        size_t length,
+        std::chrono::steady_clock::time_point deadline
+    );
+    virtual void interrupt_transport();
+    virtual void disconnect_transport();
+    void mark_transport_established();
+    void mark_connection_usable();
     void reader_loop();
+
+private:
+    enum class PacketReceiveStatus {
+        Complete,
+        Timeout,
+        PartialTimeout,
+        Disconnected,
+        InvalidArgument
+    };
+    void invalidate_connection() noexcept;
+    void interrupt_transport_once() noexcept;
+    void disconnect_transport_once() noexcept;
+    PacketReceiveStatus receive_exact_until(
+        uint8_t* buffer,
+        size_t length,
+        std::chrono::steady_clock::time_point deadline,
+        size_t* out_received
+    );
+    void notify_streams_disconnected() noexcept;
 
     TlsPskClient tls_client_;
     rppairing_tunnel_info_t info_;
     std::mutex send_mutex_;
+    std::mutex receive_mutex_;
+    std::mutex connect_mutex_;
+    std::mutex connection_state_mutex_;
     std::mutex close_mutex_;
     std::unordered_map<uint16_t, VirtualTcpStream*> streams_;
     std::mutex streams_mutex_;
     std::thread reader_thread_;
     std::atomic<bool> reader_running_{false};
+    std::atomic<bool> connection_usable_{false};
+    std::atomic<bool> connection_in_progress_{false};
+    std::atomic<uint64_t> connection_generation_{0};
+    std::atomic<bool> transport_established_{false};
+    std::atomic<bool> transport_interrupted_{false};
 };
 
 } // namespace rppairing

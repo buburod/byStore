@@ -19,10 +19,10 @@
 namespace rppairing {
 
 struct RsdService {
-    std::string name;
-    uint16_t port;
-    std::string entitlement;
-    bool uses_remote_xpc;
+    std::string name{};
+    uint16_t port = 0;
+    std::string entitlement{};
+    bool uses_remote_xpc = false;
 };
 
 class RsdClient {
@@ -40,7 +40,6 @@ private:
     std::map<std::string, RsdService> services_;
 
     rppairing_error_t perform_handshake(int timeout_ms);
-    void parse_services_plist(const std::string& plist_xml);
 };
 
 } // namespace rppairing

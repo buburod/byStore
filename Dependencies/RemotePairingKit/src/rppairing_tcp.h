@@ -24,6 +24,18 @@ namespace rppairing {
 
 static constexpr size_t kTcpDefaultMss = 1440;
 static constexpr size_t kTcpStackBufferSize = 16384;
+static constexpr size_t kTcpMaximumIPv6Payload = 65535;
+static constexpr size_t kTcpMaximumReceiveBuffer = 1024 * 1024;
+static constexpr size_t kTcpMaximumExactReceive = 10 * 1024 * 1024;
+static constexpr int kTcpMaximumBlockingDurationMs = 60'000;
+
+enum class TcpReceiveResult {
+    Complete,
+    Timeout,
+    PartialTimeout,
+    Disconnected,
+    InvalidArgument
+};
 
 // RFC 793: Default 16-bit TCP Window Size
 static constexpr uint16_t kTcpDefaultWindowSize = 65535;
@@ -55,6 +67,7 @@ public:
     bool send(const uint8_t* data, size_t len);
     int recv(uint8_t* buf, size_t max_len, int timeout_ms = 10000);
     bool recv_exact(uint8_t* buf, size_t len, int timeout_ms = 10000);
+    TcpReceiveResult recv_exact_status(uint8_t* buf, size_t len, int timeout_ms, size_t* out_received = nullptr);
 
     bool is_connected() const { return connected_; }
     uint16_t src_port() const { return src_port_; }
@@ -72,6 +85,7 @@ private:
     uint32_t ack_num_;
     uint32_t peer_ack_num_;
     uint32_t peer_window_;
+    uint32_t mtu_;
     size_t mss_;
     bool connected_;
 
