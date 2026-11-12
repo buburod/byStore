@@ -5,10 +5,10 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,368 task edges** (2,021 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 280 DRAFT, 19 READY, 0 IN_PROGRESS, 31 IMPLEMENTED, 22 BLOCKED.
-Validation totals are 120 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 230 BLOCKED. Derived DONE is 2.
+Implementation totals are 280 DRAFT, 17 READY, 0 IN_PROGRESS, 35 IMPLEMENTED, 20 BLOCKED.
+Validation totals are 118 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 232 BLOCKED. Derived DONE is 2.
 
-31 tasks have delivered implementation. 37 unfinished tasks have zero pending implementation inputs in the task index.
+35 tasks have delivered implementation. 33 unfinished tasks have zero pending implementation inputs in the task index.
 Recorded scope, decisions, and qualification evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -77,10 +77,10 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 029 x    | [BST-DEV-0030](tasks-158-196.md#bst-dev-0030) | [BATCH-009](execution.md#batch-009) | Bound RPK packet, RSD and service parsing                             | M10   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 030 x | [BST-DEV-0031](tasks-158-196.md#bst-dev-0031) | [BATCH-009](execution.md#batch-009) | Repair RPK TLS negotiation, ABI errors and reader shutdown | M10 | IMPLEMENTED | BLOCKED | 0 |
 | 031 x | [BST-DEV-0032](tasks-158-196.md#bst-dev-0032) | [BATCH-009](execution.md#batch-009) | Repair selected IDevice peer trust and strict service completion | M10 | IMPLEMENTED | BLOCKED | 0 |
-| 032 | [BST-ANI-0003](tasks-039-079.md#bst-ani-0003) | [BATCH-010](execution.md#batch-010) | Investigate local emulator capability and GPL combination evidence | M04 | READY | NOT_RUN | 0 |
-| 033 | [BST-ANI-0005](tasks-080-119.md#bst-ani-0005) | [BATCH-010](execution.md#batch-010) | Investigate ADI provenance and use rights | M04 | READY | NOT_RUN | 0 |
-| 034 | [BST-VAL-0001](tasks-274-313.md#bst-val-0001) | [BATCH-011](execution.md#batch-011) | Record final source/license and release profile | M01 | BLOCKED | BLOCKED | 0 |
-| 035 | [BST-VAL-0006](tasks-274-313.md#bst-val-0006) | [BATCH-011](execution.md#batch-011) | Qualify ADI rights and integrity evidence per mode | M01 | BLOCKED | BLOCKED | 0 |
+| 032 x | [BST-ANI-0003](tasks-039-079.md#bst-ani-0003) | [BATCH-010](execution.md#batch-010) | Investigate local emulator capability and GPL combination evidence | M04 | IMPLEMENTED | BLOCKED | 0 |
+| 033 x | [BST-ANI-0005](tasks-080-119.md#bst-ani-0005) | [BATCH-010](execution.md#batch-010) | Investigate ADI provenance and use rights | M04 | IMPLEMENTED | BLOCKED | 0 |
+| 034 x | [BST-VAL-0001](tasks-274-313.md#bst-val-0001) | [BATCH-011](execution.md#batch-011) | Record final source/license and release profile | M01 | IMPLEMENTED | BLOCKED | 0 |
+| 035 x | [BST-VAL-0006](tasks-274-313.md#bst-val-0006) | [BATCH-011](execution.md#batch-011) | Qualify ADI rights and integrity evidence per mode | M01 | IMPLEMENTED | BLOCKED | 0 |
 | 036 | [BST-PST-0009](tasks-274-313.md#bst-pst-0009) | [BATCH-012](execution.md#batch-012) | Implement PersistenceSecurity public values and ports | M17 | READY | NOT_RUN | 0 |
 | 037 | [BST-DIA-0016](tasks-274-313.md#bst-dia-0016) | [BATCH-012](execution.md#batch-012) | Implement Diagnostics public values and ports | M18 | READY | NOT_RUN | 0 |
 | 038 | [BST-PST-0001](tasks-274-313.md#bst-pst-0001) | [BATCH-007](execution.md#batch-007) | Open a private independent versioned Core Data store | M17 | BLOCKED | BLOCKED | 1 |
