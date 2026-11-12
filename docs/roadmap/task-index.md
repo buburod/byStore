@@ -5,10 +5,10 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,368 task edges** (2,021 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 280 DRAFT, 17 READY, 0 IN_PROGRESS, 35 IMPLEMENTED, 20 BLOCKED.
-Validation totals are 118 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 232 BLOCKED. Derived DONE is 2.
+Implementation totals are 278 DRAFT, 19 READY, 0 IN_PROGRESS, 36 IMPLEMENTED, 19 BLOCKED.
+Validation totals are 117 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 233 BLOCKED. Derived DONE is 2.
 
-35 tasks have delivered implementation. 33 unfinished tasks have zero pending implementation inputs in the task index.
+36 tasks have delivered implementation. 35 unfinished tasks have zero pending implementation inputs in the task index.
 Recorded scope, decisions, and qualification evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -81,12 +81,12 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 033 x | [BST-ANI-0005](tasks-080-119.md#bst-ani-0005) | [BATCH-010](execution.md#batch-010) | Investigate ADI provenance and use rights | M04 | IMPLEMENTED | BLOCKED | 0 |
 | 034 x | [BST-VAL-0001](tasks-274-313.md#bst-val-0001) | [BATCH-011](execution.md#batch-011) | Record final source/license and release profile | M01 | IMPLEMENTED | BLOCKED | 0 |
 | 035 x | [BST-VAL-0006](tasks-274-313.md#bst-val-0006) | [BATCH-011](execution.md#batch-011) | Qualify ADI rights and integrity evidence per mode | M01 | IMPLEMENTED | BLOCKED | 0 |
-| 036 | [BST-PST-0009](tasks-274-313.md#bst-pst-0009) | [BATCH-012](execution.md#batch-012) | Implement PersistenceSecurity public values and ports | M17 | READY | NOT_RUN | 0 |
+| 036 x | [BST-PST-0009](tasks-274-313.md#bst-pst-0009) | [BATCH-012](execution.md#batch-012) | Implement PersistenceSecurity public values and ports | M17 | IMPLEMENTED | BLOCKED | 0 |
 | 037 | [BST-DIA-0016](tasks-274-313.md#bst-dia-0016) | [BATCH-012](execution.md#batch-012) | Implement Diagnostics public values and ports | M18 | READY | NOT_RUN | 0 |
-| 038 | [BST-PST-0001](tasks-274-313.md#bst-pst-0001) | [BATCH-007](execution.md#batch-007) | Open a private independent versioned Core Data store | M17 | BLOCKED | BLOCKED | 1 |
-| 039 | [BST-PST-0002](tasks-274-313.md#bst-pst-0002) | [BATCH-007](execution.md#batch-007) | Implement scoped system Security vault and borrow leases | M17 | DRAFT | NOT_RUN | 1 |
-| 040 | [BST-PST-0003](tasks-274-313.md#bst-pst-0003) | [BATCH-007](execution.md#batch-007) | Implement protected roots, file scopes and atomic promotion | M17 | DRAFT | NOT_RUN | 1 |
-| 041 | [BST-PST-0004](tasks-274-313.md#bst-pst-0004) | [BATCH-013](execution.md#batch-013) | Persist deduplication, locks and write-ahead effect receipts | M17 | DRAFT | NOT_RUN | 2 |
+| 038 | [BST-PST-0001](tasks-274-313.md#bst-pst-0001) | [BATCH-007](execution.md#batch-007) | Open a private independent versioned Core Data store | M17 | READY | BLOCKED | 0 |
+| 039 | [BST-PST-0002](tasks-274-313.md#bst-pst-0002) | [BATCH-007](execution.md#batch-007) | Implement scoped system Security vault and borrow leases | M17 | READY | NOT_RUN | 0 |
+| 040 | [BST-PST-0003](tasks-274-313.md#bst-pst-0003) | [BATCH-007](execution.md#batch-007) | Implement protected roots, file scopes and atomic promotion | M17 | READY | NOT_RUN | 0 |
+| 041 | [BST-PST-0004](tasks-274-313.md#bst-pst-0004) | [BATCH-013](execution.md#batch-013) | Persist deduplication, locks and write-ahead effect receipts | M17 | DRAFT | NOT_RUN | 1 |
 | 042 | [BST-PST-0005](tasks-274-313.md#bst-pst-0005) | [BATCH-014](execution.md#batch-014) | Publish committed events with replay and acknowledgement | M17 | DRAFT | NOT_RUN | 1 |
 | 043 | [BST-PST-0006](tasks-274-313.md#bst-pst-0006) | [BATCH-014](execution.md#batch-014) | Migrate independent schema and recover staged vault/file references | M17 | DRAFT | NOT_RUN | 4 |
 | 044 | [BST-CFG-0001](tasks-001-038.md#bst-cfg-0001) | [BATCH-015](execution.md#batch-015) | Implement typed CFG-v1 schemas and accepted default overrides | M02 | READY | NOT_RUN | 0 |
@@ -137,10 +137,10 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 089 | [BST-APP-0013](tasks-001-038.md#bst-app-0013) | [BATCH-027](execution.md#batch-027) | Support, feedback and licenses | M01 | DRAFT | BLOCKED | 1 |
 | 090 | [BST-APP-0014](tasks-001-038.md#bst-app-0014) | [BATCH-027](execution.md#batch-027) | Build variants and entitlements | M01 | DRAFT | BLOCKED | 0 |
 | 091 | [BST-APP-0027](tasks-001-038.md#bst-app-0027) | [BATCH-028](execution.md#batch-028) | Present typed settings, compatibility and personalization | M01 | DRAFT | NOT_RUN | 2 |
-| 092 | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [BATCH-028](execution.md#batch-028) | Present health, logs, resources and scoped maintenance | M01 | DRAFT | NOT_RUN | 3 |
+| 092 | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [BATCH-028](execution.md#batch-028) | Present health, logs, resources and scoped maintenance | M01 | DRAFT | NOT_RUN | 2 |
 | 093 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [BATCH-028](execution.md#batch-028) | Qualify independent UI accessibility and localization | M01 | DRAFT | NOT_RUN | 2 |
-| 094      | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [BATCH-029](execution.md#batch-029) | Keychain maintenance                                                             | M17   | DRAFT          | BLOCKED    | 4                             |
-| 095 | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [BATCH-029](execution.md#batch-029) | Persistent migrations and shared state | M17 | DRAFT | BLOCKED | 4 |
+| 094      | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [BATCH-029](execution.md#batch-029) | Keychain maintenance                                                             | M17   | DRAFT          | BLOCKED    | 3                             |
+| 095 | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [BATCH-029](execution.md#batch-029) | Persistent migrations and shared state | M17 | DRAFT | BLOCKED | 3 |
 | 096 | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [BATCH-030](execution.md#batch-030) | Pure domain and operation invariants | M01 | DRAFT | NOT_RUN | 2 |
 | 097 | [BST-VAL-0026](tasks-314-351.md#bst-val-0026) | [BATCH-030](execution.md#batch-030) | Build, target and release compliance regressions | M01 | DRAFT | NOT_RUN | 1 |
 | 098 | [BST-ACC-0001](tasks-039-079.md#bst-acc-0001) | [BATCH-031](execution.md#batch-031) | Implement Accounts owner repository and lifecycle | M03 | DRAFT | NOT_RUN | 4 |
@@ -306,7 +306,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 258 | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | [BATCH-097](execution.md#batch-097) | Catalog schema, identity and update regressions | M09 | READY | NOT_RUN | 0 |
 | 259 | [BST-DIA-0015](tasks-274-313.md#bst-dia-0015) | [BATCH-098](execution.md#batch-098) | Console and widget log analysis | M18 | DRAFT | BLOCKED | 4 |
 | 260 | [BST-VAL-0007](tasks-314-351.md#bst-val-0007) | [BATCH-099](execution.md#batch-099) | Qualify chosen distribution channel and installation terms | M01 | DRAFT | NOT_RUN | 0 |
-| 261 | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [BATCH-100](execution.md#batch-100) | Persistence, security and redaction regressions | M17 | DRAFT | NOT_RUN | 1 |
+| 261 | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [BATCH-100](execution.md#batch-100) | Persistence, security and redaction regressions | M17 | DRAFT | NOT_RUN | 0 |
 | 262 | [BST-APP-0030](tasks-001-038.md#bst-app-0030) | [BATCH-101](execution.md#batch-101) | Freeze deployable product, URL, Keychain and group namespaces | M01 | BLOCKED | BLOCKED | 0 |
 | 263 | [BST-WGT-0009](tasks-274-313.md#bst-wgt-0009) | [BATCH-102](execution.md#batch-102) | Implement and qualify separate tvOS Top Shelf target and app route | M16 | BLOCKED | BLOCKED | 3 |
 | 264 | [BST-DEV-0033](tasks-197-233.md#bst-dev-0033) | [BATCH-103](execution.md#batch-103) | Repair C AFC/proxy errors, framing and lifetime | M10 | READY | NOT_RUN | 0 |

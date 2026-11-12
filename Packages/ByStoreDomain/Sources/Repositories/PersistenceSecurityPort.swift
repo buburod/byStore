@@ -1,0 +1,1745 @@
+import Foundation
+
+private enum PersistenceContractFailure {
+    static func make(
+        _ code: FailureCode,
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil,
+        certainty: EffectCertainty = .unavailable,
+        phase: FailurePhase = .validating
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: code == .cancelled ? .cancellation : .persistence,
+                code: code,
+                phase: phase,
+                retry: code == .unknownOutcome ? .afterReconciliation : .never,
+                effectCertainty: certainty,
+                recoveryAction: code == .unknownOutcome ? .reconcileEffect : .none
+            ),
+            operationID: operation?.operationID,
+            attemptID: operation?.attemptID,
+            scope: scope
+        )
+    }
+
+    static func invalid(_ operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
+        make(.invalidInput, operation: operation, scope: scope)
+    }
+
+    static func stale(_ operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
+        make(.staleGeneration, operation: operation, scope: scope)
+    }
+
+    static func expired(_ operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
+        make(.deadlineExceeded, operation: operation, scope: scope)
+    }
+
+    static func cancelled(_ operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
+        make(.cancelled, operation: operation, scope: scope, certainty: .cancelled)
+    }
+}
+
+/// Stable identity for this installation's private store schema.
+public struct StoreSchemaID: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let rawValue: UUID
+
+    public init(rawValue: UUID) {
+        self.rawValue = rawValue
+    }
+
+    public var description: String { "StoreSchemaID(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The accepted schema version and oldest version that this implementation can read.
+public struct StoreSchema: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: StoreSchemaID
+    public let version: UInt32
+    public let minimumReadableVersion: UInt32
+
+    public init(id: StoreSchemaID, version: UInt32, minimumReadableVersion: UInt32) throws {
+        guard version > 0,
+              minimumReadableVersion > 0,
+              minimumReadableVersion <= version else {
+            throw PersistenceContractFailure.invalid()
+        }
+        self.id = id
+        self.version = version
+        self.minimumReadableVersion = minimumReadableVersion
+    }
+
+    public func canRead(version candidate: UInt32) -> Bool {
+        candidate >= minimumReadableVersion && candidate <= version
+    }
+
+    public var description: String { "StoreSchema(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Monotonic revision of one private-store schema, scope, and frozen owner generation.
+public struct StoreRevision: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let schemaID: StoreSchemaID
+    public let schemaVersion: UInt32
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let value: UInt64
+
+    public init(
+        schemaID: StoreSchemaID,
+        schemaVersion: UInt32,
+        scope: Scope,
+        generations: ContextGenerations,
+        value: UInt64
+    ) throws {
+        guard schemaVersion > 0,
+              Self.generationsFit(generations, scope: scope) else {
+            throw PersistenceContractFailure.invalid(scope: scope)
+        }
+        self.schemaID = schemaID
+        self.schemaVersion = schemaVersion
+        self.scope = scope
+        self.generations = generations
+        self.value = value
+    }
+
+    public func validate(
+        schema: StoreSchema,
+        scope expectedScope: Scope,
+        generations expectedGenerations: ContextGenerations
+    ) throws {
+        guard schemaID == schema.id, schemaVersion == schema.version else {
+            throw PersistenceContractFailure.stale(scope: expectedScope)
+        }
+        guard scope == expectedScope, generations == expectedGenerations else {
+            throw PersistenceContractFailure.stale(scope: expectedScope)
+        }
+    }
+
+    public func successor() throws -> Self {
+        let (next, overflow) = value.addingReportingOverflow(1)
+        guard !overflow else {
+            throw PersistenceContractFailure.make(.invariantViolation, scope: scope)
+        }
+        return try Self(
+            schemaID: schemaID,
+            schemaVersion: schemaVersion,
+            scope: scope,
+            generations: generations,
+            value: next
+        )
+    }
+
+    private static func generationsFit(_ generations: ContextGenerations, scope: Scope) -> Bool {
+        (generations.account == nil || scope.accountID != nil)
+            && (generations.session == nil || scope.accountID != nil)
+            && (generations.team == nil || (scope.accountID != nil && scope.teamID != nil))
+            && (generations.device == nil || scope.deviceID != nil)
+            && (generations.pairing == nil || scope.deviceID != nil)
+    }
+
+    public var description: String { "StoreRevision(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Open result keeps locked, corrupt, unsupported, and migration-required stores explicit.
+/// None of these states authorizes creating an empty replacement store.
+public enum StoreReadiness: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case ready(StoreRevision)
+    case locked(Failure)
+    case unavailable(Failure)
+    case corrupt(Failure)
+    case unsupportedSchema(actualVersion: UInt32)
+    case migrationRequired(actualVersion: UInt32)
+
+    public var revision: StoreRevision? {
+        guard case .ready(let revision) = self else { return nil }
+        return revision
+    }
+
+    public var description: String {
+        switch self {
+        case .ready: "StoreReadiness(ready)"
+        case .locked: "StoreReadiness(locked)"
+        case .unavailable: "StoreReadiness(unavailable)"
+        case .corrupt: "StoreReadiness(corrupt)"
+        case .unsupportedSchema: "StoreReadiness(unsupportedSchema)"
+        case .migrationRequired: "StoreReadiness(migrationRequired)"
+        }
+    }
+
+    public var debugDescription: String { description }
+}
+
+/// Domain owner of an allowlisted private-store record.
+public enum StoreOwner: String, CaseIterable, Hashable, Sendable {
+    case configuration
+    case accounts
+    case anisette
+    case identities
+    case provisioning
+    case portal
+    case devices
+    case appManagement
+    case catalog
+    case artifacts
+    case backups
+    case operations
+    case notifications
+    case widgets
+    case accountTransfer
+}
+
+/// Closed record-key vocabulary. It cannot carry arbitrary field names or serialized objects.
+public enum StoreRecordKey: Hashable, Sendable {
+    case configuration(ConfigSnapshotID)
+    case account(AccountID)
+    case teamMembership(TeamMembershipID)
+    case session(SessionID)
+    case provider(ProviderStateID)
+    case identity(IdentityID)
+    case profileSet(operation: OperationIdentity, revision: UInt64)
+    case portalSnapshot(scope: Scope, kind: PortalResourceKind, revision: PortalSnapshotRevision)
+    case device(DeviceID)
+    case pairing(PairingRecordIdentity)
+    case installedApplication(InstalledAppID)
+    case catalogApplication(SourceApplicationKey)
+    case artifact(ArtifactID)
+    case signingArtifact(SigningArtifactID)
+    case backup(BackupID)
+    case operation(OperationID)
+    case notification(RequestID)
+    case widget(WidgetProjectionIdentity)
+
+    public var owner: StoreOwner {
+        switch self {
+        case .configuration: .configuration
+        case .account, .teamMembership, .session: .accounts
+        case .provider: .anisette
+        case .identity: .identities
+        case .profileSet: .provisioning
+        case .portalSnapshot: .portal
+        case .device, .pairing: .devices
+        case .installedApplication: .appManagement
+        case .catalogApplication: .catalog
+        case .artifact, .signingArtifact: .artifacts
+        case .backup: .backups
+        case .operation: .operations
+        case .notification: .notifications
+        case .widget: .widgets
+        }
+    }
+}
+
+/// Strongly typed records that may cross the private M17 store boundary.
+/// Ephemeral device/service handles, OS background assertions, and JIT grants are intentionally absent.
+public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case configuration(ConfigSnapshot)
+    case account(AccountRecord)
+    case teamMembership(TeamMembershipSnapshot)
+    case session(AuthenticationSessionRecord)
+    case provider(ProviderStateSnapshot)
+    case identity(IdentityReport)
+    case profileSet(ProfileSet)
+    case portalSnapshot(PortalSnapshot)
+    case device(DeviceIdentitySnapshot)
+    case pairing(PairingRecordRef)
+    case installedApplication(InstalledApplicationRecord)
+    case catalogApplication(SourceApplication)
+    case artifact(ArtifactRef)
+    case signingArtifact(SigningArtifact)
+    case backup(BackupManifest)
+    case operation(OperationSnapshot)
+    case notificationProjection(NotificationProjection)
+    case widgetProjection(WidgetProjection)
+
+    public var owner: StoreOwner {
+        switch self {
+        case .configuration: .configuration
+        case .account, .teamMembership, .session: .accounts
+        case .provider: .anisette
+        case .identity: .identities
+        case .profileSet: .provisioning
+        case .portalSnapshot: .portal
+        case .device, .pairing: .devices
+        case .installedApplication: .appManagement
+        case .catalogApplication: .catalog
+        case .artifact, .signingArtifact: .artifacts
+        case .backup: .backups
+        case .operation: .operations
+        case .notificationProjection: .notifications
+        case .widgetProjection: .widgets
+        }
+    }
+
+    public var key: StoreRecordKey {
+        switch self {
+        case .configuration(let value): .configuration(value.id)
+        case .account(let value): .account(value.reference.accountID)
+        case .teamMembership(let value): .teamMembership(value.reference.membershipID)
+        case .session(let value): .session(value.reference.sessionID)
+        case .provider(let value): .provider(value.stateID)
+        case .identity(let value): .identity(value.identityID)
+        case .profileSet(let value): .profileSet(operation: value.operation, revision: value.revision)
+        case .portalSnapshot(let value): .portalSnapshot(scope: value.scope.scope, kind: value.kind, revision: value.revision)
+        case .device(let value): .device(value.peer.deviceID)
+        case .pairing(let value): .pairing(value.identity)
+        case .installedApplication(let value): .installedApplication(value.installedApplicationID)
+        case .catalogApplication(let value): .catalogApplication(value.key)
+        case .artifact(let value): .artifact(value.id)
+        case .signingArtifact(let value): .signingArtifact(value.id)
+        case .backup(let value): .backup(value.id)
+        case .operation(let value): .operation(value.operationID)
+        case .notificationProjection(let value): .notification(value.idempotencyKey)
+        case .widgetProjection(let value): .widget(value.identity)
+        }
+    }
+
+    /// Reject a well-formed owner value bound to a different operation or current scope.
+    public func validate(
+        owner expectedOwner: StoreOwner,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations
+    ) throws {
+        guard owner == expectedOwner else {
+            throw PersistenceContractFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        switch self {
+        case .configuration(let value):
+            guard value.scope.scope == scope else { throw PersistenceContractFailure.stale(operation, scope: scope) }
+        case .account(let value):
+            guard value.installationID == scope.installationID,
+                  value.reference.accountID == scope.accountID,
+                  value.reference.generation == generations.account else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .teamMembership(let value):
+            guard value.reference.accountTeam.accountID == scope.accountID else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .session(let value):
+            guard value.reference.accountID == scope.accountID,
+                  value.reference.accountGeneration == generations.account,
+                  value.reference.sessionGeneration == generations.session else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .provider(let value):
+            let storageScope = try value.scope.protectedStorageScope()
+            guard storageScope.installationID == scope.installationID,
+                  storageScope.accountID == scope.accountID,
+                  value.protectedGenerations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .identity(let value):
+            guard value.scope == scope, value.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .profileSet(let value):
+            guard value.scope.scope == scope, value.scope.generations == generations,
+                  value.operation == operation else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .portalSnapshot(let value):
+            guard value.scope.scope == scope, value.scope.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .device(let value):
+            guard value.peer.deviceID == scope.deviceID else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .pairing(let value):
+            guard value.scope == scope, value.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .installedApplication(let value):
+            guard value.scope == scope else { throw PersistenceContractFailure.stale(operation, scope: scope) }
+        case .catalogApplication(let value):
+            guard value.key.sourceID == scope.sourceID else { throw PersistenceContractFailure.stale(operation, scope: scope) }
+        case .artifact:
+            break // The artifact owner supplies its scoped lease at the concrete write boundary.
+        case .signingArtifact(let value):
+            guard value.operation == operation else { throw PersistenceContractFailure.stale(operation, scope: scope) }
+        case .backup(let value):
+            guard value.scope == scope, value.generations == generations,
+                  value.operation == operation else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .operation(let value):
+            guard value.operationID == operation.operationID,
+                  value.attemptID == operation.attemptID,
+                  value.scope == scope,
+                  value.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .notificationProjection(let value):
+            guard value.context.scope == scope, value.context.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .widgetProjection(let value):
+            guard value.context.scope == scope, value.context.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        }
+    }
+
+    public var description: String { "OwnerStoreRecord(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// One allowlisted record replacement or revision-bound deletion.
+public enum OwnerStoreMutation: Hashable, Sendable {
+    case upsert(OwnerStoreRecord)
+    case remove(StoreRecordKey, expectedRecordRevision: UInt64)
+
+    public var key: StoreRecordKey {
+        switch self {
+        case .upsert(let record): record.key
+        case .remove(let key, _): key
+        }
+    }
+
+    public var owner: StoreOwner { key.owner }
+
+    fileprivate var hasValidExpectedRevision: Bool {
+        if case .remove(_, let revision) = self { return revision > 0 }
+        return true
+    }
+}
+
+/// Owner-scoped atomic change set. Business policy remains with the owner; M17 validates bindings and persists it.
+public struct OwnerMutationPlan: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let maximumMutations = 512
+
+    public let id: UUID
+    public let owner: StoreOwner
+    public let operation: OperationIdentity
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let deadline: MonotonicDeadline
+    public let mutations: [OwnerStoreMutation]
+
+    public init(
+        id: UUID,
+        owner: StoreOwner,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline,
+        mutations: [OwnerStoreMutation]
+    ) throws {
+        guard !mutations.isEmpty,
+              mutations.count <= Self.maximumMutations,
+              Set(mutations.map(\.key)).count == mutations.count,
+              mutations.allSatisfy({
+                  $0.owner == owner
+                      && $0.hasValidExpectedRevision
+              }) else {
+            throw PersistenceContractFailure.invalid(operation, scope: scope)
+        }
+        for mutation in mutations {
+            if case .upsert(let record) = mutation {
+                try record.validate(owner: owner, operation: operation, scope: scope, generations: generations)
+            }
+        }
+        self.id = id
+        self.owner = owner
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.deadline = deadline
+        self.mutations = mutations
+    }
+
+    public func validate(expectedRevision: StoreRevision, at now: MonotonicInstant) throws {
+        if Task.isCancelled { throw PersistenceContractFailure.cancelled(operation, scope: scope) }
+        guard !deadline.isExpired(at: now) else { throw PersistenceContractFailure.expired(operation, scope: scope) }
+        guard expectedRevision.scope == scope,
+              expectedRevision.generations == generations else {
+            throw PersistenceContractFailure.stale(operation, scope: scope)
+        }
+    }
+
+    public var description: String { "OwnerMutationPlan(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A transfer visibility request contains only M03/M04/M06 owner approvals and protected receipts.
+/// The references are staged before this request; this value does not authorize external account effects.
+public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let operation: OperationIdentity
+    public let destinationScope: Scope
+    public let destinationGenerations: ContextGenerations
+    public let protectedInput: ProtectedTransferInput
+    public let account: OwnerApprovedAccountBatch
+    public let provider: OwnerApprovedProviderBatch
+    public let identity: OwnerApprovedIdentityBatch
+    public let requiredVaultReceipts: [VaultReceipt]
+    public let requiredFileReferences: [ProtectedFileReference]
+    public let requiredFileReceipts: [FileReceipt]
+
+    public init(
+        operation: OperationIdentity,
+        destinationScope: Scope,
+        destinationGenerations: ContextGenerations,
+        protectedInput: ProtectedTransferInput,
+        account: OwnerApprovedAccountBatch,
+        provider: OwnerApprovedProviderBatch,
+        identity: OwnerApprovedIdentityBatch,
+        requiredVaultReceipts: [VaultReceipt],
+        requiredFileReferences: [ProtectedFileReference] = [],
+        requiredFileReceipts: [FileReceipt] = []
+    ) throws {
+        guard let destinationAccountID = destinationScope.accountID else {
+            throw PersistenceContractFailure.invalid(operation, scope: destinationScope)
+        }
+        guard account.operation == operation,
+              provider.operation == operation,
+              identity.operation == operation,
+              account.scope.scope == destinationScope,
+              account.scope.generations == destinationGenerations,
+              identity.scope == destinationScope,
+              identity.generations == destinationGenerations,
+              provider.destinationScope.installationID == destinationScope.installationID,
+              provider.destinationScope.owner == .account(destinationAccountID),
+              requiredFileReferences.allSatisfy({
+                  $0.operation == operation
+                      && $0.scope == destinationScope
+                      && $0.generations == destinationGenerations
+              }),
+              requiredVaultReceipts.count <= 32,
+              requiredFileReferences.count <= 32,
+              requiredFileReceipts.count <= 32 else {
+            throw PersistenceContractFailure.stale(operation, scope: destinationScope)
+        }
+
+        self.operation = operation
+        self.destinationScope = destinationScope
+        self.destinationGenerations = destinationGenerations
+        self.protectedInput = protectedInput
+        self.account = account
+        self.provider = provider
+        self.identity = identity
+        self.requiredVaultReceipts = requiredVaultReceipts
+        self.requiredFileReferences = requiredFileReferences
+        self.requiredFileReceipts = requiredFileReceipts
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled { throw PersistenceContractFailure.cancelled(operation, scope: destinationScope) }
+        guard let destinationAccountID = destinationScope.accountID else {
+            throw PersistenceContractFailure.invalid(operation, scope: destinationScope)
+        }
+        try protectedInput.validate(
+            operation: operation,
+            scope: destinationScope,
+            generations: destinationGenerations,
+            at: now
+        )
+        guard provider.stagedAt <= now else {
+            throw PersistenceContractFailure.stale(operation, scope: destinationScope)
+        }
+        guard !provider.deadline.isExpired(at: now) else {
+            throw PersistenceContractFailure.expired(operation, scope: destinationScope)
+        }
+        guard account.operation == operation,
+              provider.operation == operation,
+              identity.operation == operation,
+              account.scope.scope == destinationScope,
+              account.scope.generations == destinationGenerations,
+              identity.scope == destinationScope,
+              identity.generations == destinationGenerations,
+              provider.destinationScope.installationID == destinationScope.installationID,
+              provider.destinationScope.owner == .account(destinationAccountID) else {
+            throw PersistenceContractFailure.stale(operation, scope: destinationScope)
+        }
+
+        let requiredReferences: Set<SecretRef> = [account.stagedMaterial, identity.stagedKey]
+        let storedReferences = Set(requiredVaultReceipts.compactMap { receipt -> SecretRef? in
+            guard receipt.operation == operation, receipt.certainty == .confirmed else { return nil }
+            return receipt.storedReference
+        })
+        guard requiredReferences.isSubset(of: storedReferences) else {
+            throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope)
+        }
+        let promotedFiles = Set(requiredFileReceipts.compactMap { receipt -> ProtectedFileReference? in
+            guard receipt.operation == operation, receipt.certainty == .confirmed else { return nil }
+            return receipt.promotedReference
+        })
+        guard Set(requiredFileReferences).isSubset(of: promotedFiles) else {
+            throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope)
+        }
+        guard requiredVaultReceipts.allSatisfy({ $0.operation == operation }),
+              requiredFileReceipts.allSatisfy({ $0.operation == operation }) else {
+            throw PersistenceContractFailure.stale(operation, scope: destinationScope)
+        }
+        guard requiredVaultReceipts.allSatisfy({ $0.certainty == .confirmed }),
+              requiredFileReceipts.allSatisfy({ $0.certainty == .confirmed }) else {
+            throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope, phase: .committing)
+        }
+    }
+
+    public var description: String { "TransferPromotion(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The closed top-level storage write vocabulary. Transfer promotion cannot be mixed with ordinary owner changes.
+public enum OwnerMutationBatch: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case ownerChanges(OwnerMutationPlan)
+    case transfer(TransferPromotion)
+
+    public var operation: OperationIdentity {
+        switch self {
+        case .ownerChanges(let plan): plan.operation
+        case .transfer(let promotion): promotion.operation
+        }
+    }
+
+    public var scope: Scope {
+        switch self {
+        case .ownerChanges(let plan): plan.scope
+        case .transfer(let promotion): promotion.destinationScope
+        }
+    }
+
+    public var generations: ContextGenerations {
+        switch self {
+        case .ownerChanges(let plan): plan.generations
+        case .transfer(let promotion): promotion.destinationGenerations
+        }
+    }
+
+    /// Stable idempotency identity for one submitted batch. Transfer attempts share the operation ID.
+    public var batchID: UUID {
+        switch self {
+        case .ownerChanges(let plan): plan.id
+        case .transfer(let promotion): promotion.operation.operationID.rawValue
+        }
+    }
+
+    public func validate(expectedRevision: StoreRevision, at now: MonotonicInstant) throws {
+        if Task.isCancelled { throw PersistenceContractFailure.cancelled(operation, scope: scope) }
+        guard expectedRevision.scope == scope, expectedRevision.generations == generations else {
+            throw PersistenceContractFailure.stale(operation, scope: scope)
+        }
+        switch self {
+        case .ownerChanges(let plan): try plan.validate(expectedRevision: expectedRevision, at: now)
+        case .transfer(let promotion): try promotion.validate(at: now)
+        }
+    }
+
+    public var description: String { "OwnerMutationBatch(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum CommitDisposition: Hashable, Sendable {
+    case committed
+    case unknown(Failure)
+}
+
+/// Compare-and-swap receipt. Unknown outcome is explicit and never represented as a committed revision.
+public struct CommitReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let batchID: UUID
+    public let expectedRevision: StoreRevision
+    public let resultingRevision: StoreRevision?
+    public let disposition: CommitDisposition
+
+    public init(
+        batch: OwnerMutationBatch,
+        expectedRevision: StoreRevision,
+        resultingRevision: StoreRevision?,
+        disposition: CommitDisposition
+    ) throws {
+        guard expectedRevision.scope == batch.scope,
+              expectedRevision.generations == batch.generations else {
+            throw PersistenceContractFailure.stale(batch.operation, scope: batch.scope)
+        }
+        switch disposition {
+        case .committed:
+            guard let resultingRevision,
+                  resultingRevision == (try expectedRevision.successor()) else {
+                throw PersistenceContractFailure.make(.invariantViolation, scope: expectedRevision.scope, phase: .committing)
+            }
+        case .unknown(let failure):
+            guard failure.code == .unknownOutcome,
+                  failure.effectCertainty == .unknown,
+                  failure.operationID == nil || failure.operationID == batch.operation.operationID,
+                  failure.attemptID == nil || failure.attemptID == batch.operation.attemptID,
+                  failure.scope == nil || failure.scope == batch.scope,
+                  resultingRevision == nil else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: batch.operation, scope: expectedRevision.scope, phase: .committing)
+            }
+        }
+        batchID = batch.batchID
+        self.expectedRevision = expectedRevision
+        self.resultingRevision = resultingRevision
+        self.disposition = disposition
+    }
+
+    public var certainty: EffectCertainty {
+        switch disposition {
+        case .committed: .confirmed
+        case .unknown: .unknown
+        }
+    }
+
+    public var description: String { "CommitReceipt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Capabilities that may be granted for one protected vault operation.
+public enum VaultAction: String, CaseIterable, Hashable, Sendable {
+    case store
+    case borrow
+    case release
+    case remove
+    case export
+    case consumeTransferInput
+}
+
+/// Exact owner, operation, scope, generation, action, purpose, and lifetime of a vault request.
+public struct VaultScope: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let owner: ProtectedValueOwner
+    public let operation: OperationIdentity
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let allowedActions: Set<VaultAction>
+    public let allowedPurposes: Set<ProtectedValuePurpose>
+    public let deadline: MonotonicDeadline
+
+    public init(
+        owner: ProtectedValueOwner,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        allowedActions: Set<VaultAction>,
+        allowedPurposes: Set<ProtectedValuePurpose>,
+        deadline: MonotonicDeadline
+    ) throws {
+        guard !allowedActions.isEmpty, !allowedPurposes.isEmpty,
+              Self.generationsFit(generations, scope: scope) else {
+            throw PersistenceContractFailure.invalid(operation, scope: scope)
+        }
+        self.owner = owner
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.allowedActions = allowedActions
+        self.allowedPurposes = allowedPurposes
+        self.deadline = deadline
+    }
+
+    fileprivate func validate(
+        action: VaultAction,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        purpose: ProtectedValuePurpose?,
+        at now: MonotonicInstant
+    ) throws {
+        if Task.isCancelled { throw PersistenceContractFailure.cancelled(self.operation, scope: self.scope) }
+        guard !deadline.isExpired(at: now) else { throw PersistenceContractFailure.expired(self.operation, scope: self.scope) }
+        guard allowedActions.contains(action), purpose.map(allowedPurposes.contains) ?? true else {
+            throw PersistenceContractFailure.make(.userRejected, operation: self.operation, scope: self.scope)
+        }
+        guard self.operation == operation, self.scope == scope, self.generations == generations else {
+            throw PersistenceContractFailure.stale(self.operation, scope: self.scope)
+        }
+    }
+
+    private static func generationsFit(_ generations: ContextGenerations, scope: Scope) -> Bool {
+        (generations.account == nil || scope.accountID != nil)
+            && (generations.session == nil || scope.accountID != nil)
+            && (generations.team == nil || (scope.accountID != nil && scope.teamID != nil))
+            && (generations.device == nil || scope.deviceID != nil)
+            && (generations.pairing == nil || scope.deviceID != nil)
+    }
+
+    public var description: String { "VaultScope(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Opaque bounded borrow lease. It contains no key bytes, platform handle, or file descriptor.
+public struct VaultBorrowLease: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let reference: SecretRef
+    public let borrower: ProtectedValueOwner
+    public let operation: OperationIdentity
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let deadline: MonotonicDeadline
+
+    public init(
+        id: UUID,
+        reference: SecretRef,
+        borrower: ProtectedValueOwner,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline,
+        issuedAt now: MonotonicInstant
+    ) throws {
+        guard !deadline.isExpired(at: now),
+              reference.scope == scope,
+              reference.generations == generations,
+              reference.owner == borrower else {
+            throw PersistenceContractFailure.stale(operation, scope: scope)
+        }
+        self.id = id
+        self.reference = reference
+        self.borrower = borrower
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.deadline = deadline
+    }
+
+    public var description: String { "VaultBorrowLease(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Typed vault requests reuse M17 protected values and never carry secret bytes.
+public enum VaultCommand: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case store(SecretInput, protectionClass: SecretProtectionClass)
+    case borrow(SecretRef, operation: OperationIdentity, leaseDeadline: MonotonicDeadline)
+    case release(VaultBorrowLease)
+    case remove(SecretRef, operation: OperationIdentity)
+    case export(ExportLease)
+    case consumeTransferInput(ProtectedTransferInput)
+
+    public var action: VaultAction {
+        switch self {
+        case .store: .store
+        case .borrow: .borrow
+        case .release: .release
+        case .remove: .remove
+        case .export: .export
+        case .consumeTransferInput: .consumeTransferInput
+        }
+    }
+
+    public func validate(authorization: VaultScope, at now: MonotonicInstant) throws {
+        let purpose: ProtectedValuePurpose?
+        switch self {
+        case .store(let input, _):
+            purpose = input.purpose
+            try authorization.validate(action: action, operation: input.operation, scope: input.scope, generations: input.generations, purpose: purpose, at: now)
+            guard input.deadline.instant <= authorization.deadline.instant else {
+                throw PersistenceContractFailure.expired(input.operation, scope: input.scope)
+            }
+            guard input.intendedConsumer == authorization.owner else {
+                throw PersistenceContractFailure.make(.userRejected, operation: input.operation, scope: input.scope)
+            }
+            try input.validate(
+                issuer: input.issuer,
+                consumer: authorization.owner,
+                purpose: input.purpose,
+                operation: authorization.operation,
+                scope: authorization.scope,
+                generations: authorization.generations,
+                at: now
+            )
+        case .borrow(let reference, let operation, let leaseDeadline):
+            purpose = reference.purpose
+            try authorization.validate(action: action, operation: operation, scope: reference.scope, generations: reference.generations, purpose: purpose, at: now)
+            try reference.validate(
+                owner: authorization.owner,
+                purpose: reference.purpose,
+                scope: authorization.scope,
+                generations: authorization.generations,
+                protectionClass: reference.protectionClass
+            )
+            if leaseDeadline.isExpired(at: now) || leaseDeadline.instant > authorization.deadline.instant {
+                throw PersistenceContractFailure.expired(authorization.operation, scope: authorization.scope)
+            }
+        case .remove(let reference, let operation):
+            purpose = reference.purpose
+            try authorization.validate(action: action, operation: operation, scope: reference.scope, generations: reference.generations, purpose: purpose, at: now)
+            try reference.validate(
+                owner: authorization.owner,
+                purpose: reference.purpose,
+                scope: authorization.scope,
+                generations: authorization.generations,
+                protectionClass: reference.protectionClass
+            )
+        case .release(let lease):
+            purpose = lease.reference.purpose
+            try authorization.validate(action: action, operation: lease.operation, scope: lease.scope, generations: lease.generations, purpose: purpose, at: now)
+            // The lease deadline limits use of the borrowed value, not cleanup. A fresh,
+            // unexpired authorization still bounds release of an expired lease.
+            guard lease.borrower == authorization.owner,
+                  lease.reference.owner == authorization.owner else {
+                throw PersistenceContractFailure.stale(lease.operation, scope: lease.scope)
+            }
+        case .export(let lease):
+            purpose = lease.purpose
+            try authorization.validate(action: action, operation: lease.operation, scope: lease.scope, generations: lease.generations, purpose: purpose, at: now)
+            guard lease.owner == authorization.owner,
+                  !lease.deadline.isExpired(at: now),
+                  lease.deadline.instant <= authorization.deadline.instant else {
+                throw PersistenceContractFailure.stale(lease.operation, scope: lease.scope)
+            }
+        case .consumeTransferInput(let input):
+            purpose = .accountTransfer
+            try authorization.validate(action: action, operation: input.operation, scope: input.scope, generations: input.generations, purpose: purpose, at: now)
+            guard authorization.owner == .accountTransfer else {
+                throw PersistenceContractFailure.make(.userRejected, operation: input.operation, scope: input.scope)
+            }
+            guard input.deadline.instant <= authorization.deadline.instant else {
+                throw PersistenceContractFailure.expired(input.operation, scope: input.scope)
+            }
+            try input.validate(operation: authorization.operation, scope: authorization.scope, generations: authorization.generations, at: now)
+        }
+    }
+
+    public var operation: OperationIdentity {
+        switch self {
+        case .store(let input, _): input.operation
+        case .borrow(_, let operation, _), .remove(_, let operation): operation
+        case .release(let lease): lease.operation
+        case .export(let lease): lease.operation
+        case .consumeTransferInput(let input): input.operation
+        }
+    }
+
+    public var description: String { "VaultCommand(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A vault result is either a bounded opaque reference/lease or an explicit partial/unknown outcome.
+public struct VaultReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum Outcome: Hashable, Sendable {
+        case stored(SecretRef)
+        case borrowed(VaultBorrowLease)
+        case released(SecretRef)
+        case removed(SecretRef)
+        case exported(ExportLease)
+        case transferInputConsumed
+        case partial(Failure)
+        case unknown(Failure)
+    }
+
+    public let operation: OperationIdentity
+    public let owner: ProtectedValueOwner
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let outcome: Outcome
+
+    public init(command: VaultCommand, owner: ProtectedValueOwner, outcome: Outcome) throws {
+        let operation: OperationIdentity
+        let scope: Scope
+        let generations: ContextGenerations
+        let expectedOwner: ProtectedValueOwner
+        switch command {
+        case .store(let input, _):
+            operation = input.operation; scope = input.scope; generations = input.generations
+            expectedOwner = input.intendedConsumer
+        case .borrow(let reference, let boundOperation, _), .remove(let reference, let boundOperation):
+            operation = boundOperation; scope = reference.scope; generations = reference.generations
+            expectedOwner = reference.owner
+        case .release(let lease):
+            operation = lease.operation; scope = lease.scope; generations = lease.generations
+            expectedOwner = lease.borrower
+        case .export(let lease):
+            operation = lease.operation; scope = lease.scope; generations = lease.generations
+            expectedOwner = lease.owner
+        case .consumeTransferInput(let input):
+            operation = input.operation; scope = input.scope; generations = input.generations
+            expectedOwner = .accountTransfer
+        }
+        guard owner == expectedOwner else {
+            throw PersistenceContractFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        let outcomeMatchesCommand: Bool
+        switch (command, outcome) {
+        case (.store, .stored), (.borrow, .borrowed), (.release, .released),
+             (.remove, .removed), (.export, .exported), (.consumeTransferInput, .transferInputConsumed),
+             (_, .partial), (_, .unknown):
+            outcomeMatchesCommand = true
+        default:
+            outcomeMatchesCommand = false
+        }
+        guard outcomeMatchesCommand else {
+            throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: scope, phase: .committing)
+        }
+        switch outcome {
+        case .stored(let reference):
+            guard reference.owner == owner, reference.scope == scope, reference.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+            guard case .store(let input, let protectionClass) = command,
+                  reference.purpose == input.purpose,
+                  reference.protectionClass == protectionClass else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        case .released(let reference):
+            guard case .release(let lease) = command, reference == lease.reference else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .removed(let reference):
+            guard case .remove(let requested, _) = command, reference == requested else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .borrowed(let lease):
+            guard case .borrow(let reference, _, let requestedDeadline) = command,
+                  lease.reference == reference,
+                  lease.borrower == owner,
+                  lease.operation == operation,
+                  lease.scope == scope,
+                  lease.generations == generations,
+                  lease.deadline.instant <= requestedDeadline.instant else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .exported(let lease):
+            guard case .export(let requestedLease) = command, lease == requestedLease else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .transferInputConsumed:
+            guard case .consumeTransferInput = command else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: scope)
+            }
+        case .partial(let failure):
+            guard failure.effectCertainty == .partial,
+                  failure.operationID == nil || failure.operationID == operation.operationID,
+                  failure.attemptID == nil || failure.attemptID == operation.attemptID,
+                  failure.scope == nil || failure.scope == scope else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: scope)
+            }
+        case .unknown(let failure):
+            guard failure.code == .unknownOutcome, failure.effectCertainty == .unknown,
+                  failure.operationID == nil || failure.operationID == operation.operationID,
+                  failure.attemptID == nil || failure.attemptID == operation.attemptID,
+                  failure.scope == nil || failure.scope == scope else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: scope)
+            }
+        }
+        self.operation = operation
+        self.owner = owner
+        self.scope = scope
+        self.generations = generations
+        self.outcome = outcome
+    }
+
+    public var certainty: EffectCertainty {
+        switch outcome {
+        case .partial: .partial
+        case .unknown: .unknown
+        default: .confirmed
+        }
+    }
+
+    public var storedReference: SecretRef? {
+        guard case .stored(let reference) = outcome else { return nil }
+        return reference
+    }
+
+    public var description: String { "VaultReceipt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Opaque identity of one private protected file. No path, descriptor, or file bytes cross Domain.
+public struct ProtectedFileReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let rootID: UUID
+    public let owner: ProtectedValueOwner
+    public let operation: OperationIdentity
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let digest: SHA256Digest
+    public let byteCount: UInt64
+    public let revision: UInt64
+
+    public init(
+        id: UUID,
+        rootID: UUID,
+        owner: ProtectedValueOwner,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        digest: SHA256Digest,
+        byteCount: UInt64,
+        revision: UInt64
+    ) throws {
+        guard byteCount > 0, revision > 0 else {
+            throw PersistenceContractFailure.invalid(operation, scope: scope)
+        }
+        self.id = id
+        self.rootID = rootID
+        self.owner = owner
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.digest = digest
+        self.byteCount = byteCount
+        self.revision = revision
+    }
+
+    public var description: String { "ProtectedFileReference(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// In-memory source handle for protected-file staging; no source path or raw data is accepted.
+public enum ProtectedFileSource: Hashable, Sendable {
+    case artifact(ArtifactRef)
+    case backup(BackupContentReference)
+    case transfer(ProtectedTransferInput)
+    case existing(ProtectedFileReference)
+}
+
+public struct ProtectedFileStage: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let source: ProtectedFileSource
+    public let operation: OperationIdentity
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let digest: SHA256Digest
+    public let byteCount: UInt64
+    public let deadline: MonotonicDeadline
+
+    public init(
+        id: UUID,
+        source: ProtectedFileSource,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        digest: SHA256Digest,
+        byteCount: UInt64,
+        deadline: MonotonicDeadline
+    ) throws {
+        guard byteCount > 0 else { throw PersistenceContractFailure.invalid(operation, scope: scope) }
+        switch source {
+        case .artifact(let artifact):
+            guard artifact.byteCount == byteCount, artifact.id.digest.digest == digest else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        case .backup(let content):
+            guard content.byteCount == byteCount, content.digest == digest else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        case .transfer(let input):
+            guard input.operation == operation, input.scope == scope, input.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+            guard deadline.instant <= input.deadline.instant else {
+                throw PersistenceContractFailure.expired(operation, scope: scope)
+            }
+        case .existing(let file):
+            guard file.operation == operation, file.scope == scope, file.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+            guard file.digest == digest, file.byteCount == byteCount else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        }
+        self.id = id
+        self.source = source
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.digest = digest
+        self.byteCount = byteCount
+        self.deadline = deadline
+    }
+
+    public var description: String { "ProtectedFileStage(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A read lease exposes bounded identity/lifetime metadata only. The adapter owns actual descriptors and draining.
+public struct ProtectedFileReadLease: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let file: ProtectedFileReference
+    public let deadline: MonotonicDeadline
+
+    public init(id: UUID, file: ProtectedFileReference, deadline: MonotonicDeadline, issuedAt now: MonotonicInstant) throws {
+        guard !deadline.isExpired(at: now) else {
+            throw PersistenceContractFailure.expired(file.operation, scope: file.scope)
+        }
+        self.id = id
+        self.file = file
+        self.deadline = deadline
+    }
+
+    public var description: String { "ProtectedFileReadLease(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Typed protected-file operations. The exact root and action set come from the reused FileScope.
+public enum ProtectedFileCommand: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case stage(ProtectedFileStage)
+    case promote(ProtectedFileReference, expectedRevision: UInt64)
+    case read(ProtectedFileReference, leaseDeadline: MonotonicDeadline)
+    case remove(ProtectedFileReference, expectedRevision: UInt64)
+    case cleanupStage(ProtectedFileReference, expectedRevision: UInt64)
+
+    public var operation: OperationIdentity {
+        switch self {
+        case .stage(let value): value.operation
+        case .promote(let value, _), .read(let value, _), .remove(let value, _), .cleanupStage(let value, _): value.operation
+        }
+    }
+
+    public var scope: Scope {
+        switch self {
+        case .stage(let value): value.scope
+        case .promote(let value, _), .read(let value, _), .remove(let value, _), .cleanupStage(let value, _): value.scope
+        }
+    }
+
+    public var generations: ContextGenerations {
+        switch self {
+        case .stage(let value): value.generations
+        case .promote(let value, _), .read(let value, _), .remove(let value, _), .cleanupStage(let value, _): value.generations
+        }
+    }
+
+    public func validate(authorization: FileScope, at now: MonotonicInstant) throws {
+        if Task.isCancelled { throw PersistenceContractFailure.cancelled(operation, scope: scope) }
+        let action: FileAction
+        let owner: ProtectedValueOwner
+        let rootID: UUID
+        let revision: UInt64?
+        switch self {
+        case .stage(let stage):
+            action = .write; owner = authorization.owner; rootID = authorization.rootID; revision = nil
+            guard !stage.deadline.isExpired(at: now),
+                  stage.deadline.instant <= authorization.deadline.instant else {
+                throw PersistenceContractFailure.expired(stage.operation, scope: stage.scope)
+            }
+            if case .transfer(let input) = stage.source {
+                try input.validate(operation: stage.operation, scope: stage.scope, generations: stage.generations, at: now)
+            }
+            if case .existing(let file) = stage.source {
+                guard file.rootID == authorization.rootID, file.owner == authorization.owner else {
+                    throw PersistenceContractFailure.make(.userRejected, operation: stage.operation, scope: stage.scope)
+                }
+            }
+        case .promote(let file, let expected):
+            action = .rename; owner = file.owner; rootID = file.rootID; revision = expected
+            guard file.revision == expected else {
+                throw PersistenceContractFailure.stale(file.operation, scope: file.scope)
+            }
+        case .read(let file, let deadline):
+            action = .read; owner = file.owner; rootID = file.rootID; revision = nil
+            guard !deadline.isExpired(at: now), deadline.instant <= authorization.deadline.instant else {
+                throw PersistenceContractFailure.expired(file.operation, scope: file.scope)
+            }
+        case .remove(let file, let expected):
+            action = .delete; owner = file.owner; rootID = file.rootID; revision = expected
+            guard file.revision == expected else {
+                throw PersistenceContractFailure.stale(file.operation, scope: file.scope)
+            }
+        case .cleanupStage(let file, let expected):
+            action = .delete; owner = file.owner; rootID = file.rootID; revision = expected
+            guard file.revision == expected else {
+                throw PersistenceContractFailure.stale(file.operation, scope: file.scope)
+            }
+        }
+        try authorization.validate(
+            action: action,
+            owner: owner,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            at: now
+        )
+        guard rootID == authorization.rootID else {
+            throw PersistenceContractFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        if let revision, revision == 0 {
+            throw PersistenceContractFailure.invalid(operation, scope: scope)
+        }
+    }
+
+    public var description: String { "ProtectedFileCommand(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct FileReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum Outcome: Hashable, Sendable {
+        case staged(ProtectedFileReference)
+        case promoted(ProtectedFileReference)
+        case readLease(ProtectedFileReadLease)
+        case removed(ProtectedFileReference)
+        case cleaned(ProtectedFileReference)
+        case partial(Failure)
+        case unknown(Failure)
+    }
+
+    public let operation: OperationIdentity
+    public let rootID: UUID
+    public let owner: ProtectedValueOwner
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let outcome: Outcome
+
+    public init(command: ProtectedFileCommand, authorization: FileScope, outcome: Outcome, at now: MonotonicInstant) throws {
+        try command.validate(authorization: authorization, at: now)
+        let outcomeMatchesCommand: Bool
+        switch (command, outcome) {
+        case (.stage, .staged), (.promote, .promoted), (.read, .readLease), (.remove, .removed), (.cleanupStage, .cleaned),
+             (_, .partial), (_, .unknown):
+            outcomeMatchesCommand = true
+        default:
+            outcomeMatchesCommand = false
+        }
+        guard outcomeMatchesCommand else {
+            throw PersistenceContractFailure.make(.invariantViolation, operation: command.operation, scope: command.scope, phase: .committing)
+        }
+        switch outcome {
+        case .staged(let file):
+            guard case .stage(let stage) = command,
+                  file.digest == stage.digest,
+                  file.byteCount == stage.byteCount,
+                  file.revision > 0 else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: command.operation, scope: command.scope, phase: .committing)
+            }
+            try Self.validateReturnedFile(file, authorization: authorization, command: command)
+        case .promoted(let file):
+            let (nextRevision, overflow) = Self.expectedPromotionRevision(for: command)
+            guard case .promote(let requested, let expectedRevision) = command,
+                  !overflow,
+                  file.id == requested.id,
+                  file.digest == requested.digest,
+                  file.byteCount == requested.byteCount,
+                  file.revision == nextRevision,
+                  expectedRevision > 0 else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: command.operation, scope: command.scope, phase: .committing)
+            }
+            try Self.validateReturnedFile(file, authorization: authorization, command: command)
+        case .removed(let file), .cleaned(let file):
+            let requestedFile: ProtectedFileReference
+            switch command {
+            case .remove(let requested, _), .cleanupStage(let requested, _): requestedFile = requested
+            default: throw PersistenceContractFailure.make(.invariantViolation, operation: command.operation, scope: command.scope, phase: .committing)
+            }
+            guard file == requestedFile else {
+                throw PersistenceContractFailure.stale(command.operation, scope: command.scope)
+            }
+            try Self.validateReturnedFile(file, authorization: authorization, command: command)
+        case .readLease(let lease):
+            guard case .read(let requested, _) = command,
+                  lease.file == requested,
+                  !lease.deadline.isExpired(at: now),
+                  Self.isLeaseWithinReadCommand(lease, command: command) else {
+                throw PersistenceContractFailure.stale(command.operation, scope: command.scope)
+            }
+            try Self.validateReturnedFile(lease.file, authorization: authorization, command: command)
+        case .partial(let failure):
+            guard failure.effectCertainty == .partial,
+                  failure.operationID == nil || failure.operationID == command.operation.operationID,
+                  failure.attemptID == nil || failure.attemptID == command.operation.attemptID,
+                  failure.scope == nil || failure.scope == command.scope else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: command.operation, scope: command.scope)
+            }
+        case .unknown(let failure):
+            guard failure.code == .unknownOutcome,
+                  failure.effectCertainty == .unknown,
+                  failure.operationID == nil || failure.operationID == command.operation.operationID,
+                  failure.attemptID == nil || failure.attemptID == command.operation.attemptID,
+                  failure.scope == nil || failure.scope == command.scope else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: command.operation, scope: command.scope)
+            }
+        }
+        self.operation = command.operation
+        rootID = authorization.rootID
+        owner = authorization.owner
+        scope = command.scope
+        generations = command.generations
+        self.outcome = outcome
+    }
+
+    private static func validateReturnedFile(
+        _ file: ProtectedFileReference,
+        authorization: FileScope,
+        command: ProtectedFileCommand
+    ) throws {
+        guard file.rootID == authorization.rootID, file.owner == authorization.owner,
+              file.operation == command.operation, file.scope == command.scope,
+              file.generations == command.generations else {
+            throw PersistenceContractFailure.stale(command.operation, scope: command.scope)
+        }
+    }
+
+    private static func expectedPromotionRevision(for command: ProtectedFileCommand) -> (value: UInt64, overflow: Bool) {
+        guard case .promote(_, let revision) = command else { return (0, true) }
+        let (value, overflow) = revision.addingReportingOverflow(1)
+        return (value, overflow)
+    }
+
+    public var certainty: EffectCertainty {
+        switch outcome {
+        case .partial: .partial
+        case .unknown: .unknown
+        default: .confirmed
+        }
+    }
+
+    public var promotedReference: ProtectedFileReference? {
+        guard case .promoted(let reference) = outcome else { return nil }
+        return reference
+    }
+
+    private static func isLeaseWithinReadCommand(_ lease: ProtectedFileReadLease, command: ProtectedFileCommand) -> Bool {
+        guard case .read(_, let requestedDeadline) = command else { return false }
+        return lease.deadline.instant <= requestedDeadline.instant
+    }
+
+    public var description: String { "FileReceipt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A bounded closed journal operation over the shared operation reducer and observation envelope.
+public enum JournalCommand: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case admit(plan: OperationPlan, initialSnapshot: OperationSnapshot)
+    case transition(before: OperationSnapshot, event: OperationEvent, committedSnapshot: OperationSnapshot)
+    case commitOutcome(event: CommittedOperationEvent, installedState: AppInstalledStateSnapshot?)
+    case saveRecoveryProposal(RecoveryPlan)
+    case publishOutbox(CommittedOperationEvent)
+    case read(OperationID, after: EventSequence)
+
+    public var operationID: OperationID {
+        switch self {
+        case .admit(let plan, _): plan.operationID
+        case .transition(let before, _, _): before.operationID
+        case .commitOutcome(let event, _), .publishOutbox(let event): event.operationID
+        case .saveRecoveryProposal(let plan): plan.operationID
+        case .read(let operationID, _): operationID
+        }
+    }
+
+    public func validate(owner expectedOwner: OperationOwner, at now: MonotonicInstant) throws {
+        if Task.isCancelled { throw PersistenceContractFailure.cancelled(scope: nil) }
+        switch self {
+        case .admit(let plan, let initial):
+            guard OperationOwner.owner(for: plan.kind) == expectedOwner else {
+                throw PersistenceContractFailure.make(.userRejected, operation: OperationIdentity(operationID: plan.operationID, attemptID: initial.attemptID), scope: plan.context.scope)
+            }
+            guard initial.plan == plan,
+                  initial.state == .created,
+                  initial.revision.rawValue == 0,
+                  initial.effects.isEmpty else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: OperationIdentity(operationID: plan.operationID, attemptID: initial.attemptID), scope: plan.context.scope)
+            }
+            guard !plan.deadline.isExpired(at: now) else {
+                throw PersistenceContractFailure.expired(OperationIdentity(operationID: plan.operationID, attemptID: initial.attemptID), scope: plan.context.scope)
+            }
+        case .transition(let before, let event, let committed):
+            let envelope = try CommittedOperationEvent(before: before, event: event, committedSnapshot: committed)
+            guard envelope.owner == expectedOwner else {
+                throw PersistenceContractFailure.make(.userRejected, operation: OperationIdentity(operationID: before.operationID, attemptID: before.attemptID), scope: before.scope)
+            }
+        case .commitOutcome(let event, let installedState):
+            guard event.owner == expectedOwner, event.isTerminal else {
+                throw PersistenceContractFailure.make(.userRejected, scope: event.terminalSnapshot?.scope)
+            }
+            if let installedState,
+               installedState.operationID != event.operationID
+                || installedState.scope != event.terminalSnapshot?.scope
+                || installedState.generations != event.generations {
+                throw PersistenceContractFailure.stale(scope: event.terminalSnapshot?.scope)
+            }
+        case .saveRecoveryProposal(let plan):
+            guard plan.owner == expectedOwner else {
+                throw PersistenceContractFailure.make(.userRejected, operation: OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID), scope: plan.scope)
+            }
+            guard !plan.expiresAt.isExpired(at: now) else {
+                throw PersistenceContractFailure.expired(OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID), scope: plan.scope)
+            }
+        case .publishOutbox(let event):
+            guard event.owner == expectedOwner else {
+                throw PersistenceContractFailure.make(.userRejected, scope: event.terminalSnapshot?.scope)
+            }
+        case .read:
+            break
+        }
+    }
+
+    public var description: String { "JournalCommand(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Journal outcome receipts reference the common event/owner contracts and retain unknown outcomes.
+public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum Outcome: Hashable, Sendable {
+        case admitted(OperationSnapshot)
+        case transitioned(CommittedOperationEvent)
+        case outcomeCommitted(CommittedOperationEvent, installedState: AppInstalledStateSnapshot?)
+        case recoveryStored(RecoveryPlan)
+        case outboxPublished(CommittedOperationEvent)
+        case snapshot(OperationSnapshot?)
+        case duplicate(OperationSnapshot)
+        case unknown(Failure)
+    }
+
+    public let operationID: OperationID
+    public let owner: OperationOwner
+    public let revision: StoreRevision
+    public let outcome: Outcome
+
+    public init(command: JournalCommand, owner: OperationOwner, revision: StoreRevision, outcome: Outcome) throws {
+        let matchesCommand: Bool
+        switch (command, outcome) {
+        case (.admit, .admitted), (.transition, .transitioned), (.commitOutcome, .outcomeCommitted),
+             (.saveRecoveryProposal, .recoveryStored), (.publishOutbox, .outboxPublished), (.read, .snapshot),
+             (.admit, .duplicate), (_, .unknown):
+            matchesCommand = true
+        default:
+            matchesCommand = false
+        }
+        guard matchesCommand else {
+            throw PersistenceContractFailure.make(.invariantViolation, scope: nil)
+        }
+        let commandContext = Self.commandStoreContext(command)
+        guard commandContext.map({ revision.scope == $0.scope && revision.generations == $0.generations }) ?? true else {
+            throw PersistenceContractFailure.stale(scope: revision.scope)
+        }
+        switch outcome {
+        case .admitted(let snapshot):
+            guard case .admit(let plan, let initial) = command,
+                  snapshot == initial,
+                  snapshot.plan == plan,
+                  snapshot.operationID == command.operationID,
+                  OperationOwner.owner(for: snapshot.plan.kind) == owner else {
+                throw PersistenceContractFailure.stale(OperationIdentity(operationID: snapshot.operationID, attemptID: snapshot.attemptID), scope: snapshot.scope)
+            }
+        case .duplicate(let snapshot):
+            // A snapshot can prove admission deduplication only when it retains the exact
+            // RequestID+plan identity. Transition/effect/outbox/recovery retries require their
+            // event- or proposal-specific receipt; an operation ID alone is not command identity.
+            guard case .admit(let plan, _) = command,
+                  snapshot.plan == plan,
+                  snapshot.operationID == command.operationID,
+                  commandContext.map({ snapshot.scope == $0.scope && snapshot.generations == $0.generations }) ?? true,
+                  OperationOwner.owner(for: snapshot.plan.kind) == owner else {
+                throw PersistenceContractFailure.stale(OperationIdentity(operationID: snapshot.operationID, attemptID: snapshot.attemptID), scope: snapshot.scope)
+            }
+        case .transitioned(let event):
+            guard case .transition(let before, let requestedEvent, let committedSnapshot) = command,
+                  event == (try CommittedOperationEvent(before: before, event: requestedEvent, committedSnapshot: committedSnapshot)),
+                  event.operationID == command.operationID,
+                  event.owner == owner else {
+                throw PersistenceContractFailure.stale(scope: event.terminalSnapshot?.scope)
+            }
+        case .outboxPublished(let event):
+            guard case .publishOutbox(let requestedEvent) = command,
+                  event == requestedEvent,
+                  event.operationID == command.operationID,
+                  event.owner == owner else {
+                throw PersistenceContractFailure.stale(scope: event.terminalSnapshot?.scope)
+            }
+        case .outcomeCommitted(let event, let installedState):
+            guard case .commitOutcome(let requestedEvent, let requestedInstalledState) = command,
+                  event == requestedEvent,
+                  installedState == requestedInstalledState,
+                  event.operationID == command.operationID,
+                  event.owner == owner,
+                  event.isTerminal else {
+                throw PersistenceContractFailure.stale(scope: event.terminalSnapshot?.scope)
+            }
+        case .recoveryStored(let plan):
+            guard case .saveRecoveryProposal(let requestedPlan) = command,
+                  plan == requestedPlan,
+                  plan.operationID == command.operationID,
+                  plan.owner == owner else {
+                throw PersistenceContractFailure.stale(OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID), scope: plan.scope)
+            }
+        case .snapshot(let snapshot):
+            guard snapshot.map({ value in
+                value.operationID == command.operationID
+                    && OperationOwner.owner(for: value.plan.kind) == owner
+                    && (commandContext.map { context in
+                        value.scope == context.scope && value.generations == context.generations
+                    } ?? true)
+            }) ?? true else {
+                throw PersistenceContractFailure.stale(scope: snapshot?.scope)
+            }
+        case .unknown(let failure):
+            guard failure.code == .unknownOutcome,
+                  failure.effectCertainty == .unknown,
+                  failure.operationID == nil || failure.operationID == command.operationID,
+                  failure.attemptID == nil || failure.attemptID == Self.commandAttemptID(command),
+                  failure.scope == nil || (commandContext.map({ failure.scope == $0.scope }) ?? true) else {
+                throw PersistenceContractFailure.make(.invariantViolation, scope: revision.scope, phase: .committing)
+            }
+        }
+        operationID = command.operationID
+        self.owner = owner
+        self.revision = revision
+        self.outcome = outcome
+    }
+
+    private static func commandStoreContext(_ command: JournalCommand) -> (scope: Scope, generations: ContextGenerations)? {
+        switch command {
+        case .admit(let plan, _): (plan.context.scope, plan.context.generations)
+        case .transition(let before, _, _): (before.scope, before.generations)
+        case .commitOutcome(let event, _), .publishOutbox(let event):
+            event.terminalSnapshot.map { ($0.scope, $0.generations) }
+        case .saveRecoveryProposal(let plan): (plan.scope, plan.generations)
+        case .read: nil
+        }
+    }
+
+    private static func commandAttemptID(_ command: JournalCommand) -> AttemptID? {
+        switch command {
+        case .admit(_, let initial): initial.attemptID
+        case .transition(let before, _, _): before.attemptID
+        case .commitOutcome(let event, _), .publishOutbox(let event): event.attemptID
+        case .saveRecoveryProposal(let plan): plan.attemptID
+        case .read: nil
+        }
+    }
+
+
+    public var certainty: EffectCertainty {
+        switch outcome {
+        case .unknown: .unknown
+        case .outcomeCommitted(let event, _): event.effectCertainty ?? .confirmed
+        default: .confirmed
+        }
+    }
+
+    public var description: String { "JournalReceipt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Migration checks are named, bounded facts rather than arbitrary payloads or recovery policy.
+public enum MigrationPrerequisite: String, CaseIterable, Hashable, Sendable {
+    case sourceIntegrity
+    case destinationCompatibility
+    case mappingValidation
+    case lastGoodRecovery
+}
+
+public struct MigrationPlan: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let source: StoreSchema
+    public let destination: StoreSchema
+    public let expectedRevision: StoreRevision
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let deadline: MonotonicDeadline
+    public let requiredPrerequisites: Set<MigrationPrerequisite>
+
+    public init(
+        id: UUID,
+        source: StoreSchema,
+        destination: StoreSchema,
+        expectedRevision: StoreRevision,
+        scope: Scope,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline,
+        requiredPrerequisites: Set<MigrationPrerequisite>
+    ) throws {
+        guard source.id == destination.id,
+              destination.version > source.version,
+              expectedRevision.schemaID == source.id,
+              expectedRevision.schemaVersion == source.version,
+              expectedRevision.scope == scope,
+              expectedRevision.generations == generations,
+              !requiredPrerequisites.isEmpty else {
+            throw PersistenceContractFailure.invalid(scope: scope)
+        }
+        self.id = id
+        self.source = source
+        self.destination = destination
+        self.expectedRevision = expectedRevision
+        self.scope = scope
+        self.generations = generations
+        self.deadline = deadline
+        self.requiredPrerequisites = requiredPrerequisites
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled { throw PersistenceContractFailure.cancelled(scope: scope) }
+        guard !deadline.isExpired(at: now) else { throw PersistenceContractFailure.expired(scope: scope) }
+    }
+
+    public var description: String { "MigrationPlan(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct MigrationEvidence: Hashable, Sendable {
+    public let verifiedPrerequisites: Set<MigrationPrerequisite>
+    public let evidence: RedactedEvidence
+
+    public init(verifiedPrerequisites: Set<MigrationPrerequisite>, evidence: RedactedEvidence) throws {
+        guard !verifiedPrerequisites.isEmpty,
+              evidence.level == .independentlyObserved || evidence.level == .cryptographicallyVerified else {
+            throw PersistenceContractFailure.invalid()
+        }
+        self.verifiedPrerequisites = verifiedPrerequisites
+        self.evidence = evidence
+    }
+}
+
+public struct MigrationReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum Outcome: Hashable, Sendable {
+        case completed(StoreRevision, MigrationEvidence)
+        case rejected(Failure, lastGoodRevision: StoreRevision)
+        case interrupted(Failure, lastGoodRevision: StoreRevision)
+        case unknown(Failure, lastGoodRevision: StoreRevision)
+    }
+
+    public let planID: UUID
+    public let sourceRevision: StoreRevision
+    public let outcome: Outcome
+
+    public init(plan: MigrationPlan, outcome: Outcome) throws {
+        switch outcome {
+        case .completed(let revision, let evidence):
+            guard revision.schemaID == plan.destination.id,
+                  revision.schemaVersion == plan.destination.version,
+                  revision.scope == plan.scope,
+                  revision.generations == plan.generations,
+                  revision.value == (try plan.expectedRevision.successor()).value,
+                  plan.requiredPrerequisites.isSubset(of: evidence.verifiedPrerequisites) else {
+                throw PersistenceContractFailure.make(.invariantViolation, scope: plan.scope, phase: .committing)
+            }
+        case .rejected(let failure, let lastGood):
+            guard lastGood == plan.expectedRevision,
+                  (failure.effectCertainty == .unavailable || failure.effectCertainty == .cancelled),
+                  failure.scope == nil || failure.scope == plan.scope else {
+                throw PersistenceContractFailure.make(.invariantViolation, scope: plan.scope, phase: .committing)
+            }
+        case .interrupted(let failure, let lastGood):
+            guard lastGood == plan.expectedRevision,
+                  failure.effectCertainty == .partial,
+                  failure.scope == nil || failure.scope == plan.scope else {
+                throw PersistenceContractFailure.make(.invariantViolation, scope: plan.scope, phase: .committing)
+            }
+        case .unknown(let failure, let lastGood):
+            guard failure.code == .unknownOutcome,
+                  failure.effectCertainty == .unknown,
+                  lastGood == plan.expectedRevision,
+                  failure.scope == nil || failure.scope == plan.scope else {
+                throw PersistenceContractFailure.make(.invariantViolation, scope: plan.scope, phase: .committing)
+            }
+        }
+        planID = plan.id
+        sourceRevision = plan.expectedRevision
+        self.outcome = outcome
+    }
+
+    public var certainty: EffectCertainty {
+        switch outcome {
+        case .completed: .confirmed
+        case .rejected(let failure, _): failure.effectCertainty
+        case .interrupted: .partial
+        case .unknown: .unknown
+        }
+    }
+
+    public var description: String { "MigrationReceipt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// External adapter boundary for M17. The declaration promises no Core Data, Keychain, or filesystem behavior.
+public protocol PersistenceSecurityPort: Sendable {
+    func open(_ schema: StoreSchema) async throws -> StoreReadiness
+    func commit(_ batch: OwnerMutationBatch, expectedRevision: StoreRevision) async throws -> CommitReceipt
+    func vault(_ command: VaultCommand, authorization: VaultScope) async throws -> VaultReceipt
+    func files(_ command: ProtectedFileCommand, authorization: FileScope) async throws -> FileReceipt
+    func journal(_ command: JournalCommand, owner: OperationOwner) async throws -> JournalReceipt
+    func migrate(_ plan: MigrationPlan) async throws -> MigrationReceipt
+}
