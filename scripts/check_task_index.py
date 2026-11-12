@@ -151,9 +151,9 @@ def main():
 
     implementations = Counter(row["implementation"] for row in rows)
     validations = Counter(row["validation"] for row in rows)
-    if implementations != Counter({"DRAFT": 278, "READY": 19, "IMPLEMENTED": 36, "BLOCKED": 19}):
+    if implementations != Counter({"DRAFT": 278, "READY": 18, "IMPLEMENTED": 37, "BLOCKED": 19}):
         fail(f"implementation summary counts disagree with rows: {dict(implementations)}")
-    if validations != Counter({"NOT_RUN": 117, "PASS": 2, "BLOCKED": 233}):
+    if validations != Counter({"NOT_RUN": 116, "PASS": 2, "BLOCKED": 234}):
         fail(f"validation summary counts disagree with rows: {dict(validations)}")
 
     print(
