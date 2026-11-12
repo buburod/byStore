@@ -11,7 +11,7 @@ use packet::{AfcPacket, AfcPacketHeader};
 use tracing::warn;
 
 use crate::{
-    Idevice, IdeviceError, IdeviceService,
+    Idevice, IdeviceError, IdeviceService, ServiceTransportPolicy,
     afc::file::{FileDescriptor, OwnedFileDescriptor},
     lockdown::LockdownClient,
     obf,
@@ -98,17 +98,18 @@ impl AfcClient {
     ) -> Result<Self, IdeviceError> {
         let mut lockdown = LockdownClient::connect(provider).await?;
 
-        let legacy = lockdown
-            .start_session(&provider.get_pairing_file().await?)
+        let pairing_file = provider.get_pairing_file().await?;
+        let legacy = lockdown.start_session(&pairing_file).await?;
+        let service_name = obf!("com.apple.afc2");
+        let transport_policy = ServiceTransportPolicy::TlsRequired
+            .combine(provider.service_transport_policy(&service_name));
+        let (port, ssl) = lockdown
+            .start_service_with_policy(service_name, None, transport_policy)
             .await?;
-
-        let (port, ssl) = lockdown.start_service(obf!("com.apple.afc2")).await?;
 
         let mut idevice = provider.connect(port).await?;
         if ssl {
-            idevice
-                .start_session(&provider.get_pairing_file().await?, legacy)
-                .await?;
+            idevice.start_session(&pairing_file, legacy).await?;
         }
 
         Self::from_stream(idevice).await

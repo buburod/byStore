@@ -1,0 +1,3015 @@
+diff --git a/idevice/src/lib.rs b/idevice/src/lib.rs
+--- a/idevice/src/lib.rs
++++ b/idevice/src/lib.rs
+@@ -78,6 +78,30 @@
+ // Blanket implementation for any compatible type
+ impl<T: AsyncRead + AsyncWrite + Unpin + Send + Sync + std::fmt::Debug> ReadWrite for T {}
+ 
++/// Authorization policy for the transport opened after Lockdown StartService.
++///
++/// The Lockdown response is still validated against this policy. Plaintext is
++/// accepted only when both the selected service and connection provider opt in.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum ServiceTransportPolicy {
++    /// Require the service connection to establish paired TLS.
++    TlsRequired,
++    /// Permit a service connection without TLS when the peer explicitly reports
++    /// `EnableServiceSSL = false` or omits the field.
++    PlaintextExplicitlyPermitted,
++}
++
++impl ServiceTransportPolicy {
++    pub(crate) fn combine(self, route: Self) -> Self {
++        match (self, route) {
++            (Self::PlaintextExplicitlyPermitted, Self::PlaintextExplicitlyPermitted) => {
++                Self::PlaintextExplicitlyPermitted
++            }
++            _ => Self::TlsRequired,
++        }
++    }
++}
++
+ /// Interface for services that can be connected to on an iOS device
+ ///
+ /// Implement this trait to define new services that can be accessed through the
+@@ -86,6 +110,13 @@
+     /// Returns the service name as advertised by the device
+     fn service_name() -> std::borrow::Cow<'static, str>;
+ 
++    /// Returns the policy for this service's separate connection. The secure
++    /// default preserves source compatibility while refusing unqualified
++    /// plaintext; a service must opt in explicitly to permit it.
++    fn service_transport_policy() -> ServiceTransportPolicy {
++        ServiceTransportPolicy::TlsRequired
++    }
++
+     /// Establishes a connection to this service
+     ///
+     /// # Arguments
+@@ -99,22 +130,38 @@
+     async fn connect(provider: &dyn IdeviceProvider) -> Result<Self, IdeviceError> {
+         let mut lockdown = LockdownClient::connect(provider).await?;
+ 
+-        let legacy = lockdown
+-            .start_session(&provider.get_pairing_file().await?)
+-            .await?;
++        // Freeze one pairing record for the entire Lockdown/service connection.
++        // A provider that changes records while awaits are in flight must not
++        // silently switch the certificate authority between the two sessions.
++        let pairing_file = provider.get_pairing_file().await?;
++        let legacy = lockdown.start_session(&pairing_file).await?;
+         // Best-effort fetch UDID for downstream defaults (e.g., MobileBackup2 Target/Source identifiers)
+         let udid_value = match lockdown.get_value(Some("UniqueDeviceID"), None).await {
+             Ok(v) => v.as_string().map(|s| s.to_string()),
+             Err(_) => None,
+         };
+ 
+-        let (port, ssl) = lockdown.start_service(Self::service_name()).await?;
++        if pairing_file
++            .udid
++            .as_deref()
++            .zip(udid_value.as_deref())
++            .is_some_and(|(paired, observed)| paired != observed)
++        {
++            return Err(IdeviceError::UnexpectedResponse(
++                "Lockdown device identity does not match the pairing record".into(),
++            ));
++        }
++
++        let service_name = Self::service_name();
++        let transport_policy = Self::service_transport_policy()
++            .combine(provider.service_transport_policy(service_name.as_ref()));
++        let (port, ssl) = lockdown
++            .start_service_with_policy(service_name, None, transport_policy)
++            .await?;
+ 
+         let mut idevice = provider.connect(port).await?;
+         if ssl {
+-            idevice
+-                .start_session(&provider.get_pairing_file().await?, legacy)
+-                .await?;
++            idevice.start_session(&pairing_file, legacy).await?;
+         }
+ 
+         if let Some(udid) = udid_value {
+@@ -229,6 +276,25 @@
+     udid: Option<String>,
+ }
+ 
++/// The mutation whose device-side completion may require reconciliation.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum MutationKind {
++    ProvisioningProfileInstall,
++    ProvisioningProfileRemove,
++    ApplicationInstall,
++    ApplicationUpgrade,
++    ApplicationUninstall,
++}
++
++/// Why a submitted mutation cannot be reported as committed or failed.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum MutationUnknownReason {
++    SubmissionUncertain,
++    ResponseLost,
++    MalformedAcknowledgement,
++    ContradictoryAcknowledgement,
++}
++
+ impl Idevice {
+     /// Creates a new device connection handle
+     ///
+@@ -340,7 +406,9 @@
+     /// Returns `IdeviceError` if serialization or transmission fails
+     async fn send_plist(&mut self, message: plist::Value) -> Result<(), IdeviceError> {
+         if let Some(socket) = &mut self.socket {
+-            debug!("Sending plist: {}", pretty_print_plist(&message));
++            // Plist payloads can contain escrow bags, pairing material and account/device data.
++            // Keep diagnostics to protocol metadata and never serialize the payload into logs.
++            debug!("Sending plist request");
+ 
+             let buf = Vec::new();
+             let mut writer = BufWriter::new(buf);
+@@ -357,6 +425,48 @@
+         }
+     }
+ 
++    /// Sends a mutating plist without logging its payload. Once transport write
++    /// begins, an error can follow a partial submission and therefore remains an
++    /// unknown effect for the operation owner to reconcile.
++    async fn send_mutation_plist(
++        &mut self,
++        message: plist::Value,
++        kind: MutationKind,
++    ) -> Result<(), IdeviceError> {
++        let Some(socket) = &mut self.socket else {
++            return Err(IdeviceError::NoEstablishedConnection);
++        };
++
++        let mut encoded = Vec::new();
++        message.to_writer_xml(&mut encoded)?;
++        let length = u32::try_from(encoded.len()).map_err(|_| IdeviceError::IntegerOverflow)?;
++        let prefix = length.to_be_bytes();
++
++        socket
++            .write_all(&prefix)
++            .await
++            .map_err(|_| IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::SubmissionUncertain,
++            })?;
++        socket
++            .write_all(&encoded)
++            .await
++            .map_err(|_| IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::SubmissionUncertain,
++            })?;
++        socket
++            .flush()
++            .await
++            .map_err(|_| IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::SubmissionUncertain,
++            })?;
++
++        Ok(())
++    }
++
+     /// Sends a binary plist-formatted message to the device
+     ///
+     /// # Arguments
+@@ -367,7 +477,7 @@
+     #[allow(dead_code)]
+     async fn send_bplist(&mut self, message: plist::Value) -> Result<(), IdeviceError> {
+         if let Some(socket) = &mut self.socket {
+-            debug!("Sending plist: {}", pretty_print_plist(&message));
++            debug!("Sending binary plist request");
+ 
+             let buf = Vec::new();
+             let mut writer = BufWriter::new(buf);
+@@ -552,36 +662,11 @@
+     async fn read_plist(&mut self) -> Result<plist::Dictionary, IdeviceError> {
+         let res = self.read_plist_value().await?;
+         let res: plist::Dictionary = plist::from_value(&res)?;
+-        debug!("Received plist: {}", pretty_print_dictionary(&res));
+-
+-        if let Some(e) = res.get("Error") {
+-            let e = match e {
+-                plist::Value::String(e) => e.to_string(),
+-                plist::Value::Integer(e) => {
+-                    if let Some(error_string) = res.get("ErrorString").and_then(|x| x.as_string()) {
+-                        error_string.to_string()
+-                    } else {
+-                        e.to_string()
+-                    }
+-                }
+-                _ => {
+-                    tracing::error!("Error is not a string or integer from read_plist: {e:?}");
+-                    return Err(IdeviceError::UnexpectedResponse(
+-                        "error value is not a string or integer".to_string(),
+-                    ));
+-                }
+-            };
+-            if let Some(e) = IdeviceError::from_device_error_type(e.as_str(), &res) {
+-                return Err(e);
+-            } else {
+-                let msg =
+-                    if let Some(desc) = res.get("ErrorDescription").and_then(|x| x.as_string()) {
+-                        format!("{} ({})", e, desc)
+-                    } else {
+-                        e
+-                    };
+-                return Err(IdeviceError::UnknownErrorType(msg));
+-            }
++        // Responses can contain certificates, escrow material and private device data.
++        debug!("Received plist response");
++
++        if let Some(error) = device_error_from_response(&res)? {
++            return Err(error);
+         }
+         Ok(res)
+     }
+@@ -665,10 +750,14 @@
+             let config = sni::create_client_config(pairing_file)?;
+             let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
+ 
+-            let socket = self.socket.take().unwrap();
+-            let socket = connector
+-                .connect(ServerName::try_from("Device").unwrap(), socket)
+-                .await?;
++            let socket = self
++                .socket
++                .take()
++                .ok_or(IdeviceError::NoEstablishedConnection)?;
++            let server_name = ServerName::try_from("Device").map_err(|_| {
++                IdeviceError::UnexpectedResponse("invalid Lockdown TLS server name".into())
++            })?;
++            let socket = connector.connect(server_name, socket).await?;
+ 
+             self.socket = Some(Box::new(socket));
+ 
+@@ -678,6 +767,9 @@
+         {
+             let mut connector =
+                 openssl::ssl::SslConnector::builder(openssl::ssl::SslMethod::tls())?;
++            connector
++                .cert_store_mut()
++                .add_cert(pairing_file.root_certificate.clone())?;
+             if legacy {
+                 connector.set_min_proto_version(Some(openssl::ssl::SslVersion::SSL3))?;
+                 connector.set_max_proto_version(Some(openssl::ssl::SslVersion::TLS1))?;
+@@ -685,14 +777,38 @@
+                 connector.set_options(openssl::ssl::SslOptions::ALLOW_UNSAFE_LEGACY_RENEGOTIATION);
+             }
+ 
+-            let mut connector = connector.build().configure()?.into_ssl("Device")?;
++            let mut connector = connector
++                .build()
++                .configure()?
++                // Pairing authenticates the exact leaf certificate below; the
++                // protocol does not define a DNS name for Lockdown devices.
++                .verify_hostname(false)
++                .into_ssl("Device")?;
+ 
+             connector.set_certificate(&pairing_file.host_certificate)?;
+             connector.set_private_key(&pairing_file.host_private_key)?;
+-            connector.set_verify(openssl::ssl::SslVerifyMode::empty());
+-            let socket = self.socket.take().unwrap();
++            connector.set_verify(openssl::ssl::SslVerifyMode::PEER);
++            let socket = self
++                .socket
++                .take()
++                .ok_or(IdeviceError::NoEstablishedConnection)?;
+             let mut ssl_stream = tokio_openssl::SslStream::new(connector, socket)?;
+             std::pin::Pin::new(&mut ssl_stream).connect().await?;
++
++            if ssl_stream.ssl().verify_result() != openssl::x509::X509VerifyResult::OK {
++                return Err(IdeviceError::UnexpectedResponse(
++                    "paired device certificate chain verification failed".into(),
++                ));
++            }
++            let peer_certificate = ssl_stream.ssl().peer_certificate().ok_or_else(|| {
++                IdeviceError::UnexpectedResponse("TLS peer omitted its certificate".into())
++            })?;
++            if peer_certificate.to_der()? != pairing_file.device_certificate.to_der()? {
++                return Err(IdeviceError::UnexpectedResponse(
++                    "TLS peer certificate does not match the pairing record".into(),
++                ));
++            }
++
+             self.socket = Some(Box::new(ssl_stream));
+ 
+             Ok(())
+@@ -782,6 +898,11 @@
+     NotEnoughBytes(usize, usize),
+     #[error("integer overflow")]
+     IntegerOverflow,
++    #[error("mutation outcome is unknown and requires reconciliation")]
++    MutationOutcomeUnknown {
++        kind: MutationKind,
++        reason: MutationUnknownReason,
++    },
+     #[cfg(feature = "_http")]
+     #[error("HTTP request failed: {0}")]
+     Http(String),
+@@ -948,24 +1069,21 @@
+                 let detailed_error = context
+                     .get("DetailedError")
+                     .and_then(|d| d.as_string())
+-                    .unwrap_or("No context")
+-                    .to_string();
++                    .unwrap_or("No context");
+ 
+                 if detailed_error.contains("There is no matching entry in the device map for") {
+                     Some(Self::ImageNotMounted)
+                 } else {
+-                    Some(Self::InternalError(detailed_error))
++                    // Device-controlled details can include sensitive paths or identifiers.
++                    Some(Self::InternalError(
++                        "device reported an internal error".into(),
++                    ))
+                 }
+             }
+             #[cfg(feature = "installation_proxy")]
+-            "ApplicationVerificationFailed" => {
+-                let msg = context
+-                    .get("ErrorDescription")
+-                    .and_then(|x| x.as_string())
+-                    .unwrap_or("No context")
+-                    .to_string();
+-                Some(Self::ApplicationVerificationFailed(msg))
+-            }
++            "ApplicationVerificationFailed" => Some(Self::ApplicationVerificationFailed(
++                "device rejected application verification".into(),
++            )),
+             _ => None,
+         }
+     }
+@@ -992,6 +1110,7 @@
+             IdeviceError::AddrParseError(_) => 9,
+             IdeviceError::NotEnoughBytes(_, _) => 10,
+             IdeviceError::IntegerOverflow => 11,
++            IdeviceError::MutationOutcomeUnknown { .. } => 209,
+             #[cfg(feature = "_http")]
+             IdeviceError::Http(_) => 12,
+ 
+@@ -1107,3 +1226,220 @@
+         }
+     }
+ }
++
++/// Converts a response's explicit Lockdown/device error field to a typed failure without
++/// returning device-controlled free text in diagnostics. `ErrorString`, `DetailedError` and
++/// `ErrorDescription` may help classify known errors, but unknown values are never echoed.
++fn device_error_from_response(
++    response: &plist::Dictionary,
++) -> Result<Option<IdeviceError>, IdeviceError> {
++    let Some(error) = response.get("Error") else {
++        return Ok(None);
++    };
++
++    let error_name = match error {
++        plist::Value::String(error) => error.as_str(),
++        plist::Value::Integer(_) => match response
++            .get("ErrorString")
++            .and_then(plist::Value::as_string)
++        {
++            Some(error_string) => error_string,
++            None => {
++                return Ok(Some(IdeviceError::UnknownErrorType(
++                    "unrecognized device error".into(),
++                )));
++            }
++        },
++        _ => {
++            return Err(IdeviceError::UnexpectedResponse(
++                "error value is not a string or integer".to_string(),
++            ));
++        }
++    };
++
++    let typed = IdeviceError::from_device_error_type(error_name, response)
++        .unwrap_or_else(|| IdeviceError::UnknownErrorType("unrecognized device error".into()));
++    Ok(Some(typed))
++}
++
++#[cfg(all(test, feature = "misagent"))]
++mod bst_dev_0032_tests {
++    use std::{
++        io,
++        pin::Pin,
++        task::{Context, Poll},
++    };
++
++    use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
++
++    use super::*;
++
++    #[test]
++    fn device_error_responses_keep_typed_failures_and_redact_free_text() {
++        let sensitive = "synthetic-sensitive-device-diagnostic";
++
++        let mut internal = plist::Dictionary::new();
++        internal.insert("Error".into(), plist::Value::String("InternalError".into()));
++        internal.insert(
++            "DetailedError".into(),
++            plist::Value::String(sensitive.into()),
++        );
++        let internal_error = device_error_from_response(&internal)
++            .expect("valid error envelope")
++            .expect("explicit device error");
++        assert!(matches!(internal_error, IdeviceError::InternalError(_)));
++        assert!(!format!("{internal_error:?} {internal_error}").contains(sensitive));
++
++        let mut known = plist::Dictionary::new();
++        known.insert("Error".into(), plist::Value::String("DeviceLocked".into()));
++        known.insert(
++            "ErrorDescription".into(),
++            plist::Value::String(sensitive.into()),
++        );
++        let known_error = device_error_from_response(&known)
++            .expect("valid error envelope")
++            .expect("explicit device error");
++        assert!(matches!(known_error, IdeviceError::DeviceLocked));
++        assert!(!format!("{known_error:?} {known_error}").contains(sensitive));
++
++        let mut unknown = plist::Dictionary::new();
++        unknown.insert("Error".into(), plist::Value::String(sensitive.into()));
++        unknown.insert(
++            "ErrorDescription".into(),
++            plist::Value::String(sensitive.into()),
++        );
++        let unknown_error = device_error_from_response(&unknown)
++            .expect("valid error envelope")
++            .expect("explicit device error");
++        assert!(matches!(
++            &unknown_error,
++            IdeviceError::UnknownErrorType(value) if value == "unrecognized device error"
++        ));
++        assert!(!format!("{unknown_error:?} {unknown_error}").contains(sensitive));
++
++        let mut integer_error = plist::Dictionary::new();
++        integer_error.insert("Error".into(), plist::Value::Integer(42.into()));
++        integer_error.insert("ErrorString".into(), plist::Value::String(sensitive.into()));
++        let integer_error = device_error_from_response(&integer_error)
++            .expect("valid error envelope")
++            .expect("explicit device error");
++        assert!(matches!(
++            &integer_error,
++            IdeviceError::UnknownErrorType(value) if value == "unrecognized device error"
++        ));
++        assert!(!format!("{integer_error:?} {integer_error}").contains(sensitive));
++
++        let mut malformed = plist::Dictionary::new();
++        malformed.insert("Error".into(), plist::Value::Boolean(true));
++        let malformed_error = device_error_from_response(&malformed)
++            .expect_err("malformed Error must reject the response");
++        assert!(!format!("{malformed_error:?} {malformed_error}").contains(sensitive));
++    }
++
++    #[cfg(feature = "installation_proxy")]
++    #[test]
++    fn application_verification_diagnostic_does_not_echo_device_text() {
++        let mut response = plist::Dictionary::new();
++        response.insert(
++            "Error".into(),
++            plist::Value::String("ApplicationVerificationFailed".into()),
++        );
++        response.insert(
++            "ErrorDescription".into(),
++            plist::Value::String("synthetic-sensitive-device-diagnostic".into()),
++        );
++        let error = device_error_from_response(&response)
++            .expect("valid error envelope")
++            .expect("explicit device error");
++        assert!(matches!(
++            error,
++            IdeviceError::ApplicationVerificationFailed(_)
++        ));
++        assert!(!format!("{error:?} {error}").contains("synthetic-sensitive-device-diagnostic"));
++    }
++
++    #[derive(Debug)]
++    struct PartialWriteThenFail {
++        wrote_one_byte: bool,
++    }
++
++    impl AsyncRead for PartialWriteThenFail {
++        fn poll_read(
++            self: Pin<&mut Self>,
++            _context: &mut Context<'_>,
++            _buffer: &mut ReadBuf<'_>,
++        ) -> Poll<io::Result<()>> {
++            Poll::Ready(Ok(()))
++        }
++    }
++
++    impl AsyncWrite for PartialWriteThenFail {
++        fn poll_write(
++            mut self: Pin<&mut Self>,
++            _context: &mut Context<'_>,
++            buffer: &[u8],
++        ) -> Poll<io::Result<usize>> {
++            if !self.wrote_one_byte {
++                self.wrote_one_byte = true;
++                Poll::Ready(Ok(buffer.len().min(1)))
++            } else {
++                Poll::Ready(Err(io::Error::new(
++                    io::ErrorKind::BrokenPipe,
++                    "synthetic transport failure",
++                )))
++            }
++        }
++
++        fn poll_flush(self: Pin<&mut Self>, _context: &mut Context<'_>) -> Poll<io::Result<()>> {
++            Poll::Ready(Ok(()))
++        }
++
++        fn poll_shutdown(self: Pin<&mut Self>, _context: &mut Context<'_>) -> Poll<io::Result<()>> {
++            Poll::Ready(Ok(()))
++        }
++    }
++
++    #[tokio::test]
++    async fn partial_mutation_submission_is_unknown_and_redacted() {
++        let transport = PartialWriteThenFail {
++            wrote_one_byte: false,
++        };
++        let mut device = Idevice::new(Box::new(transport), "synthetic");
++        let result = device
++            .send_mutation_plist(
++                plist!({ "MessageType": "Install", "Profile": "synthetic-sensitive-fixture" }),
++                MutationKind::ProvisioningProfileInstall,
++            )
++            .await;
++
++        let Err(
++            error @ IdeviceError::MutationOutcomeUnknown {
++                kind: MutationKind::ProvisioningProfileInstall,
++                reason: MutationUnknownReason::SubmissionUncertain,
++            },
++        ) = result
++        else {
++            panic!("partial mutation submission must remain unknown")
++        };
++        assert!(!format!("{error:?}").contains("synthetic-sensitive-fixture"));
++        assert_eq!(error.code(), 209);
++    }
++
++    #[tokio::test]
++    async fn mutation_without_a_connection_is_rejected_before_submission() {
++        let mut device = Idevice {
++            socket: None,
++            label: "synthetic".into(),
++            udid: None,
++        };
++        assert!(matches!(
++            device
++                .send_mutation_plist(
++                    plist!({ "MessageType": "Install", "Profile": "synthetic" }),
++                    MutationKind::ProvisioningProfileInstall,
++                )
++                .await,
++            Err(IdeviceError::NoEstablishedConnection)
++        ));
++    }
++}
+diff --git a/idevice/src/provider.rs b/idevice/src/provider.rs
+--- a/idevice/src/provider.rs
++++ b/idevice/src/provider.rs
+@@ -13,7 +13,7 @@
+ #[cfg(feature = "tcp")]
+ use tokio::net::TcpStream;
+ 
+-use crate::{Idevice, IdeviceError, ReadWrite, pairing_file::PairingFile};
++use crate::{Idevice, IdeviceError, ReadWrite, ServiceTransportPolicy, pairing_file::PairingFile};
+ 
+ #[cfg(feature = "usbmuxd")]
+ use crate::usbmuxd::UsbmuxdAddr;
+@@ -37,6 +37,13 @@
+ 
+     /// Returns a label identifying this provider/connection
+     fn label(&self) -> &str;
++
++    /// Returns route authorization for a named service. Providers that cannot
++    /// establish a stronger route guarantee fail closed by requiring TLS.
++    /// A service can permit plaintext only when this route policy also opts in.
++    fn service_transport_policy(&self, _service_name: &str) -> ServiceTransportPolicy {
++        ServiceTransportPolicy::TlsRequired
++    }
+ 
+     /// Retrieves the pairing file needed for secure communication
+     ///
+@@ -99,6 +106,11 @@
+         &self.label
+     }
+ 
++    fn service_transport_policy(&self, _service_name: &str) -> ServiceTransportPolicy {
++        // Direct network connections never authorize a plaintext service stream.
++        ServiceTransportPolicy::TlsRequired
++    }
++
+     /// Returns the pairing file (cloned from the provider)
+     fn get_pairing_file(
+         &self,
+@@ -153,6 +165,12 @@
+         &self.label
+     }
+ 
++    fn service_transport_policy(&self, _service_name: &str) -> ServiceTransportPolicy {
++        // usbmuxd identifies a forwarding route, not proof of the physical
++        // device transport; do not infer plaintext authority from it.
++        ServiceTransportPolicy::TlsRequired
++    }
++
+     /// Retrieves the pairing record from usbmuxd
+     fn get_pairing_file(
+         &self,
+diff --git a/idevice/src/services/afc/mod.rs b/idevice/src/services/afc/mod.rs
+--- a/idevice/src/services/afc/mod.rs
++++ b/idevice/src/services/afc/mod.rs
+@@ -11,7 +11,7 @@
+ use tracing::warn;
+ 
+ use crate::{
+-    Idevice, IdeviceError, IdeviceService,
++    Idevice, IdeviceError, IdeviceService, ServiceTransportPolicy,
+     afc::file::{FileDescriptor, OwnedFileDescriptor},
+     lockdown::LockdownClient,
+     obf,
+@@ -98,17 +98,18 @@
+     ) -> Result<Self, IdeviceError> {
+         let mut lockdown = LockdownClient::connect(provider).await?;
+ 
+-        let legacy = lockdown
+-            .start_session(&provider.get_pairing_file().await?)
++        let pairing_file = provider.get_pairing_file().await?;
++        let legacy = lockdown.start_session(&pairing_file).await?;
++        let service_name = obf!("com.apple.afc2");
++        let transport_policy = ServiceTransportPolicy::TlsRequired
++            .combine(provider.service_transport_policy(&service_name));
++        let (port, ssl) = lockdown
++            .start_service_with_policy(service_name, None, transport_policy)
+             .await?;
+-
+-        let (port, ssl) = lockdown.start_service(obf!("com.apple.afc2")).await?;
+ 
+         let mut idevice = provider.connect(port).await?;
+         if ssl {
+-            idevice
+-                .start_session(&provider.get_pairing_file().await?, legacy)
+-                .await?;
++            idevice.start_session(&pairing_file, legacy).await?;
+         }
+ 
+         Self::from_stream(idevice).await
+diff --git a/idevice/src/services/crashreportcopymobile.rs b/idevice/src/services/crashreportcopymobile.rs
+--- a/idevice/src/services/crashreportcopymobile.rs
++++ b/idevice/src/services/crashreportcopymobile.rs
+@@ -9,7 +9,10 @@
+ 
+ use tracing::{debug, warn};
+ 
+-use crate::{Idevice, IdeviceError, IdeviceService, afc::AfcClient, lockdown::LockdownClient, obf};
++use crate::{
++    Idevice, IdeviceError, IdeviceService, ServiceTransportPolicy, afc::AfcClient,
++    lockdown::LockdownClient, obf,
++};
+ 
+ /// Client for managing crash logs on an iOS device.
+ ///
+@@ -128,19 +131,19 @@
+ ) -> Result<(), IdeviceError> {
+     let mut lockdown = LockdownClient::connect(provider).await?;
+ 
+-    let legacy = lockdown
+-        .start_session(&provider.get_pairing_file().await?)
+-        .await?;
++    let pairing_file = provider.get_pairing_file().await?;
++    let legacy = lockdown.start_session(&pairing_file).await?;
++    let service_name = obf!("com.apple.crashreportmover");
++    let transport_policy = ServiceTransportPolicy::TlsRequired
++        .combine(provider.service_transport_policy(&service_name));
+ 
+     let (port, ssl) = lockdown
+-        .start_service(obf!("com.apple.crashreportmover"))
++        .start_service_with_policy(service_name, None, transport_policy)
+         .await?;
+ 
+     let mut idevice = provider.connect(port).await?;
+     if ssl {
+-        idevice
+-            .start_session(&provider.get_pairing_file().await?, legacy)
+-            .await?;
++        idevice.start_session(&pairing_file, legacy).await?;
+     }
+ 
+     let res = idevice.read_raw(4).await?;
+diff --git a/idevice/src/services/dvt/mod.rs b/idevice/src/services/dvt/mod.rs
+--- a/idevice/src/services/dvt/mod.rs
++++ b/idevice/src/services/dvt/mod.rs
+@@ -2,7 +2,7 @@
+ 
+ use crate::provider::IdeviceProvider;
+ use crate::services::lockdown::LockdownClient;
+-use crate::{Idevice, IdeviceError, ReadWrite, obf};
++use crate::{Idevice, IdeviceError, ReadWrite, ServiceTransportPolicy, obf};
+ 
+ #[cfg(feature = "application_listing")]
+ pub mod application_listing;
+@@ -63,9 +63,8 @@
+         // Establish Lockdown session
+         let mut lockdown = LockdownClient::connect(provider).await?;
+ 
+-        let legacy = lockdown
+-            .start_session(&provider.get_pairing_file().await?)
+-            .await?;
++        let pairing_file = provider.get_pairing_file().await?;
++        let legacy = lockdown.start_session(&pairing_file).await?;
+ 
+         // Try main Instruments service first, then DVTSecureSocketProxy (seen on iOS 14)
+         let try_names = [
+@@ -75,13 +74,16 @@
+ 
+         let mut last_err: Option<IdeviceError> = None;
+         for name in try_names {
+-            match lockdown.start_service(name).await {
++            let transport_policy = ServiceTransportPolicy::TlsRequired
++                .combine(provider.service_transport_policy(&name));
++            match lockdown
++                .start_service_with_policy(name, None, transport_policy)
++                .await
++            {
+                 Ok((port, ssl)) => {
+                     let mut idevice = provider.connect(port).await?;
+                     if ssl {
+-                        idevice
+-                            .start_session(&provider.get_pairing_file().await?, legacy)
+-                            .await?;
++                        idevice.start_session(&pairing_file, legacy).await?;
+                     }
+                     // Convert to transport and build client
+                     let socket = idevice
+diff --git a/idevice/src/services/dvt/xctest/mod.rs b/idevice/src/services/dvt/xctest/mod.rs
+--- a/idevice/src/services/dvt/xctest/mod.rs
++++ b/idevice/src/services/dvt/xctest/mod.rs
+@@ -39,7 +39,7 @@
+ #[cfg(feature = "wda")]
+ use crate::services::wda_bridge::WdaBridge;
+ use crate::{
+-    IdeviceError, IdeviceService, ReadWrite,
++    IdeviceError, IdeviceService, ReadWrite, ServiceTransportPolicy,
+     dvt::message::{AuxValue, Message},
+     provider::{IdeviceProvider, RsdProvider},
+     services::{
+@@ -443,19 +443,21 @@
+     read_greeting: bool,
+ ) -> Result<RemoteServerClient<Box<dyn ReadWrite>>, IdeviceError> {
+     let mut lockdown = LockdownClient::connect(provider).await?;
+-    lockdown
+-        .start_session(&provider.get_pairing_file().await?)
+-        .await?;
++    let pairing_file = provider.get_pairing_file().await?;
++    let legacy = lockdown.start_session(&pairing_file).await?;
+ 
+     let mut last_err: Option<IdeviceError> = None;
+     for &name in service_names {
+-        match lockdown.start_service(name).await {
++        let transport_policy =
++            ServiceTransportPolicy::TlsRequired.combine(provider.service_transport_policy(name));
++        match lockdown
++            .start_service_with_policy(name, None, transport_policy)
++            .await
++        {
+             Ok((port, ssl)) => {
+                 let mut idevice = provider.connect(port).await?;
+                 if ssl {
+-                    idevice
+-                        .start_session(&provider.get_pairing_file().await?, false)
+-                        .await?;
++                    idevice.start_session(&pairing_file, legacy).await?;
+                 }
+                 let socket = idevice
+                     .get_socket()
+diff --git a/idevice/src/services/installation_proxy.rs b/idevice/src/services/installation_proxy.rs
+--- a/idevice/src/services/installation_proxy.rs
++++ b/idevice/src/services/installation_proxy.rs
+@@ -8,7 +8,176 @@
+ use plist::Dictionary;
+ use tracing::warn;
+ 
+-use crate::{Idevice, IdeviceError, IdeviceService, obf};
++use crate::{Idevice, IdeviceError, IdeviceService, MutationKind, MutationUnknownReason, obf};
++
++enum CompletionUpdate {
++    Progress(Option<u64>),
++    Complete,
++}
++
++// Observed Apple installation_proxy progress values. The pinned C client treats
++// only `Complete` as terminal and forwards the remaining status string without
++// validating an enum; keeping a local finite allowlist ensures future or
++// malformed values cannot be mistaken for progress.
++const INSTALLATION_PROXY_PROGRESS_STATUSES: &[&str] = &[
++    "CreatingStagingDirectory",
++    "ExtractingPackage",
++    "InspectingPackage",
++    "TakingInstallLock",
++    "PreflightingApplication",
++    "InstallingEmbeddedProfile",
++    "VerifyingApplication",
++    "CreatingContainer",
++    "InstallingApplication",
++    "PostflightingApplication",
++    "SandboxingApplication",
++    "GeneratingApplicationMap",
++];
++
++const INSTALLATION_PROXY_FAILURE_STATUSES: &[&str] =
++    &["Error", "Failed", "Failure", "Canceled", "Cancelled"];
++
++fn is_explicit_device_failure(error: &IdeviceError) -> bool {
++    match error {
++        IdeviceError::UnknownErrorType(_)
++        | IdeviceError::GetProhibited
++        | IdeviceError::InvalidHostID
++        | IdeviceError::SessionInactive
++        | IdeviceError::DeviceLocked
++        | IdeviceError::DeveloperModeNotEnabled
++        | IdeviceError::UnsupportedWatchKey
++        | IdeviceError::MalformedCommand
++        | IdeviceError::InternalError(_)
++        | IdeviceError::ApplicationVerificationFailed(_) => true,
++        #[cfg(feature = "pair")]
++        IdeviceError::PairingDialogResponsePending
++        | IdeviceError::UserDeniedPairing
++        | IdeviceError::PasswordProtected => true,
++        _ => false,
++    }
++}
++
++fn classify_completion_update(
++    response: &Dictionary,
++    kind: MutationKind,
++) -> Result<CompletionUpdate, IdeviceError> {
++    let status_value = response.get("Status");
++    let status = status_value.and_then(plist::Value::as_string);
++
++    let error = match response.get("Error") {
++        Some(plist::Value::String(error)) if !error.trim().is_empty() => Some(error.as_str()),
++        Some(_) => {
++            return Err(IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::MalformedAcknowledgement,
++            });
++        }
++        None => None,
++    };
++    let error_description = match response.get("ErrorDescription") {
++        Some(plist::Value::String(description)) if !description.trim().is_empty() => {
++            Some(description.as_str())
++        }
++        Some(_) => {
++            return Err(IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::MalformedAcknowledgement,
++            });
++        }
++        None => None,
++    };
++
++    if error_description.is_some() {
++        if status == Some("Complete")
++            || status.is_some_and(|status| INSTALLATION_PROXY_PROGRESS_STATUSES.contains(&status))
++        {
++            return Err(IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++            });
++        }
++        // The pinned client treats a non-empty ErrorDescription as an explicit
++        // device rejection even when Error is absent. Unknown status-only
++        // responses remain uncertain; this is the protocol's rejection field.
++        return Err(InstallationProxyError::OperationFailed(
++            "device rejected the operation".into(),
++        )
++        .into());
++    }
++
++    if let Some(_error) = error {
++        if status == Some("Complete")
++            || status.is_some_and(|status| INSTALLATION_PROXY_PROGRESS_STATUSES.contains(&status))
++        {
++            return Err(IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++            });
++        }
++        if status.is_some_and(|status| INSTALLATION_PROXY_FAILURE_STATUSES.contains(&status)) {
++            return Err(InstallationProxyError::OperationFailed(
++                "device rejected the operation".into(),
++            )
++            .into());
++        }
++        return Err(IdeviceError::MutationOutcomeUnknown {
++            kind,
++            reason: MutationUnknownReason::MalformedAcknowledgement,
++        });
++    }
++
++    let status = status.filter(|status| !status.trim().is_empty()).ok_or(
++        IdeviceError::MutationOutcomeUnknown {
++            kind,
++            reason: MutationUnknownReason::MalformedAcknowledgement,
++        },
++    )?;
++
++    let percent = match response.get("PercentComplete") {
++        Some(value) => match value.as_unsigned_integer() {
++            Some(value) if value <= 100 => Some(value),
++            _ => {
++                return Err(IdeviceError::MutationOutcomeUnknown {
++                    kind,
++                    reason: MutationUnknownReason::MalformedAcknowledgement,
++                });
++            }
++        },
++        None => None,
++    };
++
++    if status == "Complete" {
++        if percent.is_some_and(|percent| percent != 100) {
++            return Err(IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++            });
++        }
++        return Ok(CompletionUpdate::Complete);
++    }
++
++    if INSTALLATION_PROXY_FAILURE_STATUSES.contains(&status) {
++        return Err(InstallationProxyError::OperationFailed(
++            "device rejected the operation".into(),
++        )
++        .into());
++    }
++
++    if INSTALLATION_PROXY_PROGRESS_STATUSES.contains(&status) {
++        if percent == Some(100) {
++            return Err(IdeviceError::MutationOutcomeUnknown {
++                kind,
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++            });
++        }
++        return Ok(CompletionUpdate::Progress(percent));
++    }
++
++    Err(IdeviceError::MutationOutcomeUnknown {
++        kind,
++        reason: MutationUnknownReason::MalformedAcknowledgement,
++    })
++}
+ 
+ /// Errors specific to installation proxy operations
+ #[derive(thiserror::Error, Debug)]
+@@ -176,9 +345,10 @@
+             "PackagePath": package_path,
+         });
+ 
+-        self.idevice.send_plist(command).await?;
+-
+-        self.watch_completion(callback, state).await
++        let kind = MutationKind::ApplicationInstall;
++        self.idevice.send_mutation_plist(command, kind).await?;
++
++        self.watch_completion(callback, state, kind).await
+     }
+ 
+     /// Upgrades an existing application on the device
+@@ -240,9 +410,10 @@
+             "PackagePath": package_path,
+         });
+ 
+-        self.idevice.send_plist(command).await?;
+-
+-        self.watch_completion(callback, state).await
++        let kind = MutationKind::ApplicationUpgrade;
++        self.idevice.send_mutation_plist(command, kind).await?;
++
++        self.watch_completion(callback, state, kind).await
+     }
+ 
+     /// Uninstalls an application from the device
+@@ -304,9 +475,10 @@
+             "ClientOptions": options,
+         });
+ 
+-        self.idevice.send_plist(command).await?;
+-
+-        self.watch_completion(callback, state).await
++        let kind = MutationKind::ApplicationUninstall;
++        self.idevice.send_mutation_plist(command, kind).await?;
++
++        self.watch_completion(callback, state, kind).await
+     }
+ 
+     /// Checks if the device capabilities match the required capabilities
+@@ -415,32 +587,438 @@
+         &mut self,
+         callback: impl Fn((u64, S)) -> Fut,
+         state: S,
++        kind: MutationKind,
+     ) -> Result<(), IdeviceError>
+     where
+         Fut: std::future::Future<Output = ()>,
+         S: Clone,
+     {
++        let mut last_percent = None;
+         loop {
+-            let mut res = self.idevice.read_plist().await?;
+-
+-            if let Some(e) = res.remove("ErrorDescription").and_then(|x| x.into_string()) {
+-                return Err(InstallationProxyError::OperationFailed(e.to_string()).into());
++            let response = match self.idevice.read_plist().await {
++                Ok(response) => response,
++                Err(error) if is_explicit_device_failure(&error) => {
++                    return Err(InstallationProxyError::OperationFailed(
++                        "device rejected the operation".into(),
++                    )
++                    .into());
++                }
++                Err(_) => {
++                    return Err(IdeviceError::MutationOutcomeUnknown {
++                        kind,
++                        reason: MutationUnknownReason::ResponseLost,
++                    });
++                }
++            };
++
++            match classify_completion_update(&response, kind)? {
++                CompletionUpdate::Progress(Some(percent)) => {
++                    if last_percent.is_some_and(|previous| percent < previous) {
++                        return Err(IdeviceError::MutationOutcomeUnknown {
++                            kind,
++                            reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                        });
++                    }
++                    last_percent = Some(percent);
++                    callback((percent, state.clone())).await;
++                }
++                CompletionUpdate::Progress(None) => {}
++                CompletionUpdate::Complete => break,
+             }
+-
+-            if let Some(c) = res
+-                .remove("PercentComplete")
+-                .and_then(|x| x.as_unsigned_integer())
+-            {
+-                callback((c, state.clone())).await;
++        }
++        Ok(())
++    }
++}
++
++#[cfg(all(test, feature = "installation_proxy"))]
++mod tests {
++    use super::*;
++    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
++
++    fn response(status: Option<plist::Value>) -> Dictionary {
++        let mut response = Dictionary::new();
++        if let Some(status) = status {
++            response.insert("Status".into(), status);
++        }
++        response
++    }
++
++    fn framed(value: plist::Value) -> Vec<u8> {
++        let mut payload = Vec::new();
++        value.to_writer_xml(&mut payload).expect("serialize plist");
++        let mut bytes = (payload.len() as u32).to_be_bytes().to_vec();
++        bytes.extend_from_slice(&payload);
++        bytes
++    }
++
++    async fn read_frame(reader: &mut (impl AsyncRead + Unpin)) {
++        let mut length = [0u8; 4];
++        reader
++            .read_exact(&mut length)
++            .await
++            .expect("mutation frame length");
++        let mut payload = vec![0; u32::from_be_bytes(length) as usize];
++        reader
++            .read_exact(&mut payload)
++            .await
++            .expect("mutation frame");
++    }
++
++    async fn write_frame(writer: &mut (impl AsyncWrite + Unpin), value: plist::Value) {
++        writer
++            .write_all(&framed(value))
++            .await
++            .expect("write installation response");
++    }
++
++    #[test]
++    fn only_exact_complete_is_a_confirmed_terminal_success() {
++        assert!(matches!(
++            classify_completion_update(
++                &response(Some(plist::Value::String("Complete".into()))),
++                MutationKind::ApplicationInstall,
++            ),
++            Ok(CompletionUpdate::Complete)
++        ));
++        let mut complete_with_error = response(Some(plist::Value::String("Complete".into())));
++        complete_with_error.insert("Error".into(), plist::Value::String("Failure".into()));
++        assert!(matches!(
++            classify_completion_update(&complete_with_error, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                ..
++            })
++        ));
++
++        let mut complete_with_invalid_percent =
++            response(Some(plist::Value::String("Complete".into())));
++        complete_with_invalid_percent
++            .insert("PercentComplete".into(), plist::Value::Integer(99.into()));
++        assert!(matches!(
++            classify_completion_update(
++                &complete_with_invalid_percent,
++                MutationKind::ApplicationInstall,
++            ),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                ..
++            })
++        ));
++    }
++
++    #[test]
++    fn accepts_only_observed_installation_proxy_progress_states() {
++        assert_eq!(INSTALLATION_PROXY_PROGRESS_STATUSES.len(), 12);
++        for status in INSTALLATION_PROXY_PROGRESS_STATUSES {
++            assert!(
++                matches!(
++                    classify_completion_update(
++                        &response(Some(plist::Value::String((*status).into()))),
++                        MutationKind::ApplicationInstall,
++                    ),
++                    Ok(CompletionUpdate::Progress(None))
++                ),
++                "status {status} should be accepted as known progress"
++            );
++        }
++    }
++
++    #[test]
++    fn unknown_missing_and_malformed_statuses_remain_unknown() {
++        let cases = [
++            response(None),
++            response(Some(plist::Value::Boolean(true))),
++            response(Some(plist::Value::String(String::new()))),
++            response(Some(plist::Value::String("CopyingApplication".into()))),
++            response(Some(plist::Value::String("FutureStatus".into()))),
++        ];
++        for response in cases {
++            assert!(matches!(
++                classify_completion_update(&response, MutationKind::ApplicationInstall),
++                Err(IdeviceError::MutationOutcomeUnknown {
++                    reason: MutationUnknownReason::MalformedAcknowledgement,
++                    ..
++                })
++            ));
++        }
++    }
++
++    #[test]
++    fn malformed_and_contradictory_responses_are_unknown() {
++        let cases = [
++            response(None),
++            response(Some(plist::Value::Boolean(true))),
++            response(Some(plist::Value::String(String::new()))),
++        ];
++        for response in cases {
++            assert!(matches!(
++                classify_completion_update(&response, MutationKind::ApplicationInstall),
++                Err(IdeviceError::MutationOutcomeUnknown { .. })
++            ));
++        }
++
++        let mut contradictory = response(Some(plist::Value::String("Complete".into())));
++        contradictory.insert("Error".into(), plist::Value::String("failed".into()));
++        assert!(matches!(
++            classify_completion_update(&contradictory, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                ..
++            })
++        ));
++    }
++
++    #[test]
++    fn explicit_failure_and_invalid_progress_do_not_report_success() {
++        assert!(matches!(
++            classify_completion_update(
++                &response(Some(plist::Value::String("Failed".into()))),
++                MutationKind::ApplicationInstall,
++            ),
++            Err(IdeviceError::InstallationProxy(
++                InstallationProxyError::OperationFailed(_)
++            ))
++        ));
++
++        let mut invalid_percent = response(Some(plist::Value::String("ExtractingPackage".into())));
++        invalid_percent.insert("PercentComplete".into(), plist::Value::Integer(101.into()));
++        assert!(matches!(
++            classify_completion_update(&invalid_percent, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::MalformedAcknowledgement,
++                ..
++            })
++        ));
++
++        let mut progress_at_complete =
++            response(Some(plist::Value::String("ExtractingPackage".into())));
++        progress_at_complete.insert("PercentComplete".into(), plist::Value::Integer(100.into()));
++        assert!(matches!(
++            classify_completion_update(&progress_at_complete, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                ..
++            })
++        ));
++
++        let mut malformed_percent =
++            response(Some(plist::Value::String("ExtractingPackage".into())));
++        malformed_percent.insert("PercentComplete".into(), plist::Value::String("15".into()));
++        assert!(matches!(
++            classify_completion_update(&malformed_percent, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::MalformedAcknowledgement,
++                ..
++            })
++        ));
++
++        for status in INSTALLATION_PROXY_FAILURE_STATUSES {
++            assert!(matches!(
++                classify_completion_update(
++                    &response(Some(plist::Value::String((*status).into()))),
++                    MutationKind::ApplicationInstall,
++                ),
++                Err(IdeviceError::InstallationProxy(
++                    InstallationProxyError::OperationFailed(_)
++                ))
++            ));
++        }
++    }
++
++    #[test]
++    fn contradictory_and_malformed_error_fields_do_not_confirm_completion() {
++        let mut progress_with_error =
++            response(Some(plist::Value::String("ExtractingPackage".into())));
++        progress_with_error.insert("Error".into(), plist::Value::String("Failure".into()));
++        assert!(matches!(
++            classify_completion_update(&progress_with_error, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                ..
++            })
++        ));
++
++        let mut description_without_error = response(None);
++        description_without_error.insert(
++            "ErrorDescription".into(),
++            plist::Value::String("synthetic failure".into()),
++        );
++        assert!(matches!(
++            classify_completion_update(
++                &description_without_error,
++                MutationKind::ApplicationInstall
++            ),
++            Err(IdeviceError::InstallationProxy(
++                InstallationProxyError::OperationFailed(_)
++            ))
++        ));
++
++        let mut contradictory_description = response(Some(plist::Value::String("Complete".into())));
++        contradictory_description.insert(
++            "ErrorDescription".into(),
++            plist::Value::String("synthetic failure".into()),
++        );
++        assert!(matches!(
++            classify_completion_update(
++                &contradictory_description,
++                MutationKind::ApplicationInstall
++            ),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                ..
++            })
++        ));
++
++        let mut unknown_status_error = response(Some(plist::Value::String("FutureStatus".into())));
++        unknown_status_error.insert("Error".into(), plist::Value::String("failure".into()));
++        assert!(matches!(
++            classify_completion_update(&unknown_status_error, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::MalformedAcknowledgement,
++                ..
++            })
++        ));
++
++        let mut malformed_error = response(Some(plist::Value::String("Failed".into())));
++        malformed_error.insert("Error".into(), plist::Value::Boolean(true));
++        assert!(matches!(
++            classify_completion_update(&malformed_error, MutationKind::ApplicationInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::MalformedAcknowledgement,
++                ..
++            })
++        ));
++    }
++
++    #[tokio::test]
++    async fn premature_eof_and_truncated_acknowledgements_remain_unknown() {
++        for truncated in [false, true] {
++            let (client, mut server) = tokio::io::duplex(4096);
++            let responder = tokio::spawn(async move {
++                read_frame(&mut server).await;
++                if truncated {
++                    server
++                        .write_all(&100u32.to_be_bytes())
++                        .await
++                        .expect("write truncated length");
++                    server
++                        .write_all(b"<plist>")
++                        .await
++                        .expect("write truncated body");
++                }
++                // Closing after submission or an incomplete response leaves the
++                // external mutation outcome unknown.
++            });
++
++            let mut client =
++                InstallationProxyClient::new(Idevice::new(Box::new(client), "synthetic"));
++            assert!(matches!(
++                client.install("PublicStaging/synthetic.ipa", None).await,
++                Err(IdeviceError::MutationOutcomeUnknown {
++                    kind: MutationKind::ApplicationInstall,
++                    reason: MutationUnknownReason::ResponseLost,
++                })
++            ));
++            responder.await.expect("synthetic response-loss peer");
++        }
++    }
++
++    #[tokio::test]
++    async fn explicit_device_error_is_not_downgraded_to_response_loss() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let mut failure = Dictionary::new();
++        failure.insert(
++            "Error".into(),
++            plist::Value::String("ApplicationVerificationFailed".into()),
++        );
++        failure.insert(
++            "ErrorDescription".into(),
++            plist::Value::String("synthetic detail".into()),
++        );
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(&mut server, plist::Value::Dictionary(failure)).await;
++        });
++
++        let mut client = InstallationProxyClient::new(Idevice::new(Box::new(client), "synthetic"));
++        let result = client.install("PublicStaging/synthetic.ipa", None).await;
++        assert!(matches!(
++            result,
++            Err(IdeviceError::InstallationProxy(
++                InstallationProxyError::OperationFailed(message)
++            )) if message == "device rejected the operation"
++        ));
++        responder.await.expect("synthetic rejection peer");
++    }
++
++    #[tokio::test]
++    async fn production_watcher_rejects_regressing_progress() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            for percent in [20u64, 10u64] {
++                let mut progress = response(Some(plist::Value::String("ExtractingPackage".into())));
++                progress.insert(
++                    "PercentComplete".into(),
++                    plist::Value::Integer(percent.into()),
++                );
++                write_frame(&mut server, plist::Value::Dictionary(progress)).await;
+             }
+-
+-            if let Some(c) = res.remove("Status").and_then(|x| x.into_string())
+-                && c == "Complete"
+-            {
+-                break;
+-            }
+-        }
+-        Ok(())
++        });
++
++        let mut client = InstallationProxyClient::new(Idevice::new(Box::new(client), "synthetic"));
++        assert!(matches!(
++            client.install("PublicStaging/synthetic.ipa", None).await,
++            Err(IdeviceError::MutationOutcomeUnknown {
++                kind: MutationKind::ApplicationInstall,
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++            })
++        ));
++        responder.await.expect("synthetic progress peer");
++    }
++
++    #[tokio::test]
++    async fn complete_response_is_the_only_success_from_the_production_watcher() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(
++                &mut server,
++                plist::Value::Dictionary(response(Some(plist::Value::String("Complete".into())))),
++            )
++            .await;
++        });
++
++        let mut client = InstallationProxyClient::new(Idevice::new(Box::new(client), "synthetic"));
++        assert!(
++            client
++                .install("PublicStaging/synthetic.ipa", None)
++                .await
++                .is_ok()
++        );
++        responder.await.expect("synthetic completion peer");
++    }
++
++    #[tokio::test]
++    async fn cancellation_after_submission_does_not_return_success() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let (submitted, was_submitted) = tokio::sync::oneshot::channel();
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            let _ = submitted.send(());
++            std::future::pending::<()>().await;
++        });
++
++        let mut client = InstallationProxyClient::new(Idevice::new(Box::new(client), "synthetic"));
++        let operation =
++            tokio::spawn(async move { client.install("PublicStaging/synthetic.ipa", None).await });
++        was_submitted
++            .await
++            .expect("mutation submitted before cancellation");
++        operation.abort();
++        let result = operation.await;
++        assert!(result.is_err_and(|error| error.is_cancelled()));
++        responder.abort();
+     }
+ }
+ 
+diff --git a/idevice/src/services/lockdown.rs b/idevice/src/services/lockdown.rs
+--- a/idevice/src/services/lockdown.rs
++++ b/idevice/src/services/lockdown.rs
+@@ -4,9 +4,149 @@
+ //! which is the primary service for device management and service discovery.
+ 
+ use plist::Value;
+-use tracing::error;
+-
+-use crate::{Idevice, IdeviceError, IdeviceService, obf, pairing_file};
++
++use crate::{Idevice, IdeviceError, IdeviceService, ServiceTransportPolicy, obf, pairing_file};
++
++/// Validates the standard Lockdown acknowledgement envelope used by operations whose
++/// compatibility reference calls `lockdown_check_result`. `Result` is optional on newer
++/// devices, but when supplied only the exact `Success` token is accepted.
++fn validate_lockdown_result(
++    response: &plist::Dictionary,
++    expected_requests: &[&str],
++) -> Result<(), IdeviceError> {
++    match response.get("Request") {
++        Some(Value::String(request)) if expected_requests.contains(&request.as_str()) => {}
++        Some(Value::String(_)) => {
++            return Err(IdeviceError::UnexpectedResponse(
++                "Lockdown response Request does not match the operation".into(),
++            ));
++        }
++        Some(_) => {
++            return Err(IdeviceError::UnexpectedResponse(
++                "Lockdown response Request is not a string".into(),
++            ));
++        }
++        None => {
++            return Err(IdeviceError::UnexpectedResponse(
++                "Lockdown response is missing Request".into(),
++            ));
++        }
++    }
++
++    if response.contains_key("Error") {
++        return Err(IdeviceError::UnexpectedResponse(
++            "Lockdown response contains Error".into(),
++        ));
++    }
++
++    if let Some(result) = response.get("Result") {
++        match result {
++            Value::String(value) if value == "Success" => {}
++            Value::String(value) if value == "Failure" => {
++                return Err(IdeviceError::UnexpectedResponse(
++                    "Lockdown response reports Failure".into(),
++                ));
++            }
++            Value::String(_) => {
++                return Err(IdeviceError::UnexpectedResponse(
++                    "Lockdown response Result is unrecognized".into(),
++                ));
++            }
++            _ => {
++                return Err(IdeviceError::UnexpectedResponse(
++                    "Lockdown response Result is not a string".into(),
++                ));
++            }
++        }
++    }
++
++    Ok(())
++}
++
++fn service_tls_enabled(
++    response: &plist::Dictionary,
++    policy: ServiceTransportPolicy,
++) -> Result<bool, IdeviceError> {
++    match response.get("EnableServiceSSL") {
++        Some(Value::Boolean(true)) => Ok(true),
++        Some(Value::Boolean(false))
++            if policy == ServiceTransportPolicy::PlaintextExplicitlyPermitted =>
++        {
++            Ok(false)
++        }
++        Some(Value::Boolean(false)) => Err(IdeviceError::UnexpectedResponse(
++            "EnableServiceSSL is false for a TLS-required service route".into(),
++        )),
++        Some(_) => Err(IdeviceError::UnexpectedResponse(
++            "EnableServiceSSL is not a boolean in StartService response".into(),
++        )),
++        None if policy == ServiceTransportPolicy::PlaintextExplicitlyPermitted => Ok(false),
++        None => Err(IdeviceError::UnexpectedResponse(
++            "missing EnableServiceSSL in StartService response for a TLS-required service route"
++                .into(),
++        )),
++    }
++}
++
++fn parse_service_port(response: &plist::Dictionary) -> Result<u16, IdeviceError> {
++    let port = match response.get("Port") {
++        Some(Value::Integer(port)) => port.as_unsigned().ok_or_else(|| {
++            IdeviceError::UnexpectedResponse(
++                "Port is not an unsigned integer in StartService response".into(),
++            )
++        })?,
++        Some(_) => {
++            return Err(IdeviceError::UnexpectedResponse(
++                "Port is not an integer in StartService response".into(),
++            ));
++        }
++        None => {
++            return Err(IdeviceError::UnexpectedResponse(
++                "missing Port in StartService response".into(),
++            ));
++        }
++    };
++
++    let port = u16::try_from(port).map_err(|_| {
++        IdeviceError::UnexpectedResponse(
++            "Port is outside the valid 1..=65535 range in StartService response".into(),
++        )
++    })?;
++    if port == 0 {
++        return Err(IdeviceError::UnexpectedResponse(
++            "Port is zero in StartService response".into(),
++        ));
++    }
++    Ok(port)
++}
++
++fn parse_start_service_response(
++    response: &plist::Dictionary,
++    policy: ServiceTransportPolicy,
++) -> Result<(u16, bool), IdeviceError> {
++    validate_start_service_response(response)?;
++    let tls_enabled = service_tls_enabled(response, policy)?;
++    let port = parse_service_port(response)?;
++    Ok((port, tls_enabled))
++}
++
++/// Validates Lockdown's success envelope before interpreting endpoint fields.
++///
++/// `Result` is optional in the protocol implementation used as the compatibility reference
++/// (iOS 5+ replies may omit it), but when present only the exact `Success` value is affirmative.
++/// The `Status` key has no established StartService meaning in the pinned protocol references;
++/// accepting it as a success signal would invent semantics, so its presence is rejected.
++fn validate_start_service_response(response: &plist::Dictionary) -> Result<(), IdeviceError> {
++    validate_lockdown_result(response, &["StartService"])?;
++
++    if response.contains_key("Status") {
++        return Err(IdeviceError::UnexpectedResponse(
++            "Status is not defined for StartService in the pinned protocol references".into(),
++        ));
++    }
++
++    Ok(())
++}
+ 
+ /// Client for interacting with the iOS lockdown service
+ ///
+@@ -108,6 +248,7 @@
+         });
+         self.idevice.send_plist(request).await?;
+         let message: plist::Dictionary = self.idevice.read_plist().await?;
++        validate_lockdown_result(&message, &["GetValue"])?;
+         match message.get("Value") {
+             Some(m) => Ok(m.to_owned()),
+             None => Err(IdeviceError::UnexpectedResponse(
+@@ -149,7 +290,8 @@
+         });
+ 
+         self.idevice.send_plist(req).await?;
+-        self.idevice.read_plist().await?;
++        let response = self.idevice.read_plist().await?;
++        validate_lockdown_result(&response, &["SetValue"])?;
+ 
+         Ok(())
+     }
+@@ -181,11 +323,7 @@
+ 
+         self.idevice.send_plist(req).await?;
+         let response: plist::Dictionary = self.idevice.read_plist().await?;
+-        if let Some(plist::Value::String(e)) = response.get("Error") {
+-            return Err(IdeviceError::UnexpectedResponse(format!(
+-                "RemoveValue failed: {e}"
+-            )));
+-        }
++        validate_lockdown_result(&response, &["RemoveValue"])?;
+ 
+         Ok(())
+     }
+@@ -217,11 +355,9 @@
+ 
+         self.idevice.send_plist(req).await?;
+         let response: plist::Dictionary = self.idevice.read_plist().await?;
+-        if let Some(plist::Value::String(e)) = response.get("Error") {
+-            return Err(IdeviceError::UnexpectedResponse(format!(
+-                "Unpair failed: {e}"
+-            )));
+-        }
++        // Some device firmware replies with a ValidatePair Request to Unpair; the pinned
++        // libimobiledevice implementation intentionally accepts that response.
++        validate_lockdown_result(&response, &["Unpair", "ValidatePair"])?;
+ 
+         Ok(())
+     }
+@@ -269,6 +405,7 @@
+         self.idevice.send_plist(request).await?;
+ 
+         let response = self.idevice.read_plist().await?;
++        validate_lockdown_result(&response, &["StartSession"])?;
+         match response.get("EnableSessionSSL") {
+             Some(plist::Value::Boolean(enable)) => {
+                 if !enable {
+@@ -284,13 +421,15 @@
+             }
+         }
+ 
+-        // Capture the SessionID so we can later formally StopSession (see `stop_session`).
+-        self.session_id = response
++        // Keep the identifier local until TLS authentication succeeds. A failed handshake
++        // consumes the stream and must not leave a stale session handle on this client.
++        let session_id = response
+             .get("SessionID")
+             .and_then(|v| v.as_string())
+             .map(String::from);
+ 
+         self.idevice.start_session(pairing_file, legacy).await?;
++        self.session_id = session_id;
+         Ok(legacy)
+     }
+ 
+@@ -313,11 +452,7 @@
+ 
+         self.idevice.send_plist(req).await?;
+         let response: plist::Dictionary = self.idevice.read_plist().await?;
+-        if let Some(plist::Value::String(e)) = response.get("Error") {
+-            return Err(IdeviceError::UnexpectedResponse(format!(
+-                "StopSession failed: {e}"
+-            )));
+-        }
++        validate_lockdown_result(&response, &["StopSession"])?;
+ 
+         self.session_id = None;
+         Ok(())
+@@ -342,7 +477,8 @@
+         &mut self,
+         identifier: impl Into<String>,
+     ) -> Result<(u16, bool), IdeviceError> {
+-        self.start_service_with_escrow(identifier, None).await
++        self.start_service_with_policy(identifier.into(), None, ServiceTransportPolicy::TlsRequired)
++            .await
+     }
+ 
+     /// Requests to start a service, optionally presenting an escrow keybag so the device unlocks
+@@ -364,6 +500,23 @@
+         identifier: impl Into<String>,
+         escrow_bag: Option<Vec<u8>>,
+     ) -> Result<(u16, bool), IdeviceError> {
++        self.start_service_with_policy(
++            identifier.into(),
++            escrow_bag,
++            ServiceTransportPolicy::TlsRequired,
++        )
++        .await
++    }
++
++    /// Starts a service under the conjunction of its service and route policy.
++    /// This internal boundary is used by `IdeviceService::connect` after both
++    /// the service type and provider have made their policy explicit.
++    pub(crate) async fn start_service_with_policy(
++        &mut self,
++        identifier: impl Into<String>,
++        escrow_bag: Option<Vec<u8>>,
++        policy: ServiceTransportPolicy,
++    ) -> Result<(u16, bool), IdeviceError> {
+         let identifier = identifier.into();
+         let mut req = crate::plist!({
+             "Request": "StartService",
+@@ -375,29 +528,7 @@
+         self.idevice.send_plist(req).await?;
+         let response = self.idevice.read_plist().await?;
+ 
+-        let ssl = match response.get("EnableServiceSSL") {
+-            Some(plist::Value::Boolean(ssl)) => ssl.to_owned(),
+-            _ => false, // over USB, this option won't exist
+-        };
+-
+-        match response.get("Port") {
+-            Some(plist::Value::Integer(port)) => {
+-                if let Some(port) = port.as_unsigned() {
+-                    Ok((port as u16, ssl))
+-                } else {
+-                    error!("Port isn't an unsigned integer!");
+-                    Err(IdeviceError::UnexpectedResponse(
+-                        "Port is not an unsigned integer in StartService response".into(),
+-                    ))
+-                }
+-            }
+-            _ => {
+-                error!("Response didn't contain an integer port");
+-                Err(IdeviceError::UnexpectedResponse(
+-                    "missing Port in StartService response".into(),
+-                ))
+-            }
+-        }
++        parse_start_service_response(&response, policy)
+     }
+ 
+     /// Generates a pairing file and sends it to the device for trusting.
+@@ -432,6 +563,7 @@
+             self.idevice.send_plist(req.clone()).await?;
+             match self.idevice.read_plist().await {
+                 Ok(escrow) => {
++                    validate_lockdown_result(&escrow, &["Pair"])?;
+                     pair_record.insert(
+                         "HostPrivateKey".into(),
+                         plist::Value::Data(private_key.clone()),
+@@ -555,6 +687,7 @@
+         self.idevice.send_plist(req).await?;
+         // Propagates Err(PairingDialogResponsePending)/UserDeniedPairing/PasswordProtected etc.
+         let escrow = self.idevice.read_plist().await?;
++        validate_lockdown_result(&escrow, &["Pair"])?;
+ 
+         pair_record.insert("HostPrivateKey".into(), plist::Value::Data(private_key));
+         if let Some(escrow) = escrow.get("EscrowBag").and_then(|x| x.as_data()) {
+@@ -574,13 +707,586 @@
+ 
+         let res = self.idevice.read_plist().await?;
+ 
+-        if res.get("Request").and_then(|x| x.as_string()) == Some("EnterRecovery") {
+-            Ok(())
+-        } else {
+-            Err(IdeviceError::UnexpectedResponse(
+-                "EnterRecovery request not acknowledged".into(),
++        validate_lockdown_result(&res, &["EnterRecovery"])
++    }
++}
++
++#[cfg(test)]
++mod bst_dev_0032_tests {
++    use super::*;
++    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
++
++    fn framed(value: Value) -> Vec<u8> {
++        let mut payload = Vec::new();
++        value.to_writer_xml(&mut payload).expect("serialize plist");
++        let mut bytes = (payload.len() as u32).to_be_bytes().to_vec();
++        bytes.extend_from_slice(&payload);
++        bytes
++    }
++
++    fn port_response(port: Option<Value>) -> plist::Dictionary {
++        let mut response = plist::Dictionary::new();
++        response.insert("Request".into(), Value::String("StartService".into()));
++        response.insert("EnableServiceSSL".into(), Value::Boolean(true));
++        if let Some(port) = port {
++            response.insert("Port".into(), port);
++        }
++        response
++    }
++
++    fn unsigned_port(value: u64) -> Value {
++        Value::Integer(value.into())
++    }
++
++    #[test]
++    fn lockdown_completion_requires_matching_request_and_exact_optional_result() {
++        let mut response = plist::Dictionary::new();
++        response.insert("Request".into(), Value::String("StopSession".into()));
++        assert!(validate_lockdown_result(&response, &["StopSession"]).is_ok());
++
++        response.insert("Result".into(), Value::String("Success".into()));
++        assert!(validate_lockdown_result(&response, &["StopSession"]).is_ok());
++
++        for invalid_result in [
++            Value::String("Failure".into()),
++            Value::String("Unknown".into()),
++            Value::Boolean(true),
++        ] {
++            let mut invalid = response.clone();
++            invalid.insert("Result".into(), invalid_result);
++            assert!(matches!(
++                validate_lockdown_result(&invalid, &["StopSession"]),
++                Err(IdeviceError::UnexpectedResponse(_))
++            ));
++        }
++
++        let mut with_error = response.clone();
++        with_error.insert("Error".into(), Value::String("InvalidHostID".into()));
++        assert!(validate_lockdown_result(&with_error, &["StopSession"]).is_err());
++
++        let mut wrong_request = response.clone();
++        wrong_request.insert("Request".into(), Value::String("StartService".into()));
++        assert!(validate_lockdown_result(&wrong_request, &["StopSession"]).is_err());
++        assert!(validate_lockdown_result(&response, &["Unpair", "ValidatePair"]).is_err());
++
++        let mut firmware_unpair_reply = response;
++        firmware_unpair_reply.insert("Request".into(), Value::String("ValidatePair".into()));
++        assert!(
++            validate_lockdown_result(&firmware_unpair_reply, &["Unpair", "ValidatePair"]).is_ok()
++        );
++    }
++
++    async fn read_frame(reader: &mut (impl AsyncRead + Unpin)) {
++        let mut length = [0u8; 4];
++        reader
++            .read_exact(&mut length)
++            .await
++            .expect("request frame length");
++        let mut payload = vec![0; u32::from_be_bytes(length) as usize];
++        reader
++            .read_exact(&mut payload)
++            .await
++            .expect("request frame");
++    }
++
++    async fn write_frame(writer: &mut (impl AsyncWrite + Unpin), value: Value) {
++        writer
++            .write_all(&framed(value))
++            .await
++            .expect("write response frame");
++    }
++
++    fn get_value_response(
++        request: Option<Value>,
++        result: Option<Value>,
++        value: Option<Value>,
++    ) -> Value {
++        let mut response = plist::Dictionary::new();
++        if let Some(request) = request {
++            response.insert("Request".into(), request);
++        }
++        if let Some(result) = result {
++            response.insert("Result".into(), result);
++        }
++        if let Some(value) = value {
++            response.insert("Value".into(), value);
++        }
++        Value::Dictionary(response)
++    }
++
++    async fn run_get_value_response(response: Value) -> Result<Value, IdeviceError> {
++        let (client, mut server) = tokio::io::duplex(64 * 1024);
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(&mut server, response).await;
++        });
++
++        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
++        let result = lockdown.get_value(Some("UniqueDeviceID"), None).await;
++        responder.await.expect("synthetic Lockdown responder");
++        result
++    }
++
++    #[tokio::test]
++    async fn get_value_accepts_valid_optional_result_and_nested_values() {
++        let scalar = Value::String("synthetic-device-id".into());
++        assert_eq!(
++            run_get_value_response(get_value_response(
++                Some(Value::String("GetValue".into())),
++                None,
++                Some(scalar.clone()),
+             ))
+-        }
++            .await
++            .unwrap(),
++            scalar
++        );
++
++        let nested = Value::Dictionary(plist::Dictionary::from_iter([
++            (
++                String::from("ProductType"),
++                Value::String("SyntheticPhone1,1".into()),
++            ),
++            (
++                String::from("BuildVersion"),
++                Value::String("SyntheticBuild".into()),
++            ),
++        ]));
++        assert_eq!(
++            run_get_value_response(get_value_response(
++                Some(Value::String("GetValue".into())),
++                Some(Value::String("Success".into())),
++                Some(nested.clone()),
++            ))
++            .await
++            .unwrap(),
++            nested
++        );
++    }
++
++    #[tokio::test]
++    async fn get_value_rejects_invalid_envelopes_even_when_value_is_present() {
++        let value = Value::String("synthetic-value".into());
++        let mut explicit_error = match get_value_response(
++            Some(Value::String("GetValue".into())),
++            Some(Value::String("Failure".into())),
++            Some(value.clone()),
++        ) {
++            Value::Dictionary(response) => response,
++            _ => unreachable!(),
++        };
++        explicit_error.insert("Error".into(), Value::String("DeviceLocked".into()));
++
++        let mut malformed_error = match get_value_response(
++            Some(Value::String("GetValue".into())),
++            None,
++            Some(value.clone()),
++        ) {
++            Value::Dictionary(response) => response,
++            _ => unreachable!(),
++        };
++        malformed_error.insert("Error".into(), Value::Array(vec![value.clone()]));
++
++        let mut unknown_result = match get_value_response(
++            Some(Value::String("GetValue".into())),
++            Some(Value::String("Success".into())),
++            Some(value.clone()),
++        ) {
++            Value::Dictionary(response) => response,
++            _ => unreachable!(),
++        };
++        unknown_result.insert("Result".into(), Value::String("Maybe".into()));
++
++        let mut malformed_result = match get_value_response(
++            Some(Value::String("GetValue".into())),
++            None,
++            Some(value.clone()),
++        ) {
++            Value::Dictionary(response) => response,
++            _ => unreachable!(),
++        };
++        malformed_result.insert("Result".into(), Value::Boolean(true));
++
++        let cases = [
++            (Value::Dictionary(explicit_error), "DeviceLocked"),
++            (Value::Dictionary(malformed_error), "unexpected"),
++            (
++                get_value_response(
++                    Some(Value::String("GetValue".into())),
++                    Some(Value::String("Failure".into())),
++                    Some(value.clone()),
++                ),
++                "unexpected",
++            ),
++            (Value::Dictionary(unknown_result), "unexpected"),
++            (Value::Dictionary(malformed_result), "unexpected"),
++            (
++                get_value_response(None, None, Some(value.clone())),
++                "unexpected",
++            ),
++            (
++                get_value_response(
++                    Some(Value::String("SetValue".into())),
++                    None,
++                    Some(value.clone()),
++                ),
++                "unexpected",
++            ),
++            (
++                get_value_response(Some(Value::String("GetValue".into())), None, None),
++                "unexpected",
++            ),
++            (Value::String("not-a-dictionary".into()), "malformed"),
++            (
++                get_value_response(Some(Value::Integer(7.into())), None, Some(value.clone())),
++                "unexpected",
++            ),
++        ];
++
++        for (response, expected) in cases {
++            let result = run_get_value_response(response).await;
++            match expected {
++                "DeviceLocked" => assert!(matches!(result, Err(IdeviceError::DeviceLocked))),
++                "malformed" => assert!(result.is_err()),
++                _ => assert!(matches!(result, Err(IdeviceError::UnexpectedResponse(_)))),
++            }
++        }
++    }
++
++    #[tokio::test]
++    async fn get_value_redacts_device_diagnostics_and_preserves_cached_identity() {
++        let sensitive = "synthetic-sensitive-device-diagnostic";
++        let mut response = match get_value_response(
++            Some(Value::String("GetValue".into())),
++            None,
++            Some(Value::String("untrusted-other-device".into())),
++        ) {
++            Value::Dictionary(response) => response,
++            _ => unreachable!(),
++        };
++        response.insert("Error".into(), Value::String("DeviceLocked".into()));
++        response.insert("Result".into(), Value::String("Success".into()));
++        response.insert("ErrorDescription".into(), Value::String(sensitive.into()));
++        response.insert("DetailedError".into(), Value::String(sensitive.into()));
++
++        let (client, mut server) = tokio::io::duplex(64 * 1024);
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(&mut server, Value::Dictionary(response)).await;
++        });
++
++        let mut device = Idevice::new(Box::new(client), "synthetic");
++        device.set_udid("last-good-device");
++        let mut lockdown = LockdownClient::new(device);
++        let error = lockdown
++            .get_value(Some("UniqueDeviceID"), None)
++            .await
++            .expect_err("device error must reject Value");
++        responder.await.expect("synthetic Lockdown responder");
++
++        assert!(matches!(error, IdeviceError::DeviceLocked));
++        assert!(!format!("{error:?} {error}").contains(sensitive));
++        assert_eq!(lockdown.idevice.udid(), Some("last-good-device"));
++    }
++
++    #[test]
++    fn validates_start_service_ports_without_narrowing() {
++        assert_eq!(
++            parse_service_port(&port_response(Some(unsigned_port(1)))).unwrap(),
++            1
++        );
++        assert_eq!(
++            parse_service_port(&port_response(Some(unsigned_port(u16::MAX as u64)))).unwrap(),
++            u16::MAX
++        );
++
++        let invalid = [
++            port_response(Some(unsigned_port(0))),
++            port_response(Some(unsigned_port(65_536))),
++            port_response(Some(unsigned_port(u64::MAX))),
++            port_response(Some(Value::Integer((-1).into()))),
++            port_response(Some(Value::Real(1.0))),
++            port_response(Some(Value::String("62078".into()))),
++            port_response(Some(Value::Boolean(true))),
++            port_response(None),
++        ];
++        for response in invalid {
++            assert!(matches!(
++                parse_service_port(&response),
++                Err(IdeviceError::UnexpectedResponse(_))
++            ));
++        }
++    }
++
++    #[test]
++    fn start_service_accepts_optional_result_but_requires_exact_request_and_success() {
++        let without_result = port_response(Some(unsigned_port(1)));
++        assert_eq!(
++            parse_start_service_response(&without_result, ServiceTransportPolicy::TlsRequired)
++                .unwrap(),
++            (1, true)
++        );
++
++        let mut success = port_response(Some(unsigned_port(65535)));
++        success.insert("Result".into(), Value::String("Success".into()));
++        assert_eq!(
++            parse_start_service_response(&success, ServiceTransportPolicy::TlsRequired).unwrap(),
++            (65535, true)
++        );
++
++        let mut missing_request = port_response(Some(unsigned_port(1)));
++        missing_request.remove("Request");
++        let mut wrong_request = port_response(Some(unsigned_port(1)));
++        wrong_request.insert("Request".into(), Value::String("GetValue".into()));
++        for response in [missing_request, wrong_request] {
++            assert!(matches!(
++                parse_start_service_response(&response, ServiceTransportPolicy::TlsRequired),
++                Err(IdeviceError::UnexpectedResponse(_))
++            ));
++        }
++    }
++
++    #[test]
++    fn start_service_rejects_error_failure_malformed_and_ambiguous_envelopes() {
++        let mut explicit_error = port_response(Some(unsigned_port(1)));
++        explicit_error.insert("Error".into(), Value::String("InvalidService".into()));
++
++        let mut empty_error = port_response(Some(unsigned_port(1)));
++        empty_error.insert("Error".into(), Value::String(String::new()));
++
++        let mut malformed_error = port_response(Some(unsigned_port(1)));
++        malformed_error.insert("Error".into(), Value::Array(Vec::new()));
++
++        let mut numeric_error = port_response(Some(unsigned_port(1)));
++        numeric_error.insert("Error".into(), unsigned_port(1));
++
++        let mut failure = port_response(Some(unsigned_port(1)));
++        failure.insert("Result".into(), Value::String("Failure".into()));
++
++        let mut malformed_result = port_response(Some(unsigned_port(1)));
++        malformed_result.insert("Result".into(), Value::Boolean(true));
++
++        let mut unknown_result = port_response(Some(unsigned_port(1)));
++        unknown_result.insert("Result".into(), Value::String("Maybe".into()));
++
++        let mut contradictory = port_response(Some(unsigned_port(1)));
++        contradictory.insert("Result".into(), Value::String("Success".into()));
++        contradictory.insert("Error".into(), Value::String("InvalidService".into()));
++
++        let mut unexpected_status = port_response(Some(unsigned_port(1)));
++        unexpected_status.insert("Status".into(), Value::String("Success".into()));
++
++        for response in [
++            explicit_error,
++            empty_error,
++            malformed_error,
++            numeric_error,
++            failure,
++            malformed_result,
++            unknown_result,
++            contradictory,
++            unexpected_status,
++        ] {
++            assert!(matches!(
++                parse_start_service_response(&response, ServiceTransportPolicy::TlsRequired),
++                Err(IdeviceError::UnexpectedResponse(_))
++            ));
++        }
++    }
++
++    #[test]
++    fn transport_policy_requires_both_route_and_service_opt_in_for_plaintext() {
++        use ServiceTransportPolicy::{PlaintextExplicitlyPermitted as Plaintext, TlsRequired};
++
++        assert_eq!(TlsRequired.combine(TlsRequired), TlsRequired);
++        assert_eq!(TlsRequired.combine(Plaintext), TlsRequired);
++        assert_eq!(Plaintext.combine(TlsRequired), TlsRequired);
++        assert_eq!(Plaintext.combine(Plaintext), Plaintext);
++
++        let tls_true = [
++            (Some(Value::Boolean(true)), TlsRequired),
++            (Some(Value::Boolean(true)), Plaintext),
++        ];
++        for (flag, policy) in tls_true {
++            let mut response = plist::Dictionary::new();
++            response.insert("EnableServiceSSL".into(), flag.unwrap());
++            assert!(service_tls_enabled(&response, policy).unwrap());
++        }
++
++        for flag in [Some(Value::Boolean(false)), None] {
++            let mut response = plist::Dictionary::new();
++            if let Some(flag) = flag.clone() {
++                response.insert("EnableServiceSSL".into(), flag);
++            }
++            assert!(matches!(
++                service_tls_enabled(&response, TlsRequired),
++                Err(IdeviceError::UnexpectedResponse(_))
++            ));
++            assert!(!service_tls_enabled(&response, Plaintext).unwrap());
++        }
++
++        let mut malformed = plist::Dictionary::new();
++        malformed.insert("EnableServiceSSL".into(), Value::String("true".into()));
++        assert!(matches!(
++            service_tls_enabled(&malformed, TlsRequired),
++            Err(IdeviceError::UnexpectedResponse(_))
++        ));
++        assert!(matches!(
++            service_tls_enabled(&malformed, Plaintext),
++            Err(IdeviceError::UnexpectedResponse(_))
++        ));
++    }
++
++    #[tokio::test]
++    async fn start_service_rejects_invalid_port_before_returning_a_service_endpoint() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let response = Value::Dictionary(port_response(Some(unsigned_port(65_536))));
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(&mut server, response).await;
++        });
++
++        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
++        assert!(matches!(
++            lockdown.start_service("com.example.synthetic").await,
++            Err(IdeviceError::UnexpectedResponse(_))
++        ));
++        responder.await.expect("synthetic Lockdown responder");
++    }
++
++    #[tokio::test]
++    async fn start_service_preserves_device_error_and_never_returns_its_valid_port() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let mut response = port_response(Some(unsigned_port(62078)));
++        response.insert("Error".into(), Value::String("DeviceLocked".into()));
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(&mut server, Value::Dictionary(response)).await;
++        });
++
++        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
++        assert!(matches!(
++            lockdown.start_service("com.example.synthetic").await,
++            Err(IdeviceError::DeviceLocked)
++        ));
++        responder.await.expect("synthetic Lockdown responder");
++    }
++
++    #[tokio::test]
++    async fn start_service_rejects_a_non_dictionary_response() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(&mut server, Value::Array(Vec::new())).await;
++        });
++
++        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
++        assert!(
++            lockdown
++                .start_service("com.example.synthetic")
++                .await
++                .is_err()
++        );
++        responder.await.expect("synthetic Lockdown responder");
++    }
++
++    #[cfg(all(feature = "openssl", not(feature = "rustls")))]
++    fn synthetic_pairing_file() -> pairing_file::PairingFile {
++        use openssl::{
++            asn1::Asn1Time,
++            hash::MessageDigest,
++            pkey::PKey,
++            rsa::Rsa,
++            x509::{X509, X509NameBuilder},
++        };
++
++        let private_key = PKey::from_rsa(Rsa::generate(2048).expect("synthetic RSA key"))
++            .expect("synthetic private key");
++        let mut name = X509NameBuilder::new().expect("synthetic certificate name");
++        name.append_entry_by_text("CN", "synthetic").unwrap();
++        let name = name.build();
++        let mut builder = X509::builder().expect("synthetic certificate builder");
++        builder.set_version(2).unwrap();
++        builder.set_subject_name(&name).unwrap();
++        builder.set_issuer_name(&name).unwrap();
++        builder.set_pubkey(&private_key).unwrap();
++        builder
++            .set_not_before(&Asn1Time::days_from_now(0).unwrap())
++            .unwrap();
++        builder
++            .set_not_after(&Asn1Time::days_from_now(30).unwrap())
++            .unwrap();
++        builder.sign(&private_key, MessageDigest::sha256()).unwrap();
++        let certificate = builder.build();
++
++        pairing_file::PairingFile {
++            device_certificate: certificate.clone(),
++            host_private_key: private_key.clone(),
++            host_certificate: certificate.clone(),
++            root_private_key: private_key.clone(),
++            root_certificate: certificate,
++            system_buid: "synthetic-buid".into(),
++            host_id: "synthetic-host".into(),
++            escrow_bag: None,
++            wifi_mac_address: "00:00:00:00:00:00".into(),
++            udid: Some("synthetic-udid".into()),
++        }
++    }
++
++    #[cfg(all(feature = "openssl", not(feature = "rustls")))]
++    #[tokio::test]
++    async fn failed_start_session_does_not_retain_a_stale_session_id_or_stream() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            let mut product_version = plist::Dictionary::new();
++            product_version.insert("Value".into(), Value::String("17.0".into()));
++            write_frame(&mut server, Value::Dictionary(product_version)).await;
++
++            read_frame(&mut server).await;
++            let mut session = plist::Dictionary::new();
++            session.insert("Request".into(), Value::String("StartSession".into()));
++            session.insert("EnableSessionSSL".into(), Value::Boolean(true));
++            session.insert(
++                "SessionID".into(),
++                Value::String("synthetic-session".into()),
++            );
++            write_frame(&mut server, Value::Dictionary(session)).await;
++            drop(server);
++        });
++
++        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
++        assert!(
++            lockdown
++                .start_session(&synthetic_pairing_file())
++                .await
++                .is_err()
++        );
++        assert!(lockdown.session_id.is_none());
++        assert!(lockdown.idevice.socket.is_none());
++        responder.await.expect("synthetic Lockdown responder");
++    }
++
++    #[tokio::test]
++    async fn explicitly_permitted_plaintext_policy_requires_both_boundaries() {
++        let (client, mut server) = tokio::io::duplex(4096);
++        let mut response = port_response(Some(unsigned_port(1)));
++        response.insert("EnableServiceSSL".into(), Value::Boolean(false));
++        let responder = tokio::spawn(async move {
++            read_frame(&mut server).await;
++            write_frame(&mut server, Value::Dictionary(response)).await;
++        });
++
++        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
++        let endpoint = lockdown
++            .start_service_with_policy(
++                "com.example.synthetic",
++                None,
++                ServiceTransportPolicy::PlaintextExplicitlyPermitted,
++            )
++            .await
++            .expect("policy-authorized plaintext endpoint");
++        assert_eq!(endpoint, (1, false));
++        responder.await.expect("synthetic Lockdown responder");
+     }
+ }
+ 
+diff --git a/idevice/src/services/misagent.rs b/idevice/src/services/misagent.rs
+--- a/idevice/src/services/misagent.rs
++++ b/idevice/src/services/misagent.rs
+@@ -5,7 +5,33 @@
+ 
+ use tracing::warn;
+ 
+-use crate::{Idevice, IdeviceError, IdeviceService, obf};
++use crate::{Idevice, IdeviceError, IdeviceService, MutationKind, MutationUnknownReason, obf};
++
++fn validate_mutation_response(
++    response: &plist::Dictionary,
++    kind: MutationKind,
++) -> Result<(), IdeviceError> {
++    if response.contains_key("Error") || response.contains_key("ErrorDescription") {
++        return Err(IdeviceError::MutationOutcomeUnknown {
++            kind,
++            reason: MutationUnknownReason::ContradictoryAcknowledgement,
++        });
++    }
++
++    let status = response
++        .get("Status")
++        .and_then(plist::Value::as_unsigned_integer)
++        .ok_or(IdeviceError::MutationOutcomeUnknown {
++            kind,
++            reason: MutationUnknownReason::MalformedAcknowledgement,
++        })?;
++
++    if status == 0 {
++        Ok(())
++    } else {
++        Err(IdeviceError::MisagentFailure)
++    }
++}
+ 
+ /// Client for interacting with the iOS misagent service
+ ///
+@@ -78,32 +104,18 @@
+             "ProfileType": "Provisioning"
+         });
+ 
+-        self.idevice.send_plist(req).await?;
+-
+-        let mut res = self.idevice.read_plist().await?;
+-
+-        match res.remove("Status") {
+-            Some(plist::Value::Integer(status)) => {
+-                if let Some(status) = status.as_unsigned() {
+-                    if status == 0 {
+-                        Ok(())
+-                    } else {
+-                        Err(IdeviceError::MisagentFailure)
+-                    }
+-                } else {
+-                    warn!("Misagent return status wasn't unsigned");
+-                    Err(IdeviceError::UnexpectedResponse(
+-                        "install Status is not an unsigned integer".into(),
+-                    ))
+-                }
+-            }
+-            _ => {
+-                warn!("Did not get integer status response");
+-                Err(IdeviceError::UnexpectedResponse(
+-                    "missing integer Status in install response".into(),
+-                ))
+-            }
+-        }
++        let kind = MutationKind::ProvisioningProfileInstall;
++        self.idevice.send_mutation_plist(req, kind).await?;
++
++        let res =
++            self.idevice
++                .read_plist()
++                .await
++                .map_err(|_| IdeviceError::MutationOutcomeUnknown {
++                    kind,
++                    reason: MutationUnknownReason::ResponseLost,
++                })?;
++        validate_mutation_response(&res, kind)
+     }
+ 
+     /// Removes a provisioning profile from the device
+@@ -131,32 +143,18 @@
+             "ProfileType": "Provisioning"
+         });
+ 
+-        self.idevice.send_plist(req).await?;
+-
+-        let mut res = self.idevice.read_plist().await?;
+-
+-        match res.remove("Status") {
+-            Some(plist::Value::Integer(status)) => {
+-                if let Some(status) = status.as_unsigned() {
+-                    if status == 0 {
+-                        Ok(())
+-                    } else {
+-                        Err(IdeviceError::MisagentFailure)
+-                    }
+-                } else {
+-                    warn!("Misagent return status wasn't unsigned");
+-                    Err(IdeviceError::UnexpectedResponse(
+-                        "remove Status is not an unsigned integer".into(),
+-                    ))
+-                }
+-            }
+-            _ => {
+-                warn!("Did not get integer status response");
+-                Err(IdeviceError::UnexpectedResponse(
+-                    "missing integer Status in remove response".into(),
+-                ))
+-            }
+-        }
++        let kind = MutationKind::ProvisioningProfileRemove;
++        self.idevice.send_mutation_plist(req, kind).await?;
++
++        let res =
++            self.idevice
++                .read_plist()
++                .await
++                .map_err(|_| IdeviceError::MutationOutcomeUnknown {
++                    kind,
++                    reason: MutationUnknownReason::ResponseLost,
++                })?;
++        validate_mutation_response(&res, kind)
+     }
+ 
+     /// Retrieves all provisioning profiles from the device
+@@ -209,3 +207,65 @@
+         }
+     }
+ }
++
++#[cfg(all(test, feature = "misagent"))]
++mod tests {
++    use super::*;
++
++    fn response(status: Option<plist::Value>) -> plist::Dictionary {
++        let mut response = plist::Dictionary::new();
++        if let Some(status) = status {
++            response.insert("Status".into(), status);
++        }
++        response
++    }
++
++    #[test]
++    fn only_unsigned_zero_status_is_profile_mutation_success() {
++        assert!(
++            validate_mutation_response(
++                &response(Some(plist::Value::Integer(0.into()))),
++                MutationKind::ProvisioningProfileInstall,
++            )
++            .is_ok()
++        );
++
++        assert!(matches!(
++            validate_mutation_response(
++                &response(Some(plist::Value::Integer(7.into()))),
++                MutationKind::ProvisioningProfileInstall,
++            ),
++            Err(IdeviceError::MisagentFailure)
++        ));
++    }
++
++    #[test]
++    fn missing_wrong_typed_and_negative_statuses_remain_unknown() {
++        for response in [
++            response(None),
++            response(Some(plist::Value::String("0".into()))),
++            response(Some(plist::Value::Integer((-1).into()))),
++        ] {
++            assert!(matches!(
++                validate_mutation_response(&response, MutationKind::ProvisioningProfileInstall),
++                Err(IdeviceError::MutationOutcomeUnknown {
++                    reason: MutationUnknownReason::MalformedAcknowledgement,
++                    ..
++                })
++            ));
++        }
++    }
++
++    #[test]
++    fn contradictory_error_fields_cannot_override_success_status() {
++        let mut response = response(Some(plist::Value::Integer(0.into())));
++        response.insert("Error".into(), plist::Value::String("failure".into()));
++        assert!(matches!(
++            validate_mutation_response(&response, MutationKind::ProvisioningProfileInstall),
++            Err(IdeviceError::MutationOutcomeUnknown {
++                reason: MutationUnknownReason::ContradictoryAcknowledgement,
++                ..
++            })
++        ));
++    }
++}
+diff --git a/idevice/src/sni.rs b/idevice/src/sni.rs
+--- a/idevice/src/sni.rs
++++ b/idevice/src/sni.rs
+@@ -1,62 +1,109 @@
+-// Jackson Coxson
+-// https://gist.github.com/doroved/2c92ddd5e33f257f901c763b728d1b61
+-//
+-// Why:
+-// https://github.com/rustls/rustls/issues/578
+-// We aren't in control of the certs served.
+-// Assuming that there's no use for unchecked certs is naive.
++//! Lockdown TLS verification for a frozen pairing record.
++//!
++//! Lockdown device certificates are paired identities, not public DNS server
++//! certificates. Verification therefore checks the exact `DeviceCertificate`
++//! from the supplied pairing record and its validity/path to that record's
++//! `RootCertificate`; it does not treat a UDID, SNI name, or completed TLS
++//! handshake as peer authority.
++
++use std::fmt;
++use std::sync::Arc;
+ 
+ use rustls::{
+     ClientConfig, DigitallySignedStruct,
+     client::{
+         WebPkiServerVerifier,
+         danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
++        verify_server_cert_signed_by_trust_anchor,
+     },
+     pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime, pem::PemObject},
++    server::ParsedCertificate,
+ };
+-use std::sync::Arc;
+ 
+ use crate::{IdeviceError, pairing_file::PairingFile};
+ 
+-#[derive(Debug)]
+-pub struct NoServerNameVerification {
++pub(crate) struct PairedDeviceCertificateVerifier {
+     inner: Arc<WebPkiServerVerifier>,
+-}
+-
+-impl NoServerNameVerification {
+-    pub fn new(inner: Arc<WebPkiServerVerifier>) -> Self {
+-        Self { inner }
+-    }
+-}
+-
+-impl ServerCertVerifier for NoServerNameVerification {
++    roots: rustls::RootCertStore,
++    expected_device_certificate: CertificateDer<'static>,
++}
++
++impl fmt::Debug for PairedDeviceCertificateVerifier {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.debug_struct("PairedDeviceCertificateVerifier")
++            .field("trusted_root_count", &self.roots.len())
++            .field("paired_certificate", &"<redacted>")
++            .finish()
++    }
++}
++
++impl PairedDeviceCertificateVerifier {
++    fn new(
++        inner: Arc<WebPkiServerVerifier>,
++        roots: rustls::RootCertStore,
++        expected_device_certificate: CertificateDer<'static>,
++    ) -> Self {
++        Self {
++            inner,
++            roots,
++            expected_device_certificate,
++        }
++    }
++}
++
++impl ServerCertVerifier for PairedDeviceCertificateVerifier {
+     fn verify_server_cert(
+         &self,
+-        _end_entity: &CertificateDer<'_>,
+-        _intermediates: &[CertificateDer<'_>],
++        end_entity: &CertificateDer<'_>,
++        intermediates: &[CertificateDer<'_>],
+         _server_name: &ServerName<'_>,
+         _ocsp: &[u8],
+-        _now: UnixTime,
++        now: UnixTime,
+     ) -> Result<ServerCertVerified, rustls::Error> {
++        // Pairing records bind a particular leaf certificate to a device. A
++        // valid chain or matching textual UDID alone is not sufficient.
++        if end_entity.as_ref() != self.expected_device_certificate.as_ref() {
++            return Err(rustls::Error::InvalidCertificate(
++                rustls::CertificateError::ApplicationVerificationFailure,
++            ));
++        }
++
++        let parsed = ParsedCertificate::try_from(end_entity)?;
++        let provider = rustls::crypto::CryptoProvider::get_default().ok_or_else(|| {
++            rustls::Error::General("TLS crypto provider is unavailable".to_owned())
++        })?;
++
++        // This validates the certificate's time window, server-auth usage when
++        // specified, signatures, and chain to the pairing record's root without
++        // imposing a DNS-name check that the Lockdown pairing protocol does not
++        // define. The exact leaf pin above supplies the peer identity check.
++        verify_server_cert_signed_by_trust_anchor(
++            &parsed,
++            &self.roots,
++            intermediates,
++            now,
++            provider.signature_verification_algorithms.all,
++        )?;
++
+         Ok(ServerCertVerified::assertion())
+     }
+ 
+     fn verify_tls12_signature(
+         &self,
+-        _message: &[u8],
+-        _cert: &CertificateDer<'_>,
+-        _dss: &DigitallySignedStruct,
++        message: &[u8],
++        cert: &CertificateDer<'_>,
++        dss: &DigitallySignedStruct,
+     ) -> Result<HandshakeSignatureValid, rustls::Error> {
+-        Ok(HandshakeSignatureValid::assertion())
++        self.inner.verify_tls12_signature(message, cert, dss)
+     }
+ 
+     fn verify_tls13_signature(
+         &self,
+-        _message: &[u8],
+-        _cert: &CertificateDer<'_>,
+-        _dss: &DigitallySignedStruct,
++        message: &[u8],
++        cert: &CertificateDer<'_>,
++        dss: &DigitallySignedStruct,
+     ) -> Result<HandshakeSignatureValid, rustls::Error> {
+-        Ok(HandshakeSignatureValid::assertion())
++        self.inner.verify_tls13_signature(message, cert, dss)
+     }
+ 
+     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+@@ -65,18 +112,281 @@
+ }
+ 
+ pub fn create_client_config(pairing_file: &PairingFile) -> Result<ClientConfig, IdeviceError> {
+-    let mut root_store = rustls::RootCertStore::empty();
+-    root_store.add(pairing_file.root_certificate.clone())?;
++    let mut roots = rustls::RootCertStore::empty();
++    roots.add(pairing_file.root_certificate.clone())?;
+     let private_key = PrivateKeyDer::from_pem_slice(&pairing_file.host_private_key)?;
+ 
+     let mut config = ClientConfig::builder()
+-        .with_root_certificates(root_store.clone())
+-        .with_client_auth_cert(vec![pairing_file.host_certificate.clone()], private_key)
+-        .unwrap();
+-
+-    let inner = rustls::client::WebPkiServerVerifier::builder(Arc::new(root_store)).build()?;
+-    let verifier = Arc::new(NoServerNameVerification::new(inner));
++        .with_root_certificates(roots.clone())
++        .with_client_auth_cert(vec![pairing_file.host_certificate.clone()], private_key)?;
++
++    let inner = WebPkiServerVerifier::builder(Arc::new(roots.clone())).build()?;
++    let verifier = Arc::new(PairedDeviceCertificateVerifier::new(
++        inner,
++        roots,
++        pairing_file.device_certificate.clone(),
++    ));
+     config.dangerous().set_certificate_verifier(verifier);
+ 
+     Ok(config)
+ }
++
++#[cfg(all(test, feature = "pair"))]
++mod tests {
++    use std::{
++        str::FromStr,
++        sync::Arc,
++        time::{Duration, SystemTime, UNIX_EPOCH},
++    };
++
++    use rsa::{
++        RsaPrivateKey, RsaPublicKey,
++        pkcs1v15::SigningKey,
++        pkcs8::{EncodePrivateKey, LineEnding, SubjectPublicKeyInfo},
++    };
++    use sha2::Sha256;
++    use x509_cert::{
++        Certificate,
++        builder::{Builder, CertificateBuilder, Profile},
++        der::{Encode, asn1::GeneralizedTime},
++        name::Name,
++        serial_number::SerialNumber,
++        time::{Time, Validity},
++    };
++
++    use super::*;
++
++    struct TestIdentity {
++        root_key: RsaPrivateKey,
++        pairing: PairingFile,
++        peer_certificate: CertificateDer<'static>,
++        peer_key: PrivateKeyDer<'static>,
++    }
++
++    fn validity(expired: bool) -> Validity {
++        let now = SystemTime::now()
++            .duration_since(UNIX_EPOCH)
++            .expect("test clock is after Unix epoch");
++        let (not_before, not_after) = if expired {
++            (
++                Duration::from_secs(1_500_000_000),
++                Duration::from_secs(1_600_000_000),
++            )
++        } else {
++            (
++                now.saturating_sub(Duration::from_secs(60)),
++                now + Duration::from_secs(3600),
++            )
++        };
++        Validity {
++            not_before: Time::GeneralTime(
++                GeneralizedTime::from_unix_duration(not_before).expect("valid notBefore"),
++            ),
++            not_after: Time::GeneralTime(
++                GeneralizedTime::from_unix_duration(not_after).expect("valid notAfter"),
++            ),
++        }
++    }
++
++    fn identity(root_key: Option<RsaPrivateKey>, expired: bool, udid: &str) -> TestIdentity {
++        let mut rng = rsa::rand_core::OsRng;
++        let root_key =
++            root_key.unwrap_or_else(|| RsaPrivateKey::new(&mut rng, 2048).expect("root key"));
++        let root_signer = SigningKey::<Sha256>::new(root_key.clone());
++        let root_name = Name::from_str("CN=Pairing Root").expect("root name");
++        let root_public = RsaPublicKey::from(&root_key);
++        let root_spki = SubjectPublicKeyInfo::from_key(root_public.clone()).expect("root SPKI");
++        let root_certificate: Certificate = CertificateBuilder::new(
++            Profile::Root,
++            SerialNumber::new(&[1]).expect("root serial"),
++            validity(false),
++            root_name.clone(),
++            root_spki,
++            &root_signer,
++        )
++        .expect("root builder")
++        .build()
++        .expect("root certificate");
++
++        let peer_key = RsaPrivateKey::new(&mut rng, 2048).expect("peer key");
++        let peer_public = RsaPublicKey::from(&peer_key);
++        let peer_spki = SubjectPublicKeyInfo::from_key(peer_public).expect("peer SPKI");
++        let peer_signer = SigningKey::<Sha256>::new(root_key.clone());
++        let peer_certificate = CertificateBuilder::new(
++            Profile::Leaf {
++                issuer: root_name,
++                enable_key_agreement: false,
++                enable_key_encipherment: true,
++            },
++            SerialNumber::new(&[2]).expect("peer serial"),
++            validity(expired),
++            Name::from_str("CN=Device").expect("peer name"),
++            peer_spki,
++            &peer_signer,
++        )
++        .expect("peer builder")
++        .build()
++        .expect("peer certificate");
++
++        let root_der = root_certificate.to_der().expect("root DER");
++        let peer_der = peer_certificate.to_der().expect("peer DER");
++        let pem_key = root_key.to_pkcs8_pem(LineEnding::LF).expect("host key PEM");
++        let peer_key_der = peer_key.to_pkcs8_der().expect("peer key DER");
++
++        TestIdentity {
++            root_key,
++            pairing: PairingFile {
++                device_certificate: CertificateDer::from(peer_der.clone()),
++                host_private_key: pem_key.as_bytes().to_vec(),
++                host_certificate: CertificateDer::from(root_der.clone()),
++                root_private_key: pem_key.as_bytes().to_vec(),
++                root_certificate: CertificateDer::from(root_der),
++                system_buid: "synthetic-system-buid".into(),
++                host_id: "synthetic-host-id".into(),
++                escrow_bag: None,
++                wifi_mac_address: "00:00:00:00:00:00".into(),
++                udid: Some(udid.into()),
++            },
++            peer_certificate: CertificateDer::from(peer_der),
++            peer_key: PrivateKeyDer::try_from(peer_key_der.as_bytes().to_vec())
++                .expect("PKCS8 peer key"),
++        }
++    }
++
++    fn verifier(pairing: &PairingFile) -> PairedDeviceCertificateVerifier {
++        crate::ensure_default_crypto_provider();
++        let mut roots = rustls::RootCertStore::empty();
++        roots
++            .add(pairing.root_certificate.clone())
++            .expect("paired root certificate");
++        let inner = WebPkiServerVerifier::builder(Arc::new(roots.clone()))
++            .build()
++            .expect("signature verifier");
++        PairedDeviceCertificateVerifier::new(inner, roots, pairing.device_certificate.clone())
++    }
++
++    fn verify(
++        verifier: &PairedDeviceCertificateVerifier,
++        certificate: &CertificateDer<'_>,
++    ) -> Result<ServerCertVerified, rustls::Error> {
++        verifier.verify_server_cert(
++            certificate,
++            &[],
++            &ServerName::try_from("Device").expect("fixed test server name"),
++            &[],
++            UnixTime::now(),
++        )
++    }
++
++    #[test]
++    fn paired_leaf_chains_to_frozen_root_and_is_accepted() {
++        let device = identity(None, false, "synthetic-udid");
++        let verifier = verifier(&device.pairing);
++        assert!(verify(&verifier, &device.peer_certificate).is_ok());
++    }
++
++    #[test]
++    fn wrong_peer_is_rejected_even_when_cached_udid_matches() {
++        let expected = identity(None, false, "same-synthetic-udid");
++        let wrong = identity(
++            Some(expected.root_key.clone()),
++            false,
++            "same-synthetic-udid",
++        );
++        let verifier = verifier(&expected.pairing);
++        assert!(verify(&verifier, &wrong.peer_certificate).is_err());
++    }
++
++    #[test]
++    fn expired_and_untrusted_peer_certificates_are_rejected() {
++        let expired = identity(None, true, "expired-synthetic-udid");
++        assert!(verify(&verifier(&expired.pairing), &expired.peer_certificate).is_err());
++
++        let expected = identity(None, false, "expected-synthetic-udid");
++        let other_root = identity(None, false, "other-synthetic-udid");
++        let mut mismatched_record = expected.pairing.clone();
++        mismatched_record.device_certificate = other_root.pairing.device_certificate.clone();
++        let verifier = verifier(&mismatched_record);
++        // The leaf pin matches the record, but its chain does not reach that
++        // record's root, so the peer remains untrusted.
++        assert!(verify(&verifier, &other_root.peer_certificate).is_err());
++    }
++
++    #[tokio::test]
++    async fn handshake_requires_the_exact_paired_leaf() {
++        crate::ensure_default_crypto_provider();
++        let expected = identity(None, false, "shared-synthetic-udid");
++        let wrong = identity(
++            Some(expected.root_key.clone()),
++            false,
++            "shared-synthetic-udid",
++        );
++        let server_config = rustls::ServerConfig::builder()
++            .with_no_client_auth()
++            .with_single_cert(vec![wrong.peer_certificate.clone()], wrong.peer_key)
++            .expect("synthetic peer server config");
++        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(server_config));
++        let (client_io, server_io) = tokio::io::duplex(64 * 1024);
++        let server = tokio::spawn(async move { acceptor.accept(server_io).await });
++
++        let mut device = crate::Idevice::new(Box::new(client_io), "synthetic");
++        let result = device.start_session(&expected.pairing, false).await;
++        assert!(
++            result.is_err(),
++            "matching UDID cannot authenticate another certificate"
++        );
++        assert!(
++            device.socket.is_none(),
++            "unverified TLS stream is never published"
++        );
++        assert!(server.await.expect("server task").is_err());
++    }
++
++    #[tokio::test]
++    async fn verified_handshake_publishes_the_authenticated_stream() {
++        crate::ensure_default_crypto_provider();
++        let expected = identity(None, false, "synthetic-udid");
++        let server_config = rustls::ServerConfig::builder()
++            .with_no_client_auth()
++            .with_single_cert(vec![expected.peer_certificate.clone()], expected.peer_key)
++            .expect("synthetic paired peer server config");
++        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(server_config));
++        let (client_io, server_io) = tokio::io::duplex(64 * 1024);
++        let server = tokio::spawn(async move { acceptor.accept(server_io).await });
++
++        let mut device = crate::Idevice::new(Box::new(client_io), "synthetic");
++        assert!(device.start_session(&expected.pairing, false).await.is_ok());
++        assert!(device.socket.is_some());
++        assert!(server.await.expect("server task").is_ok());
++    }
++
++    #[tokio::test]
++    async fn missing_peer_certificate_is_rejected_without_publishing_stream() {
++        crate::ensure_default_crypto_provider();
++        let expected = identity(None, false, "synthetic-udid");
++        let (client_io, server_io) = tokio::io::duplex(64 * 1024);
++        drop(server_io);
++
++        let mut device = crate::Idevice::new(Box::new(client_io), "synthetic");
++        assert!(
++            device
++                .start_session(&expected.pairing, false)
++                .await
++                .is_err()
++        );
++        assert!(
++            device.socket.is_none(),
++            "missing peer identity is never published"
++        );
++    }
++
++    #[test]
++    fn verifier_debug_redacts_pairing_certificate_material() {
++        let device = identity(None, false, "synthetic-udid");
++        let verifier = verifier(&device.pairing);
++        let description = format!("{verifier:?}");
++        assert!(description.contains("<redacted>"));
++        assert!(!description.contains("synthetic-udid"));
++        assert!(!description.contains(&format!("{:?}", device.peer_certificate.as_ref())));
++    }
++}

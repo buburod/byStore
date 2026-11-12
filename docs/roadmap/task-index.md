@@ -3,12 +3,12 @@
 ## Task index and current counts
 
 <!-- BEGIN ROADMAP COUNTS -->
-**352 tasks** and **2,369 task edges** (2,022 implementation, 282 qualification, 65 distribution).
+**352 tasks** and **2,368 task edges** (2,021 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 280 DRAFT, 20 READY, 0 IN_PROGRESS, 30 IMPLEMENTED, 22 BLOCKED.
-Validation totals are 121 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 229 BLOCKED. Derived DONE is 2.
+Implementation totals are 280 DRAFT, 19 READY, 0 IN_PROGRESS, 31 IMPLEMENTED, 22 BLOCKED.
+Validation totals are 120 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 230 BLOCKED. Derived DONE is 2.
 
-30 tasks have delivered implementation. 37 unfinished tasks have zero pending implementation inputs in the task index.
+31 tasks have delivered implementation. 37 unfinished tasks have zero pending implementation inputs in the task index.
 Recorded scope, decisions, and qualification evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -76,7 +76,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 028 x    | [BST-DEV-0029](tasks-158-196.md#bst-dev-0029) | [BATCH-009](execution.md#batch-009) | Repair RPK peer proof and pair-state completion                       | M10   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 029 x    | [BST-DEV-0030](tasks-158-196.md#bst-dev-0030) | [BATCH-009](execution.md#batch-009) | Bound RPK packet, RSD and service parsing                             | M10   | IMPLEMENTED    | BLOCKED    | 0                             |
 | 030 x | [BST-DEV-0031](tasks-158-196.md#bst-dev-0031) | [BATCH-009](execution.md#batch-009) | Repair RPK TLS negotiation, ABI errors and reader shutdown | M10 | IMPLEMENTED | BLOCKED | 0 |
-| 031 | [BST-DEV-0032](tasks-158-196.md#bst-dev-0032) | [BATCH-009](execution.md#batch-009) | Repair C backend peer trust and strict service completion | M10 | READY | NOT_RUN | 0 |
+| 031 x | [BST-DEV-0032](tasks-158-196.md#bst-dev-0032) | [BATCH-009](execution.md#batch-009) | Repair selected IDevice peer trust and strict service completion | M10 | IMPLEMENTED | BLOCKED | 0 |
 | 032 | [BST-ANI-0003](tasks-039-079.md#bst-ani-0003) | [BATCH-010](execution.md#batch-010) | Investigate local emulator capability and GPL combination evidence | M04 | READY | NOT_RUN | 0 |
 | 033 | [BST-ANI-0005](tasks-080-119.md#bst-ani-0005) | [BATCH-010](execution.md#batch-010) | Investigate ADI provenance and use rights | M04 | READY | NOT_RUN | 0 |
 | 034 | [BST-VAL-0001](tasks-274-313.md#bst-val-0001) | [BATCH-011](execution.md#batch-011) | Record final source/license and release profile | M01 | BLOCKED | BLOCKED | 0 |
@@ -310,7 +310,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 262 | [BST-APP-0030](tasks-001-038.md#bst-app-0030) | [BATCH-101](execution.md#batch-101) | Freeze deployable product, URL, Keychain and group namespaces | M01 | BLOCKED | BLOCKED | 0 |
 | 263 | [BST-WGT-0009](tasks-274-313.md#bst-wgt-0009) | [BATCH-102](execution.md#batch-102) | Implement and qualify separate tvOS Top Shelf target and app route | M16 | BLOCKED | BLOCKED | 3 |
 | 264 | [BST-DEV-0033](tasks-197-233.md#bst-dev-0033) | [BATCH-103](execution.md#batch-103) | Repair C AFC/proxy errors, framing and lifetime | M10 | READY | NOT_RUN | 0 |
-| 265 | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [BATCH-104](execution.md#batch-104) | Repair and qualify explicit libimobiledevice backend | M10 | DRAFT | NOT_RUN | 3 |
+| 265 | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [BATCH-104](execution.md#batch-104) | Repair and qualify explicit libimobiledevice backend | M10 | DRAFT | NOT_RUN | 2 |
 | 266 | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [BATCH-105](execution.md#batch-105) | Qualify optional C/OpenSSL licensing and relink deliverables | M01 | DRAFT | NOT_RUN | 0 |
 | 267 | [BST-ACC-0013](tasks-039-079.md#bst-acc-0013) | [BATCH-107](execution.md#batch-107) | Qualify SRP arithmetic, canonical inputs and SPD integrity assumptions | M03 | DRAFT | NOT_RUN | 0 |
 | 268 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [BATCH-108](execution.md#batch-108) | Qualify remote-only Anisette mode independently of local artifacts | M04 | BLOCKED | BLOCKED | 1 |

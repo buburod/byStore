@@ -4,9 +4,149 @@
 //! which is the primary service for device management and service discovery.
 
 use plist::Value;
-use tracing::error;
 
-use crate::{Idevice, IdeviceError, IdeviceService, obf, pairing_file};
+use crate::{Idevice, IdeviceError, IdeviceService, ServiceTransportPolicy, obf, pairing_file};
+
+/// Validates the standard Lockdown acknowledgement envelope used by operations whose
+/// compatibility reference calls `lockdown_check_result`. `Result` is optional on newer
+/// devices, but when supplied only the exact `Success` token is accepted.
+fn validate_lockdown_result(
+    response: &plist::Dictionary,
+    expected_requests: &[&str],
+) -> Result<(), IdeviceError> {
+    match response.get("Request") {
+        Some(Value::String(request)) if expected_requests.contains(&request.as_str()) => {}
+        Some(Value::String(_)) => {
+            return Err(IdeviceError::UnexpectedResponse(
+                "Lockdown response Request does not match the operation".into(),
+            ));
+        }
+        Some(_) => {
+            return Err(IdeviceError::UnexpectedResponse(
+                "Lockdown response Request is not a string".into(),
+            ));
+        }
+        None => {
+            return Err(IdeviceError::UnexpectedResponse(
+                "Lockdown response is missing Request".into(),
+            ));
+        }
+    }
+
+    if response.contains_key("Error") {
+        return Err(IdeviceError::UnexpectedResponse(
+            "Lockdown response contains Error".into(),
+        ));
+    }
+
+    if let Some(result) = response.get("Result") {
+        match result {
+            Value::String(value) if value == "Success" => {}
+            Value::String(value) if value == "Failure" => {
+                return Err(IdeviceError::UnexpectedResponse(
+                    "Lockdown response reports Failure".into(),
+                ));
+            }
+            Value::String(_) => {
+                return Err(IdeviceError::UnexpectedResponse(
+                    "Lockdown response Result is unrecognized".into(),
+                ));
+            }
+            _ => {
+                return Err(IdeviceError::UnexpectedResponse(
+                    "Lockdown response Result is not a string".into(),
+                ));
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn service_tls_enabled(
+    response: &plist::Dictionary,
+    policy: ServiceTransportPolicy,
+) -> Result<bool, IdeviceError> {
+    match response.get("EnableServiceSSL") {
+        Some(Value::Boolean(true)) => Ok(true),
+        Some(Value::Boolean(false))
+            if policy == ServiceTransportPolicy::PlaintextExplicitlyPermitted =>
+        {
+            Ok(false)
+        }
+        Some(Value::Boolean(false)) => Err(IdeviceError::UnexpectedResponse(
+            "EnableServiceSSL is false for a TLS-required service route".into(),
+        )),
+        Some(_) => Err(IdeviceError::UnexpectedResponse(
+            "EnableServiceSSL is not a boolean in StartService response".into(),
+        )),
+        None if policy == ServiceTransportPolicy::PlaintextExplicitlyPermitted => Ok(false),
+        None => Err(IdeviceError::UnexpectedResponse(
+            "missing EnableServiceSSL in StartService response for a TLS-required service route"
+                .into(),
+        )),
+    }
+}
+
+fn parse_service_port(response: &plist::Dictionary) -> Result<u16, IdeviceError> {
+    let port = match response.get("Port") {
+        Some(Value::Integer(port)) => port.as_unsigned().ok_or_else(|| {
+            IdeviceError::UnexpectedResponse(
+                "Port is not an unsigned integer in StartService response".into(),
+            )
+        })?,
+        Some(_) => {
+            return Err(IdeviceError::UnexpectedResponse(
+                "Port is not an integer in StartService response".into(),
+            ));
+        }
+        None => {
+            return Err(IdeviceError::UnexpectedResponse(
+                "missing Port in StartService response".into(),
+            ));
+        }
+    };
+
+    let port = u16::try_from(port).map_err(|_| {
+        IdeviceError::UnexpectedResponse(
+            "Port is outside the valid 1..=65535 range in StartService response".into(),
+        )
+    })?;
+    if port == 0 {
+        return Err(IdeviceError::UnexpectedResponse(
+            "Port is zero in StartService response".into(),
+        ));
+    }
+    Ok(port)
+}
+
+fn parse_start_service_response(
+    response: &plist::Dictionary,
+    policy: ServiceTransportPolicy,
+) -> Result<(u16, bool), IdeviceError> {
+    validate_start_service_response(response)?;
+    let tls_enabled = service_tls_enabled(response, policy)?;
+    let port = parse_service_port(response)?;
+    Ok((port, tls_enabled))
+}
+
+/// Validates Lockdown's success envelope before interpreting endpoint fields.
+///
+/// `Result` is optional in the protocol implementation used as the compatibility reference
+/// (iOS 5+ replies may omit it), but when present only the exact `Success` value is affirmative.
+/// The `Status` key has no established StartService meaning in the pinned protocol references;
+/// accepting it as a success signal would invent semantics, so its presence is rejected.
+fn validate_start_service_response(response: &plist::Dictionary) -> Result<(), IdeviceError> {
+    validate_lockdown_result(response, &["StartService"])?;
+
+    if response.contains_key("Status") {
+        return Err(IdeviceError::UnexpectedResponse(
+            "Status is not defined for StartService in the pinned protocol references".into(),
+        ));
+    }
+
+    Ok(())
+}
 
 /// Client for interacting with the iOS lockdown service
 ///
@@ -108,6 +248,7 @@ impl LockdownClient {
         });
         self.idevice.send_plist(request).await?;
         let message: plist::Dictionary = self.idevice.read_plist().await?;
+        validate_lockdown_result(&message, &["GetValue"])?;
         match message.get("Value") {
             Some(m) => Ok(m.to_owned()),
             None => Err(IdeviceError::UnexpectedResponse(
@@ -149,7 +290,8 @@ impl LockdownClient {
         });
 
         self.idevice.send_plist(req).await?;
-        self.idevice.read_plist().await?;
+        let response = self.idevice.read_plist().await?;
+        validate_lockdown_result(&response, &["SetValue"])?;
 
         Ok(())
     }
@@ -181,11 +323,7 @@ impl LockdownClient {
 
         self.idevice.send_plist(req).await?;
         let response: plist::Dictionary = self.idevice.read_plist().await?;
-        if let Some(plist::Value::String(e)) = response.get("Error") {
-            return Err(IdeviceError::UnexpectedResponse(format!(
-                "RemoveValue failed: {e}"
-            )));
-        }
+        validate_lockdown_result(&response, &["RemoveValue"])?;
 
         Ok(())
     }
@@ -217,11 +355,9 @@ impl LockdownClient {
 
         self.idevice.send_plist(req).await?;
         let response: plist::Dictionary = self.idevice.read_plist().await?;
-        if let Some(plist::Value::String(e)) = response.get("Error") {
-            return Err(IdeviceError::UnexpectedResponse(format!(
-                "Unpair failed: {e}"
-            )));
-        }
+        // Some device firmware replies with a ValidatePair Request to Unpair; the pinned
+        // libimobiledevice implementation intentionally accepts that response.
+        validate_lockdown_result(&response, &["Unpair", "ValidatePair"])?;
 
         Ok(())
     }
@@ -269,6 +405,7 @@ impl LockdownClient {
         self.idevice.send_plist(request).await?;
 
         let response = self.idevice.read_plist().await?;
+        validate_lockdown_result(&response, &["StartSession"])?;
         match response.get("EnableSessionSSL") {
             Some(plist::Value::Boolean(enable)) => {
                 if !enable {
@@ -284,13 +421,15 @@ impl LockdownClient {
             }
         }
 
-        // Capture the SessionID so we can later formally StopSession (see `stop_session`).
-        self.session_id = response
+        // Keep the identifier local until TLS authentication succeeds. A failed handshake
+        // consumes the stream and must not leave a stale session handle on this client.
+        let session_id = response
             .get("SessionID")
             .and_then(|v| v.as_string())
             .map(String::from);
 
         self.idevice.start_session(pairing_file, legacy).await?;
+        self.session_id = session_id;
         Ok(legacy)
     }
 
@@ -313,11 +452,7 @@ impl LockdownClient {
 
         self.idevice.send_plist(req).await?;
         let response: plist::Dictionary = self.idevice.read_plist().await?;
-        if let Some(plist::Value::String(e)) = response.get("Error") {
-            return Err(IdeviceError::UnexpectedResponse(format!(
-                "StopSession failed: {e}"
-            )));
-        }
+        validate_lockdown_result(&response, &["StopSession"])?;
 
         self.session_id = None;
         Ok(())
@@ -342,7 +477,8 @@ impl LockdownClient {
         &mut self,
         identifier: impl Into<String>,
     ) -> Result<(u16, bool), IdeviceError> {
-        self.start_service_with_escrow(identifier, None).await
+        self.start_service_with_policy(identifier.into(), None, ServiceTransportPolicy::TlsRequired)
+            .await
     }
 
     /// Requests to start a service, optionally presenting an escrow keybag so the device unlocks
@@ -364,6 +500,23 @@ impl LockdownClient {
         identifier: impl Into<String>,
         escrow_bag: Option<Vec<u8>>,
     ) -> Result<(u16, bool), IdeviceError> {
+        self.start_service_with_policy(
+            identifier.into(),
+            escrow_bag,
+            ServiceTransportPolicy::TlsRequired,
+        )
+        .await
+    }
+
+    /// Starts a service under the conjunction of its service and route policy.
+    /// This internal boundary is used by `IdeviceService::connect` after both
+    /// the service type and provider have made their policy explicit.
+    pub(crate) async fn start_service_with_policy(
+        &mut self,
+        identifier: impl Into<String>,
+        escrow_bag: Option<Vec<u8>>,
+        policy: ServiceTransportPolicy,
+    ) -> Result<(u16, bool), IdeviceError> {
         let identifier = identifier.into();
         let mut req = crate::plist!({
             "Request": "StartService",
@@ -375,29 +528,7 @@ impl LockdownClient {
         self.idevice.send_plist(req).await?;
         let response = self.idevice.read_plist().await?;
 
-        let ssl = match response.get("EnableServiceSSL") {
-            Some(plist::Value::Boolean(ssl)) => ssl.to_owned(),
-            _ => false, // over USB, this option won't exist
-        };
-
-        match response.get("Port") {
-            Some(plist::Value::Integer(port)) => {
-                if let Some(port) = port.as_unsigned() {
-                    Ok((port as u16, ssl))
-                } else {
-                    error!("Port isn't an unsigned integer!");
-                    Err(IdeviceError::UnexpectedResponse(
-                        "Port is not an unsigned integer in StartService response".into(),
-                    ))
-                }
-            }
-            _ => {
-                error!("Response didn't contain an integer port");
-                Err(IdeviceError::UnexpectedResponse(
-                    "missing Port in StartService response".into(),
-                ))
-            }
-        }
+        parse_start_service_response(&response, policy)
     }
 
     /// Generates a pairing file and sends it to the device for trusting.
@@ -432,6 +563,7 @@ impl LockdownClient {
             self.idevice.send_plist(req.clone()).await?;
             match self.idevice.read_plist().await {
                 Ok(escrow) => {
+                    validate_lockdown_result(&escrow, &["Pair"])?;
                     pair_record.insert(
                         "HostPrivateKey".into(),
                         plist::Value::Data(private_key.clone()),
@@ -555,6 +687,7 @@ impl LockdownClient {
         self.idevice.send_plist(req).await?;
         // Propagates Err(PairingDialogResponsePending)/UserDeniedPairing/PasswordProtected etc.
         let escrow = self.idevice.read_plist().await?;
+        validate_lockdown_result(&escrow, &["Pair"])?;
 
         pair_record.insert("HostPrivateKey".into(), plist::Value::Data(private_key));
         if let Some(escrow) = escrow.get("EscrowBag").and_then(|x| x.as_data()) {
@@ -574,13 +707,586 @@ impl LockdownClient {
 
         let res = self.idevice.read_plist().await?;
 
-        if res.get("Request").and_then(|x| x.as_string()) == Some("EnterRecovery") {
-            Ok(())
-        } else {
-            Err(IdeviceError::UnexpectedResponse(
-                "EnterRecovery request not acknowledged".into(),
-            ))
+        validate_lockdown_result(&res, &["EnterRecovery"])
+    }
+}
+
+#[cfg(test)]
+mod bst_dev_0032_tests {
+    use super::*;
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+
+    fn framed(value: Value) -> Vec<u8> {
+        let mut payload = Vec::new();
+        value.to_writer_xml(&mut payload).expect("serialize plist");
+        let mut bytes = (payload.len() as u32).to_be_bytes().to_vec();
+        bytes.extend_from_slice(&payload);
+        bytes
+    }
+
+    fn port_response(port: Option<Value>) -> plist::Dictionary {
+        let mut response = plist::Dictionary::new();
+        response.insert("Request".into(), Value::String("StartService".into()));
+        response.insert("EnableServiceSSL".into(), Value::Boolean(true));
+        if let Some(port) = port {
+            response.insert("Port".into(), port);
         }
+        response
+    }
+
+    fn unsigned_port(value: u64) -> Value {
+        Value::Integer(value.into())
+    }
+
+    #[test]
+    fn lockdown_completion_requires_matching_request_and_exact_optional_result() {
+        let mut response = plist::Dictionary::new();
+        response.insert("Request".into(), Value::String("StopSession".into()));
+        assert!(validate_lockdown_result(&response, &["StopSession"]).is_ok());
+
+        response.insert("Result".into(), Value::String("Success".into()));
+        assert!(validate_lockdown_result(&response, &["StopSession"]).is_ok());
+
+        for invalid_result in [
+            Value::String("Failure".into()),
+            Value::String("Unknown".into()),
+            Value::Boolean(true),
+        ] {
+            let mut invalid = response.clone();
+            invalid.insert("Result".into(), invalid_result);
+            assert!(matches!(
+                validate_lockdown_result(&invalid, &["StopSession"]),
+                Err(IdeviceError::UnexpectedResponse(_))
+            ));
+        }
+
+        let mut with_error = response.clone();
+        with_error.insert("Error".into(), Value::String("InvalidHostID".into()));
+        assert!(validate_lockdown_result(&with_error, &["StopSession"]).is_err());
+
+        let mut wrong_request = response.clone();
+        wrong_request.insert("Request".into(), Value::String("StartService".into()));
+        assert!(validate_lockdown_result(&wrong_request, &["StopSession"]).is_err());
+        assert!(validate_lockdown_result(&response, &["Unpair", "ValidatePair"]).is_err());
+
+        let mut firmware_unpair_reply = response;
+        firmware_unpair_reply.insert("Request".into(), Value::String("ValidatePair".into()));
+        assert!(
+            validate_lockdown_result(&firmware_unpair_reply, &["Unpair", "ValidatePair"]).is_ok()
+        );
+    }
+
+    async fn read_frame(reader: &mut (impl AsyncRead + Unpin)) {
+        let mut length = [0u8; 4];
+        reader
+            .read_exact(&mut length)
+            .await
+            .expect("request frame length");
+        let mut payload = vec![0; u32::from_be_bytes(length) as usize];
+        reader
+            .read_exact(&mut payload)
+            .await
+            .expect("request frame");
+    }
+
+    async fn write_frame(writer: &mut (impl AsyncWrite + Unpin), value: Value) {
+        writer
+            .write_all(&framed(value))
+            .await
+            .expect("write response frame");
+    }
+
+    fn get_value_response(
+        request: Option<Value>,
+        result: Option<Value>,
+        value: Option<Value>,
+    ) -> Value {
+        let mut response = plist::Dictionary::new();
+        if let Some(request) = request {
+            response.insert("Request".into(), request);
+        }
+        if let Some(result) = result {
+            response.insert("Result".into(), result);
+        }
+        if let Some(value) = value {
+            response.insert("Value".into(), value);
+        }
+        Value::Dictionary(response)
+    }
+
+    async fn run_get_value_response(response: Value) -> Result<Value, IdeviceError> {
+        let (client, mut server) = tokio::io::duplex(64 * 1024);
+        let responder = tokio::spawn(async move {
+            read_frame(&mut server).await;
+            write_frame(&mut server, response).await;
+        });
+
+        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
+        let result = lockdown.get_value(Some("UniqueDeviceID"), None).await;
+        responder.await.expect("synthetic Lockdown responder");
+        result
+    }
+
+    #[tokio::test]
+    async fn get_value_accepts_valid_optional_result_and_nested_values() {
+        let scalar = Value::String("synthetic-device-id".into());
+        assert_eq!(
+            run_get_value_response(get_value_response(
+                Some(Value::String("GetValue".into())),
+                None,
+                Some(scalar.clone()),
+            ))
+            .await
+            .unwrap(),
+            scalar
+        );
+
+        let nested = Value::Dictionary(plist::Dictionary::from_iter([
+            (
+                String::from("ProductType"),
+                Value::String("SyntheticPhone1,1".into()),
+            ),
+            (
+                String::from("BuildVersion"),
+                Value::String("SyntheticBuild".into()),
+            ),
+        ]));
+        assert_eq!(
+            run_get_value_response(get_value_response(
+                Some(Value::String("GetValue".into())),
+                Some(Value::String("Success".into())),
+                Some(nested.clone()),
+            ))
+            .await
+            .unwrap(),
+            nested
+        );
+    }
+
+    #[tokio::test]
+    async fn get_value_rejects_invalid_envelopes_even_when_value_is_present() {
+        let value = Value::String("synthetic-value".into());
+        let mut explicit_error = match get_value_response(
+            Some(Value::String("GetValue".into())),
+            Some(Value::String("Failure".into())),
+            Some(value.clone()),
+        ) {
+            Value::Dictionary(response) => response,
+            _ => unreachable!(),
+        };
+        explicit_error.insert("Error".into(), Value::String("DeviceLocked".into()));
+
+        let mut malformed_error = match get_value_response(
+            Some(Value::String("GetValue".into())),
+            None,
+            Some(value.clone()),
+        ) {
+            Value::Dictionary(response) => response,
+            _ => unreachable!(),
+        };
+        malformed_error.insert("Error".into(), Value::Array(vec![value.clone()]));
+
+        let mut unknown_result = match get_value_response(
+            Some(Value::String("GetValue".into())),
+            Some(Value::String("Success".into())),
+            Some(value.clone()),
+        ) {
+            Value::Dictionary(response) => response,
+            _ => unreachable!(),
+        };
+        unknown_result.insert("Result".into(), Value::String("Maybe".into()));
+
+        let mut malformed_result = match get_value_response(
+            Some(Value::String("GetValue".into())),
+            None,
+            Some(value.clone()),
+        ) {
+            Value::Dictionary(response) => response,
+            _ => unreachable!(),
+        };
+        malformed_result.insert("Result".into(), Value::Boolean(true));
+
+        let cases = [
+            (Value::Dictionary(explicit_error), "DeviceLocked"),
+            (Value::Dictionary(malformed_error), "unexpected"),
+            (
+                get_value_response(
+                    Some(Value::String("GetValue".into())),
+                    Some(Value::String("Failure".into())),
+                    Some(value.clone()),
+                ),
+                "unexpected",
+            ),
+            (Value::Dictionary(unknown_result), "unexpected"),
+            (Value::Dictionary(malformed_result), "unexpected"),
+            (
+                get_value_response(None, None, Some(value.clone())),
+                "unexpected",
+            ),
+            (
+                get_value_response(
+                    Some(Value::String("SetValue".into())),
+                    None,
+                    Some(value.clone()),
+                ),
+                "unexpected",
+            ),
+            (
+                get_value_response(Some(Value::String("GetValue".into())), None, None),
+                "unexpected",
+            ),
+            (Value::String("not-a-dictionary".into()), "malformed"),
+            (
+                get_value_response(Some(Value::Integer(7.into())), None, Some(value.clone())),
+                "unexpected",
+            ),
+        ];
+
+        for (response, expected) in cases {
+            let result = run_get_value_response(response).await;
+            match expected {
+                "DeviceLocked" => assert!(matches!(result, Err(IdeviceError::DeviceLocked))),
+                "malformed" => assert!(result.is_err()),
+                _ => assert!(matches!(result, Err(IdeviceError::UnexpectedResponse(_)))),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn get_value_redacts_device_diagnostics_and_preserves_cached_identity() {
+        let sensitive = "synthetic-sensitive-device-diagnostic";
+        let mut response = match get_value_response(
+            Some(Value::String("GetValue".into())),
+            None,
+            Some(Value::String("untrusted-other-device".into())),
+        ) {
+            Value::Dictionary(response) => response,
+            _ => unreachable!(),
+        };
+        response.insert("Error".into(), Value::String("DeviceLocked".into()));
+        response.insert("Result".into(), Value::String("Success".into()));
+        response.insert("ErrorDescription".into(), Value::String(sensitive.into()));
+        response.insert("DetailedError".into(), Value::String(sensitive.into()));
+
+        let (client, mut server) = tokio::io::duplex(64 * 1024);
+        let responder = tokio::spawn(async move {
+            read_frame(&mut server).await;
+            write_frame(&mut server, Value::Dictionary(response)).await;
+        });
+
+        let mut device = Idevice::new(Box::new(client), "synthetic");
+        device.set_udid("last-good-device");
+        let mut lockdown = LockdownClient::new(device);
+        let error = lockdown
+            .get_value(Some("UniqueDeviceID"), None)
+            .await
+            .expect_err("device error must reject Value");
+        responder.await.expect("synthetic Lockdown responder");
+
+        assert!(matches!(error, IdeviceError::DeviceLocked));
+        assert!(!format!("{error:?} {error}").contains(sensitive));
+        assert_eq!(lockdown.idevice.udid(), Some("last-good-device"));
+    }
+
+    #[test]
+    fn validates_start_service_ports_without_narrowing() {
+        assert_eq!(
+            parse_service_port(&port_response(Some(unsigned_port(1)))).unwrap(),
+            1
+        );
+        assert_eq!(
+            parse_service_port(&port_response(Some(unsigned_port(u16::MAX as u64)))).unwrap(),
+            u16::MAX
+        );
+
+        let invalid = [
+            port_response(Some(unsigned_port(0))),
+            port_response(Some(unsigned_port(65_536))),
+            port_response(Some(unsigned_port(u64::MAX))),
+            port_response(Some(Value::Integer((-1).into()))),
+            port_response(Some(Value::Real(1.0))),
+            port_response(Some(Value::String("62078".into()))),
+            port_response(Some(Value::Boolean(true))),
+            port_response(None),
+        ];
+        for response in invalid {
+            assert!(matches!(
+                parse_service_port(&response),
+                Err(IdeviceError::UnexpectedResponse(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn start_service_accepts_optional_result_but_requires_exact_request_and_success() {
+        let without_result = port_response(Some(unsigned_port(1)));
+        assert_eq!(
+            parse_start_service_response(&without_result, ServiceTransportPolicy::TlsRequired)
+                .unwrap(),
+            (1, true)
+        );
+
+        let mut success = port_response(Some(unsigned_port(65535)));
+        success.insert("Result".into(), Value::String("Success".into()));
+        assert_eq!(
+            parse_start_service_response(&success, ServiceTransportPolicy::TlsRequired).unwrap(),
+            (65535, true)
+        );
+
+        let mut missing_request = port_response(Some(unsigned_port(1)));
+        missing_request.remove("Request");
+        let mut wrong_request = port_response(Some(unsigned_port(1)));
+        wrong_request.insert("Request".into(), Value::String("GetValue".into()));
+        for response in [missing_request, wrong_request] {
+            assert!(matches!(
+                parse_start_service_response(&response, ServiceTransportPolicy::TlsRequired),
+                Err(IdeviceError::UnexpectedResponse(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn start_service_rejects_error_failure_malformed_and_ambiguous_envelopes() {
+        let mut explicit_error = port_response(Some(unsigned_port(1)));
+        explicit_error.insert("Error".into(), Value::String("InvalidService".into()));
+
+        let mut empty_error = port_response(Some(unsigned_port(1)));
+        empty_error.insert("Error".into(), Value::String(String::new()));
+
+        let mut malformed_error = port_response(Some(unsigned_port(1)));
+        malformed_error.insert("Error".into(), Value::Array(Vec::new()));
+
+        let mut numeric_error = port_response(Some(unsigned_port(1)));
+        numeric_error.insert("Error".into(), unsigned_port(1));
+
+        let mut failure = port_response(Some(unsigned_port(1)));
+        failure.insert("Result".into(), Value::String("Failure".into()));
+
+        let mut malformed_result = port_response(Some(unsigned_port(1)));
+        malformed_result.insert("Result".into(), Value::Boolean(true));
+
+        let mut unknown_result = port_response(Some(unsigned_port(1)));
+        unknown_result.insert("Result".into(), Value::String("Maybe".into()));
+
+        let mut contradictory = port_response(Some(unsigned_port(1)));
+        contradictory.insert("Result".into(), Value::String("Success".into()));
+        contradictory.insert("Error".into(), Value::String("InvalidService".into()));
+
+        let mut unexpected_status = port_response(Some(unsigned_port(1)));
+        unexpected_status.insert("Status".into(), Value::String("Success".into()));
+
+        for response in [
+            explicit_error,
+            empty_error,
+            malformed_error,
+            numeric_error,
+            failure,
+            malformed_result,
+            unknown_result,
+            contradictory,
+            unexpected_status,
+        ] {
+            assert!(matches!(
+                parse_start_service_response(&response, ServiceTransportPolicy::TlsRequired),
+                Err(IdeviceError::UnexpectedResponse(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn transport_policy_requires_both_route_and_service_opt_in_for_plaintext() {
+        use ServiceTransportPolicy::{PlaintextExplicitlyPermitted as Plaintext, TlsRequired};
+
+        assert_eq!(TlsRequired.combine(TlsRequired), TlsRequired);
+        assert_eq!(TlsRequired.combine(Plaintext), TlsRequired);
+        assert_eq!(Plaintext.combine(TlsRequired), TlsRequired);
+        assert_eq!(Plaintext.combine(Plaintext), Plaintext);
+
+        let tls_true = [
+            (Some(Value::Boolean(true)), TlsRequired),
+            (Some(Value::Boolean(true)), Plaintext),
+        ];
+        for (flag, policy) in tls_true {
+            let mut response = plist::Dictionary::new();
+            response.insert("EnableServiceSSL".into(), flag.unwrap());
+            assert!(service_tls_enabled(&response, policy).unwrap());
+        }
+
+        for flag in [Some(Value::Boolean(false)), None] {
+            let mut response = plist::Dictionary::new();
+            if let Some(flag) = flag.clone() {
+                response.insert("EnableServiceSSL".into(), flag);
+            }
+            assert!(matches!(
+                service_tls_enabled(&response, TlsRequired),
+                Err(IdeviceError::UnexpectedResponse(_))
+            ));
+            assert!(!service_tls_enabled(&response, Plaintext).unwrap());
+        }
+
+        let mut malformed = plist::Dictionary::new();
+        malformed.insert("EnableServiceSSL".into(), Value::String("true".into()));
+        assert!(matches!(
+            service_tls_enabled(&malformed, TlsRequired),
+            Err(IdeviceError::UnexpectedResponse(_))
+        ));
+        assert!(matches!(
+            service_tls_enabled(&malformed, Plaintext),
+            Err(IdeviceError::UnexpectedResponse(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn start_service_rejects_invalid_port_before_returning_a_service_endpoint() {
+        let (client, mut server) = tokio::io::duplex(4096);
+        let response = Value::Dictionary(port_response(Some(unsigned_port(65_536))));
+        let responder = tokio::spawn(async move {
+            read_frame(&mut server).await;
+            write_frame(&mut server, response).await;
+        });
+
+        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
+        assert!(matches!(
+            lockdown.start_service("com.example.synthetic").await,
+            Err(IdeviceError::UnexpectedResponse(_))
+        ));
+        responder.await.expect("synthetic Lockdown responder");
+    }
+
+    #[tokio::test]
+    async fn start_service_preserves_device_error_and_never_returns_its_valid_port() {
+        let (client, mut server) = tokio::io::duplex(4096);
+        let mut response = port_response(Some(unsigned_port(62078)));
+        response.insert("Error".into(), Value::String("DeviceLocked".into()));
+        let responder = tokio::spawn(async move {
+            read_frame(&mut server).await;
+            write_frame(&mut server, Value::Dictionary(response)).await;
+        });
+
+        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
+        assert!(matches!(
+            lockdown.start_service("com.example.synthetic").await,
+            Err(IdeviceError::DeviceLocked)
+        ));
+        responder.await.expect("synthetic Lockdown responder");
+    }
+
+    #[tokio::test]
+    async fn start_service_rejects_a_non_dictionary_response() {
+        let (client, mut server) = tokio::io::duplex(4096);
+        let responder = tokio::spawn(async move {
+            read_frame(&mut server).await;
+            write_frame(&mut server, Value::Array(Vec::new())).await;
+        });
+
+        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
+        assert!(
+            lockdown
+                .start_service("com.example.synthetic")
+                .await
+                .is_err()
+        );
+        responder.await.expect("synthetic Lockdown responder");
+    }
+
+    #[cfg(all(feature = "openssl", not(feature = "rustls")))]
+    fn synthetic_pairing_file() -> pairing_file::PairingFile {
+        use openssl::{
+            asn1::Asn1Time,
+            hash::MessageDigest,
+            pkey::PKey,
+            rsa::Rsa,
+            x509::{X509, X509NameBuilder},
+        };
+
+        let private_key = PKey::from_rsa(Rsa::generate(2048).expect("synthetic RSA key"))
+            .expect("synthetic private key");
+        let mut name = X509NameBuilder::new().expect("synthetic certificate name");
+        name.append_entry_by_text("CN", "synthetic").unwrap();
+        let name = name.build();
+        let mut builder = X509::builder().expect("synthetic certificate builder");
+        builder.set_version(2).unwrap();
+        builder.set_subject_name(&name).unwrap();
+        builder.set_issuer_name(&name).unwrap();
+        builder.set_pubkey(&private_key).unwrap();
+        builder
+            .set_not_before(&Asn1Time::days_from_now(0).unwrap())
+            .unwrap();
+        builder
+            .set_not_after(&Asn1Time::days_from_now(30).unwrap())
+            .unwrap();
+        builder.sign(&private_key, MessageDigest::sha256()).unwrap();
+        let certificate = builder.build();
+
+        pairing_file::PairingFile {
+            device_certificate: certificate.clone(),
+            host_private_key: private_key.clone(),
+            host_certificate: certificate.clone(),
+            root_private_key: private_key.clone(),
+            root_certificate: certificate,
+            system_buid: "synthetic-buid".into(),
+            host_id: "synthetic-host".into(),
+            escrow_bag: None,
+            wifi_mac_address: "00:00:00:00:00:00".into(),
+            udid: Some("synthetic-udid".into()),
+        }
+    }
+
+    #[cfg(all(feature = "openssl", not(feature = "rustls")))]
+    #[tokio::test]
+    async fn failed_start_session_does_not_retain_a_stale_session_id_or_stream() {
+        let (client, mut server) = tokio::io::duplex(4096);
+        let responder = tokio::spawn(async move {
+            read_frame(&mut server).await;
+            let mut product_version = plist::Dictionary::new();
+            product_version.insert("Value".into(), Value::String("17.0".into()));
+            write_frame(&mut server, Value::Dictionary(product_version)).await;
+
+            read_frame(&mut server).await;
+            let mut session = plist::Dictionary::new();
+            session.insert("Request".into(), Value::String("StartSession".into()));
+            session.insert("EnableSessionSSL".into(), Value::Boolean(true));
+            session.insert(
+                "SessionID".into(),
+                Value::String("synthetic-session".into()),
+            );
+            write_frame(&mut server, Value::Dictionary(session)).await;
+            drop(server);
+        });
+
+        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
+        assert!(
+            lockdown
+                .start_session(&synthetic_pairing_file())
+                .await
+                .is_err()
+        );
+        assert!(lockdown.session_id.is_none());
+        assert!(lockdown.idevice.socket.is_none());
+        responder.await.expect("synthetic Lockdown responder");
+    }
+
+    #[tokio::test]
+    async fn explicitly_permitted_plaintext_policy_requires_both_boundaries() {
+        let (client, mut server) = tokio::io::duplex(4096);
+        let mut response = port_response(Some(unsigned_port(1)));
+        response.insert("EnableServiceSSL".into(), Value::Boolean(false));
+        let responder = tokio::spawn(async move {
+            read_frame(&mut server).await;
+            write_frame(&mut server, Value::Dictionary(response)).await;
+        });
+
+        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(client), "synthetic"));
+        let endpoint = lockdown
+            .start_service_with_policy(
+                "com.example.synthetic",
+                None,
+                ServiceTransportPolicy::PlaintextExplicitlyPermitted,
+            )
+            .await
+            .expect("policy-authorized plaintext endpoint");
+        assert_eq!(endpoint, (1, false));
+        responder.await.expect("synthetic Lockdown responder");
     }
 }
 

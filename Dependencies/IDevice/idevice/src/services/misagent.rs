@@ -5,7 +5,33 @@
 
 use tracing::warn;
 
-use crate::{Idevice, IdeviceError, IdeviceService, obf};
+use crate::{Idevice, IdeviceError, IdeviceService, MutationKind, MutationUnknownReason, obf};
+
+fn validate_mutation_response(
+    response: &plist::Dictionary,
+    kind: MutationKind,
+) -> Result<(), IdeviceError> {
+    if response.contains_key("Error") || response.contains_key("ErrorDescription") {
+        return Err(IdeviceError::MutationOutcomeUnknown {
+            kind,
+            reason: MutationUnknownReason::ContradictoryAcknowledgement,
+        });
+    }
+
+    let status = response
+        .get("Status")
+        .and_then(plist::Value::as_unsigned_integer)
+        .ok_or(IdeviceError::MutationOutcomeUnknown {
+            kind,
+            reason: MutationUnknownReason::MalformedAcknowledgement,
+        })?;
+
+    if status == 0 {
+        Ok(())
+    } else {
+        Err(IdeviceError::MisagentFailure)
+    }
+}
 
 /// Client for interacting with the iOS misagent service
 ///
@@ -78,32 +104,18 @@ impl MisagentClient {
             "ProfileType": "Provisioning"
         });
 
-        self.idevice.send_plist(req).await?;
+        let kind = MutationKind::ProvisioningProfileInstall;
+        self.idevice.send_mutation_plist(req, kind).await?;
 
-        let mut res = self.idevice.read_plist().await?;
-
-        match res.remove("Status") {
-            Some(plist::Value::Integer(status)) => {
-                if let Some(status) = status.as_unsigned() {
-                    if status == 0 {
-                        Ok(())
-                    } else {
-                        Err(IdeviceError::MisagentFailure)
-                    }
-                } else {
-                    warn!("Misagent return status wasn't unsigned");
-                    Err(IdeviceError::UnexpectedResponse(
-                        "install Status is not an unsigned integer".into(),
-                    ))
-                }
-            }
-            _ => {
-                warn!("Did not get integer status response");
-                Err(IdeviceError::UnexpectedResponse(
-                    "missing integer Status in install response".into(),
-                ))
-            }
-        }
+        let res =
+            self.idevice
+                .read_plist()
+                .await
+                .map_err(|_| IdeviceError::MutationOutcomeUnknown {
+                    kind,
+                    reason: MutationUnknownReason::ResponseLost,
+                })?;
+        validate_mutation_response(&res, kind)
     }
 
     /// Removes a provisioning profile from the device
@@ -131,32 +143,18 @@ impl MisagentClient {
             "ProfileType": "Provisioning"
         });
 
-        self.idevice.send_plist(req).await?;
+        let kind = MutationKind::ProvisioningProfileRemove;
+        self.idevice.send_mutation_plist(req, kind).await?;
 
-        let mut res = self.idevice.read_plist().await?;
-
-        match res.remove("Status") {
-            Some(plist::Value::Integer(status)) => {
-                if let Some(status) = status.as_unsigned() {
-                    if status == 0 {
-                        Ok(())
-                    } else {
-                        Err(IdeviceError::MisagentFailure)
-                    }
-                } else {
-                    warn!("Misagent return status wasn't unsigned");
-                    Err(IdeviceError::UnexpectedResponse(
-                        "remove Status is not an unsigned integer".into(),
-                    ))
-                }
-            }
-            _ => {
-                warn!("Did not get integer status response");
-                Err(IdeviceError::UnexpectedResponse(
-                    "missing integer Status in remove response".into(),
-                ))
-            }
-        }
+        let res =
+            self.idevice
+                .read_plist()
+                .await
+                .map_err(|_| IdeviceError::MutationOutcomeUnknown {
+                    kind,
+                    reason: MutationUnknownReason::ResponseLost,
+                })?;
+        validate_mutation_response(&res, kind)
     }
 
     /// Retrieves all provisioning profiles from the device
@@ -207,5 +205,67 @@ impl MisagentClient {
                 ))
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "misagent"))]
+mod tests {
+    use super::*;
+
+    fn response(status: Option<plist::Value>) -> plist::Dictionary {
+        let mut response = plist::Dictionary::new();
+        if let Some(status) = status {
+            response.insert("Status".into(), status);
+        }
+        response
+    }
+
+    #[test]
+    fn only_unsigned_zero_status_is_profile_mutation_success() {
+        assert!(
+            validate_mutation_response(
+                &response(Some(plist::Value::Integer(0.into()))),
+                MutationKind::ProvisioningProfileInstall,
+            )
+            .is_ok()
+        );
+
+        assert!(matches!(
+            validate_mutation_response(
+                &response(Some(plist::Value::Integer(7.into()))),
+                MutationKind::ProvisioningProfileInstall,
+            ),
+            Err(IdeviceError::MisagentFailure)
+        ));
+    }
+
+    #[test]
+    fn missing_wrong_typed_and_negative_statuses_remain_unknown() {
+        for response in [
+            response(None),
+            response(Some(plist::Value::String("0".into()))),
+            response(Some(plist::Value::Integer((-1).into()))),
+        ] {
+            assert!(matches!(
+                validate_mutation_response(&response, MutationKind::ProvisioningProfileInstall),
+                Err(IdeviceError::MutationOutcomeUnknown {
+                    reason: MutationUnknownReason::MalformedAcknowledgement,
+                    ..
+                })
+            ));
+        }
+    }
+
+    #[test]
+    fn contradictory_error_fields_cannot_override_success_status() {
+        let mut response = response(Some(plist::Value::Integer(0.into())));
+        response.insert("Error".into(), plist::Value::String("failure".into()));
+        assert!(matches!(
+            validate_mutation_response(&response, MutationKind::ProvisioningProfileInstall),
+            Err(IdeviceError::MutationOutcomeUnknown {
+                reason: MutationUnknownReason::ContradictoryAcknowledgement,
+                ..
+            })
+        ));
     }
 }

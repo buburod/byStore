@@ -2,7 +2,7 @@
 
 use crate::provider::IdeviceProvider;
 use crate::services::lockdown::LockdownClient;
-use crate::{Idevice, IdeviceError, ReadWrite, obf};
+use crate::{Idevice, IdeviceError, ReadWrite, ServiceTransportPolicy, obf};
 
 #[cfg(feature = "application_listing")]
 pub mod application_listing;
@@ -63,9 +63,8 @@ impl crate::IdeviceService for remote_server::RemoteServerClient<Box<dyn ReadWri
         // Establish Lockdown session
         let mut lockdown = LockdownClient::connect(provider).await?;
 
-        let legacy = lockdown
-            .start_session(&provider.get_pairing_file().await?)
-            .await?;
+        let pairing_file = provider.get_pairing_file().await?;
+        let legacy = lockdown.start_session(&pairing_file).await?;
 
         // Try main Instruments service first, then DVTSecureSocketProxy (seen on iOS 14)
         let try_names = [
@@ -75,13 +74,16 @@ impl crate::IdeviceService for remote_server::RemoteServerClient<Box<dyn ReadWri
 
         let mut last_err: Option<IdeviceError> = None;
         for name in try_names {
-            match lockdown.start_service(name).await {
+            let transport_policy = ServiceTransportPolicy::TlsRequired
+                .combine(provider.service_transport_policy(&name));
+            match lockdown
+                .start_service_with_policy(name, None, transport_policy)
+                .await
+            {
                 Ok((port, ssl)) => {
                     let mut idevice = provider.connect(port).await?;
                     if ssl {
-                        idevice
-                            .start_session(&provider.get_pairing_file().await?, legacy)
-                            .await?;
+                        idevice.start_session(&pairing_file, legacy).await?;
                     }
                     // Convert to transport and build client
                     let socket = idevice

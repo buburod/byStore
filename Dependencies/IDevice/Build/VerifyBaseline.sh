@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 IDVICE_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPOSITORY_ROOT="$(cd -- "$IDVICE_ROOT/../.." && pwd)"
-OUTPUT_ROOT="${IDevice_OUTPUT_ROOT:-$REPOSITORY_ROOT/build/bst-dev-0002}"
+OUTPUT_ROOT="${IDevice_OUTPUT_ROOT:-$REPOSITORY_ROOT/build/bst-dev-0032}"
 
 python3 - "$SCRIPT_DIR/SourcePatchManifest.json" "$IDVICE_ROOT" "$REPOSITORY_ROOT" "$OUTPUT_ROOT" "$SCRIPT_DIR/BaselineABIProbe.c" <<'PY'
 import collections
@@ -30,7 +30,7 @@ output_root.mkdir(parents=True, exist_ok=True)
 output_root = output_root.resolve()
 
 def fail(message):
-    raise SystemExit(f"BST-DEV-0002 verification FAILED: {message}")
+    raise SystemExit(f"IDevice artifact verification FAILED: {message}")
 
 def digest(path):
     h = hashlib.sha256()
@@ -38,6 +38,21 @@ def digest(path):
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
+
+def source_tree_sha256(root):
+    entries = []
+    generated = {"ffi/idevice.h", "cpp/include/idevice.h"}
+    for path in sorted(root.rglob("*"), key=lambda item: item.relative_to(root).as_posix()):
+        relative_path = path.relative_to(root)
+        relative = relative_path.as_posix()
+        if relative_path.parts[0] in {"Build", "target"} or relative == ".gitignore" or relative in generated:
+            continue
+        if path.is_symlink():
+            entries.append([relative, "symlink", os.readlink(path)])
+        elif path.is_file():
+            entries.append([relative, "file", digest(path)])
+    encoded = json.dumps(entries, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 def run(args, *, check=True, cwd=None):
     result = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
@@ -49,7 +64,7 @@ def source_entries(root):
     entries = {}
     for path in root.rglob("*"):
         rel = path.relative_to(root)
-        if rel.parts[0] == "Build" or rel.parts == (".gitignore",):
+        if rel.parts[0] in ("Build", "target") or rel.parts == (".gitignore",) or rel.as_posix() in ("ffi/idevice.h", "cpp/include/idevice.h"):
             continue
         if path.is_symlink():
             entries[rel.as_posix()] = ("symlink", os.readlink(path), path.lstat().st_mode & 0o777)
@@ -77,16 +92,43 @@ with tempfile.TemporaryDirectory(prefix="bst-dev-0002-source-check-") as temp:
     extracted.mkdir()
     with tarfile.open(fileobj=__import__("io").BytesIO(archive_result.stdout), mode="r:") as tar:
         tar.extractall(extracted)
+    for patch in manifest.get("sourcePatches", []):
+        patch_path = repository_root / patch["path"]
+        if patch.get("baseRevision") != expected_source:
+            fail(f"source patch base revision mismatch: {patch['id']}")
+        patch_text = patch_path.read_text(encoding="utf-8")
+        actual_paths = []
+        for line in patch_text.splitlines():
+            if not line.startswith("diff --git "):
+                continue
+            parts = line.split()
+            if len(parts) != 4 or not parts[2].startswith("a/") or not parts[3].startswith("b/"):
+                fail(f"malformed source patch path header: {patch['id']}")
+            if parts[2][2:] != parts[3][2:]:
+                fail(f"source patch changes path identity: {patch['id']}")
+            actual_paths.append(parts[2][2:])
+        expected_paths = patch.get("changedPaths")
+        if not isinstance(expected_paths, list) or sorted(actual_paths) != sorted(expected_paths) or len(actual_paths) != len(set(actual_paths)):
+            fail(f"source patch changedPaths differ from manifest: {patch['id']}")
+        if digest(patch_path) != patch["sha256"]:
+            fail(f"source patch digest mismatch: {patch['path']}")
+        result = run(["patch", "--batch", "--forward", "-p1", "-i", str(patch_path)], cwd=extracted, check=False)
+        if result.returncode:
+            fail(f"unable to apply {patch['id']} to pinned source:\n{result.stdout}{result.stderr}")
+        actual_tree_sha = source_tree_sha256(extracted)
+        if actual_tree_sha != patch.get("resultTreeSHA256"):
+            fail(f"patched source tree digest mismatch for {patch['id']}: {actual_tree_sha}")
     if source_entries(extracted) != source_entries(staged_root):
-        fail("staged source differs from exact pin outside Build/ and the documented .gitignore staging adjustment")
+        fail("staged source differs from exact pin plus verified source patches outside Build/ and the documented .gitignore staging adjustment")
+    expected_source_tree_sha = manifest["sourcePatches"][0]["resultTreeSHA256"]
+    if source_tree_sha256(staged_root) != expected_source_tree_sha:
+        fail("staged source tree digest differs from the exact reviewed patch output")
 
 lock_path = staged_root / "Cargo.lock"
 if digest(lock_path) != expected_lock:
     fail("staged Cargo.lock differs from the reviewed lock digest")
-if manifest["sourcePatches"]:
-    fail("baseline source patch manifest contains a source-code modification")
 if manifest["redistribution"]["approved"]:
-    fail("local baseline manifest must not approve redistribution")
+    fail("local IDevice artifacts must not approve redistribution")
 
 expected_common = baseline["features"]["common"]
 for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platform in (
@@ -110,6 +152,7 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
     required_receipt = {
         "sourceRevision": expected_source,
         "sourceArchiveSHA256": expected_archive,
+        "sourcePatches": [{"id": p["id"], "path": p["path"], "sha256": p["sha256"]} for p in manifest["sourcePatches"]],
         "cargoLockSHA256": expected_lock,
         "targetTriple": rust_target,
         "targetName": target_name,
@@ -119,10 +162,50 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
         "minimumDeploymentTarget": "15.0",
         "linkage": "static archive",
         "crateType": "staticlib",
+        "compiledSourceTreeSHA256": expected_source_tree_sha,
+        "compiledSourceDirectoryRelativePath": f"{target_name}/source",
+        "cargoManifestRelativePath": f"{target_name}/source/ffi/Cargo.toml",
+        "cargoTargetDirectoryRelativePath": f"{target_name}/cargo",
+        "cargoTargetDirectoryCleanedBeforeBuild": True,
+        "cargoBuildInvocation": [
+            "cargo", "build", "--locked", "--offline", "--manifest-path",
+            f"{target_name}/source/ffi/Cargo.toml", "--package", "idevice-ffi",
+            "--release", "--target", rust_target, "--no-default-features", "--features",
+            ",".join(baseline["features"]["common"] + baseline["features"]["iosDeviceAdditional" if target_name == "ios-device" else "iosSimulatorAdditional"]),
+        ],
     }
     for key, expected in required_receipt.items():
         if receipt.get(key) != expected:
             fail(f"{target_name} receipt {key} mismatch: {receipt.get(key)!r} != {expected!r}")
+    compiled_source = output_root / receipt["compiledSourceDirectoryRelativePath"]
+    cargo_manifest = output_root / receipt["cargoManifestRelativePath"]
+    cargo_target = output_root / receipt["cargoTargetDirectoryRelativePath"]
+    dependency_info = output_root / receipt.get("cargoDependencyInfoRelativePath", "")
+    for path, name in (
+        (compiled_source, "compiled source"),
+        (cargo_manifest, "Cargo manifest"),
+        (cargo_target, "Cargo target"),
+        (dependency_info, "Cargo dependency info"),
+    ):
+        try:
+            path.resolve().relative_to(output_root)
+        except ValueError:
+            fail(f"{target_name} {name} path escapes the verified output root")
+        if not path.exists():
+            fail(f"{target_name} is missing {name}: {path}")
+    if source_tree_sha256(compiled_source) != expected_source_tree_sha:
+        fail(f"{target_name} compiled source tree has changed since the archive was built")
+    if source_entries(compiled_source) != source_entries(staged_root):
+        fail(f"{target_name} compiled source differs from the verified staged source")
+    if not dependency_info.name.startswith("idevice-") or dependency_info.suffix != ".d":
+        fail(f"{target_name} Cargo dependency info is not for the idevice crate")
+    if digest(dependency_info) != receipt.get("cargoDependencyInfoSHA256"):
+        fail(f"{target_name} Cargo dependency info digest differs from its receipt")
+    dependency_text = dependency_info.read_text(encoding="utf-8")
+    if "idevice/src/services/lockdown.rs" not in dependency_text:
+        fail(f"{target_name} Cargo dependency info does not include Lockdown source")
+    if not (compiled_source / "idevice/src/services/lockdown.rs").is_file():
+        fail(f"{target_name} compiled Lockdown source is absent from its source directory")
     toolchain = baseline["toolchain"]
     if not receipt.get("rustc", "").startswith(f"rustc {toolchain['rustc']} "):
         fail(f"{target_name} rustc version differs from the pinned toolchain")
@@ -144,7 +227,7 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
         fail(f"{target_name} receipt does not prove the reviewed disabled/default feature selection")
     if any(feature in features for feature in ("openssl", "ring", "rustcrypto")) or "aws-lc" not in features:
         fail(f"{target_name} TLS/crypto feature selection is incompatible with the reviewed baseline")
-    if receipt.get("redistribution") != "not approved; controlled local baseline only":
+    if receipt.get("redistribution") != "not approved; controlled local qualification input only":
         fail(f"{target_name} receipt must keep redistribution unapproved")
     if receipt.get("reproducibility") != manifest.get("reproducibility"):
         fail(f"{target_name} Rust source-path remapping differs from the reviewed reproducibility recipe")
@@ -281,6 +364,8 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
     report = {
         "target": target_name,
         "archiveSHA256": digest(archive),
+        "compiledSourceTreeSHA256": receipt["compiledSourceTreeSHA256"],
+        "cargoDependencyInfoSHA256": receipt["cargoDependencyInfoSHA256"],
         "archiveArchitecture": "arm64",
         "archiveMemberCount": len(rows),
         "memberMetadata": [
@@ -296,10 +381,10 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
         "runtimePackageVersionCount": len(runtime_packages),
         "buildDependencyPackageVersionCount": len(build_packages),
         "buildOnlyPackageVersions": build_only_packages,
-        "redistribution": "not approved; controlled local baseline only",
+        "redistribution": "not approved; controlled local qualification input only",
     }
     (artifact_dir / "Verification.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"{target_name}: PASS; arm64 archive SHA256 {report['archiveSHA256']}; {len(rows)} members; {len(symbols)} exported symbols; minOS histogram {dict(histogram)}")
 
-print("BST-DEV-0002 source, provenance, deployment metadata, symbols, selected features, and standalone C ABI probes: PASS.")
+print("Repaired IDevice source, provenance, deployment metadata, symbols, selected features, and standalone C ABI probes: PASS.")
 PY

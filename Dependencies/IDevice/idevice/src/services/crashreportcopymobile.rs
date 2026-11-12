@@ -9,7 +9,10 @@
 
 use tracing::{debug, warn};
 
-use crate::{Idevice, IdeviceError, IdeviceService, afc::AfcClient, lockdown::LockdownClient, obf};
+use crate::{
+    Idevice, IdeviceError, IdeviceService, ServiceTransportPolicy, afc::AfcClient,
+    lockdown::LockdownClient, obf,
+};
 
 /// Client for managing crash logs on an iOS device.
 ///
@@ -128,19 +131,19 @@ pub async fn flush_reports(
 ) -> Result<(), IdeviceError> {
     let mut lockdown = LockdownClient::connect(provider).await?;
 
-    let legacy = lockdown
-        .start_session(&provider.get_pairing_file().await?)
-        .await?;
+    let pairing_file = provider.get_pairing_file().await?;
+    let legacy = lockdown.start_session(&pairing_file).await?;
+    let service_name = obf!("com.apple.crashreportmover");
+    let transport_policy = ServiceTransportPolicy::TlsRequired
+        .combine(provider.service_transport_policy(&service_name));
 
     let (port, ssl) = lockdown
-        .start_service(obf!("com.apple.crashreportmover"))
+        .start_service_with_policy(service_name, None, transport_policy)
         .await?;
 
     let mut idevice = provider.connect(port).await?;
     if ssl {
-        idevice
-            .start_session(&provider.get_pairing_file().await?, legacy)
-            .await?;
+        idevice.start_session(&pairing_file, legacy).await?;
     }
 
     let res = idevice.read_raw(4).await?;

@@ -39,7 +39,7 @@ use crate::services::wda::{WdaClient, WdaPorts};
 #[cfg(feature = "wda")]
 use crate::services::wda_bridge::WdaBridge;
 use crate::{
-    IdeviceError, IdeviceService, ReadWrite,
+    IdeviceError, IdeviceService, ReadWrite, ServiceTransportPolicy,
     dvt::message::{AuxValue, Message},
     provider::{IdeviceProvider, RsdProvider},
     services::{
@@ -443,19 +443,21 @@ async fn connect_dtx_service(
     read_greeting: bool,
 ) -> Result<RemoteServerClient<Box<dyn ReadWrite>>, IdeviceError> {
     let mut lockdown = LockdownClient::connect(provider).await?;
-    lockdown
-        .start_session(&provider.get_pairing_file().await?)
-        .await?;
+    let pairing_file = provider.get_pairing_file().await?;
+    let legacy = lockdown.start_session(&pairing_file).await?;
 
     let mut last_err: Option<IdeviceError> = None;
     for &name in service_names {
-        match lockdown.start_service(name).await {
+        let transport_policy =
+            ServiceTransportPolicy::TlsRequired.combine(provider.service_transport_policy(name));
+        match lockdown
+            .start_service_with_policy(name, None, transport_policy)
+            .await
+        {
             Ok((port, ssl)) => {
                 let mut idevice = provider.connect(port).await?;
                 if ssl {
-                    idevice
-                        .start_session(&provider.get_pairing_file().await?, false)
-                        .await?;
+                    idevice.start_session(&pairing_file, legacy).await?;
                 }
                 let socket = idevice
                     .get_socket()

@@ -13,7 +13,7 @@ use std::net::{SocketAddr, SocketAddrV6};
 #[cfg(feature = "tcp")]
 use tokio::net::TcpStream;
 
-use crate::{Idevice, IdeviceError, ReadWrite, pairing_file::PairingFile};
+use crate::{Idevice, IdeviceError, ReadWrite, ServiceTransportPolicy, pairing_file::PairingFile};
 
 #[cfg(feature = "usbmuxd")]
 use crate::usbmuxd::UsbmuxdAddr;
@@ -37,6 +37,13 @@ pub trait IdeviceProvider: Unpin + Send + Sync + std::fmt::Debug {
 
     /// Returns a label identifying this provider/connection
     fn label(&self) -> &str;
+
+    /// Returns route authorization for a named service. Providers that cannot
+    /// establish a stronger route guarantee fail closed by requiring TLS.
+    /// A service can permit plaintext only when this route policy also opts in.
+    fn service_transport_policy(&self, _service_name: &str) -> ServiceTransportPolicy {
+        ServiceTransportPolicy::TlsRequired
+    }
 
     /// Retrieves the pairing file needed for secure communication
     ///
@@ -99,6 +106,11 @@ impl IdeviceProvider for TcpProvider {
         &self.label
     }
 
+    fn service_transport_policy(&self, _service_name: &str) -> ServiceTransportPolicy {
+        // Direct network connections never authorize a plaintext service stream.
+        ServiceTransportPolicy::TlsRequired
+    }
+
     /// Returns the pairing file (cloned from the provider)
     fn get_pairing_file(
         &self,
@@ -151,6 +163,12 @@ impl IdeviceProvider for UsbmuxdProvider {
     /// Returns the connection label
     fn label(&self) -> &str {
         &self.label
+    }
+
+    fn service_transport_policy(&self, _service_name: &str) -> ServiceTransportPolicy {
+        // usbmuxd identifies a forwarding route, not proof of the physical
+        // device transport; do not infer plaintext authority from it.
+        ServiceTransportPolicy::TlsRequired
     }
 
     /// Retrieves the pairing record from usbmuxd

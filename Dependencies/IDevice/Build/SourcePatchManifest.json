@@ -29,7 +29,29 @@
       }
     ]
   },
-  "sourcePatches": [],
+  "sourcePatches": [
+    {
+      "id": "BST-DEV-0032",
+      "path": "Dependencies/IDevice/Build/Patches/BST-DEV-0032.patch",
+      "sha256": "6e92aa3f993b716e4d36a7c9decaed26c8d772372354e575ebdfac8b5c9f9cd8",
+      "baseRevision": "3e55c8486b2057e40c1f74aaaa1155c82341cf76",
+      "changedPaths": [
+        "idevice/src/lib.rs",
+        "idevice/src/provider.rs",
+        "idevice/src/services/afc/mod.rs",
+        "idevice/src/services/crashreportcopymobile.rs",
+        "idevice/src/services/dvt/mod.rs",
+        "idevice/src/services/dvt/xctest/mod.rs",
+        "idevice/src/services/installation_proxy.rs",
+        "idevice/src/services/lockdown.rs",
+        "idevice/src/services/misagent.rs",
+        "idevice/src/sni.rs"
+      ],
+      "purpose": "Repair paired-peer trust and fail-closed service transport; validate Lockdown result envelopes and StartService endpoints; redact plist diagnostics; preserve strict mutation outcomes; allowlist observed Installation Proxy progress states.",
+      "status": "selected-backend local implementation; owner integration and release qualification remain open",
+      "resultTreeSHA256": "ce3c4abadfb0e5468e879a3db98a4dd39064540d6ad3b1d2f9bdcef5addebd92"
+    }
+  ],
   "generatedInputs": [
     {
       "path": "ffi/idevice.h",
@@ -51,13 +73,17 @@
     "probeLockReason": "The pinned crate build script invokes cbindgen, which runs Cargo metadata against plist_ffi's packaged manifest and lockfile. Its locked registry inputs are fetched explicitly before offline compilation."
   },
   "baseline": {
-    "purpose": "Controlled local evaluation only. This baseline cannot enter a release and does not qualify the repaired M10 backend.",
+    "purpose": "The pinned upstream source revision, lockfile, feature selection and toolchain define the reviewed baseline. BST-DEV-0032 applies its hash-verified tracked patch for controlled local evaluation only; neither the baseline nor repaired outputs are release-qualified.",
     "crate": "idevice-ffi 0.1.68",
     "linkage": "staticlib",
     "minimumDeploymentTarget": "15.0",
     "architectures": {
-      "iosDevice": ["arm64"],
-      "iosSimulator": ["arm64"]
+      "iosDevice": [
+        "arm64"
+      ],
+      "iosSimulator": [
+        "arm64"
+      ]
     },
     "features": {
       "noDefaultFeatures": true,
@@ -82,7 +108,9 @@
         "tss",
         "house_arrest"
       ],
-      "iosDeviceAdditional": ["obfuscate"],
+      "iosDeviceAdditional": [
+        "obfuscate"
+      ],
       "iosSimulatorAdditional": [],
       "iosDeviceDisabled": [
         "amfi",
@@ -178,7 +206,14 @@
   },
   "redistribution": {
     "approved": false,
-    "gates": ["DG-002", "DG-003", "DG-004", "DG-005", "DG-009", "DG-010"],
-    "note": "A local build, digest, signature or upstream MIT notice does not establish the complete transitive license closure or release permission."
+    "gates": [
+      "DG-002",
+      "DG-003",
+      "DG-004",
+      "DG-005",
+      "DG-009",
+      "DG-010"
+    ],
+    "note": "Local source patches, builds, hashes and signatures do not establish complete transitive license closure, relinking rights or release permission."
   }
 }

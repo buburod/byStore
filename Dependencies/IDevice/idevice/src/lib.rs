@@ -78,6 +78,30 @@ pub trait ReadWrite: AsyncRead + AsyncWrite + Unpin + Send + Sync + std::fmt::De
 // Blanket implementation for any compatible type
 impl<T: AsyncRead + AsyncWrite + Unpin + Send + Sync + std::fmt::Debug> ReadWrite for T {}
 
+/// Authorization policy for the transport opened after Lockdown StartService.
+///
+/// The Lockdown response is still validated against this policy. Plaintext is
+/// accepted only when both the selected service and connection provider opt in.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ServiceTransportPolicy {
+    /// Require the service connection to establish paired TLS.
+    TlsRequired,
+    /// Permit a service connection without TLS when the peer explicitly reports
+    /// `EnableServiceSSL = false` or omits the field.
+    PlaintextExplicitlyPermitted,
+}
+
+impl ServiceTransportPolicy {
+    pub(crate) fn combine(self, route: Self) -> Self {
+        match (self, route) {
+            (Self::PlaintextExplicitlyPermitted, Self::PlaintextExplicitlyPermitted) => {
+                Self::PlaintextExplicitlyPermitted
+            }
+            _ => Self::TlsRequired,
+        }
+    }
+}
+
 /// Interface for services that can be connected to on an iOS device
 ///
 /// Implement this trait to define new services that can be accessed through the
@@ -85,6 +109,13 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send + Sync + std::fmt::Debug> ReadWrit
 pub trait IdeviceService: Sized {
     /// Returns the service name as advertised by the device
     fn service_name() -> std::borrow::Cow<'static, str>;
+
+    /// Returns the policy for this service's separate connection. The secure
+    /// default preserves source compatibility while refusing unqualified
+    /// plaintext; a service must opt in explicitly to permit it.
+    fn service_transport_policy() -> ServiceTransportPolicy {
+        ServiceTransportPolicy::TlsRequired
+    }
 
     /// Establishes a connection to this service
     ///
@@ -99,22 +130,38 @@ pub trait IdeviceService: Sized {
     async fn connect(provider: &dyn IdeviceProvider) -> Result<Self, IdeviceError> {
         let mut lockdown = LockdownClient::connect(provider).await?;
 
-        let legacy = lockdown
-            .start_session(&provider.get_pairing_file().await?)
-            .await?;
+        // Freeze one pairing record for the entire Lockdown/service connection.
+        // A provider that changes records while awaits are in flight must not
+        // silently switch the certificate authority between the two sessions.
+        let pairing_file = provider.get_pairing_file().await?;
+        let legacy = lockdown.start_session(&pairing_file).await?;
         // Best-effort fetch UDID for downstream defaults (e.g., MobileBackup2 Target/Source identifiers)
         let udid_value = match lockdown.get_value(Some("UniqueDeviceID"), None).await {
             Ok(v) => v.as_string().map(|s| s.to_string()),
             Err(_) => None,
         };
 
-        let (port, ssl) = lockdown.start_service(Self::service_name()).await?;
+        if pairing_file
+            .udid
+            .as_deref()
+            .zip(udid_value.as_deref())
+            .is_some_and(|(paired, observed)| paired != observed)
+        {
+            return Err(IdeviceError::UnexpectedResponse(
+                "Lockdown device identity does not match the pairing record".into(),
+            ));
+        }
+
+        let service_name = Self::service_name();
+        let transport_policy = Self::service_transport_policy()
+            .combine(provider.service_transport_policy(service_name.as_ref()));
+        let (port, ssl) = lockdown
+            .start_service_with_policy(service_name, None, transport_policy)
+            .await?;
 
         let mut idevice = provider.connect(port).await?;
         if ssl {
-            idevice
-                .start_session(&provider.get_pairing_file().await?, legacy)
-                .await?;
+            idevice.start_session(&pairing_file, legacy).await?;
         }
 
         if let Some(udid) = udid_value {
@@ -229,6 +276,25 @@ pub struct Idevice {
     udid: Option<String>,
 }
 
+/// The mutation whose device-side completion may require reconciliation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MutationKind {
+    ProvisioningProfileInstall,
+    ProvisioningProfileRemove,
+    ApplicationInstall,
+    ApplicationUpgrade,
+    ApplicationUninstall,
+}
+
+/// Why a submitted mutation cannot be reported as committed or failed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MutationUnknownReason {
+    SubmissionUncertain,
+    ResponseLost,
+    MalformedAcknowledgement,
+    ContradictoryAcknowledgement,
+}
+
 impl Idevice {
     /// Creates a new device connection handle
     ///
@@ -340,7 +406,9 @@ impl Idevice {
     /// Returns `IdeviceError` if serialization or transmission fails
     async fn send_plist(&mut self, message: plist::Value) -> Result<(), IdeviceError> {
         if let Some(socket) = &mut self.socket {
-            debug!("Sending plist: {}", pretty_print_plist(&message));
+            // Plist payloads can contain escrow bags, pairing material and account/device data.
+            // Keep diagnostics to protocol metadata and never serialize the payload into logs.
+            debug!("Sending plist request");
 
             let buf = Vec::new();
             let mut writer = BufWriter::new(buf);
@@ -357,6 +425,48 @@ impl Idevice {
         }
     }
 
+    /// Sends a mutating plist without logging its payload. Once transport write
+    /// begins, an error can follow a partial submission and therefore remains an
+    /// unknown effect for the operation owner to reconcile.
+    async fn send_mutation_plist(
+        &mut self,
+        message: plist::Value,
+        kind: MutationKind,
+    ) -> Result<(), IdeviceError> {
+        let Some(socket) = &mut self.socket else {
+            return Err(IdeviceError::NoEstablishedConnection);
+        };
+
+        let mut encoded = Vec::new();
+        message.to_writer_xml(&mut encoded)?;
+        let length = u32::try_from(encoded.len()).map_err(|_| IdeviceError::IntegerOverflow)?;
+        let prefix = length.to_be_bytes();
+
+        socket
+            .write_all(&prefix)
+            .await
+            .map_err(|_| IdeviceError::MutationOutcomeUnknown {
+                kind,
+                reason: MutationUnknownReason::SubmissionUncertain,
+            })?;
+        socket
+            .write_all(&encoded)
+            .await
+            .map_err(|_| IdeviceError::MutationOutcomeUnknown {
+                kind,
+                reason: MutationUnknownReason::SubmissionUncertain,
+            })?;
+        socket
+            .flush()
+            .await
+            .map_err(|_| IdeviceError::MutationOutcomeUnknown {
+                kind,
+                reason: MutationUnknownReason::SubmissionUncertain,
+            })?;
+
+        Ok(())
+    }
+
     /// Sends a binary plist-formatted message to the device
     ///
     /// # Arguments
@@ -367,7 +477,7 @@ impl Idevice {
     #[allow(dead_code)]
     async fn send_bplist(&mut self, message: plist::Value) -> Result<(), IdeviceError> {
         if let Some(socket) = &mut self.socket {
-            debug!("Sending plist: {}", pretty_print_plist(&message));
+            debug!("Sending binary plist request");
 
             let buf = Vec::new();
             let mut writer = BufWriter::new(buf);
@@ -552,36 +662,11 @@ impl Idevice {
     async fn read_plist(&mut self) -> Result<plist::Dictionary, IdeviceError> {
         let res = self.read_plist_value().await?;
         let res: plist::Dictionary = plist::from_value(&res)?;
-        debug!("Received plist: {}", pretty_print_dictionary(&res));
+        // Responses can contain certificates, escrow material and private device data.
+        debug!("Received plist response");
 
-        if let Some(e) = res.get("Error") {
-            let e = match e {
-                plist::Value::String(e) => e.to_string(),
-                plist::Value::Integer(e) => {
-                    if let Some(error_string) = res.get("ErrorString").and_then(|x| x.as_string()) {
-                        error_string.to_string()
-                    } else {
-                        e.to_string()
-                    }
-                }
-                _ => {
-                    tracing::error!("Error is not a string or integer from read_plist: {e:?}");
-                    return Err(IdeviceError::UnexpectedResponse(
-                        "error value is not a string or integer".to_string(),
-                    ));
-                }
-            };
-            if let Some(e) = IdeviceError::from_device_error_type(e.as_str(), &res) {
-                return Err(e);
-            } else {
-                let msg =
-                    if let Some(desc) = res.get("ErrorDescription").and_then(|x| x.as_string()) {
-                        format!("{} ({})", e, desc)
-                    } else {
-                        e
-                    };
-                return Err(IdeviceError::UnknownErrorType(msg));
-            }
+        if let Some(error) = device_error_from_response(&res)? {
+            return Err(error);
         }
         Ok(res)
     }
@@ -665,10 +750,14 @@ impl Idevice {
             let config = sni::create_client_config(pairing_file)?;
             let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
 
-            let socket = self.socket.take().unwrap();
-            let socket = connector
-                .connect(ServerName::try_from("Device").unwrap(), socket)
-                .await?;
+            let socket = self
+                .socket
+                .take()
+                .ok_or(IdeviceError::NoEstablishedConnection)?;
+            let server_name = ServerName::try_from("Device").map_err(|_| {
+                IdeviceError::UnexpectedResponse("invalid Lockdown TLS server name".into())
+            })?;
+            let socket = connector.connect(server_name, socket).await?;
 
             self.socket = Some(Box::new(socket));
 
@@ -678,6 +767,9 @@ impl Idevice {
         {
             let mut connector =
                 openssl::ssl::SslConnector::builder(openssl::ssl::SslMethod::tls())?;
+            connector
+                .cert_store_mut()
+                .add_cert(pairing_file.root_certificate.clone())?;
             if legacy {
                 connector.set_min_proto_version(Some(openssl::ssl::SslVersion::SSL3))?;
                 connector.set_max_proto_version(Some(openssl::ssl::SslVersion::TLS1))?;
@@ -685,14 +777,38 @@ impl Idevice {
                 connector.set_options(openssl::ssl::SslOptions::ALLOW_UNSAFE_LEGACY_RENEGOTIATION);
             }
 
-            let mut connector = connector.build().configure()?.into_ssl("Device")?;
+            let mut connector = connector
+                .build()
+                .configure()?
+                // Pairing authenticates the exact leaf certificate below; the
+                // protocol does not define a DNS name for Lockdown devices.
+                .verify_hostname(false)
+                .into_ssl("Device")?;
 
             connector.set_certificate(&pairing_file.host_certificate)?;
             connector.set_private_key(&pairing_file.host_private_key)?;
-            connector.set_verify(openssl::ssl::SslVerifyMode::empty());
-            let socket = self.socket.take().unwrap();
+            connector.set_verify(openssl::ssl::SslVerifyMode::PEER);
+            let socket = self
+                .socket
+                .take()
+                .ok_or(IdeviceError::NoEstablishedConnection)?;
             let mut ssl_stream = tokio_openssl::SslStream::new(connector, socket)?;
             std::pin::Pin::new(&mut ssl_stream).connect().await?;
+
+            if ssl_stream.ssl().verify_result() != openssl::x509::X509VerifyResult::OK {
+                return Err(IdeviceError::UnexpectedResponse(
+                    "paired device certificate chain verification failed".into(),
+                ));
+            }
+            let peer_certificate = ssl_stream.ssl().peer_certificate().ok_or_else(|| {
+                IdeviceError::UnexpectedResponse("TLS peer omitted its certificate".into())
+            })?;
+            if peer_certificate.to_der()? != pairing_file.device_certificate.to_der()? {
+                return Err(IdeviceError::UnexpectedResponse(
+                    "TLS peer certificate does not match the pairing record".into(),
+                ));
+            }
+
             self.socket = Some(Box::new(ssl_stream));
 
             Ok(())
@@ -782,6 +898,11 @@ pub enum IdeviceError {
     NotEnoughBytes(usize, usize),
     #[error("integer overflow")]
     IntegerOverflow,
+    #[error("mutation outcome is unknown and requires reconciliation")]
+    MutationOutcomeUnknown {
+        kind: MutationKind,
+        reason: MutationUnknownReason,
+    },
     #[cfg(feature = "_http")]
     #[error("HTTP request failed: {0}")]
     Http(String),
@@ -948,24 +1069,21 @@ impl IdeviceError {
                 let detailed_error = context
                     .get("DetailedError")
                     .and_then(|d| d.as_string())
-                    .unwrap_or("No context")
-                    .to_string();
+                    .unwrap_or("No context");
 
                 if detailed_error.contains("There is no matching entry in the device map for") {
                     Some(Self::ImageNotMounted)
                 } else {
-                    Some(Self::InternalError(detailed_error))
+                    // Device-controlled details can include sensitive paths or identifiers.
+                    Some(Self::InternalError(
+                        "device reported an internal error".into(),
+                    ))
                 }
             }
             #[cfg(feature = "installation_proxy")]
-            "ApplicationVerificationFailed" => {
-                let msg = context
-                    .get("ErrorDescription")
-                    .and_then(|x| x.as_string())
-                    .unwrap_or("No context")
-                    .to_string();
-                Some(Self::ApplicationVerificationFailed(msg))
-            }
+            "ApplicationVerificationFailed" => Some(Self::ApplicationVerificationFailed(
+                "device rejected application verification".into(),
+            )),
             _ => None,
         }
     }
@@ -992,6 +1110,7 @@ impl IdeviceError {
             IdeviceError::AddrParseError(_) => 9,
             IdeviceError::NotEnoughBytes(_, _) => 10,
             IdeviceError::IntegerOverflow => 11,
+            IdeviceError::MutationOutcomeUnknown { .. } => 209,
             #[cfg(feature = "_http")]
             IdeviceError::Http(_) => 12,
 
@@ -1105,5 +1224,222 @@ impl IdeviceError {
             IdeviceError::Restore(e) => e.sub_code(),
             _ => 0,
         }
+    }
+}
+
+/// Converts a response's explicit Lockdown/device error field to a typed failure without
+/// returning device-controlled free text in diagnostics. `ErrorString`, `DetailedError` and
+/// `ErrorDescription` may help classify known errors, but unknown values are never echoed.
+fn device_error_from_response(
+    response: &plist::Dictionary,
+) -> Result<Option<IdeviceError>, IdeviceError> {
+    let Some(error) = response.get("Error") else {
+        return Ok(None);
+    };
+
+    let error_name = match error {
+        plist::Value::String(error) => error.as_str(),
+        plist::Value::Integer(_) => match response
+            .get("ErrorString")
+            .and_then(plist::Value::as_string)
+        {
+            Some(error_string) => error_string,
+            None => {
+                return Ok(Some(IdeviceError::UnknownErrorType(
+                    "unrecognized device error".into(),
+                )));
+            }
+        },
+        _ => {
+            return Err(IdeviceError::UnexpectedResponse(
+                "error value is not a string or integer".to_string(),
+            ));
+        }
+    };
+
+    let typed = IdeviceError::from_device_error_type(error_name, response)
+        .unwrap_or_else(|| IdeviceError::UnknownErrorType("unrecognized device error".into()));
+    Ok(Some(typed))
+}
+
+#[cfg(all(test, feature = "misagent"))]
+mod bst_dev_0032_tests {
+    use std::{
+        io,
+        pin::Pin,
+        task::{Context, Poll},
+    };
+
+    use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+
+    use super::*;
+
+    #[test]
+    fn device_error_responses_keep_typed_failures_and_redact_free_text() {
+        let sensitive = "synthetic-sensitive-device-diagnostic";
+
+        let mut internal = plist::Dictionary::new();
+        internal.insert("Error".into(), plist::Value::String("InternalError".into()));
+        internal.insert(
+            "DetailedError".into(),
+            plist::Value::String(sensitive.into()),
+        );
+        let internal_error = device_error_from_response(&internal)
+            .expect("valid error envelope")
+            .expect("explicit device error");
+        assert!(matches!(internal_error, IdeviceError::InternalError(_)));
+        assert!(!format!("{internal_error:?} {internal_error}").contains(sensitive));
+
+        let mut known = plist::Dictionary::new();
+        known.insert("Error".into(), plist::Value::String("DeviceLocked".into()));
+        known.insert(
+            "ErrorDescription".into(),
+            plist::Value::String(sensitive.into()),
+        );
+        let known_error = device_error_from_response(&known)
+            .expect("valid error envelope")
+            .expect("explicit device error");
+        assert!(matches!(known_error, IdeviceError::DeviceLocked));
+        assert!(!format!("{known_error:?} {known_error}").contains(sensitive));
+
+        let mut unknown = plist::Dictionary::new();
+        unknown.insert("Error".into(), plist::Value::String(sensitive.into()));
+        unknown.insert(
+            "ErrorDescription".into(),
+            plist::Value::String(sensitive.into()),
+        );
+        let unknown_error = device_error_from_response(&unknown)
+            .expect("valid error envelope")
+            .expect("explicit device error");
+        assert!(matches!(
+            &unknown_error,
+            IdeviceError::UnknownErrorType(value) if value == "unrecognized device error"
+        ));
+        assert!(!format!("{unknown_error:?} {unknown_error}").contains(sensitive));
+
+        let mut integer_error = plist::Dictionary::new();
+        integer_error.insert("Error".into(), plist::Value::Integer(42.into()));
+        integer_error.insert("ErrorString".into(), plist::Value::String(sensitive.into()));
+        let integer_error = device_error_from_response(&integer_error)
+            .expect("valid error envelope")
+            .expect("explicit device error");
+        assert!(matches!(
+            &integer_error,
+            IdeviceError::UnknownErrorType(value) if value == "unrecognized device error"
+        ));
+        assert!(!format!("{integer_error:?} {integer_error}").contains(sensitive));
+
+        let mut malformed = plist::Dictionary::new();
+        malformed.insert("Error".into(), plist::Value::Boolean(true));
+        let malformed_error = device_error_from_response(&malformed)
+            .expect_err("malformed Error must reject the response");
+        assert!(!format!("{malformed_error:?} {malformed_error}").contains(sensitive));
+    }
+
+    #[cfg(feature = "installation_proxy")]
+    #[test]
+    fn application_verification_diagnostic_does_not_echo_device_text() {
+        let mut response = plist::Dictionary::new();
+        response.insert(
+            "Error".into(),
+            plist::Value::String("ApplicationVerificationFailed".into()),
+        );
+        response.insert(
+            "ErrorDescription".into(),
+            plist::Value::String("synthetic-sensitive-device-diagnostic".into()),
+        );
+        let error = device_error_from_response(&response)
+            .expect("valid error envelope")
+            .expect("explicit device error");
+        assert!(matches!(
+            error,
+            IdeviceError::ApplicationVerificationFailed(_)
+        ));
+        assert!(!format!("{error:?} {error}").contains("synthetic-sensitive-device-diagnostic"));
+    }
+
+    #[derive(Debug)]
+    struct PartialWriteThenFail {
+        wrote_one_byte: bool,
+    }
+
+    impl AsyncRead for PartialWriteThenFail {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            _context: &mut Context<'_>,
+            _buffer: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    impl AsyncWrite for PartialWriteThenFail {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            _context: &mut Context<'_>,
+            buffer: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            if !self.wrote_one_byte {
+                self.wrote_one_byte = true;
+                Poll::Ready(Ok(buffer.len().min(1)))
+            } else {
+                Poll::Ready(Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "synthetic transport failure",
+                )))
+            }
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _context: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _context: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn partial_mutation_submission_is_unknown_and_redacted() {
+        let transport = PartialWriteThenFail {
+            wrote_one_byte: false,
+        };
+        let mut device = Idevice::new(Box::new(transport), "synthetic");
+        let result = device
+            .send_mutation_plist(
+                plist!({ "MessageType": "Install", "Profile": "synthetic-sensitive-fixture" }),
+                MutationKind::ProvisioningProfileInstall,
+            )
+            .await;
+
+        let Err(
+            error @ IdeviceError::MutationOutcomeUnknown {
+                kind: MutationKind::ProvisioningProfileInstall,
+                reason: MutationUnknownReason::SubmissionUncertain,
+            },
+        ) = result
+        else {
+            panic!("partial mutation submission must remain unknown")
+        };
+        assert!(!format!("{error:?}").contains("synthetic-sensitive-fixture"));
+        assert_eq!(error.code(), 209);
+    }
+
+    #[tokio::test]
+    async fn mutation_without_a_connection_is_rejected_before_submission() {
+        let mut device = Idevice {
+            socket: None,
+            label: "synthetic".into(),
+            udid: None,
+        };
+        assert!(matches!(
+            device
+                .send_mutation_plist(
+                    plist!({ "MessageType": "Install", "Profile": "synthetic" }),
+                    MutationKind::ProvisioningProfileInstall,
+                )
+                .await,
+            Err(IdeviceError::NoEstablishedConnection)
+        ));
     }
 }
