@@ -24,6 +24,7 @@
 		B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */; };
 		B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000009 /* BSTPST0001Tests.swift */; };
 		B1B1A0000000000000000011 /* BSTPST0002Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000012 /* BSTPST0002Tests.swift */; };
+		C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37000000000000000000002 /* BSTPST0003Tests.swift */; };
 		7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */; };
 		A960E554861B3EAA3E09D077 /* ByStoreWorkflows in Frameworks */ = {isa = PBXBuildFile; productRef = 4C3C4289115A6D910F351EDB /* ByStoreWorkflows */; };
 		BDC1D0A7CD5E5D8A0B62C698 /* ByStoreWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -40,6 +41,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A5AEB0793F16CE4F2B97CB04;
 			remoteInfo = ByStoreWidgets;
+		};
+		C37000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0F92D9305451056A15BFDBF2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 82985A4B45DAFDB3318ABDD6;
+			remoteInfo = ByStore;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -65,6 +73,7 @@
 		B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeterministicOperationFixtures.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000009 /* BSTPST0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0001Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000012 /* BSTPST0002Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0002Tests.swift; sourceTree = "<group>"; };
+		C37000000000000000000002 /* BSTPST0003Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0003Tests.swift; sourceTree = "<group>"; };
 		97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0009Tests.swift; sourceTree = "<group>"; };
 		13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStoreBackupHelper.xcconfig; sourceTree = "<group>"; };
 		1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ByStoreIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -202,6 +211,7 @@
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
 				B1B1A0000000000000000009 /* BSTPST0001Tests.swift */,
 				B1B1A0000000000000000012 /* BSTPST0002Tests.swift */,
+				C37000000000000000000002 /* BSTPST0003Tests.swift */,
 				97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */,
 			);
 			name = Integration;
@@ -298,6 +308,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				C37000000000000000000004 /* PBXTargetDependency */,
 			);
 			name = ByStoreIntegrationTests;
 			packageProductDependencies = (
@@ -463,6 +474,7 @@
 				B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */,
 				B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */,
 				B1B1A0000000000000000011 /* BSTPST0002Tests.swift in Sources */,
+				C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */,
 				7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -491,6 +503,11 @@
 			name = ByStoreWidgets;
 			target = A5AEB0793F16CE4F2B97CB04 /* ByStoreWidgets */;
 			targetProxy = 159B3B959EDF4AC2EA32B2ED /* PBXContainerItemProxy */;
+		};
+		C37000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 82985A4B45DAFDB3318ABDD6 /* ByStore */;
+			targetProxy = C37000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 

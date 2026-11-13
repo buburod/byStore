@@ -1,0 +1,1695 @@
+import ByStoreDomain
+import CryptoKit
+import Darwin
+import Dispatch
+import Foundation
+
+/// Owner adapters lend bytes only for this synchronous callback. They resolve typed references
+/// inside their own boundary; filesystem paths never cross the Domain API.
+public protocol ProtectedFileSourceAccess: Sendable {
+    func withProtectedFileSource(
+        _ source: ProtectedFileSource,
+        authorization: FileScope,
+        using body: (UnsafeRawBufferPointer) throws -> Void
+    ) throws
+}
+
+/// Process-local one-claim gate shared with ScopedVault. A process restart invalidates claims.
+public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @unchecked Sendable {
+    private enum State {
+        case claimed(ExportLease)
+        case borrowed(ExportLease)
+        case revoked(ExportLease)
+        case revokedBorrowed(ExportLease)
+        case spent(ExportLease)
+    }
+
+    private let lock = NSLock()
+    private let clock: any MonotonicClock
+    private let maximumClaims: Int
+    private var states: [UUID: State] = [:]
+    private var order: [UUID] = []
+    private var outputClaims: [UUID: UUID] = [:]
+
+    public init(clock: any MonotonicClock = ProtectedFileSystemClock(), maximumClaims: Int = 512) {
+        self.clock = clock
+        self.maximumClaims = max(1, min(maximumClaims, 4_096))
+    }
+
+    public func claim(_ lease: ExportLease, authorization: VaultScope, at now: MonotonicInstant) throws {
+        try VaultCommand.export(lease).validate(authorization: authorization, at: now)
+        lock.lock()
+        defer { lock.unlock() }
+        prune(at: now)
+        guard states[lease.id] == nil, outputClaims[lease.stagedOutputID] == nil else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+        }
+        guard states.count < maximumClaims else {
+            throw ProtectedFileFailure.make(.unavailable, operation: lease.operation, scope: lease.scope)
+        }
+        states[lease.id] = .claimed(lease)
+        outputClaims[lease.stagedOutputID] = lease.id
+        order.append(lease.id)
+    }
+
+    /// Revokes a claimed handoff for its authorized owner. A borrow already in progress drains,
+    /// while the output remains unavailable for reissue until the revoked lease expires.
+    public func revoke(_ lease: ExportLease, authorization: VaultScope, at now: MonotonicInstant) throws {
+        try VaultCommand.export(lease).validate(authorization: authorization, at: now)
+        lock.lock()
+        defer { lock.unlock() }
+        prune(at: now)
+        guard let state = states[lease.id], Self.lease(in: state) == lease else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+        }
+        switch state {
+        case .claimed:
+            states[lease.id] = .revoked(lease)
+        case .borrowed:
+            states[lease.id] = .revokedBorrowed(lease)
+        case .revoked, .revokedBorrowed:
+            return
+        case .spent:
+            throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+        }
+    }
+
+    fileprivate func beginBorrow(_ lease: ExportLease, at now: MonotonicInstant) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        prune(at: now)
+        guard case .claimed(let stored) = states[lease.id], stored == lease,
+              !lease.deadline.isExpired(at: now) else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+        }
+        states[lease.id] = .borrowed(lease)
+    }
+
+    fileprivate func finishBorrow(_ lease: ExportLease) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let state = states[lease.id], Self.lease(in: state) == lease else { return }
+        switch state {
+        case .borrowed:
+            states[lease.id] = .spent(lease)
+        case .revokedBorrowed:
+            states[lease.id] = .revoked(lease)
+        case .claimed, .revoked, .spent:
+            return
+        }
+    }
+
+    private func prune(at now: MonotonicInstant) {
+        for id in order {
+            guard let state = states[id] else { continue }
+            switch state {
+            case .claimed(let lease) where lease.deadline.isExpired(at: now):
+                states.removeValue(forKey: id)
+                outputClaims.removeValue(forKey: lease.stagedOutputID)
+            case .revoked(let lease) where lease.deadline.isExpired(at: now):
+                states.removeValue(forKey: id)
+                outputClaims.removeValue(forKey: lease.stagedOutputID)
+            case .spent(let lease) where lease.deadline.isExpired(at: now):
+                states.removeValue(forKey: id)
+                outputClaims.removeValue(forKey: lease.stagedOutputID)
+            default:
+                break
+            }
+        }
+        order.removeAll { states[$0] == nil }
+    }
+
+    private static func lease(in state: State) -> ExportLease {
+        switch state {
+        case .claimed(let lease), .borrowed(let lease), .revoked(let lease),
+             .revokedBorrowed(let lease), .spent(let lease):
+            lease
+        }
+    }
+}
+
+/// Descriptor-relative implementation of CON-M17 protected-file operations.
+/// Production storage is fixed inside this installation's private Application Support folder.
+public actor ProtectedFileStore {
+    public static let maximumFileBytes: UInt64 = 1_073_741_824
+    public static let maximumReadLeases = 512
+    public static let maximumRootContexts = 64
+    public static let maximumTombstones = 4_096
+    public static let maximumLeaseDurationNanoseconds: UInt64 = 120_000_000_000
+
+    private let installationID: InstallationID
+    private let baseURL: URL
+    private let fileManager: FileManager
+    private let clock: any MonotonicClock
+    private let sourceAccess: (any ProtectedFileSourceAccess)?
+    private let exportLeases: ProtectedFileExportLeaseRegistry
+    private let maximumBytes: UInt64
+    private let fault: (@Sendable (ProtectedFileFaultPoint) -> Int32?)?
+    private let sessionID = UUID()
+
+    private var roots: [String: ProtectedFileRootContext] = [:]
+    private var rootOrder: [String] = []
+    private var stageSessionByID: [UUID: UUID] = [:]
+    private var readLeases: [UUID: ProtectedFileReadLease] = [:]
+    private var spentReadLeaseOrder: [UUID] = []
+    private var spentReadLeases: Set<UUID> = []
+
+    /// Production initializer. The caller cannot select an absolute path or shared container.
+    public init(
+        installationID: InstallationID,
+        sourceAccess: (any ProtectedFileSourceAccess)? = nil,
+        exportLeases: ProtectedFileExportLeaseRegistry = ProtectedFileExportLeaseRegistry(),
+        clock: any MonotonicClock = ProtectedFileSystemClock()
+    ) {
+        self.installationID = installationID
+        self.fileManager = .default
+        self.clock = clock
+        self.sourceAccess = sourceAccess
+        self.exportLeases = exportLeases
+        self.maximumBytes = Self.maximumFileBytes
+        self.fault = nil
+        let manager = FileManager.default
+        let support = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+                .appendingPathComponent("Library/Application Support", isDirectory: true)
+        // Foundation may report the existing macOS /var alias when standardizing a URL.
+        // Canonicalize only this OS-provided private container root before descriptor-relative
+        // no-follow traversal; caller-supplied test roots remain lexical and are never resolved.
+        self.baseURL = support.standardizedFileURL.resolvingSymlinksInPath()
+            .appendingPathComponent("ByStore", isDirectory: true)
+            .appendingPathComponent("ProtectedFiles", isDirectory: true)
+
+    }
+
+    /// Isolated filesystem fixture initializer; unavailable to production clients.
+    init(
+        rootURL: URL,
+        installationID: InstallationID,
+        sourceAccess: (any ProtectedFileSourceAccess)? = nil,
+        exportLeases: ProtectedFileExportLeaseRegistry? = nil,
+        clock: any MonotonicClock = ProtectedFileSystemClock(),
+        fileManager: FileManager = .default,
+        maximumBytes: UInt64 = ProtectedFileStore.maximumFileBytes,
+        fault: (@Sendable (ProtectedFileFaultPoint) -> Int32?)? = nil
+    ) {
+        self.installationID = installationID
+        // Keep the injected path lexical so secureCreateDirectoryTree can reject any symlink
+        // supplied by the fixture instead of silently canonicalizing it.
+        self.baseURL = rootURL
+        self.fileManager = fileManager
+        self.clock = clock
+        self.sourceAccess = sourceAccess
+        self.exportLeases = exportLeases ?? ProtectedFileExportLeaseRegistry(clock: clock)
+        self.maximumBytes = max(1, min(maximumBytes, Self.maximumFileBytes))
+        self.fault = fault
+    }
+
+    /// Executes one typed file command. Authorization and cancellation are checked before and
+    /// after source borrowing and immediately before effectful filesystem operations.
+    public func files(_ command: ProtectedFileCommand, authorization: FileScope) async throws -> FileReceipt {
+        do {
+            try command.validate(authorization: authorization, at: clock.now())
+            guard authorization.scope.installationID == installationID else {
+                throw ProtectedFileFailure.make(.userRejected, operation: command.operation, scope: command.scope)
+            }
+            guard !Task.isCancelled else {
+                throw ProtectedFileFailure.make(.cancelled, operation: command.operation, scope: command.scope, domain: .cancellation, certainty: .cancelled)
+            }
+            let root = try rootContext(for: authorization)
+            switch command {
+            case .stage(let stage):
+                return try stageFile(stage, command: command, authorization: authorization, root: root)
+            case .promote(let file, let expectedRevision):
+                return try promote(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root)
+            case .read(let file, let requestedDeadline):
+                return try issueReadLease(file, requestedDeadline: requestedDeadline, command: command, authorization: authorization, root: root)
+            case .remove(let file, let expectedRevision):
+                return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: false)
+            case .cleanupStage(let file, let expectedRevision):
+                return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: true)
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch let error as ProtectedFilePOSIXError {
+            throw normalize(error, operation: command.operation, scope: command.scope)
+        } catch {
+            throw ProtectedFileFailure.make(.unavailable, operation: command.operation, scope: command.scope)
+        }
+    }
+
+    /// Borrows bytes through a synchronous, nonescaping callback. The actor does not suspend
+    /// while bytes are mapped; mutations queue behind it and a shared flock protects other stores.
+    public func withBorrowedFile(
+        _ lease: ProtectedFileReadLease,
+        authorization: FileScope,
+        using body: (UnsafeRawBufferPointer) throws -> Void
+    ) throws {
+        do {
+            let now = clock.now()
+            let command = ProtectedFileCommand.read(lease.file, leaseDeadline: lease.deadline)
+            try command.validate(authorization: authorization, at: now)
+            guard authorization.scope.installationID == installationID,
+                  lease.deadline.instant <= authorization.deadline.instant,
+                  readLeases[lease.id] == lease,
+                  !lease.deadline.isExpired(at: now) else {
+                throw ProtectedFileFailure.make(.staleGeneration, operation: lease.file.operation, scope: lease.file.scope)
+            }
+            guard !Task.isCancelled else {
+                throw ProtectedFileFailure.make(.cancelled, operation: lease.file.operation, scope: lease.file.scope, domain: .cancellation, certainty: .cancelled)
+            }
+            readLeases.removeValue(forKey: lease.id)
+            rememberSpent(lease.id)
+            let root = try rootContext(for: authorization)
+            try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.file.operation, scope: lease.file.scope)
+            defer { _ = flock(root.operationLockFD, LOCK_UN) }
+            let location = try locate(lease.file, root: root)
+            defer { location.close() }
+            try withVerifiedMapping(lease.file, location: location, until: lease.deadline, using: body)
+            guard !Task.isCancelled, !lease.deadline.isExpired(at: clock.now()) else {
+                throw unknownFailure(lease.file.operation, lease.file.scope)
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch let error as ProtectedFilePOSIXError {
+            throw normalize(error, operation: lease.file.operation, scope: lease.file.scope)
+        } catch {
+            throw unknownFailure(lease.file.operation, lease.file.scope)
+        }
+    }
+
+    /// Lends a staged output only after the exact ExportLease was claimed by its owner.
+    /// Exported bytes use complete file protection before they cross this boundary.
+    public func withExportOutput(
+        _ lease: ExportLease,
+        authorization: FileScope,
+        using body: (UnsafeRawBufferPointer) throws -> Void
+    ) throws {
+        do {
+            let now = clock.now()
+            guard authorization.owner == lease.owner,
+                  authorization.rootID == lease.rootID,
+                  authorization.operation == lease.operation,
+                  authorization.scope == lease.scope,
+                  authorization.generations == lease.generations,
+                  authorization.allowedActions.contains(.read),
+                  authorization.scope.installationID == installationID,
+                  !authorization.deadline.isExpired(at: now),
+                  !lease.deadline.isExpired(at: now) else {
+                throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
+            }
+            guard !Task.isCancelled else {
+                throw ProtectedFileFailure.make(.cancelled, operation: lease.operation, scope: lease.scope, domain: .cancellation, certainty: .cancelled)
+            }
+            let root = try rootContext(for: authorization)
+            guard let staged = root.stagedReferences[lease.stagedOutputID],
+                  staged.operation == lease.operation,
+                  staged.owner == lease.owner,
+                  staged.rootID == lease.rootID,
+                  staged.scope == lease.scope,
+                  staged.generations == lease.generations else {
+                throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+            }
+            try ProtectedFileCommand.read(staged, leaseDeadline: lease.deadline).validate(authorization: authorization, at: now)
+            try exportLeases.beginBorrow(lease, at: now)
+            defer { exportLeases.finishBorrow(lease) }
+            try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.operation, scope: lease.scope)
+            defer { _ = flock(root.operationLockFD, LOCK_UN) }
+            let location = try locate(staged, root: root)
+            defer { location.close() }
+            try applyProtection(.complete, path: location.path, descriptor: location.directoryFD, directory: true)
+            let dataFD = try openData(location.directoryFD)
+            defer { Darwin.close(dataFD) }
+            try applyProtection(.complete, path: location.path + "/data", descriptor: dataFD, directory: false)
+            try withVerifiedMapping(staged, location: location, until: lease.deadline, using: body)
+            guard !Task.isCancelled, !lease.deadline.isExpired(at: clock.now()) else {
+                throw unknownFailure(lease.operation, lease.scope)
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch let error as ProtectedFilePOSIXError {
+            throw normalize(error, operation: lease.operation, scope: lease.scope)
+        } catch {
+            throw unknownFailure(lease.operation, lease.scope)
+        }
+    }
+
+    private func stageFile(
+        _ stage: ProtectedFileStage,
+        command: ProtectedFileCommand,
+        authorization: FileScope,
+        root: ProtectedFileRootContext
+    ) throws -> FileReceipt {
+        guard stage.byteCount <= maximumBytes else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
+        }
+        try lock(root.operationLockFD, mode: LOCK_EX, until: stage.deadline, operation: stage.operation, scope: stage.scope)
+        defer { _ = flock(root.operationLockFD, LOCK_UN) }
+        try validateAgain(command, authorization: authorization)
+        let reference = try ProtectedFileReference(
+            id: stage.id, rootID: authorization.rootID, owner: authorization.owner,
+            operation: stage.operation, scope: stage.scope, generations: stage.generations,
+            digest: stage.digest, byteCount: stage.byteCount, revision: 1
+        )
+        if let existing = try locateIfPresent(reference, root: root) {
+            defer { existing.close() }
+            try withVerifiedMapping(reference, location: existing, until: stage.deadline) { _ in }
+            root.stagedReferences[reference.id] = reference
+            return try makeReceipt(command, authorization: authorization, .staged(reference))
+        }
+
+        let excluded = try backupPolicy(for: stage.source, root: root)
+        let sessionName = sessionID.uuidString.lowercased()
+        let sessionFD = try ensureDirectory(root.stagingFD, name: sessionName)
+        defer { Darwin.close(sessionFD) }
+        let sessionPath = root.stagingPath + "/" + sessionName
+        let tempName = ".tmp-" + UUID().uuidString.lowercased()
+        let candidateName = reference.id.uuidString.lowercased() + ".candidate"
+        guard mkdirat(sessionFD, tempName, 0o700) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        let tempFD = try openDirectory(sessionFD, name: tempName)
+        defer { Darwin.close(tempFD) }
+        let tempPath = sessionPath + "/" + tempName
+        do {
+            try applyDirectoryPolicy(path: tempPath, descriptor: tempFD, excludedFromBackup: true)
+            var dataFD: Int32? = try createFile(tempFD, name: "data")
+            let dataPath = tempPath + "/data"
+            var hasher = SHA256()
+            var written: UInt64 = 0
+            do {
+                guard let descriptor = dataFD else { throw ProtectedFilePOSIXError(EBADF) }
+                try streamSource(stage.source, authorization: authorization, stage: stage, into: descriptor, hasher: &hasher, byteCount: &written)
+                guard written == stage.byteCount else { throw ProtectedFilePOSIXError(EINVAL) }
+                let digest = try SHA256Digest(bytes: Data(hasher.finalize()))
+                guard digest == stage.digest else { throw ProtectedFilePOSIXError(EBADMSG) }
+                if let code = fault?(.fileSync) { throw ProtectedFilePOSIXError(code) }
+                guard fsync(descriptor) == 0 else { throw ProtectedFilePOSIXError(errno) }
+                try applyProtection(.completeUntilFirstUserAuthentication, path: dataPath, descriptor: descriptor, directory: false)
+                // Staging is always excluded from backup. A false per-file value cannot override
+                // the excluded staging ancestor; the final policy is applied after promotion
+                // moves the object into the non-excluded objects directory.
+                try applyBackupExclusion(true, path: dataPath)
+                guard fsync(descriptor) == 0 else { throw ProtectedFilePOSIXError(errno) }
+                let closedDescriptor = descriptor
+                dataFD = nil
+                let closeResult = Darwin.close(closedDescriptor)
+                guard closeResult == 0 else { throw ProtectedFilePOSIXError(errno) }
+                if let code = fault?(.descriptorClose) { throw ProtectedFilePOSIXError(code) }
+            } catch {
+                if let descriptor = dataFD {
+                    _ = Darwin.close(descriptor)
+                    dataFD = nil
+                }
+                throw error
+            }
+            try writeBinding(ProtectedFileBinding(reference: reference, excludedFromBackup: excluded), directoryFD: tempFD)
+            if let code = fault?(.directorySync) { throw ProtectedFilePOSIXError(code) }
+            guard fsync(tempFD) == 0, fsync(sessionFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            try validateAgain(command, authorization: authorization)
+            if let code = fault?(.rename) { throw ProtectedFilePOSIXError(code) }
+            guard renameatx_np(sessionFD, tempName, sessionFD, candidateName, UInt32(RENAME_EXCL)) == 0 else {
+                let code = errno
+                if code == EEXIST, let existing = try locateIfPresent(reference, root: root) {
+                    defer { existing.close() }
+                    // EEXIST only establishes that a directory occupies the candidate name.
+                    // Binding metadata is not proof that its bytes still match this reference.
+                    // Keep the opened directory descriptor and verify the named object and
+                    // payload before acknowledging the idempotent stage.
+                    try withVerifiedMapping(reference, location: existing, until: stage.deadline) { _ in }
+                    removeTemporary(sessionFD: sessionFD, tempName: tempName)
+                    root.stagedReferences[reference.id] = reference
+                    return try makeReceipt(command, authorization: authorization, .staged(reference))
+                }
+                throw ProtectedFilePOSIXError(code)
+            }
+            root.stagedReferences[reference.id] = reference
+            stageSessionByID[reference.id] = sessionID
+            guard fsync(sessionFD) == 0 else {
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(stage.operation, stage.scope, errno)))
+            }
+            return try makeReceipt(command, authorization: authorization, .staged(reference))
+        } catch {
+            removeTemporary(sessionFD: sessionFD, tempName: tempName)
+            throw error
+        }
+    }
+
+    private func promote(
+        _ file: ProtectedFileReference,
+        expectedRevision: UInt64,
+        command: ProtectedFileCommand,
+        authorization: FileScope,
+        root: ProtectedFileRootContext
+    ) throws -> FileReceipt {
+        try lock(root.operationLockFD, mode: LOCK_EX, until: authorization.deadline, operation: file.operation, scope: file.scope)
+        defer { _ = flock(root.operationLockFD, LOCK_UN) }
+        try validateAgain(command, authorization: authorization)
+        guard file.revision == 1, expectedRevision == 1 else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+        }
+        let promoted = try makeReference(file, revision: 2)
+        let destination = file.id.uuidString.lowercased() + ".r2"
+        if let existing = try openDirectoryIfPresent(root.objectsFD, name: destination) {
+            defer { Darwin.close(existing) }
+            let binding = try readBinding(existing)
+            guard binding.reference == promoted else {
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope)))
+            }
+            let location = ProtectedFileLocation(directoryFD: existing, parentFD: root.objectsFD, name: destination, path: root.objectsPath + "/" + destination, ownsParent: false)
+            do {
+                try withVerifiedMapping(promoted, location: location, until: authorization.deadline) { _ in }
+                try applyPromotedBackupPolicy(binding, location: location)
+            } catch {
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope)))
+            }
+            root.stagedReferences.removeValue(forKey: file.id)
+            stageSessionByID.removeValue(forKey: file.id)
+            return try makeReceipt(command, authorization: authorization, .promoted(promoted))
+        }
+        guard let candidate = try locateIfPresent(file, root: root) else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+        }
+        defer { candidate.close() }
+        var binding = try readBinding(candidate.directoryFD)
+        if binding.reference == file {
+            try withVerifiedMapping(file, location: candidate, until: authorization.deadline) { _ in }
+            binding = ProtectedFileBinding(reference: promoted, excludedFromBackup: binding.excludedFromBackup)
+            try writeBinding(binding, directoryFD: candidate.directoryFD)
+        } else if binding.reference != promoted {
+            throw ProtectedFileFailure.make(.integrityFailure, operation: file.operation, scope: file.scope)
+        }
+        var dataFD: Int32? = try openData(candidate.directoryFD)
+        defer { if let dataFD { _ = Darwin.close(dataFD) } }
+        guard let descriptor = dataFD else { throw ProtectedFilePOSIXError(EBADF) }
+        try applyProtection(.completeUntilFirstUserAuthentication, path: candidate.path + "/data", descriptor: descriptor, directory: false)
+        dataFD = nil
+        let closeResult = Darwin.close(descriptor)
+        guard closeResult == 0 else { throw ProtectedFilePOSIXError(errno) }
+        if let code = fault?(.descriptorClose) { throw ProtectedFilePOSIXError(code) }
+        try validateAgain(command, authorization: authorization)
+        if let code = fault?(.rename) { throw ProtectedFilePOSIXError(code) }
+        guard renameatx_np(candidate.parentFD, candidate.name, root.objectsFD, destination, UInt32(RENAME_EXCL)) == 0 else {
+            let code = errno
+            if code == EEXIST, let raced = try openDirectoryIfPresent(root.objectsFD, name: destination) {
+                defer { Darwin.close(raced) }
+                let racedBinding = try readBinding(raced)
+                if racedBinding.reference == promoted {
+                    let location = ProtectedFileLocation(directoryFD: raced, parentFD: root.objectsFD, name: destination, path: root.objectsPath + "/" + destination, ownsParent: false)
+                    do {
+                        try withVerifiedMapping(promoted, location: location, until: authorization.deadline) { _ in }
+                        try applyPromotedBackupPolicy(racedBinding, location: location)
+                        root.stagedReferences.removeValue(forKey: file.id)
+                        stageSessionByID.removeValue(forKey: file.id)
+                        return try makeReceipt(command, authorization: authorization, .promoted(promoted))
+                    } catch {
+                        return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope)))
+                    }
+                }
+            }
+            throw ProtectedFilePOSIXError(code)
+        }
+        if let code = fault?(.afterRename) {
+            return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, code)))
+        }
+        if Task.isCancelled {
+            // Domain command validation rejects receipts from cancelled tasks. Once rename may
+            // have committed, propagate the typed unknown outcome directly instead of disguising
+            // it as a pre-effect cancellation.
+            throw unknownFailure(file.operation, file.scope)
+        }
+        do {
+            let promotedLocation = ProtectedFileLocation(directoryFD: candidate.directoryFD, parentFD: root.objectsFD, name: destination, path: root.objectsPath + "/" + destination, ownsParent: false)
+            try applyPromotedBackupPolicy(binding, location: promotedLocation)
+        } catch {
+            // rename has committed the candidate. Until final backup policy is verified, report
+            // an unknown effect; a retry reconciles this exact destination and completes policy.
+            return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope)))
+        }
+        if let code = fault?(.directorySync) {
+            return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, code)))
+        }
+        guard fsync(candidate.parentFD) == 0, fsync(root.objectsFD) == 0 else {
+            return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, errno)))
+        }
+        root.stagedReferences.removeValue(forKey: file.id)
+        stageSessionByID.removeValue(forKey: file.id)
+        return try makeReceipt(command, authorization: authorization, .promoted(promoted))
+    }
+
+    private func issueReadLease(
+        _ file: ProtectedFileReference,
+        requestedDeadline: MonotonicDeadline,
+        command: ProtectedFileCommand,
+        authorization: FileScope,
+        root: ProtectedFileRootContext
+    ) throws -> FileReceipt {
+        try lock(root.operationLockFD, mode: LOCK_SH, until: requestedDeadline, operation: file.operation, scope: file.scope)
+        defer { _ = flock(root.operationLockFD, LOCK_UN) }
+        try validateAgain(command, authorization: authorization)
+        let now = clock.now()
+        pruneReadLeases(at: now)
+        guard readLeases.count < Self.maximumReadLeases else {
+            throw ProtectedFileFailure.make(.unavailable, operation: file.operation, scope: file.scope)
+        }
+        guard let location = try locateIfPresent(file, root: root) else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+        }
+        defer { location.close() }
+        try withVerifiedMapping(file, location: location, until: requestedDeadline) { _ in }
+        let cap = try now.advanced(byNanoseconds: Self.maximumLeaseDurationNanoseconds)
+        let deadline = MonotonicDeadline(instant: min(requestedDeadline.instant, min(authorization.deadline.instant, cap)))
+        let lease = try ProtectedFileReadLease(id: UUID(), file: file, deadline: deadline, issuedAt: now)
+        guard readLeases[lease.id] == nil else {
+            throw ProtectedFileFailure.make(.invariantViolation, operation: file.operation, scope: file.scope)
+        }
+        readLeases[lease.id] = lease
+        return try makeReceipt(command, authorization: authorization, .readLease(lease))
+    }
+
+    private func remove(
+        _ file: ProtectedFileReference,
+        expectedRevision: UInt64,
+        command: ProtectedFileCommand,
+        authorization: FileScope,
+        root: ProtectedFileRootContext,
+        cleanup: Bool
+    ) throws -> FileReceipt {
+        try lock(root.operationLockFD, mode: LOCK_EX, until: authorization.deadline, operation: file.operation, scope: file.scope)
+        defer { _ = flock(root.operationLockFD, LOCK_UN) }
+        try validateAgain(command, authorization: authorization)
+        guard expectedRevision == file.revision, !cleanup || file.revision == 1 else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+        }
+        let action = cleanup ? "cleaned" : "removed"
+        let markerName = tombstoneName(file, action: action)
+        let trashName = markerName + ".trash"
+        let markerData = tombstoneData(file, action: action)
+        let existingMarker = try readFileIfPresent(root.tombstonesFD, name: markerName, maximumBytes: 4_096)
+        if let existingMarker, existingMarker != markerData {
+            throw ProtectedFileFailure.make(.integrityFailure, operation: file.operation, scope: file.scope)
+        }
+        if existingMarker == nil {
+            guard let location = try locateIfPresent(file, root: root) else {
+                throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+            }
+            defer { location.close() }
+            guard try readBinding(location.directoryFD).reference == file else {
+                throw ProtectedFileFailure.make(.integrityFailure, operation: file.operation, scope: file.scope)
+            }
+            guard try directoryNames(root.tombstonesFD).filter({ $0 != "." && $0 != ".." }).count < Self.maximumTombstones else {
+                throw ProtectedFileFailure.make(.unavailable, operation: file.operation, scope: file.scope)
+            }
+            try writeExclusiveFile(root.tombstonesFD, name: markerName, data: markerData)
+            guard fsync(root.tombstonesFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            if let code = fault?(.remove) { throw ProtectedFilePOSIXError(code) }
+            guard renameatx_np(location.parentFD, location.name, root.tombstonesFD, trashName, UInt32(RENAME_EXCL)) == 0 else {
+                throw ProtectedFilePOSIXError(errno)
+            }
+            guard fsync(location.parentFD) == 0, fsync(root.tombstonesFD) == 0 else {
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, errno)))
+            }
+        } else if let trash = try openDirectoryIfPresent(root.tombstonesFD, name: trashName) {
+            defer { Darwin.close(trash) }
+            guard try readBinding(trash).reference == file else {
+                throw ProtectedFileFailure.make(.integrityFailure, operation: file.operation, scope: file.scope)
+            }
+        } else if let location = try locateIfPresent(file, root: root) {
+            // The original effect did not finish; a still-present target may be retired by this retry.
+            defer { location.close() }
+            guard try readBinding(location.directoryFD).reference == file,
+                  renameatx_np(location.parentFD, location.name, root.tombstonesFD, trashName, UInt32(RENAME_EXCL)) == 0 else {
+                throw ProtectedFilePOSIXError(errno == 0 ? EBADMSG : errno)
+            }
+            guard fsync(location.parentFD) == 0, fsync(root.tombstonesFD) == 0 else {
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, errno)))
+            }
+        }
+        if let trash = try openDirectoryIfPresent(root.tombstonesFD, name: trashName) {
+            defer { Darwin.close(trash) }
+            do {
+                try destroyRecordDirectory(trash, parentFD: root.tombstonesFD, name: trashName)
+            } catch {
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope)))
+            }
+            guard fsync(root.tombstonesFD) == 0 else {
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, errno)))
+            }
+        }
+        if cleanup {
+            root.stagedReferences.removeValue(forKey: file.id)
+            stageSessionByID.removeValue(forKey: file.id)
+            return try makeReceipt(command, authorization: authorization, .cleaned(file))
+        }
+        return try makeReceipt(command, authorization: authorization, .removed(file))
+    }
+
+    private func destroyRecordDirectory(_ directoryFD: Int32, parentFD: Int32, name: String) throws {
+        for child in ["data", "binding"] {
+            guard try entryType(directoryFD, name: child) == S_IFREG else { throw ProtectedFilePOSIXError(ELOOP) }
+            if let code = fault?(.unlink) { throw ProtectedFilePOSIXError(code) }
+            guard unlinkat(directoryFD, child, 0) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        }
+        guard unlinkat(parentFD, name, AT_REMOVEDIR) == 0 else { throw ProtectedFilePOSIXError(errno) }
+    }
+
+    private func streamSource(
+        _ source: ProtectedFileSource,
+        authorization: FileScope,
+        stage: ProtectedFileStage,
+        into descriptor: Int32,
+        hasher: inout SHA256,
+        byteCount: inout UInt64
+    ) throws {
+        let receive: (UnsafeRawBufferPointer) throws -> Void = { bytes in
+            guard !Task.isCancelled else {
+                throw ProtectedFileFailure.make(.cancelled, operation: stage.operation, scope: stage.scope, domain: .cancellation, certainty: .cancelled)
+            }
+            guard !stage.deadline.isExpired(at: self.clock.now()) else {
+                throw ProtectedFileFailure.make(.deadlineExceeded, operation: stage.operation, scope: stage.scope)
+            }
+            if bytes.isEmpty { return }
+            let (next, overflow) = byteCount.addingReportingOverflow(UInt64(bytes.count))
+            guard !overflow, next <= self.maximumBytes, next <= stage.byteCount,
+                  let address = bytes.baseAddress else {
+                throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
+            }
+            if let code = self.fault?(.write) { throw ProtectedFilePOSIXError(code) }
+            if let code = self.fault?(.partialWrite) {
+                let partialCount = max(1, bytes.count / 2)
+                try Self.writeAll(UnsafeRawBufferPointer(start: address, count: partialCount), to: descriptor)
+                throw ProtectedFilePOSIXError(code)
+            }
+            try Self.writeAll(bytes, to: descriptor)
+            hasher.update(data: Data(bytes: address, count: bytes.count))
+            byteCount = next
+        }
+        switch source {
+        case .existing(let file):
+            guard file.rootID == authorization.rootID, file.owner == authorization.owner,
+                  file.scope == authorization.scope, file.generations == authorization.generations else {
+                throw ProtectedFileFailure.make(.userRejected, operation: stage.operation, scope: stage.scope)
+            }
+            let root = try rootContext(for: authorization)
+            guard let location = try locateIfPresent(file, root: root) else {
+                throw ProtectedFileFailure.make(.staleGeneration, operation: stage.operation, scope: stage.scope)
+            }
+            defer { location.close() }
+            try withVerifiedMapping(file, location: location, until: stage.deadline, using: receive)
+        case .artifact, .backup, .transfer:
+            guard let sourceAccess else {
+                throw ProtectedFileFailure.make(.unavailable, operation: stage.operation, scope: stage.scope)
+            }
+            try sourceAccess.withProtectedFileSource(source, authorization: authorization, using: receive)
+        }
+        guard byteCount == stage.byteCount else {
+            throw ProtectedFileFailure.make(.integrityFailure, operation: stage.operation, scope: stage.scope)
+        }
+    }
+
+    private func rootContext(for authorization: FileScope) throws -> ProtectedFileRootContext {
+        guard authorization.scope.installationID == installationID else {
+            throw ProtectedFileFailure.make(.userRejected, operation: authorization.operation, scope: authorization.scope)
+        }
+        let encodedBinding = try rootBinding(authorization)
+        let digest = Data(SHA256.hash(data: encodedBinding)).map { String(format: "%02x", $0) }.joined()
+        if let cached = roots[digest] { return cached }
+        let path = baseURL
+            .appendingPathComponent("i-" + installationID.rawValue.uuidString.lowercased(), isDirectory: true)
+            .appendingPathComponent(authorization.owner.rawValue, isDirectory: true)
+            .appendingPathComponent(digest, isDirectory: true).path
+        let rootFD = try secureCreateDirectoryTree(path)
+        var opened: [Int32] = [rootFD]
+        var operationLockFD: Int32?
+        var operationLockHeld = false
+        do {
+            try establishRootBinding(rootFD, expected: Data(SHA256.hash(data: encodedBinding)))
+            let openedOperationLockFD = try createOrOpenFile(
+                rootFD,
+                name: "operation.lock",
+                mode: 0o600
+            )
+            operationLockFD = openedOperationLockFD
+            opened.append(openedOperationLockFD)
+            if let code = fault?(.recoveryLockAttempt) { throw ProtectedFilePOSIXError(code) }
+            try lock(
+                openedOperationLockFD,
+                mode: LOCK_EX,
+                until: authorization.deadline,
+                operation: authorization.operation,
+                scope: authorization.scope
+            )
+            operationLockHeld = true
+            if let code = fault?(.recoveryLockAcquired) { throw ProtectedFilePOSIXError(code) }
+
+            // Hold the root-specific lock while applying directory policy, creating session
+            // state and recovering abandoned sessions. Concurrent initializers must not
+            // mutate the same root's filesystem metadata while a peer is opening its lock.
+            try applyDirectoryPolicy(path: path, descriptor: rootFD, excludedFromBackup: false)
+            let stagingFD = try ensureDirectory(rootFD, name: "staging"); opened.append(stagingFD)
+            let objectsFD = try ensureDirectory(rootFD, name: "objects"); opened.append(objectsFD)
+            let sessionsFD = try ensureDirectory(rootFD, name: "sessions"); opened.append(sessionsFD)
+            let tombstonesFD = try ensureDirectory(rootFD, name: "tombstones"); opened.append(tombstonesFD)
+            let stagingPath = path + "/staging"
+            let objectsPath = path + "/objects"
+            let sessionsPath = path + "/sessions"
+            let tombstonesPath = path + "/tombstones"
+            try applyDirectoryPolicy(path: stagingPath, descriptor: stagingFD, excludedFromBackup: true)
+            try applyDirectoryPolicy(path: objectsPath, descriptor: objectsFD, excludedFromBackup: false)
+            try applyDirectoryPolicy(path: sessionsPath, descriptor: sessionsFD, excludedFromBackup: true)
+            try applyDirectoryPolicy(path: tombstonesPath, descriptor: tombstonesFD, excludedFromBackup: true)
+
+            // Serialize session creation with recovery. In particular, an orphan-lock scan
+            // must not unlink a just-created session lock before its staging directory exists.
+            let currentSession = sessionID.uuidString.lowercased()
+            let sessionLockFD = try createOrOpenFile(
+                sessionsFD,
+                name: currentSession + ".lock",
+                mode: 0o600
+            ); opened.append(sessionLockFD)
+            guard flock(sessionLockFD, LOCK_EX | LOCK_NB) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            let currentSessionFD = try ensureDirectory(stagingFD, name: currentSession); opened.append(currentSessionFD)
+            try applyDirectoryPolicy(path: stagingPath + "/" + currentSession, descriptor: currentSessionFD, excludedFromBackup: true)
+            try recoverAbandonedStages(stagingFD: stagingFD, sessionsFD: sessionsFD, currentSession: currentSession)
+            let context = ProtectedFileRootContext(
+                key: digest, path: path, rootFD: rootFD, stagingFD: stagingFD, objectsFD: objectsFD,
+                sessionsFD: sessionsFD, tombstonesFD: tombstonesFD, operationLockFD: openedOperationLockFD,
+                sessionLockFD: sessionLockFD, currentSessionFD: currentSessionFD,
+                stagingPath: stagingPath, objectsPath: objectsPath, sessionsPath: sessionsPath,
+                tombstonesPath: tombstonesPath, currentSession: currentSession,
+                bindingRootID: authorization.rootID, bindingOwner: authorization.owner,
+                bindingScope: authorization.scope, bindingGenerations: authorization.generations
+            )
+            guard flock(openedOperationLockFD, LOCK_UN) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            operationLockHeld = false
+            opened.removeAll()
+            roots[digest] = context
+            rootOrder.append(digest)
+            while rootOrder.count > Self.maximumRootContexts { roots.removeValue(forKey: rootOrder.removeFirst()) }
+            return context
+        } catch {
+            if operationLockHeld, let operationLockFD {
+                _ = flock(operationLockFD, LOCK_UN)
+                operationLockHeld = false
+            }
+            opened.forEach { _ = Darwin.close($0) }
+            throw error
+        }
+    }
+
+    private func recoverAbandonedStages(stagingFD: Int32, sessionsFD: Int32, currentSession: String) throws {
+        let staleSessions = try directoryNames(stagingFD).filter { UUID(uuidString: $0) != nil && $0 != currentSession }
+        for session in staleSessions {
+            let lockName = session + ".lock"
+            let sessionLock = openat(sessionsFD, lockName, O_RDWR | O_CLOEXEC | O_NOFOLLOW)
+            guard sessionLock >= 0 else {
+                // A live session always creates and locks its lockfile before creating the
+                // staging directory. A missing lock therefore cannot authorize deletion.
+                throw ProtectedFilePOSIXError(errno == ENOENT ? EBADMSG : errno)
+            }
+            defer {
+                _ = flock(sessionLock, LOCK_UN)
+                _ = Darwin.close(sessionLock)
+            }
+            try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+            if flock(sessionLock, LOCK_EX | LOCK_NB) != 0 {
+                let code = errno
+                if code == EWOULDBLOCK || code == EAGAIN { continue }
+                throw ProtectedFilePOSIXError(code)
+            }
+            try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+            if let code = fault?(.recoverySessionLockAcquired) { throw ProtectedFilePOSIXError(code) }
+            // A test fault may model an adversarial lock-path replacement at the exact
+            // ownership boundary. Never proceed if the descriptor no longer names the lock.
+            try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+
+            guard let sessionFD = try openDirectoryIfPresent(stagingFD, name: session) else { continue }
+            defer { Darwin.close(sessionFD) }
+            try validateDirectoryEntry(sessionFD, parentFD: stagingFD, name: session)
+            for candidate in try directoryNames(sessionFD) where candidate != "." && candidate != ".." {
+                guard isRecoverableStageDirectory(candidate) else { throw ProtectedFilePOSIXError(EBADMSG) }
+                try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+                guard try entryType(sessionFD, name: candidate) == S_IFDIR else { throw ProtectedFilePOSIXError(ELOOP) }
+                let candidateFD = try openDirectory(sessionFD, name: candidate)
+                defer { Darwin.close(candidateFD) }
+                try validateDirectoryEntry(candidateFD, parentFD: sessionFD, name: candidate)
+                for child in try directoryNames(candidateFD) where child != "." && child != ".." {
+                    guard isRecoverableStageChild(child), try entryType(candidateFD, name: child) == S_IFREG else {
+                        throw ProtectedFilePOSIXError(ELOOP)
+                    }
+                    try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+                    try validateRegularFileEntry(candidateFD, name: child)
+                if let code = fault?(.cleanup) { throw ProtectedFilePOSIXError(code) }
+                guard unlinkat(candidateFD, child, 0) == 0 else { throw ProtectedFilePOSIXError(errno) }
+                }
+                try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+                if let code = fault?(.cleanup) { throw ProtectedFilePOSIXError(code) }
+                guard unlinkat(sessionFD, candidate, AT_REMOVEDIR) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            }
+            try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+            guard fsync(sessionFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            try validateDirectoryEntry(sessionFD, parentFD: stagingFD, name: session)
+            if let code = fault?(.recoverySessionRemoval) { throw ProtectedFilePOSIXError(code) }
+            guard unlinkat(stagingFD, session, AT_REMOVEDIR) == 0,
+                  fsync(stagingFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            // The lock remains held until all artifacts and the session directory are
+            // removed and synchronized. The root operation lock serializes any new recovery
+            // attempt while this final name is removed.
+            try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
+            guard unlinkat(sessionsFD, lockName, 0) == 0,
+                  fsync(sessionsFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        }
+        try removeOrphanRecoveryLocks(stagingFD: stagingFD, sessionsFD: sessionsFD)
+    }
+
+    private func removeOrphanRecoveryLocks(stagingFD: Int32, sessionsFD: Int32) throws {
+        let stagedSessions = Set(try directoryNames(stagingFD).filter { UUID(uuidString: $0) != nil })
+        for lockName in try directoryNames(sessionsFD) where lockName.hasSuffix(".lock") {
+            let session = String(lockName.dropLast(".lock".count))
+            guard let uuid = UUID(uuidString: session), uuid.uuidString.lowercased() == session,
+                  !stagedSessions.contains(session) else { continue }
+            let fd = openat(sessionsFD, lockName, O_RDWR | O_CLOEXEC | O_NOFOLLOW)
+            if fd < 0 {
+                if errno == ENOENT { continue }
+                throw ProtectedFilePOSIXError(errno)
+            }
+            defer {
+                _ = flock(fd, LOCK_UN)
+                _ = Darwin.close(fd)
+            }
+            try validateRecoveryLock(fd, name: lockName, sessionsFD: sessionsFD)
+            if flock(fd, LOCK_EX | LOCK_NB) != 0 {
+                let code = errno
+                if code == EWOULDBLOCK || code == EAGAIN { continue }
+                throw ProtectedFilePOSIXError(code)
+            }
+            try validateRecoveryLock(fd, name: lockName, sessionsFD: sessionsFD)
+            if let recreatedSession = try openDirectoryIfPresent(stagingFD, name: session) {
+                Darwin.close(recreatedSession)
+                throw ProtectedFilePOSIXError(EBUSY)
+            }
+            try validateRecoveryLock(fd, name: lockName, sessionsFD: sessionsFD)
+            if let code = fault?(.cleanup) { throw ProtectedFilePOSIXError(code) }
+            guard unlinkat(sessionsFD, lockName, 0) == 0,
+                  fsync(sessionsFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        }
+    }
+
+    private func validateRecoveryLock(_ fd: Int32, name: String, sessionsFD: Int32) throws {
+        var opened = stat()
+        var named = stat()
+        guard fstat(fd, &opened) == 0,
+              fstatat(sessionsFD, name, &named, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        guard opened.st_dev == named.st_dev,
+              opened.st_ino == named.st_ino,
+              (opened.st_mode & S_IFMT) == S_IFREG,
+              opened.st_nlink == 1,
+              opened.st_uid == geteuid(),
+              (opened.st_mode & 0o077) == 0 else {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+    }
+
+    private func validateDirectoryEntry(_ fd: Int32, parentFD: Int32, name: String) throws {
+        var opened = stat()
+        var named = stat()
+        guard fstat(fd, &opened) == 0,
+              fstatat(parentFD, name, &named, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        guard opened.st_dev == named.st_dev,
+              opened.st_ino == named.st_ino,
+              (opened.st_mode & S_IFMT) == S_IFDIR,
+              opened.st_uid == geteuid() else {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+    }
+
+    private func validateRegularFileEntry(_ parentFD: Int32, name: String) throws {
+        var named = stat()
+        guard fstatat(parentFD, name, &named, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        guard (named.st_mode & S_IFMT) == S_IFREG,
+              named.st_nlink == 1,
+              named.st_uid == geteuid() else {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+    }
+
+    private func isRecoverableStageDirectory(_ name: String) -> Bool {
+        if name.hasPrefix(".tmp-") {
+            let value = String(name.dropFirst(".tmp-".count))
+            return UUID(uuidString: value)?.uuidString.lowercased() == value
+        }
+        guard name.hasSuffix(".candidate") else { return false }
+        let value = String(name.dropLast(".candidate".count))
+        return UUID(uuidString: value)?.uuidString.lowercased() == value
+    }
+
+    private func isRecoverableStageChild(_ name: String) -> Bool {
+        if name == "data" || name == "binding" { return true }
+        guard name.hasPrefix(".binding-") else { return false }
+        let value = String(name.dropFirst(".binding-".count))
+        return UUID(uuidString: value)?.uuidString.lowercased() == value
+    }
+
+    private func establishRootBinding(_ rootFD: Int32, expected: Data) throws {
+        let fd = openat(rootFD, "root.binding", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        if fd >= 0 {
+            defer { Darwin.close(fd) }
+            try expected.withUnsafeBytes { try Self.writeAll($0, to: fd) }
+            guard fsync(fd) == 0, fsync(rootFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            return
+        }
+        guard errno == EEXIST,
+              try readFileIfPresent(rootFD, name: "root.binding", maximumBytes: 64) == expected else {
+            throw ProtectedFilePOSIXError(errno == EEXIST ? EBADMSG : errno)
+        }
+    }
+
+    private func locateIfPresent(_ reference: ProtectedFileReference, root: ProtectedFileRootContext) throws -> ProtectedFileLocation? {
+        if reference.revision >= 2 {
+            let name = reference.id.uuidString.lowercased() + ".r" + String(reference.revision)
+            guard let fd = try openDirectoryIfPresent(root.objectsFD, name: name) else { return nil }
+            let location = ProtectedFileLocation(directoryFD: fd, parentFD: root.objectsFD, name: name, path: root.objectsPath + "/" + name, ownsParent: false)
+            guard try readBinding(fd).reference == reference else { location.close(); throw ProtectedFilePOSIXError(EBADMSG) }
+            return location
+        }
+        guard reference.revision == 1 else { return nil }
+        let name = reference.id.uuidString.lowercased() + ".candidate"
+        let preferred = stageSessionByID[reference.id]?.uuidString.lowercased() ?? root.currentSession
+        let sessions = [preferred] + (try directoryNames(root.stagingFD).filter { $0 != preferred && UUID(uuidString: $0) != nil })
+        for session in sessions {
+            guard let sessionFD = try openDirectoryIfPresent(root.stagingFD, name: session) else { continue }
+            guard let fd = try openDirectoryIfPresent(sessionFD, name: name) else { Darwin.close(sessionFD); continue }
+            let location = ProtectedFileLocation(directoryFD: fd, parentFD: sessionFD, name: name, path: root.stagingPath + "/" + session + "/" + name, ownsParent: true)
+            guard try readBinding(fd).reference == reference else { location.close(); throw ProtectedFilePOSIXError(EBADMSG) }
+            if let uuid = UUID(uuidString: session) { stageSessionByID[reference.id] = uuid }
+            return location
+        }
+        return nil
+    }
+
+    private func locate(_ reference: ProtectedFileReference, root: ProtectedFileRootContext) throws -> ProtectedFileLocation {
+        guard let location = try locateIfPresent(reference, root: root) else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: reference.operation, scope: reference.scope)
+        }
+        return location
+    }
+
+    private func withVerifiedMapping(
+        _ reference: ProtectedFileReference,
+        location: ProtectedFileLocation,
+        until deadline: MonotonicDeadline,
+        using body: (UnsafeRawBufferPointer) throws -> Void
+    ) throws {
+        if let code = fault?(.readback) { throw ProtectedFilePOSIXError(code) }
+        try validateDeadline(deadline, operation: reference.operation, scope: reference.scope)
+        try validateLocationDirectory(location, reference: reference)
+        let fd = try openData(location.directoryFD)
+        defer { Darwin.close(fd) }
+        var before = stat()
+        guard fstat(fd, &before) == 0, (before.st_mode & S_IFMT) == S_IFREG, before.st_nlink == 1,
+              before.st_uid == geteuid(), (before.st_mode & 0o777) == 0o600,
+              before.st_size > 0, UInt64(before.st_size) == reference.byteCount,
+              reference.byteCount <= maximumBytes, reference.byteCount <= UInt64(Int.max) else {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+        try validateDataEntry(fd, directoryFD: location.directoryFD)
+        let length = Int(reference.byteCount)
+        let mapped = mmap(nil, length, PROT_READ, MAP_PRIVATE, fd, 0)
+        guard mapped != MAP_FAILED, let mapped else { throw ProtectedFilePOSIXError(errno) }
+        defer { _ = munmap(mapped, length) }
+        let bytes = UnsafeRawBufferPointer(start: mapped, count: length)
+        var hasher = SHA256()
+        var offset = 0
+        while offset < length {
+            try validateDeadline(deadline, operation: reference.operation, scope: reference.scope)
+            let size = min(65_536, length - offset)
+            hasher.update(data: Data(bytes: bytes.baseAddress!.advanced(by: offset), count: size))
+            offset += size
+        }
+        guard try SHA256Digest(bytes: Data(hasher.finalize())) == reference.digest else { throw ProtectedFilePOSIXError(EBADMSG) }
+        try validateDeadline(deadline, operation: reference.operation, scope: reference.scope)
+        try body(bytes)
+        var after = stat()
+        guard fstat(fd, &after) == 0,
+              sameFileSnapshot(before, after) else {
+            throw ProtectedFilePOSIXError(ESTALE)
+        }
+        try validateDataEntry(fd, directoryFD: location.directoryFD)
+        try validateLocationDirectory(location, reference: reference)
+    }
+
+    private func validateLocationDirectory(_ location: ProtectedFileLocation, reference: ProtectedFileReference) throws {
+        var opened = stat()
+        var named = stat()
+        guard fstat(location.directoryFD, &opened) == 0,
+              fstatat(location.parentFD, location.name, &named, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        guard opened.st_dev == named.st_dev,
+              opened.st_ino == named.st_ino,
+              (opened.st_mode & S_IFMT) == S_IFDIR,
+              opened.st_uid == geteuid(),
+              named.st_uid == geteuid() else {
+            throw ProtectedFilePOSIXError(ESTALE)
+        }
+        guard try readBinding(location.directoryFD).reference == reference else {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+    }
+
+    private func validateDataEntry(_ fd: Int32, directoryFD: Int32) throws {
+        var opened = stat()
+        var named = stat()
+        guard fstat(fd, &opened) == 0,
+              fstatat(directoryFD, "data", &named, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        guard opened.st_dev == named.st_dev,
+              opened.st_ino == named.st_ino,
+              (opened.st_mode & S_IFMT) == S_IFREG,
+              opened.st_nlink == 1,
+              opened.st_uid == geteuid(),
+              (opened.st_mode & 0o777) == 0o600 else {
+            throw ProtectedFilePOSIXError(ESTALE)
+        }
+    }
+
+    private func sameFileSnapshot(_ lhs: stat, _ rhs: stat) -> Bool {
+        lhs.st_dev == rhs.st_dev
+            && lhs.st_ino == rhs.st_ino
+            && lhs.st_size == rhs.st_size
+            && lhs.st_nlink == rhs.st_nlink
+            && lhs.st_uid == rhs.st_uid
+            && lhs.st_mode == rhs.st_mode
+            && lhs.st_mtimespec.tv_sec == rhs.st_mtimespec.tv_sec
+            && lhs.st_mtimespec.tv_nsec == rhs.st_mtimespec.tv_nsec
+            && lhs.st_ctimespec.tv_sec == rhs.st_ctimespec.tv_sec
+            && lhs.st_ctimespec.tv_nsec == rhs.st_ctimespec.tv_nsec
+    }
+
+    private func writeBinding(_ binding: ProtectedFileBinding, directoryFD: Int32) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let bytes = try encoder.encode(binding)
+        guard bytes.count <= 16_384 else { throw ProtectedFilePOSIXError(EFBIG) }
+        let temp = ".binding-" + UUID().uuidString.lowercased()
+        try writeExclusiveFile(directoryFD, name: temp, data: bytes)
+        guard renameat(directoryFD, temp, directoryFD, "binding") == 0 else {
+            let code = errno
+            _ = unlinkat(directoryFD, temp, 0)
+            throw ProtectedFilePOSIXError(code)
+        }
+        guard fsync(directoryFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+    }
+
+    private func readBinding(_ directoryFD: Int32) throws -> ProtectedFileBinding {
+        guard let bytes = try readFileIfPresent(directoryFD, name: "binding", maximumBytes: 16_384) else {
+            throw ProtectedFilePOSIXError(ENOENT)
+        }
+        do {
+            let value = try JSONDecoder().decode(ProtectedFileBinding.self, from: bytes)
+            guard value.formatVersion == 1, value.reference != nil else { throw ProtectedFilePOSIXError(EPROTONOSUPPORT) }
+            return value
+        } catch let error as ProtectedFilePOSIXError {
+            throw error
+        } catch {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+    }
+
+    private func removeRecord(_ location: ProtectedFileLocation) throws {
+        for child in ["data", "binding"] {
+            guard try entryType(location.directoryFD, name: child) == S_IFREG else { throw ProtectedFilePOSIXError(ELOOP) }
+            guard unlinkat(location.directoryFD, child, 0) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        }
+        guard unlinkat(location.parentFD, location.name, AT_REMOVEDIR) == 0 else { throw ProtectedFilePOSIXError(errno) }
+    }
+
+    private func removeTemporary(sessionFD: Int32, tempName: String) {
+        guard let directoryFD = try? openDirectoryIfPresent(sessionFD, name: tempName) else { return }
+        defer { Darwin.close(directoryFD) }
+        guard let names = try? directoryNames(directoryFD) else { return }
+        for child in names where child != "." && child != ".." {
+            if (try? entryType(directoryFD, name: child)) == S_IFREG { _ = unlinkat(directoryFD, child, 0) }
+        }
+        _ = unlinkat(sessionFD, tempName, AT_REMOVEDIR)
+        _ = fsync(sessionFD)
+    }
+
+    private func backupPolicy(for source: ProtectedFileSource, root: ProtectedFileRootContext) throws -> Bool {
+        switch source {
+        case .artifact, .transfer:
+            return true
+        case .backup:
+            return false
+        case .existing(let file):
+            guard let location = try locateIfPresent(file, root: root) else {
+                throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+            }
+            defer { location.close() }
+            return (try? URL(fileURLWithPath: location.path, isDirectory: true)
+                .resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup) ?? false
+        }
+    }
+
+    private func applyPromotedBackupPolicy(
+        _ binding: ProtectedFileBinding,
+        location: ProtectedFileLocation
+    ) throws {
+        try applyDirectoryPolicy(
+            path: location.path,
+            descriptor: location.directoryFD,
+            excludedFromBackup: binding.excludedFromBackup
+        )
+        let dataFD = try openData(location.directoryFD)
+        defer { Darwin.close(dataFD) }
+        try applyProtection(
+            .completeUntilFirstUserAuthentication,
+            path: location.path + "/data",
+            descriptor: dataFD,
+            directory: false
+        )
+        try applyBackupExclusion(binding.excludedFromBackup, path: location.path + "/data")
+        guard fsync(dataFD) == 0, fsync(location.directoryFD) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+    }
+
+    private func createFile(_ parentFD: Int32, name: String) throws -> Int32 {
+        if let code = fault?(.fileOpen) { throw ProtectedFilePOSIXError(code) }
+        let fd = openat(parentFD, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        return fd
+    }
+
+    private func createOrOpenFile(
+        _ parentFD: Int32,
+        name: String,
+        mode: mode_t
+    ) throws -> Int32 {
+        // O_CREAT atomically creates or opens the stable lock inode. Concurrent
+        // descriptor-relative initialization can briefly report ENOENT while a peer
+        // publishes the same name; retry only that transient lookup result.
+        var fd: Int32 = -1
+        var lastError: Int32 = ENOENT
+        for attempt in 0..<8 {
+            fd = openat(parentFD, name, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, mode)
+            if fd >= 0 { break }
+            lastError = errno
+            guard lastError == ENOENT else { throw ProtectedFilePOSIXError(lastError) }
+            fd = openat(parentFD, name, O_RDWR | O_CLOEXEC | O_NOFOLLOW)
+            if fd >= 0 { break }
+            lastError = errno
+            guard lastError == ENOENT else { throw ProtectedFilePOSIXError(lastError) }
+            var delay = timespec(tv_sec: 0, tv_nsec: Int(250_000 * (1 << attempt)))
+            _ = nanosleep(&delay, nil)
+        }
+        guard fd >= 0 else { throw ProtectedFilePOSIXError(lastError) }
+        var info = stat()
+        guard fstat(fd, &info) == 0 else {
+            let code = errno
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(code)
+        }
+        guard (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1 else {
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+        var named = stat()
+        guard fstatat(parentFD, name, &named, AT_SYMLINK_NOFOLLOW) == 0 else {
+            let code = errno
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(code)
+        }
+        guard named.st_dev == info.st_dev,
+              named.st_ino == info.st_ino,
+              (named.st_mode & S_IFMT) == S_IFREG,
+              named.st_nlink == 1 else {
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(ESTALE)
+        }
+        guard info.st_uid == geteuid() else {
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(EACCES)
+        }
+        guard fchmod(fd, mode) == 0 else {
+            let code = errno
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(code)
+        }
+        return fd
+    }
+
+    private func openData(_ directoryFD: Int32) throws -> Int32 {
+        if let code = fault?(.fileOpen) { throw ProtectedFilePOSIXError(code) }
+        let fd = openat(directoryFD, "data", O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+        guard fd >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        var info = stat()
+        guard fstat(fd, &info) == 0 else {
+            let code = errno
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(code)
+        }
+        guard (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1 else {
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+        return fd
+    }
+
+    private func ensureDirectory(_ parentFD: Int32, name: String) throws -> Int32 {
+        if let code = fault?(.directoryCreation) { throw ProtectedFilePOSIXError(code) }
+        if mkdirat(parentFD, name, 0o700) != 0 && errno != EEXIST { throw ProtectedFilePOSIXError(errno) }
+        let fd = try openDirectory(parentFD, name: name)
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR,
+              info.st_uid == geteuid(), fchmod(fd, 0o700) == 0 else {
+            let code = errno == 0 ? EACCES : errno
+            Darwin.close(fd)
+            throw ProtectedFilePOSIXError(code)
+        }
+        return fd
+    }
+
+    private func openDirectory(_ parentFD: Int32, name: String) throws -> Int32 {
+        let fd = openat(parentFD, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard fd >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        return fd
+    }
+
+    private func openDirectoryIfPresent(_ parentFD: Int32, name: String) throws -> Int32? {
+        let fd = openat(parentFD, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        if fd < 0 { if errno == ENOENT { return nil }; throw ProtectedFilePOSIXError(errno) }
+        return fd
+    }
+
+    private func secureCreateDirectoryTree(_ path: String) throws -> Int32 {
+        guard path.hasPrefix("/"), !path.contains("\0") else { throw ProtectedFilePOSIXError(EINVAL) }
+        let components = path.split(separator: "/").map(String.init)
+        guard components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw ProtectedFilePOSIXError(EINVAL) }
+        var current = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard current >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        for component in components {
+            var created = false
+            var next = openat(current, component, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+            if next < 0, errno == ENOENT {
+                if let code = fault?(.directoryCreation) {
+                    Darwin.close(current)
+                    throw ProtectedFilePOSIXError(code)
+                }
+                if mkdirat(current, component, 0o700) == 0 {
+                    created = true
+                } else if errno != EEXIST {
+                    let code = errno
+                    Darwin.close(current)
+                    throw ProtectedFilePOSIXError(code)
+                }
+                next = openat(current, component, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+            }
+            guard next >= 0 else {
+                let code = errno
+                Darwin.close(current)
+                throw ProtectedFilePOSIXError(code)
+            }
+            var info = stat()
+            guard fstat(next, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else {
+                let code = errno == 0 ? ENOTDIR : errno
+                Darwin.close(next)
+                Darwin.close(current)
+                throw ProtectedFilePOSIXError(code)
+            }
+            if created, (info.st_uid != geteuid() || fchmod(next, 0o700) != 0) {
+                let code = errno == 0 ? EACCES : errno
+                Darwin.close(next)
+                Darwin.close(current)
+                throw ProtectedFilePOSIXError(code)
+            }
+            Darwin.close(current)
+            current = next
+        }
+        return current
+    }
+
+    private func applyDirectoryPolicy(path: String, descriptor: Int32, excludedFromBackup: Bool) throws {
+        try applyProtection(.completeUntilFirstUserAuthentication, path: path, descriptor: descriptor, directory: true)
+        try applyBackupExclusion(excludedFromBackup, path: path)
+    }
+
+    private func applyProtection(_ protection: FileProtectionType, path: String, descriptor: Int32, directory: Bool) throws {
+        if let code = fault?(.protection) { throw ProtectedFilePOSIXError(code) }
+        let expectedMode: mode_t = directory ? 0o700 : 0o600
+        guard fchmod(descriptor, expectedMode) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        guard (directory || info.st_nlink == 1), (info.st_mode & 0o777) == expectedMode else {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+        if let code = fault?(.protectionVerification) { throw ProtectedFilePOSIXError(code) }
+        #if os(iOS)
+        do {
+            try fileManager.setAttributes([.protectionKey: protection], ofItemAtPath: path)
+            let attributes = try fileManager.attributesOfItem(atPath: path)
+            guard let applied = attributes[.protectionKey] as? FileProtectionType, applied == protection else {
+                throw ProtectedFilePOSIXError(EIO)
+            }
+        } catch let error as ProtectedFilePOSIXError {
+            throw error
+        } catch {
+            throw ProtectedFilePOSIXError(EACCES)
+        }
+        #endif
+    }
+
+    private func applyBackupExclusion(_ excluded: Bool, path: String) throws {
+        if let code = fault?(.backupExclusion) { throw ProtectedFilePOSIXError(code) }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = excluded
+        var url = URL(fileURLWithPath: path)
+        do {
+            try url.setResourceValues(values)
+            if let code = fault?(.backupExclusionVerification) { throw ProtectedFilePOSIXError(code) }
+            guard try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == excluded else {
+                throw ProtectedFilePOSIXError(EIO)
+            }
+        } catch let error as ProtectedFilePOSIXError {
+            throw error
+        } catch {
+            throw ProtectedFilePOSIXError(EIO)
+        }
+    }
+
+    private func writeExclusiveFile(_ parentFD: Int32, name: String, data: Data) throws {
+        let fd = openat(parentFD, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        defer { Darwin.close(fd) }
+        try data.withUnsafeBytes { try Self.writeAll($0, to: fd) }
+        guard fchmod(fd, 0o600) == 0, fsync(fd) == 0 else { throw ProtectedFilePOSIXError(errno) }
+    }
+
+    private func readFileIfPresent(_ parentFD: Int32, name: String, maximumBytes: Int) throws -> Data? {
+        let fd = openat(parentFD, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+        if fd < 0 { if errno == ENOENT { return nil }; throw ProtectedFilePOSIXError(errno) }
+        defer { Darwin.close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1,
+              info.st_size >= 0, info.st_size <= maximumBytes else { throw ProtectedFilePOSIXError(EBADMSG) }
+        var data = Data(count: Int(info.st_size))
+        let count = try data.withUnsafeMutableBytes { buffer -> Int in
+            guard let base = buffer.baseAddress else { return 0 }
+            var offset = 0
+            while offset < buffer.count {
+                let readCount = pread(fd, base.advanced(by: offset), buffer.count - offset, off_t(offset))
+                if readCount < 0 { if errno == EINTR { continue }; throw ProtectedFilePOSIXError(errno) }
+                if readCount == 0 { break }
+                offset += readCount
+            }
+            return offset
+        }
+        guard count == data.count else { throw ProtectedFilePOSIXError(EBADMSG) }
+        return data
+    }
+
+    private func entryType(_ parentFD: Int32, name: String) throws -> mode_t {
+        var info = stat()
+        guard fstatat(parentFD, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        return info.st_mode & S_IFMT
+    }
+
+    private func directoryNames(_ fd: Int32) throws -> [String] {
+        // dup() shares the same open-file description and directory offset. A later
+        // reconciliation scan could therefore see an empty directory after an earlier
+        // enumeration. Open the directory itself to get an independent stream position.
+        let independent = openat(fd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard independent >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        guard let directory = fdopendir(independent) else {
+            let code = errno
+            Darwin.close(independent)
+            throw ProtectedFilePOSIXError(code)
+        }
+        defer { closedir(directory) }
+        var names: [String] = []
+        while true {
+            errno = 0
+            guard let entry = readdir(directory) else {
+                if errno != 0 { throw ProtectedFilePOSIXError(errno) }
+                break
+            }
+            let name = withUnsafePointer(to: &entry.pointee.d_name) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(NAME_MAX) + 1) { String(cString: $0) }
+            }
+            names.append(name)
+            guard names.count <= 8_192 else { throw ProtectedFilePOSIXError(EFBIG) }
+        }
+        return names
+    }
+
+    private func lock(_ fd: Int32, mode: Int32, until deadline: MonotonicDeadline, operation: OperationIdentity, scope: Scope) throws {
+        while true {
+            guard !Task.isCancelled else { throw ProtectedFileFailure.make(.cancelled, operation: operation, scope: scope, domain: .cancellation, certainty: .cancelled) }
+            guard !deadline.isExpired(at: clock.now()) else { throw ProtectedFileFailure.make(.deadlineExceeded, operation: operation, scope: scope) }
+            if flock(fd, mode | LOCK_NB) == 0 { return }
+            let code = errno
+            guard code == EWOULDBLOCK || code == EAGAIN || code == EINTR else { throw ProtectedFilePOSIXError(code) }
+            usleep(1_000)
+        }
+    }
+
+    private func validateAgain(_ command: ProtectedFileCommand, authorization: FileScope) throws {
+        guard !Task.isCancelled else { throw ProtectedFileFailure.make(.cancelled, operation: command.operation, scope: command.scope, domain: .cancellation, certainty: .cancelled) }
+        try command.validate(authorization: authorization, at: clock.now())
+    }
+
+    private func validateDeadline(_ deadline: MonotonicDeadline, operation: OperationIdentity, scope: Scope) throws {
+        guard !Task.isCancelled else {
+            throw ProtectedFileFailure.make(.cancelled, operation: operation, scope: scope, domain: .cancellation, certainty: .cancelled)
+        }
+        guard !deadline.isExpired(at: clock.now()) else {
+            throw ProtectedFileFailure.make(.deadlineExceeded, operation: operation, scope: scope)
+        }
+    }
+
+    private func makeReceipt(_ command: ProtectedFileCommand, authorization: FileScope, _ outcome: FileReceipt.Outcome) throws -> FileReceipt {
+        do { return try FileReceipt(command: command, authorization: authorization, outcome: outcome, at: clock.now()) }
+        catch let failure as Failure where failure.code == .deadlineExceeded {
+            throw unknownFailure(command.operation, command.scope)
+        }
+    }
+
+    private func normalize(_ error: ProtectedFilePOSIXError, operation: OperationIdentity, scope: Scope) -> Failure {
+        let code = error.code
+        if [ELOOP, ENOTDIR, EBADMSG, ESTALE, EPROTONOSUPPORT].contains(code) {
+            return ProtectedFileFailure.make(.integrityFailure, operation: operation, scope: scope, domain: .security, backendCode: Int(code))
+        }
+        if [EACCES, EPERM, EROFS].contains(code) {
+            return ProtectedFileFailure.make(.unavailable, operation: operation, scope: scope, domain: .security, backendCode: Int(code))
+        }
+        if [EINVAL, EFBIG].contains(code) {
+            return ProtectedFileFailure.make(.invalidInput, operation: operation, scope: scope, backendCode: Int(code))
+        }
+        if [ENOENT, EEXIST].contains(code) {
+            return ProtectedFileFailure.make(.staleGeneration, operation: operation, scope: scope, backendCode: Int(code))
+        }
+        return ProtectedFileFailure.make(.backendFailure, operation: operation, scope: scope, backendCode: Int(code))
+    }
+
+    private func pruneReadLeases(at now: MonotonicInstant) {
+        readLeases = readLeases.filter { !$0.value.deadline.isExpired(at: now) }
+    }
+
+    private func rememberSpent(_ id: UUID) {
+        spentReadLeases.insert(id)
+        spentReadLeaseOrder.append(id)
+        while spentReadLeaseOrder.count > Self.maximumReadLeases {
+            spentReadLeases.remove(spentReadLeaseOrder.removeFirst())
+        }
+    }
+
+    private func rootBinding(_ authorization: FileScope) throws -> Data {
+        struct Binding: Encodable {
+            let version: UInt32
+            let installation: UUID
+            let root: UUID
+            let owner: ProtectedValueOwner
+            let scope: Scope
+            let generations: ContextGenerations
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(Binding(version: 1, installation: installationID.rawValue, root: authorization.rootID, owner: authorization.owner, scope: authorization.scope, generations: authorization.generations))
+    }
+
+    private func makeReference(_ file: ProtectedFileReference, revision: UInt64) throws -> ProtectedFileReference {
+        try ProtectedFileReference(id: file.id, rootID: file.rootID, owner: file.owner, operation: file.operation, scope: file.scope, generations: file.generations, digest: file.digest, byteCount: file.byteCount, revision: revision)
+    }
+
+    private func tombstoneName(_ file: ProtectedFileReference, action: String) -> String {
+        file.id.uuidString.lowercased() + ".r" + String(file.revision) + "." + action
+    }
+
+    private func tombstoneData(_ file: ProtectedFileReference, action: String) -> Data {
+        Data("bystore-protected-file-v1\n\(action)\n\(file.id.uuidString.lowercased())\n\(file.revision)\n\(file.operation.operationID.rawValue.uuidString.lowercased())\n\(file.operation.attemptID.rawValue.uuidString.lowercased())\n\(file.digest.hex)\n\(file.byteCount)".utf8)
+    }
+
+    private func unknownFailure(_ operation: OperationIdentity, _ scope: Scope, _ backendCode: Int32? = nil) -> Failure {
+        ProtectedFileFailure.make(.unknownOutcome, operation: operation, scope: scope, certainty: .unknown, retry: .afterReconciliation, recovery: .reconcileEffect, backendCode: backendCode.map(Int.init))
+    }
+
+    private static func writeAll(_ bytes: UnsafeRawBufferPointer, to fd: Int32) throws {
+        guard let base = bytes.baseAddress else { return }
+        var offset = 0
+        while offset < bytes.count {
+            let count = Darwin.write(fd, base.advanced(by: offset), bytes.count - offset)
+            if count < 0 { if errno == EINTR { continue }; throw ProtectedFilePOSIXError(errno) }
+            guard count > 0 else { throw ProtectedFilePOSIXError(EIO) }
+            offset += count
+        }
+    }
+}
+
+enum ProtectedFileFaultPoint: Sendable {
+    case directoryCreation
+    case fileOpen
+    case write
+    case partialWrite
+    case fileSync
+    case directorySync
+    case rename
+    case afterRename
+    case remove
+    case unlink
+    case descriptorClose
+    case readback
+    case cleanup
+    case protection
+    case backupExclusion
+    case protectionVerification
+    case backupExclusionVerification
+    case recoveryLockAttempt
+    case recoveryLockAcquired
+    case recoverySessionLockAcquired
+    case recoverySessionRemoval
+}
+
+private enum ProtectedFileFailure {
+    static func make(
+        _ code: FailureCode,
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil,
+        domain: FailureDomain = .persistence,
+        certainty: EffectCertainty = .unavailable,
+        retry: RetryDisposition = .never,
+        recovery: RecoveryAction = .none,
+        backendCode: Int? = nil
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: code == .cancelled ? .cancellation : domain,
+                code: code,
+                phase: code == .unknownOutcome ? .observing : .committing,
+                retry: retry,
+                effectCertainty: certainty,
+                recoveryAction: recovery
+            ),
+            operationID: operation?.operationID,
+            attemptID: operation?.attemptID,
+            scope: scope,
+            backendCode: backendCode
+        )
+    }
+}
+
+private struct ProtectedFilePOSIXError: Error {
+    let code: Int32
+    init(_ code: Int32) { self.code = code }
+}
+
+private struct ProtectedFileBinding: Codable {
+    let formatVersion: UInt32
+    let record: ProtectedFileReferenceRecord
+    let excludedFromBackup: Bool
+    init(reference: ProtectedFileReference, excludedFromBackup: Bool) {
+        formatVersion = 1
+        record = ProtectedFileReferenceRecord(reference)
+        self.excludedFromBackup = excludedFromBackup
+    }
+    var reference: ProtectedFileReference? { record.reference }
+}
+
+private struct ProtectedFileReferenceRecord: Codable {
+    let id: UUID
+    let rootID: UUID
+    let owner: ProtectedValueOwner
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let digest: ByStoreDomain.SHA256Digest
+    let byteCount: UInt64
+    let revision: UInt64
+    init(_ value: ProtectedFileReference) {
+        id = value.id; rootID = value.rootID; owner = value.owner; operation = value.operation
+        scope = value.scope; generations = value.generations; digest = value.digest
+        byteCount = value.byteCount; revision = value.revision
+    }
+    var reference: ProtectedFileReference? {
+        try? ProtectedFileReference(id: id, rootID: rootID, owner: owner, operation: operation, scope: scope, generations: generations, digest: digest, byteCount: byteCount, revision: revision)
+    }
+}
+
+private final class ProtectedFileRootContext {
+    let key: String
+    let path: String
+    let rootFD: Int32
+    let stagingFD: Int32
+    let objectsFD: Int32
+    let sessionsFD: Int32
+    let tombstonesFD: Int32
+    let operationLockFD: Int32
+    let sessionLockFD: Int32
+    let currentSessionFD: Int32
+    let stagingPath: String
+    let objectsPath: String
+    let sessionsPath: String
+    let tombstonesPath: String
+    let currentSession: String
+    let bindingRootID: UUID
+    let bindingOwner: ProtectedValueOwner
+    let bindingScope: Scope
+    let bindingGenerations: ContextGenerations
+    var stagedReferences: [UUID: ProtectedFileReference] = [:]
+
+    init(key: String, path: String, rootFD: Int32, stagingFD: Int32, objectsFD: Int32, sessionsFD: Int32, tombstonesFD: Int32, operationLockFD: Int32, sessionLockFD: Int32, currentSessionFD: Int32, stagingPath: String, objectsPath: String, sessionsPath: String, tombstonesPath: String, currentSession: String, bindingRootID: UUID, bindingOwner: ProtectedValueOwner, bindingScope: Scope, bindingGenerations: ContextGenerations) {
+        self.key = key; self.path = path; self.rootFD = rootFD; self.stagingFD = stagingFD; self.objectsFD = objectsFD
+        self.sessionsFD = sessionsFD; self.tombstonesFD = tombstonesFD; self.operationLockFD = operationLockFD
+        self.sessionLockFD = sessionLockFD; self.currentSessionFD = currentSessionFD; self.stagingPath = stagingPath
+        self.objectsPath = objectsPath; self.sessionsPath = sessionsPath; self.tombstonesPath = tombstonesPath
+        self.currentSession = currentSession; self.bindingRootID = bindingRootID; self.bindingOwner = bindingOwner
+        self.bindingScope = bindingScope; self.bindingGenerations = bindingGenerations
+    }
+
+    deinit {
+        [rootFD, stagingFD, objectsFD, sessionsFD, tombstonesFD, operationLockFD, sessionLockFD, currentSessionFD].forEach { _ = Darwin.close($0) }
+    }
+}
+
+private final class ProtectedFileLocation {
+    let directoryFD: Int32
+    let parentFD: Int32
+    let name: String
+    let path: String
+    private let ownsParent: Bool
+    init(directoryFD: Int32, parentFD: Int32, name: String, path: String, ownsParent: Bool) {
+        self.directoryFD = directoryFD; self.parentFD = parentFD; self.name = name; self.path = path; self.ownsParent = ownsParent
+    }
+    func close() {
+        Darwin.close(directoryFD)
+        if ownsParent { Darwin.close(parentFD) }
+    }
+}
+
+public struct ProtectedFileSystemClock: MonotonicClock {
+    public init() {}
+    public func now() -> MonotonicInstant { MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds) }
+}
