@@ -470,6 +470,8 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
     public let operation: OperationIdentity
     public let destinationScope: Scope
     public let destinationGenerations: ContextGenerations
+    /// Store CAS revision frozen when the owner approvals were gathered.
+    public let expectedStoreRevision: StoreRevision
     public let protectedInput: ProtectedTransferInput
     public let account: OwnerApprovedAccountBatch
     public let provider: OwnerApprovedProviderBatch
@@ -478,10 +480,14 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
     public let requiredFileReferences: [ProtectedFileReference]
     public let requiredFileReceipts: [FileReceipt]
 
+    /// Stable one-use transfer identity. This is distinct from operation and attempt identity.
+    public var transferID: UUID { protectedInput.id }
+
     public init(
         operation: OperationIdentity,
         destinationScope: Scope,
         destinationGenerations: ContextGenerations,
+        expectedStoreRevision: StoreRevision,
         protectedInput: ProtectedTransferInput,
         account: OwnerApprovedAccountBatch,
         provider: OwnerApprovedProviderBatch,
@@ -493,15 +499,24 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
         guard let destinationAccountID = destinationScope.accountID else {
             throw PersistenceContractFailure.invalid(operation, scope: destinationScope)
         }
-        guard account.operation == operation,
+        guard expectedStoreRevision.scope == destinationScope,
+              expectedStoreRevision.generations == destinationGenerations,
+              account.operation == operation,
               provider.operation == operation,
               identity.operation == operation,
               account.scope.scope == destinationScope,
-              account.scope.generations == destinationGenerations,
+              Self.accountApprovalGenerationsMatchDestination(
+                  account.scope.generations,
+                  destinationGenerations
+              ),
+              identity.generations == account.scope.generations,
               identity.scope == destinationScope,
-              identity.generations == destinationGenerations,
               provider.destinationScope.installationID == destinationScope.installationID,
               provider.destinationScope.owner == .account(destinationAccountID),
+              provider.destinationState.scope == provider.destinationScope,
+              provider.destinationState.protectedGenerations == destinationGenerations,
+              identity.destinationReport.scope == destinationScope,
+              identity.destinationReport.generations == destinationGenerations,
               requiredFileReferences.allSatisfy({
                   $0.operation == operation
                       && $0.scope == destinationScope
@@ -516,6 +531,7 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
         self.operation = operation
         self.destinationScope = destinationScope
         self.destinationGenerations = destinationGenerations
+        self.expectedStoreRevision = expectedStoreRevision
         self.protectedInput = protectedInput
         self.account = account
         self.provider = provider
@@ -530,53 +546,99 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
         guard let destinationAccountID = destinationScope.accountID else {
             throw PersistenceContractFailure.invalid(operation, scope: destinationScope)
         }
+        guard expectedStoreRevision.scope == destinationScope,
+              expectedStoreRevision.generations == destinationGenerations else {
+            throw PersistenceContractFailure.stale(operation, scope: destinationScope)
+        }
         try protectedInput.validate(
             operation: operation,
             scope: destinationScope,
-            generations: destinationGenerations,
+            generations: account.scope.generations,
             at: now
         )
-        guard provider.stagedAt <= now else {
-            throw PersistenceContractFailure.stale(operation, scope: destinationScope)
-        }
-        guard !provider.deadline.isExpired(at: now) else {
-            throw PersistenceContractFailure.expired(operation, scope: destinationScope)
-        }
+        try account.validate(at: now)
+        try provider.validate(at: now)
+        try identity.validate(at: now)
         guard account.operation == operation,
               provider.operation == operation,
               identity.operation == operation,
               account.scope.scope == destinationScope,
-              account.scope.generations == destinationGenerations,
+              Self.accountApprovalGenerationsMatchDestination(
+                  account.scope.generations,
+                  destinationGenerations
+              ),
+              identity.generations == account.scope.generations,
               identity.scope == destinationScope,
-              identity.generations == destinationGenerations,
+              provider.destinationState.scope == provider.destinationScope,
+              provider.destinationState.protectedGenerations == destinationGenerations,
+              identity.destinationReport.scope == destinationScope,
+              identity.destinationReport.generations == destinationGenerations,
               provider.destinationScope.installationID == destinationScope.installationID,
               provider.destinationScope.owner == .account(destinationAccountID) else {
             throw PersistenceContractFailure.stale(operation, scope: destinationScope)
         }
 
-        let requiredReferences: Set<SecretRef> = [account.stagedMaterial, identity.stagedKey]
-        let storedReferences = Set(requiredVaultReceipts.compactMap { receipt -> SecretRef? in
-            guard receipt.operation == operation, receipt.certainty == .confirmed else { return nil }
-            return receipt.storedReference
-        })
-        guard requiredReferences.isSubset(of: storedReferences) else {
+        let requiredReferences = Set(
+            [account.stagedMaterial, identity.stagedKey]
+                + [provider.destinationState.adiIdentifierReference, provider.destinationState.adiBlobReference]
+                    .compactMap { $0 }
+        )
+        guard requiredReferences.count <= 32 else {
+            throw PersistenceContractFailure.make(.invalidInput, operation: operation, scope: destinationScope)
+        }
+
+        var storedReferences = Set<SecretRef>()
+        for receipt in requiredVaultReceipts {
+            guard receipt.operation == operation,
+                  receipt.certainty == .confirmed,
+                  case .stored(let reference) = receipt.outcome,
+                  requiredReferences.contains(reference),
+                  receipt.owner == reference.owner,
+                  receipt.scope == reference.scope,
+                  receipt.generations == reference.generations,
+                  storedReferences.insert(reference).inserted else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope, phase: .committing)
+            }
+        }
+        guard storedReferences == requiredReferences else {
             throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope)
         }
-        let promotedFiles = Set(requiredFileReceipts.compactMap { receipt -> ProtectedFileReference? in
-            guard receipt.operation == operation, receipt.certainty == .confirmed else { return nil }
-            return receipt.promotedReference
-        })
-        guard Set(requiredFileReferences).isSubset(of: promotedFiles) else {
-            throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope)
+
+        let requiredFiles = Set(requiredFileReferences)
+        guard requiredFiles.count == requiredFileReferences.count else {
+            throw PersistenceContractFailure.make(.invalidInput, operation: operation, scope: destinationScope)
         }
-        guard requiredVaultReceipts.allSatisfy({ $0.operation == operation }),
-              requiredFileReceipts.allSatisfy({ $0.operation == operation }) else {
-            throw PersistenceContractFailure.stale(operation, scope: destinationScope)
+        var promotedFiles = Set<ProtectedFileReference>()
+        for receipt in requiredFileReceipts {
+            guard receipt.operation == operation,
+                  receipt.certainty == .confirmed,
+                  case .promoted(let reference) = receipt.outcome,
+                  requiredFiles.contains(reference),
+                  receipt.rootID == reference.rootID,
+                  receipt.owner == reference.owner,
+                  receipt.scope == reference.scope,
+                  receipt.generations == reference.generations,
+                  promotedFiles.insert(reference).inserted else {
+                throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope, phase: .committing)
+            }
         }
-        guard requiredVaultReceipts.allSatisfy({ $0.certainty == .confirmed }),
-              requiredFileReceipts.allSatisfy({ $0.certainty == .confirmed }) else {
+        guard promotedFiles == requiredFiles else {
             throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope, phase: .committing)
         }
+    }
+
+    /// M03 approves the transfer under its live session, but M17's durable destination records
+    /// must use owner generations that survive that session. All other context generations must
+    /// match exactly; the operation/attempt binding carries the temporary M03 approval context.
+    private static func accountApprovalGenerationsMatchDestination(
+        _ approval: ContextGenerations,
+        _ destination: ContextGenerations
+    ) -> Bool {
+        destination.session == nil
+            && approval.account == destination.account
+            && approval.team == destination.team
+            && approval.device == destination.device
+            && approval.pairing == destination.pairing
     }
 
     public var description: String { "TransferPromotion(<redacted>)" }
@@ -609,11 +671,11 @@ public enum OwnerMutationBatch: Hashable, Sendable, CustomStringConvertible, Cus
         }
     }
 
-    /// Stable idempotency identity for one submitted batch. Transfer attempts share the operation ID.
+    /// Stable idempotency identity for one submitted batch.
     public var batchID: UUID {
         switch self {
         case .ownerChanges(let plan): plan.id
-        case .transfer(let promotion): promotion.operation.operationID.rawValue
+        case .transfer(let promotion): promotion.transferID
         }
     }
 
@@ -624,7 +686,11 @@ public enum OwnerMutationBatch: Hashable, Sendable, CustomStringConvertible, Cus
         }
         switch self {
         case .ownerChanges(let plan): try plan.validate(expectedRevision: expectedRevision, at: now)
-        case .transfer(let promotion): try promotion.validate(at: now)
+        case .transfer(let promotion):
+            guard promotion.expectedStoreRevision == expectedRevision else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+            try promotion.validate(at: now)
         }
     }
 

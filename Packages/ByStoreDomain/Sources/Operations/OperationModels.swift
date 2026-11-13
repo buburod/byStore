@@ -244,6 +244,33 @@ public struct OperationEffect: Hashable, Sendable {
         observation = nil
     }
 
+    /// Restores an exact persisted effect value after checking its local evidence shape.
+    /// The enclosing snapshot must still validate the effect against its frozen operation.
+    public init(
+        restoring intent: OperationEffectIntent,
+        status: OperationEffectStatus,
+        certainty: EffectCertainty?,
+        receipt: EffectReceipt?,
+        observation: Observation?
+    ) throws {
+        guard Self.isValidRestoration(
+            intent: intent,
+            status: status,
+            certainty: certainty,
+            receipt: receipt,
+            observation: observation
+        ) else {
+            throw OperationSnapshotRestorationError.invalidSnapshot
+        }
+        self.init(
+            intent: intent,
+            status: status,
+            certainty: certainty,
+            receipt: receipt,
+            observation: observation
+        )
+    }
+
     init(
         intent: OperationEffectIntent,
         status: OperationEffectStatus,
@@ -256,6 +283,62 @@ public struct OperationEffect: Hashable, Sendable {
         self.certainty = certainty
         self.receipt = receipt
         self.observation = observation
+    }
+
+    private static func isValidRestoration(
+        intent: OperationEffectIntent,
+        status: OperationEffectStatus,
+        certainty: EffectCertainty?,
+        receipt: EffectReceipt?,
+        observation: Observation?
+    ) -> Bool {
+        switch status {
+        case .intended:
+            return certainty == nil && receipt == nil && observation == nil
+        case .submitted:
+            return certainty == .unknown && receipt == nil && observation == nil
+        case .acknowledged:
+            guard let certainty, certainty != .unknown,
+                  let receipt, observation == nil else { return false }
+            return receipt.operationID == intent.operationID
+                && receipt.effectID == intent.effectID
+                && receipt.scope == intent.scope
+                && receipt.generations == intent.generations
+                && receipt.subjectIDs == intent.subjectIDs
+                && receipt.certainty == certainty
+        case .observed, .compensated:
+            guard let certainty,
+                  let observation,
+                  observation.operationID == intent.operationID,
+                  observation.effectID == intent.effectID,
+                  observation.scope == intent.scope,
+                  observation.generations == intent.generations,
+                  observation.subjectIDs == intent.subjectIDs,
+                  (observation.evidence.level == .independentlyObserved
+                    || observation.evidence.level == .cryptographicallyVerified) else { return false }
+            if status == .compensated {
+                guard certainty == .confirmed,
+                      let prior = intent.priorDigest else { return false }
+                return observation.evidence.expectedDigest == prior
+                    && observation.evidence.actualDigest == prior
+            }
+            if let desired = intent.desiredDigest {
+                guard observation.evidence.expectedDigest == desired,
+                      let actual = observation.evidence.actualDigest else { return false }
+                return certainty == (actual == desired ? .confirmed : .partial)
+            }
+            return certainty == .confirmed
+        case .unknown:
+            guard certainty == .unknown, observation == nil else { return false }
+            return receipt.map {
+                $0.operationID == intent.operationID
+                    && $0.effectID == intent.effectID
+                    && $0.scope == intent.scope
+                    && $0.generations == intent.generations
+                    && $0.subjectIDs == intent.subjectIDs
+                    && $0.certainty != .unknown
+            } ?? true
+        }
     }
 }
 
@@ -569,6 +652,46 @@ public struct OperationSnapshot: Hashable, Sendable {
         )
     }
 
+    /// Restores a complete current snapshot from its typed persisted fields. This is not an
+    /// event-log replay and does not authorize resuming effects; the persistence adapter must
+    /// require fresh owner evidence before any post-restart execution.
+    public init(
+        restoring plan: OperationPlan,
+        attemptID: AttemptID,
+        revision: EventSequence,
+        state: OperationState,
+        phase: OperationPhase?,
+        progress: OperationProgress,
+        effects: [OperationEffect],
+        cancellationRequested: Bool,
+        failure: Failure?,
+        completion: OperationCommitReceipt?,
+        waitingPrerequisite: OperationPrerequisite?,
+        recoveryReason: OperationRecoveryReason?,
+        executionMode: OperationExecutionMode,
+        retryOf: OperationID?
+    ) throws {
+        self.init(
+            plan: plan,
+            attemptID: attemptID,
+            revision: revision,
+            state: state,
+            phase: phase,
+            progress: progress,
+            effects: effects,
+            cancellationRequested: cancellationRequested,
+            failure: failure,
+            completion: completion,
+            waitingPrerequisite: waitingPrerequisite,
+            recoveryReason: recoveryReason,
+            executionMode: executionMode,
+            retryOf: retryOf
+        )
+        guard isValidRestoration else {
+            throw OperationSnapshotRestorationError.invalidSnapshot
+        }
+    }
+
     init(
         plan: OperationPlan,
         attemptID: AttemptID,
@@ -600,4 +723,79 @@ public struct OperationSnapshot: Hashable, Sendable {
         self.executionMode = executionMode
         self.retryOf = retryOf
     }
+
+    private var isValidRestoration: Bool {
+        guard progress.sequence.rawValue <= revision.rawValue,
+              Set(effects.map { $0.intent.effectID }).count == effects.count,
+              effects.allSatisfy({ effect in
+                  let intent = effect.intent
+                  return intent.operationID == operationID
+                      && intent.attemptID == attemptID
+                      && intent.planVersion == plan.version
+                      && intent.scope == scope
+                      && intent.generations == generations
+                      && intent.deadline.instant <= plan.deadline.instant
+              }),
+              !cancellationRequested
+                || state == .cancelling || state == .interrupted || state == .recoveryRequired
+                    || state == .cancelled || state == .queued,
+              (state == .waitingPrerequisites) == (waitingPrerequisite != nil),
+              (state == .succeeded) == (completion != nil),
+              (state == .failed) == (failure != nil),
+              executionMode != .observationOnly
+                || (state == .running && phase == .observing && recoveryReason != nil),
+              state != .recoveryRequired || recoveryReason != nil else { return false }
+
+        if let failure {
+            guard (failure.operationID == nil || failure.operationID == operationID),
+                  (failure.attemptID == nil || failure.attemptID == attemptID),
+                  (failure.scope == nil || failure.scope == scope) else { return false }
+            let hasIssuedEffect = effects.contains { $0.status != .intended }
+            if hasIssuedEffect {
+                guard failure.effectCertainty == effectCertainty else { return false }
+            } else if failure.effectCertainty != .unavailable && failure.effectCertainty != .cancelled {
+                return false
+            }
+        }
+
+        if let recoveryReason {
+            let valid: Bool
+            switch recoveryReason {
+            case .effectOutcomeUnknown:
+                valid = hasUnresolvedEffects
+            case .partialEffect:
+                valid = effects.contains { $0.certainty == .partial }
+            case .commitOutcomeUnknown:
+                valid = !hasUnresolvedEffects && completion == nil
+            case .restoreStateUncertain:
+                valid = !effects.isEmpty
+            }
+            guard valid else { return false }
+        }
+
+        if state == .interrupted {
+            guard !hasUnresolvedEffects,
+                  !effects.contains(where: { $0.certainty == .unknown || $0.certainty == .partial }) else {
+                return false
+            }
+        }
+
+        if state == .succeeded, let completion {
+            let observedEffectIDs = Set(effects.filter { $0.status == .observed }.map { $0.intent.effectID })
+            guard completion.operationID == operationID,
+                  completion.attemptID == attemptID,
+                  completion.planVersion == plan.version,
+                  completion.observedEffectIDs == observedEffectIDs,
+                  effects.allSatisfy({ effect in
+                      !effect.isUnresolved && effect.certainty == .confirmed
+                          && (effect.status == .observed
+                              || (effect.status == .acknowledged && !effect.intent.requiresObservation))
+                  }) else { return false }
+        }
+        return true
+    }
+}
+
+public enum OperationSnapshotRestorationError: Error, Equatable, Sendable {
+    case invalidSnapshot
 }

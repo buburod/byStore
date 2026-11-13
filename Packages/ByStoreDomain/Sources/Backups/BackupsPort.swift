@@ -118,6 +118,23 @@ public enum BackupDataRoot: Hashable, Sendable, CustomStringConvertible, CustomD
         }
     }
 
+    fileprivate func isAuthorized(
+        for installedKey: InstalledApplicationKey,
+        scope: Scope,
+        appGroups: [AccountTeamResourceKey]
+    ) -> Bool {
+        switch self {
+        case .documents, .library:
+            true
+        case .appGroup(let key):
+            key.kind == .appGroup
+                && appGroups.contains(key)
+                && key.accountTeam.accountID == scope.accountID
+                && key.accountTeam.appleTeamID == scope.teamID
+                && installedKey.deviceID == scope.deviceID
+        }
+    }
+
     public var description: String { "BackupDataRoot(<redacted>)" }
     public var debugDescription: String { description }
 }
@@ -721,6 +738,155 @@ public struct BackupManifest: Hashable, Sendable, CustomStringConvertible, Custo
         self.totalBytes = total
         self.completeness = completeness
         self.manifestReceipt = receipt.manifestReceipt
+        self.integrityEvidence = integrityEvidence
+    }
+
+    /// Restores a manifest from its complete immutable fields without recreating a live plan,
+    /// helper callback or authorization. All manifest-local structure and scope bindings are
+    /// checked again; a caller must separately revalidate any authority needed for a restore.
+    public init(
+        restoring id: BackupID,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        installedApplicationID: InstalledAppID,
+        installedKey: InstalledApplicationKey,
+        installedRevision: InstalledApplicationRevision,
+        originalBundleID: OriginalBundleID,
+        effectiveBundleID: EffectiveBundleID,
+        capturedVersion: String,
+        capturedBuild: String?,
+        sourceReleaseID: ReleaseID?,
+        deviceID: DeviceID,
+        accountID: AccountID?,
+        teamID: AppleTeamID?,
+        helper: BackupHelperIdentity,
+        helperNonce: UUID,
+        transferRootID: UUID,
+        capturedAt: Date,
+        operatingSystemVersion: String,
+        profileMappingRevision: UInt64,
+        groupMappingRevision: UInt64,
+        originalPayload: ArtifactRef,
+        originalSigner: InstalledSignerReference?,
+        appGroups: [AccountTeamResourceKey],
+        expectedRoots: [BackupDataRoot],
+        capturedRoots: [BackupDataRoot],
+        exclusions: [BackupExclusion],
+        skippedEntries: [BackupSkippedEntry],
+        entries: [BackupManifestEntry],
+        totalBytes: UInt64,
+        completeness: BackupManifestCompleteness,
+        manifestReceipt: ArtifactRef,
+        integrityEvidence: RedactedEvidence
+    ) throws {
+        let capturedRootSet = Set(capturedRoots)
+        let expectedRootSet = Set(expectedRoots)
+        let completeEvidence = capturedRootSet == expectedRootSet
+            && skippedEntries.isEmpty
+            && exclusions.isEmpty
+
+        var seenPaths = Set<String>()
+        var computedBytes: UInt64 = 0
+        var entriesAreValid = true
+        for entry in entries {
+            let pathKey = entry.root.sortKey + "\u{0}" + entry.path.rawValue
+            let (nextBytes, overflow) = computedBytes.addingReportingOverflow(entry.byteCount)
+            if !seenPaths.insert(pathKey).inserted
+                || overflow
+                || nextBytes > ArchivePolicy.maximumExpandedBytes {
+                entriesAreValid = false
+                break
+            }
+            computedBytes = nextBytes
+        }
+
+        guard id.manifestDigest.digest == manifestReceipt.id.digest.digest,
+              manifestReceipt.id.kind.rawValue == "backup-manifest",
+              integrityEvidence.level == .cryptographicallyVerified,
+              integrityEvidence.expectedDigest == id.manifestDigest.digest,
+              integrityEvidence.actualDigest == id.manifestDigest.digest,
+              capturedAt.timeIntervalSince1970.isFinite,
+              backupTextIsValid(operatingSystemVersion, maximumUTF8Count: 64),
+              backupTextIsValid(capturedVersion, maximumUTF8Count: 128),
+              capturedBuild.map({ backupTextIsValid($0, maximumUTF8Count: 128) }) ?? true,
+              profileMappingRevision > 0,
+              groupMappingRevision > 0,
+              deviceID == installedKey.deviceID,
+              scope.deviceID == deviceID,
+              scope.accountID == accountID,
+              scope.teamID == teamID,
+              effectiveBundleID == installedKey.effectiveBundleID,
+              appGroups.count <= 128 + InstalledApplicationRecord.maximumExtensions * 128,
+              Set(appGroups).count == appGroups.count,
+              appGroups.allSatisfy({
+                  $0.kind == .appGroup
+                      && $0.accountTeam.accountID == accountID
+                      && $0.accountTeam.appleTeamID == teamID
+              }),
+              expectedRoots.count >= 2,
+              expectedRoots.count <= BackupRequest.maximumRoots,
+              expectedRootSet.count == expectedRoots.count,
+              expectedRoots.contains(.documents),
+              expectedRoots.contains(.library),
+              expectedRoots == expectedRoots.sorted(by: { $0.sortKey < $1.sortKey }),
+              capturedRoots.count <= BackupRequest.maximumRoots,
+              capturedRootSet.count == capturedRoots.count,
+              capturedRootSet.isSubset(of: expectedRootSet),
+              capturedRoots == capturedRoots.sorted(by: { $0.sortKey < $1.sortKey }),
+              exclusions.count <= Self.maximumExclusions,
+              Set(exclusions).count == exclusions.count,
+              exclusions.allSatisfy({ expectedRootSet.contains($0.root) }),
+              skippedEntries.count <= Self.maximumSkippedEntries,
+              Set(skippedEntries).count == skippedEntries.count,
+              skippedEntries.allSatisfy({ expectedRootSet.contains($0.root) }),
+              entries.count <= ArchivePolicy.maximumEntries,
+              entries.allSatisfy({ expectedRootSet.contains($0.root) && capturedRootSet.contains($0.root) }),
+              entries.allSatisfy({ $0.root.isAuthorized(for: installedKey, scope: scope, appGroups: appGroups) }),
+              entriesAreValid,
+              entries == entries.sorted(by: {
+                  let lhs = $0.root.sortKey + "\u{0}" + $0.path.rawValue
+                  let rhs = $1.root.sortKey + "\u{0}" + $1.path.rawValue
+                  return lhs < rhs
+              }),
+              computedBytes == totalBytes,
+              (completeness == .complete) == completeEvidence else {
+            throw BackupContractFailure.invalid(operation, scope: scope)
+        }
+
+        self.id = id
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.installedApplicationID = installedApplicationID
+        self.installedKey = installedKey
+        self.installedRevision = installedRevision
+        self.originalBundleID = originalBundleID
+        self.effectiveBundleID = effectiveBundleID
+        self.capturedVersion = capturedVersion
+        self.capturedBuild = capturedBuild
+        self.sourceReleaseID = sourceReleaseID
+        self.deviceID = deviceID
+        self.accountID = accountID
+        self.teamID = teamID
+        self.helper = helper
+        self.helperNonce = helperNonce
+        self.transferRootID = transferRootID
+        self.capturedAt = capturedAt
+        self.operatingSystemVersion = operatingSystemVersion
+        self.profileMappingRevision = profileMappingRevision
+        self.groupMappingRevision = groupMappingRevision
+        self.originalPayload = originalPayload
+        self.originalSigner = originalSigner
+        self.appGroups = appGroups
+        self.expectedRoots = expectedRoots
+        self.capturedRoots = capturedRoots
+        self.exclusions = exclusions
+        self.skippedEntries = skippedEntries
+        self.entries = entries
+        self.totalBytes = totalBytes
+        self.completeness = completeness
+        self.manifestReceipt = manifestReceipt
         self.integrityEvidence = integrityEvidence
     }
 

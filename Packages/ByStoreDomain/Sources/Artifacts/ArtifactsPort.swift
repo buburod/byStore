@@ -1077,6 +1077,42 @@ public struct SigningArtifact: Hashable, Sendable, CustomStringConvertible, Cust
         )
     }
 
+    /// Restores the complete immutable artifact value from its persisted public fields.
+    /// This does not restore a SigningPlan or authorize signing; it revalidates the value-level
+    /// invariants that are derivable from the artifact itself.
+    public init(
+        restoring id: SigningArtifactID,
+        artifact: ArtifactRef,
+        operation: OperationIdentity,
+        parentArtifactID: ArtifactID,
+        inputManifestID: ManifestID,
+        certificateID: CertificateID,
+        profileBindings: [SigningProfileBinding],
+        signingPlanDigest: ArtifactPlanDigest,
+        verificationReport: VerificationReport?
+    ) throws {
+        guard id.contentDigest.digest == artifact.id.digest.digest,
+              artifact.manifestID == inputManifestID,
+              !profileBindings.isEmpty,
+              Set(profileBindings.map(\.targetPath)).count == profileBindings.count,
+              verificationReport.map({
+                  $0.artifactID == artifact.id && $0.manifestID == artifact.manifestID
+              }) ?? true else {
+            throw ArtifactContractFailure.invalid(operation: operation)
+        }
+        self.init(
+            id: id,
+            artifact: artifact,
+            operation: operation,
+            parentArtifactID: parentArtifactID,
+            inputManifestID: inputManifestID,
+            certificateID: certificateID,
+            profileBindings: profileBindings,
+            signingPlanDigest: signingPlanDigest,
+            verificationReport: verificationReport
+        )
+    }
+
     private init(
         id: SigningArtifactID,
         artifact: ArtifactRef,

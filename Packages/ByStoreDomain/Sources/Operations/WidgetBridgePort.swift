@@ -336,6 +336,9 @@ public struct WidgetOperationSummary: Hashable, Sendable, CustomStringConvertibl
     public let scope: Scope
     public let scopeGeneration: ScopeGeneration
     public let generations: ContextGenerations
+    /// The complete committed evidence is retained for exact projection persistence.
+    /// A receipt remains evidence of the app operation only; it does not authorize widget actions.
+    public let commitReceipt: OperationCommitReceipt?
     public let committedAt: Date?
     public let issue: WidgetPublicIssue?
 
@@ -379,6 +382,7 @@ public struct WidgetOperationSummary: Hashable, Sendable, CustomStringConvertibl
         self.scope = scope
         self.scopeGeneration = scopeGeneration
         self.generations = generations
+        self.commitReceipt = commitReceipt
         self.committedAt = commitReceipt?.committedAt
         self.issue = issue
     }

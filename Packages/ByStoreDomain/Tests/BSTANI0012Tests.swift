@@ -282,6 +282,12 @@ final class BSTANI0012Tests: XCTestCase {
             id: Fixture.uuid(60),
             approvalID: DecisionID(rawValue: Fixture.uuid(61)),
             candidate: candidate,
+            destinationState: fixture.snapshot(
+                scope: candidate.destinationScope,
+                generations: generations,
+                adiReference: fixture.secretReference(scope: candidate.destinationScope, generations: generations),
+                revision: 7
+            ),
             stagedAt: fixture.now
         )
         XCTAssertNoThrow(try batch.validate(candidate: candidate, at: fixture.now))
@@ -430,12 +436,13 @@ private struct Fixture {
         scope: ProviderScope,
         generations: ContextGenerations,
         adiReference: SecretRef?,
-        status: ADIProvisioningStatus = .ready
+            status: ADIProvisioningStatus = .ready,
+            revision: UInt64 = 4
     ) throws -> ProviderStateSnapshot {
         try ProviderStateSnapshot(
             stateID: ProviderStateID(rawValue: Self.uuid(11)),
             scope: scope,
-            revision: ProviderStateRevision(rawValue: 4),
+                revision: ProviderStateRevision(rawValue: revision),
             provisioningStatus: status,
             adiIdentifierReference: nil,
             adiBlobReference: adiReference,
@@ -544,10 +551,20 @@ private actor RecordingAnisettePort: AnisettePort {
     func invalidate(_ scope: ProviderScope, reason: ProviderInvalidation) async {}
 
     func stageTransfer(_ candidate: AnisetteTransferCandidate) async throws -> OwnerApprovedProviderBatch {
-        try OwnerApprovedProviderBatch(
+        let fixture = Fixture()
+        return try OwnerApprovedProviderBatch(
             id: Fixture.uuid(70),
             approvalID: DecisionID(rawValue: Fixture.uuid(71)),
             candidate: candidate,
+            destinationState: try fixture.snapshot(
+                scope: candidate.destinationScope,
+                generations: candidate.source.protectedGenerations,
+                adiReference: try fixture.secretReference(
+                    scope: candidate.destinationScope,
+                    generations: candidate.source.protectedGenerations
+                ),
+                revision: (candidate.expectedDestinationRevision?.rawValue ?? 0) + 1
+            ),
             stagedAt: MonotonicInstant(uptimeNanoseconds: 100)
         )
     }

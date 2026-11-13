@@ -40,6 +40,25 @@ private enum AccountsContractFailure {
         )
     }
 
+    static func cancelled(
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: .cancellation,
+                code: .cancelled,
+                phase: .validating,
+                retry: .never,
+                effectCertainty: .unavailable,
+                recoveryAction: .none
+            ),
+            operationID: operation?.operationID,
+            attemptID: operation?.attemptID,
+            scope: scope
+        )
+    }
+
     private static func make(
         code: FailureCode,
         retry: RetryDisposition,
@@ -1041,6 +1060,7 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
     public let memberships: [TeamMembershipSnapshot]
     public let expectedAccountRevision: AccountRecordRevision?
     public let stagedMaterial: SecretRef
+    public let deadline: MonotonicDeadline
 
     public init(
         id: UUID,
@@ -1051,7 +1071,8 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
         account: AccountRecord,
         memberships: [TeamMembershipSnapshot],
         expectedAccountRevision: AccountRecordRevision?,
-        stagedMaterial: SecretRef
+        stagedMaterial: SecretRef,
+        deadline: MonotonicDeadline
     ) throws {
         guard account.reference.accountID == scope.accountID,
               account.reference.generation == scope.generations.account,
@@ -1090,6 +1111,7 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
         }
         self.expectedAccountRevision = expectedAccountRevision
         self.stagedMaterial = stagedMaterial
+        self.deadline = deadline
     }
 
     public func validate(candidate: AccountTransferCandidate, at now: MonotonicInstant) throws {
@@ -1099,6 +1121,7 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
               operation == candidate.operation,
               scope == candidate.scope,
               stagedMaterial == candidate.stagedMaterial,
+              deadline == candidate.deadline,
               account.emailLocator == candidate.emailLocator else {
             throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
         }
@@ -1107,6 +1130,38 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
            verifiedIdentity.claim != claimedIdentity {
             throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
         }
+    }
+
+    /// Validates immutable M03 approval bindings again before M17 promotes destination records.
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled {
+            throw AccountsContractFailure.cancelled(operation: operation, scope: scope.scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(operation: operation, scope: scope.scope)
+        }
+        guard account.reference.accountID == scope.accountID,
+              account.reference.generation == scope.generations.account,
+              account.installationID == scope.installationID,
+              memberships.allSatisfy({ $0.reference.accountTeam.accountID == scope.accountID }),
+              memberships.allSatisfy({ $0.fetchedAt.timeIntervalSince1970.isFinite }) else {
+            throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+        }
+        if let expectedAccountRevision {
+            let (next, overflow) = expectedAccountRevision.rawValue.addingReportingOverflow(1)
+            guard !overflow, account.reference.revision.rawValue == next else {
+                throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+            }
+        } else if account.reference.revision.rawValue != 1 {
+            throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+        }
+        try stagedMaterial.validate(
+            owner: .accountTransfer,
+            purpose: .accountTransfer,
+            scope: scope.scope,
+            generations: scope.generations,
+            protectionClass: .transferMaterial
+        )
     }
 
     public var description: String { "OwnerApprovedAccountBatch(<redacted>)" }

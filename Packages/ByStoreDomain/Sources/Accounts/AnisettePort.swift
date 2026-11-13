@@ -591,6 +591,8 @@ public struct OwnerApprovedProviderBatch: Hashable, Sendable, CustomStringConver
     public let candidateRevision: ProviderTransferCandidateRevision
     public let operation: OperationIdentity
     public let source: ProviderStateSnapshot
+    /// Exact M04-issued state that will become visible for the destination provider scope.
+    public let destinationState: ProviderStateSnapshot
     public let destinationScope: ProviderScope
     public let expectedDestinationRevision: ProviderStateRevision?
     public let stagedAt: MonotonicInstant
@@ -600,15 +602,23 @@ public struct OwnerApprovedProviderBatch: Hashable, Sendable, CustomStringConver
         id: UUID,
         approvalID: DecisionID,
         candidate: AnisetteTransferCandidate,
+        destinationState: ProviderStateSnapshot,
         stagedAt: MonotonicInstant
     ) throws {
         try candidate.validate(at: stagedAt)
+        try Self.validateDestinationState(
+            destinationState,
+            scope: candidate.destinationScope,
+            expectedRevision: candidate.expectedDestinationRevision,
+            operation: candidate.operation
+        )
         self.id = id
         self.approvalID = approvalID
         self.candidateID = candidate.id
         self.candidateRevision = candidate.revision
         self.operation = candidate.operation
         self.source = candidate.source
+        self.destinationState = destinationState
         self.destinationScope = candidate.destinationScope
         self.expectedDestinationRevision = candidate.expectedDestinationRevision
         self.stagedAt = stagedAt
@@ -617,15 +627,52 @@ public struct OwnerApprovedProviderBatch: Hashable, Sendable, CustomStringConver
 
     public func validate(candidate: AnisetteTransferCandidate, at now: MonotonicInstant) throws {
         try candidate.validate(at: now)
+        try validate(at: now)
         guard candidateID == candidate.id,
               candidateRevision == candidate.revision,
               operation == candidate.operation,
               source == candidate.source,
+              destinationState.scope == candidate.destinationScope,
               destinationScope == candidate.destinationScope,
               expectedDestinationRevision == candidate.expectedDestinationRevision,
               deadline == candidate.deadline,
               stagedAt <= now else {
             throw AnisetteContractFailure.stale(operation: operation, scope: source.scope)
+        }
+    }
+
+    /// Revalidates the owner-issued destination projection at the M17 promotion boundary.
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled {
+            throw AnisetteContractFailure.cancelled(operation: operation, scope: source.scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw AnisetteContractFailure.expired(operation: operation, scope: source.scope)
+        }
+        guard stagedAt <= now else {
+            throw AnisetteContractFailure.stale(operation: operation, scope: source.scope)
+        }
+        try source.scope.validate(operation: operation)
+        try destinationScope.validate(operation: operation)
+        try Self.validateDestinationState(
+            destinationState,
+            scope: destinationScope,
+            expectedRevision: expectedDestinationRevision,
+            operation: operation
+        )
+    }
+
+    private static func validateDestinationState(
+        _ state: ProviderStateSnapshot,
+        scope: ProviderScope,
+        expectedRevision: ProviderStateRevision?,
+        operation: OperationIdentity
+    ) throws {
+        let (nextRevision, overflow) = (expectedRevision?.rawValue ?? 0).addingReportingOverflow(1)
+        guard !overflow,
+              state.scope == scope,
+              state.revision.rawValue == nextRevision else {
+            throw AnisetteContractFailure.stale(operation: operation, scope: scope)
         }
     }
 
@@ -683,6 +730,25 @@ private enum AnisetteContractFailure {
             recovery: .startNewAttempt,
             operation: operation,
             scope: scope
+        )
+    }
+
+    static func cancelled(
+        operation: OperationIdentity? = nil,
+        scope: ProviderScope? = nil
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: .cancellation,
+                code: .cancelled,
+                phase: .validating,
+                retry: .never,
+                effectCertainty: .unavailable,
+                recoveryAction: .none
+            ),
+            operationID: operation?.operationID,
+            attemptID: operation?.attemptID,
+            scope: try? scope?.protectedStorageScope()
         )
     }
 

@@ -328,7 +328,8 @@ final class BSTACC0012Tests: XCTestCase {
             account: account,
             memberships: [membership],
             expectedAccountRevision: AccountRecordRevision(rawValue: 4),
-            stagedMaterial: candidate.stagedMaterial
+            stagedMaterial: candidate.stagedMaterial,
+            deadline: candidate.deadline
         )
         XCTAssertNoThrow(try batch.validate(candidate: candidate, at: fixture.now))
 
@@ -359,7 +360,8 @@ final class BSTACC0012Tests: XCTestCase {
             account: fixture.accountRecord(status: .unverified, revision: 6, verifiedIdentity: nil),
             memberships: [membership],
             expectedAccountRevision: AccountRecordRevision(rawValue: 4),
-            stagedMaterial: candidate.stagedMaterial
+            stagedMaterial: candidate.stagedMaterial,
+            deadline: candidate.deadline
         )) {
             XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
         }

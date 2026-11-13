@@ -346,11 +346,16 @@ final class BSTIDN0017Tests: XCTestCase {
             id: Fixture.uuid(90),
             candidate: candidate,
             authorization: authorization,
-            at: fixture.now
+            at: fixture.now,
+            destinationReport: fixture.report(revision: (authorization.expectedIdentityRevision?.rawValue ?? 0) + 1)
         )
         XCTAssertNoThrow(try batch.validate(candidate: candidate, authorization: authorization, at: fixture.now))
         XCTAssertEqual(batch.expectedIdentityRevision, authorization.expectedIdentityRevision)
         XCTAssertEqual(batch.stagedKey, candidate.stagedKey)
+        XCTAssertEqual(batch.generations, candidate.generations)
+        XCTAssertNil(batch.destinationReport.generations.session)
+        XCTAssertEqual(batch.destinationReport.generations.account, candidate.generations.account)
+        XCTAssertEqual(batch.destinationReport.generations.team, candidate.generations.team)
 
         let wrongRevision = try IdentityCandidate(
             id: candidate.id,
@@ -646,7 +651,8 @@ private struct Fixture: Sendable {
         revocationStatus: CertificateRevocationStatus = .good,
         revocationObservedAt: Date? = nil,
         keyAvailability: IdentityKeyAvailability = .available,
-        lifecycleStatus: IdentityLifecycleStatus = .active
+        lifecycleStatus: IdentityLifecycleStatus = .active,
+        revision: UInt64 = 1
     ) throws -> IdentityReport {
         let validity = try CertificateValidity(
             notBefore: wallNow.addingTimeInterval(-10_000),
@@ -685,7 +691,7 @@ private struct Fixture: Sendable {
             keyOwner: .team(accountTeam),
             scope: currentScope,
             generations: keyGenerations,
-            revision: IdentityRevision(rawValue: 1),
+            revision: try IdentityRevision(rawValue: revision),
             lifecycleStatus: lifecycleStatus,
             keyAvailability: keyAvailability,
             keyCorrespondence: correspondence,
@@ -937,7 +943,8 @@ private actor IdentityPortFake: IdentitiesPort {
             id: Fixture.uuid(90),
             candidate: candidate,
             authorization: authorization,
-            at: fixture.now
+            at: fixture.now,
+            destinationReport: try fixture.report(revision: (authorization.expectedIdentityRevision?.rawValue ?? 0) + 1)
         )
     }
 

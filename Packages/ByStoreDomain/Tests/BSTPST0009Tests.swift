@@ -775,6 +775,7 @@ final class BSTPST0009Tests: XCTestCase {
                 operation: transfer.operation,
                 destinationScope: transfer.scope,
                 destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
                 protectedInput: transfer.protectedInput,
                 account: transfer.accountBatch,
                 provider: provider,
@@ -797,6 +798,7 @@ final class BSTPST0009Tests: XCTestCase {
             id: provider.id,
             approvalID: provider.approvalID,
             candidate: expiredProviderCandidate,
+            destinationState: provider.destinationState,
             stagedAt: transfer.now
         )
         XCTAssertThrowsError(try makePromotion(using: expiredProviderApproval).validate(
@@ -817,6 +819,7 @@ final class BSTPST0009Tests: XCTestCase {
                 expectedDestinationRevision: provider.expectedDestinationRevision,
                 deadline: transfer.deadline
             ),
+            destinationState: provider.destinationState,
             stagedAt: MonotonicInstant(uptimeNanoseconds: 200)
         )
         XCTAssertThrowsError(try makePromotion(using: futureStagedApproval).validate(at: transfer.now)) {
@@ -827,6 +830,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.otherOperation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: transfer.accountBatch,
             provider: transfer.providerBatch,
@@ -839,6 +843,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: ContextGenerations(account: AccountGeneration(rawValue: 999), session: transfer.generations.session, team: transfer.generations.team),
+            expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: transfer.accountBatch,
             provider: transfer.providerBatch,
@@ -851,6 +856,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: transfer.accountBatch,
             provider: transfer.providerBatch,
@@ -871,12 +877,14 @@ final class BSTPST0009Tests: XCTestCase {
             account: account.account,
             memberships: account.memberships,
             expectedAccountRevision: account.expectedAccountRevision,
-            stagedMaterial: account.stagedMaterial
+            stagedMaterial: account.stagedMaterial,
+            deadline: account.deadline
         )
         XCTAssertThrowsError(try TransferPromotion(
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: mismatchedAccountApproval,
             provider: transfer.providerBatch,
@@ -914,6 +922,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: account,
             provider: transfer.providerBatch,
@@ -1028,6 +1037,7 @@ final class BSTPST0009Tests: XCTestCase {
                 operation: transfer.operation,
                 destinationScope: transfer.scope,
                 destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
                 protectedInput: transfer.protectedInput,
                 account: account,
                 provider: transfer.providerBatch,
@@ -1049,6 +1059,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: account,
             provider: transfer.providerBatch,
@@ -1068,6 +1079,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: account,
             provider: transfer.providerBatch,
@@ -1083,6 +1095,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: account,
             provider: transfer.providerBatch,
@@ -1096,6 +1109,7 @@ final class BSTPST0009Tests: XCTestCase {
             operation: transfer.operation,
             destinationScope: transfer.scope,
             destinationGenerations: transfer.generations,
+                expectedStoreRevision: try transfer.expectedStoreRevision,
             protectedInput: transfer.protectedInput,
             account: account,
             provider: transfer.providerBatch,
@@ -1361,6 +1375,10 @@ private struct TransferFixture {
     )
     let generations = ContextGenerations(
         account: AccountGeneration(rawValue: 7),
+        team: TeamGeneration(rawValue: 9)
+    )
+    let accountApprovalGenerations = ContextGenerations(
+        account: AccountGeneration(rawValue: 7),
         session: SessionGeneration(rawValue: 8),
         team: TeamGeneration(rawValue: 9)
     )
@@ -1368,8 +1386,60 @@ private struct TransferFixture {
     let deadline = MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: 900))
     let accountEmail = "synthetic@example.invalid"
 
+    var expectedStoreRevision: StoreRevision {
+        get throws {
+            try StoreRevision(
+                schemaID: StoreSchemaID(rawValue: uuid(126)),
+                schemaVersion: 1,
+                scope: scope,
+                generations: generations,
+                value: 0
+            )
+        }
+    }
+
     var scope: Scope { get throws { try Scope(installationID: installationID, accountID: accountID, teamID: teamID) } }
     var accountTeam: AccountTeamKey { AccountTeamKey(accountID: accountID, appleTeamID: teamID) }
+
+    var providerDestinationScope: ProviderScope {
+        ProviderScope(
+            installationID: installationID,
+            owner: .account(accountID),
+            revision: ProviderRevision(
+                providerID: ProviderID(rawValue: "synthetic-provider"),
+                configurationRevision: ProviderConfigurationRevision(rawValue: 2),
+                generation: ProviderGeneration(rawValue: 2)
+            )
+        )
+    }
+
+    var providerDestinationReference: SecretRef {
+        get throws {
+            SecretRef(
+                id: uuid(124),
+                owner: .anisette,
+                purpose: .providerState,
+                scope: try providerDestinationScope.protectedStorageScope(),
+                generations: generations,
+                protectionClass: .providerState
+            )
+        }
+    }
+
+    var destinationProviderState: ProviderStateSnapshot {
+        get throws {
+            try ProviderStateSnapshot(
+                stateID: ProviderStateID(rawValue: uuid(123)),
+                scope: providerDestinationScope,
+                revision: ProviderStateRevision(rawValue: 1),
+                provisioningStatus: .ready,
+                adiIdentifierReference: nil,
+                adiBlobReference: providerDestinationReference,
+                libraryManifestDigest: nil,
+                protectedGenerations: generations
+            )
+        }
+    }
 
     func uuid(_ value: UInt8) -> UUID { Fixture.deterministicUUID(value) }
 
@@ -1383,8 +1453,15 @@ private struct TransferFixture {
 
     var accountBatch: OwnerApprovedAccountBatch {
         get throws {
-            let scoped = try AccountTeamScope(scope: scope, generations: generations)
-            let staged = try secret(107, owner: .accountTransfer, purpose: .accountTransfer, protection: .transferMaterial)
+            let scoped = try AccountTeamScope(scope: scope, generations: accountApprovalGenerations)
+            let staged = try SecretRef(
+                id: uuid(107),
+                owner: .accountTransfer,
+                purpose: .accountTransfer,
+                scope: scope,
+                generations: accountApprovalGenerations,
+                protectionClass: .transferMaterial
+            )
             let candidate = AccountTransferCandidate(
                 id: AccountTransferCandidateID(rawValue: uuid(108)),
                 operation: operation,
@@ -1418,7 +1495,8 @@ private struct TransferFixture {
                 account: account,
                 memberships: [],
                 expectedAccountRevision: nil,
-                stagedMaterial: staged
+                stagedMaterial: staged,
+                deadline: deadline
             )
         }
     }
@@ -1434,15 +1512,7 @@ private struct TransferFixture {
                     generation: ProviderGeneration(rawValue: 1)
                 )
             )
-            let destination = ProviderScope(
-                installationID: installationID,
-                owner: .account(accountID),
-                revision: ProviderRevision(
-                    providerID: ProviderID(rawValue: "synthetic-provider"),
-                    configurationRevision: ProviderConfigurationRevision(rawValue: 2),
-                    generation: ProviderGeneration(rawValue: 2)
-                )
-            )
+            let destination = providerDestinationScope
             let sourceScopeValue = try sourceScope.protectedStorageScope()
             let sourceRef = SecretRef(
                 id: uuid(110),
@@ -1475,6 +1545,7 @@ private struct TransferFixture {
                 id: uuid(113),
                 approvalID: DecisionID(rawValue: uuid(114)),
                 candidate: candidate,
+                destinationState: destinationProviderState,
                 stagedAt: now
             )
         }
@@ -1482,19 +1553,29 @@ private struct TransferFixture {
 
     var identityBatch: OwnerApprovedIdentityBatch {
         get throws {
+            // M06 approval is bound to the live account session shared with M03. The exact
+            // destination report uses durable generations and drops only that session value.
+            let identityGenerations = accountApprovalGenerations
             let signingKey = SigningIdentityKey(
                 certificateID: CertificateID(digest: digest("e")),
                 keyID: KeyID(rawValue: uuid(115)),
                 publicKeyFingerprint: PublicKeyFingerprint(digest: digest("f")),
                 accountTeam: accountTeam
             )
-            let stagedKey = try secret(116, owner: .identities, purpose: .signingKey, protection: .signingKey)
+            let stagedKey = try SecretRef(
+                id: uuid(116),
+                owner: .identities,
+                purpose: .signingKey,
+                scope: scope,
+                generations: identityGenerations,
+                protectionClass: .signingKey
+            )
             let candidate = try IdentityCandidate(
                 id: uuid(117),
                 revision: IdentityCandidateRevision(rawValue: 1),
                 operation: operation,
                 scope: try scope,
-                generations: generations,
+                generations: identityGenerations,
                 signingKey: signingKey,
                 stagedKey: stagedKey,
                 validity: CertificateValidity(
@@ -1511,13 +1592,47 @@ private struct TransferFixture {
                 candidateID: candidate.id,
                 candidateRevision: candidate.revision,
                 scope: try scope,
-                generations: generations,
+                generations: identityGenerations,
                 keyOwner: .team(accountTeam),
                 explicitApproval: true,
                 expectedIdentityRevision: try IdentityRevision(rawValue: 1),
                 deadline: deadline
             )
-            return try OwnerApprovedIdentityBatch(id: uuid(120), candidate: candidate, authorization: authorization, at: now)
+            let validity = try CertificateValidity(
+                notBefore: Date(timeIntervalSince1970: 1_700_000_000),
+                notAfter: Date(timeIntervalSince1970: 1_900_000_000)
+            )
+            let report = try IdentityReport(
+                identityID: IdentityID(rawValue: uuid(125)),
+                signingKey: signingKey,
+                keyOwner: .team(accountTeam),
+                scope: scope,
+                generations: generations,
+                revision: try IdentityRevision(rawValue: 2),
+                lifecycleStatus: .active,
+                keyAvailability: .available,
+                keyCorrespondence: .verified,
+                certificate: try CertificateMetadata(
+                    certificateID: signingKey.certificateID,
+                    publicKeyFingerprint: signingKey.publicKeyFingerprint,
+                    subject: nil,
+                    issuer: nil,
+                    teamClaim: accountTeam,
+                    remoteCertificateID: nil,
+                    validity: validity,
+                    issuerTrust: .trusted,
+                    revocation: try CertificateRevocationEvidence(status: .unknown, evidenceLevel: nil, observedAt: nil)
+                ),
+                profileMembership: try IdentityProfileMembership(status: .none, profileIDs: []),
+                observedAt: Date(timeIntervalSince1970: 1_750_000_000)
+            )
+            return try OwnerApprovedIdentityBatch(
+                id: uuid(120),
+                candidate: candidate,
+                authorization: authorization,
+                at: now,
+                destinationReport: report
+            )
         }
     }
 
@@ -1530,7 +1645,7 @@ private struct TransferFixture {
                 purpose: .accountTransfer,
                 operation: operation,
                 scope: scope,
-                generations: generations,
+                generations: accountApprovalGenerations,
                 deadline: deadline
             ))
         }
@@ -1538,8 +1653,12 @@ private struct TransferFixture {
 
     var vaultReceipts: [VaultReceipt] {
         get throws {
-            let batches = [try accountBatch.stagedMaterial, try identityBatch.stagedKey]
-            return try batches.enumerated().map { index, reference in
+            let batches = [
+                try accountBatch.stagedMaterial,
+                try identityBatch.stagedKey,
+                try providerDestinationReference
+            ]
+            return try batches.map { reference in
                 let input = SecretInput(
                     id: reference.id,
                     issuer: .appPresentation,
@@ -1561,6 +1680,7 @@ private struct TransferFixture {
             operation: operation,
             destinationScope: scope,
             destinationGenerations: generations,
+            expectedStoreRevision: expectedStoreRevision,
             protectedInput: protectedInput,
             account: accountBatch,
             provider: providerBatch,

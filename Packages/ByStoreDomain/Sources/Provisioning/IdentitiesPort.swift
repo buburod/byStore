@@ -1009,43 +1009,119 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
     public let operation: OperationIdentity
     public let scope: Scope
     public let generations: ContextGenerations
+    /// Exact M06-issued identity state that M17 will publish after transfer staging.
+    public let destinationReport: IdentityReport
     public let signingKey: SigningIdentityKey
     public let keyOwner: KeyOwnerScope
     public let stagedKey: SecretRef
     public let expectedIdentityRevision: IdentityRevision?
+    /// The approval expires with the earlier of its candidate and explicit authorization.
+    public let deadline: MonotonicDeadline
 
     public init(
         id: UUID,
         candidate: IdentityCandidate,
         authorization: ImportAuthorization,
-        at now: MonotonicInstant
+        at now: MonotonicInstant,
+        destinationReport: IdentityReport
     ) throws {
         try authorization.validate(candidate: candidate, at: now)
+        try Self.validateDestinationReport(
+            destinationReport,
+            candidate: candidate,
+            keyOwner: authorization.keyOwner,
+            expectedRevision: authorization.expectedIdentityRevision
+        )
         self.id = id
         candidateID = candidate.id
         candidateRevision = candidate.revision
         operation = candidate.operation
         scope = candidate.scope
         generations = candidate.generations
+        self.destinationReport = destinationReport
         signingKey = candidate.signingKey
         keyOwner = authorization.keyOwner
         stagedKey = candidate.stagedKey
         expectedIdentityRevision = authorization.expectedIdentityRevision
+        deadline = MonotonicDeadline(instant: min(
+            candidate.deadline.instant,
+            authorization.deadline.instant
+        ))
     }
 
     public func validate(candidate: IdentityCandidate, authorization: ImportAuthorization, at now: MonotonicInstant) throws {
         try authorization.validate(candidate: candidate, at: now)
+        try validate(at: now)
+        try Self.validateDestinationReport(
+            destinationReport,
+            candidate: candidate,
+            keyOwner: authorization.keyOwner,
+            expectedRevision: authorization.expectedIdentityRevision
+        )
         guard candidateID == candidate.id,
               candidateRevision == candidate.revision,
               operation == candidate.operation,
               scope == candidate.scope,
               generations == candidate.generations,
+              destinationReport.scope == candidate.scope,
+              Self.destinationGenerations(
+                  destinationReport.generations,
+                  matchCandidate: candidate.generations
+              ),
               signingKey == candidate.signingKey,
               keyOwner == authorization.keyOwner,
               stagedKey == candidate.stagedKey,
-              expectedIdentityRevision == authorization.expectedIdentityRevision else {
+              expectedIdentityRevision == authorization.expectedIdentityRevision,
+              deadline.instant == min(candidate.deadline.instant, authorization.deadline.instant) else {
             throw IdentityContractFailure.stale(operation: operation, scope: scope)
         }
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled {
+            throw IdentityContractFailure.cancelled(operation: operation, scope: scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw IdentityContractFailure.expired(operation: operation, scope: scope)
+        }
+        try stagedKey.validate(
+            owner: .identities,
+            purpose: .signingKey,
+            scope: scope,
+            generations: generations,
+            protectionClass: .signingKey
+        )
+    }
+
+    private static func validateDestinationReport(
+        _ report: IdentityReport,
+        candidate: IdentityCandidate,
+        keyOwner: KeyOwnerScope,
+        expectedRevision: IdentityRevision?
+    ) throws {
+        let (nextRevision, overflow) = (expectedRevision?.rawValue ?? 0).addingReportingOverflow(1)
+        guard !overflow,
+              report.scope == candidate.scope,
+              destinationGenerations(report.generations, matchCandidate: candidate.generations),
+              report.signingKey == candidate.signingKey,
+              report.keyOwner == keyOwner,
+              report.revision.rawValue == nextRevision else {
+            throw IdentityContractFailure.stale(operation: candidate.operation, scope: candidate.scope)
+        }
+    }
+
+    /// Candidate approval may be bound to the live account session that authorized import.
+    /// The published IdentityReport is durable owner state and therefore cannot retain that
+    /// session generation. All durable generations must still match exactly.
+    private static func destinationGenerations(
+        _ reportGenerations: ContextGenerations,
+        matchCandidate candidateGenerations: ContextGenerations
+    ) -> Bool {
+        reportGenerations.session == nil
+            && reportGenerations.account == candidateGenerations.account
+            && reportGenerations.team == candidateGenerations.team
+            && reportGenerations.device == candidateGenerations.device
+            && reportGenerations.pairing == candidateGenerations.pairing
     }
 
     public var description: String { "OwnerApprovedIdentityBatch(<redacted>)" }

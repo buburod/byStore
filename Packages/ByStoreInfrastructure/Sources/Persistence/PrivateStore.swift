@@ -1,0 +1,5979 @@
+import CoreData
+import CryptoKit
+import Darwin
+import Foundation
+import ByStoreDomain
+
+/// The application-owned Core Data boundary for the private M17 v1 SQLite store.
+/// Core Data objects and file locations remain inside Infrastructure.
+public actor PrivateStore {
+    static let codecVersion: Int64 = 1
+    static let maximumEncodedRecordBytes = 1_048_576
+    static let maximumBatchBytes = 16_777_216
+
+    private let installationID: InstallationID
+    private let injectedRootURL: URL?
+    private let fileManager: FileManager
+    private let clock: any MonotonicClock
+    private let openBarrier: PrivateStoreOpenBarrier?
+    private var armedFault: PrivateStoreFault
+    private var container: NSPersistentContainer?
+    private var writerContext: NSManagedObjectContext?
+    private var openedSchema: StoreSchema?
+    private var readiness: StoreReadiness?
+    private var opening = false
+    private var openingSchema: StoreSchema?
+    private var openWaiters: [PrivateStoreOpenWaiter] = []
+    private var openWaiterObservers: [(Int, CheckedContinuation<Void, Never>)] = []
+
+    /// Creates a store rooted in this application installation's Application Support container.
+    public init(installationID: InstallationID) {
+        self.installationID = installationID
+        self.injectedRootURL = nil
+        self.fileManager = .default
+        self.clock = PrivateStoreSystemClock()
+        self.openBarrier = nil
+        self.armedFault = .none
+    }
+
+    /// Test-only constructor for isolated directories and deterministic faults.
+    init(
+        rootURL: URL,
+        installationID: InstallationID,
+        fileManager: FileManager = .default,
+        clock: any MonotonicClock = PrivateStoreSystemClock(),
+        fault: PrivateStoreFault = .none,
+        openBarrier: PrivateStoreOpenBarrier? = nil
+    ) {
+        self.installationID = installationID
+        self.injectedRootURL = rootURL
+        self.fileManager = fileManager
+        self.clock = clock
+        self.openBarrier = openBarrier
+        self.armedFault = fault
+    }
+
+    /// Opens the v1 private store. Existing incompatible or unreadable files are never reset.
+    public func open(_ schema: StoreSchema) async throws -> StoreReadiness {
+        if Task.isCancelled {
+            throw PrivateStoreFailure.make(.cancelled, phase: .acquiring)
+        }
+        if case .ready(let revision) = readiness, let openedSchema {
+            return Self.readiness(for: revision, storedSchema: openedSchema, requestedSchema: schema)
+        }
+        if let context = writerContext, let openedSchema, readiness != nil {
+            return await retryProtectionReadiness(schema, storedSchema: openedSchema, context: context)
+        }
+        if opening {
+            let waiterID = UUID()
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    if Task.isCancelled {
+                        continuation.resume(throwing: PrivateStoreFailure.make(.cancelled, phase: .acquiring))
+                    } else {
+                        openWaiters.append(PrivateStoreOpenWaiter(
+                            id: waiterID,
+                            schema: schema,
+                            continuation: continuation
+                        ))
+                        resumeOpenWaiterObservers()
+                    }
+                }
+            } onCancel: {
+                Task { await self.cancelOpenWaiter(waiterID) }
+            }
+        }
+
+        opening = true
+        openingSchema = schema
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await openStore(schema)
+        await PrivateStoreProcessGate.shared.release()
+        if case .ready = result {
+            openedSchema = schema
+            readiness = result
+        } else {
+            openedSchema = nil
+            readiness = nil
+        }
+        opening = false
+        openingSchema = nil
+        let waiters = openWaiters
+        openWaiters.removeAll(keepingCapacity: false)
+        for waiter in waiters {
+            waiter.continuation.resume(returning: Self.readiness(
+                result,
+                openedSchema: schema,
+                requestedSchema: waiter.schema
+            ))
+        }
+        resumeOpenWaiterObservers()
+        if Task.isCancelled {
+            throw PrivateStoreFailure.make(.cancelled, phase: .acquiring)
+        }
+        return result
+    }
+
+    /// Test synchronization point; production code never waits on waiter counts.
+    func waitForOpenWaiters(_ count: Int) async {
+        guard count > 0, openWaiters.count < count else { return }
+        await withCheckedContinuation { continuation in
+            openWaiterObservers.append((count, continuation))
+        }
+    }
+
+    private func cancelOpenWaiter(_ id: UUID) {
+        guard let index = openWaiters.firstIndex(where: { $0.id == id }) else { return }
+        let waiter = openWaiters.remove(at: index)
+        waiter.continuation.resume(throwing: PrivateStoreFailure.make(.cancelled, phase: .acquiring))
+        resumeOpenWaiterObservers()
+    }
+
+    private func resumeOpenWaiterObservers() {
+        var remaining: [(Int, CheckedContinuation<Void, Never>)] = []
+        for (count, continuation) in openWaiterObservers {
+            if openWaiters.count >= count {
+                continuation.resume()
+            } else {
+                remaining.append((count, continuation))
+            }
+        }
+        openWaiterObservers = remaining
+    }
+
+    private func retryProtectionReadiness(
+        _ requestedSchema: StoreSchema,
+        storedSchema: StoreSchema,
+        context: NSManagedObjectContext
+    ) async -> StoreReadiness {
+        do {
+            try applyFileProtectionIfPresent(phase: .reopen)
+            let installationID = self.installationID
+            let revisionValue = try await context.perform {
+                try Self.storeMetadataRevision(
+                    schema: storedSchema,
+                    installationID: installationID,
+                    in: context
+                )
+            }
+            let scope = try Scope(installationID: installationID)
+            let revision = try StoreRevision(
+                schemaID: storedSchema.id,
+                schemaVersion: storedSchema.version,
+                scope: scope,
+                generations: ContextGenerations(),
+                value: revisionValue
+            )
+            let result = Self.readiness(
+                for: revision,
+                storedSchema: storedSchema,
+                requestedSchema: requestedSchema
+            )
+            if case .ready = result {
+                readiness = result
+            }
+            return result
+        } catch let failure as Failure where failure.code == .integrityFailure {
+            let result = StoreReadiness.corrupt(failure)
+            readiness = result
+            return result
+        } catch {
+            let result = StoreReadiness.unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+            readiness = result
+            return result
+        }
+    }
+
+    private static func readiness(
+        for revision: StoreRevision,
+        storedSchema: StoreSchema,
+        requestedSchema: StoreSchema
+    ) -> StoreReadiness {
+        guard storedSchema.id == requestedSchema.id else {
+            return .unsupportedSchema(actualVersion: storedSchema.version)
+        }
+        if storedSchema.version == requestedSchema.version {
+            return .ready(revision)
+        }
+        if requestedSchema.version > storedSchema.version,
+           requestedSchema.canRead(version: storedSchema.version) {
+            return .migrationRequired(actualVersion: storedSchema.version)
+        }
+        return .unsupportedSchema(actualVersion: storedSchema.version)
+    }
+
+    private static func readiness(
+        _ result: StoreReadiness,
+        openedSchema: StoreSchema,
+        requestedSchema: StoreSchema
+    ) -> StoreReadiness {
+        guard case .ready(let revision) = result else { return result }
+        return readiness(for: revision, storedSchema: openedSchema, requestedSchema: requestedSchema)
+    }
+
+    /// Applies one validated owner batch in a serialized Core Data transaction.
+    public func commit(
+        _ batch: OwnerMutationBatch,
+        expectedRevision: StoreRevision
+    ) async throws -> CommitReceipt {
+        guard case .ready = readiness,
+              let schema = openedSchema,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+        }
+        try expectedRevision.validate(schema: schema, scope: batch.scope, generations: batch.generations)
+        if case .transfer(let promotion) = batch,
+           promotion.expectedStoreRevision != expectedRevision {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+        }
+        if Task.isCancelled {
+            throw PrivateStoreFailure.make(.cancelled, operation: batch.operation, scope: batch.scope)
+        }
+
+        let encodedMutations = try PrivateOwnerMutationCodec.encode(batch)
+        guard encodedMutations.totalBytes <= Self.maximumBatchBytes else {
+            throw PrivateStoreFailure.make(.invalidInput, operation: batch.operation, scope: batch.scope)
+        }
+        let scopedKey = try PrivatePersistenceKey.scope(
+            batch.scope,
+            generations: batch.generations
+        )
+        let scopeBytes = try PrivatePersistenceKey.encode(batch.scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(batch.generations)
+        let operationBytes = try PrivatePersistenceKey.encode(batch.operation)
+        let nextRevision = try expectedRevision.successor()
+        let commitIdentity = try PrivateCommitIdentityBuilder.make(
+            batch: batch,
+            expectedRevision: expectedRevision,
+            schema: schema,
+            encodedBatch: encodedMutations
+        )
+        let installationID = self.installationID
+        let processStoreIdentity = self.processStoreIdentity
+        let monotonicClock = self.clock
+        switch batch {
+        case .ownerChanges(let ownerPlan):
+            guard encodedMutations.mutations.allSatisfy({
+                $0.ownerCode == PrivatePersistenceKey.ownerCode(ownerPlan.owner)
+            }) else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+        case .transfer:
+            let transferOwners: Set<Int16> = [
+                PrivatePersistenceKey.ownerCode(.accounts),
+                PrivatePersistenceKey.ownerCode(.anisette),
+                PrivatePersistenceKey.ownerCode(.identities)
+            ]
+            guard !encodedMutations.mutations.isEmpty,
+                  encodedMutations.mutations.allSatisfy({ mutation in
+                      guard transferOwners.contains(mutation.ownerCode) else { return false }
+                      if case .upsert = mutation.action { return true }
+                      return false
+                  }) else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+        }
+
+        do {
+            try applyFileProtectionIfPresent(phase: .beforeCommit)
+        } catch {
+            throw PrivateStoreFailure.make(
+                .persistenceFailure,
+                operation: batch.operation,
+                scope: batch.scope,
+                certainty: .unavailable,
+                phase: .committing
+            )
+        }
+
+        if armedFault == .diskFullBeforeSave {
+            armedFault = .none
+            throw PrivateStoreFailure.make(
+                .persistenceFailure,
+                operation: batch.operation,
+                scope: batch.scope
+            )
+        }
+        let unknownBeforeSave = armedFault == .unknownBeforeSave
+        if unknownBeforeSave { armedFault = .none }
+        let unknownAfterSave = armedFault == .unknownAfterSave
+        if unknownAfterSave { armedFault = .none }
+        let failAfterFirstMutation = armedFault == .failAfterFirstMutation
+        if failAfterFirstMutation { armedFault = .none }
+
+        await PrivateStoreProcessGate.shared.acquire()
+        let outcome = await context.perform {
+            if Task.isCancelled {
+                return PrivateStoreSaveOutcome.cancelled
+            }
+            var saveAttempted = false
+            do {
+                context.refreshAllObjects()
+                _ = try Self.storeMetadataRevision(
+                    schema: schema,
+                    installationID: installationID,
+                    in: context
+                )
+                let currentRevision = try Self.currentRevision(
+                    for: scopedKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    schema: schema,
+                    in: context
+                )
+                let priorCommit = try Self.readCommitLedger(
+                    scopeKey: scopedKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    in: context
+                )
+                if currentRevision > expectedRevision.value,
+                   let priorCommit,
+                   priorCommit.batchID == commitIdentity.batchID,
+                   priorCommit.operation == commitIdentity.operation,
+                   priorCommit.expectedRevision == commitIdentity.expectedRevision,
+                   priorCommit.resultingRevision == currentRevision,
+                   priorCommit.mutationDigest == commitIdentity.mutationDigest {
+                    return .reconciledAfterCommit
+                }
+                guard currentRevision == expectedRevision.value else {
+                    return .stale
+                }
+                if priorCommit?.batchID == commitIdentity.batchID {
+                    return .duplicateBatchIdentity
+                }
+                try batch.validate(expectedRevision: expectedRevision, at: monotonicClock.now())
+                if case .transfer(let promotion) = batch {
+                    try Self.validateTransferExpectedRecords(
+                        promotion,
+                        scopeBytes: scopeBytes,
+                        generationsBytes: generationsBytes,
+                        expectedScopeRevision: currentRevision,
+                        in: context
+                    )
+                }
+
+                for (index, mutation) in encodedMutations.mutations.enumerated() {
+                    try Self.apply(
+                        mutation,
+                        scopeBytes: scopeBytes,
+                        generationsBytes: generationsBytes,
+                        operationBytes: operationBytes,
+                        expectedScopeRevision: currentRevision,
+                        in: context
+                    )
+                    if failAfterFirstMutation && index == 0 {
+                        throw PrivateStoreFailure.make(
+                            .persistenceFailure,
+                            operation: batch.operation,
+                            scope: batch.scope
+                        )
+                    }
+                }
+
+                try Self.writeRevision(
+                    nextRevision,
+                    key: scopedKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    in: context
+                )
+                try Self.incrementStoreRevision(
+                    schema: schema,
+                    installationID: installationID,
+                    in: context
+                )
+                try Self.writeCommitLedger(
+                    commitIdentity,
+                    scopeKey: scopedKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    in: context
+                )
+                if Task.isCancelled {
+                    context.rollback()
+                    return .cancelled
+                }
+                if unknownBeforeSave {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .unknownBeforeCommit
+                }
+                saveAttempted = true
+                if unknownAfterSave {
+                    try context.save()
+                    return .unknownAfterCommit
+                }
+                try context.save()
+                return .committed
+            } catch let transactionError {
+                context.rollback()
+                context.refreshAllObjects()
+                do {
+                    let observedRevision = try Self.currentRevision(
+                        for: scopedKey,
+                        scopeBytes: scopeBytes,
+                        generationsBytes: generationsBytes,
+                        schema: schema,
+                        in: context
+                    )
+                    if observedRevision > expectedRevision.value {
+                        if let ledger = try Self.readCommitLedger(
+                            scopeKey: scopedKey,
+                            scopeBytes: scopeBytes,
+                            generationsBytes: generationsBytes,
+                            in: context
+                        ),
+                           ledger.batchID == commitIdentity.batchID,
+                           ledger.operation == commitIdentity.operation,
+                           ledger.expectedRevision == commitIdentity.expectedRevision,
+                           ledger.resultingRevision == observedRevision,
+                           ledger.mutationDigest == commitIdentity.mutationDigest {
+                            return .reconciledAfterCommit
+                        }
+                        return .stale
+                    }
+                } catch { /* Keep the transaction's primary failure. */ }
+                return saveAttempted ? .saveFailed : .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
+                        .persistenceFailure,
+                        operation: batch.operation,
+                        scope: batch.scope,
+                        certainty: .unavailable,
+                        phase: .committing
+                    ))
+            }
+        }
+
+        var postCommitFailure: Failure?
+        switch outcome {
+        case .committed, .reconciledAfterCommit:
+            do {
+                try applyFileProtectionIfPresent(phase: .afterCommit)
+                let temporalMutations = try await context.perform {
+                    try Self.currentTemporalMutations(
+                        encodedMutations.mutations,
+                        scopeBytes: scopeBytes,
+                        generationsBytes: generationsBytes,
+                        operationBytes: operationBytes,
+                        in: context
+                    )
+                }
+                await PrivateStoreProcessGate.shared.recordCurrentTemporalMutations(
+                    storeIdentity: processStoreIdentity,
+                    mutations: temporalMutations
+                )
+            } catch {
+                readiness = .unavailable(PrivateStoreFailure.make(
+                    .persistenceFailure,
+                    operation: batch.operation,
+                    scope: batch.scope,
+                    certainty: .unknown,
+                    phase: .committing
+                ))
+                postCommitFailure = PrivateStoreFailure.make(
+                    .unknownOutcome,
+                    operation: batch.operation,
+                    scope: batch.scope,
+                    certainty: .unknown,
+                    phase: .committing
+                )
+                await PrivateStoreProcessGate.shared.invalidateCurrentTemporalMutations(
+                    storeIdentity: processStoreIdentity,
+                    mutations: encodedMutations.mutations
+                )
+            }
+        case .unknownAfterCommit, .saveFailed:
+            // A save may have changed the row even when the caller cannot establish its result.
+            // Remove any prior freshness marker until a matching ledger retry revalidates it.
+            await PrivateStoreProcessGate.shared.invalidateCurrentTemporalMutations(
+                storeIdentity: processStoreIdentity,
+                mutations: encodedMutations.mutations
+            )
+        default:
+            break
+        }
+        await PrivateStoreProcessGate.shared.release()
+
+        if let postCommitFailure {
+            return try CommitReceipt(
+                batch: batch,
+                expectedRevision: expectedRevision,
+                resultingRevision: nil,
+                disposition: .unknown(postCommitFailure)
+            )
+        }
+
+        switch outcome {
+        case .committed, .reconciledAfterCommit:
+            return try CommitReceipt(
+                batch: batch,
+                expectedRevision: expectedRevision,
+                resultingRevision: nextRevision,
+                disposition: .committed
+            )
+        case .unknownBeforeCommit:
+            return try CommitReceipt(
+                batch: batch,
+                expectedRevision: expectedRevision,
+                resultingRevision: nil,
+                disposition: .unknown(PrivateStoreFailure.make(
+                    .unknownOutcome,
+                    operation: batch.operation,
+                    scope: batch.scope,
+                    certainty: .unknown,
+                    phase: .committing
+                ))
+            )
+        case .unknownAfterCommit:
+            return try CommitReceipt(
+                batch: batch,
+                expectedRevision: expectedRevision,
+                resultingRevision: nil,
+                disposition: .unknown(PrivateStoreFailure.make(
+                    .unknownOutcome,
+                    operation: batch.operation,
+                    scope: batch.scope,
+                    certainty: .unknown,
+                    phase: .committing
+                ))
+            )
+        case .stale:
+            throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+        case .duplicateBatchIdentity:
+            throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+        case .cancelled:
+            throw PrivateStoreFailure.make(.cancelled, operation: batch.operation, scope: batch.scope)
+        case .saveFailed:
+            return try CommitReceipt(
+                batch: batch,
+                expectedRevision: expectedRevision,
+                resultingRevision: nil,
+                disposition: .unknown(PrivateStoreFailure.make(
+                    .unknownOutcome,
+                    operation: batch.operation,
+                    scope: batch.scope,
+                    certainty: .unknown,
+                    phase: .committing
+                ))
+            )
+        case .failedBeforeSave(let failure):
+            throw failure
+        }
+    }
+
+    /// Owner-bound read path for current work. Process-relative values fail closed after restart.
+    func read(
+        owner: StoreOwner,
+        key: StoreRecordKey,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> OwnerStoreRecord? {
+        guard let result = try await readHistorical(
+            owner: owner,
+            key: key,
+            scope: scope,
+            generations: generations
+        ) else { return nil }
+        return try result.valueForCurrentWork()
+    }
+
+    /// Owner-bound historical read. The wrapper preserves the exact DTO and makes restart
+    /// invalidation explicit; callers must use `valueForCurrentWork()` before authorizing work.
+    func readHistorical(
+        owner: StoreOwner,
+        key: StoreRecordKey,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> PrivateOwnerRecordRead? {
+        guard owner == key.owner,
+              scope.installationID == installationID,
+              case .ready = readiness,
+              let schema = openedSchema,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+        }
+        if Task.isCancelled {
+            throw PrivateStoreFailure.make(.cancelled, scope: scope)
+        }
+        let keyFingerprint = try PrivatePersistenceKey.record(key)
+        let revisionKey = try PrivatePersistenceKey.scope(scope, generations: generations)
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(generations)
+        let installationID = self.installationID
+        let processStoreIdentity = self.processStoreIdentity
+        // Serialize the persisted snapshot and freshness lookup with commits. Otherwise a read
+        // could observe one row incarnation and a marker registered by a later replacement.
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let readSnapshot = try await context.perform { () throws -> PrivateOwnerReadSnapshot? in
+                context.refreshAllObjects()
+                if Task.isCancelled {
+                    throw PrivateStoreFailure.make(.cancelled, scope: scope)
+                }
+                _ = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.fetchLimit = 2
+                request.predicate = NSPredicate(format: "keyFingerprint == %@", keyFingerprint)
+                let rows = try context.fetch(request)
+                guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure, scope: scope) }
+                guard let row = rows.first else { return nil }
+                guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(owner),
+                      let scopeData = row.value(forKey: "scopeData") as? Data,
+                      let generationsData = row.value(forKey: "generationsData") as? Data else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                let storedScope: Scope
+                let storedGenerations: ContextGenerations
+                do {
+                    storedScope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                    storedGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                    guard try PrivatePersistenceKey.encode(storedScope) == scopeData,
+                          try PrivatePersistenceKey.encode(storedGenerations) == generationsData else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                } catch {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                guard storedScope == scope, storedGenerations == generations else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+                }
+                guard
+                      let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                      let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                      let revisionText = row.value(forKey: "recordRevision") as? String,
+                      let recordRevision = Self.parseRevision(revisionText),
+                      recordRevision > 0,
+                      let operationData = row.value(forKey: "operationData") as? Data,
+                      let payload = row.value(forKey: "payload") as? Data else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                let committedRevision = try Self.currentRevision(
+                    for: revisionKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    schema: schema,
+                    in: context
+                )
+                guard recordRevision <= committedRevision else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                let operation: OperationIdentity
+                do {
+                    operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                } catch {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                let record = try PrivateOwnerRecordCodec.decode(
+                    typeCode: typeCode,
+                    version: codecVersion,
+                    payload: payload
+                )
+                guard record.owner == owner, record.key == key else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                try record.validate(
+                    owner: owner,
+                    operation: operation,
+                    scope: scope,
+                    generations: generations
+                )
+                return PrivateOwnerReadSnapshot(
+                    record: record,
+                    temporalIncarnation: PrivateTemporalRecordIncarnation(
+                        keyFingerprint: keyFingerprint,
+                        ownerCode: PrivatePersistenceKey.ownerCode(owner),
+                        scopeData: scopeData,
+                        generationsData: generationsData,
+                        recordRevision: recordRevision,
+                        recordTypeCode: typeCode,
+                        codecVersion: codecVersion,
+                        operationData: operationData,
+                        payload: payload
+                    )
+                )
+            }
+            guard let readSnapshot else {
+                await PrivateStoreProcessGate.shared.release()
+                return nil
+            }
+            let freshness: PrivateOwnerRecordFreshness
+            if readSnapshot.record.requiresOwnerRevalidationAfterRestart {
+                freshness = await PrivateStoreProcessGate.shared.temporalValidity(
+                    storeIdentity: processStoreIdentity,
+                    incarnation: readSnapshot.temporalIncarnation
+                )
+            } else {
+                freshness = .notProcessBound
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return PrivateOwnerRecordRead(historicalRecord: readSnapshot.record, freshness: freshness)
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
+    /// Returns the current owner-bound revision; it is confined to Infrastructure.
+    func revision(
+        for scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> StoreRevision {
+        guard scope.installationID == installationID,
+              case .ready = readiness,
+              let schema = openedSchema,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        let key = try PrivatePersistenceKey.scope(scope, generations: generations)
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(generations)
+        let installationID = self.installationID
+        let value = try await context.perform {
+            context.refreshAllObjects()
+            _ = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+            return try Self.currentRevision(
+                for: key,
+                scopeBytes: scopeBytes,
+                generationsBytes: generationsBytes,
+                schema: schema,
+                in: context
+            )
+        }
+        return try StoreRevision(
+            schemaID: schema.id,
+            schemaVersion: schema.version,
+            scope: scope,
+            generations: generations,
+            value: value
+        )
+    }
+
+    var testStoreURL: URL? { storeURL }
+
+    func simulateProcessRestartForTesting() async {
+        await PrivateStoreProcessGate.shared.simulateProcessRestartForTesting(
+            storeIdentity: processStoreIdentity
+        )
+    }
+
+    func setStoreMetadataRevisionForTesting(_ rawValue: String) async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "StoreMetadata")
+            request.fetchLimit = 2
+            request.predicate = NSPredicate(format: "key == %@", "schema")
+            guard let row = try context.fetch(request).first else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            row.setValue(rawValue, forKey: "revisionValue")
+            try context.save()
+        }
+    }
+
+    func removeStoreMetadataRowForTesting() async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "StoreMetadata")
+            request.fetchLimit = 2
+            request.predicate = NSPredicate(format: "key == %@", "schema")
+            guard let row = try context.fetch(request).first else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            context.delete(row)
+            try context.save()
+        }
+    }
+
+    func corruptRecordPayload(for key: StoreRecordKey, with data: Data) async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 1
+            request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+            guard let row = try context.fetch(request).first else {
+                throw PrivateStoreFailure.make(.unavailable)
+            }
+            row.setValue(data, forKey: "payload")
+            try context.save()
+        }
+    }
+
+    func corruptRecordOperationData(for key: StoreRecordKey, with data: Data) async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 1
+            request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+            guard let row = try context.fetch(request).first else {
+                throw PrivateStoreFailure.make(.unavailable)
+            }
+            row.setValue(data, forKey: "operationData")
+            try context.save()
+        }
+    }
+
+    func corruptRecordOwnerCodeForTesting(_ key: StoreRecordKey, to owner: StoreOwner) async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 1
+            request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+            guard let row = try context.fetch(request).first else {
+                throw PrivateStoreFailure.make(.unavailable)
+            }
+            row.setValue(PrivatePersistenceKey.ownerCode(owner), forKey: "ownerCode")
+            try context.save()
+        }
+    }
+
+    func setRecordCodecVersion(for key: StoreRecordKey, to version: Int64) async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 1
+            request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+            guard let row = try context.fetch(request).first else {
+                throw PrivateStoreFailure.make(.unavailable)
+            }
+            row.setValue(version, forKey: "codecVersion")
+            try context.save()
+        }
+    }
+
+    func addUnknownRecordPayloadField(for key: StoreRecordKey, name: String) async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 1
+            request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+            guard let row = try context.fetch(request).first,
+                  let existing = row.value(forKey: "payload") as? Data,
+                  let envelope = try? PrivatePersistenceKey.decode(PrivateOwnerRecordEnvelope.self, from: existing),
+                  var object = try JSONSerialization.jsonObject(with: envelope.payload) as? [String: Any] else {
+                throw PrivateStoreFailure.make(.unavailable)
+            }
+            object[name] = "unexpected"
+            let alteredEnvelope = PrivateOwnerRecordEnvelope(
+                formatIdentifier: envelope.formatIdentifier,
+                formatVersion: envelope.formatVersion,
+                recordTypeCode: envelope.recordTypeCode,
+                payload: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            )
+            row.setValue(try PrivatePersistenceKey.encode(alteredEnvelope), forKey: "payload")
+            try context.save()
+        }
+    }
+
+    private var storeURL: URL? {
+        (injectedRootURL ?? Self.applicationSupportURL(fileManager: fileManager))?
+            .appendingPathComponent("ByStore.sqlite", isDirectory: false)
+    }
+
+    private var processStoreIdentity: String {
+        let material = storeURL?.standardizedFileURL.path ?? installationID.rawValue.uuidString
+        return SHA256.hash(data: Data(material.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func openStore(_ schema: StoreSchema) async -> StoreReadiness {
+        if let openBarrier { await openBarrier.pauseIfRequested() }
+        if armedFault == .lockedOnOpen {
+            armedFault = .none
+            return .locked(PrivateStoreFailure.make(.unavailable, certainty: .unavailable))
+        }
+        if armedFault == .temporarilyUnavailableOnOpen {
+            armedFault = .none
+            return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+        }
+        guard let rootURL = injectedRootURL ?? Self.applicationSupportURL(fileManager: fileManager),
+              let storeURL else {
+            return .unavailable(PrivateStoreFailure.make(.unavailable))
+        }
+
+        do {
+            try fileManager.createDirectory(
+                at: rootURL,
+                withIntermediateDirectories: true,
+                attributes: Self.directoryAttributes
+            )
+            try setDirectoryProtection(at: rootURL)
+        } catch let failure as Failure {
+            return .unavailable(failure)
+        } catch {
+            return Self.readiness(for: error, existingStore: false)
+        }
+
+        let mainExists = fileManager.fileExists(atPath: storeURL.path)
+        let sidecarExists = ["-wal", "-shm"].contains {
+            fileManager.fileExists(atPath: storeURL.path + $0)
+        }
+        if !mainExists && sidecarExists {
+            return .corrupt(PrivateStoreFailure.make(.integrityFailure))
+        }
+
+        let persistentContainer = NSPersistentContainer(
+            name: "ByStorePrivateStoreV1",
+            managedObjectModel: Self.makeModel()
+        )
+        let description = NSPersistentStoreDescription(url: storeURL)
+        description.type = NSSQLiteStoreType
+        description.shouldMigrateStoreAutomatically = false
+        description.shouldInferMappingModelAutomatically = false
+        description.setOption(
+            ["journal_mode": "WAL", "secure_delete": "YES"] as NSDictionary,
+            forKey: NSSQLitePragmasOption
+        )
+        #if os(iOS)
+        description.setOption(
+            FileProtectionType.completeUntilFirstUserAuthentication as NSObject,
+            forKey: NSPersistentStoreFileProtectionKey
+        )
+        #endif
+        persistentContainer.persistentStoreDescriptions = [description]
+
+        let loadFailure = await withCheckedContinuation { continuation in
+            persistentContainer.loadPersistentStores { _, error in
+                continuation.resume(returning: error)
+            }
+        }
+        if let loadFailure {
+            return Self.readiness(for: loadFailure, existingStore: mainExists)
+        }
+
+        let context = persistentContainer.newBackgroundContext()
+        context.mergePolicy = NSMergePolicy(merge: .errorMergePolicyType)
+        context.undoManager = nil
+        let installationID = self.installationID
+        let metadataRevisionOverride: String??
+        if case .metadataRevisionOverride(let override) = armedFault {
+            metadataRevisionOverride = .some(override)
+            armedFault = .none
+        } else {
+            metadataRevisionOverride = nil
+        }
+        let status: PrivateStoreMetadataStatus
+        do {
+            status = try await context.perform {
+                let request = NSFetchRequest<NSManagedObject>(entityName: "StoreMetadata")
+                request.fetchLimit = 2
+                let rows = try context.fetch(request)
+                guard rows.count <= 1 else { return .corrupt }
+                if let row = rows.first {
+                    guard let storedSchemaID = row.value(forKey: "schemaID") as? String,
+                          let storedVersion = row.value(forKey: "schemaVersion") as? Int64,
+                          let storedInstallationID = row.value(forKey: "installationID") as? String,
+                          storedInstallationID == installationID.rawValue.uuidString,
+                          storedVersion > 0,
+                          storedVersion <= Int64(UInt32.max) else {
+                        return .corrupt
+                    }
+                    if storedSchemaID != schema.id.rawValue.uuidString {
+                        return .unsupported(UInt32(clamping: storedVersion))
+                    }
+                    if storedVersion > Int64(schema.version) {
+                        return .unsupported(UInt32(clamping: storedVersion))
+                    }
+                    if storedVersion < Int64(schema.version) {
+                        return .migrationRequired(UInt32(clamping: storedVersion))
+                    }
+                    guard let revision = Self.parseRevision(row.value(forKey: "revisionValue")) else {
+                        return .corrupt
+                    }
+                    if let override = metadataRevisionOverride {
+                        guard let override, let value = Self.parseRevision(override) else { return .corrupt }
+                        return .compatible(value)
+                    }
+                    return .compatible(revision)
+                }
+                guard !mainExists else { return .corrupt }
+                let row = NSManagedObject(
+                    entity: try Self.entity(named: "StoreMetadata", in: context),
+                    insertInto: context
+                )
+                row.setValue("schema", forKey: "key")
+                row.setValue(schema.id.rawValue.uuidString, forKey: "schemaID")
+                row.setValue(Int64(schema.version), forKey: "schemaVersion")
+                row.setValue(installationID.rawValue.uuidString, forKey: "installationID")
+                row.setValue("0", forKey: "revisionValue")
+                try context.save()
+                return .initialized
+            }
+        } catch {
+            context.rollback()
+            return Self.readiness(for: error, existingStore: mainExists)
+        }
+
+        switch status {
+        case .corrupt:
+            return .corrupt(PrivateStoreFailure.make(.integrityFailure))
+        case .unsupported(let actual):
+            return .unsupportedSchema(actualVersion: actual)
+        case .migrationRequired(let actual):
+            return .migrationRequired(actualVersion: actual)
+        case .compatible, .initialized:
+            do {
+                try applyFileProtectionIfPresent(phase: mainExists ? .reopen : .duringOpen)
+            } catch {
+                return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+            }
+            container = persistentContainer
+            writerContext = context
+            do {
+                let scope = try Scope(installationID: installationID)
+                let revisionValue: UInt64
+                if case .compatible(let value) = status { revisionValue = value }
+                else { revisionValue = 0 }
+                return .ready(try StoreRevision(
+                    schemaID: schema.id,
+                    schemaVersion: schema.version,
+                    scope: scope,
+                    generations: ContextGenerations(),
+                    value: revisionValue
+                ))
+            } catch {
+                return .unavailable(PrivateStoreFailure.make(.invariantViolation))
+            }
+        }
+    }
+
+    private static func makeModel() -> NSManagedObjectModel {
+        let model = NSManagedObjectModel()
+        let metadata = makeEntity(
+            name: "StoreMetadata",
+            attributes: [
+                attribute("key", .stringAttributeType, optional: false),
+                attribute("schemaID", .stringAttributeType, optional: false),
+                attribute("schemaVersion", .integer64AttributeType, optional: false),
+                attribute("installationID", .stringAttributeType, optional: false),
+                attribute("revisionValue", .stringAttributeType, optional: false)
+            ],
+            uniqueConstraints: [["key"]]
+        )
+        let revision = makeEntity(
+            name: "ScopeRevision",
+            attributes: [
+                attribute("scopeKey", .stringAttributeType, optional: false),
+                attribute("scopeData", .binaryDataAttributeType, optional: false),
+                attribute("generationsData", .binaryDataAttributeType, optional: false),
+                attribute("revisionValue", .stringAttributeType, optional: false),
+                attribute("schemaID", .stringAttributeType, optional: false),
+                attribute("schemaVersion", .integer64AttributeType, optional: false)
+            ],
+            uniqueConstraints: [["scopeKey"]]
+        )
+        let record = makeEntity(
+            name: "OwnerRecord",
+            attributes: [
+                attribute("keyFingerprint", .stringAttributeType, optional: false),
+                attribute("ownerCode", .integer16AttributeType, optional: false),
+                attribute("recordTypeCode", .integer16AttributeType, optional: false),
+                attribute("scopeData", .binaryDataAttributeType, optional: false),
+                attribute("generationsData", .binaryDataAttributeType, optional: false),
+                attribute("operationData", .binaryDataAttributeType, optional: false),
+                attribute("recordRevision", .stringAttributeType, optional: false),
+                attribute("codecVersion", .integer64AttributeType, optional: false),
+                attribute("payload", .binaryDataAttributeType, optional: false)
+            ],
+            uniqueConstraints: [["keyFingerprint"]]
+        )
+        model.entities = [metadata, revision, record]
+        return model
+    }
+
+    private static func makeEntity(
+        name: String,
+        attributes: [NSAttributeDescription],
+        uniqueConstraints: [[String]]
+    ) -> NSEntityDescription {
+        let entity = NSEntityDescription()
+        entity.name = name
+        entity.managedObjectClassName = NSStringFromClass(NSManagedObject.self)
+        entity.properties = attributes
+        entity.uniquenessConstraints = uniqueConstraints
+        return entity
+    }
+
+    private static func attribute(
+        _ name: String,
+        _ type: NSAttributeType,
+        optional: Bool
+    ) -> NSAttributeDescription {
+        let value = NSAttributeDescription()
+        value.name = name
+        value.attributeType = type
+        value.isOptional = optional
+        return value
+    }
+
+    private static func entity(named name: String, in context: NSManagedObjectContext) throws -> NSEntityDescription {
+        guard let coordinator = context.persistentStoreCoordinator,
+              let entity = coordinator.managedObjectModel.entitiesByName[name] else {
+            throw PrivateStoreFailure.make(.invariantViolation)
+        }
+        return entity
+    }
+
+    private static func currentRevision(
+        for key: String,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        schema: StoreSchema,
+        in context: NSManagedObjectContext
+    ) throws -> UInt64 {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "ScopeRevision")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "scopeKey == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        guard let row = rows.first else { return 0 }
+        guard row.value(forKey: "scopeData") as? Data == scopeBytes,
+              row.value(forKey: "generationsData") as? Data == generationsBytes,
+              row.value(forKey: "schemaID") as? String == schema.id.rawValue.uuidString,
+              row.value(forKey: "schemaVersion") as? Int64 == Int64(schema.version),
+              let value = parseRevision(row.value(forKey: "revisionValue")) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return value
+    }
+
+    private static func writeRevision(
+        _ revision: StoreRevision,
+        key: String,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "ScopeRevision")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "scopeKey == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure, scope: revision.scope) }
+        let row: NSManagedObject
+        if let existing = rows.first {
+            guard existing.value(forKey: "scopeData") as? Data == scopeBytes,
+                  existing.value(forKey: "generationsData") as? Data == generationsBytes,
+                  existing.value(forKey: "schemaID") as? String == revision.schemaID.rawValue.uuidString,
+                  existing.value(forKey: "schemaVersion") as? Int64 == Int64(revision.schemaVersion) else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: revision.scope)
+            }
+            row = existing
+        } else {
+            row = NSManagedObject(
+                entity: try entity(named: "ScopeRevision", in: context),
+                insertInto: context
+            )
+        }
+        row.setValue(key, forKey: "scopeKey")
+        row.setValue(scopeBytes, forKey: "scopeData")
+        row.setValue(generationsBytes, forKey: "generationsData")
+        row.setValue(String(revision.value), forKey: "revisionValue")
+        row.setValue(revision.schemaID.rawValue.uuidString, forKey: "schemaID")
+        row.setValue(Int64(revision.schemaVersion), forKey: "schemaVersion")
+    }
+
+    private static func commitLedgerKey(for scopeKey: String) -> String {
+        "!bystore-commit-ledger-v1!\(scopeKey)"
+    }
+
+    private static func readCommitLedger(
+        scopeKey: String,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        in context: NSManagedObjectContext
+    ) throws -> PrivateCommitLedger? {
+        let key = commitLedgerKey(for: scopeKey)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        guard let row = rows.first else { return nil }
+        guard row.value(forKey: "keyFingerprint") as? String == key,
+              row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+              row.value(forKey: "recordTypeCode") as? Int16 == 0,
+              row.value(forKey: "scopeData") as? Data == scopeBytes,
+              row.value(forKey: "generationsData") as? Data == generationsBytes,
+              row.value(forKey: "codecVersion") as? Int64 == 1,
+              let revisionText = row.value(forKey: "recordRevision") as? String,
+              let rowRevision = parseRevision(revisionText), rowRevision > 0,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let data = row.value(forKey: "payload") as? Data,
+              data.count <= 4_096 else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let ledger = try PrivatePersistenceKey.decode(PrivateCommitLedger.self, from: data)
+        let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+        let (nextExpected, overflow) = ledger.expectedRevision.addingReportingOverflow(1)
+        guard !overflow,
+              ledger.resultingRevision == nextExpected,
+              rowRevision == ledger.resultingRevision,
+              operation == ledger.operation,
+              ledger.mutationDigest.utf8.count == 64,
+              ledger.mutationDigest.utf8.allSatisfy({
+                  (48...57).contains($0) || (97...102).contains($0)
+              }),
+              try PrivatePersistenceKey.encode(operation) == operationData,
+              try PrivatePersistenceKey.encode(ledger) == data else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return ledger
+    }
+
+    private static func writeCommitLedger(
+        _ identity: PrivateCommitIdentity,
+        scopeKey: String,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        in context: NSManagedObjectContext
+    ) throws {
+        let key = commitLedgerKey(for: scopeKey)
+        _ = try readCommitLedger(
+            scopeKey: scopeKey,
+            scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes,
+            in: context
+        )
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        let row: NSManagedObject
+        if let existing = rows.first {
+            row = existing
+        } else {
+            row = NSManagedObject(entity: try entity(named: "OwnerRecord", in: context), insertInto: context)
+        }
+        let ledger = PrivateCommitLedger(
+            batchID: identity.batchID,
+            operation: identity.operation,
+            expectedRevision: identity.expectedRevision,
+            resultingRevision: identity.resultingRevision,
+            mutationDigest: identity.mutationDigest
+        )
+        let data = try PrivatePersistenceKey.encode(ledger)
+        guard data.count <= 4_096 else { throw PrivateStoreFailure.make(.invariantViolation) }
+        row.setValue(key, forKey: "keyFingerprint")
+        row.setValue(Int16.min, forKey: "ownerCode")
+        row.setValue(Int16(0), forKey: "recordTypeCode")
+        row.setValue(scopeBytes, forKey: "scopeData")
+        row.setValue(generationsBytes, forKey: "generationsData")
+        row.setValue(try PrivatePersistenceKey.encode(identity.operation), forKey: "operationData")
+        row.setValue(String(identity.resultingRevision), forKey: "recordRevision")
+        row.setValue(Int64(1), forKey: "codecVersion")
+        row.setValue(data, forKey: "payload")
+    }
+
+    private static func incrementStoreRevision(
+        schema: StoreSchema,
+        installationID: InstallationID,
+        in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "StoreMetadata")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "key == %@", "schema")
+        let rows = try context.fetch(request)
+        guard rows.count == 1,
+              let row = rows.first,
+              row.value(forKey: "schemaID") as? String == schema.id.rawValue.uuidString,
+              row.value(forKey: "schemaVersion") as? Int64 == Int64(schema.version),
+              row.value(forKey: "installationID") as? String == installationID.rawValue.uuidString,
+              let current = parseRevision(row.value(forKey: "revisionValue")) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let (next, overflow) = current.addingReportingOverflow(1)
+        guard !overflow else { throw PrivateStoreFailure.make(.invariantViolation) }
+        row.setValue(String(next), forKey: "revisionValue")
+    }
+
+    private static func storeMetadataRevision(
+        schema: StoreSchema,
+        installationID: InstallationID,
+        in context: NSManagedObjectContext
+    ) throws -> UInt64 {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "StoreMetadata")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "key == %@", "schema")
+        let rows = try context.fetch(request)
+        guard rows.count == 1,
+              let row = rows.first,
+              row.value(forKey: "schemaID") as? String == schema.id.rawValue.uuidString,
+              row.value(forKey: "schemaVersion") as? Int64 == Int64(schema.version),
+              row.value(forKey: "installationID") as? String == installationID.rawValue.uuidString,
+              let revision = parseRevision(row.value(forKey: "revisionValue")) else {
+            throw PrivateStoreFailure.make(.integrityFailure, phase: .acquiring)
+        }
+        return revision
+    }
+
+    private static func parseRevision(_ rawValue: Any?) -> UInt64? {
+        guard let text = rawValue as? String,
+              let value = UInt64(text),
+              String(value) == text else {
+            return nil
+        }
+        return value
+    }
+
+    /// Rechecks the M03/M04/M06 domain revisions against the exact destination rows while the
+    /// Core Data writer transaction is open. A fresh store CAS revision cannot substitute for
+    /// the owner revisions captured when the approvals were issued.
+    private static func validateTransferExpectedRecords(
+        _ promotion: TransferPromotion,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        expectedScopeRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        let accountID = promotion.account.account.reference.accountID
+        let accountKey = StoreRecordKey.account(accountID)
+        let currentAccount = try readValidatedRecord(
+            key: accountKey,
+            owner: .accounts,
+            scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes,
+            expectedScopeRevision: expectedScopeRevision,
+            in: context
+        )
+        switch promotion.account.expectedAccountRevision {
+        case .none:
+            guard currentAccount == nil else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
+            }
+        case .some(let expected):
+            guard case .account(let current)? = currentAccount,
+                  current.reference.revision == expected else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
+            }
+        }
+
+        let destinationProvider = promotion.provider.destinationState
+        let providerKey = StoreRecordKey.provider(destinationProvider.stateID)
+        let currentProvider = try readValidatedRecord(
+            key: providerKey,
+            owner: .anisette,
+            scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes,
+            expectedScopeRevision: expectedScopeRevision,
+            in: context
+        )
+        switch promotion.provider.expectedDestinationRevision {
+        case .none:
+            guard currentProvider == nil else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
+            }
+        case .some(let expected):
+            guard case .provider(let current)? = currentProvider,
+                  current.revision == expected else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
+            }
+        }
+
+        let destinationIdentity = promotion.identity.destinationReport
+        let identityKey = StoreRecordKey.identity(destinationIdentity.identityID)
+        let currentIdentity = try readValidatedRecord(
+            key: identityKey,
+            owner: .identities,
+            scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes,
+            expectedScopeRevision: expectedScopeRevision,
+            in: context
+        )
+        switch promotion.identity.expectedIdentityRevision {
+        case .none:
+            guard currentIdentity == nil else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
+            }
+        case .some(let expected):
+            guard case .identity(let current)? = currentIdentity,
+                  current.revision == expected else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
+            }
+        }
+    }
+
+    /// Decodes an existing destination row with the same owner/scope/generation/revision and
+    /// payload checks used by normal reads, but on the transaction's private context.
+    private static func readValidatedRecord(
+        key: StoreRecordKey,
+        owner: StoreOwner,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        expectedScopeRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> OwnerStoreRecord? {
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        guard let row = rows.first else { return nil }
+        guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(owner),
+              row.value(forKey: "scopeData") as? Data == scopeBytes,
+              row.value(forKey: "generationsData") as? Data == generationsBytes,
+              let revisionText = row.value(forKey: "recordRevision") as? String,
+              let recordRevision = parseRevision(revisionText),
+              recordRevision > 0,
+              recordRevision <= expectedScopeRevision,
+              let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+              let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let payload = row.value(forKey: "payload") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeBytes)
+        let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsBytes)
+        let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+        let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: codecVersion, payload: payload)
+        guard record.owner == owner, record.key == key else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        try record.validate(owner: owner, operation: operation, scope: scope, generations: generations)
+        return record
+    }
+
+    private static func apply(
+        _ mutation: PrivateEncodedMutation,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        operationBytes: Data,
+        expectedScopeRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(
+            format: "keyFingerprint == %@",
+            mutation.keyFingerprint
+        )
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        let existing = rows.first
+        switch mutation.action {
+        case .upsert(let payload):
+            if let existing {
+                let prior = try validateExistingOwnerRecord(
+                    existing,
+                    mutation: mutation,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    expectedScopeRevision: expectedScopeRevision
+                )
+                let (next, overflow) = prior.addingReportingOverflow(1)
+                guard !overflow else { throw PrivateStoreFailure.make(.invariantViolation) }
+                existing.setValue(String(next), forKey: "recordRevision")
+                existing.setValue(payload.recordTypeCode, forKey: "recordTypeCode")
+                existing.setValue(payload.version, forKey: "codecVersion")
+                existing.setValue(payload.data, forKey: "payload")
+                existing.setValue(operationBytes, forKey: "operationData")
+            } else {
+                let row = NSManagedObject(
+                    entity: try entity(named: "OwnerRecord", in: context),
+                    insertInto: context
+                )
+                row.setValue(mutation.keyFingerprint, forKey: "keyFingerprint")
+                row.setValue(payload.ownerCode, forKey: "ownerCode")
+                row.setValue(payload.recordTypeCode, forKey: "recordTypeCode")
+                row.setValue(scopeBytes, forKey: "scopeData")
+                row.setValue(generationsBytes, forKey: "generationsData")
+                row.setValue(operationBytes, forKey: "operationData")
+                row.setValue("1", forKey: "recordRevision")
+                row.setValue(payload.version, forKey: "codecVersion")
+                row.setValue(payload.data, forKey: "payload")
+            }
+        case .remove(let expectedRecordRevision):
+            guard let existing else {
+                throw PrivateStoreFailure.make(.staleGeneration)
+            }
+            let actualRevision = try validateExistingOwnerRecord(
+                existing,
+                mutation: mutation,
+                scopeBytes: scopeBytes,
+                generationsBytes: generationsBytes,
+                expectedScopeRevision: expectedScopeRevision
+            )
+            guard actualRevision == expectedRecordRevision else {
+                throw PrivateStoreFailure.make(.staleGeneration)
+            }
+            context.delete(existing)
+        }
+    }
+
+    private static func validateExistingOwnerRecord(
+        _ row: NSManagedObject,
+        mutation: PrivateEncodedMutation,
+        scopeBytes: Data,
+        generationsBytes: Data,
+        expectedScopeRevision: UInt64
+    ) throws -> UInt64 {
+        guard row.value(forKey: "ownerCode") as? Int16 == mutation.ownerCode else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        guard row.value(forKey: "scopeData") as? Data == scopeBytes,
+              row.value(forKey: "generationsData") as? Data == generationsBytes else {
+            throw PrivateStoreFailure.make(.staleGeneration)
+        }
+        guard let revisionText = row.value(forKey: "recordRevision") as? String,
+              let recordRevision = parseRevision(revisionText), recordRevision > 0,
+              recordRevision <= expectedScopeRevision,
+              let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+              let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let payload = row.value(forKey: "payload") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeBytes)
+        let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsBytes)
+        let priorOperation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+        let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: codecVersion, payload: payload)
+        guard record.owner == mutation.key.owner, record.key == mutation.key else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        try record.validate(
+            owner: mutation.key.owner,
+            operation: priorOperation,
+            scope: scope,
+            generations: generations
+        )
+        return recordRevision
+    }
+
+    /// Captures the persisted incarnation for process-bound records after a confirmed commit.
+    /// The process gate is still held, so no later writer can replace/delete the row between this
+    /// snapshot and freshness publication.
+    private static func currentTemporalMutations(
+        _ mutations: [PrivateEncodedMutation],
+        scopeBytes: Data,
+        generationsBytes: Data,
+        operationBytes: Data,
+        in context: NSManagedObjectContext
+    ) throws -> [PrivateTemporalMutationUpdate] {
+        try mutations.map { mutation in
+            guard case .upsert(let payload) = mutation.action,
+                  payload.recordTypeCode == 4 || payload.recordTypeCode == 16 || payload.recordTypeCode == 17 else {
+                return PrivateTemporalMutationUpdate(keyFingerprint: mutation.keyFingerprint, incarnation: nil)
+            }
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 2
+            request.predicate = NSPredicate(format: "keyFingerprint == %@", mutation.keyFingerprint)
+            let rows = try context.fetch(request)
+            guard rows.count == 1, let row = rows.first,
+                  row.value(forKey: "ownerCode") as? Int16 == mutation.ownerCode,
+                  row.value(forKey: "scopeData") as? Data == scopeBytes,
+                  row.value(forKey: "generationsData") as? Data == generationsBytes,
+                  row.value(forKey: "recordTypeCode") as? Int16 == payload.recordTypeCode,
+                  row.value(forKey: "codecVersion") as? Int64 == payload.version,
+                  row.value(forKey: "operationData") as? Data == operationBytes,
+                  row.value(forKey: "payload") as? Data == payload.data,
+                  let revisionText = row.value(forKey: "recordRevision") as? String,
+                  let recordRevision = parseRevision(revisionText), recordRevision > 0 else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return PrivateTemporalMutationUpdate(
+                keyFingerprint: mutation.keyFingerprint,
+                incarnation: PrivateTemporalRecordIncarnation(
+                    keyFingerprint: mutation.keyFingerprint,
+                    ownerCode: mutation.ownerCode,
+                    scopeData: scopeBytes,
+                    generationsData: generationsBytes,
+                    recordRevision: recordRevision,
+                    recordTypeCode: payload.recordTypeCode,
+                    codecVersion: payload.version,
+                    operationData: operationBytes,
+                    payload: payload.data
+                )
+            )
+        }
+    }
+
+    private func setDirectoryProtection(at url: URL) throws {
+        if armedFault == .failProtectionBeforeOpen {
+            armedFault = .none
+            throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
+        }
+        try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        #if os(iOS)
+        try fileManager.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: url.path
+        )
+        #endif
+    }
+
+    private func applyFileProtectionIfPresent(phase: PrivateStoreProtectionPhase) throws {
+        let failingPhase: PrivateStoreProtectionPhase?
+        switch armedFault {
+        case .failProtectionDuringOpen: failingPhase = .duringOpen
+        case .failProtectionBeforeCommit: failingPhase = .beforeCommit
+        case .failProtectionAfterCommit: failingPhase = .afterCommit
+        case .failProtectionOnReopen: failingPhase = .reopen
+        default: failingPhase = nil
+        }
+        if failingPhase == phase {
+            armedFault = .none
+            throw PrivateStoreFailure.make(
+                phase == .afterCommit ? .persistenceFailure : .unavailable,
+                certainty: phase == .afterCommit ? .unknown : .unavailable,
+                phase: phase == .afterCommit ? .committing : .acquiring
+            )
+        }
+        guard let storeURL, fileManager.fileExists(atPath: storeURL.path) else {
+            throw PrivateStoreFailure.make(.integrityFailure, phase: .acquiring)
+        }
+        let paths = [storeURL.path, storeURL.path + "-wal", storeURL.path + "-shm"]
+        for path in paths where fileManager.fileExists(atPath: path) {
+            try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+            #if os(iOS)
+            try fileManager.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: path
+            )
+            #endif
+        }
+    }
+
+    private static var directoryAttributes: [FileAttributeKey: Any] {
+        [.posixPermissions: 0o700]
+    }
+
+    private static func applicationSupportURL(fileManager: FileManager) -> URL? {
+        fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("ByStore", isDirectory: true)
+    }
+
+    private static func readiness(for error: any Error, existingStore: Bool) -> StoreReadiness {
+        let nsError = error as NSError
+        let codes = errorCodes(nsError)
+        if codes.contains(NSFileReadNoPermissionError)
+            || codes.contains(Int(EACCES))
+            || codes.contains(Int(EPERM)) {
+            return .locked(PrivateStoreFailure.make(.unavailable))
+        }
+        if (nsError.domain == "NSSQLiteErrorDomain" && (codes.contains(11) || codes.contains(26)))
+            || codes.contains(NSPersistentStoreIncompatibleVersionHashError) {
+            return .corrupt(PrivateStoreFailure.make(.integrityFailure))
+        }
+        if existingStore && nsError.domain == NSCocoaErrorDomain {
+            return .corrupt(PrivateStoreFailure.make(.integrityFailure))
+        }
+        return .unavailable(PrivateStoreFailure.make(.unavailable))
+    }
+
+    private static func errorCodes(_ error: NSError) -> Set<Int> {
+        var result: Set<Int> = [error.code]
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
+            result.formUnion(errorCodes(underlying))
+        }
+        return result
+    }
+}
+
+private struct PrivateStoreSystemClock: MonotonicClock {
+    func now() -> MonotonicInstant {
+        MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+    }
+}
+
+enum PrivateStoreFault: Equatable, Sendable {
+    case none
+    case lockedOnOpen
+    case temporarilyUnavailableOnOpen
+    case failProtectionBeforeOpen
+    case failProtectionDuringOpen
+    case failProtectionBeforeCommit
+    case failProtectionAfterCommit
+    case failProtectionOnReopen
+    case diskFullBeforeSave
+    case failAfterFirstMutation
+    case unknownBeforeSave
+    case unknownAfterSave
+    case metadataRevisionOverride(String?)
+}
+
+private enum PrivateStoreProtectionPhase: Equatable {
+    case duringOpen
+    case beforeCommit
+    case afterCommit
+    case reopen
+}
+
+private struct PrivateStoreOpenWaiter {
+    let id: UUID
+    let schema: StoreSchema
+    let continuation: CheckedContinuation<StoreReadiness, Error>
+}
+
+private actor PrivateStoreProcessGate {
+    static let shared = PrivateStoreProcessGate()
+
+    private var held = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var currentProcessTemporalIncarnations: [String: [String: PrivateTemporalRecordIncarnation]] = [:]
+
+    func acquire() async {
+        if !held {
+            held = true
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func release() {
+        if waiters.isEmpty {
+            held = false
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+
+    func recordCurrentTemporalMutations(
+        storeIdentity: String,
+        mutations: [PrivateTemporalMutationUpdate]
+    ) {
+        var incarnations = currentProcessTemporalIncarnations[storeIdentity, default: [:]]
+        for mutation in mutations {
+            if let incarnation = mutation.incarnation {
+                if incarnations.count >= 4_096, incarnations[mutation.keyFingerprint] == nil {
+                    incarnations.removeAll(keepingCapacity: true)
+                }
+                incarnations[mutation.keyFingerprint] = incarnation
+            } else {
+                incarnations.removeValue(forKey: mutation.keyFingerprint)
+            }
+        }
+        currentProcessTemporalIncarnations[storeIdentity] = incarnations
+    }
+
+    func invalidateCurrentTemporalMutations(
+        storeIdentity: String,
+        mutations: [PrivateEncodedMutation]
+    ) {
+        var incarnations = currentProcessTemporalIncarnations[storeIdentity, default: [:]]
+        for mutation in mutations {
+            incarnations.removeValue(forKey: mutation.keyFingerprint)
+        }
+        currentProcessTemporalIncarnations[storeIdentity] = incarnations
+    }
+
+    func temporalValidity(
+        storeIdentity: String,
+        incarnation: PrivateTemporalRecordIncarnation
+    ) -> PrivateOwnerRecordFreshness {
+        currentProcessTemporalIncarnations[storeIdentity]?[incarnation.keyFingerprint] == incarnation
+            ? .currentProcess
+            : .requiresRevalidation
+    }
+
+    func simulateProcessRestartForTesting(storeIdentity: String) {
+        currentProcessTemporalIncarnations.removeValue(forKey: storeIdentity)
+    }
+}
+
+private struct PrivateOwnerReadSnapshot: Sendable {
+    let record: OwnerStoreRecord
+    let temporalIncarnation: PrivateTemporalRecordIncarnation
+}
+
+private struct PrivateTemporalMutationUpdate: Sendable {
+    let keyFingerprint: String
+    let incarnation: PrivateTemporalRecordIncarnation?
+}
+
+/// Hashes persisted row identity without exposing its DTO or protected references in diagnostics.
+private struct PrivateTemporalRecordIncarnation: Equatable, Sendable {
+    let keyFingerprint: String
+    let ownerCode: Int16
+    let scopeDigest: String
+    let generationsDigest: String
+    let recordRevision: UInt64
+    let recordTypeCode: Int16
+    let codecVersion: Int64
+    let operationDigest: String
+    let payloadDigest: String
+
+    init(
+        keyFingerprint: String,
+        ownerCode: Int16,
+        scopeData: Data,
+        generationsData: Data,
+        recordRevision: UInt64,
+        recordTypeCode: Int16,
+        codecVersion: Int64,
+        operationData: Data,
+        payload: Data
+    ) {
+        self.keyFingerprint = keyFingerprint
+        self.ownerCode = ownerCode
+        scopeDigest = Self.digest(scopeData)
+        generationsDigest = Self.digest(generationsData)
+        self.recordRevision = recordRevision
+        self.recordTypeCode = recordTypeCode
+        self.codecVersion = codecVersion
+        operationDigest = Self.digest(operationData)
+        payloadDigest = Self.digest(payload)
+    }
+
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+enum PrivateOwnerRecordFreshness: Equatable, Sendable {
+    case notProcessBound
+    case currentProcess
+    case requiresRevalidation
+}
+
+struct PrivateOwnerRecordRead: Sendable {
+    let historicalRecord: OwnerStoreRecord
+    let freshness: PrivateOwnerRecordFreshness
+
+    func valueForCurrentWork() throws -> OwnerStoreRecord {
+        guard freshness != .requiresRevalidation else {
+            throw PrivateStoreFailure.make(.staleGeneration)
+        }
+        return historicalRecord
+    }
+}
+
+private extension OwnerStoreRecord {
+    var requiresOwnerRevalidationAfterRestart: Bool {
+        switch self {
+        case .session, .operation, .notificationProjection:
+            true
+        default:
+            false
+        }
+    }
+}
+
+/// Deterministic synchronization for initialization race tests; absent in production instances.
+actor PrivateStoreOpenBarrier {
+    private var entered = false
+    private var released = false
+    private var entryWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func pauseIfRequested() async {
+        entered = true
+        let waiters = entryWaiters
+        entryWaiters.removeAll()
+        waiters.forEach { $0.resume() }
+        guard !released else { return }
+        await withCheckedContinuation { releaseWaiter = $0 }
+    }
+
+    func waitUntilEntered() async {
+        guard !entered else { return }
+        await withCheckedContinuation { entryWaiters.append($0) }
+    }
+
+    func release() {
+        released = true
+        releaseWaiter?.resume()
+        releaseWaiter = nil
+    }
+}
+
+private enum PrivateStoreMetadataStatus {
+    case initialized
+    case compatible(UInt64)
+    case unsupported(UInt32)
+    case migrationRequired(UInt32)
+    case corrupt
+}
+
+private enum PrivateStoreSaveOutcome: Sendable {
+    case committed
+    case reconciledAfterCommit
+    case unknownBeforeCommit
+    case unknownAfterCommit
+    case stale
+    case duplicateBatchIdentity
+    case cancelled
+    case saveFailed
+    case failedBeforeSave(Failure)
+}
+
+private enum PrivateStoreFailure {
+    static func make(
+        _ code: FailureCode,
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil,
+        certainty: EffectCertainty = .unavailable,
+        phase: FailurePhase = .committing
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: code == .cancelled ? .cancellation : .persistence,
+                code: code,
+                phase: phase,
+                retry: code == .unknownOutcome ? .afterReconciliation : .never,
+                effectCertainty: certainty,
+                recoveryAction: code == .unknownOutcome ? .reconcileEffect : .none
+            ),
+            operationID: operation?.operationID,
+            attemptID: operation?.attemptID,
+            scope: scope
+        )
+    }
+}
+
+private struct PrivateEncodedMutation: Sendable {
+    enum Action: Sendable {
+        case upsert(PrivateEncodedOwnerRecord)
+        case remove(expectedRecordRevision: UInt64)
+    }
+
+    let keyFingerprint: String
+    let ownerCode: Int16
+    let key: StoreRecordKey
+    let action: Action
+}
+
+private struct PrivateEncodedOwnerRecord: Sendable {
+    let ownerCode: Int16
+    let recordTypeCode: Int16
+    let version: Int64
+    let data: Data
+}
+
+private struct PrivateEncodedBatch: Sendable {
+    let mutations: [PrivateEncodedMutation]
+    let totalBytes: Int
+}
+
+private struct PrivateCommitMutationIdentity: Codable, Sendable {
+    let keyFingerprint: String
+    let ownerCode: Int16
+    let action: String
+    let recordTypeCode: Int16?
+    let codecVersion: Int64?
+    let payloadDigest: String?
+    let expectedRecordRevision: UInt64?
+}
+
+private struct PrivateCommitDigestMaterial: Codable, Sendable {
+    let schemaID: UUID
+    let schemaVersion: UInt32
+    let batchID: UUID
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let expectedRevision: UInt64
+    let mutations: [PrivateCommitMutationIdentity]
+    let transferEvidence: PrivateTransferCommitEvidence?
+}
+
+/// Stable authorization and confirmed-effect identity for a transfer replay. This material is
+/// hashed into the commit ledger and is never persisted in plaintext. It intentionally excludes
+/// deadlines and observation times so a genuine exact retry can reconcile after those expire.
+private struct PrivateTransferCommitEvidence: Codable, Sendable {
+    let protectedInputID: UUID
+    let protectedInputOperation: OperationIdentity
+    let protectedInputScope: Scope
+    let protectedInputGenerations: ContextGenerations
+    let accountApproval: PrivateAccountApprovalIdentity
+    let providerApproval: PrivateProviderApprovalIdentity
+    let identityApproval: PrivateIdentityApprovalIdentity
+    let requiredVaultReferences: [SecretRef]
+    let vaultReceipts: [PrivateVaultReceiptIdentity]
+    let requiredFileReferences: [PrivateFileReferenceIdentity]
+    let fileReceipts: [PrivateFileReceiptIdentity]
+}
+
+private struct PrivateAccountApprovalIdentity: Codable, Sendable {
+    let id: UUID
+    let candidateID: UUID
+    let candidateRevision: UInt64
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let expectedAccountRevision: UInt64?
+    let stagedMaterial: SecretRef
+}
+
+private struct PrivateProviderApprovalIdentity: Codable, Sendable {
+    let id: UUID
+    let approvalID: UUID
+    let candidateID: UUID
+    let candidateRevision: UInt64
+    let operation: OperationIdentity
+    let sourceStateID: UUID
+    let sourceScope: ProviderScope
+    let sourceRevision: UInt64
+    let sourceGenerations: ContextGenerations
+    let sourceProvisioningStatus: ADIProvisioningStatus
+    let sourceADIIdentifierReference: SecretRef?
+    let sourceADIBlobReference: SecretRef?
+    let sourceLibraryManifestDigest: Data?
+    let destinationScope: ProviderScope
+    let expectedDestinationRevision: UInt64?
+    let destinationStateID: UUID
+    let destinationRevision: UInt64
+}
+
+private struct PrivateIdentityApprovalIdentity: Codable, Sendable {
+    let id: UUID
+    let candidateID: UUID
+    let candidateRevision: UInt64
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let expectedIdentityRevision: UInt64?
+    let keyOwner: KeyOwnerScope
+    let stagedKey: SecretRef
+}
+
+private struct PrivateVaultReceiptIdentity: Codable, Sendable {
+    let operation: OperationIdentity
+    let owner: ProtectedValueOwner
+    let scope: Scope
+    let generations: ContextGenerations
+    let outcome: String
+    let reference: SecretRef?
+    let failure: Failure?
+
+    var stableSortKey: String {
+        "\(owner.rawValue):\(reference?.id.uuidString ?? ""):\(outcome)"
+    }
+}
+
+private struct PrivateFileReferenceIdentity: Codable, Sendable {
+    let id: UUID
+    let rootID: UUID
+    let owner: ProtectedValueOwner
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let digest: Data
+    let byteCount: UInt64
+    let revision: UInt64
+
+    init(_ reference: ProtectedFileReference) {
+        id = reference.id
+        rootID = reference.rootID
+        owner = reference.owner
+        operation = reference.operation
+        scope = reference.scope
+        generations = reference.generations
+        digest = reference.digest.bytes
+        byteCount = reference.byteCount
+        revision = reference.revision
+    }
+
+    var stableSortKey: String { "\(rootID.uuidString):\(id.uuidString)" }
+}
+
+private struct PrivateFileReceiptIdentity: Codable, Sendable {
+    let operation: OperationIdentity
+    let rootID: UUID
+    let owner: ProtectedValueOwner
+    let scope: Scope
+    let generations: ContextGenerations
+    let outcome: String
+    let reference: PrivateFileReferenceIdentity?
+    let failure: Failure?
+
+    var stableSortKey: String {
+        "\(rootID.uuidString):\(reference?.id.uuidString ?? ""):\(outcome)"
+    }
+}
+
+private struct PrivateCommitIdentity: Sendable {
+    let batchID: UUID
+    let operation: OperationIdentity
+    let expectedRevision: UInt64
+    let resultingRevision: UInt64
+    let mutationDigest: String
+}
+
+private struct PrivateCommitLedger: Codable, Sendable {
+    let batchID: UUID
+    let operation: OperationIdentity
+    let expectedRevision: UInt64
+    let resultingRevision: UInt64
+    let mutationDigest: String
+}
+
+private enum PrivateCommitIdentityBuilder {
+    static func make(
+        batch: OwnerMutationBatch,
+        expectedRevision: StoreRevision,
+        schema: StoreSchema,
+        encodedBatch: PrivateEncodedBatch
+    ) throws -> PrivateCommitIdentity {
+        let mutations = encodedBatch.mutations.map { mutation -> PrivateCommitMutationIdentity in
+            switch mutation.action {
+            case .upsert(let payload):
+                let digest = SHA256.hash(data: payload.data).map { String(format: "%02x", $0) }.joined()
+                return PrivateCommitMutationIdentity(
+                    keyFingerprint: mutation.keyFingerprint,
+                    ownerCode: mutation.ownerCode,
+                    action: "upsert",
+                    recordTypeCode: payload.recordTypeCode,
+                    codecVersion: payload.version,
+                    payloadDigest: digest,
+                    expectedRecordRevision: nil
+                )
+            case .remove(let expectedRecordRevision):
+                return PrivateCommitMutationIdentity(
+                    keyFingerprint: mutation.keyFingerprint,
+                    ownerCode: mutation.ownerCode,
+                    action: "remove",
+                    recordTypeCode: nil,
+                    codecVersion: nil,
+                    payloadDigest: nil,
+                    expectedRecordRevision: expectedRecordRevision
+                )
+            }
+        }.sorted { $0.keyFingerprint < $1.keyFingerprint }
+        let material = PrivateCommitDigestMaterial(
+            schemaID: schema.id.rawValue,
+            schemaVersion: schema.version,
+            batchID: batch.batchID,
+            operation: batch.operation,
+            scope: batch.scope,
+            generations: batch.generations,
+            expectedRevision: expectedRevision.value,
+            mutations: mutations,
+            transferEvidence: try transferEvidence(for: batch)
+        )
+        let bytes = try PrivatePersistenceKey.encode(material)
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        return PrivateCommitIdentity(
+            batchID: batch.batchID,
+            operation: batch.operation,
+            expectedRevision: expectedRevision.value,
+            resultingRevision: try expectedRevision.successor().value,
+            mutationDigest: digest
+        )
+    }
+
+    private static func transferEvidence(
+        for batch: OwnerMutationBatch
+    ) throws -> PrivateTransferCommitEvidence? {
+        guard case .transfer(let promotion) = batch else { return nil }
+
+        let account = promotion.account
+        let provider = promotion.provider
+        let identity = promotion.identity
+        let vaultReceipts = promotion.requiredVaultReceipts.map { receipt -> PrivateVaultReceiptIdentity in
+            let outcome: String
+            let reference: SecretRef?
+            let failure: Failure?
+            switch receipt.outcome {
+            case .stored(let value): outcome = "stored"; reference = value; failure = nil
+            case .borrowed: outcome = "borrowed"; reference = nil; failure = nil
+            case .released(let value): outcome = "released"; reference = value; failure = nil
+            case .removed(let value): outcome = "removed"; reference = value; failure = nil
+            case .exported: outcome = "exported"; reference = nil; failure = nil
+            case .transferInputConsumed: outcome = "transferInputConsumed"; reference = nil; failure = nil
+            case .partial(let value): outcome = "partial"; reference = nil; failure = value
+            case .unknown(let value): outcome = "unknown"; reference = nil; failure = value
+            }
+            return PrivateVaultReceiptIdentity(
+                operation: receipt.operation,
+                owner: receipt.owner,
+                scope: receipt.scope,
+                generations: receipt.generations,
+                outcome: outcome,
+                reference: reference,
+                failure: failure
+            )
+        }.sorted { $0.stableSortKey < $1.stableSortKey }
+
+        let fileReceipts = promotion.requiredFileReceipts.map { receipt -> PrivateFileReceiptIdentity in
+            let outcome: String
+            let reference: PrivateFileReferenceIdentity?
+            let failure: Failure?
+            switch receipt.outcome {
+            case .staged(let value): outcome = "staged"; reference = PrivateFileReferenceIdentity(value); failure = nil
+            case .promoted(let value): outcome = "promoted"; reference = PrivateFileReferenceIdentity(value); failure = nil
+            case .readLease: outcome = "readLease"; reference = nil; failure = nil
+            case .removed(let value): outcome = "removed"; reference = PrivateFileReferenceIdentity(value); failure = nil
+            case .cleaned(let value): outcome = "cleaned"; reference = PrivateFileReferenceIdentity(value); failure = nil
+            case .partial(let value): outcome = "partial"; reference = nil; failure = value
+            case .unknown(let value): outcome = "unknown"; reference = nil; failure = value
+            }
+            return PrivateFileReceiptIdentity(
+                operation: receipt.operation,
+                rootID: receipt.rootID,
+                owner: receipt.owner,
+                scope: receipt.scope,
+                generations: receipt.generations,
+                outcome: outcome,
+                reference: reference,
+                failure: failure
+            )
+        }.sorted { $0.stableSortKey < $1.stableSortKey }
+
+        return PrivateTransferCommitEvidence(
+            protectedInputID: promotion.protectedInput.id,
+            protectedInputOperation: promotion.protectedInput.operation,
+            protectedInputScope: promotion.protectedInput.scope,
+            protectedInputGenerations: promotion.protectedInput.generations,
+            accountApproval: PrivateAccountApprovalIdentity(
+                id: account.id,
+                candidateID: account.candidateID.rawValue,
+                candidateRevision: account.candidateRevision.rawValue,
+                operation: account.operation,
+                scope: account.scope.scope,
+                generations: account.scope.generations,
+                expectedAccountRevision: account.expectedAccountRevision?.rawValue,
+                stagedMaterial: account.stagedMaterial
+            ),
+            providerApproval: PrivateProviderApprovalIdentity(
+                id: provider.id,
+                approvalID: provider.approvalID.rawValue,
+                candidateID: provider.candidateID,
+                candidateRevision: provider.candidateRevision.rawValue,
+                operation: provider.operation,
+                sourceStateID: provider.source.stateID.rawValue,
+                sourceScope: provider.source.scope,
+                sourceRevision: provider.source.revision.rawValue,
+                sourceGenerations: provider.source.protectedGenerations,
+                sourceProvisioningStatus: provider.source.provisioningStatus,
+                sourceADIIdentifierReference: provider.source.adiIdentifierReference,
+                sourceADIBlobReference: provider.source.adiBlobReference,
+                sourceLibraryManifestDigest: provider.source.libraryManifestDigest?.bytes,
+                destinationScope: provider.destinationScope,
+                expectedDestinationRevision: provider.expectedDestinationRevision?.rawValue,
+                destinationStateID: provider.destinationState.stateID.rawValue,
+                destinationRevision: provider.destinationState.revision.rawValue
+            ),
+            identityApproval: PrivateIdentityApprovalIdentity(
+                id: identity.id,
+                candidateID: identity.candidateID,
+                candidateRevision: identity.candidateRevision.rawValue,
+                operation: identity.operation,
+                scope: identity.scope,
+                generations: identity.generations,
+                expectedIdentityRevision: identity.expectedIdentityRevision?.rawValue,
+                keyOwner: identity.keyOwner,
+                stagedKey: identity.stagedKey
+            ),
+            requiredVaultReferences: promotion.requiredVaultReceipts.compactMap(\.storedReference)
+                .sorted { $0.id.uuidString < $1.id.uuidString },
+            vaultReceipts: vaultReceipts,
+            requiredFileReferences: promotion.requiredFileReferences.map(PrivateFileReferenceIdentity.init)
+                .sorted { $0.stableSortKey < $1.stableSortKey },
+            fileReceipts: fileReceipts
+        )
+    }
+}
+
+private enum PrivateOwnerMutationCodec {
+    static func encode(_ batch: OwnerMutationBatch) throws -> PrivateEncodedBatch {
+        let mutations: [OwnerStoreMutation]
+        switch batch {
+        case .ownerChanges(let plan):
+            mutations = plan.mutations
+        case .transfer(let promotion):
+            let records: [OwnerStoreRecord] = [
+                .account(promotion.account.account),
+                .provider(promotion.provider.destinationState),
+                .identity(promotion.identity.destinationReport)
+            ] + promotion.account.memberships.map(OwnerStoreRecord.teamMembership)
+            guard Set(records.map(\.key)).count == records.count,
+                  records.allSatisfy({ [.accounts, .anisette, .identities].contains($0.owner) }) else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+            for record in records {
+                try record.validate(
+                    owner: record.owner,
+                    operation: batch.operation,
+                    scope: batch.scope,
+                    generations: batch.generations
+                )
+            }
+            mutations = records.map(OwnerStoreMutation.upsert)
+        }
+        guard !mutations.isEmpty,
+              mutations.count <= OwnerMutationPlan.maximumMutations,
+              Set(mutations.map(\.key)).count == mutations.count else {
+            throw PrivateStoreFailure.make(.invalidInput, operation: batch.operation, scope: batch.scope)
+        }
+        var totalBytes = 0
+        var result: [PrivateEncodedMutation] = []
+        result.reserveCapacity(mutations.count)
+        for mutation in mutations {
+            let fingerprint = try PrivatePersistenceKey.record(mutation.key)
+            switch mutation {
+            case .upsert(let record):
+                let payload = try PrivateOwnerRecordCodec.encode(record)
+                totalBytes += payload.data.count
+                guard payload.data.count <= PrivateStore.maximumEncodedRecordBytes else {
+                    throw PrivateStoreFailure.make(.invalidInput, operation: batch.operation, scope: batch.scope)
+                }
+                result.append(PrivateEncodedMutation(
+                    keyFingerprint: fingerprint,
+                    ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                    key: record.key,
+                    action: .upsert(payload)
+                ))
+            case .remove(let key, let expectedRecordRevision):
+                result.append(PrivateEncodedMutation(
+                    keyFingerprint: fingerprint,
+                    ownerCode: PrivatePersistenceKey.ownerCode(key.owner),
+                    key: key,
+                    action: .remove(expectedRecordRevision: expectedRecordRevision)
+                ))
+            }
+        }
+        return PrivateEncodedBatch(mutations: result, totalBytes: totalBytes)
+    }
+}
+
+/// Private, deterministic v1 payload codec. Unsupported record cases fail closed before a write.
+private enum PrivateOwnerRecordCodec {
+    private static let version: Int64 = 1
+    private static let formatIdentifier = "com.bystore.persistence.owner-record"
+    private static let configurationRecordCode: Int16 = 1
+    private static let accountRecordCode: Int16 = 2
+    private static let teamMembershipRecordCode: Int16 = 3
+    private static let sessionRecordCode: Int16 = 4
+    private static let providerRecordCode: Int16 = 5
+    private static let identityRecordCode: Int16 = 6
+    private static let profileSetRecordCode: Int16 = 7
+    private static let portalSnapshotRecordCode: Int16 = 8
+    private static let deviceRecordCode: Int16 = 9
+    private static let pairingRecordCode: Int16 = 10
+    private static let installedApplicationRecordCode: Int16 = 11
+    private static let catalogApplicationRecordCode: Int16 = 12
+    private static let artifactRecordCode: Int16 = 13
+    private static let signingArtifactRecordCode: Int16 = 14
+    private static let backupRecordCode: Int16 = 15
+    private static let operationRecordCode: Int16 = 16
+    private static let notificationProjectionRecordCode: Int16 = 17
+    private static let widgetProjectionRecordCode: Int16 = 18
+
+    static func encode(_ record: OwnerStoreRecord) throws -> PrivateEncodedOwnerRecord {
+        switch record {
+        case .configuration(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: configurationRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateConfigSnapshotPayload(value))
+            )
+        case .account(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: accountRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateAccountRecordPayload(value))
+            )
+        case .teamMembership(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: teamMembershipRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateTeamMembershipPayload(value))
+            )
+        case .session(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: sessionRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateAuthenticationSessionPayload(value))
+            )
+        case .provider(let value):
+            let payload = PrivateProviderRecordPayload(
+                stateID: value.stateID,
+                scope: value.scope,
+                revision: value.revision,
+                provisioningStatus: value.provisioningStatus,
+                adiIdentifierReference: value.adiIdentifierReference,
+                adiBlobReference: value.adiBlobReference,
+                libraryManifestDigest: value.libraryManifestDigest,
+                protectedGenerations: value.protectedGenerations
+            )
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: providerRecordCode,
+                payload: try PrivatePersistenceKey.encode(payload)
+            )
+        case .identity(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: identityRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateIdentityReportPayload(value))
+            )
+        case .profileSet(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: profileSetRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateProfileSetPayload(value))
+            )
+        case .portalSnapshot(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: portalSnapshotRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivatePortalSnapshotPayload(value))
+            )
+        case .device(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: deviceRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateDeviceIdentityPayload(value))
+            )
+        case .pairing(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: pairingRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivatePairingRecordPayload(value))
+            )
+        case .installedApplication(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: installedApplicationRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateInstalledApplicationPayload(value))
+            )
+        case .catalogApplication(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: catalogApplicationRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateCatalogApplicationPayload(value))
+            )
+        case .artifact(let value):
+            let payload = PrivateArtifactRecordPayload(
+                id: value.id,
+                byteCount: value.byteCount,
+                manifestID: value.manifestID,
+                storageReferenceID: value.storageReferenceID
+            )
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: artifactRecordCode,
+                payload: try PrivatePersistenceKey.encode(payload)
+            )
+        case .signingArtifact(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: signingArtifactRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateSigningArtifactPayload(value))
+            )
+        case .backup(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: backupRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateBackupManifestPayload(value))
+            )
+        case .operation(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: operationRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateOperationSnapshotPayload(value))
+            )
+        case .notificationProjection(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: notificationProjectionRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateNotificationProjectionPayload(value))
+            )
+        case .widgetProjection(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: widgetProjectionRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateWidgetProjectionPayload(value))
+            )
+        }
+    }
+
+    static func decode(typeCode: Int16, version: Int64, payload: Data) throws -> OwnerStoreRecord {
+        guard payload.count <= PrivateStore.maximumEncodedRecordBytes else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        guard version == Self.version else {
+            throw PrivateStoreFailure.make(.unavailable)
+        }
+        do {
+            let envelope = try PrivatePersistenceKey.decode(PrivateOwnerRecordEnvelope.self, from: payload)
+            guard envelope.formatIdentifier == formatIdentifier,
+                  envelope.formatVersion == version,
+                  envelope.recordTypeCode == typeCode else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            if typeCode == configurationRecordCode {
+                return .configuration(try PrivatePersistenceKey.decode(PrivateConfigSnapshotPayload.self, from: envelope.payload).value)
+            }
+            if typeCode == accountRecordCode {
+                return .account(try PrivatePersistenceKey.decode(PrivateAccountRecordPayload.self, from: envelope.payload).value)
+            }
+            if typeCode == teamMembershipRecordCode {
+                return .teamMembership(try PrivatePersistenceKey.decode(PrivateTeamMembershipPayload.self, from: envelope.payload).value)
+            }
+            if typeCode == sessionRecordCode {
+                return .session(try PrivatePersistenceKey.decode(PrivateAuthenticationSessionPayload.self, from: envelope.payload).value)
+            }
+            if typeCode == providerRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateProviderRecordPayload.self, from: envelope.payload)
+                return .provider(try ProviderStateSnapshot(
+                    stateID: value.stateID,
+                    scope: value.scope,
+                    revision: value.revision,
+                    provisioningStatus: value.provisioningStatus,
+                    adiIdentifierReference: value.adiIdentifierReference,
+                    adiBlobReference: value.adiBlobReference,
+                    libraryManifestDigest: value.libraryManifestDigest,
+                    protectedGenerations: value.protectedGenerations
+                ))
+            }
+            if typeCode == identityRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateIdentityReportPayload.self, from: envelope.payload)
+                return .identity(try value.reconstruct())
+            }
+            if typeCode == profileSetRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateProfileSetPayload.self, from: envelope.payload)
+                return .profileSet(try value.reconstruct())
+            }
+            if typeCode == portalSnapshotRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivatePortalSnapshotPayload.self, from: envelope.payload)
+                return .portalSnapshot(try value.reconstruct())
+            }
+            if typeCode == deviceRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateDeviceIdentityPayload.self, from: envelope.payload)
+                return .device(try value.reconstruct())
+            }
+            if typeCode == pairingRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivatePairingRecordPayload.self, from: envelope.payload)
+                return .pairing(try value.reconstruct())
+            }
+            if typeCode == installedApplicationRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateInstalledApplicationPayload.self, from: envelope.payload)
+                return .installedApplication(try value.reconstruct())
+            }
+            if typeCode == catalogApplicationRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateCatalogApplicationPayload.self, from: envelope.payload)
+                return .catalogApplication(try value.reconstruct())
+            }
+            if typeCode == notificationProjectionRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateNotificationProjectionPayload.self, from: envelope.payload)
+                return .notificationProjection(try value.reconstruct())
+            }
+            if typeCode == widgetProjectionRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateWidgetProjectionPayload.self, from: envelope.payload)
+                return .widgetProjection(try value.reconstruct())
+            }
+            if typeCode == artifactRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateArtifactRecordPayload.self, from: envelope.payload)
+                return .artifact(try value.reconstruct())
+            }
+            if typeCode == signingArtifactRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateSigningArtifactPayload.self, from: envelope.payload)
+                return .signingArtifact(try value.reconstruct())
+            }
+            if typeCode == backupRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateBackupManifestPayload.self, from: envelope.payload)
+                return .backup(try value.reconstruct())
+            }
+            guard typeCode == operationRecordCode else { throw PrivateStoreFailure.make(.unavailable) }
+            let value = try PrivatePersistenceKey.decode(PrivateOperationSnapshotPayload.self, from: envelope.payload)
+            return .operation(try value.reconstruct())
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+    }
+
+    private static func encoded(
+        ownerCode: Int16,
+        recordTypeCode: Int16,
+        payload: Data
+    ) throws -> PrivateEncodedOwnerRecord {
+        let envelope = PrivateOwnerRecordEnvelope(
+            formatIdentifier: formatIdentifier,
+            formatVersion: version,
+            recordTypeCode: recordTypeCode,
+            payload: payload
+        )
+        return PrivateEncodedOwnerRecord(
+            ownerCode: ownerCode,
+            recordTypeCode: recordTypeCode,
+            version: version,
+            data: try PrivatePersistenceKey.encode(envelope)
+        )
+    }
+}
+
+private struct PrivateProvisioningEntitlementPayload: Codable, Sendable {
+    let key: String
+    let kind: String
+    let string: String?
+    let boolean: Bool?
+    let integer: Int64?
+    let strings: [String]?
+    private enum Keys: String, CaseIterable { case key, kind, string, boolean, integer, strings }
+
+    init(_ value: ProvisioningEntitlement) {
+        key = value.key
+        switch value.value {
+        case .string(let value): kind = "string"; string = value; boolean = nil; integer = nil; strings = nil
+        case .boolean(let value): kind = "boolean"; string = nil; boolean = value; integer = nil; strings = nil
+        case .integer(let value): kind = "integer"; string = nil; boolean = nil; integer = value; strings = nil
+        case .strings(let value): kind = "strings"; string = nil; boolean = nil; integer = nil; strings = value
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: ["key", "kind"],
+            allowed: Set(Keys.allCases.map(\.rawValue)),
+            decoder: decoder
+        )
+        key = try container.decode(String.self, forKey: PrivateStoreCodingKey("key"))
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        string = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("string"))
+        boolean = try container.decodeIfPresent(Bool.self, forKey: PrivateStoreCodingKey("boolean"))
+        integer = try container.decodeIfPresent(Int64.self, forKey: PrivateStoreCodingKey("integer"))
+        strings = try container.decodeIfPresent([String].self, forKey: PrivateStoreCodingKey("strings"))
+    }
+
+    func reconstruct() throws -> ProvisioningEntitlement {
+        let value: ProvisioningEntitlementValue
+        switch kind {
+        case "string" where string != nil && boolean == nil && integer == nil && strings == nil:
+            value = .string(try requireDecodedString(string))
+        case "boolean" where string == nil && boolean != nil && integer == nil && strings == nil:
+            value = .boolean(boolean!)
+        case "integer" where string == nil && boolean == nil && integer != nil && strings == nil:
+            value = .integer(integer!)
+        case "strings" where string == nil && boolean == nil && integer == nil && strings != nil:
+            value = .strings(strings!)
+        default:
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try ProvisioningEntitlement(key: key, value: value)
+    }
+}
+
+private func requireDecodedString(_ value: String?) throws -> String {
+    guard let value else { throw PrivateStoreFailure.make(.integrityFailure) }
+    return value
+}
+
+private struct PrivateProvisioningProfilePayload: Codable, Sendable {
+    let profileID: ProfileID
+    let profileUUID: UUID
+    let accountTeam: AccountTeamKey
+    let bundlePatternKind: String
+    let bundleIdentifier: String
+    let createdAt: Date
+    let expiresAt: Date
+    let certificateIDs: [CertificateID]
+    let deviceIdentifiers: [String]
+    let appGroups: [PrivateProvisioningGroupPayload]
+    let capabilities: [String]
+    let entitlements: [PrivateProvisioningEntitlementPayload]
+    let signatureTrust: String
+    let trustEvidence: PrivateProfileTrustPayload?
+    let externalRevision: String?
+    private enum Keys: String, CaseIterable {
+        case profileID, profileUUID, accountTeam, bundlePatternKind, bundleIdentifier, createdAt, expiresAt
+        case certificateIDs, deviceIdentifiers, appGroups, capabilities, entitlements, signatureTrust
+        case trustEvidence, externalRevision
+    }
+
+    init(_ value: ProvisioningProfile) {
+        profileID = value.profileID
+        profileUUID = value.profileUUID
+        accountTeam = value.accountTeam
+        switch value.bundlePattern {
+        case .exact(let identifier): bundlePatternKind = "exact"; bundleIdentifier = identifier.rawValue
+        case .descendants(let identifier): bundlePatternKind = "descendants"; bundleIdentifier = identifier.rawValue
+        }
+        createdAt = value.createdAt
+        expiresAt = value.expiresAt
+        certificateIDs = value.certificateIDs
+        deviceIdentifiers = value.deviceIdentifiers.map(\.rawValue)
+        appGroups = value.appGroups.map(PrivateProvisioningGroupPayload.init)
+        capabilities = value.capabilities.map(\.rawValue)
+        entitlements = value.entitlements.entries.map(PrivateProvisioningEntitlementPayload.init)
+        signatureTrust = value.signatureTrust.rawValue
+        trustEvidence = value.trustEvidence.map(PrivateProfileTrustPayload.init)
+        externalRevision = value.externalRevision?.rawValue
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: Set(Keys.allCases.map(\.rawValue)).subtracting(["trustEvidence", "externalRevision"]),
+            allowed: Set(Keys.allCases.map(\.rawValue)), decoder: decoder
+        )
+        profileID = try container.decode(ProfileID.self, forKey: PrivateStoreCodingKey("profileID"))
+        profileUUID = try container.decode(UUID.self, forKey: PrivateStoreCodingKey("profileUUID"))
+        accountTeam = try container.decode(AccountTeamKey.self, forKey: PrivateStoreCodingKey("accountTeam"))
+        bundlePatternKind = try container.decode(String.self, forKey: PrivateStoreCodingKey("bundlePatternKind"))
+        bundleIdentifier = try container.decode(String.self, forKey: PrivateStoreCodingKey("bundleIdentifier"))
+        createdAt = try container.decode(Date.self, forKey: PrivateStoreCodingKey("createdAt"))
+        expiresAt = try container.decode(Date.self, forKey: PrivateStoreCodingKey("expiresAt"))
+        certificateIDs = try container.decode([CertificateID].self, forKey: PrivateStoreCodingKey("certificateIDs"))
+        deviceIdentifiers = try container.decode([String].self, forKey: PrivateStoreCodingKey("deviceIdentifiers"))
+        appGroups = try container.decode([PrivateProvisioningGroupPayload].self, forKey: PrivateStoreCodingKey("appGroups"))
+        capabilities = try container.decode([String].self, forKey: PrivateStoreCodingKey("capabilities"))
+        entitlements = try container.decode([PrivateProvisioningEntitlementPayload].self, forKey: PrivateStoreCodingKey("entitlements"))
+        signatureTrust = try container.decode(String.self, forKey: PrivateStoreCodingKey("signatureTrust"))
+        trustEvidence = try container.decodeIfPresent(PrivateProfileTrustPayload.self, forKey: PrivateStoreCodingKey("trustEvidence"))
+        externalRevision = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("externalRevision"))
+    }
+
+    func reconstruct() throws -> ProvisioningProfile {
+        let pattern: ProfileBundlePattern
+        switch bundlePatternKind {
+        case "exact": pattern = .exact(EffectiveBundleID(rawValue: bundleIdentifier))
+        case "descendants": pattern = .descendants(of: EffectiveBundleID(rawValue: bundleIdentifier))
+        default: throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        guard let trust = ProfileSignatureTrust(rawValue: signatureTrust) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try ProvisioningProfile(
+            profileID: profileID, profileUUID: profileUUID, accountTeam: accountTeam,
+            bundlePattern: pattern, createdAt: createdAt, expiresAt: expiresAt,
+            certificateIDs: certificateIDs,
+            deviceIdentifiers: try deviceIdentifiers.map(PortalDeviceIdentifier.init(rawValue:)),
+            appGroups: try appGroups.map { try $0.reconstruct() },
+            capabilities: try capabilities.map(PortalCapabilityIdentifier.init(rawValue:)),
+            entitlements: ProvisioningEntitlements(entries: try entitlements.map { try $0.reconstruct() }),
+            signatureTrust: trust,
+            trustEvidence: try trustEvidence?.reconstruct(),
+            externalRevision: try externalRevision.map(PortalResourceRevision.init(rawValue:))
+        )
+    }
+}
+
+private struct PrivateProvisioningGroupPayload: Codable, Sendable {
+    let accountTeam: AccountTeamKey
+    let identifier: String
+    init(_ value: ProvisioningGroupAuthorization) { accountTeam = value.accountTeam; identifier = value.identifier.rawValue }
+    func reconstruct() throws -> ProvisioningGroupAuthorization {
+        try ProvisioningGroupAuthorization(accountTeam: accountTeam, identifier: PortalGroupIdentifier(rawValue: identifier))
+    }
+}
+
+private struct PrivateProfileTrustPayload: Codable, Sendable {
+    let profileID: ProfileID
+    let evidenceLevel: EvidenceLevel
+    let verifiedAt: Date
+    init(_ value: ProfileTrustEvidence) { profileID = value.profileID; evidenceLevel = value.evidenceLevel; verifiedAt = value.verifiedAt }
+    func reconstruct() throws -> ProfileTrustEvidence {
+        try ProfileTrustEvidence(profileID: profileID, evidenceLevel: evidenceLevel, verifiedAt: verifiedAt)
+    }
+}
+
+private struct PrivateProfileAssignmentPayload: Codable, Sendable {
+    let targetPath: String
+    let profile: PrivateProvisioningProfilePayload
+    init(_ value: BundleProfileAssignment) {
+        targetPath = value.targetPath.rawValue
+        profile = PrivateProvisioningProfilePayload(value.profile)
+    }
+    func reconstruct() throws -> BundleProfileAssignment {
+        BundleProfileAssignment(targetPath: try BundleRelativePath(rawValue: targetPath), profile: try profile.reconstruct())
+    }
+}
+
+private struct PrivateOperationEffectIntentPayload: Codable, Sendable {
+    let operationID: OperationID
+    let effectID: EffectID
+    let attemptID: AttemptID
+    let planRevision: UInt64
+    let planDigest: ByStoreDomain.SHA256Digest
+    let kind: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let subjectIDs: [EvidenceSubjectID]
+    let desiredDigest: ByStoreDomain.SHA256Digest?
+    let priorDigest: ByStoreDomain.SHA256Digest?
+    let deadlineUptimeNanoseconds: UInt64
+    let requiresObservation: Bool
+    init(_ value: OperationEffectIntent) {
+        operationID = value.operationID; effectID = value.effectID; attemptID = value.attemptID
+        planRevision = value.planVersion.revision; planDigest = value.planVersion.digest
+        kind = value.kind.rawValue; scope = value.scope; generations = value.generations
+        subjectIDs = value.subjectIDs; desiredDigest = value.desiredDigest; priorDigest = value.priorDigest
+        deadlineUptimeNanoseconds = value.deadline.instant.uptimeNanoseconds
+        requiresObservation = value.requiresObservation
+    }
+    func reconstruct() throws -> OperationEffectIntent {
+        guard let kind = OperationEffectKind(rawValue: kind) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return OperationEffectIntent(
+            operationID: operationID, effectID: effectID, attemptID: attemptID,
+            planVersion: OperationPlanVersion(revision: planRevision, digest: planDigest), kind: kind,
+            scope: scope, generations: generations, subjectIDs: subjectIDs,
+            desiredDigest: desiredDigest, priorDigest: priorDigest,
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineUptimeNanoseconds)),
+            requiresObservation: requiresObservation
+        )
+    }
+}
+
+private struct PrivateSigningProfileBindingPayload: Codable, Sendable {
+    let targetPath: String
+    let profileID: ProfileID
+
+    init(_ value: SigningProfileBinding) {
+        targetPath = value.targetPath.rawValue
+        profileID = value.profileID
+    }
+
+    func reconstruct() throws -> SigningProfileBinding {
+        SigningProfileBinding(targetPath: try BundleRelativePath(rawValue: targetPath), profileID: profileID)
+    }
+}
+
+private struct PrivateVerificationFindingPayload: Codable, Sendable {
+    let dimension: String
+    let status: String
+    let evidence: RedactedEvidence?
+    let failureCode: String?
+
+    init(_ value: VerificationFinding) {
+        dimension = value.dimension.rawValue
+        status = value.status.rawValue
+        evidence = value.evidence
+        failureCode = value.failureCode?.rawValue
+    }
+
+    func reconstruct() throws -> VerificationFinding {
+        guard let dimension = VerificationDimension(rawValue: dimension),
+              let status = VerificationStatus(rawValue: status) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let reconstructedFailureCode: FailureCode?
+        if let failureCode {
+            guard let value = FailureCode(rawValue: failureCode) else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            reconstructedFailureCode = value
+        } else {
+            reconstructedFailureCode = nil
+        }
+        return try VerificationFinding(
+            dimension: dimension,
+            status: status,
+            evidence: evidence,
+            failureCode: reconstructedFailureCode
+        )
+    }
+}
+
+private struct PrivateVerificationReportPayload: Codable, Sendable {
+    let artifactID: ArtifactID
+    let manifestID: ManifestID?
+    let policyRevision: UInt64
+    let requiredDimensions: [String]
+    let findings: [PrivateVerificationFindingPayload]
+
+    init(_ value: VerificationReport) {
+        artifactID = value.artifactID
+        manifestID = value.manifestID
+        policyRevision = value.policyRevision
+        requiredDimensions = value.requiredDimensions.map(\.rawValue).sorted()
+        findings = value.findings.map(PrivateVerificationFindingPayload.init)
+    }
+
+    func reconstruct(for artifact: ArtifactRef) throws -> VerificationReport {
+        guard artifactID == artifact.id,
+              manifestID == artifact.manifestID,
+              Set(requiredDimensions).count == requiredDimensions.count,
+              requiredDimensions == requiredDimensions.sorted() else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let dimensions = try requiredDimensions.map { rawValue -> VerificationDimension in
+            guard let value = VerificationDimension(rawValue: rawValue) else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return value
+        }
+        let findings = try self.findings.map { try $0.reconstruct() }
+        guard findings.map(\.dimension) == findings.map(\.dimension).sorted(by: { $0.rawValue < $1.rawValue }) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let policy = try VerificationPolicy(revision: policyRevision, requiredDimensions: Set(dimensions))
+        return try VerificationReport(artifact: artifact, policy: policy, findings: findings)
+    }
+}
+
+private struct PrivateSigningArtifactPayload: Codable, Sendable {
+    let id: SigningArtifactID
+    let artifact: PrivateArtifactRecordPayload
+    let operation: OperationIdentity
+    let parentArtifactID: ArtifactID
+    let inputManifestID: ManifestID
+    let certificateID: CertificateID
+    let profileBindings: [PrivateSigningProfileBindingPayload]
+    let signingPlanDigest: ArtifactPlanDigest
+    let verificationReport: PrivateVerificationReportPayload?
+
+    init(_ value: SigningArtifact) {
+        id = value.id
+        artifact = PrivateArtifactRecordPayload(
+            id: value.artifact.id,
+            byteCount: value.artifact.byteCount,
+            manifestID: value.artifact.manifestID,
+            storageReferenceID: value.artifact.storageReferenceID
+        )
+        operation = value.operation
+        parentArtifactID = value.parentArtifactID
+        inputManifestID = value.inputManifestID
+        certificateID = value.certificateID
+        profileBindings = value.profileBindings.map(PrivateSigningProfileBindingPayload.init)
+        signingPlanDigest = value.signingPlanDigest
+        verificationReport = value.verificationReport.map(PrivateVerificationReportPayload.init)
+    }
+
+    func reconstruct() throws -> SigningArtifact {
+        let artifact = try artifact.reconstruct()
+        return try SigningArtifact(
+            restoring: id,
+            artifact: artifact,
+            operation: operation,
+            parentArtifactID: parentArtifactID,
+            inputManifestID: inputManifestID,
+            certificateID: certificateID,
+            profileBindings: try profileBindings.map { try $0.reconstruct() },
+            signingPlanDigest: signingPlanDigest,
+            verificationReport: try verificationReport?.reconstruct(for: artifact)
+        )
+    }
+}
+
+private struct PrivateBackupRootPayload: Codable, Sendable {
+    let kind: String
+    let appGroup: AccountTeamResourceKey?
+
+    init(_ value: BackupDataRoot) {
+        switch value {
+        case .documents:
+            kind = "documents"; appGroup = nil
+        case .library:
+            kind = "library"; appGroup = nil
+        case .appGroup(let key):
+            kind = "appGroup"; appGroup = key
+        }
+    }
+
+    func reconstruct() throws -> BackupDataRoot {
+        switch kind {
+        case "documents" where appGroup == nil: .documents
+        case "library" where appGroup == nil: .library
+        case "appGroup" where appGroup != nil: .appGroup(appGroup!)
+        default: throw PrivateStoreFailure.make(.integrityFailure)
+        }
+    }
+}
+
+private struct PrivateBackupEntryKindPayload: Codable, Sendable {
+    let kind: String
+    let symbolicLinkTarget: String?
+
+    init(_ value: BackupManifestEntryKind) {
+        switch value {
+        case .file:
+            kind = "file"; symbolicLinkTarget = nil
+        case .directory:
+            kind = "directory"; symbolicLinkTarget = nil
+        case .symbolicLink(let target):
+            kind = "symbolicLink"; symbolicLinkTarget = target.rawValue
+        }
+    }
+
+    func reconstruct() throws -> BackupManifestEntryKind {
+        switch kind {
+        case "file" where symbolicLinkTarget == nil: .file
+        case "directory" where symbolicLinkTarget == nil: .directory
+        case "symbolicLink" where symbolicLinkTarget != nil:
+            .symbolicLink(target: try BackupRelativePath(rawValue: symbolicLinkTarget!))
+        default: throw PrivateStoreFailure.make(.integrityFailure)
+        }
+    }
+}
+
+private struct PrivateBackupContentPayload: Codable, Sendable {
+    let id: UUID
+    let byteCount: UInt64
+    let digest: ByStoreDomain.SHA256Digest
+
+    init?(_ value: BackupContentReference?) {
+        guard let value else { return nil }
+        id = value.id; byteCount = value.byteCount; digest = value.digest
+    }
+
+    func reconstruct() throws -> BackupContentReference {
+        try BackupContentReference(id: id, byteCount: byteCount, digest: digest)
+    }
+}
+
+private struct PrivateBackupManifestEntryPayload: Codable, Sendable {
+    let root: PrivateBackupRootPayload
+    let path: String
+    let kind: PrivateBackupEntryKindPayload
+    let byteCount: UInt64
+    let digest: ByStoreDomain.SHA256Digest
+    let mode: UInt16
+    let content: PrivateBackupContentPayload?
+
+    init(_ value: BackupManifestEntry) {
+        root = PrivateBackupRootPayload(value.root)
+        path = value.path.rawValue
+        kind = PrivateBackupEntryKindPayload(value.kind)
+        byteCount = value.byteCount
+        digest = value.digest
+        mode = value.mode
+        content = PrivateBackupContentPayload(value.content)
+    }
+
+    func reconstruct() throws -> BackupManifestEntry {
+        try BackupManifestEntry(
+            root: root.reconstruct(),
+            path: BackupRelativePath(rawValue: path),
+            kind: kind.reconstruct(),
+            byteCount: byteCount,
+            digest: digest,
+            mode: mode,
+            content: try content?.reconstruct()
+        )
+    }
+}
+
+private struct PrivateBackupExclusionPayload: Codable, Sendable {
+    let root: PrivateBackupRootPayload
+    let path: String?
+    let reason: String
+
+    init(_ value: BackupExclusion) {
+        root = PrivateBackupRootPayload(value.root)
+        path = value.path?.rawValue
+        reason = value.reason.rawValue
+    }
+
+    func reconstruct() throws -> BackupExclusion {
+        guard let reason = BackupExclusionReason(rawValue: reason) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return BackupExclusion(
+            root: try root.reconstruct(),
+            path: try path.map(BackupRelativePath.init(rawValue:)),
+            reason: reason
+        )
+    }
+}
+
+private struct PrivateBackupSkippedPayload: Codable, Sendable {
+    let root: PrivateBackupRootPayload
+    let path: String?
+    let reason: String
+
+    init(_ value: BackupSkippedEntry) {
+        root = PrivateBackupRootPayload(value.root)
+        path = value.path?.rawValue
+        reason = value.reason.rawValue
+    }
+
+    func reconstruct() throws -> BackupSkippedEntry {
+        guard let reason = BackupSkipReason(rawValue: reason) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return BackupSkippedEntry(
+            root: try root.reconstruct(),
+            path: try path.map(BackupRelativePath.init(rawValue:)),
+            reason: reason
+        )
+    }
+}
+
+private struct PrivateBackupManifestPayload: Codable, Sendable {
+    let id: BackupID
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let installedApplicationID: InstalledAppID
+    let installedKey: InstalledApplicationKey
+    let installedRevision: UInt64
+    let originalBundleID: OriginalBundleID
+    let effectiveBundleID: EffectiveBundleID
+    let capturedVersion: String
+    let capturedBuild: String?
+    let sourceReleaseID: ReleaseID?
+    let deviceID: DeviceID
+    let accountID: AccountID?
+    let teamID: AppleTeamID?
+    let helperBundleID: EffectiveBundleID
+    let helperVersion: String
+    let helperArtifact: PrivateArtifactRecordPayload
+    let helperNonce: UUID
+    let transferRootID: UUID
+    let capturedAt: Date
+    let operatingSystemVersion: String
+    let profileMappingRevision: UInt64
+    let groupMappingRevision: UInt64
+    let originalPayload: PrivateArtifactRecordPayload
+    let originalSigner: PrivateInstalledSignerPayload?
+    let appGroups: [AccountTeamResourceKey]
+    let expectedRoots: [PrivateBackupRootPayload]
+    let capturedRoots: [PrivateBackupRootPayload]
+    let exclusions: [PrivateBackupExclusionPayload]
+    let skippedEntries: [PrivateBackupSkippedPayload]
+    let entries: [PrivateBackupManifestEntryPayload]
+    let totalBytes: UInt64
+    let completeness: String
+    let manifestReceipt: PrivateArtifactRecordPayload
+    let integrityEvidence: RedactedEvidence
+
+    init(_ value: BackupManifest) {
+        id = value.id; operation = value.operation; scope = value.scope; generations = value.generations
+        installedApplicationID = value.installedApplicationID; installedKey = value.installedKey
+        installedRevision = value.installedRevision.rawValue; originalBundleID = value.originalBundleID
+        effectiveBundleID = value.effectiveBundleID; capturedVersion = value.capturedVersion
+        capturedBuild = value.capturedBuild; sourceReleaseID = value.sourceReleaseID; deviceID = value.deviceID
+        accountID = value.accountID; teamID = value.teamID; helperBundleID = value.helper.effectiveBundleID
+        helperVersion = value.helper.version
+        helperArtifact = PrivateArtifactRecordPayload(
+            id: value.helper.artifact.id, byteCount: value.helper.artifact.byteCount,
+            manifestID: value.helper.artifact.manifestID,
+            storageReferenceID: value.helper.artifact.storageReferenceID
+        )
+        helperNonce = value.helperNonce; transferRootID = value.transferRootID; capturedAt = value.capturedAt
+        operatingSystemVersion = value.operatingSystemVersion; profileMappingRevision = value.profileMappingRevision
+        groupMappingRevision = value.groupMappingRevision
+        originalPayload = PrivateArtifactRecordPayload(
+            id: value.originalPayload.id, byteCount: value.originalPayload.byteCount,
+            manifestID: value.originalPayload.manifestID,
+            storageReferenceID: value.originalPayload.storageReferenceID
+        )
+        originalSigner = value.originalSigner.map(PrivateInstalledSignerPayload.init); appGroups = value.appGroups
+        expectedRoots = value.expectedRoots.map(PrivateBackupRootPayload.init)
+        capturedRoots = value.capturedRoots.map(PrivateBackupRootPayload.init)
+        exclusions = value.exclusions.map(PrivateBackupExclusionPayload.init)
+        skippedEntries = value.skippedEntries.map(PrivateBackupSkippedPayload.init)
+        entries = value.entries.map(PrivateBackupManifestEntryPayload.init)
+        totalBytes = value.totalBytes; completeness = value.completeness.rawValue
+        manifestReceipt = PrivateArtifactRecordPayload(
+            id: value.manifestReceipt.id, byteCount: value.manifestReceipt.byteCount,
+            manifestID: value.manifestReceipt.manifestID,
+            storageReferenceID: value.manifestReceipt.storageReferenceID
+        )
+        integrityEvidence = value.integrityEvidence
+    }
+
+    func reconstruct() throws -> BackupManifest {
+        guard let completeness = BackupManifestCompleteness(rawValue: completeness) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let helper = try BackupHelperIdentity(
+            effectiveBundleID: helperBundleID,
+            version: helperVersion,
+            artifact: helperArtifact.reconstruct()
+        )
+        return try BackupManifest(
+            restoring: id,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            installedApplicationID: installedApplicationID,
+            installedKey: installedKey,
+            installedRevision: InstalledApplicationRevision(rawValue: installedRevision),
+            originalBundleID: originalBundleID,
+            effectiveBundleID: effectiveBundleID,
+            capturedVersion: capturedVersion,
+            capturedBuild: capturedBuild,
+            sourceReleaseID: sourceReleaseID,
+            deviceID: deviceID,
+            accountID: accountID,
+            teamID: teamID,
+            helper: helper,
+            helperNonce: helperNonce,
+            transferRootID: transferRootID,
+            capturedAt: capturedAt,
+            operatingSystemVersion: operatingSystemVersion,
+            profileMappingRevision: profileMappingRevision,
+            groupMappingRevision: groupMappingRevision,
+            originalPayload: originalPayload.reconstruct(),
+            originalSigner: originalSigner.map { $0.reconstruct() },
+            appGroups: appGroups,
+            expectedRoots: try expectedRoots.map { try $0.reconstruct() },
+            capturedRoots: try capturedRoots.map { try $0.reconstruct() },
+            exclusions: try exclusions.map { try $0.reconstruct() },
+            skippedEntries: try skippedEntries.map { try $0.reconstruct() },
+            entries: try entries.map { try $0.reconstruct() },
+            totalBytes: totalBytes,
+            completeness: completeness,
+            manifestReceipt: manifestReceipt.reconstruct(),
+            integrityEvidence: integrityEvidence
+        )
+    }
+}
+
+private struct PrivateOperationPlanPayload: Codable, Sendable {
+    let kind: String
+    let context: FrozenContext
+    let requestID: RequestID
+    let parentOperationID: OperationID?
+    let versionRevision: UInt64
+    let versionDigest: ByStoreDomain.SHA256Digest
+    let deadlineUptimeNanoseconds: UInt64
+
+    init(_ value: OperationPlan) {
+        kind = value.kind.rawValue; context = value.context; requestID = value.requestID
+        parentOperationID = value.parentOperationID; versionRevision = value.version.revision
+        versionDigest = value.version.digest
+        deadlineUptimeNanoseconds = value.deadline.instant.uptimeNanoseconds
+    }
+
+    func reconstruct() throws -> OperationPlan {
+        guard let kind = OperationKind(rawValue: kind) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try OperationPlan(
+            kind: kind,
+            context: context,
+            requestID: requestID,
+            parentOperationID: parentOperationID,
+            version: OperationPlanVersion(revision: versionRevision, digest: versionDigest),
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineUptimeNanoseconds))
+        )
+    }
+}
+
+private struct PrivateOperationProgressPayload: Codable, Sendable {
+    let completedUnits: UInt64
+    let totalUnits: UInt64?
+    let sequence: EventSequence
+    let estimatedWeight: UInt64?
+
+    init(_ value: OperationProgress) {
+        completedUnits = value.completedUnits; totalUnits = value.totalUnits
+        sequence = value.sequence; estimatedWeight = value.estimatedWeight
+    }
+
+    func reconstruct() throws -> OperationProgress {
+        try OperationProgress(
+            completedUnits: completedUnits,
+            totalUnits: totalUnits,
+            sequence: sequence,
+            estimatedWeight: estimatedWeight
+        )
+    }
+}
+
+private struct PrivateOperationEffectPayload: Codable, Sendable {
+    let intent: PrivateOperationEffectIntentPayload
+    let status: String
+    let certainty: EffectCertainty?
+    let receipt: EffectReceipt?
+    let observation: Observation?
+
+    init(_ value: OperationEffect) {
+        intent = PrivateOperationEffectIntentPayload(value.intent); status = value.status.rawValue
+        certainty = value.certainty; receipt = value.receipt; observation = value.observation
+    }
+
+    func reconstruct() throws -> OperationEffect {
+        guard let status = OperationEffectStatus(rawValue: status) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try OperationEffect(
+            restoring: intent.reconstruct(),
+            status: status,
+            certainty: certainty,
+            receipt: receipt,
+            observation: observation
+        )
+    }
+}
+
+private struct PrivateOperationCommitPayload: Codable, Sendable {
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let planRevision: UInt64
+    let planDigest: ByStoreDomain.SHA256Digest
+    let observedEffectIDs: [EffectID]
+    let outcomeDigest: ByStoreDomain.SHA256Digest
+    let committedAt: Date
+
+    init(_ value: OperationCommitReceipt) {
+        operationID = value.operationID; attemptID = value.attemptID
+        planRevision = value.planVersion.revision; planDigest = value.planVersion.digest
+        observedEffectIDs = value.observedEffectIDs.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+        outcomeDigest = value.outcomeDigest; committedAt = value.committedAt
+    }
+
+    func reconstruct() throws -> OperationCommitReceipt {
+        guard Set(observedEffectIDs).count == observedEffectIDs.count,
+              observedEffectIDs == observedEffectIDs.sorted(by: { $0.rawValue.uuidString < $1.rawValue.uuidString }) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return OperationCommitReceipt(
+            operationID: operationID,
+            attemptID: attemptID,
+            planVersion: OperationPlanVersion(revision: planRevision, digest: planDigest),
+            observedEffectIDs: Set(observedEffectIDs),
+            outcomeDigest: outcomeDigest,
+            committedAt: committedAt
+        )
+    }
+}
+
+private struct PrivateDecisionRequestPayload: Codable, Sendable {
+    let id: DecisionID
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let generations: ContextGenerations
+    let deadlineUptimeNanoseconds: UInt64
+    let choices: [String]
+
+    init(_ value: DecisionRequest) {
+        id = value.id; operationID = value.operationID; attemptID = value.attemptID
+        generations = value.generations; deadlineUptimeNanoseconds = value.deadline.instant.uptimeNanoseconds
+        choices = value.choices.map(\.rawValue)
+    }
+
+    func reconstruct() throws -> DecisionRequest {
+        let choices = try choices.map { rawValue -> DecisionChoice in
+            guard let value = DecisionChoice(rawValue: rawValue) else { throw PrivateStoreFailure.make(.integrityFailure) }
+            return value
+        }
+        return try DecisionRequest(
+            id: id,
+            operationID: operationID,
+            attemptID: attemptID,
+            generations: generations,
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineUptimeNanoseconds)),
+            choices: choices
+        )
+    }
+}
+
+private struct PrivateOperationPrerequisitePayload: Codable, Sendable {
+    let kind: String
+    let decision: PrivateDecisionRequestPayload?
+
+    init(_ value: OperationPrerequisite) {
+        switch value {
+        case .accountSession: kind = "accountSession"; decision = nil
+        case .teamSelection: kind = "teamSelection"; decision = nil
+        case .deviceReadiness: kind = "deviceReadiness"; decision = nil
+        case .runtimeBudget: kind = "runtimeBudget"; decision = nil
+        case .capability: kind = "capability"; decision = nil
+        case .foregroundInteraction(let request):
+            kind = "foregroundInteraction"; decision = PrivateDecisionRequestPayload(request)
+        }
+    }
+
+    func reconstruct() throws -> OperationPrerequisite {
+        switch kind {
+        case "accountSession" where decision == nil: .accountSession
+        case "teamSelection" where decision == nil: .teamSelection
+        case "deviceReadiness" where decision == nil: .deviceReadiness
+        case "runtimeBudget" where decision == nil: .runtimeBudget
+        case "capability" where decision == nil: .capability
+        case "foregroundInteraction" where decision != nil:
+            .foregroundInteraction(try decision!.reconstruct())
+        default: throw PrivateStoreFailure.make(.integrityFailure)
+        }
+    }
+}
+
+private struct PrivateOperationSnapshotPayload: Codable, Sendable {
+    let plan: PrivateOperationPlanPayload
+    let attemptID: AttemptID
+    let revision: EventSequence
+    let state: String
+    let phase: String?
+    let progress: PrivateOperationProgressPayload
+    let effects: [PrivateOperationEffectPayload]
+    let cancellationRequested: Bool
+    let failure: Failure?
+    let completion: PrivateOperationCommitPayload?
+    let waitingPrerequisite: PrivateOperationPrerequisitePayload?
+    let recoveryReason: String?
+    let executionMode: String
+    let retryOf: OperationID?
+
+    init(_ value: OperationSnapshot) {
+        plan = PrivateOperationPlanPayload(value.plan); attemptID = value.attemptID
+        revision = value.revision; state = value.state.rawValue; phase = value.phase?.rawValue
+        progress = PrivateOperationProgressPayload(value.progress)
+        effects = value.effects.map(PrivateOperationEffectPayload.init)
+        cancellationRequested = value.cancellationRequested; failure = value.failure
+        completion = value.completion.map(PrivateOperationCommitPayload.init)
+        waitingPrerequisite = value.waitingPrerequisite.map(PrivateOperationPrerequisitePayload.init)
+        recoveryReason = value.recoveryReason?.rawValue; executionMode = value.executionMode.rawValue
+        retryOf = value.retryOf
+    }
+
+    func reconstruct() throws -> OperationSnapshot {
+        guard let state = OperationState(rawValue: state),
+              let executionMode = OperationExecutionMode(rawValue: executionMode) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let reconstructedPhase: OperationPhase?
+        if let phase {
+            guard let value = OperationPhase(rawValue: phase) else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            reconstructedPhase = value
+        } else {
+            reconstructedPhase = nil
+        }
+        let reconstructedRecoveryReason: OperationRecoveryReason?
+        if let recoveryReason {
+            guard let value = OperationRecoveryReason(rawValue: recoveryReason) else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            reconstructedRecoveryReason = value
+        } else {
+            reconstructedRecoveryReason = nil
+        }
+        return try OperationSnapshot(
+            restoring: plan.reconstruct(),
+            attemptID: attemptID,
+            revision: revision,
+            state: state,
+            phase: reconstructedPhase,
+            progress: progress.reconstruct(),
+            effects: try effects.map { try $0.reconstruct() },
+            cancellationRequested: cancellationRequested,
+            failure: failure,
+            completion: try completion?.reconstruct(),
+            waitingPrerequisite: try waitingPrerequisite?.reconstruct(),
+            recoveryReason: reconstructedRecoveryReason,
+            executionMode: executionMode,
+            retryOf: retryOf
+        )
+    }
+}
+
+private struct PrivateProvisioningReceiptPayload: Codable, Sendable {
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let outcome: String
+    let certainty: EffectCertainty
+    let recovery: String
+    let intents: [PrivateOperationEffectIntentPayload]
+    let effects: [EffectReceipt]
+    let observations: [Observation]
+    init(_ value: ProvisioningReceipt) {
+        operation = value.operation; scope = value.scope.scope; generations = value.scope.generations
+        outcome = value.outcome.rawValue; certainty = value.certainty; recovery = value.recovery.rawValue
+        intents = value.intents.map(PrivateOperationEffectIntentPayload.init)
+        effects = value.effects; observations = value.observations
+    }
+    func reconstruct() throws -> ProvisioningReceipt {
+        guard let outcome = ProvisioningEffectOutcome(rawValue: outcome),
+              let recovery = ProvisioningRecoveryDisposition(rawValue: recovery) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try ProvisioningReceipt(
+            operation: operation, scope: AccountTeamScope(scope: scope, generations: generations),
+            outcome: outcome, certainty: certainty, recovery: recovery,
+            intents: try intents.map { try $0.reconstruct() }, effects: effects, observations: observations
+        )
+    }
+}
+
+private struct PrivateIdentityPolicyPayload: Codable, Sendable {
+    let use: String
+    let requiresTrustedIssuer: Bool
+    let requiresPositiveRevocationEvidence: Bool
+    let maximumRevocationEvidenceAgeSeconds: UInt64?
+    init(_ value: IdentityPolicy) {
+        use = value.use.rawValue
+        requiresTrustedIssuer = value.requiresTrustedIssuer
+        requiresPositiveRevocationEvidence = value.requiresPositiveRevocationEvidence
+        maximumRevocationEvidenceAgeSeconds = value.maximumRevocationEvidenceAgeSeconds
+    }
+    func reconstruct() throws -> IdentityPolicy {
+        guard let use = IdentityUse(rawValue: use) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try IdentityPolicy(
+            use: use, requiresTrustedIssuer: requiresTrustedIssuer,
+            requiresPositiveRevocationEvidence: requiresPositiveRevocationEvidence,
+            maximumRevocationEvidenceAgeSeconds: maximumRevocationEvidenceAgeSeconds
+        )
+    }
+}
+
+private struct PrivateIdentitySelectionPayload: Codable, Sendable {
+    let identityID: IdentityID
+    let signingKey: SigningIdentityKey
+    let keyOwner: KeyOwnerScope
+    let keyGenerations: ContextGenerations
+    let policy: PrivateIdentityPolicyPayload
+    init(_ value: IdentitySelection) {
+        identityID = value.identityID; signingKey = value.signingKey; keyOwner = value.keyOwner
+        keyGenerations = value.keyGenerations; policy = PrivateIdentityPolicyPayload(value.policy)
+    }
+    func reconstruct() throws -> IdentitySelection {
+        try IdentitySelection(
+            identityID: identityID, signingKey: signingKey, keyOwner: keyOwner,
+            keyGenerations: keyGenerations, policy: policy.reconstruct()
+        )
+    }
+}
+
+private struct PrivateBundleTargetPayload: Codable, Sendable {
+    let path: String
+    let kind: String
+    let parentPath: String?
+    let originalBundleID: OriginalBundleID
+    let effectiveBundleID: EffectiveBundleID
+    let capabilities: [PrivatePortalCapabilityPayload]
+    let appGroups: [PrivateProvisioningGroupPayload]
+    let entitlements: [PrivateProvisioningEntitlementPayload]
+    init(_ value: BundleTarget) {
+        path = value.path.rawValue; kind = value.kind.rawValue; parentPath = value.parentPath?.rawValue
+        originalBundleID = value.originalBundleID; effectiveBundleID = value.effectiveBundleID
+        capabilities = value.capabilities.map(PrivatePortalCapabilityPayload.init)
+        appGroups = value.appGroups.map(PrivateProvisioningGroupPayload.init)
+        entitlements = value.entitlements.entries.map(PrivateProvisioningEntitlementPayload.init)
+    }
+    func reconstruct() throws -> BundleTarget {
+        guard let kind = BundleTargetKind(rawValue: kind) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try BundleTarget(
+            path: BundleRelativePath(rawValue: path), kind: kind,
+            parentPath: try parentPath.map(BundleRelativePath.init(rawValue:)),
+            originalBundleID: originalBundleID, effectiveBundleID: effectiveBundleID,
+            capabilities: try capabilities.map { try $0.reconstruct() },
+            appGroups: try appGroups.map { try $0.reconstruct() },
+            entitlements: ProvisioningEntitlements(entries: try entitlements.map { try $0.reconstruct() })
+        )
+    }
+}
+
+private struct PrivateInstalledProfileBindingPayload: Codable, Sendable {
+    let scope: Scope
+    let generations: ContextGenerations
+    let application: InstalledApplicationKey
+    let device: String
+    let target: PrivateBundleTargetPayload
+    let profileID: ProfileID
+    let profileUUID: UUID
+    let identity: PrivateIdentitySelectionPayload
+    let certificateID: CertificateID
+    let revision: UInt64
+    init(_ value: InstalledProfileBinding) {
+        scope = value.scope.scope; generations = value.scope.generations; application = value.application
+        device = value.device.rawValue; target = PrivateBundleTargetPayload(value.target)
+        profileID = value.profileID; profileUUID = value.profileUUID
+        identity = PrivateIdentitySelectionPayload(value.identity); certificateID = value.certificateID
+        revision = value.revision.rawValue
+    }
+    func reconstruct() throws -> InstalledProfileBinding {
+        try InstalledProfileBinding(
+            scope: AccountTeamScope(scope: scope, generations: generations), application: application,
+            device: PortalDeviceIdentifier(rawValue: device), target: target.reconstruct(),
+            profileID: profileID, profileUUID: profileUUID, identity: identity.reconstruct(),
+            certificateID: certificateID, revision: ProfileAssignmentRevision(rawValue: revision)
+        )
+    }
+}
+
+private struct PrivateInstalledExtensionPayload: Codable, Sendable {
+    let path: String
+    let parentPath: String
+    let originalBundleID: OriginalBundleID
+    let effectiveBundleID: EffectiveBundleID
+    let profileID: ProfileID?
+    let appGroups: [AccountTeamResourceKey]
+    init(_ value: InstalledExtensionRecord) {
+        path = value.path.rawValue; parentPath = value.parentPath.rawValue
+        originalBundleID = value.originalBundleID; effectiveBundleID = value.effectiveBundleID
+        profileID = value.profileID; appGroups = value.appGroups
+    }
+    func reconstruct() throws -> InstalledExtensionRecord {
+        try InstalledExtensionRecord(
+            path: BundleRelativePath(rawValue: path), parentPath: BundleRelativePath(rawValue: parentPath),
+            originalBundleID: originalBundleID, effectiveBundleID: effectiveBundleID,
+            profileID: profileID, appGroups: appGroups
+        )
+    }
+}
+
+private struct PrivateInstalledSignerPayload: Codable, Sendable {
+    let identityID: IdentityID
+    let signingKey: SigningIdentityKey
+    init(_ value: InstalledSignerReference) { identityID = value.identityID; signingKey = value.signingKey }
+    func reconstruct() -> InstalledSignerReference { InstalledSignerReference(identityID: identityID, signingKey: signingKey) }
+}
+
+private struct PrivateInstalledApplicationPayload: Codable, Sendable {
+    let installedApplicationID: InstalledAppID
+    let key: InstalledApplicationKey
+    let revision: UInt64
+    let scope: Scope
+    let mainBundlePath: String
+    let originalMainBundleID: OriginalBundleID
+    let extensions: [PrivateInstalledExtensionPayload]
+    let appGroups: [AccountTeamResourceKey]
+    let releaseID: ReleaseID?
+    let artifactID: ArtifactID?
+    let manifestID: ManifestID?
+    let signer: PrivateInstalledSignerPayload?
+    let profileBindings: [PrivateInstalledProfileBindingPayload]
+    let version: String
+    let build: String?
+    let installedAt: Date
+    let lastRefreshAt: Date?
+    let expiresAt: Date?
+    let activity: String
+    let evidence: RedactedEvidence
+    private enum Keys: String, CaseIterable {
+        case installedApplicationID, key, revision, scope, mainBundlePath, originalMainBundleID, extensions, appGroups
+        case releaseID, artifactID, manifestID, signer, profileBindings, version, build, installedAt, lastRefreshAt
+        case expiresAt, activity, evidence
+    }
+
+    init(_ value: InstalledApplicationRecord) {
+        installedApplicationID = value.installedApplicationID; key = value.key; revision = value.revision.rawValue
+        scope = value.scope; mainBundlePath = value.mainBundlePath.rawValue
+        originalMainBundleID = value.originalMainBundleID
+        extensions = value.extensions.map(PrivateInstalledExtensionPayload.init); appGroups = value.appGroups
+        releaseID = value.releaseID; artifactID = value.artifactID; manifestID = value.manifestID
+        signer = value.signer.map(PrivateInstalledSignerPayload.init)
+        profileBindings = value.profileBindings.map(PrivateInstalledProfileBindingPayload.init)
+        version = value.version; build = value.build; installedAt = value.installedAt
+        lastRefreshAt = value.lastRefreshAt; expiresAt = value.expiresAt
+        activity = value.activity.rawValue; evidence = value.evidence
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: Set(Keys.allCases.map(\.rawValue)).subtracting(["releaseID", "artifactID", "manifestID", "signer", "build", "lastRefreshAt", "expiresAt"]),
+            allowed: Set(Keys.allCases.map(\.rawValue)), decoder: decoder
+        )
+        installedApplicationID = try container.decode(InstalledAppID.self, forKey: PrivateStoreCodingKey("installedApplicationID"))
+        key = try container.decode(InstalledApplicationKey.self, forKey: PrivateStoreCodingKey("key"))
+        revision = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("revision"))
+        scope = try container.decode(Scope.self, forKey: PrivateStoreCodingKey("scope"))
+        mainBundlePath = try container.decode(String.self, forKey: PrivateStoreCodingKey("mainBundlePath"))
+        originalMainBundleID = try container.decode(OriginalBundleID.self, forKey: PrivateStoreCodingKey("originalMainBundleID"))
+        extensions = try container.decode([PrivateInstalledExtensionPayload].self, forKey: PrivateStoreCodingKey("extensions"))
+        appGroups = try container.decode([AccountTeamResourceKey].self, forKey: PrivateStoreCodingKey("appGroups"))
+        releaseID = try container.decodeIfPresent(ReleaseID.self, forKey: PrivateStoreCodingKey("releaseID"))
+        artifactID = try container.decodeIfPresent(ArtifactID.self, forKey: PrivateStoreCodingKey("artifactID"))
+        manifestID = try container.decodeIfPresent(ManifestID.self, forKey: PrivateStoreCodingKey("manifestID"))
+        signer = try container.decodeIfPresent(PrivateInstalledSignerPayload.self, forKey: PrivateStoreCodingKey("signer"))
+        profileBindings = try container.decode([PrivateInstalledProfileBindingPayload].self, forKey: PrivateStoreCodingKey("profileBindings"))
+        version = try container.decode(String.self, forKey: PrivateStoreCodingKey("version"))
+        build = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("build"))
+        installedAt = try container.decode(Date.self, forKey: PrivateStoreCodingKey("installedAt"))
+        lastRefreshAt = try container.decodeIfPresent(Date.self, forKey: PrivateStoreCodingKey("lastRefreshAt"))
+        expiresAt = try container.decodeIfPresent(Date.self, forKey: PrivateStoreCodingKey("expiresAt"))
+        activity = try container.decode(String.self, forKey: PrivateStoreCodingKey("activity"))
+        evidence = try container.decode(RedactedEvidence.self, forKey: PrivateStoreCodingKey("evidence"))
+    }
+
+    func reconstruct() throws -> InstalledApplicationRecord {
+        guard let activity = InstalledApplicationActivity(rawValue: activity) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try InstalledApplicationRecord(
+            installedApplicationID: installedApplicationID, key: key,
+            revision: InstalledApplicationRevision(rawValue: revision), scope: scope,
+            mainBundlePath: BundleRelativePath(rawValue: mainBundlePath), originalMainBundleID: originalMainBundleID,
+            extensions: try extensions.map { try $0.reconstruct() }, appGroups: appGroups,
+            releaseID: releaseID, artifactID: artifactID, manifestID: manifestID,
+            signer: signer?.reconstruct(),
+            profileBindings: try profileBindings.map { try $0.reconstruct() },
+            version: version, build: build, installedAt: installedAt, lastRefreshAt: lastRefreshAt,
+            expiresAt: expiresAt, activity: activity, evidence: evidence
+        )
+    }
+}
+
+private struct PrivateProfileSetPayload: Codable, Sendable {
+    let scope: Scope
+    let generations: ContextGenerations
+    let operation: OperationIdentity
+    let planDigest: ProfilePlanDigest
+    let revision: UInt64
+    let assignments: [PrivateProfileAssignmentPayload]
+    let receipt: PrivateProvisioningReceiptPayload
+    init(_ value: ProfileSet) {
+        scope = value.scope.scope; generations = value.scope.generations; operation = value.operation
+        planDigest = value.planRevision; revision = value.revision
+        assignments = value.assignments.map(PrivateProfileAssignmentPayload.init)
+        receipt = PrivateProvisioningReceiptPayload(value.receipt)
+    }
+    func reconstruct() throws -> ProfileSet {
+        try ProfileSet(
+            scope: AccountTeamScope(scope: scope, generations: generations), operation: operation,
+            planRevision: planDigest, revision: revision,
+            assignments: try assignments.map { try $0.reconstruct() }, receipt: receipt.reconstruct()
+        )
+    }
+}
+
+private struct PrivatePortalResourceKeyPayload: Codable, Sendable {
+    let accountTeam: AccountTeamKey
+    let kind: String
+    let resourceID: String
+
+    init(_ value: PortalResourceKey) {
+        accountTeam = value.accountTeam
+        kind = value.kind.rawValue
+        resourceID = value.resourceID.rawValue
+    }
+
+    func reconstruct() throws -> PortalResourceKey {
+        guard let resourceKind = AccountTeamResourceKind(rawValue: kind) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try PortalResourceKey(accountTeam: accountTeam, kind: resourceKind, resourceID: resourceID)
+    }
+}
+
+private struct PrivatePortalDevicePayload: Codable, Sendable {
+    let key: PrivatePortalResourceKeyPayload
+    let identifier: String
+    let displayName: String
+    let status: String
+    let revision: String
+    init(_ value: PortalDeviceDescriptor) {
+        key = PrivatePortalResourceKeyPayload(value.key)
+        identifier = value.identifier.rawValue
+        displayName = value.displayName.rawValue
+        status = value.status.rawValue
+        revision = value.revision.rawValue
+    }
+    func reconstruct() throws -> PortalDeviceDescriptor {
+        guard let status = PortalDeviceStatus(rawValue: status) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try PortalDeviceDescriptor(
+            key: key.reconstruct(), identifier: PortalDeviceIdentifier(rawValue: identifier),
+            displayName: PortalDisplayName(rawValue: displayName), status: status,
+            revision: PortalResourceRevision(rawValue: revision)
+        )
+    }
+}
+
+private struct PrivatePortalCapabilityPayload: Codable, Sendable {
+    let identifier: String
+    let enabled: Bool
+    init(_ value: PortalCapabilitySetting) { identifier = value.identifier.rawValue; enabled = value.enabled }
+    func reconstruct() throws -> PortalCapabilitySetting {
+        PortalCapabilitySetting(identifier: try PortalCapabilityIdentifier(rawValue: identifier), enabled: enabled)
+    }
+}
+
+private struct PrivatePortalAppIDPayload: Codable, Sendable {
+    let recordID: PortalAppIDRecordID
+    let key: PrivatePortalResourceKeyPayload
+    let bundleIdentifier: String
+    let displayName: String
+    let capabilities: [PrivatePortalCapabilityPayload]
+    let appGroupKeys: [PrivatePortalResourceKeyPayload]
+    let revision: String
+    let registeredByEffectID: EffectID?
+    init(_ value: PortalAppIDDescriptor) {
+        recordID = value.recordID
+        key = PrivatePortalResourceKeyPayload(value.key)
+        bundleIdentifier = value.bundleIdentifier.rawValue
+        displayName = value.displayName.rawValue
+        capabilities = value.capabilities.map(PrivatePortalCapabilityPayload.init)
+        appGroupKeys = value.appGroupKeys.map(PrivatePortalResourceKeyPayload.init)
+        revision = value.revision.rawValue
+        registeredByEffectID = value.registeredByEffectID
+    }
+    func reconstruct() throws -> PortalAppIDDescriptor {
+        try PortalAppIDDescriptor(
+            recordID: recordID,
+            key: key.reconstruct(),
+            bundleIdentifier: PortalBundleIdentifier(rawValue: bundleIdentifier),
+            displayName: PortalDisplayName(rawValue: displayName),
+            capabilities: try capabilities.map { try $0.reconstruct() },
+            appGroupKeys: try appGroupKeys.map { try $0.reconstruct() },
+            revision: PortalResourceRevision(rawValue: revision),
+            registeredByEffectID: registeredByEffectID
+        )
+    }
+}
+
+private struct PrivatePortalAppGroupPayload: Codable, Sendable {
+    let key: PrivatePortalResourceKeyPayload
+    let identifier: String
+    let displayName: String
+    let revision: String
+    init(_ value: PortalAppGroupDescriptor) {
+        key = PrivatePortalResourceKeyPayload(value.key)
+        identifier = value.identifier.rawValue
+        displayName = value.displayName.rawValue
+        revision = value.revision.rawValue
+    }
+    func reconstruct() throws -> PortalAppGroupDescriptor {
+        try PortalAppGroupDescriptor(
+            key: key.reconstruct(), identifier: PortalGroupIdentifier(rawValue: identifier),
+            displayName: PortalDisplayName(rawValue: displayName), revision: PortalResourceRevision(rawValue: revision)
+        )
+    }
+}
+
+private struct PrivatePortalCertificatePayload: Codable, Sendable {
+    let key: PrivatePortalResourceKeyPayload
+    let certificateID: CertificateID?
+    let publicKeyFingerprint: PublicKeyFingerprint?
+    let status: String
+    let revision: String
+    let expiresAt: Date?
+    init(_ value: PortalCertificateDescriptor) {
+        key = PrivatePortalResourceKeyPayload(value.key)
+        certificateID = value.certificateID
+        publicKeyFingerprint = value.publicKeyFingerprint
+        status = value.status.rawValue
+        revision = value.revision.rawValue
+        expiresAt = value.expiresAt
+    }
+    func reconstruct() throws -> PortalCertificateDescriptor {
+        guard let status = PortalCertificateStatus(rawValue: status) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try PortalCertificateDescriptor(
+            key: key.reconstruct(), certificateID: certificateID, publicKeyFingerprint: publicKeyFingerprint,
+            status: status, revision: PortalResourceRevision(rawValue: revision), expiresAt: expiresAt
+        )
+    }
+}
+
+private struct PrivatePortalProfilePayload: Codable, Sendable {
+    let key: PrivatePortalResourceKeyPayload
+    let profileID: ProfileID?
+    let profileUUID: UUID?
+    let bundleIdentifier: String?
+    let certificateIDs: [CertificateID]
+    let certificateKeys: [PrivatePortalResourceKeyPayload]
+    let deviceKeys: [PrivatePortalResourceKeyPayload]
+    let appGroupKeys: [PrivatePortalResourceKeyPayload]
+    let revision: String
+    let expiresAt: Date?
+    init(_ value: PortalProfileDescriptor) {
+        key = PrivatePortalResourceKeyPayload(value.key)
+        profileID = value.profileID
+        profileUUID = value.profileUUID
+        bundleIdentifier = value.bundleIdentifier?.rawValue
+        certificateIDs = value.certificateIDs
+        certificateKeys = value.certificateKeys.map(PrivatePortalResourceKeyPayload.init)
+        deviceKeys = value.deviceKeys.map(PrivatePortalResourceKeyPayload.init)
+        appGroupKeys = value.appGroupKeys.map(PrivatePortalResourceKeyPayload.init)
+        revision = value.revision.rawValue
+        expiresAt = value.expiresAt
+    }
+    func reconstruct() throws -> PortalProfileDescriptor {
+        try PortalProfileDescriptor(
+            key: key.reconstruct(), profileID: profileID, profileUUID: profileUUID,
+            bundleIdentifier: try bundleIdentifier.map(PortalBundleIdentifier.init(rawValue:)),
+            certificateIDs: certificateIDs,
+            certificateKeys: try certificateKeys.map { try $0.reconstruct() },
+            deviceKeys: try deviceKeys.map { try $0.reconstruct() },
+            appGroupKeys: try appGroupKeys.map { try $0.reconstruct() },
+            revision: PortalResourceRevision(rawValue: revision), expiresAt: expiresAt
+        )
+    }
+}
+
+private struct PrivatePortalResourcePayload: Codable, Sendable {
+    let kind: String
+    let value: Data
+    private enum Keys: String, CaseIterable { case kind, value }
+
+    init(_ resource: PortalResource) throws {
+        switch resource {
+        case .device(let descriptor):
+            kind = PortalResourceKind.device.rawValue
+            value = try PrivatePersistenceKey.encode(PrivatePortalDevicePayload(descriptor))
+        case .appID(let descriptor):
+            kind = PortalResourceKind.appID.rawValue
+            value = try PrivatePersistenceKey.encode(PrivatePortalAppIDPayload(descriptor))
+        case .appGroup(let descriptor):
+            kind = PortalResourceKind.appGroup.rawValue
+            value = try PrivatePersistenceKey.encode(PrivatePortalAppGroupPayload(descriptor))
+        case .certificate(let descriptor):
+            kind = PortalResourceKind.certificate.rawValue
+            value = try PrivatePersistenceKey.encode(PrivatePortalCertificatePayload(descriptor))
+        case .profile(let descriptor):
+            kind = PortalResourceKind.profile.rawValue
+            value = try PrivatePersistenceKey.encode(PrivatePortalProfilePayload(descriptor))
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        value = try container.decode(Data.self, forKey: PrivateStoreCodingKey("value"))
+        guard PortalResourceKind(rawValue: kind) != nil, value.count <= PrivateStore.maximumEncodedRecordBytes else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid Portal resource payload."))
+        }
+    }
+
+    func reconstruct() throws -> PortalResource {
+        switch kind {
+        case PortalResourceKind.device.rawValue: .device(try PrivatePersistenceKey.decode(PrivatePortalDevicePayload.self, from: value).reconstruct())
+        case PortalResourceKind.appID.rawValue: .appID(try PrivatePersistenceKey.decode(PrivatePortalAppIDPayload.self, from: value).reconstruct())
+        case PortalResourceKind.appGroup.rawValue: .appGroup(try PrivatePersistenceKey.decode(PrivatePortalAppGroupPayload.self, from: value).reconstruct())
+        case PortalResourceKind.certificate.rawValue: .certificate(try PrivatePersistenceKey.decode(PrivatePortalCertificatePayload.self, from: value).reconstruct())
+        case PortalResourceKind.profile.rawValue: .profile(try PrivatePersistenceKey.decode(PrivatePortalProfilePayload.self, from: value).reconstruct())
+        default: throw PrivateStoreFailure.make(.integrityFailure)
+        }
+    }
+}
+
+private struct PrivatePortalPagePayload: Codable, Sendable {
+    let offset: UInt32
+    let limit: UInt16
+    init(_ value: PortalPageRequest) { offset = value.offset; limit = value.limit }
+    func reconstruct() throws -> PortalPageRequest { try PortalPageRequest(offset: offset, limit: limit) }
+}
+
+private struct PrivatePortalSnapshotPayload: Codable, Sendable {
+    let scope: Scope
+    let generations: ContextGenerations
+    let kind: String
+    let revision: UInt64
+    let page: PrivatePortalPagePayload
+    let resources: [PrivatePortalResourcePayload]
+    let nextPage: PrivatePortalPagePayload?
+    let fetchedAt: Date
+    private enum Keys: String, CaseIterable { case scope, generations, kind, revision, page, resources, nextPage, fetchedAt }
+
+    init(_ value: PortalSnapshot) throws {
+        scope = value.scope.scope
+        generations = value.scope.generations
+        kind = value.kind.rawValue
+        revision = value.revision.rawValue
+        page = PrivatePortalPagePayload(value.page)
+        resources = try value.resources.map(PrivatePortalResourcePayload.init)
+        nextPage = value.nextPage.map(PrivatePortalPagePayload.init)
+        fetchedAt = value.fetchedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: Set(Keys.allCases.map(\.rawValue)).subtracting(["nextPage"]),
+            allowed: Set(Keys.allCases.map(\.rawValue)),
+            decoder: decoder
+        )
+        scope = try container.decode(Scope.self, forKey: PrivateStoreCodingKey("scope"))
+        generations = try container.decode(ContextGenerations.self, forKey: PrivateStoreCodingKey("generations"))
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        revision = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("revision"))
+        page = try container.decode(PrivatePortalPagePayload.self, forKey: PrivateStoreCodingKey("page"))
+        resources = try container.decode([PrivatePortalResourcePayload].self, forKey: PrivateStoreCodingKey("resources"))
+        nextPage = try container.decodeIfPresent(PrivatePortalPagePayload.self, forKey: PrivateStoreCodingKey("nextPage"))
+        fetchedAt = try container.decode(Date.self, forKey: PrivateStoreCodingKey("fetchedAt"))
+    }
+
+    func reconstruct() throws -> PortalSnapshot {
+        guard let kind = PortalResourceKind(rawValue: kind) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try PortalSnapshot(
+            scope: AccountTeamScope(scope: scope, generations: generations),
+            kind: kind,
+            revision: PortalSnapshotRevision(rawValue: revision),
+            page: page.reconstruct(),
+            resources: try resources.map { try $0.reconstruct() },
+            nextPage: try nextPage?.reconstruct(),
+            fetchedAt: fetchedAt
+        )
+    }
+}
+
+private struct PrivateCatalogTextPayload: Codable, Sendable {
+    let value: String
+    init(_ value: CatalogText) { self.value = value.value }
+    func reconstruct() throws -> CatalogText { try CatalogText(value) }
+}
+
+private struct PrivateCatalogPermissionPayload: Codable, Sendable {
+    let identifier: PrivateCatalogTextPayload
+    let explanation: PrivateCatalogTextPayload?
+    init(_ value: CatalogPermission) {
+        identifier = PrivateCatalogTextPayload(value.identifier)
+        explanation = value.explanation.map(PrivateCatalogTextPayload.init)
+    }
+    func reconstruct() throws -> CatalogPermission {
+        try CatalogPermission(identifier: identifier.reconstruct(), explanation: explanation?.reconstruct())
+    }
+}
+
+private struct PrivateCatalogArtworkPayload: Codable, Sendable {
+    let url: URL
+    let accessibilityLabel: PrivateCatalogTextPayload?
+    init(_ value: CatalogArtwork) {
+        url = value.url
+        accessibilityLabel = value.accessibilityLabel.map(PrivateCatalogTextPayload.init)
+    }
+    func reconstruct() throws -> CatalogArtwork {
+        try CatalogArtwork(url: url, accessibilityLabel: accessibilityLabel?.reconstruct())
+    }
+}
+
+private struct PrivateCatalogNewsPayload: Codable, Sendable {
+    let identifier: PrivateCatalogTextPayload
+    let title: PrivateCatalogTextPayload
+    let body: PrivateCatalogTextPayload
+    let publishedAt: Date?
+    let link: URL?
+    init(_ value: CatalogNewsItem) {
+        identifier = PrivateCatalogTextPayload(value.identifier)
+        title = PrivateCatalogTextPayload(value.title)
+        body = PrivateCatalogTextPayload(value.body)
+        publishedAt = value.publishedAt
+        link = value.link
+    }
+    func reconstruct() throws -> CatalogNewsItem {
+        try CatalogNewsItem(
+            identifier: identifier.reconstruct(), title: title.reconstruct(), body: body.reconstruct(),
+            publishedAt: publishedAt, link: link
+        )
+    }
+}
+
+private struct PrivateCatalogOSRangePayload: Codable, Sendable {
+    let minimum: String?
+    let maximum: String?
+    init(_ value: CatalogOSRange) {
+        minimum = value.minimum?.description
+        maximum = value.maximum?.description
+    }
+    func reconstruct() throws -> CatalogOSRange {
+        try CatalogOSRange(
+            minimum: minimum.map(CatalogOSVersion.init),
+            maximum: maximum.map(CatalogOSVersion.init)
+        )
+    }
+}
+
+private struct PrivateCatalogPledgePayload: Codable, Sendable {
+    let isRequired: Bool
+    let link: URL?
+    init(_ value: CatalogPledgeMetadata) { isRequired = value.isRequired; link = value.link }
+    func reconstruct() throws -> CatalogPledgeMetadata { try CatalogPledgeMetadata(isRequired: isRequired, link: link) }
+}
+
+private struct PrivateCatalogMarketplacePayload: Codable, Sendable {
+    let isMarketplace: Bool
+    let link: URL?
+    init(_ value: CatalogMarketplaceMetadata) { isMarketplace = value.isMarketplace; link = value.link }
+    func reconstruct() throws -> CatalogMarketplaceMetadata { try CatalogMarketplaceMetadata(isMarketplace: isMarketplace, link: link) }
+}
+
+private struct PrivateCatalogApplicationPayload: Codable, Sendable {
+    let id: SourceAppID
+    let key: SourceApplicationKey
+    let sourceRevision: UInt64
+    let sourceGeneration: SourceGeneration
+    let corpusDigest: ByStoreDomain.SHA256Digest
+    let name: PrivateCatalogTextPayload
+    let developer: PrivateCatalogTextPayload?
+    let subtitle: PrivateCatalogTextPayload?
+    let localizedDescription: PrivateCatalogTextPayload?
+    let websiteURL: URL?
+    let permissions: [PrivateCatalogPermissionPayload]
+    let screenshots: [PrivateCatalogArtworkPayload]
+    let news: [PrivateCatalogNewsPayload]
+    let operatingSystems: PrivateCatalogOSRangePayload
+    let pledge: PrivateCatalogPledgePayload
+    let marketplace: PrivateCatalogMarketplacePayload
+
+    private enum Keys: String, CaseIterable {
+        case id, key, sourceRevision, sourceGeneration, corpusDigest, name, developer, subtitle
+        case localizedDescription, websiteURL, permissions, screenshots, news, operatingSystems, pledge, marketplace
+    }
+
+    init(_ value: SourceApplication) {
+        id = value.id
+        key = value.key
+        sourceRevision = value.revision.revision
+        sourceGeneration = value.revision.sourceGeneration
+        corpusDigest = value.revision.corpusDigest
+        name = PrivateCatalogTextPayload(value.name)
+        developer = value.developer.map(PrivateCatalogTextPayload.init)
+        subtitle = value.subtitle.map(PrivateCatalogTextPayload.init)
+        localizedDescription = value.localizedDescription.map(PrivateCatalogTextPayload.init)
+        websiteURL = value.websiteURL
+        permissions = value.permissions.map(PrivateCatalogPermissionPayload.init)
+        screenshots = value.screenshots.map(PrivateCatalogArtworkPayload.init)
+        news = value.news.map(PrivateCatalogNewsPayload.init)
+        operatingSystems = PrivateCatalogOSRangePayload(value.operatingSystems)
+        pledge = PrivateCatalogPledgePayload(value.pledge)
+        marketplace = PrivateCatalogMarketplacePayload(value.marketplace)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: Set(Keys.allCases.map(\.rawValue)).subtracting(["developer", "subtitle", "localizedDescription", "websiteURL"]),
+            allowed: Set(Keys.allCases.map(\.rawValue)),
+            decoder: decoder
+        )
+        id = try container.decode(SourceAppID.self, forKey: PrivateStoreCodingKey("id"))
+        key = try container.decode(SourceApplicationKey.self, forKey: PrivateStoreCodingKey("key"))
+        sourceRevision = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("sourceRevision"))
+        sourceGeneration = try container.decode(SourceGeneration.self, forKey: PrivateStoreCodingKey("sourceGeneration"))
+        corpusDigest = try container.decode(ByStoreDomain.SHA256Digest.self, forKey: PrivateStoreCodingKey("corpusDigest"))
+        name = try container.decode(PrivateCatalogTextPayload.self, forKey: PrivateStoreCodingKey("name"))
+        developer = try container.decodeIfPresent(PrivateCatalogTextPayload.self, forKey: PrivateStoreCodingKey("developer"))
+        subtitle = try container.decodeIfPresent(PrivateCatalogTextPayload.self, forKey: PrivateStoreCodingKey("subtitle"))
+        localizedDescription = try container.decodeIfPresent(PrivateCatalogTextPayload.self, forKey: PrivateStoreCodingKey("localizedDescription"))
+        websiteURL = try container.decodeIfPresent(URL.self, forKey: PrivateStoreCodingKey("websiteURL"))
+        permissions = try container.decode([PrivateCatalogPermissionPayload].self, forKey: PrivateStoreCodingKey("permissions"))
+        screenshots = try container.decode([PrivateCatalogArtworkPayload].self, forKey: PrivateStoreCodingKey("screenshots"))
+        news = try container.decode([PrivateCatalogNewsPayload].self, forKey: PrivateStoreCodingKey("news"))
+        operatingSystems = try container.decode(PrivateCatalogOSRangePayload.self, forKey: PrivateStoreCodingKey("operatingSystems"))
+        pledge = try container.decode(PrivateCatalogPledgePayload.self, forKey: PrivateStoreCodingKey("pledge"))
+        marketplace = try container.decode(PrivateCatalogMarketplacePayload.self, forKey: PrivateStoreCodingKey("marketplace"))
+    }
+
+    func reconstruct() throws -> SourceApplication {
+        try SourceApplication(
+            id: id,
+            key: key,
+            revision: CatalogRevision(
+                sourceID: key.sourceID,
+                revision: sourceRevision,
+                sourceGeneration: sourceGeneration,
+                corpusDigest: corpusDigest
+            ),
+            name: name.reconstruct(),
+            developer: try developer?.reconstruct(),
+            subtitle: try subtitle?.reconstruct(),
+            localizedDescription: try localizedDescription?.reconstruct(),
+            websiteURL: websiteURL,
+            permissions: try permissions.map { try $0.reconstruct() },
+            screenshots: try screenshots.map { try $0.reconstruct() },
+            news: try news.map { try $0.reconstruct() },
+            operatingSystems: operatingSystems.reconstruct(),
+            pledge: pledge.reconstruct(),
+            marketplace: marketplace.reconstruct()
+        )
+    }
+}
+
+private struct PrivateNotificationContextPayload: Codable, Sendable {
+    let scope: Scope
+    let generations: ContextGenerations
+    let sourceGeneration: SourceGeneration?
+    let notificationGeneration: NotificationGeneration
+
+    init(_ value: NotificationContext) {
+        scope = value.scope
+        generations = value.generations
+        sourceGeneration = value.sourceGeneration
+        notificationGeneration = value.notificationGeneration
+    }
+
+    func reconstruct() throws -> NotificationContext {
+        try NotificationContext(
+            scope: scope,
+            generations: generations,
+            sourceGeneration: sourceGeneration,
+            notificationGeneration: notificationGeneration
+        )
+    }
+}
+
+private struct PrivateNotificationRevisionPayload: Codable, Sendable {
+    let sourceID: SourceID
+    let revision: UInt64
+    let sourceGeneration: SourceGeneration
+    let corpusDigest: ByStoreDomain.SHA256Digest
+
+    init(_ value: CatalogRevision) {
+        sourceID = value.sourceID
+        revision = value.revision
+        sourceGeneration = value.sourceGeneration
+        corpusDigest = value.corpusDigest
+    }
+
+    func reconstruct() -> CatalogRevision {
+        CatalogRevision(sourceID: sourceID, revision: revision, sourceGeneration: sourceGeneration, corpusDigest: corpusDigest)
+    }
+}
+
+private struct PrivateNotificationBindingPayload: Codable, Sendable {
+    let installedApplicationID: InstalledAppID
+    let key: InstalledApplicationKey
+    let revision: UInt64
+
+    init(_ value: InstalledApplicationRevisionBinding) {
+        installedApplicationID = value.installedApplicationID
+        key = value.key
+        revision = value.revision.rawValue
+    }
+
+    func reconstruct() throws -> InstalledApplicationRevisionBinding {
+        InstalledApplicationRevisionBinding(
+            installedApplicationID: installedApplicationID,
+            key: key,
+            revision: try InstalledApplicationRevision(rawValue: revision)
+        )
+    }
+}
+
+private struct PrivateNotificationSubjectPayload: Codable, Sendable {
+    let kind: String
+    let installed: PrivateNotificationBindingPayload?
+    let catalogSourceID: SourceID?
+    let catalogApplicationID: SourceAppID?
+    let catalogRevision: PrivateNotificationRevisionPayload?
+    let deviceID: DeviceID?
+    let operation: OperationIdentity?
+
+    init(_ value: NotificationSubjectReference) {
+        switch value {
+        case .installedApplication(let binding):
+            kind = "installedApplication"; installed = PrivateNotificationBindingPayload(binding)
+            catalogSourceID = nil; catalogApplicationID = nil; catalogRevision = nil; deviceID = nil; operation = nil
+        case .catalogApplication(let sourceID, let applicationID, let revision):
+            kind = "catalogApplication"; installed = nil; catalogSourceID = sourceID
+            catalogApplicationID = applicationID; catalogRevision = PrivateNotificationRevisionPayload(revision)
+            deviceID = nil; operation = nil
+        case .device(let value):
+            kind = "device"; installed = nil; catalogSourceID = nil; catalogApplicationID = nil
+            catalogRevision = nil; deviceID = value; operation = nil
+        case .operation(let value):
+            kind = "operation"; installed = nil; catalogSourceID = nil; catalogApplicationID = nil
+            catalogRevision = nil; deviceID = nil; operation = value
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case kind, installed, catalogSourceID, catalogApplicationID, catalogRevision, deviceID, operation }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(container, required: ["kind"], allowed: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        installed = try container.decodeIfPresent(PrivateNotificationBindingPayload.self, forKey: PrivateStoreCodingKey("installed"))
+        catalogSourceID = try container.decodeIfPresent(SourceID.self, forKey: PrivateStoreCodingKey("catalogSourceID"))
+        catalogApplicationID = try container.decodeIfPresent(SourceAppID.self, forKey: PrivateStoreCodingKey("catalogApplicationID"))
+        catalogRevision = try container.decodeIfPresent(PrivateNotificationRevisionPayload.self, forKey: PrivateStoreCodingKey("catalogRevision"))
+        deviceID = try container.decodeIfPresent(DeviceID.self, forKey: PrivateStoreCodingKey("deviceID"))
+        operation = try container.decodeIfPresent(OperationIdentity.self, forKey: PrivateStoreCodingKey("operation"))
+        _ = try reconstruct()
+    }
+
+    func reconstruct() throws -> NotificationSubjectReference {
+        switch kind {
+        case "installedApplication":
+            guard let installed, catalogSourceID == nil, catalogApplicationID == nil, catalogRevision == nil, deviceID == nil, operation == nil else { throw Self.invalid() }
+            return .installedApplication(try installed.reconstruct())
+        case "catalogApplication":
+            guard installed == nil, let catalogSourceID, let catalogApplicationID, let catalogRevision, deviceID == nil, operation == nil,
+                  catalogRevision.sourceID == catalogSourceID else { throw Self.invalid() }
+            return .catalogApplication(sourceID: catalogSourceID, applicationID: catalogApplicationID, revision: catalogRevision.reconstruct())
+        case "device":
+            guard installed == nil, catalogSourceID == nil, catalogApplicationID == nil, catalogRevision == nil, let deviceID, operation == nil else { throw Self.invalid() }
+            return .device(deviceID)
+        case "operation":
+            guard installed == nil, catalogSourceID == nil, catalogApplicationID == nil, catalogRevision == nil, deviceID == nil, let operation else { throw Self.invalid() }
+            return .operation(operation)
+        default: throw Self.invalid()
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(kind, forKey: PrivateStoreCodingKey("kind"))
+        try container.encodeIfPresent(installed, forKey: PrivateStoreCodingKey("installed"))
+        try container.encodeIfPresent(catalogSourceID, forKey: PrivateStoreCodingKey("catalogSourceID"))
+        try container.encodeIfPresent(catalogApplicationID, forKey: PrivateStoreCodingKey("catalogApplicationID"))
+        try container.encodeIfPresent(catalogRevision, forKey: PrivateStoreCodingKey("catalogRevision"))
+        try container.encodeIfPresent(deviceID, forKey: PrivateStoreCodingKey("deviceID"))
+        try container.encodeIfPresent(operation, forKey: PrivateStoreCodingKey("operation"))
+    }
+
+    private static func invalid() -> Failure { PrivateStoreFailure.make(.integrityFailure) }
+}
+
+private struct PrivateNotificationRoutePayload: Codable, Sendable {
+    let kind: String
+    let installedApplicationID: InstalledAppID?
+    let sourceApplicationID: SourceAppID?
+    let operationID: OperationID?
+
+    init(_ value: NotificationRoutingIntent) {
+        switch value {
+        case .installedApplication(let id): kind = "installedApplication"; installedApplicationID = id; sourceApplicationID = nil; operationID = nil
+        case .catalogApplication(let id): kind = "catalogApplication"; installedApplicationID = nil; sourceApplicationID = id; operationID = nil
+        case .operationDetails(let id): kind = "operationDetails"; installedApplicationID = nil; sourceApplicationID = nil; operationID = id
+        case .notificationSettings: kind = "notificationSettings"; installedApplicationID = nil; sourceApplicationID = nil; operationID = nil
+        case .none: kind = "none"; installedApplicationID = nil; sourceApplicationID = nil; operationID = nil
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case kind, installedApplicationID, sourceApplicationID, operationID }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(container, required: ["kind"], allowed: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        installedApplicationID = try container.decodeIfPresent(InstalledAppID.self, forKey: PrivateStoreCodingKey("installedApplicationID"))
+        sourceApplicationID = try container.decodeIfPresent(SourceAppID.self, forKey: PrivateStoreCodingKey("sourceApplicationID"))
+        operationID = try container.decodeIfPresent(OperationID.self, forKey: PrivateStoreCodingKey("operationID"))
+        _ = try reconstruct()
+    }
+
+    func reconstruct() throws -> NotificationRoutingIntent {
+        switch kind {
+        case "installedApplication": guard let id = installedApplicationID, sourceApplicationID == nil, operationID == nil else { throw Self.invalid() }; return .installedApplication(id)
+        case "catalogApplication": guard installedApplicationID == nil, let id = sourceApplicationID, operationID == nil else { throw Self.invalid() }; return .catalogApplication(id)
+        case "operationDetails": guard installedApplicationID == nil, sourceApplicationID == nil, let id = operationID else { throw Self.invalid() }; return .operationDetails(id)
+        case "notificationSettings": guard installedApplicationID == nil, sourceApplicationID == nil, operationID == nil else { throw Self.invalid() }; return .notificationSettings
+        case "none": guard installedApplicationID == nil, sourceApplicationID == nil, operationID == nil else { throw Self.invalid() }; return .none
+        default: throw Self.invalid()
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(kind, forKey: PrivateStoreCodingKey("kind"))
+        try container.encodeIfPresent(installedApplicationID, forKey: PrivateStoreCodingKey("installedApplicationID"))
+        try container.encodeIfPresent(sourceApplicationID, forKey: PrivateStoreCodingKey("sourceApplicationID"))
+        try container.encodeIfPresent(operationID, forKey: PrivateStoreCodingKey("operationID"))
+    }
+
+    private static func invalid() -> Failure { PrivateStoreFailure.make(.integrityFailure) }
+}
+
+private struct PrivateAuthorizationRequestPayload: Codable, Sendable {
+    let requestID: RequestID
+    let context: PrivateNotificationContextPayload
+    let deadlineNanoseconds: UInt64
+    let mode: String
+    let actionRequestID: RequestID?
+    let interactionPolicy: InteractionPolicy
+
+    init(_ value: AuthorizationRequest) {
+        requestID = value.requestID; context = PrivateNotificationContextPayload(value.context)
+        deadlineNanoseconds = value.deadline.instant.uptimeNanoseconds; interactionPolicy = value.interactionPolicy
+        switch value.mode {
+        case .observeCurrent: mode = "observeCurrent"; actionRequestID = nil
+        case .requestAfterUserAction(let id): mode = "requestAfterUserAction"; actionRequestID = id
+        }
+    }
+
+    func reconstruct() throws -> AuthorizationRequest {
+        let selectedMode: AuthorizationRequestMode
+        switch mode {
+        case "observeCurrent": guard actionRequestID == nil else { throw invalid() }; selectedMode = .observeCurrent
+        case "requestAfterUserAction": guard let actionRequestID else { throw invalid() }; selectedMode = .requestAfterUserAction(actionRequestID)
+        default: throw invalid()
+        }
+        return try AuthorizationRequest(
+            requestID: requestID,
+            context: context.reconstruct(),
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineNanoseconds)),
+            mode: selectedMode,
+            interactionPolicy: interactionPolicy
+        )
+    }
+
+    private func invalid() -> Failure { PrivateStoreFailure.make(.integrityFailure) }
+}
+
+private struct PrivateAuthorizationObservationPayload: Codable, Sendable {
+    let requestID: RequestID
+    let context: PrivateNotificationContextPayload
+    let status: String
+    let permissions: [String]
+    let observedAtNanoseconds: UInt64
+    let evidence: RedactedEvidence
+
+    init(_ value: AuthorizationObservation) {
+        requestID = value.requestID; context = PrivateNotificationContextPayload(value.context)
+        status = value.status.rawValue; permissions = value.permissions.map(\.rawValue).sorted()
+        observedAtNanoseconds = value.observedAt.uptimeNanoseconds; evidence = value.evidence
+    }
+
+    func reconstruct() throws -> AuthorizationObservation {
+        guard let statusValue = NotificationAuthorizationStatus(rawValue: status) else { throw invalid() }
+        let permissionValues = try permissions.map { raw -> NotificationPermission in
+            guard let value = NotificationPermission(rawValue: raw) else { throw invalid() }
+            return value
+        }
+        guard Set(permissionValues).count == permissionValues.count,
+              permissionValues.map(\.rawValue).sorted() == permissions else { throw invalid() }
+        return try AuthorizationObservation(
+            requestID: requestID,
+            context: context.reconstruct(),
+            status: statusValue,
+            permissions: Set(permissionValues),
+            observedAt: MonotonicInstant(uptimeNanoseconds: observedAtNanoseconds),
+            evidence: evidence
+        )
+    }
+
+    private func invalid() -> Failure { PrivateStoreFailure.make(.integrityFailure) }
+}
+
+private struct PrivateNotificationRequestPayload: Codable, Sendable {
+    let id: NotificationID
+    let idempotencyKey: RequestID
+    let context: PrivateNotificationContextPayload
+    let subject: PrivateNotificationSubjectPayload
+    let kind: String
+    let copy: String
+    let routingIntent: PrivateNotificationRoutePayload
+    let requiredPermissions: [String]
+    let fireAt: Date
+    let expiresAt: Date
+    let deadlineNanoseconds: UInt64
+
+    init(_ value: NotificationRequest) {
+        id = value.id; idempotencyKey = value.idempotencyKey; context = PrivateNotificationContextPayload(value.context)
+        subject = PrivateNotificationSubjectPayload(value.subject); kind = value.kind.rawValue; copy = value.copy.rawValue
+        routingIntent = PrivateNotificationRoutePayload(value.routingIntent)
+        requiredPermissions = value.requiredPermissions.map(\.rawValue).sorted()
+        fireAt = value.schedule.fireAt; expiresAt = value.schedule.expiresAt
+        deadlineNanoseconds = value.deadline.instant.uptimeNanoseconds
+    }
+
+    func reconstruct() throws -> NotificationRequest {
+        guard let kindValue = NotificationKind(rawValue: kind), let copyValue = NotificationCopy(rawValue: copy) else { throw invalid() }
+        let permissions = try requiredPermissions.map { raw -> NotificationPermission in
+            guard let value = NotificationPermission(rawValue: raw) else { throw invalid() }
+            return value
+        }
+        guard Set(permissions).count == permissions.count,
+              permissions.map(\.rawValue).sorted() == requiredPermissions else { throw invalid() }
+        return try NotificationRequest(
+            id: id,
+            idempotencyKey: idempotencyKey,
+            context: context.reconstruct(),
+            subject: subject.reconstruct(),
+            kind: kindValue,
+            copy: copyValue,
+            routingIntent: routingIntent.reconstruct(),
+            requiredPermissions: Set(permissions),
+            schedule: NotificationScheduleConstraints(fireAt: fireAt, expiresAt: expiresAt),
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineNanoseconds))
+        )
+    }
+
+    private func invalid() -> Failure { PrivateStoreFailure.make(.integrityFailure) }
+}
+
+private struct PrivateNotificationProjectionPayload: Codable, Sendable {
+    let idempotencyKey: RequestID
+    let context: PrivateNotificationContextPayload
+    let revision: UInt64
+    let authorizationRequest: PrivateAuthorizationRequestPayload
+    let authorization: PrivateAuthorizationObservationPayload
+    let requests: [PrivateNotificationRequestPayload]
+    let deadlineNanoseconds: UInt64
+
+    init(_ value: NotificationProjection) {
+        idempotencyKey = value.idempotencyKey; context = PrivateNotificationContextPayload(value.context)
+        revision = value.revision.rawValue; authorizationRequest = PrivateAuthorizationRequestPayload(value.authorizationRequest)
+        authorization = PrivateAuthorizationObservationPayload(value.authorization)
+        requests = value.requests.map(PrivateNotificationRequestPayload.init)
+        deadlineNanoseconds = value.deadline.instant.uptimeNanoseconds
+    }
+
+    func reconstruct() throws -> NotificationProjection {
+        try NotificationProjection(
+            idempotencyKey: idempotencyKey,
+            context: context.reconstruct(),
+            revision: ProjectionRevision(rawValue: revision),
+            authorizationRequest: authorizationRequest.reconstruct(),
+            authorization: authorization.reconstruct(),
+            requests: try requests.map { try $0.reconstruct() },
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineNanoseconds))
+        )
+    }
+}
+
+private struct PrivateWidgetIconPayload: Codable, Sendable {
+    let digest: ByStoreDomain.SHA256Digest
+    let pixelWidth: UInt16
+    let pixelHeight: UInt16
+
+    init(_ value: WidgetIconReference) {
+        digest = value.digest; pixelWidth = value.pixelWidth; pixelHeight = value.pixelHeight
+    }
+
+    func reconstruct() throws -> WidgetIconReference {
+        try WidgetIconReference(digest: digest, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
+    }
+}
+
+private struct PrivateWidgetApplicationPayload: Codable, Sendable {
+    let installedApplicationID: InstalledAppID
+    let key: InstalledApplicationKey
+    let revision: UInt64
+    let displayName: String
+    let icon: PrivateWidgetIconPayload?
+    let installedVersion: ReleaseVersion?
+    let expiresAt: Date?
+    let activity: String
+    let updateStatus: String
+    let availableVersion: ReleaseVersion?
+
+    init(_ value: WidgetApplicationSnapshot) {
+        installedApplicationID = value.installedApplicationID; key = value.key; revision = value.revision.rawValue
+        displayName = value.displayName.value; icon = value.icon.map(PrivateWidgetIconPayload.init)
+        installedVersion = value.installedVersion; expiresAt = value.expiresAt; activity = value.activity.rawValue
+        switch value.updateStatus {
+        case .current: updateStatus = "current"; availableVersion = nil
+        case .available(let version): updateStatus = "available"; availableVersion = version
+        case .checking: updateStatus = "checking"; availableVersion = nil
+        case .unknown: updateStatus = "unknown"; availableVersion = nil
+        case .unavailable: updateStatus = "unavailable"; availableVersion = nil
+        }
+    }
+
+    func reconstruct() throws -> WidgetApplicationSnapshot {
+        guard let activityValue = WidgetApplicationActivity(rawValue: activity) else { throw invalid() }
+        let status: WidgetUpdateStatus
+        switch updateStatus {
+        case "current": guard availableVersion == nil else { throw invalid() }; status = .current
+        case "available": guard let availableVersion else { throw invalid() }; status = .available(availableVersion)
+        case "checking": guard availableVersion == nil else { throw invalid() }; status = .checking
+        case "unknown": guard availableVersion == nil else { throw invalid() }; status = .unknown
+        case "unavailable": guard availableVersion == nil else { throw invalid() }; status = .unavailable
+        default: throw invalid()
+        }
+        return try WidgetApplicationSnapshot(
+            installedApplicationID: installedApplicationID,
+            key: key,
+            revision: InstalledApplicationRevision(rawValue: revision),
+            displayName: WidgetPresentationText(displayName),
+            icon: try icon?.reconstruct(),
+            installedVersion: installedVersion,
+            expiresAt: expiresAt,
+            activity: activityValue,
+            updateStatus: status
+        )
+    }
+
+    private func invalid() -> Failure { PrivateStoreFailure.make(.integrityFailure) }
+}
+
+private struct PrivateWidgetOperationPayload: Codable, Sendable {
+    let identity: OperationIdentity
+    let kind: String
+    let state: String
+    let certainty: String
+    let scope: Scope
+    let scopeGeneration: ScopeGeneration
+    let generations: ContextGenerations
+    let committedAt: Date?
+    let commitReceipt: PrivateOperationCommitPayload?
+    let issue: String?
+
+    private enum Keys: String, CaseIterable {
+        case identity, kind, state, certainty, scope, scopeGeneration, generations, committedAt, commitReceipt, issue
+    }
+
+    init(_ value: WidgetOperationSummary) throws {
+        identity = value.identity; kind = value.kind.rawValue; state = value.state.rawValue
+        certainty = value.certainty.rawValue; scope = value.scope; scopeGeneration = value.scopeGeneration
+        generations = value.generations; committedAt = value.committedAt
+        commitReceipt = value.commitReceipt.map(PrivateOperationCommitPayload.init)
+        issue = value.issue?.rawValue
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        let required = Set(["identity", "kind", "state", "certainty", "scope", "scopeGeneration", "generations"])
+        let allowed = Set(Keys.allCases.map(\.rawValue))
+        try requireKeySet(container, required: required, allowed: allowed, decoder: decoder)
+        identity = try container.decode(OperationIdentity.self, forKey: PrivateStoreCodingKey("identity"))
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        state = try container.decode(String.self, forKey: PrivateStoreCodingKey("state"))
+        certainty = try container.decode(String.self, forKey: PrivateStoreCodingKey("certainty"))
+        scope = try container.decode(Scope.self, forKey: PrivateStoreCodingKey("scope"))
+        scopeGeneration = try container.decode(ScopeGeneration.self, forKey: PrivateStoreCodingKey("scopeGeneration"))
+        generations = try container.decode(ContextGenerations.self, forKey: PrivateStoreCodingKey("generations"))
+        committedAt = try container.decodeIfPresent(Date.self, forKey: PrivateStoreCodingKey("committedAt"))
+        commitReceipt = try container.decodeIfPresent(PrivateOperationCommitPayload.self, forKey: PrivateStoreCodingKey("commitReceipt"))
+        issue = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("issue"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(identity, forKey: PrivateStoreCodingKey("identity"))
+        try container.encode(kind, forKey: PrivateStoreCodingKey("kind"))
+        try container.encode(state, forKey: PrivateStoreCodingKey("state"))
+        try container.encode(certainty, forKey: PrivateStoreCodingKey("certainty"))
+        try container.encode(scope, forKey: PrivateStoreCodingKey("scope"))
+        try container.encode(scopeGeneration, forKey: PrivateStoreCodingKey("scopeGeneration"))
+        try container.encode(generations, forKey: PrivateStoreCodingKey("generations"))
+        try container.encodeIfPresent(committedAt, forKey: PrivateStoreCodingKey("committedAt"))
+        try container.encodeIfPresent(commitReceipt, forKey: PrivateStoreCodingKey("commitReceipt"))
+        try container.encodeIfPresent(issue, forKey: PrivateStoreCodingKey("issue"))
+    }
+
+    func reconstruct() throws -> WidgetOperationSummary {
+        guard let kindValue = OperationKind(rawValue: kind),
+              let stateValue = OperationState(rawValue: state),
+              let certaintyValue = EffectCertainty(rawValue: certainty) else { throw invalid() }
+        let issueValue: WidgetPublicIssue?
+        if let issue {
+            guard let decoded = WidgetPublicIssue(rawValue: issue) else { throw invalid() }
+            issueValue = decoded
+        } else {
+            issueValue = nil
+        }
+        let reconstructedReceipt = try commitReceipt?.reconstruct()
+        if stateValue == .succeeded {
+            guard certaintyValue == .confirmed,
+                  let reconstructedReceipt,
+                  committedAt == reconstructedReceipt.committedAt,
+                  issueValue == nil else { throw invalid() }
+        } else {
+            guard reconstructedReceipt == nil, committedAt == nil else { throw invalid() }
+        }
+        return try WidgetOperationSummary(
+            identity: identity,
+            kind: kindValue,
+            state: stateValue,
+            certainty: certaintyValue,
+            scope: scope,
+            scopeGeneration: scopeGeneration,
+            generations: generations,
+            commitReceipt: reconstructedReceipt,
+            issue: issueValue
+        )
+    }
+
+    private func invalid() -> Failure { PrivateStoreFailure.make(.integrityFailure) }
+}
+
+private struct PrivateWidgetRefreshPayload: Codable, Sendable {
+    let schedulingState: String
+    let nextScheduledAt: Date?
+    let lastOperation: PrivateWidgetOperationPayload?
+
+    init(_ value: WidgetRefreshSummary) throws {
+        schedulingState = value.schedulingState.rawValue; nextScheduledAt = value.nextScheduledAt
+        lastOperation = try value.lastOperation.map(PrivateWidgetOperationPayload.init)
+    }
+
+    func reconstruct() throws -> WidgetRefreshSummary {
+        guard let state = WidgetRefreshSchedulingState(rawValue: schedulingState) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try WidgetRefreshSummary(
+            schedulingState: state,
+            nextScheduledAt: nextScheduledAt,
+            lastOperation: try lastOperation?.reconstruct()
+        )
+    }
+}
+
+private struct PrivateWidgetReloadPayload: Codable, Sendable {
+    let requestID: RequestID
+    let context: PrivateWidgetContextPayload
+    let projectionIdentity: WidgetProjectionIdentity
+    let reason: String
+    let notBefore: Date
+    let expiresAt: Date
+
+    init(_ value: WidgetReloadIntent) {
+        requestID = value.requestID; context = PrivateWidgetContextPayload(value.context)
+        projectionIdentity = value.projectionIdentity; reason = value.reason.rawValue
+        notBefore = value.notBefore; expiresAt = value.expiresAt
+    }
+
+    func reconstruct() throws -> WidgetReloadIntent {
+        guard let reasonValue = WidgetReloadReason(rawValue: reason) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return try WidgetReloadIntent(
+            requestID: requestID,
+            context: context.reconstruct(),
+            projectionIdentity: projectionIdentity,
+            reason: reasonValue,
+            notBefore: notBefore,
+            expiresAt: expiresAt
+        )
+    }
+}
+
+private struct PrivateWidgetContextPayload: Codable, Sendable {
+    let scope: Scope
+    let scopeGeneration: ScopeGeneration
+    let generations: ContextGenerations
+
+    init(_ value: WidgetProjectionContext) {
+        scope = value.scope; scopeGeneration = value.scopeGeneration; generations = value.generations
+    }
+
+    func reconstruct() throws -> WidgetProjectionContext {
+        try WidgetProjectionContext(scope: scope, scopeGeneration: scopeGeneration, generations: generations)
+    }
+}
+
+private struct PrivateWidgetProjectionPayload: Codable, Sendable {
+    let identity: WidgetProjectionIdentity
+    let context: PrivateWidgetContextPayload
+    let generatedAt: Date
+    let expiresAt: Date
+    let condition: String
+    let applications: [PrivateWidgetApplicationPayload]
+    let operations: [PrivateWidgetOperationPayload]
+    let refresh: PrivateWidgetRefreshPayload
+    let issues: [String]
+    let supportedActions: [String]
+    let reloadIntent: PrivateWidgetReloadPayload?
+
+    init(_ value: WidgetProjection) throws {
+        identity = value.identity; context = PrivateWidgetContextPayload(value.context)
+        generatedAt = value.generatedAt; expiresAt = value.expiresAt; condition = value.condition.rawValue
+        applications = value.applications.map(PrivateWidgetApplicationPayload.init)
+        operations = try value.operations.map(PrivateWidgetOperationPayload.init); refresh = try PrivateWidgetRefreshPayload(value.refresh)
+        issues = value.issues.map(\.rawValue).sorted(); supportedActions = value.supportedActions.map(\.rawValue).sorted()
+        reloadIntent = value.reloadIntent.map(PrivateWidgetReloadPayload.init)
+    }
+
+    func reconstruct() throws -> WidgetProjection {
+        guard let conditionValue = WidgetProjectionCondition(rawValue: condition) else { throw PrivateStoreFailure.make(.integrityFailure) }
+        let issueValues = try issues.map { raw -> WidgetPublicIssue in
+            guard let value = WidgetPublicIssue(rawValue: raw) else { throw PrivateStoreFailure.make(.integrityFailure) }
+            return value
+        }
+        let actionValues = try supportedActions.map { raw -> WidgetActionKind in
+            guard let value = WidgetActionKind(rawValue: raw) else { throw PrivateStoreFailure.make(.integrityFailure) }
+            return value
+        }
+        guard Set(issueValues).count == issueValues.count, issueValues.map(\.rawValue).sorted() == issues,
+              Set(actionValues).count == actionValues.count, actionValues.map(\.rawValue).sorted() == supportedActions else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try WidgetProjection(
+            identity: identity,
+            context: context.reconstruct(),
+            generatedAt: generatedAt,
+            expiresAt: expiresAt,
+            condition: conditionValue,
+            applications: try applications.map { try $0.reconstruct() },
+            operations: try operations.map { try $0.reconstruct() },
+            refresh: refresh.reconstruct(),
+            issues: issueValues,
+            supportedActions: Set(actionValues),
+            reloadIntent: try reloadIntent?.reconstruct()
+        )
+    }
+}
+
+private struct PrivateIdentityReportPayload: Codable, Sendable {
+    let identityID: IdentityID
+    let signingKey: SigningIdentityKey
+    let keyOwner: KeyOwnerScope
+    let scope: Scope
+    let generations: ContextGenerations
+    let revision: UInt64
+    let lifecycleStatus: String
+    let keyAvailability: String
+    let keyCorrespondence: String
+    let certificate: PrivateCertificateMetadataPayload
+    let profileMembership: PrivateIdentityMembershipPayload
+    let observedAt: Date
+
+    private enum Keys: String, CaseIterable {
+        case identityID, signingKey, keyOwner, scope, generations, revision, lifecycleStatus
+        case keyAvailability, keyCorrespondence, certificate, profileMembership, observedAt
+    }
+
+    init(_ value: IdentityReport) {
+        identityID = value.identityID
+        signingKey = value.signingKey
+        keyOwner = value.keyOwner
+        scope = value.scope
+        generations = value.generations
+        revision = value.revision.rawValue
+        lifecycleStatus = value.lifecycleStatus.rawValue
+        keyAvailability = value.keyAvailability.rawValue
+        keyCorrespondence = value.keyCorrespondence.rawValue
+        certificate = PrivateCertificateMetadataPayload(value.certificate)
+        profileMembership = PrivateIdentityMembershipPayload(value.profileMembership)
+        observedAt = value.observedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        identityID = try container.decode(IdentityID.self, forKey: PrivateStoreCodingKey("identityID"))
+        signingKey = try container.decode(SigningIdentityKey.self, forKey: PrivateStoreCodingKey("signingKey"))
+        keyOwner = try container.decode(KeyOwnerScope.self, forKey: PrivateStoreCodingKey("keyOwner"))
+        scope = try container.decode(Scope.self, forKey: PrivateStoreCodingKey("scope"))
+        generations = try container.decode(ContextGenerations.self, forKey: PrivateStoreCodingKey("generations"))
+        revision = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("revision"))
+        lifecycleStatus = try container.decode(String.self, forKey: PrivateStoreCodingKey("lifecycleStatus"))
+        keyAvailability = try container.decode(String.self, forKey: PrivateStoreCodingKey("keyAvailability"))
+        keyCorrespondence = try container.decode(String.self, forKey: PrivateStoreCodingKey("keyCorrespondence"))
+        certificate = try container.decode(PrivateCertificateMetadataPayload.self, forKey: PrivateStoreCodingKey("certificate"))
+        profileMembership = try container.decode(PrivateIdentityMembershipPayload.self, forKey: PrivateStoreCodingKey("profileMembership"))
+        observedAt = try container.decode(Date.self, forKey: PrivateStoreCodingKey("observedAt"))
+    }
+
+    func reconstruct() throws -> IdentityReport {
+        guard let lifecycle = IdentityLifecycleStatus(rawValue: lifecycleStatus),
+              let availability = IdentityKeyAvailability(rawValue: keyAvailability),
+              let correspondence = IdentityKeyCorrespondence(rawValue: keyCorrespondence) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try IdentityReport(
+            identityID: identityID,
+            signingKey: signingKey,
+            keyOwner: keyOwner,
+            scope: scope,
+            generations: generations,
+            revision: IdentityRevision(rawValue: revision),
+            lifecycleStatus: lifecycle,
+            keyAvailability: availability,
+            keyCorrespondence: correspondence,
+            certificate: certificate.reconstruct(),
+            profileMembership: profileMembership.reconstruct(),
+            observedAt: observedAt
+        )
+    }
+}
+
+private struct PrivateCertificateMetadataPayload: Codable, Sendable {
+    let certificateID: CertificateID
+    let publicKeyFingerprint: PublicKeyFingerprint
+    let subject: String?
+    let issuer: String?
+    let teamClaim: AccountTeamKey?
+    let remoteCertificateID: AppleResourceID?
+    let notBefore: Date
+    let notAfter: Date
+    let issuerTrust: String
+    let revocationStatus: String
+    let revocationEvidenceLevel: EvidenceLevel?
+    let revocationObservedAt: Date?
+
+    private enum Keys: String, CaseIterable {
+        case certificateID, publicKeyFingerprint, subject, issuer, teamClaim, remoteCertificateID
+        case notBefore, notAfter, issuerTrust, revocationStatus, revocationEvidenceLevel, revocationObservedAt
+    }
+
+    init(_ value: CertificateMetadata) {
+        certificateID = value.certificateID
+        publicKeyFingerprint = value.publicKeyFingerprint
+        subject = value.subject?.rawValue
+        issuer = value.issuer?.rawValue
+        teamClaim = value.teamClaim
+        remoteCertificateID = value.remoteCertificateID
+        notBefore = value.validity.notBefore
+        notAfter = value.validity.notAfter
+        issuerTrust = value.issuerTrust.rawValue
+        revocationStatus = value.revocation.status.rawValue
+        revocationEvidenceLevel = value.revocation.evidenceLevel
+        revocationObservedAt = value.revocation.observedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: Set(Keys.allCases.map(\.rawValue)).subtracting([
+                "subject", "issuer", "teamClaim", "remoteCertificateID",
+                "revocationEvidenceLevel", "revocationObservedAt"
+            ]),
+            allowed: Set(Keys.allCases.map(\.rawValue)),
+            decoder: decoder
+        )
+        certificateID = try container.decode(CertificateID.self, forKey: PrivateStoreCodingKey("certificateID"))
+        publicKeyFingerprint = try container.decode(PublicKeyFingerprint.self, forKey: PrivateStoreCodingKey("publicKeyFingerprint"))
+        subject = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("subject"))
+        issuer = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("issuer"))
+        teamClaim = try container.decodeIfPresent(AccountTeamKey.self, forKey: PrivateStoreCodingKey("teamClaim"))
+        remoteCertificateID = try container.decodeIfPresent(AppleResourceID.self, forKey: PrivateStoreCodingKey("remoteCertificateID"))
+        notBefore = try container.decode(Date.self, forKey: PrivateStoreCodingKey("notBefore"))
+        notAfter = try container.decode(Date.self, forKey: PrivateStoreCodingKey("notAfter"))
+        issuerTrust = try container.decode(String.self, forKey: PrivateStoreCodingKey("issuerTrust"))
+        revocationStatus = try container.decode(String.self, forKey: PrivateStoreCodingKey("revocationStatus"))
+        revocationEvidenceLevel = try container.decodeIfPresent(EvidenceLevel.self, forKey: PrivateStoreCodingKey("revocationEvidenceLevel"))
+        revocationObservedAt = try container.decodeIfPresent(Date.self, forKey: PrivateStoreCodingKey("revocationObservedAt"))
+    }
+
+    func reconstruct() throws -> CertificateMetadata {
+        guard let trust = IdentityIssuerTrust(rawValue: issuerTrust),
+              let status = CertificateRevocationStatus(rawValue: revocationStatus) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try CertificateMetadata(
+            certificateID: certificateID,
+            publicKeyFingerprint: publicKeyFingerprint,
+            subject: try subject.map { try CertificateDistinguishedName(rawValue: $0) },
+            issuer: try issuer.map { try CertificateDistinguishedName(rawValue: $0) },
+            teamClaim: teamClaim,
+            remoteCertificateID: remoteCertificateID,
+            validity: CertificateValidity(notBefore: notBefore, notAfter: notAfter),
+            issuerTrust: trust,
+            revocation: CertificateRevocationEvidence(
+                status: status,
+                evidenceLevel: revocationEvidenceLevel,
+                observedAt: revocationObservedAt
+            )
+        )
+    }
+}
+
+private struct PrivateIdentityMembershipPayload: Codable, Sendable {
+    let status: String
+    let profileIDs: [ProfileID]
+
+    private enum Keys: String, CaseIterable { case status, profileIDs }
+
+    init(_ value: IdentityProfileMembership) {
+        status = value.status.rawValue
+        profileIDs = value.profileIDs
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        status = try container.decode(String.self, forKey: PrivateStoreCodingKey("status"))
+        profileIDs = try container.decode([ProfileID].self, forKey: PrivateStoreCodingKey("profileIDs"))
+    }
+
+    func reconstruct() throws -> IdentityProfileMembership {
+        guard let value = ProfileMembershipStatus(rawValue: status) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try IdentityProfileMembership(status: value, profileIDs: profileIDs)
+    }
+}
+
+private struct PrivatePairingPeerPayload: Codable, Sendable {
+    let deviceID: DeviceID
+    let protocolKind: String
+    let liveIdentifier: String
+    let publicKeyFingerprint: PublicKeyFingerprint
+
+    init(_ value: PairingPeerBinding) {
+        deviceID = value.deviceID
+        protocolKind = value.protocolKind.rawValue
+        liveIdentifier = value.liveIdentifier.rawValue
+        publicKeyFingerprint = value.publicKeyFingerprint
+    }
+
+    func reconstruct() throws -> PairingPeerBinding {
+        guard let pairingProtocol = PairingProtocol(rawValue: protocolKind) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return PairingPeerBinding(
+            deviceID: deviceID,
+            protocolKind: pairingProtocol,
+            liveIdentifier: try DevicePeerIdentifier(liveIdentifier),
+            publicKeyFingerprint: publicKeyFingerprint
+        )
+    }
+}
+
+private struct PrivatePairingRecordPayload: Codable, Sendable {
+    let identity: PairingRecordIdentity
+    let peer: PrivatePairingPeerPayload
+    let revision: UInt64
+    let formatVersion: UInt16
+    let credential: SecretRef
+    let scope: Scope
+    let generations: ContextGenerations
+    let status: String
+
+    private enum Keys: String, CaseIterable { case identity, peer, revision, formatVersion, credential, scope, generations, status }
+
+    init(_ value: PairingRecordRef) {
+        identity = value.identity
+        peer = PrivatePairingPeerPayload(value.peer)
+        revision = value.revision
+        formatVersion = value.formatVersion
+        credential = value.credential
+        scope = value.scope
+        generations = value.generations
+        status = value.status.rawValue
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        identity = try container.decode(PairingRecordIdentity.self, forKey: PrivateStoreCodingKey("identity"))
+        peer = try container.decode(PrivatePairingPeerPayload.self, forKey: PrivateStoreCodingKey("peer"))
+        revision = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("revision"))
+        formatVersion = try container.decode(UInt16.self, forKey: PrivateStoreCodingKey("formatVersion"))
+        credential = try container.decode(SecretRef.self, forKey: PrivateStoreCodingKey("credential"))
+        scope = try container.decode(Scope.self, forKey: PrivateStoreCodingKey("scope"))
+        generations = try container.decode(ContextGenerations.self, forKey: PrivateStoreCodingKey("generations"))
+        status = try container.decode(String.self, forKey: PrivateStoreCodingKey("status"))
+    }
+
+    func reconstruct() throws -> PairingRecordRef {
+        guard let recordStatus = PairingRecordStatus(rawValue: status) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try PairingRecordRef(
+            identity: identity,
+            peer: peer.reconstruct(),
+            revision: revision,
+            formatVersion: formatVersion,
+            credential: credential,
+            scope: scope,
+            generations: generations,
+            status: recordStatus
+        )
+    }
+}
+
+private struct PrivateDeviceIdentityPayload: Codable, Sendable {
+    let peer: PrivatePairingPeerPayload
+    let model: String?
+    let productType: String?
+    let operatingSystemBuild: String
+    let evidence: RedactedEvidence
+
+    private enum Keys: String, CaseIterable { case peer, model, productType, operatingSystemBuild, evidence }
+
+    init(_ value: DeviceIdentitySnapshot) {
+        peer = PrivatePairingPeerPayload(value.peer)
+        model = value.model
+        productType = value.productType
+        operatingSystemBuild = value.operatingSystemBuild
+        evidence = value.evidence
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: Set(Keys.allCases.map(\.rawValue)).subtracting(["model", "productType"]),
+            allowed: Set(Keys.allCases.map(\.rawValue)),
+            decoder: decoder
+        )
+        peer = try container.decode(PrivatePairingPeerPayload.self, forKey: PrivateStoreCodingKey("peer"))
+        model = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("model"))
+        productType = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("productType"))
+        operatingSystemBuild = try container.decode(String.self, forKey: PrivateStoreCodingKey("operatingSystemBuild"))
+        evidence = try container.decode(RedactedEvidence.self, forKey: PrivateStoreCodingKey("evidence"))
+    }
+
+    func reconstruct() throws -> DeviceIdentitySnapshot {
+        try DeviceIdentitySnapshot(
+            peer: peer.reconstruct(),
+            model: model,
+            productType: productType,
+            operatingSystemBuild: operatingSystemBuild,
+            evidence: evidence
+        )
+    }
+}
+
+private struct PrivateOwnerRecordEnvelope: Codable, Sendable {
+    let formatIdentifier: String
+    let formatVersion: Int64
+    let recordTypeCode: Int16
+    let payload: Data
+
+    private enum Keys: String, CaseIterable { case formatIdentifier, formatVersion, recordTypeCode, payload }
+
+    init(formatIdentifier: String, formatVersion: Int64, recordTypeCode: Int16, payload: Data) {
+        self.formatIdentifier = formatIdentifier
+        self.formatVersion = formatVersion
+        self.recordTypeCode = recordTypeCode
+        self.payload = payload
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        guard Set(container.allKeys.map(\.stringValue)) == Set(Keys.allCases.map(\.rawValue)) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid owner-record envelope shape."))
+        }
+        formatIdentifier = try container.decode(String.self, forKey: PrivateStoreCodingKey("formatIdentifier"))
+        formatVersion = try container.decode(Int64.self, forKey: PrivateStoreCodingKey("formatVersion"))
+        recordTypeCode = try container.decode(Int16.self, forKey: PrivateStoreCodingKey("recordTypeCode"))
+        payload = try container.decode(Data.self, forKey: PrivateStoreCodingKey("payload"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(formatIdentifier, forKey: PrivateStoreCodingKey("formatIdentifier"))
+        try container.encode(formatVersion, forKey: PrivateStoreCodingKey("formatVersion"))
+        try container.encode(recordTypeCode, forKey: PrivateStoreCodingKey("recordTypeCode"))
+        try container.encode(payload, forKey: PrivateStoreCodingKey("payload"))
+    }
+}
+
+private func requireExactKeys(
+    _ container: KeyedDecodingContainer<PrivateStoreCodingKey>,
+    expected: Set<String>,
+    decoder: Decoder
+) throws {
+    guard Set(container.allKeys.map(\.stringValue)) == expected else {
+        throw DecodingError.dataCorrupted(.init(
+            codingPath: decoder.codingPath,
+            debugDescription: "A private owner-record value has an unsupported shape."
+        ))
+    }
+}
+
+private func requireKeySet(
+    _ container: KeyedDecodingContainer<PrivateStoreCodingKey>,
+    required: Set<String>,
+    allowed: Set<String>,
+    decoder: Decoder
+) throws {
+    let keys = Set(container.allKeys.map(\.stringValue))
+    guard required.isSubset(of: keys), keys.isSubset(of: allowed) else {
+        throw DecodingError.dataCorrupted(.init(
+            codingPath: decoder.codingPath,
+            debugDescription: "A private owner-record value has an unsupported shape."
+        ))
+    }
+}
+
+private struct PrivateAccountReferencePayload: Codable, Sendable {
+    let accountID: AccountID
+    let revision: AccountRecordRevision
+    let generation: AccountGeneration
+
+    init(_ value: AccountReference) {
+        accountID = value.accountID
+        revision = value.revision
+        generation = value.generation
+    }
+
+    var value: AccountReference { AccountReference(accountID: accountID, revision: revision, generation: generation) }
+}
+
+private struct PrivateTeamMembershipReferencePayload: Codable, Sendable {
+    let membershipID: TeamMembershipID
+    let accountTeam: AccountTeamKey
+    let revision: TeamMembershipRevision
+
+    init(_ value: TeamMembershipReference) {
+        membershipID = value.membershipID
+        accountTeam = value.accountTeam
+        revision = value.revision
+    }
+
+    var value: TeamMembershipReference {
+        TeamMembershipReference(membershipID: membershipID, accountTeam: accountTeam, revision: revision)
+    }
+}
+
+private struct PrivateAppleIdentityPayload: Codable, Sendable {
+    let realmID: String
+    let dsid: String
+
+    init(_ value: VerifiedAppleAccountIdentity) {
+        realmID = value.claim.realmID.rawValue
+        dsid = value.claim.dsid.rawValue
+    }
+
+    var value: VerifiedAppleAccountIdentity {
+        get throws {
+            VerifiedAppleAccountIdentity(claim: try AppleAccountIdentityClaim(
+                realmID: AppleRealmID(rawValue: realmID),
+                dsid: AppleDSID(rawValue: dsid)
+            ))
+        }
+    }
+}
+
+private struct PrivateAccountRecordPayload: Codable, Sendable {
+    let reference: PrivateAccountReferencePayload
+    let installationID: InstallationID
+    let emailLocator: String
+    let displayName: String?
+    let verifiedIdentity: PrivateAppleIdentityPayload?
+    let status: String
+    let selectedMembership: PrivateTeamMembershipReferencePayload?
+    let credentialReference: SecretRef?
+
+    init(_ value: AccountRecord) {
+        reference = PrivateAccountReferencePayload(value.reference)
+        installationID = value.installationID
+        emailLocator = value.emailLocator.rawValue
+        displayName = value.displayName
+        verifiedIdentity = value.verifiedIdentity.map(PrivateAppleIdentityPayload.init)
+        status = value.status.rawValue
+        selectedMembership = value.selectedMembership.map(PrivateTeamMembershipReferencePayload.init)
+        credentialReference = value.credentialReference
+    }
+
+    var value: AccountRecord {
+        get throws {
+            guard let lifecycle = AccountLifecycleStatus(rawValue: status) else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return try AccountRecord(
+                reference: reference.value,
+                installationID: installationID,
+                emailLocator: AccountEmailLocator(rawValue: emailLocator),
+                displayName: displayName,
+                verifiedIdentity: try verifiedIdentity?.value,
+                status: lifecycle,
+                selectedMembership: selectedMembership?.value,
+                credentialReference: credentialReference
+            )
+        }
+    }
+
+    private enum Keys: String, CaseIterable {
+        case reference, installationID, emailLocator, displayName, verifiedIdentity, status, selectedMembership, credentialReference
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        reference = try container.decode(PrivateAccountReferencePayload.self, forKey: PrivateStoreCodingKey("reference"))
+        installationID = try container.decode(InstallationID.self, forKey: PrivateStoreCodingKey("installationID"))
+        emailLocator = try container.decode(String.self, forKey: PrivateStoreCodingKey("emailLocator"))
+        displayName = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("displayName"))
+        verifiedIdentity = try container.decodeIfPresent(PrivateAppleIdentityPayload.self, forKey: PrivateStoreCodingKey("verifiedIdentity"))
+        status = try container.decode(String.self, forKey: PrivateStoreCodingKey("status"))
+        selectedMembership = try container.decodeIfPresent(PrivateTeamMembershipReferencePayload.self, forKey: PrivateStoreCodingKey("selectedMembership"))
+        credentialReference = try container.decodeIfPresent(SecretRef.self, forKey: PrivateStoreCodingKey("credentialReference"))
+        _ = try value
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(reference, forKey: PrivateStoreCodingKey("reference"))
+        try container.encode(installationID, forKey: PrivateStoreCodingKey("installationID"))
+        try container.encode(emailLocator, forKey: PrivateStoreCodingKey("emailLocator"))
+        try container.encode(displayName, forKey: PrivateStoreCodingKey("displayName"))
+        try container.encode(verifiedIdentity, forKey: PrivateStoreCodingKey("verifiedIdentity"))
+        try container.encode(status, forKey: PrivateStoreCodingKey("status"))
+        try container.encode(selectedMembership, forKey: PrivateStoreCodingKey("selectedMembership"))
+        try container.encode(credentialReference, forKey: PrivateStoreCodingKey("credentialReference"))
+    }
+}
+
+private struct PrivateTeamPermissionPayload: Codable, Sendable {
+    let code: String
+    let granted: Bool
+    let evidenceLevel: EvidenceLevel
+    let observedAtBits: UInt64
+
+    init(_ value: TeamPermissionEvidence) {
+        code = value.code.rawValue
+        granted = value.granted
+        evidenceLevel = value.evidenceLevel
+        observedAtBits = value.observedAt.timeIntervalSinceReferenceDate.bitPattern
+    }
+
+    var value: TeamPermissionEvidence {
+        get throws {
+            try TeamPermissionEvidence(
+                code: TeamPermissionCode(rawValue: code),
+                granted: granted,
+                evidenceLevel: evidenceLevel,
+                observedAt: Date(timeIntervalSinceReferenceDate: Double(bitPattern: observedAtBits))
+            )
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case code, granted, evidenceLevel, observedAtBits }
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        code = try container.decode(String.self, forKey: PrivateStoreCodingKey("code"))
+        granted = try container.decode(Bool.self, forKey: PrivateStoreCodingKey("granted"))
+        evidenceLevel = try container.decode(EvidenceLevel.self, forKey: PrivateStoreCodingKey("evidenceLevel"))
+        observedAtBits = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("observedAtBits"))
+        _ = try value
+    }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(code, forKey: PrivateStoreCodingKey("code"))
+        try container.encode(granted, forKey: PrivateStoreCodingKey("granted"))
+        try container.encode(evidenceLevel, forKey: PrivateStoreCodingKey("evidenceLevel"))
+        try container.encode(observedAtBits, forKey: PrivateStoreCodingKey("observedAtBits"))
+    }
+}
+
+private struct PrivateTeamQuotaPayload: Codable, Sendable {
+    let code: String
+    let observedValue: UInt64?
+    let limit: UInt64?
+    let evidenceLevel: EvidenceLevel
+    let observedAtBits: UInt64
+
+    init(_ value: TeamQuotaEvidence) {
+        code = value.code.rawValue
+        observedValue = value.observedValue
+        limit = value.limit
+        evidenceLevel = value.evidenceLevel
+        observedAtBits = value.observedAt.timeIntervalSinceReferenceDate.bitPattern
+    }
+
+    var value: TeamQuotaEvidence {
+        get throws {
+            try TeamQuotaEvidence(
+                code: TeamQuotaCode(rawValue: code),
+                observedValue: observedValue,
+                limit: limit,
+                evidenceLevel: evidenceLevel,
+                observedAt: Date(timeIntervalSinceReferenceDate: Double(bitPattern: observedAtBits))
+            )
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case code, observedValue, limit, evidenceLevel, observedAtBits }
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        code = try container.decode(String.self, forKey: PrivateStoreCodingKey("code"))
+        observedValue = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("observedValue"))
+        limit = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("limit"))
+        evidenceLevel = try container.decode(EvidenceLevel.self, forKey: PrivateStoreCodingKey("evidenceLevel"))
+        observedAtBits = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("observedAtBits"))
+        _ = try value
+    }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(code, forKey: PrivateStoreCodingKey("code"))
+        try container.encode(observedValue, forKey: PrivateStoreCodingKey("observedValue"))
+        try container.encode(limit, forKey: PrivateStoreCodingKey("limit"))
+        try container.encode(evidenceLevel, forKey: PrivateStoreCodingKey("evidenceLevel"))
+        try container.encode(observedAtBits, forKey: PrivateStoreCodingKey("observedAtBits"))
+    }
+}
+
+private struct PrivateTeamMembershipPayload: Codable, Sendable {
+    let reference: PrivateTeamMembershipReferencePayload
+    let displayName: String
+    let kind: String
+    let program: String
+    let permissions: [PrivateTeamPermissionPayload]
+    let quotas: [PrivateTeamQuotaPayload]
+    let fetchedAtBits: UInt64
+
+    init(_ value: TeamMembershipSnapshot) {
+        reference = PrivateTeamMembershipReferencePayload(value.reference)
+        displayName = value.displayName
+        kind = value.kind.rawValue
+        program = value.program.rawValue
+        permissions = value.permissionEvidence
+            .sorted { $0.code.rawValue < $1.code.rawValue }
+            .map(PrivateTeamPermissionPayload.init)
+        quotas = value.quotaEvidence
+            .sorted { $0.code.rawValue < $1.code.rawValue }
+            .map(PrivateTeamQuotaPayload.init)
+        fetchedAtBits = value.fetchedAt.timeIntervalSinceReferenceDate.bitPattern
+    }
+
+    var value: TeamMembershipSnapshot {
+        get throws {
+            guard let decodedKind = AppleTeamKind(rawValue: kind),
+                  let decodedProgram = AppleDeveloperProgram(rawValue: program) else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return try TeamMembershipSnapshot(
+                reference: reference.value,
+                displayName: displayName,
+                kind: decodedKind,
+                program: decodedProgram,
+                permissionEvidence: Set(try permissions.map { try $0.value }),
+                quotaEvidence: Set(try quotas.map { try $0.value }),
+                fetchedAt: Date(timeIntervalSinceReferenceDate: Double(bitPattern: fetchedAtBits))
+            )
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case reference, displayName, kind, program, permissions, quotas, fetchedAtBits }
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        reference = try container.decode(PrivateTeamMembershipReferencePayload.self, forKey: PrivateStoreCodingKey("reference"))
+        displayName = try container.decode(String.self, forKey: PrivateStoreCodingKey("displayName"))
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        program = try container.decode(String.self, forKey: PrivateStoreCodingKey("program"))
+        permissions = try container.decode([PrivateTeamPermissionPayload].self, forKey: PrivateStoreCodingKey("permissions"))
+        quotas = try container.decode([PrivateTeamQuotaPayload].self, forKey: PrivateStoreCodingKey("quotas"))
+        fetchedAtBits = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("fetchedAtBits"))
+        _ = try value
+    }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(reference, forKey: PrivateStoreCodingKey("reference"))
+        try container.encode(displayName, forKey: PrivateStoreCodingKey("displayName"))
+        try container.encode(kind, forKey: PrivateStoreCodingKey("kind"))
+        try container.encode(program, forKey: PrivateStoreCodingKey("program"))
+        try container.encode(permissions, forKey: PrivateStoreCodingKey("permissions"))
+        try container.encode(quotas, forKey: PrivateStoreCodingKey("quotas"))
+        try container.encode(fetchedAtBits, forKey: PrivateStoreCodingKey("fetchedAtBits"))
+    }
+}
+
+private struct PrivateProviderPolicyReferencePayload: Codable, Sendable {
+    let providerID: String
+    let revision: ProviderConfigurationRevision
+    init(_ value: ProviderPolicyReference) { providerID = value.providerID.rawValue; revision = value.revision }
+    var value: ProviderPolicyReference { get throws { try ProviderPolicyReference(providerID: ProviderID(rawValue: providerID), revision: revision) } }
+}
+
+private struct PrivateSessionReferencePayload: Codable, Sendable {
+    let sessionID: SessionID
+    let accountID: AccountID
+    let accountGeneration: AccountGeneration
+    let sessionGeneration: SessionGeneration
+    let providerPolicy: PrivateProviderPolicyReferencePayload
+    init(_ value: SessionReference) {
+        sessionID = value.sessionID
+        accountID = value.accountID
+        accountGeneration = value.accountGeneration
+        sessionGeneration = value.sessionGeneration
+        providerPolicy = PrivateProviderPolicyReferencePayload(value.providerPolicy)
+    }
+    var value: SessionReference {
+        get throws {
+            SessionReference(
+                sessionID: sessionID,
+                accountID: accountID,
+                accountGeneration: accountGeneration,
+                sessionGeneration: sessionGeneration,
+                providerPolicy: try providerPolicy.value
+            )
+        }
+    }
+}
+
+private struct PrivateAuthenticationSessionPayload: Codable, Sendable {
+    let reference: PrivateSessionReferencePayload
+    let verifiedIdentity: PrivateAppleIdentityPayload
+    let credentialReference: SecretRef
+    let installationID: InstallationID
+    let acquiredAtBits: UInt64
+    let lastAcceptedAtBits: UInt64?
+    let expiryDateBits: UInt64?
+    let expiryUnknown: Bool
+
+    init(_ value: AuthenticationSessionRecord) {
+        reference = PrivateSessionReferencePayload(value.reference)
+        verifiedIdentity = PrivateAppleIdentityPayload(value.verifiedIdentity)
+        credentialReference = value.credentialReference
+        installationID = value.credentialReference.scope.installationID
+        acquiredAtBits = value.acquiredAt.timeIntervalSinceReferenceDate.bitPattern
+        lastAcceptedAtBits = value.lastAcceptedAt.map { $0.timeIntervalSinceReferenceDate.bitPattern }
+        switch value.expiryEvidence {
+        case .known(let date): expiryDateBits = date.timeIntervalSinceReferenceDate.bitPattern; expiryUnknown = false
+        case .unknown: expiryDateBits = nil; expiryUnknown = true
+        }
+    }
+
+    var value: AuthenticationSessionRecord {
+        get throws {
+            let expiry: SessionExpiryEvidence
+            if expiryUnknown {
+                guard expiryDateBits == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
+                expiry = .unknown
+            } else {
+                guard let expiryDateBits else { throw PrivateStoreFailure.make(.integrityFailure) }
+                expiry = .known(Date(timeIntervalSinceReferenceDate: Double(bitPattern: expiryDateBits)))
+            }
+            return try AuthenticationSessionRecord(
+                reference: reference.value,
+                verifiedIdentity: verifiedIdentity.value,
+                credentialReference: credentialReference,
+                installationID: installationID,
+                acquiredAt: Date(timeIntervalSinceReferenceDate: Double(bitPattern: acquiredAtBits)),
+                lastAcceptedAt: lastAcceptedAtBits.map { Date(timeIntervalSinceReferenceDate: Double(bitPattern: $0)) },
+                expiryEvidence: expiry
+            )
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case reference, verifiedIdentity, credentialReference, installationID, acquiredAtBits, lastAcceptedAtBits, expiryDateBits, expiryUnknown }
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        reference = try container.decode(PrivateSessionReferencePayload.self, forKey: PrivateStoreCodingKey("reference"))
+        verifiedIdentity = try container.decode(PrivateAppleIdentityPayload.self, forKey: PrivateStoreCodingKey("verifiedIdentity"))
+        credentialReference = try container.decode(SecretRef.self, forKey: PrivateStoreCodingKey("credentialReference"))
+        installationID = try container.decode(InstallationID.self, forKey: PrivateStoreCodingKey("installationID"))
+        acquiredAtBits = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("acquiredAtBits"))
+        lastAcceptedAtBits = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("lastAcceptedAtBits"))
+        expiryDateBits = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("expiryDateBits"))
+        expiryUnknown = try container.decode(Bool.self, forKey: PrivateStoreCodingKey("expiryUnknown"))
+        _ = try value
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(reference, forKey: PrivateStoreCodingKey("reference"))
+        try container.encode(verifiedIdentity, forKey: PrivateStoreCodingKey("verifiedIdentity"))
+        try container.encode(credentialReference, forKey: PrivateStoreCodingKey("credentialReference"))
+        try container.encode(installationID, forKey: PrivateStoreCodingKey("installationID"))
+        try container.encode(acquiredAtBits, forKey: PrivateStoreCodingKey("acquiredAtBits"))
+        try container.encode(lastAcceptedAtBits, forKey: PrivateStoreCodingKey("lastAcceptedAtBits"))
+        try container.encode(expiryDateBits, forKey: PrivateStoreCodingKey("expiryDateBits"))
+        try container.encode(expiryUnknown, forKey: PrivateStoreCodingKey("expiryUnknown"))
+    }
+}
+
+/// Private codec projection for Settings. It uses SettingValue's typed public accessors and
+/// validated constructors; the Domain value remains non-Codable and its storage stays private.
+private struct PrivateConfigSnapshotPayload: Codable, Sendable {
+    let id: ConfigSnapshotID
+    let scope: SettingScope
+    let settings: [PrivateConfigurationSettingPayload]
+    let compatibilityEntries: [PrivateConfigurationCompatibilityPayload]
+
+    init(_ snapshot: ConfigSnapshot) {
+        id = snapshot.id
+        scope = snapshot.scope
+        settings = snapshot.settings.map(PrivateConfigurationSettingPayload.init)
+        compatibilityEntries = snapshot.compatibilityEntries.map(PrivateConfigurationCompatibilityPayload.init)
+    }
+
+    var value: ConfigSnapshot {
+        get throws {
+            let decodedSettings = try settings.map { try $0.value }
+            let decodedCompatibility = try compatibilityEntries.map { try $0.value }
+            return try ConfigSnapshot(
+                id: ConfigSnapshotID(scope: id.scope, schemaVersion: id.schemaVersion, revision: id.revision),
+                scope: scope,
+                settings: decodedSettings,
+                compatibilityEntries: decodedCompatibility
+            )
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case id, scope, settings, compatibilityEntries }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try Self.requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        id = try container.decode(ConfigSnapshotID.self, forKey: PrivateStoreCodingKey("id"))
+        scope = try container.decode(SettingScope.self, forKey: PrivateStoreCodingKey("scope"))
+        settings = try container.decode([PrivateConfigurationSettingPayload].self, forKey: PrivateStoreCodingKey("settings"))
+        compatibilityEntries = try container.decode(
+            [PrivateConfigurationCompatibilityPayload].self,
+            forKey: PrivateStoreCodingKey("compatibilityEntries")
+        )
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(id, forKey: PrivateStoreCodingKey("id"))
+        try container.encode(scope, forKey: PrivateStoreCodingKey("scope"))
+        try container.encode(settings, forKey: PrivateStoreCodingKey("settings"))
+        try container.encode(compatibilityEntries, forKey: PrivateStoreCodingKey("compatibilityEntries"))
+    }
+
+    private static func requireExactKeys(
+        _ container: KeyedDecodingContainer<PrivateStoreCodingKey>,
+        expected: Set<String>,
+        decoder: Decoder
+    ) throws {
+        let actual = Set(container.allKeys.map(\.stringValue))
+        guard actual == expected else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid settings payload shape."))
+        }
+    }
+}
+
+private struct PrivateConfigurationSettingPayload: Codable, Sendable {
+    let id: String
+    let scope: SettingScope
+    let valuePayload: PrivateSettingValuePayload
+    let businessOwner: ConfigurationModule
+
+    init(_ setting: ConfigurationSetting) {
+        id = setting.identity.id.rawValue
+        scope = setting.identity.scope
+        valuePayload = PrivateSettingValuePayload(setting.value)
+        businessOwner = setting.businessOwner
+    }
+
+    var value: ConfigurationSetting {
+        get throws {
+            ConfigurationSetting(
+                identity: SettingIdentity(id: try SettingID(id), scope: scope),
+                value: try valuePayload.value,
+                businessOwner: businessOwner
+            )
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        let expected: Set<String> = ["id", "scope", "value", "businessOwner"]
+        guard Set(container.allKeys.map(\.stringValue)) == expected else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid setting payload shape."))
+        }
+        id = try container.decode(String.self, forKey: PrivateStoreCodingKey("id"))
+        scope = try container.decode(SettingScope.self, forKey: PrivateStoreCodingKey("scope"))
+        valuePayload = try container.decode(PrivateSettingValuePayload.self, forKey: PrivateStoreCodingKey("value"))
+        businessOwner = try container.decode(ConfigurationModule.self, forKey: PrivateStoreCodingKey("businessOwner"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(id, forKey: PrivateStoreCodingKey("id"))
+        try container.encode(scope, forKey: PrivateStoreCodingKey("scope"))
+        try container.encode(valuePayload, forKey: PrivateStoreCodingKey("value"))
+        try container.encode(businessOwner, forKey: PrivateStoreCodingKey("businessOwner"))
+    }
+}
+
+private struct PrivateConfigurationCompatibilityPayload: Codable, Sendable {
+    let legacyKey: String
+    let valuePayload: PrivateSettingValuePayload
+
+    init(_ entry: ConfigurationCompatibilityEntry) {
+        legacyKey = entry.legacyKey
+        valuePayload = PrivateSettingValuePayload(entry.value)
+    }
+
+    var value: ConfigurationCompatibilityEntry {
+        get throws { try ConfigurationCompatibilityEntry(legacyKey: legacyKey, value: valuePayload.value) }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        let expected: Set<String> = ["legacyKey", "value"]
+        guard Set(container.allKeys.map(\.stringValue)) == expected else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid compatibility payload shape."))
+        }
+        legacyKey = try container.decode(String.self, forKey: PrivateStoreCodingKey("legacyKey"))
+        valuePayload = try container.decode(PrivateSettingValuePayload.self, forKey: PrivateStoreCodingKey("value"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(legacyKey, forKey: PrivateStoreCodingKey("legacyKey"))
+        try container.encode(valuePayload, forKey: PrivateStoreCodingKey("value"))
+    }
+}
+
+private struct PrivateSettingValuePayload: Codable, Sendable {
+    let kind: SettingValueKind
+    let boolean: Bool?
+    let integer: Int64?
+    let decimalBits: UInt64?
+    let string: String?
+    let dateBits: UInt64?
+    let stringList: [String]?
+    let stringMap: [PrivateSettingMapEntryPayload]?
+
+    init(_ value: SettingValue) {
+        kind = value.kind
+        boolean = value.booleanValue
+        integer = value.integerValue
+        decimalBits = value.decimalValue?.bitPattern
+        string = value.stringValue
+        dateBits = value.dateValue.map { $0.timeIntervalSinceReferenceDate.bitPattern }
+        stringList = value.stringListValue
+        stringMap = value.stringMapValue?.entries.map(PrivateSettingMapEntryPayload.init)
+    }
+
+    var value: SettingValue {
+        get throws {
+            switch kind {
+            case .boolean:
+                guard let boolean else { throw Self.invalid() }
+                return SettingValue(boolean: boolean)
+            case .integer:
+                guard let integer else { throw Self.invalid() }
+                return SettingValue(integer: integer)
+            case .decimal:
+                guard let decimalBits else { throw Self.invalid() }
+                return try SettingValue(decimal: Double(bitPattern: decimalBits))
+            case .string:
+                guard let string else { throw Self.invalid() }
+                return try SettingValue(string: string)
+            case .date:
+                guard let dateBits else { throw Self.invalid() }
+                return try SettingValue(date: Date(timeIntervalSinceReferenceDate: Double(bitPattern: dateBits)))
+            case .stringList:
+                guard let stringList else { throw Self.invalid() }
+                return try SettingValue(stringList: stringList)
+            case .stringMap:
+                guard let stringMap else { throw Self.invalid() }
+                let entries = try stringMap.map { try SettingMapEntry(key: $0.key, value: $0.value) }
+                return SettingValue(stringMap: try SettingStringMap(entries: entries))
+            }
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        let keys = Set(container.allKeys.map(\.stringValue))
+        kind = try container.decode(SettingValueKind.self, forKey: PrivateStoreCodingKey("kind"))
+        let field: String
+        switch kind {
+        case .boolean: field = "boolean"
+        case .integer: field = "integer"
+        case .decimal: field = "decimalBits"
+        case .string: field = "string"
+        case .date: field = "dateBits"
+        case .stringList: field = "stringList"
+        case .stringMap: field = "stringMap"
+        }
+        guard keys == ["kind", field] else { throw Self.invalid() }
+        boolean = try container.decodeIfPresent(Bool.self, forKey: PrivateStoreCodingKey("boolean"))
+        integer = try container.decodeIfPresent(Int64.self, forKey: PrivateStoreCodingKey("integer"))
+        decimalBits = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("decimalBits"))
+        string = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("string"))
+        dateBits = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("dateBits"))
+        stringList = try container.decodeIfPresent([String].self, forKey: PrivateStoreCodingKey("stringList"))
+        stringMap = try container.decodeIfPresent([PrivateSettingMapEntryPayload].self, forKey: PrivateStoreCodingKey("stringMap"))
+        _ = try value
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(kind, forKey: PrivateStoreCodingKey("kind"))
+        switch kind {
+        case .boolean: try container.encode(boolean, forKey: PrivateStoreCodingKey("boolean"))
+        case .integer: try container.encode(integer, forKey: PrivateStoreCodingKey("integer"))
+        case .decimal: try container.encode(decimalBits, forKey: PrivateStoreCodingKey("decimalBits"))
+        case .string: try container.encode(string, forKey: PrivateStoreCodingKey("string"))
+        case .date: try container.encode(dateBits, forKey: PrivateStoreCodingKey("dateBits"))
+        case .stringList: try container.encode(stringList, forKey: PrivateStoreCodingKey("stringList"))
+        case .stringMap: try container.encode(stringMap, forKey: PrivateStoreCodingKey("stringMap"))
+        }
+    }
+
+    private static func invalid() -> Failure {
+        PrivateStoreFailure.make(.integrityFailure)
+    }
+}
+
+private struct PrivateSettingMapEntryPayload: Codable, Sendable {
+    let key: String
+    let value: String
+
+    init(_ entry: SettingMapEntry) { key = entry.key; value = entry.value }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        guard Set(container.allKeys.map(\.stringValue)) == ["key", "value"] else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid map entry shape."))
+        }
+        key = try container.decode(String.self, forKey: PrivateStoreCodingKey("key"))
+        value = try container.decode(String.self, forKey: PrivateStoreCodingKey("value"))
+        _ = try SettingMapEntry(key: key, value: value)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(key, forKey: PrivateStoreCodingKey("key"))
+        try container.encode(value, forKey: PrivateStoreCodingKey("value"))
+    }
+}
+
+private struct PrivateProviderRecordPayload: Codable, Sendable {
+    let stateID: ProviderStateID
+    let scope: ProviderScope
+    let revision: ProviderStateRevision
+    let provisioningStatus: ADIProvisioningStatus
+    let adiIdentifierReference: SecretRef?
+    let adiBlobReference: SecretRef?
+    let libraryManifestDigest: ByStoreDomain.SHA256Digest?
+    let protectedGenerations: ContextGenerations
+
+    private enum Keys: String, CaseIterable { case stateID, scope, revision, provisioningStatus, adiIdentifierReference, adiBlobReference, libraryManifestDigest, protectedGenerations }
+
+    init(
+        stateID: ProviderStateID,
+        scope: ProviderScope,
+        revision: ProviderStateRevision,
+        provisioningStatus: ADIProvisioningStatus,
+        adiIdentifierReference: SecretRef?,
+        adiBlobReference: SecretRef?,
+        libraryManifestDigest: ByStoreDomain.SHA256Digest?,
+        protectedGenerations: ContextGenerations
+    ) {
+        self.stateID = stateID
+        self.scope = scope
+        self.revision = revision
+        self.provisioningStatus = provisioningStatus
+        self.adiIdentifierReference = adiIdentifierReference
+        self.adiBlobReference = adiBlobReference
+        self.libraryManifestDigest = libraryManifestDigest
+        self.protectedGenerations = protectedGenerations
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        guard Set(container.allKeys.map(\.stringValue)) == Set(Keys.allCases.map(\.rawValue)) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid provider payload shape."))
+        }
+        stateID = try container.decode(ProviderStateID.self, forKey: PrivateStoreCodingKey("stateID"))
+        scope = try container.decode(ProviderScope.self, forKey: PrivateStoreCodingKey("scope"))
+        revision = try container.decode(ProviderStateRevision.self, forKey: PrivateStoreCodingKey("revision"))
+        provisioningStatus = try container.decode(ADIProvisioningStatus.self, forKey: PrivateStoreCodingKey("provisioningStatus"))
+        adiIdentifierReference = try container.decodeIfPresent(SecretRef.self, forKey: PrivateStoreCodingKey("adiIdentifierReference"))
+        adiBlobReference = try container.decodeIfPresent(SecretRef.self, forKey: PrivateStoreCodingKey("adiBlobReference"))
+        libraryManifestDigest = try container.decodeIfPresent(SHA256Digest.self, forKey: PrivateStoreCodingKey("libraryManifestDigest"))
+        protectedGenerations = try container.decode(ContextGenerations.self, forKey: PrivateStoreCodingKey("protectedGenerations"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(stateID, forKey: PrivateStoreCodingKey("stateID"))
+        try container.encode(scope, forKey: PrivateStoreCodingKey("scope"))
+        try container.encode(revision, forKey: PrivateStoreCodingKey("revision"))
+        try container.encode(provisioningStatus, forKey: PrivateStoreCodingKey("provisioningStatus"))
+        try container.encode(adiIdentifierReference, forKey: PrivateStoreCodingKey("adiIdentifierReference"))
+        try container.encode(adiBlobReference, forKey: PrivateStoreCodingKey("adiBlobReference"))
+        try container.encode(libraryManifestDigest, forKey: PrivateStoreCodingKey("libraryManifestDigest"))
+        try container.encode(protectedGenerations, forKey: PrivateStoreCodingKey("protectedGenerations"))
+    }
+}
+
+private struct PrivateArtifactRecordPayload: Codable, Sendable {
+    let id: ArtifactID
+    let byteCount: UInt64
+    let manifestID: ManifestID?
+    let storageReferenceID: UUID
+
+    init(id: ArtifactID, byteCount: UInt64, manifestID: ManifestID?, storageReferenceID: UUID) {
+        self.id = id
+        self.byteCount = byteCount
+        self.manifestID = manifestID
+        self.storageReferenceID = storageReferenceID
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        let keys = Set(container.allKeys.map(\.stringValue))
+        let required = Set(["id", "byteCount", "storageReferenceID"])
+        let allowed = required.union(["manifestID"])
+        guard required.isSubset(of: keys), keys.isSubset(of: allowed) else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "The artifact record payload has an unsupported shape."
+            ))
+        }
+        id = try container.decode(ArtifactID.self, forKey: PrivateStoreCodingKey("id"))
+        byteCount = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("byteCount"))
+        manifestID = try container.decodeIfPresent(ManifestID.self, forKey: PrivateStoreCodingKey("manifestID"))
+        storageReferenceID = try container.decode(UUID.self, forKey: PrivateStoreCodingKey("storageReferenceID"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(id, forKey: PrivateStoreCodingKey("id"))
+        try container.encode(byteCount, forKey: PrivateStoreCodingKey("byteCount"))
+        try container.encodeIfPresent(manifestID, forKey: PrivateStoreCodingKey("manifestID"))
+        try container.encode(storageReferenceID, forKey: PrivateStoreCodingKey("storageReferenceID"))
+    }
+
+    func reconstruct() throws -> ArtifactRef {
+        try ArtifactRef(
+            id: id,
+            byteCount: byteCount,
+            manifestID: manifestID,
+            storageReferenceID: storageReferenceID
+        )
+    }
+}
+
+private struct PrivateStoreCodingKey: CodingKey, Hashable {
+    let stringValue: String
+    let intValue: Int?
+
+    init(_ stringValue: String) {
+        self.stringValue = stringValue
+        self.intValue = nil
+    }
+
+    init?(stringValue: String) {
+        self.stringValue = stringValue
+        self.intValue = nil
+    }
+
+    init?(intValue: Int) {
+        self.stringValue = String(intValue)
+        self.intValue = intValue
+    }
+}
+
+private enum PrivatePersistenceKey {
+    private struct KeyMaterial: Codable {
+        let owner: Int16
+        let kind: Int16
+        let components: [Data]
+    }
+
+    private struct ScopeMaterial: Codable {
+        let scope: Scope
+        let generations: ContextGenerations
+    }
+
+    static func encode<T: Encodable>(_ value: T) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(value)
+    }
+
+    static func decode<T: Codable>(_ type: T.Type, from data: Data) throws -> T {
+        let decoded = try JSONDecoder().decode(type, from: data)
+        // v1 accepts only the exact sorted-key representation produced by this codec. Besides
+        // making the byte format deterministic, this rejects unknown nested JSON members that
+        // synthesized Codable decoders would otherwise ignore.
+        guard try encode(decoded) == data else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return decoded
+    }
+
+    static func scope(_ scope: Scope, generations: ContextGenerations) throws -> String {
+        let material = try encode(ScopeMaterial(scope: scope, generations: generations))
+        return fingerprint(material)
+    }
+
+    static func record(_ key: StoreRecordKey) throws -> String {
+        let kind: Int16
+        let components: [Data]
+        switch key {
+        case .configuration(let value): kind = 1; components = [try encode(value)]
+        case .account(let value): kind = 2; components = [try encode(value)]
+        case .teamMembership(let value): kind = 3; components = [try encode(value)]
+        case .session(let value): kind = 4; components = [try encode(value)]
+        case .provider(let value): kind = 5; components = [try encode(value)]
+        case .identity(let value): kind = 6; components = [try encode(value)]
+        case .profileSet(let operation, let revision): kind = 7; components = [try encode(operation), try encode(revision)]
+        case .portalSnapshot(let scope, let kindValue, let revision):
+            kind = 8
+            components = [try encode(scope), Data(kindValue.rawValue.utf8), try encode(revision.rawValue)]
+        case .device(let value): kind = 9; components = [try encode(value)]
+        case .pairing(let value): kind = 10; components = [try encode(value)]
+        case .installedApplication(let value): kind = 11; components = [try encode(value)]
+        case .catalogApplication(let value): kind = 12; components = [try encode(value)]
+        case .artifact(let value): kind = 13; components = [try encode(value)]
+        case .signingArtifact(let value): kind = 14; components = [try encode(value)]
+        case .backup(let value): kind = 15; components = [try encode(value)]
+        case .operation(let value): kind = 16; components = [try encode(value)]
+        case .notification(let value): kind = 17; components = [try encode(value)]
+        case .widget(let value): kind = 18; components = [try encode(value)]
+        }
+        let material = try encode(KeyMaterial(owner: ownerCode(key.owner), kind: kind, components: components))
+        return fingerprint(material)
+    }
+
+    static func ownerCode(_ owner: StoreOwner) -> Int16 {
+        switch owner {
+        case .configuration: 1
+        case .accounts: 2
+        case .anisette: 3
+        case .identities: 4
+        case .provisioning: 5
+        case .portal: 6
+        case .devices: 7
+        case .appManagement: 8
+        case .catalog: 9
+        case .artifacts: 10
+        case .backups: 11
+        case .operations: 12
+        case .notifications: 13
+        case .widgets: 14
+        case .accountTransfer: 15
+        }
+    }
+
+    private static func fingerprint(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+}
