@@ -25,6 +25,7 @@
 		B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000009 /* BSTPST0001Tests.swift */; };
 		B1B1A0000000000000000011 /* BSTPST0002Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000012 /* BSTPST0002Tests.swift */; };
 		C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37000000000000000000002 /* BSTPST0003Tests.swift */; };
+		D37000000000000000000001 /* BSTPST0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37000000000000000000002 /* BSTPST0004Tests.swift */; };
 		7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */; };
 		A960E554861B3EAA3E09D077 /* ByStoreWorkflows in Frameworks */ = {isa = PBXBuildFile; productRef = 4C3C4289115A6D910F351EDB /* ByStoreWorkflows */; };
 		BDC1D0A7CD5E5D8A0B62C698 /* ByStoreWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -74,8 +75,10 @@
 		B1B1A0000000000000000009 /* BSTPST0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0001Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000012 /* BSTPST0002Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0002Tests.swift; sourceTree = "<group>"; };
 		C37000000000000000000002 /* BSTPST0003Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0003Tests.swift; sourceTree = "<group>"; };
+		D37000000000000000000002 /* BSTPST0004Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0004Tests.swift; sourceTree = "<group>"; };
 		97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0009Tests.swift; sourceTree = "<group>"; };
 		13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStoreBackupHelper.xcconfig; sourceTree = "<group>"; };
+		1AF48CBE4E374621AA85B787 /* ByStoreInfo.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = ByStoreInfo.plist; sourceTree = "<group>"; };
 		1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ByStoreIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStore.xcconfig; sourceTree = "<group>"; };
 		4D9D1D3BE4CBD888FFDC7325 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -212,6 +215,7 @@
 				B1B1A0000000000000000009 /* BSTPST0001Tests.swift */,
 				B1B1A0000000000000000012 /* BSTPST0002Tests.swift */,
 				C37000000000000000000002 /* BSTPST0003Tests.swift */,
+				D37000000000000000000002 /* BSTPST0004Tests.swift */,
 				97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */,
 			);
 			name = Integration;
@@ -222,6 +226,7 @@
 			isa = PBXGroup;
 			children = (
 				259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */,
+				1AF48CBE4E374621AA85B787 /* ByStoreInfo.plist */,
 				13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */,
 				A8C621D6F152067427531268 /* ByStoreWidgets.xcconfig */,
 			);
@@ -475,6 +480,7 @@
 				B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */,
 				B1B1A0000000000000000011 /* BSTPST0002Tests.swift in Sources */,
 				C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */,
+				D37000000000000000000001 /* BSTPST0004Tests.swift in Sources */,
 				7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

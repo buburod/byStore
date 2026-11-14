@@ -1,0 +1,1131 @@
+import Foundation
+import CryptoKit
+@_spi(PrivateStore) import ByStoreDomain
+
+/// Infrastructure adapter for the M17 operation-journal transaction implemented by PrivateStore.
+/// The journal shares the existing private Core Data store and never owns a second database.
+public actor OperationJournalStore {
+    private let store: PrivateStore
+    private let schema: StoreSchema
+
+    public init(store: PrivateStore, schema: StoreSchema) {
+        self.store = store
+        self.schema = schema
+    }
+
+    public func journal(_ command: JournalCommand, owner: OperationOwner) async throws -> JournalReceipt {
+        let readiness = try await store.open(schema)
+        switch readiness {
+        case .ready:
+            return try await store.journalTransaction(
+                command,
+                owner: owner,
+                schema: schema
+            )
+        case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
+            throw failure
+        case .unsupportedSchema, .migrationRequired:
+            throw JournalInfrastructureFailure.make(
+                .unavailable,
+                operationID: command.operationID,
+                scope: Self.scope(of: command)
+            )
+        }
+    }
+
+    public var description: String { "OperationJournalStore(<private>)" }
+    public var debugDescription: String { description }
+
+    private static func scope(of command: JournalCommand) -> Scope? {
+        switch command {
+        case .admit(let plan, _), .admitBackupChild(let plan, _, _): plan.context.scope
+        case .authorizeBackupChild(_, let childPlan, _): childPlan.context.scope
+        case .transition(let before, _, _): before.scope
+        case .commitOutcome(let event, _): event.terminalSnapshot?.scope
+        case .saveRecoveryProposal(let plan): plan.scope
+        case .publishOutbox(let event): event.terminalSnapshot?.scope
+        case .read(_, let scope, _, _): scope
+        }
+    }
+}
+
+enum JournalInfrastructureFailure {
+    static func make(
+        _ code: FailureCode,
+        operationID: OperationID? = nil,
+        attemptID: AttemptID? = nil,
+        scope: Scope? = nil,
+        certainty: EffectCertainty = .unavailable
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: .persistence,
+                code: code,
+                phase: .committing,
+                retry: code == .unknownOutcome ? .afterReconciliation : .never,
+                effectCertainty: certainty,
+                recoveryAction: code == .unknownOutcome ? .reconcileEffect : .none
+            ),
+            operationID: operationID,
+            attemptID: attemptID,
+            scope: scope
+        )
+    }
+}
+
+enum JournalRecordKind: Int16, Codable, Sendable {
+    case operation = 101
+    case requestIndex = 102
+    case conflictLock = 103
+    case committedEvent = 104
+    case outbox = 105
+    case recoveryProposal = 106
+    case parentLockCapability = 107
+}
+
+struct JournalStorageEnvelope: Codable, Sendable {
+    static let identifier = "com.bystore.operation-journal"
+    static let currentVersion: Int64 = 1
+
+    let formatIdentifier: String
+    let version: Int64
+    let kind: Int16
+    let payload: Data
+
+    init(kind: JournalRecordKind, payload: Data) {
+        formatIdentifier = Self.identifier
+        version = Self.currentVersion
+        self.kind = kind.rawValue
+        self.payload = payload
+    }
+
+    func validate(kind expectedKind: JournalRecordKind) throws {
+        guard formatIdentifier == Self.identifier,
+              version == Self.currentVersion,
+              kind == expectedKind.rawValue,
+              payload.count <= PrivateStore.maximumEncodedRecordBytes else {
+            throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+    }
+}
+
+struct JournalStoredOperation: Codable, Sendable {
+    let operationID: OperationID
+    let requestID: RequestID
+    let owner: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let snapshot: Data
+    let lockKey: JournalConflictKey?
+    let installedState: JournalInstalledStateArchive?
+    let lastTransactionID: String?
+}
+
+struct JournalStoredRequestIndex: Codable, Sendable {
+    let requestID: RequestID
+    let operationID: OperationID
+    let owner: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let planVersion: JournalPlanVersionArchive
+}
+
+struct JournalConflictKey: Codable, Hashable, Sendable {
+    let installationID: InstallationID
+    let deviceID: DeviceID
+    let effectiveBundleID: EffectiveBundleID
+}
+
+struct JournalLockChild: Codable, Hashable, Sendable {
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let owner: String
+    let state: String
+}
+
+struct JournalStoredConflictLock: Codable, Sendable {
+    let key: JournalConflictKey
+    let lockID: UUID
+    let rootOperationID: OperationID
+    let rootAttemptID: AttemptID
+    let rootOwner: String
+    let rootKind: String
+    let rootScope: Scope
+    let rootGenerations: ContextGenerations
+    let rootState: String
+    let inheritedChildren: [JournalLockChild]
+    let releaseRequested: Bool
+}
+
+struct JournalStoredOutbox: Codable, Sendable {
+    let operationID: OperationID
+    let revision: EventSequence
+    let owner: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let committedEvent: Data
+    let installedState: JournalInstalledStateArchive?
+}
+
+struct JournalStoredCommittedEvent: Codable, Sendable {
+    let operationID: OperationID
+    let revision: EventSequence
+    let owner: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let archive: Data
+}
+
+struct JournalStoredRecoveryProposal: Codable, Sendable {
+    let operationID: OperationID
+    let owner: String
+    let planID: UUID
+    let scope: Scope
+    let generations: ContextGenerations
+    let plan: Data
+}
+
+/// Persisted authority metadata contains only a one-way digest of the bearer proof.
+struct JournalStoredParentLockCapability: Codable, Sendable {
+    let proofDigest: Data
+    let parentOperationID: OperationID
+    let parentAttemptID: AttemptID
+    let parentPlanVersion: JournalPlanVersionArchive
+    let childOperationID: OperationID
+    let childAttemptID: AttemptID
+    let childRequestID: RequestID
+    let childPlanVersion: JournalPlanVersionArchive
+    let owner: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let conflictKey: JournalConflictKey
+    let lockID: UUID
+    let expiresAtUptimeNanoseconds: UInt64
+    let processIncarnation: UUID
+    let consumed: Bool
+}
+
+enum JournalStorageCodec {
+    static let maximumEncodedBytes = PrivateStore.maximumEncodedRecordBytes
+
+    static func encode<T: Encodable>(_ value: T) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let bytes = try encoder.encode(value)
+        guard bytes.count <= maximumEncodedBytes else {
+            throw JournalInfrastructureFailure.make(.invalidInput)
+        }
+        return bytes
+    }
+
+    static func decode<T: Codable>(_ type: T.Type, from bytes: Data) throws -> T {
+        guard bytes.count <= maximumEncodedBytes else {
+            throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+        do {
+            let value = try JSONDecoder().decode(type, from: bytes)
+            guard try encode(value) == bytes else {
+                throw JournalInfrastructureFailure.make(.integrityFailure)
+            }
+            return value
+        } catch {
+            throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+    }
+
+    static func fingerprint(_ namespace: String, _ identity: String) -> String {
+        let digest = SHA256.hash(data: Data("\(namespace)|\(identity)".utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func operationKey(_ installationID: InstallationID, _ operationID: OperationID) -> String {
+        fingerprint("operation-v1-\(installationID.rawValue.uuidString)", operationID.rawValue.uuidString)
+    }
+
+    static func requestKey(
+        _ installationID: InstallationID,
+        _ requestID: RequestID
+    ) -> String {
+        fingerprint(
+            "request-v1-\(installationID.rawValue.uuidString)",
+            requestID.rawValue.uuidString
+        )
+    }
+
+    static func lockKey(_ key: JournalConflictKey) throws -> String {
+        fingerprint("lock-v1-\(key.installationID.rawValue.uuidString)", try encode(key).base64EncodedString())
+    }
+
+    static func eventKey(_ operationID: OperationID, _ revision: EventSequence) -> String {
+        fingerprint("event-v1-\(operationID.rawValue.uuidString)", String(revision.rawValue))
+    }
+
+    static func outboxKey(_ operationID: OperationID, _ revision: EventSequence) -> String {
+        fingerprint("outbox-v1-\(operationID.rawValue.uuidString)", String(revision.rawValue))
+    }
+
+    static func recoveryKey(_ operationID: OperationID, _ planID: UUID) -> String {
+        fingerprint("recovery-v1-\(operationID.rawValue.uuidString)", planID.uuidString)
+    }
+
+    static func parentLockCapabilityKey(
+        _ parentOperationID: OperationID,
+        _ childOperationID: OperationID,
+        _ childAttemptID: AttemptID
+    ) -> String {
+        fingerprint(
+            "parent-lock-capability-v1-\(parentOperationID.rawValue.uuidString)",
+            "\(childOperationID.rawValue.uuidString)|\(childAttemptID.rawValue.uuidString)"
+        )
+    }
+
+    static func snapshot(_ value: OperationSnapshot) throws -> Data {
+        try PrivateStore.encodeJournalSnapshot(value)
+    }
+
+    static func snapshot(from bytes: Data) throws -> OperationSnapshot {
+        try PrivateStore.decodeJournalSnapshot(bytes)
+    }
+
+    static func installedState(_ value: AppInstalledStateSnapshot) throws -> JournalInstalledStateArchive {
+        try JournalInstalledStateArchive(value)
+    }
+
+    static func installedState(from value: JournalInstalledStateArchive?) throws -> AppInstalledStateSnapshot? {
+        try value?.reconstruct()
+    }
+
+    static func committedEvent(
+        before: OperationSnapshot,
+        event: OperationEvent,
+        committedSnapshot: OperationSnapshot
+    ) throws -> Data {
+        try encode(JournalCommittedEventArchive(
+            before: snapshot(before),
+            event: JournalOperationEventArchive(event),
+            committedSnapshot: snapshot(committedSnapshot)
+        ))
+    }
+
+    static func committedEvent(from bytes: Data) throws -> CommittedOperationEvent {
+        try decode(JournalCommittedEventArchive.self, from: bytes).reconstruct()
+    }
+
+    static func planIdentityMatches(_ lhs: OperationPlan, _ rhs: OperationPlan) -> Bool {
+        lhs == rhs
+    }
+
+    static func operationIdentity(_ snapshot: OperationSnapshot) -> OperationIdentity {
+        OperationIdentity(operationID: snapshot.operationID, attemptID: snapshot.attemptID)
+    }
+}
+
+struct JournalInstalledStateArchive: Codable, Hashable, Sendable {
+    let operationID: OperationID
+    let scope: Scope
+    let generations: ContextGenerations
+    let key: InstalledApplicationKey
+    let presence: String
+    let currentRecord: Data?
+    let lastKnownGoodRecord: Data?
+    let observedAt: Date
+    let evidence: RedactedEvidence
+
+    init(_ value: AppInstalledStateSnapshot) throws {
+        operationID = value.operationID
+        scope = value.scope
+        generations = value.generations
+        key = value.key
+        presence = String(describing: value.presence)
+        currentRecord = try value.currentRecord.map(PrivateStore.encodeJournalInstalledRecord)
+        lastKnownGoodRecord = try value.lastKnownGoodRecord.map(PrivateStore.encodeJournalInstalledRecord)
+        observedAt = value.observedAt
+        evidence = value.evidence
+    }
+
+    func reconstruct() throws -> AppInstalledStateSnapshot {
+        let presenceValue: InstalledApplicationPresence
+        switch presence {
+        case "present": presenceValue = .present
+        case "absent": presenceValue = .absent
+        case "partial": presenceValue = .partial
+        case "unknown": presenceValue = .unknown
+        default: throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operationID, scope: scope)
+        }
+        return try AppInstalledStateSnapshot(
+            operationID: operationID,
+            scope: scope,
+            generations: generations,
+            key: key,
+            presence: presenceValue,
+            currentRecord: try currentRecord.map(PrivateStore.decodeJournalInstalledRecord),
+            lastKnownGoodRecord: try lastKnownGoodRecord.map(PrivateStore.decodeJournalInstalledRecord),
+            observedAt: observedAt,
+            evidence: evidence
+        )
+    }
+}
+
+private struct JournalCommittedEventArchive: Codable, Sendable {
+    let before: Data
+    let event: JournalOperationEventArchive
+    let committedSnapshot: Data
+
+    func reconstruct() throws -> CommittedOperationEvent {
+        let prior = try JournalStorageCodec.snapshot(from: before)
+        let acceptedEvent = try event.reconstruct()
+        let committed = try JournalStorageCodec.snapshot(from: committedSnapshot)
+        return try CommittedOperationEvent(before: prior, event: acceptedEvent, committedSnapshot: committed)
+    }
+}
+
+struct JournalPlanVersionArchive: Codable, Hashable, Sendable {
+    let revision: UInt64
+    let digest: Data
+
+    init(_ value: OperationPlanVersion) {
+        revision = value.revision
+        digest = value.digest.bytes
+    }
+
+    func reconstruct() throws -> OperationPlanVersion {
+        OperationPlanVersion(revision: revision, digest: try ByStoreDomain.SHA256Digest(bytes: digest))
+    }
+}
+
+private struct JournalDigestArchive: Codable, Sendable {
+    let bytes: Data
+
+    init(_ value: ByStoreDomain.SHA256Digest) { bytes = value.bytes }
+
+    func reconstruct() throws -> ByStoreDomain.SHA256Digest {
+        try ByStoreDomain.SHA256Digest(bytes: bytes)
+    }
+}
+
+private struct JournalOperationEventArchive: Codable, Sendable {
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let expectedRevision: EventSequence
+    let payload: JournalOperationEventPayloadArchive
+
+    init(_ value: OperationEvent) {
+        operationID = value.operationID
+        attemptID = value.attemptID
+        expectedRevision = value.expectedRevision
+        payload = JournalOperationEventPayloadArchive(value.payload)
+    }
+
+    func reconstruct() throws -> OperationEvent {
+        OperationEvent(
+            operationID: operationID,
+            attemptID: attemptID,
+            expectedRevision: expectedRevision,
+            payload: try payload.reconstruct()
+        )
+    }
+}
+
+private struct JournalOperationEventPayloadArchive: Codable, Sendable {
+    let kind: String
+    let state: String?
+    let transitionEvidence: JournalTransitionEvidenceArchive?
+    let phase: String?
+    let progress: JournalProgressArchive?
+    let intent: JournalEffectIntentArchive?
+    let effectID: EffectID?
+    let attemptID: AttemptID?
+    let uptimeNanoseconds: UInt64?
+    let receipt: EffectReceipt?
+    let observation: Observation?
+
+    init(_ value: OperationEventPayload) {
+        switch value {
+        case .transition(let state, let evidence):
+            kind = "transition"; self.state = state.rawValue
+            transitionEvidence = JournalTransitionEvidenceArchive(evidence)
+            phase = nil; progress = nil; intent = nil; effectID = nil; attemptID = nil
+            uptimeNanoseconds = nil; receipt = nil; observation = nil
+        case .phaseUpdated(let value):
+            kind = "phase"; state = nil; transitionEvidence = nil; phase = value.rawValue
+            progress = nil; intent = nil; effectID = nil; attemptID = nil
+            uptimeNanoseconds = nil; receipt = nil; observation = nil
+        case .progressUpdated(let value):
+            kind = "progress"; state = nil; transitionEvidence = nil; phase = nil
+            progress = JournalProgressArchive(value); intent = nil; effectID = nil; attemptID = nil
+            uptimeNanoseconds = nil; receipt = nil; observation = nil
+        case .effectIntended(let value, let at):
+            kind = "effectIntended"; state = nil; transitionEvidence = nil; phase = nil; progress = nil
+            intent = JournalEffectIntentArchive(value); effectID = nil; attemptID = nil
+            uptimeNanoseconds = at.uptimeNanoseconds; receipt = nil; observation = nil
+        case .effectSubmitted(let effectID, let attemptID, let at):
+            kind = "effectSubmitted"; state = nil; transitionEvidence = nil; phase = nil; progress = nil; intent = nil
+            self.effectID = effectID; self.attemptID = attemptID
+            uptimeNanoseconds = at.uptimeNanoseconds; receipt = nil; observation = nil
+        case .effectAcknowledged(let value, let attemptID):
+            kind = "effectAcknowledged"; state = nil; transitionEvidence = nil; phase = nil; progress = nil; intent = nil
+            effectID = nil; self.attemptID = attemptID; uptimeNanoseconds = nil
+            receipt = value; observation = nil
+        case .effectObserved(let value, let attemptID):
+            kind = "effectObserved"; state = nil; transitionEvidence = nil; phase = nil; progress = nil; intent = nil
+            effectID = nil; self.attemptID = attemptID; uptimeNanoseconds = nil
+            receipt = nil; observation = value
+        case .effectMarkedUnknown(let effectID, let attemptID):
+            kind = "effectUnknown"; state = nil; transitionEvidence = nil; phase = nil; progress = nil; intent = nil
+            self.effectID = effectID; self.attemptID = attemptID; uptimeNanoseconds = nil
+            receipt = nil; observation = nil
+        case .effectCompensated(let value, let attemptID):
+            kind = "effectCompensated"; state = nil; transitionEvidence = nil; phase = nil; progress = nil; intent = nil
+            effectID = nil; self.attemptID = attemptID; uptimeNanoseconds = nil
+            receipt = nil; observation = value
+        }
+    }
+
+    func reconstruct() throws -> OperationEventPayload {
+        switch kind {
+        case "transition":
+            guard let state, let value = OperationState(rawValue: state), let transitionEvidence,
+                  phase == nil, progress == nil, intent == nil, effectID == nil, attemptID == nil,
+                  uptimeNanoseconds == nil, receipt == nil, observation == nil else { throw invalid() }
+            return .transition(to: value, evidence: try transitionEvidence.reconstruct())
+        case "phase":
+            guard let phase, let value = OperationPhase(rawValue: phase), state == nil,
+                  transitionEvidence == nil, progress == nil, intent == nil, effectID == nil, attemptID == nil,
+                  uptimeNanoseconds == nil, receipt == nil, observation == nil else { throw invalid() }
+            return .phaseUpdated(value)
+        case "progress":
+            guard let progress, state == nil, transitionEvidence == nil, phase == nil, intent == nil,
+                  effectID == nil, attemptID == nil, uptimeNanoseconds == nil, receipt == nil, observation == nil else {
+                throw invalid()
+            }
+            return .progressUpdated(try progress.reconstruct())
+        case "effectIntended":
+            guard let intent, let uptimeNanoseconds, state == nil, transitionEvidence == nil, phase == nil,
+                  progress == nil, effectID == nil, attemptID == nil, receipt == nil, observation == nil else {
+                throw invalid()
+            }
+            return .effectIntended(try intent.reconstruct(), at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds))
+        case "effectSubmitted":
+            guard let effectID, let attemptID, let uptimeNanoseconds, state == nil, transitionEvidence == nil,
+                  phase == nil, progress == nil, intent == nil, receipt == nil, observation == nil else { throw invalid() }
+            return .effectSubmitted(effectID: effectID, attemptID: attemptID, at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds))
+        case "effectAcknowledged":
+            guard let receipt, let attemptID, state == nil, transitionEvidence == nil, phase == nil,
+                  progress == nil, intent == nil, effectID == nil, uptimeNanoseconds == nil, observation == nil else {
+                throw invalid()
+            }
+            return .effectAcknowledged(receipt, attemptID: attemptID)
+        case "effectObserved":
+            guard let observation, let attemptID, state == nil, transitionEvidence == nil, phase == nil,
+                  progress == nil, intent == nil, effectID == nil, uptimeNanoseconds == nil, receipt == nil else {
+                throw invalid()
+            }
+            return .effectObserved(observation, attemptID: attemptID)
+        case "effectUnknown":
+            guard let effectID, let attemptID, state == nil, transitionEvidence == nil, phase == nil, progress == nil,
+                  intent == nil, uptimeNanoseconds == nil, receipt == nil, observation == nil else { throw invalid() }
+            return .effectMarkedUnknown(effectID: effectID, attemptID: attemptID)
+        case "effectCompensated":
+            guard let observation, let attemptID, state == nil, transitionEvidence == nil, phase == nil,
+                  progress == nil, intent == nil, effectID == nil, uptimeNanoseconds == nil, receipt == nil else {
+                throw invalid()
+            }
+            return .effectCompensated(observation, attemptID: attemptID)
+        default:
+            throw invalid()
+        }
+    }
+
+    private func invalid() -> Failure {
+        JournalInfrastructureFailure.make(.integrityFailure)
+    }
+}
+
+private struct JournalProgressArchive: Codable, Sendable {
+    let completedUnits: UInt64
+    let totalUnits: UInt64?
+    let sequence: EventSequence
+    let estimatedWeight: UInt64?
+
+    init(_ value: OperationProgress) {
+        completedUnits = value.completedUnits
+        totalUnits = value.totalUnits
+        sequence = value.sequence
+        estimatedWeight = value.estimatedWeight
+    }
+
+    func reconstruct() throws -> OperationProgress {
+        try OperationProgress(
+            completedUnits: completedUnits,
+            totalUnits: totalUnits,
+            sequence: sequence,
+            estimatedWeight: estimatedWeight
+        )
+    }
+}
+
+private struct JournalEffectIntentArchive: Codable, Sendable {
+    let operationID: OperationID
+    let effectID: EffectID
+    let attemptID: AttemptID
+    let planRevision: UInt64
+    let planDigest: Data
+    let kind: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let subjectIDs: [EvidenceSubjectID]
+    let desiredDigest: Data?
+    let priorDigest: Data?
+    let deadlineUptimeNanoseconds: UInt64
+    let requiresObservation: Bool
+
+    init(_ value: OperationEffectIntent) {
+        operationID = value.operationID
+        effectID = value.effectID
+        attemptID = value.attemptID
+        planRevision = value.planVersion.revision
+        planDigest = value.planVersion.digest.bytes
+        kind = value.kind.rawValue
+        scope = value.scope
+        generations = value.generations
+        subjectIDs = value.subjectIDs
+        desiredDigest = value.desiredDigest?.bytes
+        priorDigest = value.priorDigest?.bytes
+        deadlineUptimeNanoseconds = value.deadline.instant.uptimeNanoseconds
+        requiresObservation = value.requiresObservation
+    }
+
+    func reconstruct() throws -> OperationEffectIntent {
+        guard let kind = OperationEffectKind(rawValue: kind) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operationID, scope: scope)
+        }
+        return OperationEffectIntent(
+            operationID: operationID,
+            effectID: effectID,
+            attemptID: attemptID,
+            planVersion: OperationPlanVersion(
+                revision: planRevision,
+                digest: try ByStoreDomain.SHA256Digest(bytes: planDigest)
+            ),
+            kind: kind,
+            scope: scope,
+            generations: generations,
+            subjectIDs: subjectIDs,
+            desiredDigest: try desiredDigest.map(ByStoreDomain.SHA256Digest.init(bytes:)),
+            priorDigest: try priorDigest.map(ByStoreDomain.SHA256Digest.init(bytes:)),
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineUptimeNanoseconds)),
+            requiresObservation: requiresObservation
+        )
+    }
+}
+
+private struct JournalTransitionEvidenceArchive: Codable, Sendable {
+    let kind: String
+    let failure: Failure?
+    let prerequisite: JournalPrerequisiteArchive?
+    let readiness: JournalReadinessArchive?
+    let admission: JournalAdmissionArchive?
+    let resolution: JournalResolutionArchive?
+    let commit: JournalCommitArchive?
+    let resume: JournalResumeArchive?
+    let recoveryResume: JournalRecoveryResumeArchive?
+    let recoveryReason: String?
+    let generations: ContextGenerations?
+    let uptimeNanoseconds: UInt64?
+    let pendingCallCount: UInt64?
+
+    init(_ value: OperationTransitionEvidence) {
+        switch value {
+        case .planAdmitted(let evidence):
+            kind = "planAdmitted"; failure = nil; prerequisite = nil; readiness = nil
+            admission = JournalAdmissionArchive(evidence); resolution = nil; commit = nil
+            resume = nil; recoveryResume = nil; recoveryReason = nil; generations = nil
+            uptimeNanoseconds = nil; pendingCallCount = nil
+        case .invalidPlan(let value):
+            kind = "invalidPlan"; failure = value; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .cancelledBeforeStart:
+            kind = "cancelledBeforeStart"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .prerequisiteUnavailable(let value):
+            kind = "prerequisiteUnavailable"; failure = nil; prerequisite = JournalPrerequisiteArchive(value)
+            readiness = nil; admission = nil; resolution = nil; commit = nil; resume = nil
+            recoveryResume = nil; recoveryReason = nil; generations = nil; uptimeNanoseconds = nil
+            pendingCallCount = nil
+        case .readiness(let value):
+            kind = "readiness"; failure = nil; prerequisite = nil; readiness = JournalReadinessArchive(value)
+            admission = nil; resolution = nil; commit = nil; resume = nil; recoveryResume = nil
+            recoveryReason = nil; generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .planInvalidated(let value):
+            kind = "planInvalidated"; failure = value; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .prerequisiteResolved(let value):
+            kind = "prerequisiteResolved"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = JournalResolutionArchive(value); commit = nil; resume = nil; recoveryResume = nil
+            recoveryReason = nil; generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .prerequisiteRejected(let value):
+            kind = "prerequisiteRejected"; failure = value; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .deadlineExceeded(let at):
+            kind = "deadlineExceeded"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = at.uptimeNanoseconds; pendingCallCount = nil
+        case .safeBoundary(let prerequisite, let currentGenerations, let at, let pendingCallCount):
+            kind = "safeBoundary"; failure = nil; self.prerequisite = JournalPrerequisiteArchive(prerequisite)
+            readiness = nil; admission = nil; resolution = nil; commit = nil; resume = nil
+            recoveryResume = nil; recoveryReason = nil; generations = currentGenerations
+            uptimeNanoseconds = at.uptimeNanoseconds; self.pendingCallCount = pendingCallCount
+        case .cancellationRequested:
+            kind = "cancellationRequested"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .callsDrained:
+            kind = "callsDrained"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .knownFailure(let value):
+            kind = "knownFailure"; failure = value; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .committed(let receipt, let at):
+            kind = "committed"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = JournalCommitArchive(receipt); resume = nil; recoveryResume = nil
+            recoveryReason = nil; generations = nil; uptimeNanoseconds = at.uptimeNanoseconds
+            pendingCallCount = nil
+        case .processRestarted:
+            kind = "processRestarted"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .localCheckpointResumable(let value):
+            kind = "localCheckpointResumable"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = JournalResumeArchive(value); recoveryResume = nil
+            recoveryReason = nil; generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .cancelledWithoutExternalEffects:
+            kind = "cancelledWithoutExternalEffects"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .irrecoverableInputLost(let value):
+            kind = "irrecoverableInputLost"; failure = value; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .uncertainOutcome(let value):
+            kind = "uncertainOutcome"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = value.rawValue
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .beginObserveOnlyReconciliation:
+            kind = "beginObserveOnlyReconciliation"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .recoveryResolvedForNewAttempt(let value):
+            kind = "recoveryResolvedForNewAttempt"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = JournalRecoveryResumeArchive(value)
+            recoveryReason = nil; generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .recoveryCancelled:
+            kind = "recoveryCancelled"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = nil
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        case .reconciliationIncomplete(let value):
+            kind = "reconciliationIncomplete"; failure = nil; prerequisite = nil; readiness = nil; admission = nil
+            resolution = nil; commit = nil; resume = nil; recoveryResume = nil; recoveryReason = value.rawValue
+            generations = nil; uptimeNanoseconds = nil; pendingCallCount = nil
+        }
+    }
+
+    func reconstruct() throws -> OperationTransitionEvidence {
+        switch kind {
+        case "planAdmitted": guard let admission, only(["admission"]) else { throw invalid() }; return .planAdmitted(try admission.reconstruct())
+        case "invalidPlan": guard let failure, only(["failure"]) else { throw invalid() }; return .invalidPlan(failure)
+        case "cancelledBeforeStart": guard only([]) else { throw invalid() }; return .cancelledBeforeStart
+        case "prerequisiteUnavailable": guard let prerequisite, only(["prerequisite"]) else { throw invalid() }; return .prerequisiteUnavailable(try prerequisite.reconstruct())
+        case "readiness": guard let readiness, only(["readiness"]) else { throw invalid() }; return .readiness(try readiness.reconstruct())
+        case "planInvalidated": guard let failure, only(["failure"]) else { throw invalid() }; return .planInvalidated(failure)
+        case "prerequisiteResolved": guard let resolution, only(["resolution"]) else { throw invalid() }; return .prerequisiteResolved(try resolution.reconstruct())
+        case "prerequisiteRejected": guard let failure, only(["failure"]) else { throw invalid() }; return .prerequisiteRejected(failure)
+        case "deadlineExceeded": guard let uptimeNanoseconds, only(["uptimeNanoseconds"]) else { throw invalid() }; return .deadlineExceeded(at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds))
+        case "safeBoundary":
+            guard let prerequisite, let generations, let uptimeNanoseconds, let pendingCallCount,
+                  only(["prerequisite", "generations", "uptimeNanoseconds", "pendingCallCount"]) else { throw invalid() }
+            return .safeBoundary(
+                prerequisite: try prerequisite.reconstruct(),
+                currentGenerations: generations,
+                at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds),
+                pendingCallCount: pendingCallCount
+            )
+        case "cancellationRequested": guard only([]) else { throw invalid() }; return .cancellationRequested
+        case "callsDrained": guard only([]) else { throw invalid() }; return .callsDrained
+        case "knownFailure": guard let failure, only(["failure"]) else { throw invalid() }; return .knownFailure(failure)
+        case "committed": guard let commit, let uptimeNanoseconds, only(["commit", "uptimeNanoseconds"]) else { throw invalid() }; return .committed(try commit.reconstruct(), at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds))
+        case "processRestarted": guard only([]) else { throw invalid() }; return .processRestarted
+        case "localCheckpointResumable": guard let resume, only(["resume"]) else { throw invalid() }; return .localCheckpointResumable(try resume.reconstruct())
+        case "cancelledWithoutExternalEffects": guard only([]) else { throw invalid() }; return .cancelledWithoutExternalEffects
+        case "irrecoverableInputLost": guard let failure, only(["failure"]) else { throw invalid() }; return .irrecoverableInputLost(failure)
+        case "uncertainOutcome":
+            guard let raw = recoveryReason, let value = OperationRecoveryReason(rawValue: raw), only(["recoveryReason"]) else { throw invalid() }
+            return .uncertainOutcome(value)
+        case "beginObserveOnlyReconciliation": guard only([]) else { throw invalid() }; return .beginObserveOnlyReconciliation
+        case "recoveryResolvedForNewAttempt": guard let recoveryResume, only(["recoveryResume"]) else { throw invalid() }; return .recoveryResolvedForNewAttempt(try recoveryResume.reconstruct())
+        case "recoveryCancelled": guard only([]) else { throw invalid() }; return .recoveryCancelled
+        case "reconciliationIncomplete":
+            guard let raw = recoveryReason, let value = OperationRecoveryReason(rawValue: raw), only(["recoveryReason"]) else { throw invalid() }
+            return .reconciliationIncomplete(value)
+        default: throw invalid()
+        }
+    }
+
+    private func only(_ allowed: Set<String>) -> Bool {
+        var present = Set<String>()
+        if failure != nil { present.insert("failure") }
+        if prerequisite != nil { present.insert("prerequisite") }
+        if readiness != nil { present.insert("readiness") }
+        if admission != nil { present.insert("admission") }
+        if resolution != nil { present.insert("resolution") }
+        if commit != nil { present.insert("commit") }
+        if resume != nil { present.insert("resume") }
+        if recoveryResume != nil { present.insert("recoveryResume") }
+        if recoveryReason != nil { present.insert("recoveryReason") }
+        if generations != nil { present.insert("generations") }
+        if uptimeNanoseconds != nil { present.insert("uptimeNanoseconds") }
+        if pendingCallCount != nil { present.insert("pendingCallCount") }
+        return present == allowed
+    }
+
+    private func invalid() -> Failure { JournalInfrastructureFailure.make(.integrityFailure) }
+}
+
+private struct JournalPrerequisiteArchive: Codable, Sendable {
+    let kind: String
+    let decision: JournalDecisionRequestArchive?
+
+    init(_ value: OperationPrerequisite) {
+        switch value {
+        case .accountSession: kind = "accountSession"; decision = nil
+        case .teamSelection: kind = "teamSelection"; decision = nil
+        case .deviceReadiness: kind = "deviceReadiness"; decision = nil
+        case .runtimeBudget: kind = "runtimeBudget"; decision = nil
+        case .capability: kind = "capability"; decision = nil
+        case .foregroundInteraction(let request): kind = "foregroundInteraction"; decision = JournalDecisionRequestArchive(request)
+        }
+    }
+
+    func reconstruct() throws -> OperationPrerequisite {
+        switch kind {
+        case "accountSession" where decision == nil: .accountSession
+        case "teamSelection" where decision == nil: .teamSelection
+        case "deviceReadiness" where decision == nil: .deviceReadiness
+        case "runtimeBudget" where decision == nil: .runtimeBudget
+        case "capability" where decision == nil: .capability
+        case "foregroundInteraction" where decision != nil: .foregroundInteraction(try decision!.reconstruct())
+        default: throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+    }
+}
+
+private struct JournalDecisionRequestArchive: Codable, Sendable {
+    let id: DecisionID
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let generations: ContextGenerations
+    let deadlineUptimeNanoseconds: UInt64
+    let choices: [String]
+
+    init(_ value: DecisionRequest) {
+        id = value.id; operationID = value.operationID; attemptID = value.attemptID
+        generations = value.generations; deadlineUptimeNanoseconds = value.deadline.instant.uptimeNanoseconds
+        choices = value.choices.map(\.rawValue)
+    }
+
+    func reconstruct() throws -> DecisionRequest {
+        let choices = try choices.map { raw -> DecisionChoice in
+            guard let value = DecisionChoice(rawValue: raw) else { throw JournalInfrastructureFailure.make(.integrityFailure) }
+            return value
+        }
+        return try DecisionRequest(
+            id: id,
+            operationID: operationID,
+            attemptID: attemptID,
+            generations: generations,
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: deadlineUptimeNanoseconds)),
+            choices: choices
+        )
+    }
+}
+
+private struct JournalDecisionAnswerArchive: Codable, Sendable {
+    let requestID: DecisionID
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let generations: ContextGenerations
+    let choice: String
+
+    init(_ value: DecisionAnswer) {
+        requestID = value.requestID; operationID = value.operationID; attemptID = value.attemptID
+        generations = value.generations; choice = value.choice.rawValue
+    }
+
+    func reconstruct() throws -> DecisionAnswer {
+        guard let value = DecisionChoice(rawValue: choice) else { throw JournalInfrastructureFailure.make(.integrityFailure) }
+        return DecisionAnswer(requestID: requestID, operationID: operationID, attemptID: attemptID, generations: generations, choice: value)
+    }
+}
+
+private struct JournalDecisionContextArchive: Codable, Sendable {
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let generations: ContextGenerations
+    let consumedRequestIDs: [DecisionID]
+
+    init(_ value: DecisionValidationContext) {
+        operationID = value.operationID; attemptID = value.attemptID; generations = value.generations
+        consumedRequestIDs = value.consumedRequestIDs.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+    }
+
+    func reconstruct() throws -> DecisionValidationContext {
+        guard Set(consumedRequestIDs).count == consumedRequestIDs.count,
+              consumedRequestIDs == consumedRequestIDs.sorted(by: { $0.rawValue.uuidString < $1.rawValue.uuidString }) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+        return DecisionValidationContext(
+            operationID: operationID,
+            attemptID: attemptID,
+            generations: generations,
+            consumedRequestIDs: Set(consumedRequestIDs)
+        )
+    }
+}
+
+private struct JournalResolutionArchive: Codable, Sendable {
+    let currentGenerations: ContextGenerations
+    let uptimeNanoseconds: UInt64
+    let answer: JournalDecisionAnswerArchive?
+    let decisionContext: JournalDecisionContextArchive?
+
+    init(_ value: OperationPrerequisiteResolutionEvidence) {
+        currentGenerations = value.currentGenerations
+        uptimeNanoseconds = value.at.uptimeNanoseconds
+        answer = value.answer.map(JournalDecisionAnswerArchive.init)
+        decisionContext = value.decisionContext.map(JournalDecisionContextArchive.init)
+    }
+
+    func reconstruct() throws -> OperationPrerequisiteResolutionEvidence {
+        OperationPrerequisiteResolutionEvidence(
+            currentGenerations: currentGenerations,
+            at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds),
+            answer: try answer?.reconstruct(),
+            decisionContext: try decisionContext?.reconstruct()
+        )
+    }
+}
+
+private struct JournalGuardArchive: Codable, Sendable {
+    let kind: String
+    let failure: Failure?
+
+    init(_ value: OperationGuardResult) {
+        switch value {
+        case .satisfied: kind = "satisfied"; failure = nil
+        case .unavailable: kind = "unavailable"; failure = nil
+        case .rejected(let value): kind = "rejected"; failure = value
+        }
+    }
+
+    func reconstruct() throws -> OperationGuardResult {
+        switch kind {
+        case "satisfied" where failure == nil: .satisfied
+        case "unavailable" where failure == nil: .unavailable
+        case "rejected" where failure != nil: .rejected(failure!)
+        default: throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+    }
+}
+
+private struct JournalReadinessArchive: Codable, Sendable {
+    let dependencies: JournalGuardArchive
+    let conflictLock: JournalGuardArchive
+    let preconditions: JournalGuardArchive
+    let currentGenerations: ContextGenerations
+    let uptimeNanoseconds: UInt64
+
+    init(_ value: OperationReadinessEvidence) {
+        dependencies = JournalGuardArchive(value.dependencies)
+        conflictLock = JournalGuardArchive(value.conflictLock)
+        preconditions = JournalGuardArchive(value.preconditions)
+        currentGenerations = value.currentGenerations
+        uptimeNanoseconds = value.at.uptimeNanoseconds
+    }
+
+    func reconstruct() throws -> OperationReadinessEvidence {
+        OperationReadinessEvidence(
+            dependencies: try dependencies.reconstruct(),
+            conflictLock: try conflictLock.reconstruct(),
+            preconditions: try preconditions.reconstruct(),
+            currentGenerations: currentGenerations,
+            at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds)
+        )
+    }
+}
+
+private struct JournalAdmissionArchive: Codable, Sendable {
+    let requestID: RequestID
+    let version: JournalPlanVersionArchive
+    let disposition: String
+    let existingOperationID: OperationID?
+    let uptimeNanoseconds: UInt64
+
+    init(_ value: OperationPlanAdmissionEvidence) {
+        requestID = value.requestID
+        version = JournalPlanVersionArchive(value.version)
+        switch value.disposition {
+        case .accepted: disposition = "accepted"; existingOperationID = nil
+        case .duplicateSamePlan(let id): disposition = "duplicateSamePlan"; existingOperationID = id
+        case .requestConflict: disposition = "requestConflict"; existingOperationID = nil
+        }
+        uptimeNanoseconds = value.at.uptimeNanoseconds
+    }
+
+    func reconstruct() throws -> OperationPlanAdmissionEvidence {
+        let value: OperationAdmissionDisposition
+        switch disposition {
+        case "accepted" where existingOperationID == nil: value = .accepted
+        case "duplicateSamePlan" where existingOperationID != nil: value = .duplicateSamePlan(existingOperationID: existingOperationID!)
+        case "requestConflict" where existingOperationID == nil: value = .requestConflict
+        default: throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+        return OperationPlanAdmissionEvidence(
+            requestID: requestID,
+            version: try version.reconstruct(),
+            disposition: value,
+            at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds)
+        )
+    }
+}
+
+private struct JournalCommitArchive: Codable, Sendable {
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let version: JournalPlanVersionArchive
+    let observedEffectIDs: [EffectID]
+    let outcomeDigest: Data
+    let committedAt: Date
+
+    init(_ value: OperationCommitReceipt) {
+        operationID = value.operationID; attemptID = value.attemptID; version = JournalPlanVersionArchive(value.planVersion)
+        observedEffectIDs = value.observedEffectIDs.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+        outcomeDigest = value.outcomeDigest.bytes; committedAt = value.committedAt
+    }
+
+    func reconstruct() throws -> OperationCommitReceipt {
+        guard Set(observedEffectIDs).count == observedEffectIDs.count,
+              observedEffectIDs == observedEffectIDs.sorted(by: { $0.rawValue.uuidString < $1.rawValue.uuidString }) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operationID)
+        }
+        return OperationCommitReceipt(
+            operationID: operationID,
+            attemptID: attemptID,
+            planVersion: try version.reconstruct(),
+            observedEffectIDs: Set(observedEffectIDs),
+            outcomeDigest: try ByStoreDomain.SHA256Digest(bytes: outcomeDigest),
+            committedAt: committedAt
+        )
+    }
+}
+
+private struct JournalResumeArchive: Codable, Sendable {
+    let attemptID: AttemptID
+    let version: JournalPlanVersionArchive
+    let currentGenerations: ContextGenerations
+    let uptimeNanoseconds: UInt64
+    let checkpointDigest: Data
+    let reconciledEffectIDs: [EffectID]
+
+    init(_ value: OperationResumeEvidence) {
+        attemptID = value.attemptID; version = JournalPlanVersionArchive(value.planVersion)
+        currentGenerations = value.currentGenerations; uptimeNanoseconds = value.at.uptimeNanoseconds
+        checkpointDigest = value.checkpointDigest.bytes
+        reconciledEffectIDs = value.reconciledEffectIDs.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+    }
+
+    func reconstruct() throws -> OperationResumeEvidence {
+        guard Set(reconciledEffectIDs).count == reconciledEffectIDs.count,
+              reconciledEffectIDs == reconciledEffectIDs.sorted(by: { $0.rawValue.uuidString < $1.rawValue.uuidString }) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, attemptID: attemptID)
+        }
+        return OperationResumeEvidence(
+            attemptID: attemptID,
+            planVersion: try version.reconstruct(),
+            currentGenerations: currentGenerations,
+            at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds),
+            checkpointDigest: try ByStoreDomain.SHA256Digest(bytes: checkpointDigest),
+            reconciledEffectIDs: Set(reconciledEffectIDs)
+        )
+    }
+}
+
+private struct JournalRecoveryResumeArchive: Codable, Sendable {
+    let attemptID: AttemptID
+    let newAttemptID: AttemptID
+    let version: JournalPlanVersionArchive
+    let currentGenerations: ContextGenerations
+    let uptimeNanoseconds: UInt64
+    let authorization: String
+
+    init(_ value: OperationRecoveryResumeEvidence) {
+        attemptID = value.attemptID; newAttemptID = value.newAttemptID
+        version = JournalPlanVersionArchive(value.planVersion); currentGenerations = value.currentGenerations
+        uptimeNanoseconds = value.at.uptimeNanoseconds; authorization = value.authorization.rawValue
+    }
+
+    func reconstruct() throws -> OperationRecoveryResumeEvidence {
+        guard let action = RecoveryAction(rawValue: authorization) else { throw JournalInfrastructureFailure.make(.integrityFailure) }
+        return OperationRecoveryResumeEvidence(
+            attemptID: attemptID,
+            newAttemptID: newAttemptID,
+            planVersion: try version.reconstruct(),
+            currentGenerations: currentGenerations,
+            at: MonotonicInstant(uptimeNanoseconds: uptimeNanoseconds),
+            authorization: action
+        )
+    }
+}
+
+struct JournalRecoveryPlanArchive: Codable, Sendable {
+    let id: UUID
+    let owner: String
+    let operationID: OperationID
+    let attemptID: AttemptID
+    let scope: Scope
+    let planVersion: JournalPlanVersionArchive
+    let committedRevision: EventSequence
+    let generations: ContextGenerations
+    let expiresAtUptimeNanoseconds: UInt64
+    let action: String
+    let checkpointDigest: Data?
+    let effectIDs: [EffectID]
+    let effectCertainty: EffectCertainty?
+    let observations: [Observation]
+    let receipts: [EffectReceipt]
+
+    init(_ value: RecoveryPlan) {
+        id = value.id; owner = value.owner.rawValue; operationID = value.operationID; attemptID = value.attemptID
+        scope = value.scope; planVersion = JournalPlanVersionArchive(value.planVersion); committedRevision = value.committedRevision
+        generations = value.generations; expiresAtUptimeNanoseconds = value.expiresAt.instant.uptimeNanoseconds
+        action = value.action.rawValue; checkpointDigest = value.checkpointDigest?.bytes
+        effectIDs = value.effectIDs.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+        effectCertainty = value.effectCertainty; observations = value.observations; receipts = value.receipts
+    }
+
+    func encode() throws -> Data { try JournalStorageCodec.encode(self) }
+}
+
+private struct JournalStoredEventIdentity: Codable, Sendable {
+    let operationID: OperationID
+    let revision: EventSequence
+}
+
+private struct JournalOperationDeadlineMetadata: Codable, Sendable {
+    let wallDeadline: Date
+    let originalRemainingNanoseconds: UInt64
+}

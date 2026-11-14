@@ -1008,5 +1008,26 @@ public struct AppOperationResult: Hashable, Sendable, CustomStringConvertible, C
 public protocol AppManagementPort: OperationObservationPort {
     func prepare(_ command: AppCommand, context: SelectionContext) async throws -> AppPlan
     func submit(_ plan: AppPlan, idempotencyKey: RequestID) async throws -> OperationHandle
+    /// Admits an M11 child under an M12-owned installed-application lock. Implementations must
+    /// forward the capability to M17 admission; they may not fall back to parentOperationID.
+    func submit(
+        _ plan: AppPlan,
+        idempotencyKey: RequestID,
+        parentLockCapability: ParentLockCapability
+    ) async throws -> OperationHandle
     func recover(_ plan: RecoveryPlan, authorization: RecoveryAuthorization) async throws -> OperationHandle
+}
+
+public extension AppManagementPort {
+    /// Existing conformers fail closed until they implement the M17 capability handoff.
+    func submit(
+        _ plan: AppPlan,
+        idempotencyKey: RequestID,
+        parentLockCapability: ParentLockCapability
+    ) async throws -> OperationHandle {
+        _ = plan
+        _ = idempotencyKey
+        _ = parentLockCapability
+        throw AppManagementContractFailure.make(.userRejected, domain: .authorization)
+    }
 }

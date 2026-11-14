@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import ByStoreDomain
+@_spi(PrivateStore) @testable import ByStoreDomain
 
 final class BSTPST0009Tests: XCTestCase {
     func testSchemaRevisionAndReadinessKeepUnavailableStatesExplicit() throws {
@@ -506,6 +506,15 @@ final class BSTPST0009Tests: XCTestCase {
         XCTAssertFalse(isCodable(JournalCommand.self))
         requireSendable(JournalCommand.self)
         requireSendable(JournalReceipt.self)
+
+        let bearerProof = Data(repeating: 0xA5, count: 32)
+        let capability = try ParentLockCapability(proof: bearerProof)
+        XCTAssertEqual(capability.description, "ParentLockCapability(<redacted>)")
+        XCTAssertEqual(capability.debugDescription, capability.description)
+        XCTAssertFalse(capability.description.contains("A5"))
+        XCTAssertFalse(isCodable(ParentLockCapability.self))
+        requireSendable(ParentLockCapability.self)
+        XCTAssertThrowsError(try ParentLockCapability(proof: Data(repeating: 0xA5, count: 31)))
     }
 
     func testJournalDuplicateRequiresExactAdmissionPlanAndMatchingStoreRevisionContext() throws {
@@ -1156,9 +1165,20 @@ final class BSTPST0009Tests: XCTestCase {
         let fileReceipt = try await port.files(.stage(stage), authorization: fileScope)
         XCTAssertEqual(fileReceipt.certainty, .confirmed)
 
-        let read = JournalCommand.read(fixture.operation.operationID, after: EventSequence(rawValue: 0))
-        let journalReceipt = try await port.journal(read, owner: .backups)
-        XCTAssertEqual(journalReceipt.operationID, fixture.operation.operationID)
+        let read = JournalCommand.read(
+            fixture.operation.operationID,
+            scope: fixture.scope,
+            generations: fixture.generations,
+            after: EventSequence(rawValue: 0)
+        )
+        do {
+            _ = try await port.journal(read, owner: .backups)
+            XCTFail("An unknown operation read must fail without a nil-snapshot receipt.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .invalidInput)
+            XCTAssertNil(failure.operationID)
+            XCTAssertNil(failure.scope)
+        }
 
         let migration = try fixture.migrationPlan(schema: schema, revision: revision)
         let migrationReceipt = try await port.migrate(migration)
@@ -1738,8 +1758,7 @@ private struct SyntheticPersistencePort: PersistenceSecurityPort {
 
     func journal(_ command: JournalCommand, owner: OperationOwner) async throws -> JournalReceipt {
         try command.validate(owner: owner, at: now)
-        guard case .read = command else { throw inputFailure() }
-        return try JournalReceipt(command: command, owner: owner, revision: revision, outcome: .snapshot(nil))
+        throw inputFailure()
     }
 
     func migrate(_ plan: MigrationPlan) async throws -> MigrationReceipt {

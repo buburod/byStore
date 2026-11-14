@@ -1458,19 +1458,25 @@ public struct FileReceipt: Hashable, Sendable, CustomStringConvertible, CustomDe
 /// A bounded closed journal operation over the shared operation reducer and observation envelope.
 public enum JournalCommand: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case admit(plan: OperationPlan, initialSnapshot: OperationSnapshot)
+    /// M17 issues one process-bound capability for a frozen M12 parent and one exact M11 child attempt.
+    case authorizeBackupChild(parent: OperationIdentity, childPlan: OperationPlan, childAttemptID: AttemptID)
+    /// Admission for a backup child must carry the capability issued for this exact plan and attempt.
+    case admitBackupChild(plan: OperationPlan, initialSnapshot: OperationSnapshot, capability: ParentLockCapability)
     case transition(before: OperationSnapshot, event: OperationEvent, committedSnapshot: OperationSnapshot)
     case commitOutcome(event: CommittedOperationEvent, installedState: AppInstalledStateSnapshot?)
     case saveRecoveryProposal(RecoveryPlan)
     case publishOutbox(CommittedOperationEvent)
-    case read(OperationID, after: EventSequence)
+    case read(OperationID, scope: Scope, generations: ContextGenerations, after: EventSequence)
 
     public var operationID: OperationID {
         switch self {
         case .admit(let plan, _): plan.operationID
+        case .authorizeBackupChild(let parent, _, _): parent.operationID
+        case .admitBackupChild(let plan, _, _): plan.operationID
         case .transition(let before, _, _): before.operationID
         case .commitOutcome(let event, _), .publishOutbox(let event): event.operationID
         case .saveRecoveryProposal(let plan): plan.operationID
-        case .read(let operationID, _): operationID
+        case .read(let operationID, _, _, _): operationID
         }
     }
 
@@ -1486,6 +1492,30 @@ public enum JournalCommand: Hashable, Sendable, CustomStringConvertible, CustomD
                   initial.revision.rawValue == 0,
                   initial.effects.isEmpty else {
                 throw PersistenceContractFailure.make(.invariantViolation, operation: OperationIdentity(operationID: plan.operationID, attemptID: initial.attemptID), scope: plan.context.scope)
+            }
+            guard !plan.deadline.isExpired(at: now) else {
+                throw PersistenceContractFailure.expired(OperationIdentity(operationID: plan.operationID, attemptID: initial.attemptID), scope: plan.context.scope)
+            }
+        case .authorizeBackupChild(let parent, let childPlan, let childAttemptID):
+            guard expectedOwner == .backups,
+                  parent.operationID != childPlan.operationID,
+                  childPlan.parentOperationID == parent.operationID,
+                  OperationOwner.owner(for: childPlan.kind) == .appManagement else {
+                throw PersistenceContractFailure.make(.userRejected)
+            }
+            guard !childPlan.deadline.isExpired(at: now) else {
+                throw PersistenceContractFailure.expired(OperationIdentity(operationID: childPlan.operationID, attemptID: childAttemptID), scope: childPlan.context.scope)
+            }
+        case .admitBackupChild(let plan, let initial, let capability):
+            guard expectedOwner == .appManagement,
+                  OperationOwner.owner(for: plan.kind) == .appManagement,
+                  plan.parentOperationID != nil,
+                  capability.isWellFormed,
+                  initial.plan == plan,
+                  initial.state == .created,
+                  initial.revision.rawValue == 0,
+                  initial.effects.isEmpty else {
+                throw PersistenceContractFailure.make(.userRejected)
             }
             guard !plan.deadline.isExpired(at: now) else {
                 throw PersistenceContractFailure.expired(OperationIdentity(operationID: plan.operationID, attemptID: initial.attemptID), scope: plan.context.scope)
@@ -1529,11 +1559,14 @@ public enum JournalCommand: Hashable, Sendable, CustomStringConvertible, CustomD
 public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public enum Outcome: Hashable, Sendable {
         case admitted(OperationSnapshot)
+        case backupChildCapabilityIssued(ParentLockCapability)
+        /// An exact authorization is still live in this process; no new token was minted or stored.
+        case backupChildAuthorizationPending
         case transitioned(CommittedOperationEvent)
         case outcomeCommitted(CommittedOperationEvent, installedState: AppInstalledStateSnapshot?)
         case recoveryStored(RecoveryPlan)
         case outboxPublished(CommittedOperationEvent)
-        case snapshot(OperationSnapshot?)
+        case snapshot(OperationSnapshot)
         case duplicate(OperationSnapshot)
         case unknown(Failure)
     }
@@ -1546,9 +1579,12 @@ public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, Custo
     public init(command: JournalCommand, owner: OperationOwner, revision: StoreRevision, outcome: Outcome) throws {
         let matchesCommand: Bool
         switch (command, outcome) {
-        case (.admit, .admitted), (.transition, .transitioned), (.commitOutcome, .outcomeCommitted),
+        case (.admit, .admitted), (.admitBackupChild, .admitted),
+             (.authorizeBackupChild, .backupChildCapabilityIssued),
+             (.authorizeBackupChild, .backupChildAuthorizationPending),
+             (.transition, .transitioned), (.commitOutcome, .outcomeCommitted),
              (.saveRecoveryProposal, .recoveryStored), (.publishOutbox, .outboxPublished), (.read, .snapshot),
-             (.admit, .duplicate), (_, .unknown):
+             (.admit, .duplicate), (.admitBackupChild, .duplicate), (_, .unknown):
             matchesCommand = true
         default:
             matchesCommand = false
@@ -1562,7 +1598,14 @@ public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, Custo
         }
         switch outcome {
         case .admitted(let snapshot):
-            guard case .admit(let plan, let initial) = command,
+            let planAndInitial: (OperationPlan, OperationSnapshot)?
+            switch command {
+            case .admit(let plan, let initial), .admitBackupChild(let plan, let initial, _):
+                planAndInitial = (plan, initial)
+            default:
+                planAndInitial = nil
+            }
+            guard let (plan, initial) = planAndInitial,
                   snapshot == initial,
                   snapshot.plan == plan,
                   snapshot.operationID == command.operationID,
@@ -1573,9 +1616,23 @@ public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, Custo
             // A snapshot can prove admission deduplication only when it retains the exact
             // RequestID+plan identity. Transition/effect/outbox/recovery retries require their
             // event- or proposal-specific receipt; an operation ID alone is not command identity.
-            guard case .admit(let plan, _) = command,
+            let duplicatePlan: OperationPlan?
+            let duplicateAttemptID: AttemptID?
+            switch command {
+            case .admit(let plan, _):
+                duplicatePlan = plan
+                duplicateAttemptID = nil
+            case .admitBackupChild(let plan, let initial, _):
+                duplicatePlan = plan
+                duplicateAttemptID = initial.attemptID
+            default:
+                duplicatePlan = nil
+                duplicateAttemptID = nil
+            }
+            guard let plan = duplicatePlan,
                   snapshot.plan == plan,
                   snapshot.operationID == command.operationID,
+                  duplicateAttemptID.map({ snapshot.attemptID == $0 }) ?? true,
                   commandContext.map({ snapshot.scope == $0.scope && snapshot.generations == $0.generations }) ?? true,
                   OperationOwner.owner(for: snapshot.plan.kind) == owner else {
                 throw PersistenceContractFailure.stale(OperationIdentity(operationID: snapshot.operationID, attemptID: snapshot.attemptID), scope: snapshot.scope)
@@ -1610,15 +1667,23 @@ public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, Custo
                   plan.owner == owner else {
                 throw PersistenceContractFailure.stale(OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID), scope: plan.scope)
             }
+        case .backupChildCapabilityIssued(let capability):
+            guard case .authorizeBackupChild(_, let childPlan, _) = command,
+                  owner == .backups,
+                  capability.isWellFormed,
+                  revision.scope == childPlan.context.scope,
+                  revision.generations == childPlan.context.generations else {
+                throw PersistenceContractFailure.make(.invariantViolation, phase: .committing)
+            }
+        case .backupChildAuthorizationPending:
+            guard case .authorizeBackupChild = command, owner == .backups else {
+                throw PersistenceContractFailure.make(.invariantViolation, phase: .committing)
+            }
         case .snapshot(let snapshot):
-            guard snapshot.map({ value in
-                value.operationID == command.operationID
-                    && OperationOwner.owner(for: value.plan.kind) == owner
-                    && (commandContext.map { context in
-                        value.scope == context.scope && value.generations == context.generations
-                    } ?? true)
-            }) ?? true else {
-                throw PersistenceContractFailure.stale(scope: snapshot?.scope)
+            guard snapshot.operationID == command.operationID,
+                  OperationOwner.owner(for: snapshot.plan.kind) == owner,
+                  commandContext.map({ snapshot.scope == $0.scope && snapshot.generations == $0.generations }) ?? false else {
+                throw PersistenceContractFailure.stale()
             }
         case .unknown(let failure):
             guard failure.code == .unknownOutcome,
@@ -1637,18 +1702,21 @@ public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, Custo
 
     private static func commandStoreContext(_ command: JournalCommand) -> (scope: Scope, generations: ContextGenerations)? {
         switch command {
-        case .admit(let plan, _): (plan.context.scope, plan.context.generations)
+        case .admit(let plan, _), .admitBackupChild(let plan, _, _): (plan.context.scope, plan.context.generations)
+        case .authorizeBackupChild(_, let childPlan, _): (childPlan.context.scope, childPlan.context.generations)
         case .transition(let before, _, _): (before.scope, before.generations)
         case .commitOutcome(let event, _), .publishOutbox(let event):
             event.terminalSnapshot.map { ($0.scope, $0.generations) }
         case .saveRecoveryProposal(let plan): (plan.scope, plan.generations)
-        case .read: nil
+        case .read(_, let scope, let generations, _): (scope, generations)
         }
     }
 
     private static func commandAttemptID(_ command: JournalCommand) -> AttemptID? {
         switch command {
         case .admit(_, let initial): initial.attemptID
+        case .authorizeBackupChild(let parent, _, _): parent.attemptID
+        case .admitBackupChild(_, let initial, _): initial.attemptID
         case .transition(let before, _, _): before.attemptID
         case .commitOutcome(let event, _), .publishOutbox(let event): event.attemptID
         case .saveRecoveryProposal(let plan): plan.attemptID

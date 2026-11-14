@@ -1,8 +1,9 @@
 import CoreData
+import CoreFoundation
 import CryptoKit
 import Darwin
 import Foundation
-import ByStoreDomain
+@_spi(PrivateStore) import ByStoreDomain
 
 /// The application-owned Core Data boundary for the private M17 v1 SQLite store.
 /// Core Data objects and file locations remain inside Infrastructure.
@@ -10,11 +11,14 @@ public actor PrivateStore {
     static let codecVersion: Int64 = 1
     static let maximumEncodedRecordBytes = 1_048_576
     static let maximumBatchBytes = 16_777_216
+    static let currentJournalProcessIncarnation = UUID()
 
     private let installationID: InstallationID
     private let injectedRootURL: URL?
     private let fileManager: FileManager
     private let clock: any MonotonicClock
+    private let writerAuthorized: Bool
+    private let journalProcessIncarnation: UUID
     private let openBarrier: PrivateStoreOpenBarrier?
     private var armedFault: PrivateStoreFault
     private var container: NSPersistentContainer?
@@ -32,8 +36,18 @@ public actor PrivateStore {
         self.injectedRootURL = nil
         self.fileManager = .default
         self.clock = PrivateStoreSystemClock()
+        self.writerAuthorized = Self.writerRoleIsAuthorized(in: Bundle.main.infoDictionary)
+        self.journalProcessIncarnation = Self.currentJournalProcessIncarnation
         self.openBarrier = nil
         self.armedFault = .none
+    }
+
+    static func writerRoleIsAuthorized(in infoDictionary: [String: Any]?) -> Bool {
+        guard let marker = infoDictionary?["ByStorePrivateStoreWriter"] as? NSNumber,
+              CFGetTypeID(marker) == CFBooleanGetTypeID() else {
+            return false
+        }
+        return marker.boolValue
     }
 
     /// Test-only constructor for isolated directories and deterministic faults.
@@ -43,12 +57,16 @@ public actor PrivateStore {
         fileManager: FileManager = .default,
         clock: any MonotonicClock = PrivateStoreSystemClock(),
         fault: PrivateStoreFault = .none,
-        openBarrier: PrivateStoreOpenBarrier? = nil
+        openBarrier: PrivateStoreOpenBarrier? = nil,
+        writerAuthorized: Bool = true,
+        journalProcessIncarnation: UUID = PrivateStore.currentJournalProcessIncarnation
     ) {
         self.installationID = installationID
         self.injectedRootURL = rootURL
         self.fileManager = fileManager
         self.clock = clock
+        self.writerAuthorized = writerAuthorized
+        self.journalProcessIncarnation = journalProcessIncarnation
         self.openBarrier = openBarrier
         self.armedFault = fault
     }
@@ -296,6 +314,8 @@ public actor PrivateStore {
         }
         let unknownBeforeSave = armedFault == .unknownBeforeSave
         if unknownBeforeSave { armedFault = .none }
+        let saveFailedBeforeCommit = armedFault == .saveFailedBeforeCommit
+        if saveFailedBeforeCommit { armedFault = .none }
         let unknownAfterSave = armedFault == .unknownAfterSave
         if unknownAfterSave { armedFault = .none }
         let failAfterFirstMutation = armedFault == .failAfterFirstMutation
@@ -394,6 +414,17 @@ public actor PrivateStore {
                     context.rollback()
                     return .cancelled
                 }
+                if saveFailedBeforeCommit {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .failedBeforeSave(PrivateStoreFailure.make(
+                        .persistenceFailure,
+                        operation: batch.operation,
+                        scope: batch.scope,
+                        certainty: .unavailable,
+                        phase: .committing
+                    ))
+                }
                 if unknownBeforeSave {
                     context.rollback()
                     context.refreshAllObjects()
@@ -432,6 +463,18 @@ public actor PrivateStore {
                             return .reconciledAfterCommit
                         }
                         return .stale
+                    }
+                    if observedRevision == expectedRevision.value {
+                        if !saveAttempted, let failure = transactionError as? Failure {
+                            return .failedBeforeSave(failure)
+                        }
+                        return .failedBeforeSave(PrivateStoreFailure.make(
+                            .persistenceFailure,
+                            operation: batch.operation,
+                            scope: batch.scope,
+                            certainty: .unavailable,
+                            phase: .committing
+                        ))
                     }
                 } catch { /* Keep the transaction's primary failure. */ }
                 return saveAttempted ? .saveFailed : .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
@@ -880,6 +923,9 @@ public actor PrivateStore {
     }
 
     private func openStore(_ schema: StoreSchema) async -> StoreReadiness {
+        guard writerAuthorized else {
+            return .unavailable(PrivateStoreFailure.make(.userRejected, phase: .acquiring))
+        }
         if let openBarrier { await openBarrier.pauseIfRequested() }
         if armedFault == .lockedOnOpen {
             armedFault = .none
@@ -1673,6 +1719,1359 @@ public actor PrivateStore {
     }
 }
 
+private enum PrivateJournalSaveDisposition: Sendable {
+    case committed(JournalReceipt)
+    case unknown(JournalReceipt)
+}
+
+/// The journal uses the already-open private Core Data context and the same scope revision
+/// table as owner DTOs. All journal rows are private reserved OwnerRecord rows in this store.
+extension PrivateStore {
+    func journalTransaction(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        schema: StoreSchema
+    ) async throws -> JournalReceipt {
+        guard case .ready = readiness,
+              let openedSchema,
+              openedSchema.id == schema.id,
+              openedSchema.version == schema.version,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, operation: Self.journalIdentity(command))
+        }
+        if Task.isCancelled {
+            throw PrivateStoreFailure.make(.cancelled, operation: Self.journalIdentity(command))
+        }
+        do {
+            try applyFileProtectionIfPresent(phase: .beforeCommit)
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command), certainty: .unavailable)
+        }
+
+        let fault = armedFault
+        if fault == .diskFullBeforeSave || fault == .saveFailedBeforeCommit
+            || fault == .unknownAfterSave || fault == .failAfterFirstMutation
+            || fault == .failAfterOutboxWrite {
+            armedFault = .none
+        }
+        if fault == .diskFullBeforeSave {
+            throw PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command))
+        }
+
+        let installationID = self.installationID
+        let monotonicClock = clock
+        let processIncarnation = journalProcessIncarnation
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await context.perform { () -> Result<PrivateJournalSaveDisposition, Failure> in
+            do {
+                context.refreshAllObjects()
+                _ = try Self.storeMetadataRevision(
+                    schema: schema,
+                    installationID: installationID,
+                    in: context
+                )
+                let output = try Self.applyJournalCommand(
+                    command,
+                    owner: owner,
+                    installationID: installationID,
+                    schema: schema,
+                    now: monotonicClock.now(),
+                    failAfterFirstMutation: fault == .failAfterFirstMutation,
+                    failAfterOutboxWrite: fault == .failAfterOutboxWrite,
+                    failBeforeSave: fault == .saveFailedBeforeCommit,
+                    unknownAfterSave: fault == .unknownAfterSave,
+                    processIncarnation: processIncarnation,
+                    context: context
+                )
+                return .success(output)
+            } catch let failure as Failure {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(failure)
+            } catch {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command)))
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+
+        switch result {
+        case .success(.committed(let receipt)):
+            do {
+                try applyFileProtectionIfPresent(phase: .afterCommit)
+                return receipt
+            } catch {
+                let failure = JournalInfrastructureFailure.make(
+                    .unknownOutcome,
+                    operationID: command.operationID,
+                    attemptID: Self.journalIdentity(command)?.attemptID,
+                    scope: receipt.revision.scope,
+                    certainty: .unknown
+                )
+                return try JournalReceipt(command: command, owner: owner, revision: receipt.revision, outcome: .unknown(failure))
+            }
+        case .success(.unknown(let receipt)):
+            return receipt
+        case .failure(let failure):
+            throw failure
+        }
+    }
+
+    private static func applyJournalCommand(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        installationID: InstallationID,
+        schema: StoreSchema,
+        now: MonotonicInstant,
+        failAfterFirstMutation: Bool,
+        failAfterOutboxWrite: Bool,
+        failBeforeSave: Bool,
+        unknownAfterSave: Bool,
+        processIncarnation: UUID,
+        context: NSManagedObjectContext
+    ) throws -> PrivateJournalSaveDisposition {
+        let operationRecord = try fetchJournalRecord(
+            key: JournalStorageCodec.operationKey(installationID, command.operationID),
+            kind: .operation,
+            as: JournalStoredOperation.self,
+            context: context
+        )
+        let persistedSnapshot: OperationSnapshot?
+        if case .read(_, let requestedScope, let requestedGenerations, _) = command {
+            guard requestedScope.installationID == installationID else {
+                throw PrivateStoreFailure.make(.invalidInput)
+            }
+            guard let operationRecord else {
+                throw PrivateStoreFailure.make(.invalidInput)
+            }
+            guard operationRecord.owner == owner.rawValue else {
+                throw PrivateStoreFailure.make(.userRejected)
+            }
+            guard operationRecord.scope == requestedScope,
+                  operationRecord.generations == requestedGenerations else {
+                throw PrivateStoreFailure.make(.staleGeneration)
+            }
+            // Authorize against the stored owner and caller-supplied scope before decoding the
+            // snapshot. Unauthorized reads never decode or return private operation metadata.
+            persistedSnapshot = try JournalStorageCodec.snapshot(from: operationRecord.snapshot)
+        } else {
+            persistedSnapshot = try operationRecord.map { try JournalStorageCodec.snapshot(from: $0.snapshot) }
+        }
+
+        let scope: Scope
+        let generations: ContextGenerations
+        switch command {
+        case .admit(let plan, _), .admitBackupChild(let plan, _, _): scope = plan.context.scope; generations = plan.context.generations
+        case .authorizeBackupChild(_, let childPlan, _): scope = childPlan.context.scope; generations = childPlan.context.generations
+        case .transition(let before, _, _): scope = before.scope; generations = before.generations
+        case .commitOutcome(let event, _):
+            guard let snapshot = event.terminalSnapshot else {
+                throw PrivateStoreFailure.make(.invariantViolation, operation: Self.journalIdentity(command))
+            }
+            scope = snapshot.scope; generations = snapshot.generations
+        case .saveRecoveryProposal(let plan): scope = plan.scope; generations = plan.generations
+        case .publishOutbox(let event):
+            guard let snapshot = event.terminalSnapshot ?? persistedSnapshot else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command))
+            }
+            scope = snapshot.scope; generations = snapshot.generations
+        case .read(_, let requestedScope, let requestedGenerations, _):
+            scope = requestedScope; generations = requestedGenerations
+        }
+
+        guard scope.installationID == installationID else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+        }
+        try command.validate(owner: owner, at: now)
+        let scopeKey = try PrivatePersistenceKey.scope(scope, generations: generations)
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(generations)
+        let currentScopeRevision = try currentRevision(
+            for: scopeKey,
+            scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes,
+            schema: schema,
+            in: context
+        )
+        let storeRevision = try storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+
+        if case .read = command {
+            if let operationRecord {
+                try validateStoredOperation(operationRecord, snapshot: persistedSnapshot!, owner: owner, scope: scope, generations: generations)
+            }
+            let revision = try StoreRevision(
+                schemaID: schema.id,
+                schemaVersion: schema.version,
+                scope: scope,
+                generations: generations,
+                value: currentScopeRevision
+            )
+            guard let persistedSnapshot else { throw PrivateStoreFailure.make(.invalidInput) }
+            return .committed(try makeReceipt(command, owner: owner, revision: revision, outcome: .snapshot(persistedSnapshot)))
+        }
+
+        let nextScopeRevision = try incremented(currentScopeRevision, scope: scope)
+        _ = try incremented(storeRevision, scope: scope)
+        let committedRevision = try StoreRevision(
+            schemaID: schema.id,
+            schemaVersion: schema.version,
+            scope: scope,
+            generations: generations,
+            value: nextScopeRevision
+        )
+        let operationIdentity: OperationIdentity
+        switch command {
+        case .admit(_, let initial), .admitBackupChild(_, let initial, _): operationIdentity = OperationIdentity(operationID: initial.operationID, attemptID: initial.attemptID)
+        case .authorizeBackupChild(let parent, _, _): operationIdentity = parent
+        case .transition(let before, _, _): operationIdentity = OperationIdentity(operationID: before.operationID, attemptID: before.attemptID)
+        case .commitOutcome(let event, _), .publishOutbox(let event): operationIdentity = OperationIdentity(operationID: event.operationID, attemptID: event.attemptID)
+        case .saveRecoveryProposal(let plan): operationIdentity = OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID)
+        case .read: throw PrivateStoreFailure.make(.invariantViolation, operation: Self.journalIdentity(command), scope: scope)
+        }
+
+        var mutationCount = 0
+        func checkpoint() throws {
+            mutationCount += 1
+            if failAfterFirstMutation && mutationCount == 1 {
+                throw PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command), scope: scope)
+            }
+        }
+
+        var issuedCapabilityForCommand: ParentLockCapability?
+        var output: JournalReceipt.Outcome
+        switch command {
+        case .authorizeBackupChild(let parentIdentity, let childPlan, let childAttemptID):
+            guard let parentRecord = operationRecord,
+                  let parentSnapshot = persistedSnapshot,
+                  parentRecord.owner == OperationOwner.backups.rawValue,
+                  parentSnapshot.plan.kind == .backup,
+                  parentSnapshot.operationID == parentIdentity.operationID,
+                  parentSnapshot.attemptID == parentIdentity.attemptID,
+                  parentSnapshot.plan.parentOperationID == parentIdentity.parentOperationID,
+                  parentIdentity.requestID.map({ $0 == parentSnapshot.plan.requestID }) ?? true,
+                  parentSnapshot.state == .running,
+                  childPlan.parentOperationID == parentIdentity.operationID,
+                  OperationOwner.owner(for: childPlan.kind) == .appManagement,
+                  childPlan.context.scope == parentSnapshot.scope,
+                  childPlan.context.generations == parentSnapshot.generations,
+                  let conflictKey = Self.conflictKey(for: childPlan),
+                  parentRecord.lockKey == conflictKey,
+                  let lock = try fetchJournalRecord(
+                    key: JournalStorageCodec.lockKey(conflictKey),
+                    kind: .conflictLock,
+                    as: JournalStoredConflictLock.self,
+                    context: context
+                  ),
+                  lock.key == conflictKey,
+                  lock.rootOperationID == parentIdentity.operationID,
+                  lock.rootAttemptID == parentIdentity.attemptID,
+                  lock.rootOwner == OperationOwner.backups.rawValue,
+                  lock.rootKind == OperationKind.backup.rawValue,
+                  lock.rootScope == scope,
+                  lock.rootGenerations == generations,
+                  lock.rootState == OperationState.running.rawValue,
+                  !lock.releaseRequested,
+                  !lock.inheritedChildren.contains(where: { $0.operationID == childPlan.operationID }) else {
+                throw PrivateStoreFailure.make(.userRejected)
+            }
+            let expiresAt = min(parentSnapshot.plan.deadline.instant, childPlan.deadline.instant)
+            guard now < expiresAt else { throw PrivateStoreFailure.make(.deadlineExceeded) }
+            let key = JournalStorageCodec.parentLockCapabilityKey(
+                parentIdentity.operationID,
+                childPlan.operationID,
+                childAttemptID
+            )
+            if let existing = try fetchJournalRecord(
+                key: key,
+                kind: .parentLockCapability,
+                as: JournalStoredParentLockCapability.self,
+                context: context
+            ) {
+                guard existing.parentOperationID == parentIdentity.operationID,
+                      existing.parentAttemptID == parentIdentity.attemptID,
+                      try existing.parentPlanVersion.reconstruct() == parentSnapshot.plan.version,
+                      existing.childOperationID == childPlan.operationID,
+                      existing.childAttemptID == childAttemptID,
+                      existing.childRequestID == childPlan.requestID,
+                      try existing.childPlanVersion.reconstruct() == childPlan.version,
+                      existing.owner == OperationOwner.backups.rawValue,
+                      existing.scope == scope,
+                      existing.generations == generations,
+                      existing.conflictKey == conflictKey,
+                      existing.lockID == lock.lockID,
+                      existing.expiresAtUptimeNanoseconds == expiresAt.uptimeNanoseconds else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: parentIdentity, scope: scope)
+                }
+                guard !existing.consumed else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: parentIdentity, scope: scope)
+                }
+                if existing.processIncarnation == processIncarnation {
+                    let currentRevision = try StoreRevision(
+                        schemaID: schema.id,
+                        schemaVersion: schema.version,
+                        scope: scope,
+                        generations: generations,
+                        value: currentScopeRevision
+                    )
+                    return .committed(try makeReceipt(
+                        command,
+                        owner: owner,
+                        revision: currentRevision,
+                        outcome: .backupChildAuthorizationPending
+                    ))
+                }
+
+                // The old bearer is already invalid in this process incarnation. Remove only
+                // that stale digest in the same transaction that installs its replacement.
+                try deleteJournalRecord(key: key, kind: .parentLockCapability, context: context)
+                try checkpoint()
+            }
+
+            // Mint only after the in-transaction pending-binding check. A concurrent repeat
+            // observes the first persisted digest and cannot replace a delivered bearer.
+            let tokenKey = SymmetricKey(size: .bits256)
+            let capability = try ParentLockCapability(proof: tokenKey.withUnsafeBytes { Data($0) })
+            issuedCapabilityForCommand = capability
+            let digest = Data(SHA256.hash(data: capability.proofBytes))
+            let stored = JournalStoredParentLockCapability(
+                proofDigest: digest,
+                parentOperationID: parentIdentity.operationID,
+                parentAttemptID: parentIdentity.attemptID,
+                parentPlanVersion: JournalPlanVersionArchive(parentSnapshot.plan.version),
+                childOperationID: childPlan.operationID,
+                childAttemptID: childAttemptID,
+                childRequestID: childPlan.requestID,
+                childPlanVersion: JournalPlanVersionArchive(childPlan.version),
+                owner: OperationOwner.backups.rawValue,
+                scope: scope,
+                generations: generations,
+                conflictKey: conflictKey,
+                lockID: lock.lockID,
+                expiresAtUptimeNanoseconds: expiresAt.uptimeNanoseconds,
+                processIncarnation: processIncarnation,
+                consumed: false
+            )
+            try writeJournalRecord(
+                stored,
+                key: key,
+                kind: .parentLockCapability,
+                scope: scope,
+                generations: generations,
+                operation: parentIdentity,
+                revision: nextScopeRevision,
+                context: context
+            )
+            try checkpoint()
+            output = .backupChildCapabilityIssued(capability)
+
+        case .admit(let plan, let initial), .admitBackupChild(let plan, let initial, _):
+            let suppliedCapability: ParentLockCapability?
+            if case .admitBackupChild(_, _, let capability) = command {
+                suppliedCapability = capability
+            } else {
+                suppliedCapability = nil
+            }
+            let storedCapability: JournalStoredParentLockCapability?
+            if let parentOperationID = plan.parentOperationID,
+               let capability = suppliedCapability,
+               let conflictKey = Self.conflictKey(for: plan) {
+                let capabilityKey = JournalStorageCodec.parentLockCapabilityKey(parentOperationID, plan.operationID, initial.attemptID)
+                guard let stored = try fetchJournalRecord(
+                    key: capabilityKey,
+                    kind: .parentLockCapability,
+                    as: JournalStoredParentLockCapability.self,
+                    context: context
+                ),
+                      stored.proofDigest == Data(SHA256.hash(data: capability.proofBytes)),
+                      stored.parentOperationID == parentOperationID,
+                      stored.childOperationID == plan.operationID,
+                      stored.childAttemptID == initial.attemptID,
+                      stored.childRequestID == plan.requestID,
+                      try stored.childPlanVersion.reconstruct() == plan.version,
+                      stored.owner == OperationOwner.backups.rawValue,
+                      stored.scope == scope,
+                      stored.generations == generations,
+                      stored.conflictKey == conflictKey else {
+                    throw PrivateStoreFailure.make(.userRejected)
+                }
+                if stored.consumed {
+                    guard operationRecord != nil,
+                          persistedSnapshot?.plan == plan,
+                          persistedSnapshot?.attemptID == initial.attemptID else {
+                        throw PrivateStoreFailure.make(.userRejected)
+                    }
+                } else {
+                    guard stored.processIncarnation == processIncarnation,
+                          now.uptimeNanoseconds < stored.expiresAtUptimeNanoseconds,
+                          let parent = try loadOperation(parentOperationID, installationID: installationID, context: context),
+                          let parentSnapshot = try? JournalStorageCodec.snapshot(from: parent.snapshot),
+                          parent.owner == OperationOwner.backups.rawValue,
+                          parentSnapshot.attemptID == stored.parentAttemptID,
+                          parentSnapshot.state == .running,
+                          parentSnapshot.plan.kind == .backup,
+                          try stored.parentPlanVersion.reconstruct() == parentSnapshot.plan.version,
+                          parent.scope == scope,
+                          parent.generations == generations,
+                          let lock = try fetchJournalRecord(
+                            key: JournalStorageCodec.lockKey(conflictKey),
+                            kind: .conflictLock,
+                            as: JournalStoredConflictLock.self,
+                            context: context
+                          ),
+                          lock.lockID == stored.lockID,
+                          lock.rootOperationID == parentOperationID,
+                          lock.rootAttemptID == stored.parentAttemptID,
+                          lock.rootState == OperationState.running.rawValue,
+                          !lock.releaseRequested else {
+                        throw PrivateStoreFailure.make(.userRejected)
+                    }
+                }
+                storedCapability = stored
+            } else {
+                guard plan.parentOperationID == nil, suppliedCapability == nil else {
+                    throw PrivateStoreFailure.make(.userRejected)
+                }
+                storedCapability = nil
+            }
+            let requestKey = JournalStorageCodec.requestKey(installationID, plan.requestID)
+            if let indexed = try fetchJournalRecord(key: requestKey, kind: .requestIndex, as: JournalStoredRequestIndex.self, context: context) {
+                guard let existing = try loadOperation(indexed.operationID, installationID: installationID, context: context),
+                      indexed.owner == owner.rawValue,
+                      indexed.requestID == plan.requestID,
+                      indexed.scope == plan.context.scope,
+                      indexed.generations == plan.context.generations,
+                      try indexed.planVersion.reconstruct() == plan.version else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command), scope: scope)
+                }
+                let existingSnapshot = try JournalStorageCodec.snapshot(from: existing.snapshot)
+                guard existingSnapshot.plan == plan else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command), scope: scope)
+                }
+                if case .admitBackupChild(_, let requestedInitial, _) = command {
+                    guard let storedCapability,
+                          storedCapability.consumed,
+                          existingSnapshot.attemptID == requestedInitial.attemptID else {
+                        throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command), scope: scope)
+                    }
+                }
+                let duplicateRevision = try StoreRevision(
+                    schemaID: schema.id,
+                    schemaVersion: schema.version,
+                    scope: existing.scope,
+                    generations: existing.generations,
+                    value: try currentRevision(
+                        for: PrivatePersistenceKey.scope(existing.scope, generations: existing.generations),
+                        scopeBytes: PrivatePersistenceKey.encode(existing.scope),
+                        generationsBytes: PrivatePersistenceKey.encode(existing.generations),
+                        schema: schema,
+                        in: context
+                    )
+                )
+                return .committed(try makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .duplicate(existingSnapshot)))
+            }
+            guard operationRecord == nil, initial.plan == plan else {
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command), scope: scope)
+            }
+            let conflictKey = conflictKey(for: plan)
+            let lock: JournalStoredConflictLock? = try conflictKey.flatMap { try fetchJournalRecord(key: JournalStorageCodec.lockKey($0), kind: .conflictLock, as: JournalStoredConflictLock.self, context: context) }
+            var assignedLockKey: JournalConflictKey?
+            if let conflictKey, let lock {
+                guard let parentID = plan.parentOperationID,
+                      let parent = try loadOperation(parentID, installationID: installationID, context: context),
+                      let parentSnapshot = try? JournalStorageCodec.snapshot(from: parent.snapshot),
+                      lock.key == conflictKey,
+                      parentSnapshot.state == .running,
+                      parent.lockKey == conflictKey,
+                      parentSnapshot.attemptID == lock.rootAttemptID,
+                      parentSnapshot.plan.kind == .backup,
+                      parentSnapshot.plan.operationID == lock.rootOperationID,
+                      plan.parentOperationID == lock.rootOperationID,
+                      lock.rootOwner == OperationOwner.backups.rawValue,
+                      lock.rootKind == OperationKind.backup.rawValue,
+                      lock.rootScope == scope,
+                      lock.rootGenerations == generations,
+                      !lock.releaseRequested,
+                      let storedCapability,
+                      !storedCapability.consumed,
+                      storedCapability.lockID == lock.lockID,
+                      storedCapability.parentOperationID == parentID,
+                      storedCapability.parentAttemptID == parentSnapshot.attemptID else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+                }
+                try writeJournalRecord(
+                    JournalStoredParentLockCapability(
+                        proofDigest: storedCapability.proofDigest,
+                        parentOperationID: storedCapability.parentOperationID,
+                        parentAttemptID: storedCapability.parentAttemptID,
+                        parentPlanVersion: storedCapability.parentPlanVersion,
+                        childOperationID: storedCapability.childOperationID,
+                        childAttemptID: storedCapability.childAttemptID,
+                        childRequestID: storedCapability.childRequestID,
+                        childPlanVersion: storedCapability.childPlanVersion,
+                        owner: storedCapability.owner,
+                        scope: storedCapability.scope,
+                        generations: storedCapability.generations,
+                        conflictKey: storedCapability.conflictKey,
+                        lockID: storedCapability.lockID,
+                        expiresAtUptimeNanoseconds: storedCapability.expiresAtUptimeNanoseconds,
+                        processIncarnation: storedCapability.processIncarnation,
+                        consumed: true
+                    ),
+                    key: JournalStorageCodec.parentLockCapabilityKey(parentID, plan.operationID, initial.attemptID),
+                    kind: .parentLockCapability,
+                    scope: scope,
+                    generations: generations,
+                    operation: operationIdentity,
+                    revision: nextScopeRevision,
+                    context: context
+                )
+                try checkpoint()
+                assignedLockKey = conflictKey
+                let child = JournalLockChild(
+                    operationID: plan.operationID,
+                    attemptID: initial.attemptID,
+                    owner: owner.rawValue,
+                    state: initial.state.rawValue
+                )
+                guard !lock.inheritedChildren.contains(where: { $0.operationID == child.operationID }) else {
+                    throw PrivateStoreFailure.make(.invariantViolation, operation: Self.journalIdentity(command), scope: scope)
+                }
+                let updated = JournalStoredConflictLock(
+                    key: lock.key,
+                    lockID: lock.lockID,
+                    rootOperationID: lock.rootOperationID,
+                    rootAttemptID: lock.rootAttemptID,
+                    rootOwner: lock.rootOwner,
+                    rootKind: lock.rootKind,
+                    rootScope: lock.rootScope,
+                    rootGenerations: lock.rootGenerations,
+                    rootState: lock.rootState,
+                    inheritedChildren: lock.inheritedChildren + [child],
+                    releaseRequested: lock.releaseRequested
+                )
+                try writeJournalRecord(updated, key: JournalStorageCodec.lockKey(conflictKey), kind: .conflictLock, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
+                try checkpoint()
+            } else if let conflictKey, plan.parentOperationID == nil {
+                assignedLockKey = conflictKey
+                let newLock = JournalStoredConflictLock(
+                    key: conflictKey,
+                    lockID: UUID(),
+                    rootOperationID: plan.operationID,
+                    rootAttemptID: initial.attemptID,
+                    rootOwner: owner.rawValue,
+                    rootKind: plan.kind.rawValue,
+                    rootScope: scope,
+                    rootGenerations: generations,
+                    rootState: initial.state.rawValue,
+                    inheritedChildren: [],
+                    releaseRequested: false
+                )
+                try writeJournalRecord(newLock, key: JournalStorageCodec.lockKey(conflictKey), kind: .conflictLock, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
+                try checkpoint()
+            } else if plan.parentOperationID != nil {
+                // A parent operation without a common installed-app key cannot authorize inheritance.
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command), scope: scope)
+            }
+            let stored = JournalStoredOperation(
+                operationID: plan.operationID,
+                requestID: plan.requestID,
+                owner: owner.rawValue,
+                scope: scope,
+                generations: generations,
+                snapshot: try JournalStorageCodec.snapshot(initial),
+                lockKey: assignedLockKey,
+                installedState: nil,
+                lastTransactionID: UUID().uuidString
+            )
+            try writeJournalRecord(stored, key: JournalStorageCodec.operationKey(installationID, plan.operationID), kind: .operation, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
+            try checkpoint()
+            let index = JournalStoredRequestIndex(
+                requestID: plan.requestID,
+                operationID: plan.operationID,
+                owner: owner.rawValue,
+                scope: scope,
+                generations: generations,
+                planVersion: JournalPlanVersionArchive(plan.version)
+            )
+            try writeJournalRecord(index, key: requestKey, kind: .requestIndex, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
+            try checkpoint()
+            output = .admitted(initial)
+
+        case .transition(let before, let event, let committedSnapshot):
+            guard let current = persistedSnapshot, let operationRecord else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+            }
+            try validateStoredOperation(operationRecord, snapshot: current, owner: owner, scope: scope, generations: generations)
+            let archive = try JournalStorageCodec.committedEvent(before: before, event: event, committedSnapshot: committedSnapshot)
+            let eventKey = JournalStorageCodec.eventKey(command.operationID, committedSnapshot.revision)
+            let outboxKey = JournalStorageCodec.outboxKey(command.operationID, committedSnapshot.revision)
+            if let prior = try fetchJournalRecord(key: eventKey, kind: .committedEvent, as: JournalStoredCommittedEvent.self, context: context) {
+                let outbox = try fetchJournalRecord(key: outboxKey, kind: .outbox, as: JournalStoredOutbox.self, context: context)
+                guard prior.operationID == command.operationID,
+                      prior.revision == committedSnapshot.revision,
+                      prior.owner == owner.rawValue,
+                      prior.scope == scope,
+                      prior.generations == generations,
+                      prior.archive == archive,
+                      current == committedSnapshot,
+                      outbox?.operationID == command.operationID,
+                      outbox?.revision == committedSnapshot.revision,
+                      outbox?.committedEvent == archive,
+                      outbox?.owner == owner.rawValue,
+                      outbox?.scope == scope,
+                      outbox?.generations == generations,
+                      outbox?.installedState == nil else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+                }
+                let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
+                let envelope = try JournalStorageCodec.committedEvent(from: prior.archive)
+                return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .transitioned(envelope)))
+            }
+            guard current == before, committedSnapshot.state != .succeeded,
+                  committedSnapshot.state != .failed, committedSnapshot.state != .cancelled else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+            }
+            try writeJournalRecord(
+                JournalStoredCommittedEvent(operationID: command.operationID, revision: committedSnapshot.revision, owner: owner.rawValue, scope: scope, generations: generations, archive: archive),
+                key: eventKey,
+                kind: .committedEvent,
+                scope: scope,
+                generations: generations,
+                operation: OperationIdentity(operationID: command.operationID, attemptID: committedSnapshot.attemptID),
+                revision: nextScopeRevision,
+                context: context
+            )
+            try checkpoint()
+            let updated = JournalStoredOperation(
+                operationID: command.operationID,
+                requestID: current.plan.requestID,
+                owner: owner.rawValue,
+                scope: scope,
+                generations: generations,
+                snapshot: try JournalStorageCodec.snapshot(committedSnapshot),
+                lockKey: operationRecord.lockKey,
+                installedState: operationRecord.installedState,
+                lastTransactionID: UUID().uuidString
+            )
+            try writeJournalRecord(updated, key: JournalStorageCodec.operationKey(installationID, command.operationID), kind: .operation, scope: scope, generations: generations, operation: OperationIdentity(operationID: command.operationID, attemptID: committedSnapshot.attemptID), revision: nextScopeRevision, context: context)
+            try checkpoint()
+            let outbox = JournalStoredOutbox(
+                operationID: command.operationID,
+                revision: committedSnapshot.revision,
+                owner: owner.rawValue,
+                scope: scope,
+                generations: generations,
+                committedEvent: archive,
+                installedState: nil
+            )
+            try writeJournalRecord(
+                outbox,
+                key: outboxKey,
+                kind: .outbox,
+                scope: scope,
+                generations: generations,
+                operation: OperationIdentity(operationID: command.operationID, attemptID: committedSnapshot.attemptID),
+                revision: nextScopeRevision,
+                context: context
+            )
+            try checkpoint()
+            if failAfterOutboxWrite {
+                throw PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command), scope: scope)
+            }
+            try updateLock(for: updated, snapshot: committedSnapshot, releasing: false, revision: nextScopeRevision, context: context)
+            output = .transitioned(try CommittedOperationEvent(before: before, event: event, committedSnapshot: committedSnapshot))
+
+        case .commitOutcome(let event, let installedState):
+            guard let terminal = event.terminalSnapshot,
+                  let stored = try loadOperation(command.operationID, installationID: installationID, context: context) else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+            }
+            let current = try JournalStorageCodec.snapshot(from: stored.snapshot)
+            guard stored.owner == owner.rawValue,
+                  stored.scope == scope,
+                  stored.generations == generations else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+            }
+            let eventKey = JournalStorageCodec.eventKey(command.operationID, event.committedRevision)
+            let outboxKey = JournalStorageCodec.outboxKey(command.operationID, event.committedRevision)
+            if let existing = try fetchJournalRecord(key: outboxKey, kind: .outbox, as: JournalStoredOutbox.self, context: context) {
+                let archivedEvent = try JournalStorageCodec.committedEvent(from: existing.committedEvent)
+                guard archivedEvent == event,
+                      existing.operationID == command.operationID,
+                      existing.revision == event.committedRevision,
+                      existing.owner == owner.rawValue,
+                      existing.scope == scope,
+                      existing.generations == generations,
+                      current == terminal,
+                      existing.installedState == (try installedState.map(JournalStorageCodec.installedState)) else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+                }
+                let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
+                return .committed(try makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .outcomeCommitted(event, installedState: installedState)))
+            }
+            let acceptedEvent = try CommittedOperationEvent(before: current, event: event.event, committedSnapshot: terminal)
+            guard acceptedEvent == event else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+            }
+            let eventArchive = try JournalStorageCodec.committedEvent(before: current, event: event.event, committedSnapshot: terminal)
+            if let previousEvent = try fetchJournalRecord(key: eventKey, kind: .committedEvent, as: JournalStoredCommittedEvent.self, context: context) {
+                guard previousEvent.operationID == command.operationID,
+                      previousEvent.revision == event.committedRevision,
+                      previousEvent.owner == owner.rawValue,
+                      previousEvent.scope == scope,
+                      previousEvent.generations == generations,
+                      previousEvent.archive == eventArchive else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+                }
+            }
+            let eventRecord = JournalStoredCommittedEvent(
+                operationID: command.operationID,
+                revision: event.committedRevision,
+                owner: owner.rawValue,
+                scope: scope,
+                generations: generations,
+                archive: eventArchive
+            )
+            try writeJournalRecord(
+                eventRecord,
+                key: eventKey,
+                kind: .committedEvent,
+                scope: scope,
+                generations: generations,
+                operation: operationIdentity,
+                revision: nextScopeRevision,
+                context: context
+            )
+            try checkpoint()
+            let updated = JournalStoredOperation(
+                operationID: command.operationID,
+                requestID: stored.requestID,
+                owner: owner.rawValue,
+                scope: scope,
+                generations: generations,
+                snapshot: try JournalStorageCodec.snapshot(terminal),
+                lockKey: stored.lockKey,
+                installedState: try installedState.map(JournalStorageCodec.installedState),
+                lastTransactionID: UUID().uuidString
+            )
+            try writeJournalRecord(updated, key: JournalStorageCodec.operationKey(installationID, command.operationID), kind: .operation, scope: scope, generations: generations, operation: OperationIdentity(operationID: command.operationID, attemptID: terminal.attemptID), revision: nextScopeRevision, context: context)
+            try checkpoint()
+            let outbox = JournalStoredOutbox(
+                operationID: command.operationID,
+                revision: event.committedRevision,
+                owner: owner.rawValue,
+                scope: scope,
+                generations: generations,
+                committedEvent: eventArchive,
+                installedState: updated.installedState
+            )
+            try writeJournalRecord(outbox, key: outboxKey, kind: .outbox, scope: scope, generations: generations, operation: OperationIdentity(operationID: command.operationID, attemptID: terminal.attemptID), revision: nextScopeRevision, context: context)
+            try checkpoint()
+            try updateLock(for: updated, snapshot: terminal, releasing: terminal.state.isTerminal, revision: nextScopeRevision, context: context)
+            output = .outcomeCommitted(event, installedState: installedState)
+
+        case .publishOutbox(let event):
+            let archive = try existingEventArchive(event, installationID: installationID, context: context)
+            let key = JournalStorageCodec.outboxKey(event.operationID, event.committedRevision)
+            if let prior = try fetchJournalRecord(key: key, kind: .outbox, as: JournalStoredOutbox.self, context: context) {
+                guard prior.operationID == event.operationID,
+                      prior.revision == event.committedRevision,
+                      prior.owner == owner.rawValue,
+                      prior.scope == scope,
+                      prior.generations == generations,
+                      prior.committedEvent == archive else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+                }
+                let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
+                return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .outboxPublished(event)))
+            }
+            let outbox = JournalStoredOutbox(operationID: event.operationID, revision: event.committedRevision, owner: owner.rawValue, scope: scope, generations: generations, committedEvent: archive, installedState: nil)
+            try writeJournalRecord(outbox, key: key, kind: .outbox, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
+            try checkpoint()
+            output = .outboxPublished(event)
+
+        case .saveRecoveryProposal(let plan):
+            guard let stored = try loadOperation(plan.operationID, installationID: installationID, context: context),
+                  stored.owner == owner.rawValue,
+                  stored.scope == plan.scope,
+                  stored.generations == plan.generations,
+                  try JournalStorageCodec.snapshot(from: stored.snapshot).attemptID == plan.attemptID,
+                  try JournalStorageCodec.snapshot(from: stored.snapshot).revision == plan.committedRevision else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+            }
+            let proposal = JournalRecoveryPlanArchive(plan)
+            let payload = try proposal.encode()
+            let key = JournalStorageCodec.recoveryKey(plan.operationID, plan.id)
+            if let prior = try fetchJournalRecord(key: key, kind: .recoveryProposal, as: JournalStoredRecoveryProposal.self, context: context) {
+                guard prior.operationID == plan.operationID,
+                      prior.owner == owner.rawValue,
+                      prior.planID == plan.id,
+                      prior.scope == scope,
+                      prior.generations == generations,
+                      prior.plan == payload else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+                }
+                let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
+                return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .recoveryStored(plan)))
+            }
+            let storedProposal = JournalStoredRecoveryProposal(operationID: plan.operationID, owner: owner.rawValue, planID: plan.id, scope: scope, generations: generations, plan: payload)
+            try writeJournalRecord(storedProposal, key: key, kind: .recoveryProposal, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
+            try checkpoint()
+            output = .recoveryStored(plan)
+
+        case .read:
+            throw PrivateStoreFailure.make(.invariantViolation, operation: Self.journalIdentity(command), scope: scope)
+        }
+
+        try writeRevision(
+            try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: nextScopeRevision),
+            key: scopeKey,
+            scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes,
+            in: context
+        )
+        try incrementStoreRevision(schema: schema, installationID: installationID, in: context)
+        if Task.isCancelled {
+            context.rollback()
+            throw PrivateStoreFailure.make(.cancelled, operation: Self.journalIdentity(command), scope: scope)
+        }
+        if failBeforeSave {
+            context.rollback()
+            context.refreshAllObjects()
+            throw PrivateStoreFailure.make(.persistenceFailure, operation: operationIdentity, scope: scope, certainty: .unavailable)
+        }
+        let committedReceipt = try makeReceipt(command, owner: owner, revision: committedRevision, outcome: output)
+        var unknownAfterSaveReceipt: JournalReceipt?
+        if unknownAfterSave {
+            let failure = JournalInfrastructureFailure.make(.unknownOutcome, operationID: command.operationID, attemptID: operationIdentity.attemptID, scope: scope, certainty: .unknown)
+            unknownAfterSaveReceipt = try makeReceipt(command, owner: owner, revision: committedRevision, outcome: .unknown(failure))
+        }
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            context.refreshAllObjects()
+            let observedRevision: UInt64
+            let exactCommittedState: Bool
+            do {
+                observedRevision = try currentRevision(
+                    for: scopeKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    schema: schema,
+                    in: context
+                )
+                exactCommittedState = try Self.journalCommandMatchesCommittedState(
+                    command,
+                    owner: owner,
+                    installationID: installationID,
+                    issuedCapability: issuedCapabilityForCommand,
+                    context: context
+                )
+            } catch {
+                return .unknown(try makeReceipt(
+                    command,
+                    owner: owner,
+                    revision: committedRevision,
+                    outcome: .unknown(JournalInfrastructureFailure.make(
+                        .unknownOutcome,
+                        operationID: command.operationID,
+                        attemptID: operationIdentity.attemptID,
+                        scope: scope,
+                        certainty: .unknown
+                    ))
+                ))
+            }
+            if observedRevision == currentScopeRevision {
+                throw PrivateStoreFailure.make(
+                    .persistenceFailure,
+                    operation: operationIdentity,
+                    scope: scope,
+                    certainty: .unavailable,
+                    phase: .committing
+                )
+            }
+            if observedRevision == nextScopeRevision, exactCommittedState {
+                return .committed(committedReceipt)
+            }
+            let failure = JournalInfrastructureFailure.make(
+                .unknownOutcome,
+                operationID: command.operationID,
+                attemptID: operationIdentity.attemptID,
+                scope: scope,
+                certainty: .unknown
+            )
+            return .unknown(try makeReceipt(command, owner: owner, revision: committedRevision, outcome: .unknown(failure)))
+        }
+        if let unknownAfterSaveReceipt { return .unknown(unknownAfterSaveReceipt) }
+        return .committed(committedReceipt)
+    }
+
+    private static func journalCommandMatchesCommittedState(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        installationID: InstallationID,
+        issuedCapability: ParentLockCapability?,
+        context: NSManagedObjectContext
+    ) throws -> Bool {
+        switch command {
+        case .admit(let plan, let initial), .admitBackupChild(let plan, let initial, _):
+            guard let stored = try fetchJournalRecord(
+                key: JournalStorageCodec.operationKey(installationID, plan.operationID),
+                kind: .operation,
+                as: JournalStoredOperation.self,
+                context: context
+            ),
+                  stored.owner == owner.rawValue,
+                  stored.scope == plan.context.scope,
+                  stored.generations == plan.context.generations,
+                  stored.snapshot == (try JournalStorageCodec.snapshot(initial)),
+                  let index = try fetchJournalRecord(
+                    key: JournalStorageCodec.requestKey(installationID, plan.requestID),
+                    kind: .requestIndex,
+                    as: JournalStoredRequestIndex.self,
+                    context: context
+                  ),
+                  index.operationID == plan.operationID,
+                  index.owner == owner.rawValue,
+                  index.scope == plan.context.scope,
+                  index.generations == plan.context.generations,
+                  try index.planVersion.reconstruct() == plan.version else { return false }
+            if let parentOperationID = plan.parentOperationID {
+                guard case .admitBackupChild(_, _, let capability) = command,
+                      let conflictKey = conflictKey(for: plan),
+                      let storedCapability = try fetchJournalRecord(
+                        key: JournalStorageCodec.parentLockCapabilityKey(parentOperationID, plan.operationID, initial.attemptID),
+                        kind: .parentLockCapability,
+                        as: JournalStoredParentLockCapability.self,
+                        context: context
+                      ),
+                      storedCapability.consumed,
+                      storedCapability.proofDigest == Data(SHA256.hash(data: capability.proofBytes)),
+                      let lock = try fetchJournalRecord(
+                        key: JournalStorageCodec.lockKey(conflictKey),
+                        kind: .conflictLock,
+                        as: JournalStoredConflictLock.self,
+                        context: context
+                      ),
+                      lock.rootOperationID == parentOperationID,
+                      lock.inheritedChildren.contains(where: {
+                        $0.operationID == plan.operationID && $0.attemptID == initial.attemptID && $0.owner == owner.rawValue
+                      }) else { return false }
+            }
+            return true
+
+        case .authorizeBackupChild(let parent, let childPlan, let childAttemptID):
+            guard let issuedCapability,
+                  let conflictKey = conflictKey(for: childPlan),
+                  let stored = try fetchJournalRecord(
+                    key: JournalStorageCodec.parentLockCapabilityKey(parent.operationID, childPlan.operationID, childAttemptID),
+                    kind: .parentLockCapability,
+                    as: JournalStoredParentLockCapability.self,
+                    context: context
+                  ) else { return false }
+            let storedChildVersion = try stored.childPlanVersion.reconstruct()
+            return stored.proofDigest == Data(SHA256.hash(data: issuedCapability.proofBytes))
+                && stored.parentOperationID == parent.operationID
+                && stored.parentAttemptID == parent.attemptID
+                && stored.childOperationID == childPlan.operationID
+                && stored.childAttemptID == childAttemptID
+                && stored.childRequestID == childPlan.requestID
+                && storedChildVersion == childPlan.version
+                && stored.owner == OperationOwner.backups.rawValue
+                && stored.scope == childPlan.context.scope
+                && stored.generations == childPlan.context.generations
+                && stored.conflictKey == conflictKey
+                && !stored.consumed
+
+        case .transition(let before, let event, let committedSnapshot):
+            let archive = try JournalStorageCodec.committedEvent(before: before, event: event, committedSnapshot: committedSnapshot)
+            guard let operation = try fetchJournalRecord(
+                key: JournalStorageCodec.operationKey(installationID, command.operationID),
+                kind: .operation,
+                as: JournalStoredOperation.self,
+                context: context
+            ),
+                  operation.owner == owner.rawValue,
+                  operation.snapshot == (try JournalStorageCodec.snapshot(committedSnapshot)),
+                  let committed = try fetchJournalRecord(
+                    key: JournalStorageCodec.eventKey(command.operationID, committedSnapshot.revision),
+                    kind: .committedEvent,
+                    as: JournalStoredCommittedEvent.self,
+                    context: context
+                  ),
+                  committed.archive == archive,
+                  let outbox = try fetchJournalRecord(
+                    key: JournalStorageCodec.outboxKey(command.operationID, committedSnapshot.revision),
+                    kind: .outbox,
+                    as: JournalStoredOutbox.self,
+                    context: context
+                  ) else { return false }
+            return outbox.committedEvent == archive && outbox.owner == owner.rawValue
+                && outbox.scope == committedSnapshot.scope && outbox.generations == committedSnapshot.generations
+
+        case .commitOutcome(let event, let installedState):
+            guard let terminal = event.terminalSnapshot,
+                  let operation = try fetchJournalRecord(
+                    key: JournalStorageCodec.operationKey(installationID, command.operationID),
+                    kind: .operation,
+                    as: JournalStoredOperation.self,
+                    context: context
+                  ),
+                  operation.owner == owner.rawValue,
+                  operation.snapshot == (try JournalStorageCodec.snapshot(terminal)),
+                  let outbox = try fetchJournalRecord(
+                    key: JournalStorageCodec.outboxKey(command.operationID, event.committedRevision),
+                    kind: .outbox,
+                    as: JournalStoredOutbox.self,
+                    context: context
+                  ),
+                  let eventRecord = try fetchJournalRecord(
+                    key: JournalStorageCodec.eventKey(command.operationID, event.committedRevision),
+                    kind: .committedEvent,
+                    as: JournalStoredCommittedEvent.self,
+                    context: context
+                  ) else { return false }
+            let archivedEvent = try JournalStorageCodec.committedEvent(from: eventRecord.archive)
+            let expectedInstalledState = try installedState.map(JournalStorageCodec.installedState)
+            return outbox.owner == owner.rawValue
+                && archivedEvent == event
+                && outbox.committedEvent == eventRecord.archive
+                && outbox.installedState == expectedInstalledState
+
+        case .saveRecoveryProposal(let plan):
+            let key = JournalStorageCodec.recoveryKey(plan.operationID, plan.id)
+            guard let stored = try fetchJournalRecord(
+                key: key,
+                kind: .recoveryProposal,
+                as: JournalStoredRecoveryProposal.self,
+                context: context
+            ) else { return false }
+            let expectedPayload = try JournalRecoveryPlanArchive(plan).encode()
+            return stored.owner == owner.rawValue && stored.planID == plan.id
+                && stored.scope == plan.scope && stored.generations == plan.generations
+                && stored.plan == expectedPayload
+
+        case .publishOutbox(let event):
+            guard let row = try fetchJournalRecord(
+                key: JournalStorageCodec.outboxKey(event.operationID, event.committedRevision),
+                kind: .outbox,
+                as: JournalStoredOutbox.self,
+                context: context
+            ) else { return false }
+            let archive = try existingEventArchive(event, installationID: installationID, context: context)
+            return row.owner == owner.rawValue && row.committedEvent == archive
+
+        case .read:
+            return false
+        }
+    }
+
+    private static func makeReceipt(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        revision: StoreRevision,
+        outcome: JournalReceipt.Outcome
+    ) throws -> JournalReceipt {
+        try JournalReceipt(command: command, owner: owner, revision: revision, outcome: outcome)
+    }
+
+    private static func incremented(_ value: UInt64, scope: Scope) throws -> UInt64 {
+        let (next, overflow) = value.addingReportingOverflow(1)
+        guard !overflow else { throw PrivateStoreFailure.make(.invariantViolation, scope: scope) }
+        return next
+    }
+
+    private static func conflictKey(for plan: OperationPlan) -> JournalConflictKey? {
+        guard [.install, .reinstall, .update, .selfUpdate, .profileRefresh, .fullResign, .remove, .backup, .activate, .deactivate, .restore].contains(plan.kind),
+              case .installed(let appKey) = plan.context.scope.appID else { return nil }
+        return JournalConflictKey(installationID: plan.context.scope.installationID, deviceID: appKey.deviceID, effectiveBundleID: appKey.effectiveBundleID)
+    }
+
+    private static func journalIdentity(_ command: JournalCommand) -> OperationIdentity? {
+        switch command {
+        case .admit(_, let initial): OperationIdentity(operationID: initial.operationID, attemptID: initial.attemptID)
+        case .authorizeBackupChild(let parent, _, _): parent
+        case .admitBackupChild(_, let initial, _): OperationIdentity(operationID: initial.operationID, attemptID: initial.attemptID)
+        case .transition(let before, _, _): OperationIdentity(operationID: before.operationID, attemptID: before.attemptID)
+        case .commitOutcome(let event, _), .publishOutbox(let event): OperationIdentity(operationID: event.operationID, attemptID: event.attemptID)
+        case .saveRecoveryProposal(let plan): OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID)
+        case .read: nil
+        }
+    }
+
+    private static func validateStoredOperation(
+        _ stored: JournalStoredOperation,
+        snapshot: OperationSnapshot,
+        owner: OperationOwner,
+        scope: Scope,
+        generations: ContextGenerations
+    ) throws {
+        guard stored.operationID == snapshot.operationID,
+              stored.requestID == snapshot.plan.requestID,
+              stored.owner == owner.rawValue,
+              stored.scope == scope,
+              stored.generations == generations,
+              snapshot.scope == scope,
+              snapshot.generations == generations,
+              OperationOwner.owner(for: snapshot.plan.kind) == owner else {
+            throw PrivateStoreFailure.make(.staleGeneration)
+        }
+    }
+
+    private static func loadOperation(
+        _ id: OperationID,
+        installationID: InstallationID,
+        context: NSManagedObjectContext
+    ) throws -> JournalStoredOperation? {
+        guard let stored = try fetchJournalRecord(key: JournalStorageCodec.operationKey(installationID, id), kind: .operation, as: JournalStoredOperation.self, context: context) else { return nil }
+        let snapshot = try JournalStorageCodec.snapshot(from: stored.snapshot)
+        guard snapshot.operationID == id,
+              stored.operationID == id,
+              snapshot.scope == stored.scope,
+              snapshot.generations == stored.generations,
+              snapshot.plan.requestID == stored.requestID,
+              stored.lockKey == conflictKey(for: snapshot.plan),
+              stored.owner == OperationOwner.owner(for: snapshot.plan.kind).rawValue,
+              try JournalStorageCodec.snapshot(snapshot) == stored.snapshot else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: OperationIdentity(operationID: id, attemptID: snapshot.attemptID), scope: stored.scope)
+        }
+        return stored
+    }
+
+    private static func loadEvent(
+        _ event: CommittedOperationEvent,
+        installationID: InstallationID,
+        context: NSManagedObjectContext
+    ) throws -> CommittedOperationEvent? {
+        let key = JournalStorageCodec.eventKey(event.operationID, event.committedRevision)
+        guard let stored = try fetchJournalRecord(key: key, kind: .committedEvent, as: JournalStoredCommittedEvent.self, context: context) else { return nil }
+        guard stored.operationID == event.operationID,
+              stored.revision == event.committedRevision,
+              stored.owner == event.owner.rawValue else { throw PrivateStoreFailure.make(.integrityFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: stored.scope) }
+        let decoded = try JournalStorageCodec.committedEvent(from: stored.archive)
+        guard decoded == event else { return nil }
+        _ = installationID
+        return decoded
+    }
+
+    private static func existingEventArchive(
+        _ event: CommittedOperationEvent,
+        installationID: InstallationID,
+        context: NSManagedObjectContext
+    ) throws -> Data {
+        guard let record = try fetchJournalRecord(
+            key: JournalStorageCodec.eventKey(event.operationID, event.committedRevision),
+            kind: .committedEvent,
+            as: JournalStoredCommittedEvent.self,
+            context: context
+        ) else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: event.terminalSnapshot?.scope)
+        }
+        let decoded = try JournalStorageCodec.committedEvent(from: record.archive)
+        guard decoded == event,
+              record.owner == event.owner.rawValue,
+              record.scope.installationID == installationID else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: event.terminalSnapshot?.scope)
+        }
+        return record.archive
+    }
+
+    private static func updateLock(
+        for stored: JournalStoredOperation,
+        snapshot: OperationSnapshot,
+        releasing: Bool,
+        revision: UInt64,
+        context: NSManagedObjectContext
+    ) throws {
+        guard let conflictKey = stored.lockKey else { return }
+        let key = try JournalStorageCodec.lockKey(conflictKey)
+        guard let lock = try fetchJournalRecord(key: key, kind: .conflictLock, as: JournalStoredConflictLock.self, context: context) else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: OperationIdentity(operationID: stored.operationID, attemptID: snapshot.attemptID), scope: stored.scope)
+        }
+        if lock.rootOperationID == stored.operationID, snapshot.state != .running {
+            try revokeUnconsumedParentLockCapabilities(parentOperationID: stored.operationID, context: context)
+        }
+        let updated: JournalStoredConflictLock
+        if lock.rootOperationID == stored.operationID {
+            let releaseRequested = releasing
+            if releaseRequested && lock.inheritedChildren.isEmpty {
+                try deleteJournalRecord(key: key, context: context)
+                return
+            }
+            updated = JournalStoredConflictLock(
+                key: lock.key, lockID: lock.lockID, rootOperationID: lock.rootOperationID,
+                rootAttemptID: lock.rootAttemptID, rootOwner: lock.rootOwner, rootKind: lock.rootKind,
+                rootScope: lock.rootScope, rootGenerations: lock.rootGenerations,
+                rootState: snapshot.state.rawValue, inheritedChildren: lock.inheritedChildren,
+                releaseRequested: releaseRequested
+            )
+        } else {
+            let children = lock.inheritedChildren.filter { $0.operationID != stored.operationID }
+            if releasing && lock.releaseRequested && children.isEmpty {
+                try deleteJournalRecord(key: key, context: context)
+                return
+            }
+            let child = JournalLockChild(operationID: stored.operationID, attemptID: snapshot.attemptID, owner: stored.owner, state: snapshot.state.rawValue)
+            let finalChildren = releasing ? children : (children.filter { $0.operationID != child.operationID } + [child])
+            updated = JournalStoredConflictLock(
+                key: lock.key, lockID: lock.lockID, rootOperationID: lock.rootOperationID,
+                rootAttemptID: lock.rootAttemptID, rootOwner: lock.rootOwner, rootKind: lock.rootKind,
+                rootScope: lock.rootScope, rootGenerations: lock.rootGenerations,
+                rootState: lock.rootState, inheritedChildren: finalChildren,
+                releaseRequested: lock.releaseRequested
+            )
+        }
+        try writeJournalRecord(
+            updated, key: key, kind: .conflictLock, scope: stored.scope,
+            generations: stored.generations,
+            operation: OperationIdentity(operationID: stored.operationID, attemptID: snapshot.attemptID),
+            revision: revision, context: context
+        )
+    }
+
+    private static func fetchJournalRecord<T: Codable & Sendable>(
+        key: String,
+        kind: JournalRecordKind,
+        as type: T.Type,
+        context: NSManagedObjectContext
+    ) throws -> T? {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        guard let row = rows.first else { return nil }
+        guard row.value(forKey: "keyFingerprint") as? String == key,
+              row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+              row.value(forKey: "recordTypeCode") as? Int16 == kind.rawValue,
+              row.value(forKey: "codecVersion") as? Int64 == JournalStorageEnvelope.currentVersion,
+              let revision = PrivateStore.parseRevision(row.value(forKey: "recordRevision")), revision > 0,
+              let scopeData = row.value(forKey: "scopeData") as? Data,
+              let generationsData = row.value(forKey: "generationsData") as? Data,
+              let payload = row.value(forKey: "payload") as? Data,
+              payload.count <= PrivateStore.maximumEncodedRecordBytes else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+        let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+        guard try PrivatePersistenceKey.encode(scope) == scopeData,
+              try PrivatePersistenceKey.encode(generations) == generationsData,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let operation = try? PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData),
+              try PrivatePersistenceKey.encode(operation) == operationData else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let envelope = try JournalStorageCodec.decode(JournalStorageEnvelope.self, from: payload)
+        try envelope.validate(kind: kind)
+        return try JournalStorageCodec.decode(type, from: envelope.payload)
+    }
+
+    private static func writeJournalRecord<T: Encodable & Sendable>(
+        _ value: T,
+        key: String,
+        kind: JournalRecordKind,
+        scope: Scope,
+        generations: ContextGenerations,
+        operation: OperationIdentity,
+        revision: UInt64,
+        context: NSManagedObjectContext
+    ) throws {
+        let payload = try JournalStorageCodec.encode(value)
+        let envelope = try JournalStorageCodec.encode(JournalStorageEnvelope(kind: kind, payload: payload))
+        guard envelope.count <= PrivateStore.maximumEncodedRecordBytes else { throw PrivateStoreFailure.make(.invalidInput, operation: operation, scope: scope) }
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope) }
+        if let existing = rows.first {
+            guard existing.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                  existing.value(forKey: "recordTypeCode") as? Int16 == kind.rawValue else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+            }
+        }
+        let row = try rows.first ?? NSManagedObject(entity: entity(named: "OwnerRecord", in: context), insertInto: context)
+        row.setValue(key, forKey: "keyFingerprint")
+        row.setValue(Int16.min, forKey: "ownerCode")
+        row.setValue(kind.rawValue, forKey: "recordTypeCode")
+        row.setValue(try PrivatePersistenceKey.encode(scope), forKey: "scopeData")
+        row.setValue(try PrivatePersistenceKey.encode(generations), forKey: "generationsData")
+        row.setValue(try PrivatePersistenceKey.encode(operation), forKey: "operationData")
+        row.setValue(String(revision), forKey: "recordRevision")
+        row.setValue(JournalStorageEnvelope.currentVersion, forKey: "codecVersion")
+        row.setValue(envelope, forKey: "payload")
+    }
+
+    private static func deleteJournalRecord(key: String, context: NSManagedObjectContext) throws {
+        try deleteJournalRecord(key: key, kind: .conflictLock, context: context)
+    }
+
+    private static func deleteJournalRecord(key: String, kind: JournalRecordKind, context: NSManagedObjectContext) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        if let row = rows.first {
+            guard row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                  row.value(forKey: "recordTypeCode") as? Int16 == kind.rawValue else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            context.delete(row)
+        }
+    }
+
+    private static func revokeUnconsumedParentLockCapabilities(
+        parentOperationID: OperationID,
+        context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "recordTypeCode == %d", JournalRecordKind.parentLockCapability.rawValue)
+        for row in try context.fetch(request) {
+            guard let key = row.value(forKey: "keyFingerprint") as? String else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            guard let capability = try fetchJournalRecord(
+                key: key,
+                kind: .parentLockCapability,
+                as: JournalStoredParentLockCapability.self,
+                context: context
+            ) else { throw PrivateStoreFailure.make(.integrityFailure) }
+            if capability.parentOperationID == parentOperationID && !capability.consumed {
+                try deleteJournalRecord(key: key, kind: .parentLockCapability, context: context)
+            }
+        }
+    }
+
+    static func encodeJournalSnapshot(_ value: OperationSnapshot) throws -> Data {
+        try PrivateOwnerRecordCodec.encode(.operation(value)).data
+    }
+
+    static func decodeJournalSnapshot(_ bytes: Data) throws -> OperationSnapshot {
+        guard bytes.count <= maximumEncodedRecordBytes else { throw PrivateStoreFailure.make(.integrityFailure) }
+        guard case .operation(let value) = try PrivateOwnerRecordCodec.decode(typeCode: 16, version: 1, payload: bytes) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return value
+    }
+
+    static func encodeJournalInstalledRecord(_ value: InstalledApplicationRecord) throws -> Data {
+        try PrivateOwnerRecordCodec.encode(.installedApplication(value)).data
+    }
+
+    static func decodeJournalInstalledRecord(_ bytes: Data) throws -> InstalledApplicationRecord {
+        guard bytes.count <= maximumEncodedRecordBytes else { throw PrivateStoreFailure.make(.integrityFailure) }
+        guard case .installedApplication(let value) = try PrivateOwnerRecordCodec.decode(typeCode: 11, version: 1, payload: bytes) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return value
+    }
+}
+
 private struct PrivateStoreSystemClock: MonotonicClock {
     func now() -> MonotonicInstant {
         MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
@@ -1689,8 +3088,10 @@ enum PrivateStoreFault: Equatable, Sendable {
     case failProtectionAfterCommit
     case failProtectionOnReopen
     case diskFullBeforeSave
-    case failAfterFirstMutation
     case unknownBeforeSave
+    case saveFailedBeforeCommit
+    case failAfterFirstMutation
+    case failAfterOutboxWrite
     case unknownAfterSave
     case metadataRevisionOverride(String?)
 }

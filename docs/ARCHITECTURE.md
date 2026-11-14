@@ -2551,6 +2551,7 @@ installed metadata and durable effects. This is the sole writer of installed app
 protocol AppManagementPort: OperationObservationPort {
     func prepare(_ command: AppCommand, context: SelectionContext) async throws -> AppPlan
     func submit(_ plan: AppPlan, idempotencyKey: RequestID) async throws -> OperationHandle
+    func submit(_ plan: AppPlan, idempotencyKey: RequestID, parentLockCapability: ParentLockCapability) async throws -> OperationHandle
     func recover(_ plan: RecoveryPlan, authorization: RecoveryAuthorization) async throws -> OperationHandle
 }
 ```
@@ -2563,6 +2564,9 @@ enqueue. RecoveryPlan classifies resume local work, restart attempt, reconcile d
 configuration revision, live generations, expected installed revision, interaction policy and deadline. The owner
 validates current selection and freezes the plan before submit. No session credential, live handle or mutable UI
 selection crosses the port. BST-OPS-0025 consumes M08's artifact values, M07's profile plan and M10's capabilities.
+The capability-bearing submit overload is reserved for an M12-authorized child. Its default implementation fails
+closed; an M11 adapter must forward the capability to M17's `admitBackupChild` command and may not infer authority
+from `parentOperationID`.
 
 **Concurrency, cancellation, errors, lifecycle and security:** App coordinator actor plus DB-backed lock on
 (DeviceID,effective main bundle ID), including child extension/profile effects; self-update additionally locks product
@@ -2604,6 +2608,13 @@ app-composed commit protocol, never an implicit signout. HelperResponse only ide
 to trust without validation.
 BST-BAK-0019 owns the Domain `HelperResponse`. BST-BAK-0003 owns the versioned `HelperTransfer` wire DTOs.
 BST-BAK-0006 maps validated callback input at the app boundary before it reaches the Backups port.
+For an M11 child install, the M12 coordinator requests `authorizeBackupChild` from M17 for the frozen parent identity,
+child plan and child attempt, then passes the returned opaque capability to the capability-bearing M11 submit overload.
+M17 issues it only while the parent attempt is running and its durable conflict lock matches the child owner, exact
+scope/generations and conflict key. M17 consumes it atomically with child admission; the child does not acquire a
+second lock. A parent leaving `running` revokes unconsumed grants. A consumed grant supports only an exact idempotent
+retry for the same child plan and attempt; it cannot authorize another child. If the parent ends while a child is active,
+the parent lock remains until that child is terminal.
 
 **Concurrency, cancellation, errors, lifecycle and security:** Coordinator actor holds same target lock through child
 M11 installs using explicit parent lock token; child may not reacquire/deadlock. M12 cannot mutate another owner
@@ -2789,11 +2800,43 @@ OperationOwner and committed observation types. VaultReceipt returns
 opaque refs or bounded borrow lease, never secret bytes in a general DTO. FileScope grants exact root+operation+allowed
 actions; paths are validated descriptor-relative.
 
+**Backup child authorization:** `JournalCommand.authorizeBackupChild` issues a random 256-bit `ParentLockCapability`
+only after validating the persisted running parent attempt and lock. M17 persists only its SHA-256 proof digest and the
+parent/child operation and attempt identities, plan versions, owner, scope, generations, conflict key, lock identity,
+monotonic expiry and process incarnation. `admitBackupChild` validates those bindings and consumes the capability in
+the same transaction that admits the child under the existing parent lock. Unconsumed capabilities are process-bound
+and invalid after restart. A repeated exact authorization in the same process returns
+`backupChildAuthorizationPending` at the unchanged scope revision; it never rotates or re-delivers a bearer whose
+proof bytes are not persisted. The first delivered capability stays valid until it is consumed, expires, or its
+parent/lock binding becomes invalid. After restart, M17 rejects the prior-incarnation bearer and permits reauthorization
+only after revalidating the same running parent attempt, child attempt and complete lock/scope/generation binding; stale
+digest replacement and new issuance share one transaction, so a failed replacement preserves the old stale record and
+cannot authorize it. A capability consumed by admission cannot be reissued, and an exact consumed admission retry is
+idempotent only for the committed child attempt. If a save committed but its response is unknown, a same-process retry
+reports pending; explicit same-binding authorization by a new process incarnation recovers with a fresh bearer. Proof
+material is not serialized into operation, event, snapshot, outbox or diagnostic values.
+
+**Writer boundary:** The journal uses the main app's private Application Support store. Only the ByStore application
+target links ByStoreInfrastructure and declares `ByStorePrivateStoreWriter`; `PrivateStore` checks that role before
+opening or creating the store, and accepts only a property-list Boolean true (missing, false, or non-Boolean values fail
+closed). Widget and backup-helper targets link only ByStoreWidgetShared and use separate
+containers, so they cannot open the app's private store through the shipped target graph. The app process is the sole
+authorized writer; the process gate serializes its Core Data writer lane and independent store actors. The role marker
+is a defense-in-depth target check, while the app sandbox and nonshared store location provide process isolation. This
+architecture does not authorize cross-process Core Data writers. Any future shared-writer topology requires a separate
+accepted design and independent-process qualification before access is added.
+
 **Concurrency, cancellation, errors, lifecycle and security:** Store actor contains private contexts on their own
 queues; one writer transaction lane, immutable DTO reads. Keychain/files/DB are not one atomic transaction: stage→write
 receipt→DB promote; recovery deletes unreferenced candidates or repairs references. Cancel only before commit; committed
 receipt must be observable. Locked/corrupt/migration/disk-full errors fail explicitly; never silently create a blank
-replacement store.
+replacement store. Journal reads require operation ID, caller owner, scope and generations; M17 authorizes these before
+decoding the snapshot. Unknown and wrong-owner reads reveal no private identifiers or scope. A rejected read cannot
+mutate revision, events, effects or outbox. When validation or another typed operation failure is proven to occur before
+`context.save()` is attempted and the durable revision is unchanged, the original typed failure is preserved. If a save
+attempt fails and durable readback proves the expected revision is still current, the result is a `persistenceFailure` with
+`unavailable` certainty and no committed receipt. If readback cannot establish the outcome, it remains unknown; an exact durable post-save
+state returns the committed receipt.
 
 **Dependencies:** none. **Owned state / persistence:** P01–P20 mechanics; schema/version + vault/file
 inventory; [domain/storage rules](#domain-model-and-identity) refine identities and deletion. Forbidden: all unlisted
@@ -3563,8 +3606,11 @@ Before enqueue: persist typed plan, frozen scope, artifact/profile/identity refs
 one transaction. A repeated RequestID with identical plan returns the existing handle; different plan returns conflict.
 A secondary active conflict index on `(device,effective main bundle ID)` coalesces an identical profile refresh or
 queues conflicting commands; it never deduplicates a different update merely because the bundle matches. Backups parent
-holds this lock and passes an unforgeable same-parent lock token to M11 child installations. Team-scoped Portal
-mutations have separate M05 lanes. Process concurrency cannot bypass DB uniqueness/locks.
+holds this lock and passes an unforgeable same-parent lock token to M11 child installations. M17 issues and consumes
+that token against durable parent/child attempts, owner, scope, generations and lock identity; parent ID alone is never
+authorization. The private journal has one authorized writer process (the main app); the app process serializes its
+writer lane and durable transactions enforce deduplication/lock invariants. Widgets and the helper cannot access this
+store. Team-scoped Portal mutations have separate M05 lanes.
 
 Before each external mutation: persist EffectIntent(kind, exact subject, desired digest/version, backend/session
 generation, attempt and deadline) and flush required file data. After send: record submitted; record

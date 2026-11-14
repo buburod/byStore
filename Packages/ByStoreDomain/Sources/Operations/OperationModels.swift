@@ -84,6 +84,31 @@ public struct OperationPlanVersion: Hashable, Sendable {
     }
 }
 
+/// Opaque bearer capability that authorizes one M11 child to inherit an active M12 backup
+/// conflict lock. Only M17 may mint the proof; callers can pass it to the authorized child but
+/// cannot inspect, serialize, or reconstruct its secret material through the public API.
+public struct ParentLockCapability: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    private let proof: Data
+
+    @_spi(PrivateStore)
+    public init(proof: Data) throws {
+        guard proof.count == 32 else { throw ParentLockCapabilityError.invalidProof }
+        self.proof = proof
+    }
+
+    @_spi(PrivateStore)
+    public var proofBytes: Data { proof }
+
+    var isWellFormed: Bool { proof.count == 32 }
+
+    public var description: String { "ParentLockCapability(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ParentLockCapabilityError: Error, Equatable, Sendable {
+    case invalidProof
+}
+
 public enum OperationPlanError: Error, Equatable, Sendable {
     case parentIsSelf
 }

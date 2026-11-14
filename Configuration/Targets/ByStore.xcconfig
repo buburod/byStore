@@ -1,8 +1,5 @@
 #include "../Base.xcconfig"
 
 PRODUCT_BUNDLE_IDENTIFIER = com.example.bystore.local
-GENERATE_INFOPLIST_FILE = YES
-INFOPLIST_KEY_CFBundleDisplayName = byStore
-INFOPLIST_KEY_UILaunchScreen_Generation = YES
-INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_FILE = $(SRCROOT)/Configuration/Targets/ByStoreInfo.plist
+GENERATE_INFOPLIST_FILE = NO

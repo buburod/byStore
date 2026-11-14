@@ -524,8 +524,9 @@ public struct BackupPlan: Hashable, Sendable, CustomStringConvertible, CustomDeb
         guard operation.requestID == key else { throw BackupContractFailure.stale(operation, scope: scope) }
     }
 
-    /// Parent operation linkage lets M12 identify its M11 child operations. The actual unforgeable
-    /// target-lock token handoff is owner-coordinator work and is not representable by current M11 AppPlan.
+    /// Parent operation linkage identifies the relationship but is not authorization. Before an
+    /// M11 child is submitted, the M12 coordinator obtains an exact, one-use ParentLockCapability
+    /// from M17 and passes it through the capability-bearing M11 submit overload.
     public var childInstallParentOperationID: OperationID { operation.operationID }
 
     public var description: String { "BackupPlan(<redacted>)" }
