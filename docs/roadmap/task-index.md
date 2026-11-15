@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **352 tasks** and **2,368 task edges** (2,021 implementation, 282 qualification, 65 distribution).
 
-Implementation totals are 275 DRAFT, 17 READY, 0 IN_PROGRESS, 41 IMPLEMENTED, 19 BLOCKED.
+Implementation totals are 275 DRAFT, 16 READY, 0 IN_PROGRESS, 42 IMPLEMENTED, 19 BLOCKED.
 
-Validation totals are 113 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 237 BLOCKED. Derived DONE is 2.
+Validation totals are 112 NOT_RUN, 0 IN_PROGRESS, 2 PASS, 0 FAIL, 238 BLOCKED. Derived DONE is 2.
 
-41 tasks have delivered implementation. 48 unfinished tasks have zero pending implementation inputs in the task index.
+42 tasks have delivered implementation. 47 unfinished tasks have zero pending implementation inputs in the task index.
 Recorded scope, decisions, and qualification evidence still determine readiness.
 <!-- END ROADMAP COUNTS -->
 
@@ -88,7 +88,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 039 x | [BST-PST-0002](tasks-274-313.md#bst-pst-0002) | [BATCH-007](execution.md#batch-007) | Implement scoped system Security vault and borrow leases | M17 | IMPLEMENTED | BLOCKED | 0 |
 | 040 x | [BST-PST-0003](tasks-274-313.md#bst-pst-0003) | [BATCH-007](execution.md#batch-007) | Implement protected roots, file scopes and atomic promotion | M17 | IMPLEMENTED | BLOCKED | 0 |
 | 041 x| [BST-PST-0004](tasks-274-313.md#bst-pst-0004) | [BATCH-013](execution.md#batch-013) | Persist deduplication, locks and write-ahead effect receipts | M17 | IMPLEMENTED | BLOCKED | 0 |
-| 042 | [BST-PST-0005](tasks-274-313.md#bst-pst-0005) | [BATCH-014](execution.md#batch-014) | Publish committed events with replay and acknowledgement | M17 | READY | NOT_RUN | 0 |
+| 042 x | [BST-PST-0005](tasks-274-313.md#bst-pst-0005) | [BATCH-014](execution.md#batch-014) | Publish committed events with replay and acknowledgement | M17 | IMPLEMENTED | BLOCKED | 0 |
 | 043 | [BST-PST-0006](tasks-274-313.md#bst-pst-0006) | [BATCH-014](execution.md#batch-014) | Migrate independent schema and recover staged vault/file references | M17 | READY | NOT_RUN | 0 |
 | 044 | [BST-CFG-0001](tasks-001-038.md#bst-cfg-0001) | [BATCH-015](execution.md#batch-015) | Implement typed CFG-v1 schemas and accepted default overrides | M02 | READY | NOT_RUN | 0 |
 | 045 | [BST-CFG-0003](tasks-039-079.md#bst-cfg-0003) | [BATCH-015](execution.md#batch-015) | Implement Configuration owner repository and lifecycle | M02 | DRAFT | NOT_RUN | 0 |
@@ -227,9 +227,9 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 178 | [BST-CAT-0014](tasks-158-196.md#bst-cat-0014) | [BATCH-060](execution.md#batch-060) | Source detail and external links | M09 | DRAFT | BLOCKED | 3 |
 | 179 | [BST-CAT-0015](tasks-158-196.md#bst-cat-0015) | [BATCH-060](execution.md#batch-060) | News and linked installation | M09 | DRAFT | BLOCKED | 3 |
 | 180 | [BST-OPS-0002](tasks-197-233.md#bst-ops-0002) | [BATCH-061](execution.md#batch-061) | Implement Application operations owner repository and lifecycle | M11 | DRAFT | NOT_RUN | 0 |
-| 181 | [BST-OPS-0003](tasks-197-233.md#bst-ops-0003) | [BATCH-062](execution.md#batch-062) | Foreground reconciliation | M11 | DRAFT | BLOCKED | 3 |
+| 181 | [BST-OPS-0003](tasks-197-233.md#bst-ops-0003) | [BATCH-062](execution.md#batch-062) | Foreground reconciliation | M11 | DRAFT | BLOCKED | 2 |
 | 182 | [BST-OPS-0004](tasks-197-233.md#bst-ops-0004) | [BATCH-062](execution.md#batch-062) | Permission review | M11 | DRAFT | BLOCKED | 3 |
-| 183 | [BST-OPS-0008](tasks-197-233.md#bst-ops-0008) | [BATCH-062](execution.md#batch-062) | Install progress and cancellation | M11 | DRAFT | BLOCKED | 3 |
+| 183 | [BST-OPS-0008](tasks-197-233.md#bst-ops-0008) | [BATCH-062](execution.md#batch-062) | Install progress and cancellation | M11 | DRAFT | BLOCKED | 2 |
 | 184 | [BST-OPS-0009](tasks-197-233.md#bst-ops-0009) | [BATCH-062](execution.md#batch-062) | Installed app detection | M11 | DRAFT | BLOCKED | 3 |
 | 185 | [BST-OPS-0010](tasks-197-233.md#bst-ops-0010) | [BATCH-063](execution.md#batch-063) | Installed details and expiration | M11 | DRAFT | BLOCKED | 3 |
 | 186 | [BST-OPS-0011](tasks-197-233.md#bst-ops-0011) | [BATCH-063](execution.md#batch-063) | Update detection and UI | M11 | DRAFT | BLOCKED | 4 |
@@ -244,12 +244,12 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 195 | [BST-BAK-0012](tasks-234-273.md#bst-bak-0012) | [BATCH-066](execution.md#batch-066) | Backup content semantics | M12 | DRAFT | BLOCKED | 4 |
 | 196 | [BST-BAK-0013](tasks-234-273.md#bst-bak-0013) | [BATCH-066](execution.md#batch-066) | Backup temporary promotion | M12 | DRAFT | BLOCKED | 2 |
 | 197 | [BST-BAK-0014](tasks-234-273.md#bst-bak-0014) | [BATCH-067](execution.md#batch-067) | Backup import/export | M12 | DRAFT | BLOCKED | 4 |
-| 198 | [BST-BAK-0015](tasks-234-273.md#bst-bak-0015) | [BATCH-067](execution.md#batch-067) | Helper callback and progress | M12 | DRAFT | BLOCKED | 5 |
+| 198 | [BST-BAK-0015](tasks-234-273.md#bst-bak-0015) | [BATCH-067](execution.md#batch-067) | Helper callback and progress | M12 | DRAFT | BLOCKED | 4 |
 | 199 | [BST-BAK-0017](tasks-234-273.md#bst-bak-0017) | [BATCH-067](execution.md#batch-067) | Backup settings placeholders | M12 | DRAFT | BLOCKED | 2 |
 | 200 | [BST-ACC-0006](tasks-039-079.md#bst-acc-0006) | [BATCH-068](execution.md#batch-068) | Team selection | M03 | DRAFT | BLOCKED | 3 |
 | 201 | [BST-ACC-0011](tasks-039-079.md#bst-acc-0011) | [BATCH-068](execution.md#batch-068) | Account configuration bootstrap | M03 | DRAFT | BLOCKED | 3 |
 | 202 | [BST-JIT-0001](tasks-234-273.md#bst-jit-0001) | [BATCH-069](execution.md#batch-069) | Implement Developer tools owner repository and lifecycle | M13 | DRAFT | NOT_RUN | 1 |
-| 203 | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [BATCH-070](execution.md#batch-070) | Direct device JIT | M13 | DRAFT | BLOCKED | 3 |
+| 203 | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [BATCH-070](execution.md#batch-070) | Direct device JIT | M13 | DRAFT | BLOCKED | 2 |
 | 204 | [BST-JIT-0004](tasks-234-273.md#bst-jit-0004) | [BATCH-070](execution.md#batch-070) | SideJITServer integration | M13 | DRAFT | BLOCKED | 2 |
 | 205 | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [BATCH-070](execution.md#batch-070) | DDI acquisition and mounting | M13 | DRAFT | BLOCKED | 3 |
 | 206 | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [BATCH-070](execution.md#batch-070) | Developer Mode and permissions | M13 | DRAFT | BLOCKED | 2 |
@@ -260,17 +260,17 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 211 | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [BATCH-073](execution.md#batch-073) | Background eligible-app selection | M14 | DRAFT | BLOCKED | 3 |
 | 212 | [BST-BGD-0008](tasks-234-273.md#bst-bgd-0008) | [BATCH-073](execution.md#batch-073) | Idle-timer management | M14 | DRAFT | BLOCKED | 3 |
 | 213 | [BST-NTF-0001](tasks-234-273.md#bst-ntf-0001) | [BATCH-074](execution.md#batch-074) | Implement Notifications owner repository and lifecycle | M15 | DRAFT | NOT_RUN | 0 |
-| 214 | [BST-NTF-0002](tasks-234-273.md#bst-ntf-0002) | [BATCH-075](execution.md#batch-075) | Update and news notifications | M15 | DRAFT | BLOCKED | 3 |
-| 215 | [BST-NTF-0003](tasks-234-273.md#bst-ntf-0003) | [BATCH-075](execution.md#batch-075) | JIT success/error reporting | M15 | DRAFT | BLOCKED | 3 |
-| 216 | [BST-NTF-0004](tasks-234-273.md#bst-ntf-0004) | [BATCH-075](execution.md#batch-075) | Notification authorization | M15 | DRAFT | BLOCKED | 3 |
-| 217 | [BST-NTF-0007](tasks-234-273.md#bst-ntf-0007) | [BATCH-075](execution.md#batch-075) | Install/update results | M15 | DRAFT | BLOCKED | 3 |
+| 214 | [BST-NTF-0002](tasks-234-273.md#bst-ntf-0002) | [BATCH-075](execution.md#batch-075) | Update and news notifications | M15 | DRAFT | BLOCKED | 2 |
+| 215 | [BST-NTF-0003](tasks-234-273.md#bst-ntf-0003) | [BATCH-075](execution.md#batch-075) | JIT success/error reporting | M15 | DRAFT | BLOCKED | 2 |
+| 216 | [BST-NTF-0004](tasks-234-273.md#bst-ntf-0004) | [BATCH-075](execution.md#batch-075) | Notification authorization | M15 | DRAFT | BLOCKED | 2 |
+| 217 | [BST-NTF-0007](tasks-234-273.md#bst-ntf-0007) | [BATCH-075](execution.md#batch-075) | Install/update results | M15 | DRAFT | BLOCKED | 2 |
 | 218 | [BST-NTF-0005](tasks-234-273.md#bst-ntf-0005) | [BATCH-076](execution.md#batch-076) | Expiration warning milestones | M15 | DRAFT | BLOCKED | 3 |
-| 219 | [BST-NTF-0006](tasks-234-273.md#bst-ntf-0006) | [BATCH-076](execution.md#batch-076) | Refresh result notifications | M15 | DRAFT | BLOCKED | 4 |
+| 219 | [BST-NTF-0006](tasks-234-273.md#bst-ntf-0006) | [BATCH-076](execution.md#batch-076) | Refresh result notifications | M15 | DRAFT | BLOCKED | 3 |
 | 220 | [BST-WGT-0001](tasks-234-273.md#bst-wgt-0001) | [BATCH-077](execution.md#batch-077) | Implement Widgets owner repository and lifecycle | M16 | DRAFT | NOT_RUN | 0 |
 | 221 | [BST-DIA-0001](tasks-274-313.md#bst-dia-0001) | [BATCH-078](execution.md#batch-078) | Implement Diagnostics owner repository and lifecycle | M18 | DRAFT | NOT_RUN | 1 |
 | 222 | [BST-DIA-0002](tasks-274-313.md#bst-dia-0002) | [BATCH-079](execution.md#batch-079) | Debug account JSON transfer | M18 | DRAFT | BLOCKED | 2 |
 | 223 | [BST-DIA-0003](tasks-274-313.md#bst-dia-0003) | [BATCH-079](execution.md#batch-079) | Logging and rotation | M18 | DRAFT | BLOCKED | 2 |
-| 224 | [BST-DIA-0004](tasks-274-313.md#bst-dia-0004) | [BATCH-079](execution.md#batch-079) | Error history and refresh attempts | M18 | DRAFT | BLOCKED | 3 |
+| 224 | [BST-DIA-0004](tasks-274-313.md#bst-dia-0004) | [BATCH-079](execution.md#batch-079) | Error history and refresh attempts | M18 | DRAFT | BLOCKED | 2 |
 | 225 | [BST-DIA-0005](tasks-274-313.md#bst-dia-0005) | [BATCH-079](execution.md#batch-079) | Health diagnostics | M18 | DRAFT | BLOCKED | 3 |
 | 226 | [BST-DIA-0006](tasks-274-313.md#bst-dia-0006) | [BATCH-080](execution.md#batch-080) | Storage explorer and export | M18 | DRAFT | BLOCKED | 2 |
 | 227 | [BST-DIA-0007](tasks-274-313.md#bst-dia-0007) | [BATCH-080](execution.md#batch-080) | Bundle resource inspection | M18 | DRAFT | BLOCKED | 4 |
@@ -293,7 +293,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 244 | [BST-IDN-0014](tasks-080-119.md#bst-idn-0014) | [BATCH-088](execution.md#batch-088) | Running signature diagnostics | M06 | DRAFT | BLOCKED | 3 |
 | 245 | [BST-PRV-0008](tasks-120-157.md#bst-prv-0008) | [BATCH-089](execution.md#batch-089) | Bundle identifier customization | M07 | DRAFT | BLOCKED | 3 |
 | 246 | [BST-OPS-0022](tasks-197-233.md#bst-ops-0022) | [BATCH-090](execution.md#batch-090) | Certificate validation before refresh | M11 | DRAFT | BLOCKED | 3 |
-| 247 | [BST-WGT-0005](tasks-274-313.md#bst-wgt-0005) | [BATCH-091](execution.md#batch-091) | Widget snapshot publication | M16 | DRAFT | BLOCKED | 3 |
+| 247 | [BST-WGT-0005](tasks-274-313.md#bst-wgt-0005) | [BATCH-091](execution.md#batch-091) | Widget snapshot publication | M16 | DRAFT | BLOCKED | 2 |
 | 248 | [BST-WGT-0002](tasks-274-313.md#bst-wgt-0002) | [BATCH-092](execution.md#batch-092) | App detail widget | M16 | DRAFT | BLOCKED | 3 |
 | 249 | [BST-WGT-0003](tasks-274-313.md#bst-wgt-0003) | [BATCH-092](execution.md#batch-092) | Lock Screen widgets | M16 | DRAFT | BLOCKED | 3 |
 | 250 | [BST-WGT-0004](tasks-274-313.md#bst-wgt-0004) | [BATCH-092](execution.md#batch-092) | Active Apps widget | M16 | DRAFT | BLOCKED | 3 |
@@ -336,7 +336,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 287 | [BST-ART-0018](tasks-120-157.md#bst-art-0018) | [BATCH-120](execution.md#batch-120) | IPA repackaging and export | M08 | DRAFT | BLOCKED | 4 |
 | 288 | [BST-ART-0021](tasks-120-157.md#bst-art-0021) | [BATCH-121](execution.md#batch-121) | Cache item export and sharing | M08 | DRAFT | BLOCKED | 4 |
 | 289 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [BATCH-122](execution.md#batch-122) | Archive, acquisition and path-confinement regressions | M08 | READY | NOT_RUN | 0 |
-| 290 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [BATCH-124](execution.md#batch-124) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | 3 |
+| 290 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [BATCH-124](execution.md#batch-124) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | 2 |
 | 291 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [BATCH-125](execution.md#batch-125) | Compose remote account and Portal production adapters | M01 | DRAFT | NOT_RUN | 20 |
 | 292 | [BST-DEV-0037](tasks-197-233.md#bst-dev-0037) | [BATCH-126](execution.md#batch-126) | Produce the final repaired IDevice source/artifact/ABI bundle | M10 | DRAFT | NOT_RUN | 3 |
 | 293 | [BST-DEV-0006](tasks-158-196.md#bst-dev-0006) | [BATCH-127](execution.md#batch-127) | Factor Minimuxer selected products and preserve capability gateway | M10 | DRAFT | NOT_RUN | 2 |
@@ -384,7 +384,7 @@ for this task. Check the recorded scope, exact output and local evidence before 
 | 335 | [BST-VAL-0032](tasks-314-351.md#bst-val-0032) | [BATCH-146](execution.md#batch-146) | Qualify G06: Device backend | M10 | BLOCKED | BLOCKED | 1 |
 | 336 | [BST-VAL-0030](tasks-314-351.md#bst-val-0030) | [BATCH-147](execution.md#batch-147) | Qualify G04: Identity and output | M08 | BLOCKED | BLOCKED | 1 |
 | 337 | [BST-BAK-0004](tasks-197-233.md#bst-bak-0004) | [BATCH-148](execution.md#batch-148) | Qualify helper launch and container/group continuity | M12 | DRAFT | NOT_RUN | 2 |
-| 338 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [BATCH-149](execution.md#batch-149) | Compose catalog, artifact and app-operation production paths | M01 | DRAFT | NOT_RUN | 45 |
+| 338 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [BATCH-149](execution.md#batch-149) | Compose catalog, artifact and app-operation production paths | M01 | DRAFT | NOT_RUN | 44 |
 | 339 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [BATCH-151](execution.md#batch-151) | Compose helper, developer, background, notification, widget and diagnostic paths | M01 | DRAFT | NOT_RUN | 58 |
 | 340 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [BATCH-153](execution.md#batch-153) | Qualify G12: Widgets and intents | M16 | BLOCKED | BLOCKED | 1 |
 | 341 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [BATCH-155](execution.md#batch-155) | Bind separately qualified local and alternate native capabilities | M01 | DRAFT | NOT_RUN | 9 |

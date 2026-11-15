@@ -2139,7 +2139,15 @@ signing is a child operation of an M11 plan or a standalone export operation. Th
 pure Domain type; journal, target-lock and event-outbox mechanics live in M17. This is not a plugin/job framework: no
 arbitrary closures or executable step graphs are persisted. Known operation kinds decode into owner-specific plans. M12
 calls M11 for helper/original installation; M11 never calls M12. M14 submits M11 work and supplies a budget lease.
-Events to M15/M16/M18 are wired by M01 after committed persistence, without reverse feature imports.
+Events to M15/M16/M18 are wired by M01 after committed persistence, without reverse feature imports. Recovery is
+consumer-specific: M15 Notifications and M18 Diagnostics inspect committed events in order (their callbacks may no-op
+events irrelevant to their owner contract, but cannot advance past an unseen event); M16 WidgetBridge may replace its
+current-state projection from an owner-validated snapshot. M17 enforces this distinction: event-replay consumers cannot
+acknowledge a snapshot, and widget snapshot acknowledgement is compare-and-swap bound to its current durable cursor.
+An acknowledgement records consumer progress; it does not prove that an external effect occurred. There is no
+production committed-event pruner today; the DEBUG-only removal hook exists to exercise missing-history recovery.
+Any future retention policy must preserve replay-required history until its consumer cursor passes it, or return a
+typed gap without advancing that cursor. Snapshot replacement remains limited to the widget projection contract.
 
 Dependencies in the module entries are logical port dependencies; all signatures live in ByStoreDomain. Workflows
 imports Domain only; Infrastructure imports Domain and selected libraries only; the app composes both.

@@ -14,24 +14,147 @@ public actor OperationJournalStore {
     }
 
     public func journal(_ command: JournalCommand, owner: OperationOwner) async throws -> JournalReceipt {
+        do {
+            let readiness = try await store.open(schema)
+            let receipt: JournalReceipt
+            switch readiness {
+            case .ready:
+                receipt = try await store.journalTransaction(
+                    command,
+                    owner: owner,
+                    schema: schema
+                )
+            case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
+                throw failure
+            case .unsupportedSchema, .migrationRequired:
+                throw JournalInfrastructureFailure.make(
+                    .unavailable,
+                    operationID: command.operationID,
+                    scope: Self.scope(of: command)
+                )
+            }
+            if Self.mayChangeCommittedEvents(command) {
+                await store.signalCommittedEventChange(command.operationID)
+            }
+            return receipt
+        } catch {
+            if Self.mayChangeCommittedEvents(command) {
+                await store.signalCommittedEventChange(command.operationID)
+            }
+            throw error
+        }
+    }
+
+    func observeCommittedChanges(for operationID: OperationID) async throws -> CommittedEventChangeSubscription {
+        try await store.observeCommittedEventChanges(for: operationID)
+    }
+
+    func detachCommittedChanges(_ subscriptionID: UUID) async {
+        await store.detachCommittedEventChanges(subscriptionID)
+    }
+
+#if DEBUG
+    func committedEventChangeRegistrationCountForTesting(operationID: OperationID) async -> Int {
+        await store.committedEventChangeRegistrationCountForTesting(operationID: operationID)
+    }
+
+    func waitForCommittedEventChangeRegistrationForTesting(
+        operationID: OperationID,
+        atLeast count: Int
+    ) async {
+        await store.waitForCommittedEventChangeRegistrationForTesting(operationID: operationID, atLeast: count)
+    }
+
+    func finishCommittedEventObserverForTesting(
+        operationID: OperationID,
+        registrationNumber: Int
+    ) async {
+        await store.finishCommittedEventObserverForTesting(
+            operationID: operationID,
+            registrationNumber: registrationNumber
+        )
+    }
+
+    func waitForNoCommittedEventObserversForTesting(operationID: OperationID) async {
+        await store.waitForNoCommittedEventObserversForTesting(operationID: operationID)
+    }
+#endif
+
+    func readCommittedEventPage(
+        _ request: CommittedEventReplayRequest,
+        limit: Int
+    ) async throws -> CommittedEventReplayStoragePage {
         let readiness = try await store.open(schema)
         switch readiness {
         case .ready:
-            return try await store.journalTransaction(
-                command,
-                owner: owner,
-                schema: schema
-            )
+            return try await store.readCommittedEventPage(request, limit: limit, schema: schema)
         case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
             throw failure
         case .unsupportedSchema, .migrationRequired:
-            throw JournalInfrastructureFailure.make(
-                .unavailable,
-                operationID: command.operationID,
-                scope: Self.scope(of: command)
-            )
+            throw CommittedEventOutboxFailure.make(.unavailable, operationID: request.operationID, scope: request.scope)
         }
     }
+
+    func readConsumerAcknowledgement(
+        _ request: CommittedEventReplayRequest,
+        consumer: CommittedEventConsumerID
+    ) async throws -> EventSequence? {
+        let readiness = try await store.open(schema)
+        switch readiness {
+        case .ready:
+            return try await store.readConsumerAcknowledgement(request, consumer: consumer, schema: schema)
+        case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
+            throw failure
+        case .unsupportedSchema, .migrationRequired:
+            throw CommittedEventOutboxFailure.make(.unavailable, operationID: request.operationID, scope: request.scope)
+        }
+    }
+
+    func acknowledgeConsumerEvent(
+        _ event: CommittedOperationEvent,
+        request: CommittedEventReplayRequest,
+        consumer: CommittedEventConsumerID
+    ) async throws -> CommittedEventConsumerAcknowledgementResult {
+        let readiness = try await store.open(schema)
+        switch readiness {
+        case .ready:
+            return try await store.acknowledgeConsumerEvent(event, request: request, consumer: consumer, schema: schema)
+        case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
+            throw failure
+        case .unsupportedSchema, .migrationRequired:
+            throw CommittedEventOutboxFailure.make(.unavailable, operationID: request.operationID, scope: request.scope)
+        }
+    }
+
+    func acknowledgeConsumerSnapshot(
+        _ snapshot: OperationSnapshot,
+        request: CommittedEventReplayRequest,
+        consumer: CommittedEventConsumerID
+    ) async throws -> CommittedEventConsumerAcknowledgementResult {
+        guard consumer.recoveryMode == .snapshotReplaceable else {
+            throw CommittedEventOutboxFailure.make(
+                .userRejected,
+                operationID: request.operationID,
+                attemptID: snapshot.attemptID,
+                scope: request.scope
+            )
+        }
+        let readiness = try await store.open(schema)
+        switch readiness {
+        case .ready:
+            return try await store.acknowledgeConsumerSnapshot(snapshot, request: request, consumer: consumer, schema: schema)
+        case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
+            throw failure
+        case .unsupportedSchema, .migrationRequired:
+            throw CommittedEventOutboxFailure.make(.unavailable, operationID: request.operationID, scope: request.scope)
+        }
+    }
+
+#if DEBUG
+    func removeCommittedEventForTesting(operationID: OperationID, revision: EventSequence) async throws {
+        try await store.removeCommittedEventForTesting(operationID: operationID, revision: revision)
+    }
+#endif
 
     public var description: String { "OperationJournalStore(<private>)" }
     public var debugDescription: String { description }
@@ -45,6 +168,13 @@ public actor OperationJournalStore {
         case .saveRecoveryProposal(let plan): plan.scope
         case .publishOutbox(let event): event.terminalSnapshot?.scope
         case .read(_, let scope, _, _): scope
+        }
+    }
+
+    private static func mayChangeCommittedEvents(_ command: JournalCommand) -> Bool {
+        switch command {
+        case .transition, .commitOutcome, .publishOutbox: true
+        case .admit, .authorizeBackupChild, .admitBackupChild, .saveRecoveryProposal, .read: false
         }
     }
 }
@@ -81,6 +211,7 @@ enum JournalRecordKind: Int16, Codable, Sendable {
     case outbox = 105
     case recoveryProposal = 106
     case parentLockCapability = 107
+    case consumerAcknowledgement = 108
 }
 
 struct JournalStorageEnvelope: Codable, Sendable {
@@ -279,6 +410,24 @@ enum JournalStorageCodec {
         )
     }
 
+    static func consumerAcknowledgementKey(
+        installationID: InstallationID,
+        consumer: CommittedEventConsumerID,
+        owner: OperationOwner,
+        operationID: OperationID,
+        scope: Scope,
+        generations: ContextGenerations
+    ) throws -> String {
+        let identity = [
+            consumer.rawValue,
+            owner.rawValue,
+            operationID.rawValue.uuidString,
+            try JournalStorageCodec.encode(scope).base64EncodedString(),
+            try JournalStorageCodec.encode(generations).base64EncodedString()
+        ].joined(separator: "|")
+        return fingerprint("consumer-ack-v1-\(installationID.rawValue.uuidString)", identity)
+    }
+
     static func snapshot(_ value: OperationSnapshot) throws -> Data {
         try PrivateStore.encodeJournalSnapshot(value)
     }
@@ -309,6 +458,19 @@ enum JournalStorageCodec {
 
     static func committedEvent(from bytes: Data) throws -> CommittedOperationEvent {
         try decode(JournalCommittedEventArchive.self, from: bytes).reconstruct()
+    }
+
+    static func committedEventDigest(_ value: CommittedOperationEvent) throws -> Data {
+        let identity = JournalCommittedEventIdentityArchive(
+            owner: value.owner.rawValue,
+            event: JournalOperationEventArchive(value.event),
+            committedRevision: value.committedRevision,
+            attemptID: value.attemptID,
+            generations: value.generations,
+            effectCertainty: value.effectCertainty,
+            terminalSnapshot: try value.terminalSnapshot.map(snapshot)
+        )
+        return Data(SHA256.hash(data: try encode(identity)))
     }
 
     static func planIdentityMatches(_ lhs: OperationPlan, _ rhs: OperationPlan) -> Bool {
@@ -377,6 +539,19 @@ private struct JournalCommittedEventArchive: Codable, Sendable {
         let committed = try JournalStorageCodec.snapshot(from: committedSnapshot)
         return try CommittedOperationEvent(before: prior, event: acceptedEvent, committedSnapshot: committed)
     }
+}
+
+/// Stable event identity digest retained in the consumer acknowledgement after event pruning.
+/// It binds the exact reducer event and its committed envelope without retaining the full prior
+/// and resulting snapshots in the acknowledgement record.
+private struct JournalCommittedEventIdentityArchive: Codable, Sendable {
+    let owner: String
+    let event: JournalOperationEventArchive
+    let committedRevision: EventSequence
+    let attemptID: AttemptID
+    let generations: ContextGenerations
+    let effectCertainty: EffectCertainty?
+    let terminalSnapshot: Data?
 }
 
 struct JournalPlanVersionArchive: Codable, Hashable, Sendable {

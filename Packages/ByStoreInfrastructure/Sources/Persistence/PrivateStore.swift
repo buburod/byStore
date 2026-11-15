@@ -1820,6 +1820,810 @@ extension PrivateStore {
         }
     }
 
+    func observeCommittedEventChanges(for operationID: OperationID) async throws -> CommittedEventChangeSubscription {
+        try await PrivateStoreProcessGate.shared.observeCommittedEventChanges(for: operationID)
+    }
+
+    func detachCommittedEventChanges(_ subscriptionID: UUID) async {
+        await PrivateStoreProcessGate.shared.detachCommittedEventChanges(subscriptionID)
+    }
+
+    func signalCommittedEventChange(_ operationID: OperationID) async {
+        await PrivateStoreProcessGate.shared.signalCommittedEventChange(operationID)
+    }
+
+#if DEBUG
+    func committedEventChangeRegistrationCountForTesting(operationID: OperationID) async -> Int {
+        await PrivateStoreProcessGate.shared.committedEventChangeRegistrationCountForTesting(operationID: operationID)
+    }
+
+    func waitForCommittedEventChangeRegistrationForTesting(
+        operationID: OperationID,
+        atLeast count: Int
+    ) async {
+        await PrivateStoreProcessGate.shared.waitForCommittedEventChangeRegistrationForTesting(
+            operationID: operationID,
+            atLeast: count
+        )
+    }
+
+    func finishCommittedEventObserverForTesting(
+        operationID: OperationID,
+        registrationNumber: Int
+    ) async {
+        await PrivateStoreProcessGate.shared.finishCommittedEventObserverForTesting(
+            operationID: operationID,
+            registrationNumber: registrationNumber
+        )
+    }
+
+    func waitForNoCommittedEventObserversForTesting(operationID: OperationID) async {
+        await PrivateStoreProcessGate.shared.waitForNoCommittedEventObserversForTesting(operationID: operationID)
+    }
+#endif
+
+    func readCommittedEventPage(
+        _ replay: CommittedEventReplayRequest,
+        limit: Int,
+        schema: StoreSchema
+    ) async throws -> CommittedEventReplayStoragePage {
+        guard case .ready = readiness,
+              let openedSchema,
+              openedSchema.id == schema.id,
+              openedSchema.version == schema.version,
+              let context = writerContext,
+              replay.scope.installationID == installationID,
+              (1...CommittedEventOutbox.replayPageCapacity).contains(limit) else {
+            throw PrivateStoreFailure.make(.invalidInput, scope: replay.scope)
+        }
+
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await context.perform { () -> Result<CommittedEventReplayStoragePage, Failure> in
+            do {
+                context.refreshAllObjects()
+                guard let stored = try Self.fetchJournalRecord(
+                    key: JournalStorageCodec.operationKey(installationID, replay.operationID),
+                    kind: .operation,
+                    as: JournalStoredOperation.self,
+                    context: context
+                ) else {
+                    throw PrivateStoreFailure.make(.invalidInput, scope: replay.scope)
+                }
+                guard stored.owner == replay.owner.rawValue else {
+                    throw PrivateStoreFailure.make(.userRejected, scope: replay.scope)
+                }
+                guard stored.operationID == replay.operationID,
+                      stored.scope == replay.scope,
+                      stored.generations == replay.generations else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: replay.scope)
+                }
+                let snapshot = try JournalStorageCodec.snapshot(from: stored.snapshot)
+                try Self.validateStoredOperation(
+                    stored,
+                    snapshot: snapshot,
+                    owner: replay.owner,
+                    scope: replay.scope,
+                    generations: replay.generations
+                )
+                guard replay.after.rawValue <= snapshot.revision.rawValue else {
+                    throw PrivateStoreFailure.make(
+                        .staleGeneration,
+                        operation: OperationIdentity(operationID: replay.operationID, attemptID: snapshot.attemptID),
+                        scope: replay.scope
+                    )
+                }
+
+                var events: [CommittedOperationEvent] = []
+                var cursor = replay.after
+                let available = snapshot.revision.rawValue - replay.after.rawValue
+                let count = min(UInt64(limit), available)
+                if count > 0 {
+                    for offset in 1...count {
+                        let revision = EventSequence(rawValue: replay.after.rawValue + offset)
+                        let key = JournalStorageCodec.eventKey(replay.operationID, revision)
+                        guard let eventRecord = try Self.fetchJournalRecord(
+                            key: key,
+                            kind: .committedEvent,
+                            as: JournalStoredCommittedEvent.self,
+                            context: context
+                        ) else {
+                            return .success(.resynchronize(snapshot: snapshot, earliestAvailableCursor: nil))
+                        }
+                        guard eventRecord.operationID == replay.operationID,
+                              eventRecord.revision == revision,
+                              eventRecord.owner == replay.owner.rawValue,
+                              eventRecord.scope == replay.scope,
+                              eventRecord.generations == replay.generations else {
+                            throw PrivateStoreFailure.make(
+                                .integrityFailure,
+                                operation: OperationIdentity(operationID: replay.operationID, attemptID: snapshot.attemptID),
+                                scope: replay.scope
+                            )
+                        }
+                        guard let outbox = try Self.fetchJournalRecord(
+                            key: JournalStorageCodec.outboxKey(replay.operationID, revision),
+                            kind: .outbox,
+                            as: JournalStoredOutbox.self,
+                            context: context
+                        ),
+                              outbox.operationID == eventRecord.operationID,
+                              outbox.revision == eventRecord.revision,
+                              outbox.owner == eventRecord.owner,
+                              outbox.scope == eventRecord.scope,
+                              outbox.generations == eventRecord.generations,
+                              outbox.committedEvent == eventRecord.archive else {
+                            return .success(.resynchronize(snapshot: snapshot, earliestAvailableCursor: nil))
+                        }
+                        let event = try JournalStorageCodec.committedEvent(from: eventRecord.archive)
+                        guard event.operationID == replay.operationID,
+                              event.committedRevision == revision,
+                              event.owner == replay.owner,
+                              event.generations == replay.generations,
+                              event.terminalSnapshot.map({
+                                  $0.scope == replay.scope && $0.generations == replay.generations
+                              }) ?? true else {
+                            throw PrivateStoreFailure.make(
+                                .integrityFailure,
+                                operation: OperationIdentity(operationID: replay.operationID, attemptID: event.attemptID),
+                                scope: replay.scope
+                            )
+                        }
+                        events.append(event)
+                        cursor = revision
+                        if event.isTerminal, revision.rawValue < snapshot.revision.rawValue {
+                            throw PrivateStoreFailure.make(
+                                .integrityFailure,
+                                operation: OperationIdentity(operationID: replay.operationID, attemptID: event.attemptID),
+                                scope: replay.scope
+                            )
+                        }
+                    }
+                }
+                let page = CommittedEventReplayStoragePage.events(
+                    events,
+                    cursor: cursor,
+                    hasMore: cursor.rawValue < snapshot.revision.rawValue,
+                    currentSnapshot: snapshot,
+                    terminalSnapshot: snapshot.state.isTerminal ? snapshot : nil
+                )
+                return .success(page)
+            } catch let failure as Failure {
+                return .failure(failure)
+            } catch {
+                return .failure(PrivateStoreFailure.make(.integrityFailure, scope: replay.scope))
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+        return try result.get()
+    }
+
+    func readConsumerAcknowledgement(
+        _ replay: CommittedEventReplayRequest,
+        consumer: CommittedEventConsumerID,
+        schema: StoreSchema
+    ) async throws -> EventSequence? {
+        guard case .ready = readiness,
+              let openedSchema,
+              openedSchema.id == schema.id,
+              openedSchema.version == schema.version,
+              let context = writerContext,
+              replay.scope.installationID == installationID else {
+            throw PrivateStoreFailure.make(.unavailable, scope: replay.scope)
+        }
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await context.perform { () -> Result<EventSequence?, Failure> in
+            do {
+                context.refreshAllObjects()
+                let operationKey = JournalStorageCodec.operationKey(installationID, replay.operationID)
+                guard let operation = try Self.fetchJournalRecord(
+                    key: operationKey,
+                    kind: .operation,
+                    as: JournalStoredOperation.self,
+                    context: context
+                ) else {
+                    throw PrivateStoreFailure.make(.invalidInput, scope: replay.scope)
+                }
+                guard operation.owner == replay.owner.rawValue else {
+                    throw PrivateStoreFailure.make(.userRejected, scope: replay.scope)
+                }
+                guard operation.scope == replay.scope,
+                      operation.generations == replay.generations else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: replay.scope)
+                }
+                let snapshot = try JournalStorageCodec.snapshot(from: operation.snapshot)
+                try Self.validateStoredOperation(
+                    operation,
+                    snapshot: snapshot,
+                    owner: replay.owner,
+                    scope: replay.scope,
+                    generations: replay.generations
+                )
+                let key = try JournalStorageCodec.consumerAcknowledgementKey(
+                    installationID: installationID,
+                    consumer: consumer,
+                    owner: replay.owner,
+                    operationID: replay.operationID,
+                    scope: replay.scope,
+                    generations: replay.generations
+                )
+                guard let acknowledgement = try Self.fetchJournalRecord(
+                    key: key,
+                    kind: .consumerAcknowledgement,
+                    as: JournalStoredConsumerAcknowledgement.self,
+                    context: context
+                ) else { return .success(nil) }
+                try Self.validateAcknowledgement(
+                    acknowledgement,
+                    consumer: consumer,
+                    operationID: replay.operationID,
+                    owner: replay.owner,
+                    scope: replay.scope,
+                    generations: replay.generations,
+                    snapshot: snapshot,
+                    snapshotArchive: operation.snapshot,
+                    installationID: installationID,
+                    context: context
+                )
+                return .success(acknowledgement.cursor)
+            } catch let failure as Failure {
+                return .failure(failure)
+            } catch {
+                return .failure(PrivateStoreFailure.make(.integrityFailure, scope: replay.scope))
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+        return try result.get()
+    }
+
+    func acknowledgeConsumerEvent(
+        _ event: CommittedOperationEvent,
+        request replay: CommittedEventReplayRequest,
+        consumer: CommittedEventConsumerID,
+        schema: StoreSchema
+    ) async throws -> CommittedEventConsumerAcknowledgementResult {
+        guard case .ready = readiness,
+              let openedSchema,
+              openedSchema.id == schema.id,
+              openedSchema.version == schema.version,
+              let context = writerContext,
+              replay.scope.installationID == installationID,
+              event.operationID == replay.operationID,
+              event.owner == replay.owner,
+              event.generations == replay.generations else {
+            throw PrivateStoreFailure.make(.staleGeneration, scope: replay.scope)
+        }
+        let fault = armedFault
+        if fault == .diskFullBeforeSave || fault == .unknownBeforeSave || fault == .saveFailedBeforeCommit
+            || fault == .unknownAfterSave || fault == .failAfterFirstMutation || fault == .failAfterOutboxWrite {
+            armedFault = .none
+        }
+        if fault == .diskFullBeforeSave {
+            throw PrivateStoreFailure.make(.persistenceFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+        }
+
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await context.perform { () -> Result<CommittedEventConsumerAcknowledgementResult, Failure> in
+            do {
+                context.refreshAllObjects()
+                let operationKey = JournalStorageCodec.operationKey(installationID, replay.operationID)
+                guard let operation = try Self.fetchJournalRecord(
+                    key: operationKey,
+                    kind: .operation,
+                    as: JournalStoredOperation.self,
+                    context: context
+                ) else {
+                    throw PrivateStoreFailure.make(.invalidInput, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+                guard operation.owner == replay.owner.rawValue else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+                guard operation.scope == replay.scope,
+                      operation.generations == replay.generations else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+                let snapshot = try JournalStorageCodec.snapshot(from: operation.snapshot)
+                try Self.validateStoredOperation(
+                    operation,
+                    snapshot: snapshot,
+                    owner: replay.owner,
+                    scope: replay.scope,
+                    generations: replay.generations
+                )
+                guard event.committedRevision.rawValue > 0,
+                      event.committedRevision.rawValue <= snapshot.revision.rawValue else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+
+                let eventKey = JournalStorageCodec.eventKey(event.operationID, event.committedRevision)
+                let eventRecord = try Self.fetchJournalRecord(
+                    key: eventKey,
+                    kind: .committedEvent,
+                    as: JournalStoredCommittedEvent.self,
+                    context: context
+                )
+                let suppliedEventDigest = try JournalStorageCodec.committedEventDigest(event)
+
+                let acknowledgementKey = try JournalStorageCodec.consumerAcknowledgementKey(
+                    installationID: installationID,
+                    consumer: consumer,
+                    owner: replay.owner,
+                    operationID: replay.operationID,
+                    scope: replay.scope,
+                    generations: replay.generations
+                )
+                let prior = try Self.fetchJournalRecord(
+                    key: acknowledgementKey,
+                    kind: .consumerAcknowledgement,
+                    as: JournalStoredConsumerAcknowledgement.self,
+                    context: context
+                )
+                if let prior {
+                    try Self.validateAcknowledgement(
+                        prior,
+                        consumer: consumer,
+                        operationID: replay.operationID,
+                        owner: replay.owner,
+                        scope: replay.scope,
+                        generations: replay.generations,
+                        snapshot: snapshot,
+                        snapshotArchive: operation.snapshot,
+                        installationID: installationID,
+                        context: context
+                    )
+                    if event.committedRevision == prior.cursor {
+                        guard replay.after.rawValue == prior.cursor.rawValue
+                                || replay.after.rawValue == prior.cursor.rawValue - 1,
+                              let acknowledgedEventDigest = prior.acknowledgedEventDigest,
+                              prior.resynchronizedSnapshotDigest == nil,
+                              prior.attemptID == event.attemptID else {
+                            throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                        }
+                        if let eventRecord {
+                            guard eventRecord.operationID == event.operationID,
+                                  eventRecord.revision == event.committedRevision,
+                                  eventRecord.owner == replay.owner.rawValue,
+                                  eventRecord.scope == replay.scope,
+                                  eventRecord.generations == replay.generations,
+                                  try JournalStorageCodec.committedEvent(from: eventRecord.archive) == event,
+                                  (acknowledgedEventDigest == Data(SHA256.hash(data: eventRecord.archive))
+                                    || acknowledgedEventDigest == suppliedEventDigest) else {
+                                throw PrivateStoreFailure.make(.integrityFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                            }
+                        } else if acknowledgedEventDigest != suppliedEventDigest {
+                            throw PrivateStoreFailure.make(.integrityFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                        }
+                        return .success(.acknowledged(prior.cursor))
+                    }
+                    guard event.committedRevision.rawValue > prior.cursor.rawValue,
+                          event.committedRevision.rawValue == prior.cursor.rawValue + 1,
+                          replay.after == prior.cursor else {
+                        throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                    }
+                } else if event.committedRevision.rawValue != 1 || replay.after.rawValue != 0 {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+
+                guard let eventRecord,
+                      eventRecord.operationID == event.operationID,
+                      eventRecord.revision == event.committedRevision,
+                      eventRecord.owner == replay.owner.rawValue,
+                      eventRecord.scope == replay.scope,
+                      eventRecord.generations == replay.generations,
+                      try JournalStorageCodec.committedEvent(from: eventRecord.archive) == event else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+                guard let outbox = try Self.fetchJournalRecord(
+                    key: JournalStorageCodec.outboxKey(event.operationID, event.committedRevision),
+                    kind: .outbox,
+                    as: JournalStoredOutbox.self,
+                    context: context
+                ),
+                      outbox.owner == replay.owner.rawValue,
+                      outbox.scope == replay.scope,
+                      outbox.generations == replay.generations,
+                      outbox.committedEvent == eventRecord.archive else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+
+                let scopeKey = try PrivatePersistenceKey.scope(replay.scope, generations: replay.generations)
+                let scopeBytes = try PrivatePersistenceKey.encode(replay.scope)
+                let generationsBytes = try PrivatePersistenceKey.encode(replay.generations)
+                let currentScopeRevision = try Self.currentRevision(
+                    for: scopeKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    schema: schema,
+                    in: context
+                )
+                let nextScopeRevision = try Self.incremented(currentScopeRevision, scope: replay.scope)
+                let storeRevision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                _ = try Self.incremented(storeRevision, scope: replay.scope)
+                let storedAcknowledgement = JournalStoredConsumerAcknowledgement(
+                    consumer: consumer,
+                    operationID: replay.operationID,
+                    owner: replay.owner.rawValue,
+                    scope: replay.scope,
+                    generations: replay.generations,
+                    cursor: event.committedRevision,
+                    attemptID: event.attemptID,
+                    acknowledgedEventDigest: suppliedEventDigest,
+                    resynchronizedSnapshotDigest: nil
+                )
+                try Self.writeJournalRecord(
+                    storedAcknowledgement,
+                    key: acknowledgementKey,
+                    kind: .consumerAcknowledgement,
+                    scope: replay.scope,
+                    generations: replay.generations,
+                    operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID),
+                    revision: nextScopeRevision,
+                    context: context
+                )
+                if fault == .failAfterFirstMutation || fault == .failAfterOutboxWrite {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    throw PrivateStoreFailure.make(.persistenceFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+                try Self.writeRevision(
+                    try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: replay.scope, generations: replay.generations, value: nextScopeRevision),
+                    key: scopeKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    in: context
+                )
+                try Self.incrementStoreRevision(schema: schema, installationID: installationID, in: context)
+                if Task.isCancelled {
+                    context.rollback()
+                    throw PrivateStoreFailure.make(.cancelled, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope)
+                }
+                if fault == .saveFailedBeforeCommit {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    throw PrivateStoreFailure.make(.persistenceFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope, certainty: .unavailable)
+                }
+                if fault == .unknownBeforeSave {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .success(.unknown)
+                }
+                do {
+                    try context.save()
+                } catch {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    let durable = try Self.fetchJournalRecord(
+                        key: acknowledgementKey,
+                        kind: .consumerAcknowledgement,
+                        as: JournalStoredConsumerAcknowledgement.self,
+                        context: context
+                    )
+                    if durable?.cursor == event.committedRevision,
+                       durable?.attemptID == event.attemptID {
+                        return .success(.acknowledged(event.committedRevision))
+                    }
+                    throw PrivateStoreFailure.make(.persistenceFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope, certainty: .unavailable)
+                }
+                return .success(fault == .unknownAfterSave ? .unknown : .acknowledged(event.committedRevision))
+            } catch let failure as Failure {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(failure)
+            } catch {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(PrivateStoreFailure.make(.persistenceFailure, operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID), scope: replay.scope))
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+        return try result.get()
+    }
+
+    func acknowledgeConsumerSnapshot(
+        _ resynchronizedSnapshot: OperationSnapshot,
+        request replay: CommittedEventReplayRequest,
+        consumer: CommittedEventConsumerID,
+        schema: StoreSchema
+    ) async throws -> CommittedEventConsumerAcknowledgementResult {
+        guard case .ready = readiness,
+              let openedSchema,
+              openedSchema.id == schema.id,
+              openedSchema.version == schema.version,
+              let context = writerContext,
+              replay.scope.installationID == installationID,
+              consumer.recoveryMode == .snapshotReplaceable,
+              resynchronizedSnapshot.operationID == replay.operationID,
+              resynchronizedSnapshot.revision.rawValue > 0 else {
+            throw PrivateStoreFailure.make(.invalidInput, scope: replay.scope)
+        }
+
+        let fault = armedFault
+        if fault == .diskFullBeforeSave || fault == .unknownBeforeSave || fault == .saveFailedBeforeCommit
+            || fault == .unknownAfterSave || fault == .failAfterFirstMutation || fault == .failAfterOutboxWrite {
+            armedFault = .none
+        }
+        if fault == .diskFullBeforeSave {
+            throw PrivateStoreFailure.make(
+                .persistenceFailure,
+                operation: OperationIdentity(operationID: replay.operationID, attemptID: resynchronizedSnapshot.attemptID),
+                scope: replay.scope
+            )
+        }
+
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await context.perform { () -> Result<CommittedEventConsumerAcknowledgementResult, Failure> in
+            do {
+                context.refreshAllObjects()
+                let operationKey = JournalStorageCodec.operationKey(installationID, replay.operationID)
+                guard let operation = try Self.fetchJournalRecord(
+                    key: operationKey,
+                    kind: .operation,
+                    as: JournalStoredOperation.self,
+                    context: context
+                ) else {
+                    throw PrivateStoreFailure.make(.invalidInput, scope: replay.scope)
+                }
+                guard operation.owner == replay.owner.rawValue else {
+                    throw PrivateStoreFailure.make(.userRejected, scope: replay.scope)
+                }
+                guard operation.scope == replay.scope,
+                      operation.generations == replay.generations else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: replay.scope)
+                }
+                let snapshot = try JournalStorageCodec.snapshot(from: operation.snapshot)
+                try Self.validateStoredOperation(
+                    operation,
+                    snapshot: snapshot,
+                    owner: replay.owner,
+                    scope: replay.scope,
+                    generations: replay.generations
+                )
+                guard snapshot == resynchronizedSnapshot,
+                      resynchronizedSnapshot.scope == replay.scope,
+                      resynchronizedSnapshot.generations == replay.generations else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: replay.scope)
+                }
+
+                let acknowledgementKey = try JournalStorageCodec.consumerAcknowledgementKey(
+                    installationID: installationID,
+                    consumer: consumer,
+                    owner: replay.owner,
+                    operationID: replay.operationID,
+                    scope: replay.scope,
+                    generations: replay.generations
+                )
+                let prior = try Self.fetchJournalRecord(
+                    key: acknowledgementKey,
+                    kind: .consumerAcknowledgement,
+                    as: JournalStoredConsumerAcknowledgement.self,
+                    context: context
+                )
+                if let prior {
+                    try Self.validateAcknowledgement(
+                        prior,
+                        consumer: consumer,
+                        operationID: replay.operationID,
+                        owner: replay.owner,
+                        scope: replay.scope,
+                        generations: replay.generations,
+                        snapshot: snapshot,
+                        snapshotArchive: operation.snapshot,
+                        installationID: installationID,
+                        context: context
+                    )
+                    if prior.cursor == snapshot.revision,
+                       prior.resynchronizedSnapshotDigest == Data(SHA256.hash(data: operation.snapshot)) {
+                        return .success(.acknowledged(prior.cursor))
+                    }
+                    guard prior.cursor.rawValue < snapshot.revision.rawValue,
+                          replay.after == prior.cursor else {
+                        throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: replay.operationID, attemptID: snapshot.attemptID), scope: replay.scope)
+                    }
+                } else if replay.after.rawValue != 0 {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: OperationIdentity(operationID: replay.operationID, attemptID: snapshot.attemptID), scope: replay.scope)
+                }
+
+                let scopeKey = try PrivatePersistenceKey.scope(replay.scope, generations: replay.generations)
+                let scopeBytes = try PrivatePersistenceKey.encode(replay.scope)
+                let generationsBytes = try PrivatePersistenceKey.encode(replay.generations)
+                let currentScopeRevision = try Self.currentRevision(
+                    for: scopeKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    schema: schema,
+                    in: context
+                )
+                let nextScopeRevision = try Self.incremented(currentScopeRevision, scope: replay.scope)
+                let storeRevision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                _ = try Self.incremented(storeRevision, scope: replay.scope)
+                let storedAcknowledgement = JournalStoredConsumerAcknowledgement(
+                    consumer: consumer,
+                    operationID: replay.operationID,
+                    owner: replay.owner.rawValue,
+                    scope: replay.scope,
+                    generations: replay.generations,
+                    cursor: snapshot.revision,
+                    attemptID: snapshot.attemptID,
+                    acknowledgedEventDigest: nil,
+                    resynchronizedSnapshotDigest: Data(SHA256.hash(data: operation.snapshot))
+                )
+                try Self.writeJournalRecord(
+                    storedAcknowledgement,
+                    key: acknowledgementKey,
+                    kind: .consumerAcknowledgement,
+                    scope: replay.scope,
+                    generations: replay.generations,
+                    operation: OperationIdentity(operationID: replay.operationID, attemptID: snapshot.attemptID),
+                    revision: nextScopeRevision,
+                    context: context
+                )
+                if fault == .failAfterFirstMutation || fault == .failAfterOutboxWrite {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    throw PrivateStoreFailure.make(.persistenceFailure, scope: replay.scope)
+                }
+                try Self.writeRevision(
+                    try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: replay.scope, generations: replay.generations, value: nextScopeRevision),
+                    key: scopeKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    in: context
+                )
+                try Self.incrementStoreRevision(schema: schema, installationID: installationID, in: context)
+                if Task.isCancelled {
+                    context.rollback()
+                    throw PrivateStoreFailure.make(.cancelled, scope: replay.scope, certainty: .cancelled)
+                }
+                if fault == .saveFailedBeforeCommit {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    throw PrivateStoreFailure.make(.persistenceFailure, scope: replay.scope, certainty: .unavailable)
+                }
+                if fault == .unknownBeforeSave {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .success(.unknown)
+                }
+                do {
+                    try context.save()
+                } catch {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    let durable = try Self.fetchJournalRecord(
+                        key: acknowledgementKey,
+                        kind: .consumerAcknowledgement,
+                        as: JournalStoredConsumerAcknowledgement.self,
+                        context: context
+                    )
+                    if durable?.cursor == snapshot.revision,
+                       durable?.resynchronizedSnapshotDigest == Data(SHA256.hash(data: operation.snapshot)) {
+                        return .success(.acknowledged(snapshot.revision))
+                    }
+                    throw PrivateStoreFailure.make(.persistenceFailure, scope: replay.scope, certainty: .unavailable)
+                }
+                return .success(fault == .unknownAfterSave ? .unknown : .acknowledged(snapshot.revision))
+            } catch let failure as Failure {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(failure)
+            } catch {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(PrivateStoreFailure.make(.persistenceFailure, scope: replay.scope))
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+        return try result.get()
+    }
+
+    private static func validateAcknowledgement(
+        _ acknowledgement: JournalStoredConsumerAcknowledgement,
+        consumer: CommittedEventConsumerID,
+        operationID: OperationID,
+        owner: OperationOwner,
+        scope: Scope,
+        generations: ContextGenerations,
+        snapshot: OperationSnapshot,
+        snapshotArchive: Data,
+        installationID: InstallationID,
+        context: NSManagedObjectContext
+    ) throws {
+        guard acknowledgement.consumer == consumer,
+              acknowledgement.operationID == operationID,
+              acknowledgement.owner == owner.rawValue,
+              acknowledgement.scope == scope,
+              acknowledgement.generations == generations,
+              acknowledgement.cursor.rawValue <= snapshot.revision.rawValue else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: OperationIdentity(operationID: operationID, attemptID: acknowledgement.attemptID), scope: scope)
+        }
+        if let digest = acknowledgement.acknowledgedEventDigest {
+            guard digest.count == 32 else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+        }
+        if let digest = acknowledgement.resynchronizedSnapshotDigest {
+            guard digest.count == 32 else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            if acknowledgement.cursor == snapshot.revision,
+               digest != Data(SHA256.hash(data: snapshotArchive)) {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+        }
+        if acknowledgement.acknowledgedEventDigest != nil,
+           acknowledgement.resynchronizedSnapshotDigest != nil {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        if acknowledgement.cursor.rawValue > 0 {
+            if let event = try fetchJournalRecord(
+                key: JournalStorageCodec.eventKey(operationID, acknowledgement.cursor),
+                kind: .committedEvent,
+                as: JournalStoredCommittedEvent.self,
+                context: context
+            ) {
+                let committedEvent = try JournalStorageCodec.committedEvent(from: event.archive)
+                let archiveDigest = Data(SHA256.hash(data: event.archive))
+                let identityDigest = try JournalStorageCodec.committedEventDigest(committedEvent)
+                let eventDigestMatches: Bool
+                if let digest = acknowledgement.acknowledgedEventDigest {
+                    eventDigestMatches = digest == archiveDigest || digest == identityDigest
+                } else {
+                    eventDigestMatches = acknowledgement.resynchronizedSnapshotDigest != nil
+                }
+                guard event.owner == owner.rawValue,
+                      event.scope == scope,
+                      event.generations == generations,
+                      committedEvent.attemptID == acknowledgement.attemptID,
+                      eventDigestMatches else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+            } else if acknowledgement.acknowledgedEventDigest == nil && acknowledgement.resynchronizedSnapshotDigest == nil {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+        }
+        _ = installationID
+    }
+
+#if DEBUG
+    /// Simulates a separately authorized retention pruner in integration tests only.
+    func removeCommittedEventForTesting(operationID: OperationID, revision: EventSequence) async throws {
+        guard case .ready = readiness, let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: nil)
+        }
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await context.perform { () -> Result<Void, Failure> in
+            do {
+                context.refreshAllObjects()
+                try Self.deleteJournalRecord(
+                    key: JournalStorageCodec.eventKey(operationID, revision),
+                    kind: .committedEvent,
+                    context: context
+                )
+                try Self.deleteJournalRecord(
+                    key: JournalStorageCodec.outboxKey(operationID, revision),
+                    kind: .outbox,
+                    context: context
+                )
+                try context.save()
+                return .success(())
+            } catch let failure as Failure {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(failure)
+            } catch {
+                context.rollback()
+                context.refreshAllObjects()
+                return .failure(PrivateStoreFailure.make(.persistenceFailure))
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+        try result.get()
+    }
+#endif
+
     private static func applyJournalCommand(
         _ command: JournalCommand,
         owner: OperationOwner,
@@ -3115,6 +3919,7 @@ private actor PrivateStoreProcessGate {
     private var held = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
     private var currentProcessTemporalIncarnations: [String: [String: PrivateTemporalRecordIncarnation]] = [:]
+    private let committedEventChanges = CommittedEventChangeSignal()
 
     func acquire() async {
         if !held {
@@ -3131,6 +3936,45 @@ private actor PrivateStoreProcessGate {
             waiters.removeFirst().resume()
         }
     }
+
+    func observeCommittedEventChanges(for operationID: OperationID) async throws -> CommittedEventChangeSubscription {
+        try await committedEventChanges.stream(for: operationID)
+    }
+
+    func detachCommittedEventChanges(_ subscriptionID: UUID) async {
+        await committedEventChanges.remove(subscriptionID)
+    }
+
+    func signalCommittedEventChange(_ operationID: OperationID) async {
+        await committedEventChanges.signal(operationID)
+    }
+
+#if DEBUG
+    func committedEventChangeRegistrationCountForTesting(operationID: OperationID) async -> Int {
+        await committedEventChanges.registrationCountForTesting(operationID: operationID)
+    }
+
+    func waitForCommittedEventChangeRegistrationForTesting(
+        operationID: OperationID,
+        atLeast count: Int
+    ) async {
+        await committedEventChanges.waitForRegistrationCountForTesting(operationID: operationID, atLeast: count)
+    }
+
+    func finishCommittedEventObserverForTesting(
+        operationID: OperationID,
+        registrationNumber: Int
+    ) async {
+        await committedEventChanges.finishObserverForTesting(
+            operationID: operationID,
+            registrationNumber: registrationNumber
+        )
+    }
+
+    func waitForNoCommittedEventObserversForTesting(operationID: OperationID) async {
+        await committedEventChanges.waitForNoSubscribersForTesting(operationID: operationID)
+    }
+#endif
 
     func recordCurrentTemporalMutations(
         storeIdentity: String,
