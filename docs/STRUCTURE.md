@@ -39,7 +39,7 @@ compilation alone. Do not convert the older dependency audits' minimal-release r
 
 ## Concrete project structure
 
-This is the intended source layout under `/Users/bubu/Dev/other/byStore/` when implementation is later authorized.
+This is the intended source layout relative to the repository root when implementation is later authorized.
 Specific names can change only with consistent ownership updates; this phase creates none of it.
 
 ```text
@@ -156,6 +156,7 @@ byStore/
 │       │   ├── Diagnostics/            # M18 redacted health/maintenance use cases
 │       │   ├── Identities/             # M06 usable signer/import/export/revocation policy
 │       │   ├── Notifications/          # M15 committed-event scheduling/dedup policy
+│       │   ├── PersistenceRecovery/    # CON-M17 coordination through Domain ports
 │       │   ├── Provisioning/           # M07 exact profile/entitlement/identifier plans
 │       │   └── WidgetProjection/       # M16 read-only shared status projection
 │       └── Tests/                      # fakes, cancellation/fault/reconciliation tests
@@ -332,6 +333,16 @@ Use atomic private-file promotion and versioned manifests; keep original artifac
 replacement. Cache eviction honors leases/references/active jobs. Migration preserves old store until successful commit;
 do not auto-recreate on read/migration error. Export SQLite only through a consistent store snapshot including WAL
 handling. Do not copy historic SideStore schema/mappings by habit.
+
+For the ADR-027 production sequence, enforce [CON-M17 resource recovery](ARCHITECTURE.md#con-m17-resource-recovery) and
+[ADR-027](DECISIONS.md#adr-027). Register owner bindings and holds in the same private writer transactions as their
+source state. Compose owner inventories and the recovery coordinator in M01. Keep the coordinator in Workflows and
+the writer lane, private recovery codecs, reservations, Vault/File readback and deletion in Infrastructure.
+Require the actual owner and current installation, inventory and journal revisions for every cleanup. The same
+reservation must gate new reference, lease and mutation admissions to its target. Restore unfinished reservations
+before admitting work after launch. Inventory reports, cursor acknowledgements and ordinary scoped commands alone
+confer no recovery delete authority. Keep proof bytes, live leases, protected paths and raw metadata out of logs,
+ordinary DTO persistence and widget/helper targets.
 
 Security rules are mandatory:
 
@@ -659,3 +670,17 @@ stages, file expectations, acceptance, crosswalks and separate implementation/va
 and the mandatory dependency policy when executing any selected task; readiness does not waive runtime, rights or
 distribution gates. The roadmap extends the dependency schema with explicit redistribution/release edges while retaining
 all existing categories. No source/project/package/test files were created in Phase 2.
+
+
+## Production task evidence
+
+Define each task's exact producer outputs, owner and local evidence in its canonical record. Preserve the
+implementation-only boundary of BST-PST-0006 and the downstream ADR-027 authority, storage, composition and
+qualification tasks. An app assembly consumes concrete released outputs of business owners. It cannot attest
+their inventory or authorize their resource retirement. Existing private-store writers, scope boundaries and
+disabled destructive recovery defaults remain binding.
+
+Use the [roadmap stage rules](roadmap/planning-and-rules.md#production-readiness-and-evidence) and canonical
+checker for every planning, status and dependency change. Preserve the four normative authorities and their
+existing roadmap navigation. Generated views and the structured roadmap registry remain part of the existing
+planning authority. Local evidence, real use and distribution each carry a named receipt.

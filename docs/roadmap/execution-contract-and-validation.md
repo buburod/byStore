@@ -2,19 +2,86 @@
 
 ## Future Codex execution contract
 
-A scoped implementation request names exact BST task IDs and reads their predecessor outputs/current evidence,
-Architecture contracts, Structure rules, Decisions and original source. Recheck working state/pins; implement only the
-task's concrete paths and behavior. Establish fixtures/oracles before specialized adaptation; repair unsafe paths before
-real use. Run authorized applicable checks, retain exact inputs/commands/results, inspect diff, update independent
-statuses and actual gate evidence. Never derive DONE from code delivery alone. No task authorizes changing references,
-discovering real secrets, contacting holders, Apple/device effects, signing/installing, commits, pushes or distribution
-unless that later request provides the required authorization and gates.
+A scoped implementation request names exact BST task IDs. Follow this repeatable sequence:
+
+1. Read the complete canonical task and its prerequisites, acceptance criteria, current status and validation gates.
+2. Read its architecture/structure/decision contracts and verify exact named implementation outputs.
+3. Check `issue-shelves.json`; when relevant, verify and restore only the needed preserved fragments in a disposable
+   checkout, in prerequisite order.
+4. Recheck working state and pins; implement only the task's concrete paths and behavior. Establish fixtures/oracles
+   before specialized adaptation and repair unsafe paths before real use.
+5. Run authorized applicable checks. Record exact inputs, commands, results, environment and concise acceptance
+   evidence in the task's `implementation_and_validation_evidence` section under a stable evidence ID. Keep raw logs
+   outside Git as external artifacts with relative paths and SHA-256 values; resolve their local parent through
+   `BYSTORE_EVIDENCE_ROOT` rather than recording a workstation path.
+6. When a task records external artifacts, set the root named by its evidence record and run
+   `python3 scripts/check_task_index.py --check-external-evidence`. A changed or missing artifact invalidates the
+   linked receipt and reopens only its claimed obligations; include the same flag when applying `--write` to
+   materialize the recalculated state.
+7. Update only the structured lifecycle receipt in `plan-governance.json`, pointing to the canonical task anchor and
+   matching evidence ID. Recalculate task states, regenerate the task index/roadmap views, then run the integrity and
+   regression checks.
+8. Inspect the full diff and `git diff --check`. Never derive DONE from code delivery or a prose PASS claim alone.
+
+Use `BYSTORE_TASK_TMP_ROOT` for temporary build/test paths in recorded commands. Do not record machine-specific
+checkout, temporary, archive or evidence-root paths. No task authorizes changing references, discovering real secrets,
+contacting holders, Apple/device effects, signing/installing, commits, pushes or distribution unless that later request
+provides the required authorization and gates.
 
 Keep this roadmap as the only task authority. New evidence can refine private paths, add bounded remediation or
 supersede a task with retained ID/replacement; it cannot delete parity, recycle IDs, silently alter contracts or create
 extra planning documents. Update the same four authorities through established change control when a public invariant
 changes. Recompute both crosswalks and DAG after dependency changes; preserve original IDs/status history and
 distinguish new source facts from observations.
+
+### Preserved issue work
+
+Check the [issue shelf registry](issue-shelves.json) before implementing any issue. Each `issue_shelf` entry
+names a preserved archive and its owned source and test fragments. `PRESERVED` means recovery is available.
+Record `INTEGRATED` only after the recovered work has been reconciled and accepted for that issue. A shelf
+does not satisfy any readiness, delivery or validation obligation.
+
+The registry keeps each archive's location relative to the configured external shelf root and names
+`BYSTORE_SHELF_ROOT` as the only persistent root setting. No workstation default is stored. Set that variable or pass
+`--shelf-root` for explicit archive operations. Keep the issue directories and shared set directory together. The
+ordinary roadmap check reads only repository metadata. Verify external archives explicitly with:
+
+```sh
+BYSTORE_SHELF_ROOT="$BYSTORE_SHELF_ROOT" python3 scripts/check_task_index.py --check-shelf-archives
+python3 scripts/check_task_index.py --restore-shelf-reference adr-027-isolation-v1 "$BYSTORE_SHELF_REVIEW_ROOT"
+```
+
+Before recovery, verify the issue's current named inputs and use `prerequisite_shelves` and the set's
+`restoration_order` to identify any earlier preserved work that still needs review. The restore command uses the
+recorded Git commit and frozen migration overlay to reconstruct the archived reference into a new directory.
+It checks the archive, manifest and fragment SHA-256 digests and restores recorded modes. Several original
+edits span multiple issues, so the reconstructed reference contains all eight shelves and may contain code
+scheduled later. Use the active issue's manifest to select its exact symbols and spans in a disposable checkout
+of the current issue base. Compare archived base and current preimages, and resolve any overlap, changed
+prerequisite or Xcode membership there. Check the resulting diff for conflicts and unowned changes, then run
+the issue's scoped tests before incorporating the reviewed slice into the working tree. Keep the archive and
+backup after restoration until acceptance is recorded.
+
+## Canonical roadmap validation
+
+Use the [active readiness rules](planning-and-rules.md#production-readiness-and-evidence) and the
+[canonical sequence](task-index.md#canonical-execution-sequence). A scoped implementation must produce its
+declared output and local evidence before any consumer can use that receipt. Recheck exact scope, files and
+artifact identity when the implementation starts. Do not substitute a delivered public port for a live
+repository, an inventory for permission, a build for independent device readback, or declared readiness for PASS.
+
+Use `python3 scripts/check_task_index.py --obligations <task>` for the exact expected receipt scopes and current results.
+Record real evidence before applying `--write`. The checker recalculates the original task's validation, DONE and
+affected downstream readiness from the same obligations. It verifies canonical enrollment, position and stage
+integrity, split acceptance transfer, current evidence, protected historical positions and terminal closure.
+Run `python3 -m unittest discover -s scripts/tests` and `git diff --check`. The optional
+`python3 scripts/tools.py --check --json` verifies environment and pinned build-input facts independently of
+execution or device results.
+
+The test runner belongs to BST-APP-0014, unsigned variant inputs and original resources belong to BST-APP-0038,
+and exact product namespace approval belongs to BST-APP-0030. BST-VAL-0049 provides the controlled build recipe.
+An independently authorized QA cell can execute before final channel selection. Bind each result to the precise
+target/capability/source/artifact distinction in the task. Re-run candidate-specific acceptance on exact release bytes.
 
 ## Physical-device validation
 
@@ -129,6 +196,8 @@ planning completeness never certifies their implementation or compatibility.
 
 ## Dependency integrity audit
 
+Historical audit evidence below predates the active production restructuring.
+
 <!-- roadmap-history-checkpoint: 30267b4b8fd6b1c1e00b5751282b4b5137a134e8 -->
 
 For a planning edit, read dependencies and stages from the task records. Check that the full task DAG and its
@@ -241,6 +310,8 @@ remain gated by the existing rights, source, ABI and channel decisions. BST-ANI-
   authorities and allocation crosswalks matched their pre-audit contents. `git diff --check` passed.
 
 ## Architectural stabilization
+
+Historical stabilization evidence below uses original planning positions and counts.
 
 The [accepted allocations](../DECISIONS.md#stabilization-allocations) identify where each shared contract is
 declared, which owners use it and which concrete implementation owns each effect. The complete Domain contracts

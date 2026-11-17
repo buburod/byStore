@@ -42,6 +42,78 @@ FEAT/SET/WF/M/CON-M/ENT/P/EV/T/G/Q/ADR IDs retain the meanings in the authoritat
 task may have no code diff, but still needs explicit inputs, evidence, acceptance and dependency consequences. Avoid a
 single vague “implement all settings/native/testing” task.
 
+## Production readiness and evidence
+
+The canonical records live in the task catalogs. File ranges are navigation labels. Every card carries its active
+position, original position when available, group, exact output contracts, verified consumer requirements and its
+implementation/validation evidence. Keep the task card as the single narrative source for its own scope and results.
+[plan-governance.json](plan-governance.json) records task enrollment, required requirement ownership, the protected
+historical prefix and live qualification owners for earlier open results. It belongs to the roadmap.
+
+| Lane | Admission evidence |
+| --- | --- |
+| Implementation | The exact named predecessor outputs are VERIFIED with scoped evidence. Accepted decisions and any exact implementation conditions are satisfied. Scope, expected files and positive/negative acceptance have been reviewed. |
+| Local validation | The scoped code or inventory is available and its host/synthetic checks can execute. Record the inputs, command, output, test artifact revision and executed negative cases. |
+| Integration qualification | The exact assembled owner/repository/adapter implementation and the production-composed fixture or target are available. Record actual integration results and independently observed outcomes. |
+| Real use | The exact approved signed device, OS, protection, account/team, operator, capability and test scope required by that cell are available. Authorization and execution are distinct facts. |
+| Distribution | The final selected artifact digest, license and notice/source commitments, entitlements, channel and signed acceptance are verified for each target. |
+
+Declare separate outputs when a producer owns multiple boundaries. An edge names a task, its declared output ID
+and the exact part the consumer needs. A receipt identifies scope, observed evidence, reproducible method, recorded
+result and SHA-256 of the evidence inputs. A historical implementation receipt records its exact delivery commit
+and owned files. It establishes only what that delivery produced. Candidates, partial inventories, reports of
+missing rights, synthetic tests and build-for-testing each retain their actual evidence class.
+
+Implementation and local validation can proceed independently of unrelated device, provider and distribution
+conditions. A later qualification can satisfy a specific pending obligation on the original issue. The original
+issue's current status then changes. Committed IDs, positions and scope remain protected. Git preserves prior
+observations and status changes.
+
+### Current obligations and qualification evidence
+
+Canonical task cards declare obligations in `validation_gates[].obligation` and in non-implementation conditions.
+Each obligation names the exact owner task, applicable evidence lane and environment, the expected artifact inputs,
+and the acceptance observation. A gate is identified by `<task>/<gate>`. A condition uses
+`<task>/condition:<id>` unless the corresponding gate already defines the obligation. The task card's scope and matrix
+are part of the obligation fingerprint. Applicability and the rationale are explicit. N/A remains N/A.
+
+`plan-governance.json` contains only the structured qualification receipts used for lifecycle calculation. To record a
+result, get the current obligation key and scope with `python3 scripts/check_task_index.py --obligations BST-<ID>`.
+Add a concise `implementation_and_validation_evidence` entry to the owning canonical task with a stable
+`evidence_id`, exact command or inspection method, observed result, applicable device/service/distribution cell,
+redacted environment identity, limitations and any external artifact IDs, relative paths and hashes. Keep raw output
+bundles outside Git under a locally configured `BYSTORE_EVIDENCE_ROOT`; never record that root itself.
+
+Add one governance receipt with:
+
+- `owner` equal to the obligation's qualification task, `kind` equal to `execution`, and `result` equal to PASS or FAIL.
+- `evidence_id` matching the owning task's inline evidence entry. `record` points to that canonical task anchor.
+- `sha256` with the required artifact/input paths, the actual tested candidate or its exact evidence manifest when
+  required, and the canonical task catalog containing the record. `revision` is the canonical SHA-256 of the artifact
+  input digest map excluding the task catalog itself. Keep source/protection/schema and approved environment
+  constraints specific to the case.
+- `method`, `observation`, and `environment` with matching `kind` and an `identity` describing the observed configuration.
+- `claims` identifying the exact `obligation`, its `scope` fingerprint, and the next positive `generation` for that
+  obligation. `requires` maps only the required upstream obligation keys to their exact passing receipt IDs.
+
+A single result can cover multiple explicitly identified obligations. A later issue's DONE status contributes no
+receipt by itself. A matching FAIL reopens only the claimed case. A changed artifact digest, obligation matrix or
+canonical task record makes existing evidence stale. Qualifications which relied on the exact invalidated or replaced
+receipt need fresh evidence. For receipts that identify inline external artifacts, run
+`python3 scripts/check_task_index.py --check-external-evidence` with the task's configured root environment; missing or
+changed artifact bytes make that receipt stale and reopen only its claimed obligations. Apply `--write` with the same
+flag to materialize that recalculation. Other cases and implementation-only dependencies keep their verified state. Baseline
+imports are limited to the original committed PASS observations and their tested commit inputs.
+
+Run `python3 scripts/check_task_index.py --write` to recalculate current gates, validation, DONE and readiness and
+regenerate the planning views from the same facts. Use `python3 scripts/check_task_index.py` to reject contradictory
+materialized states. New implementation completion needs an exact implementation-acceptance digest and scoped
+proof in addition to its verified delivery. PASS requires current evidence for every applicable mandatory gate
+and staged acceptance input. A missing receipt remains BLOCKED for a delivered issue. A recorded matching failure
+reports FAIL. Terminal acceptance requires every enrolled mandatory issue to be DONE and its own exact signed,
+integration, use and distribution evidence. The split acceptance registry carries the original criteria to the
+current implementation, integration and qualification owners.
+
 ## Status model
 
 Track exactly two independent dimensions. Neither contract/ADR acceptance nor runtime operation state is a task status.
@@ -62,15 +134,14 @@ Track exactly two independent dimensions. Neither contract/ADR acceptance nor ru
 | FAIL              | At least one executed required check failed; record reproducer/effect and repair requirements.                                      |
 | BLOCKED           | No active required check can progress because environment/device/grant/artifact evidence is missing; passed checks remain recorded. |
 
-Each validation gate separately uses those statuses plus `applicable: true/false` and rationale; inapplicable is not a
-substitute for a skipped required check. Aggregate FAIL takes precedence; otherwise IN_PROGRESS for active checks;
+Each validation gate records applicability and rationale. An inapplicable gate displays N/A. A skipped applicable check remains open. Aggregate FAIL takes precedence; otherwise IN_PROGRESS for active checks;
 BLOCKED for unmet external prerequisites; NOT_RUN if none executed/no block; PASS only when all mandatory applicable
 checks pass. A mixture of passed local checks and unexecuted device checks cannot aggregate PASS. Implementation may
 remain IMPLEMENTED while validation is BLOCKED/NOT_RUN/FAIL; repair work moves implementation back IN_PROGRESS as
 needed.
 
 `DONE = implementation_status == IMPLEMENTED && validation_status == PASS && all mandatory applicable acceptance/gates have current evidence && traceability/review/documentation pass && no unresolved blocker for the task scope`.
-DONE is derived, never a manually selectable status. Cancellation/supersession is separate disposition with explicit
+DONE is derived from current scope and evidence. Cancellation/supersession is separate disposition with explicit
 authorization/replacement and retained parity allocation, not extra implementation/validation states. Runtime
 Created/Running/RecoveryRequired and contract ACCEPTED do not appear in these fields.
 
@@ -80,7 +151,7 @@ Phase 1.5 is NOT_RUN; documentation checks have their own actual evidence.
 
 ## Dependency model
 
-Each dependency must name a stable task/decision/validation requirement and classify why it is needed:
+Every task-to-task edge uses the active implementation, qualification, real_use or distribution lane. The following accepted dependency responsibilities still apply:
 
 - **Implementation prerequisite:** required contract/model/service/output exists and appropriate checks pass.
 - **Decision prerequisite:** deployment/backend/provider/group/transfer/signing/licensing choice is settled or an
@@ -101,7 +172,7 @@ not a final cosmetic checklist.
 
 ## Mandatory task fields and template
 
-The following template is preserved as the mandatory execution schema; the catalog below populates it. All expected file
+The following template records the original execution schema. Active cards also require the structured scheduling, delivery, condition and local validation fields described above. All expected file
 paths must be concrete when Phase 2 creates an
 actual task. “TBD”, “etc.” and generic “implement service/test it” are not implementation-ready substitutes for a known
 contract. If a decision is genuinely unresolved, the task is DRAFT/BLOCKED or is itself an explicit investigation with

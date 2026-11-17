@@ -27,6 +27,7 @@
 		C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37000000000000000000002 /* BSTPST0003Tests.swift */; };
 		D37000000000000000000001 /* BSTPST0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37000000000000000000002 /* BSTPST0004Tests.swift */; };
 		E50000000000000000000001 /* BSTPST0005Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000002 /* BSTPST0005Tests.swift */; };
+		F60000000000000000000001 /* BSTPST0006Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000002 /* BSTPST0006Tests.swift */; };
 		7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */; };
 		A960E554861B3EAA3E09D077 /* ByStoreWorkflows in Frameworks */ = {isa = PBXBuildFile; productRef = 4C3C4289115A6D910F351EDB /* ByStoreWorkflows */; };
 		BDC1D0A7CD5E5D8A0B62C698 /* ByStoreWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -78,6 +79,7 @@
 		C37000000000000000000002 /* BSTPST0003Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0003Tests.swift; sourceTree = "<group>"; };
 		D37000000000000000000002 /* BSTPST0004Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0004Tests.swift; sourceTree = "<group>"; };
 		E50000000000000000000002 /* BSTPST0005Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0005Tests.swift; sourceTree = "<group>"; };
+		F60000000000000000000002 /* BSTPST0006Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0006Tests.swift; sourceTree = "<group>"; };
 		97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0009Tests.swift; sourceTree = "<group>"; };
 		13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStoreBackupHelper.xcconfig; sourceTree = "<group>"; };
 		1AF48CBE4E374621AA85B787 /* ByStoreInfo.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = ByStoreInfo.plist; sourceTree = "<group>"; };
@@ -219,6 +221,7 @@
 				C37000000000000000000002 /* BSTPST0003Tests.swift */,
 				D37000000000000000000002 /* BSTPST0004Tests.swift */,
 				E50000000000000000000002 /* BSTPST0005Tests.swift */,
+				F60000000000000000000002 /* BSTPST0006Tests.swift */,
 				97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */,
 			);
 			name = Integration;
@@ -485,6 +488,7 @@
 				C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */,
 				D37000000000000000000001 /* BSTPST0004Tests.swift in Sources */,
 				E50000000000000000000001 /* BSTPST0005Tests.swift in Sources */,
+				F60000000000000000000001 /* BSTPST0006Tests.swift in Sources */,
 				7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

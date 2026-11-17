@@ -1,0 +1,664 @@
+{
+  "version": 2,
+  "sets": {
+    "adr-027-isolation-v1": {
+      "base_commit": "b324a7788c0d66e7619bac79f2edbca66e9dd347",
+      "restoration_order": [
+        "BST-PST-0011",
+        "BST-PST-0012",
+        "BST-PST-0013",
+        "BST-PST-0014",
+        "BST-PST-0015",
+        "BST-PST-0016",
+        "BST-PST-0017",
+        "BST-PST-0018"
+      ],
+      "map": {
+        "path": "adr-027-isolation-v1/reconstruction-map.json",
+        "sha256": "5ad2d53501e6c53f410165ddde37ccfe79ddd83e1e310364f9c44e7e726008ab"
+      },
+      "helper": {
+        "path": "adr-027-isolation-v1/restore_shelves.py",
+        "sha256": "e15500f30ed42941df91f4984d3f304ce1afd8add672f2eea2be9db0af298b66"
+      },
+      "checksums": {
+        "path": "adr-027-isolation-v1/shelf-archives.sha256",
+        "sha256": "8d67a1754cd7ffdab569a618d319e9ef939f0383541185698b2022faa2c5a89f"
+      },
+      "original_verification": {
+        "path": "adr-027-isolation-v1/VERIFICATION.json",
+        "sha256": "bf1d0db0ccaa3a2a1588fc54a1448ceec5bd64eaaed4f6481c1023329262033d"
+      },
+      "base_overlay": {
+        "path": "adr-027-isolation-v1/migration-base.tar",
+        "sha256": "721249faa7f75bc4e6bbb49e60c2e7bdd008d4b48188f0b115ed3b3c40a02ed2"
+      },
+      "base_files": {
+        "ByStore.xcodeproj/project.pbxproj": {
+          "sha256": "1691a5b11c76c4b7bc20b02d0cb2f1bda81272a12e91ef133b1b87f287b772c9",
+          "mode": "0644"
+        },
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": {
+          "sha256": "f379b21c1d24a32d6713eafaf0c70f5bf4e9d6e496c69b548bfa08df4c02c4da",
+          "mode": "0644"
+        },
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": {
+          "sha256": "2fd389bbb7e0313db5edd9564d35c68e9ea73f3433fe3bf8c2344b737f5af68a",
+          "mode": "0644"
+        },
+        "Tests/Integration/BSTPST0006Tests.swift": {
+          "sha256": "5304bd9d8b66a989641e8a5d1eb8b45d53809e23bcd652d39614ffde49db15e9",
+          "mode": "0644"
+        }
+      }
+    }
+  },
+  "shelves": {
+    "BST-PST-0011": {
+      "name": "BST-PST-0011__recovery-bindings",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0011/BST-PST-0011__recovery-bindings.tar.gz",
+      "sha256": "32e26e7cb205d5f0b0c8b295a43f3a62c7a6f071ceb0f49c932082d17e8a8a4c",
+      "manifest_sha256": "d8982c34c545bd9185f40dc416b4b753b053a6bc5c04e223433378b7a520fe51",
+      "description": "Catalog codecs, ownership identities and physical writer admission including the reserved V2 writer marker.",
+      "changes": {
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": [
+          "ae7ba65f-0004:12:16"
+        ],
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": [
+          "0e7c00b9-0005:0:424"
+        ],
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": [
+          "7d594fe5-0006:0:750"
+        ],
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": [
+          "e84f2051-0007:0:427"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": [
+          "a49ec7c9-0009:200:201",
+          "a49ec7c9-0024:311:343"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": [
+          "cb57da0e-0054:215:222",
+          "cb57da0e-0055:257:263",
+          "cb57da0e-0056:450:748",
+          "cb57da0e-0057:2050:2051",
+          "cb57da0e-0058:2091:2094",
+          "cb57da0e-0059:2095:2101",
+          "cb57da0e-0060:2110:2114"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": [
+          "0633829c-0065:7:9",
+          "0633829c-0066:13:16",
+          "0633829c-0067:18:21",
+          "0633829c-0068:30:31",
+          "0633829c-0069:71:72",
+          "0633829c-0070:92:94",
+          "0633829c-0071:102:103",
+          "0633829c-0072:140:162",
+          "0633829c-0073:188:198",
+          "0633829c-0074:231:232",
+          "0633829c-0075:287:308",
+          "0633829c-0076:481:486",
+          "0633829c-0077:1047:1050",
+          "0633829c-0078:1113:1129",
+          "0633829c-0079:1335:1587",
+          "0633829c-0080:2272:2276",
+          "0633829c-0081:2279:2564",
+          "0633829c-0081:3046:3744",
+          "0633829c-0081:3864:3873",
+          "0633829c-0081:3917:3957",
+          "0633829c-0081:4035:4053",
+          "0633829c-0085:4569:4570",
+          "0633829c-0086:4589:4603",
+          "0633829c-0087:4781:4782",
+          "0633829c-0088:4801:4815",
+          "0633829c-0097:6218:6306",
+          "0633829c-0097:6546:6659",
+          "0633829c-0098:6782:6783",
+          "0633829c-0099:6799:6800",
+          "0633829c-0100:6804:6806",
+          "0633829c-0101:6822:6853",
+          "0633829c-0102:6895:6896",
+          "0633829c-0103:6913:6914",
+          "0633829c-0104:6924:6925"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": [
+          "fb3fe782-0105:0:495",
+          "fb3fe782-0105:528:727",
+          "fb3fe782-0105:728:1475",
+          "fb3fe782-0105:1476:1491",
+          "fb3fe782-0105:1492:1508",
+          "fb3fe782-0105:1509:1580",
+          "fb3fe782-0105:1581:1582",
+          "fb3fe782-0105:1584:1633",
+          "fb3fe782-0105:1659:1720",
+          "fb3fe782-0105:1837:1876",
+          "fb3fe782-0105:2324:2336",
+          "fb3fe782-0105:2779:2894",
+          "fb3fe782-0105:2997:3019",
+          "fb3fe782-0105:3107:3123",
+          "fb3fe782-0105:3231:3235",
+          "fb3fe782-0105:3254:3271"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": [
+          "b8b66004-0106:102:103",
+          "b8b66004-0107:140:141",
+          "b8b66004-0108:166:167",
+          "b8b66004-0109:192:193",
+          "b8b66004-0110:198:200",
+          "b8b66004-0111:201:209",
+          "b8b66004-0112:212:213",
+          "b8b66004-0113:215:216",
+          "b8b66004-0114:217:218",
+          "b8b66004-0115:225:226",
+          "b8b66004-0116:227:228",
+          "b8b66004-0117:229:230",
+          "b8b66004-0118:231:232",
+          "b8b66004-0119:233:235",
+          "b8b66004-0120:236:237",
+          "b8b66004-0121:239:240",
+          "b8b66004-0122:242:282",
+          "b8b66004-0123:391:394",
+          "b8b66004-0124:395:401",
+          "b8b66004-0125:402:403",
+          "b8b66004-0126:404:405",
+          "b8b66004-0127:407:408",
+          "b8b66004-0128:1375:1378",
+          "b8b66004-0128:1384:1403"
+        ],
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": [
+          "2e71d70b-0131:0:97",
+          "2e71d70b-0131:990:1300",
+          "2e71d70b-0131:2315:2588",
+          "2e71d70b-0131:3472:3772",
+          "2e71d70b-0131:3796:3828",
+          "2e71d70b-0131:3847:3905",
+          "2e71d70b-0131:3925:3931"
+        ],
+        "Tests/Integration/BSTPST0006Tests.swift": [
+          "0669e620-0180:1084:1085",
+          "0669e620-0181:2045:2084",
+          "0669e620-0181:2112:2120",
+          "0669e620-0181:2133:2135",
+          "0669e620-0181:2142:2148",
+          "0669e620-0181:2154:2160",
+          "0669e620-0181:2161:2164",
+          "0669e620-0181:2165:2170",
+          "0669e620-0181:2171:2185"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0006",
+          "output": "exclusive-migration-and-protected-snapshot"
+        },
+        {
+          "provider": "BST-PST-0009",
+          "output": "persistence-security-domain-port"
+        },
+        {
+          "provider": "BST-PST-0002",
+          "output": "scoped-vault-and-borrow-leases"
+        },
+        {
+          "provider": "BST-PST-0003",
+          "output": "confined-protected-file-store"
+        }
+      ],
+      "prerequisite_shelves": [],
+      "validation": "Core Data concurrent reference/reservation tests, version and restart fixtures, stale generation and same-resource aliases; run complete M17 writer regressions. Include the named V1 writer protocol transition and incompatible writer tests extracted from ResourceRecoveryStoreTests.swift.",
+      "limitations": "Partial changes only; task completion must be qualified against the canonical task record.",
+      "status": "PRESERVED"
+    },
+    "BST-PST-0012": {
+      "name": "BST-PST-0012__journal-outbox",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0012/BST-PST-0012__journal-outbox.tar.gz",
+      "sha256": "c1f85d3ef411494a495677876cd283d829f7b4c2bf8e63bfc179b27b1792d975",
+      "manifest_sha256": "55c8b41a6f65bd47461a68ded76a3feedec66ee393e6102f9ba4aa14099eaf95",
+      "description": "Atomic journal/output mapping, consumer progress and bounded discovery.",
+      "changes": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": [
+          "7394c416-0000:132:133",
+          "7394c416-0001:1557:1698",
+          "7394c416-0002:2018:2023",
+          "7394c416-0003:2025:2037"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": [
+          "d3b51d33-0053:3:5"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": [
+          "ba81f146-0061:24:65",
+          "ba81f146-0062:246:247",
+          "ba81f146-0063:359:492",
+          "ba81f146-0063:493:504",
+          "ba81f146-0063:506:521",
+          "ba81f146-0063:569:817",
+          "ba81f146-0064:835:889",
+          "ba81f146-0064:890:922"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": [
+          "0633829c-0079:1587:1631",
+          "0633829c-0081:2564:3046",
+          "0633829c-0081:3744:3864",
+          "0633829c-0081:3957:4035",
+          "0633829c-0082:4056:4057",
+          "0633829c-0083:4099:4100",
+          "0633829c-0084:4103:4104",
+          "0633829c-0089:4984:4985",
+          "0633829c-0090:5076:5077",
+          "0633829c-0091:5319:5329",
+          "0633829c-0092:5498:5508",
+          "0633829c-0093:5591:5601",
+          "0633829c-0094:5677:5687",
+          "0633829c-0095:5716:5726",
+          "0633829c-0096:5736:5752",
+          "0633829c-0097:6198:6218",
+          "0633829c-0097:6306:6546"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": [
+          "fb3fe782-0105:1475:1476",
+          "fb3fe782-0105:1491:1492",
+          "fb3fe782-0105:1508:1509",
+          "fb3fe782-0105:1582:1584",
+          "fb3fe782-0105:1892:2324",
+          "fb3fe782-0105:3096:3107"
+        ],
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": [
+          "2e71d70b-0131:97:697",
+          "2e71d70b-0131:1515:2118"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0011",
+          "output": "physical-recovery-binding-and-writer-fence"
+        },
+        {
+          "provider": "BST-PST-0004",
+          "output": "operation-journal-cas-and-receipts"
+        },
+        {
+          "provider": "BST-PST-0005",
+          "output": "committed-event-outbox-and-cursors"
+        }
+      ],
+      "prerequisite_shelves": [
+        "BST-PST-0011"
+      ],
+      "validation": "Real Core Data fixtures for rollback on rejected mapping, duplicate/cross-scope holds, stale cursor, long tied-order paginations, cancelled discovery and unchanged ACK/cursors.",
+      "limitations": "Partial changes only; task completion must be qualified against the canonical task record.",
+      "status": "PRESERVED"
+    },
+    "BST-PST-0013": {
+      "name": "BST-PST-0013__vault-inventory",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0013/BST-PST-0013__vault-inventory.tar.gz",
+      "sha256": "45d3df0b1530fcd4cbcfbb854a17560bd10cd5c17dd1fa9238f90573b7860ce1",
+      "manifest_sha256": "ba974cc2b680decb388c4acb11c61cd2032f3bfc8eb86eb0b07cd51975be8655",
+      "description": "Protected Keychain metadata census and no-payload proof.",
+      "changes": {
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": [
+          "b8b66004-0122:282:382",
+          "b8b66004-0128:1374:1375",
+          "b8b66004-0128:1378:1384",
+          "b8b66004-0129:1413:1418",
+          "b8b66004-0130:1477:1506"
+        ],
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": [
+          "2e71d70b-0131:2118:2172"
+        ],
+        "Tests/Integration/BSTPST0006Tests.swift": [
+          "0669e620-0180:1381:1570",
+          "0669e620-0181:2132:2133",
+          "0669e620-0181:2153:2154",
+          "0669e620-0181:2160:2161"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0011",
+          "output": "physical-recovery-binding-and-writer-fence"
+        },
+        {
+          "provider": "BST-PST-0002",
+          "output": "scoped-vault-and-borrow-leases"
+        }
+      ],
+      "prerequisite_shelves": [
+        "BST-PST-0011"
+      ],
+      "validation": "Inject Keychain metadata results with sentinels, access failure, new alias, cursor/revision change and large namespace; verify no secret reads or credential writes.",
+      "limitations": "Partial changes only; task completion must be qualified against the canonical task record.",
+      "status": "PRESERVED"
+    },
+    "BST-PST-0014": {
+      "name": "BST-PST-0014__protected-file-inventory",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0014/BST-PST-0014__protected-file-inventory.tar.gz",
+      "sha256": "ccb357954c3ef6809b7c5991c13b7d2edd51aecefa2ca53ed56066fe5a3286b1",
+      "manifest_sha256": "a8f0da664c83dce3d18bcd2c6bd01f4c92833e052af991d0274b571e4b7093cd",
+      "description": "Descriptor-relative protected file inspection, staged preservation and no automatic reclamation.",
+      "changes": {
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": [
+          "a49ec7c9-0008:128:181",
+          "a49ec7c9-0010:224:225",
+          "a49ec7c9-0011:259:260",
+          "a49ec7c9-0012:265:267",
+          "a49ec7c9-0013:268:276",
+          "a49ec7c9-0014:284:285",
+          "a49ec7c9-0015:287:288",
+          "a49ec7c9-0016:289:290",
+          "a49ec7c9-0017:291:292",
+          "a49ec7c9-0018:293:294",
+          "a49ec7c9-0019:295:296",
+          "a49ec7c9-0020:297:299",
+          "a49ec7c9-0021:300:301",
+          "a49ec7c9-0022:303:304",
+          "a49ec7c9-0023:306:307",
+          "a49ec7c9-0024:309:311",
+          "a49ec7c9-0024:343:413",
+          "a49ec7c9-0025:421:424",
+          "a49ec7c9-0026:425:431",
+          "a49ec7c9-0027:454:455",
+          "a49ec7c9-0028:456:457",
+          "a49ec7c9-0029:459:460",
+          "a49ec7c9-0030:462:463",
+          "a49ec7c9-0031:473:476",
+          "a49ec7c9-0032:477:488",
+          "a49ec7c9-0033:527:528",
+          "a49ec7c9-0034:529:530",
+          "a49ec7c9-0035:532:533",
+          "a49ec7c9-0036:535:536",
+          "a49ec7c9-0037:974:980",
+          "a49ec7c9-0038:987:991",
+          "a49ec7c9-0039:1009:1018",
+          "a49ec7c9-0040:1020:1071",
+          "a49ec7c9-0041:1073:1085",
+          "a49ec7c9-0042:1086:1090",
+          "a49ec7c9-0043:1092:1092",
+          "a49ec7c9-0044:1095:1095",
+          "a49ec7c9-0045:1099:1102",
+          "a49ec7c9-0046:1104:1121",
+          "a49ec7c9-0047:1122:1131",
+          "a49ec7c9-0048:1132:1150",
+          "a49ec7c9-0049:1151:1173",
+          "a49ec7c9-0050:1943:1945",
+          "a49ec7c9-0051:1946:1947",
+          "a49ec7c9-0052:1953:1962"
+        ],
+        "Tests/Integration/BSTPST0003Tests.swift": [
+          "6a6eb57d-0132:1105:1106",
+          "6a6eb57d-0133:1134:1141",
+          "6a6eb57d-0134:1143:1147",
+          "6a6eb57d-0135:1178:1185",
+          "6a6eb57d-0136:1187:1188",
+          "6a6eb57d-0137:1202:1203",
+          "6a6eb57d-0138:1210:1211",
+          "6a6eb57d-0139:1218:1219",
+          "6a6eb57d-0140:1223:1224",
+          "6a6eb57d-0141:1225:1227",
+          "6a6eb57d-0142:1231:1234",
+          "6a6eb57d-0143:1237:1238",
+          "6a6eb57d-0144:1245:1246",
+          "6a6eb57d-0145:1247:1253",
+          "6a6eb57d-0146:1287:1288",
+          "6a6eb57d-0147:1291:1292",
+          "6a6eb57d-0148:1316:1323",
+          "6a6eb57d-0149:1324:1326",
+          "6a6eb57d-0150:1328:1331",
+          "6a6eb57d-0151:1332:1336",
+          "6a6eb57d-0152:1375:1376",
+          "6a6eb57d-0153:1396:1406",
+          "6a6eb57d-0154:1412:1413",
+          "6a6eb57d-0155:1421:1426",
+          "6a6eb57d-0156:1438:1439",
+          "6a6eb57d-0157:1451:1453",
+          "6a6eb57d-0158:1522:1525",
+          "6a6eb57d-0159:1526:1528",
+          "6a6eb57d-0160:1536:1538",
+          "6a6eb57d-0161:1568:1569",
+          "6a6eb57d-0162:1615:1618",
+          "6a6eb57d-0163:1620:1622",
+          "6a6eb57d-0164:1677:1678",
+          "6a6eb57d-0165:1688:1691",
+          "6a6eb57d-0166:1692:1694",
+          "6a6eb57d-0167:1750:1751",
+          "6a6eb57d-0168:1770:1771",
+          "6a6eb57d-0169:1778:1779",
+          "6a6eb57d-0170:1784:1785",
+          "6a6eb57d-0171:1792:1794",
+          "6a6eb57d-0172:2117:2118",
+          "6a6eb57d-0173:2124:2126",
+          "6a6eb57d-0174:2127:2129",
+          "6a6eb57d-0175:2149:2150",
+          "6a6eb57d-0176:2166:2167",
+          "6a6eb57d-0177:2173:2175",
+          "6a6eb57d-0178:2179:2183",
+          "6a6eb57d-0179:2189:2191"
+        ],
+        "Tests/Integration/BSTPST0006Tests.swift": [
+          "0669e620-0180:1085:1381",
+          "0669e620-0181:2044:2045",
+          "0669e620-0181:2084:2112",
+          "0669e620-0181:2120:2132",
+          "0669e620-0181:2135:2142",
+          "0669e620-0181:2148:2153",
+          "0669e620-0181:2164:2165",
+          "0669e620-0181:2170:2171"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0011",
+          "output": "physical-recovery-binding-and-writer-fence"
+        },
+        {
+          "provider": "BST-PST-0003",
+          "output": "confined-protected-file-store"
+        }
+      ],
+      "prerequisite_shelves": [
+        "BST-PST-0011"
+      ],
+      "validation": "Persist protected files, malicious symlink entries rejected by normal validation, interrupted scans, empty verified versus failed scans, stage reopen and lease/reservation races with deterministic controls.",
+      "limitations": "Partial changes only; task completion must be qualified against the canonical task record.",
+      "status": "PRESERVED"
+    },
+    "BST-PST-0015": {
+      "name": "BST-PST-0015__owner-approval",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0015/BST-PST-0015__owner-approval.tar.gz",
+      "sha256": "26cd4c389b69ec48755d93d2479bf5cb34d6e7025d2d6d76db7316a66c68001f",
+      "manifest_sha256": "38e58798f9ae0750767cf198b7c7e4ab9d115a0b51e2313b75f282e717484395",
+      "description": "Original-owner approval, bounded attestation and single-use physical reservation transaction.",
+      "changes": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": [
+          "ba81f146-0063:492:493",
+          "ba81f146-0063:504:506",
+          "ba81f146-0063:521:569",
+          "ba81f146-0064:889:890"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": [
+          "0633829c-0080:2271:2272",
+          "0633829c-0081:3873:3917"
+        ],
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": [
+          "fb3fe782-0105:727:728",
+          "fb3fe782-0105:1580:1581",
+          "fb3fe782-0105:1633:1659",
+          "fb3fe782-0105:2336:2442",
+          "fb3fe782-0105:2476:2635",
+          "fb3fe782-0105:2959:2997",
+          "fb3fe782-0105:3123:3163"
+        ],
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": [
+          "2e71d70b-0131:697:990",
+          "2e71d70b-0131:1300:1515",
+          "2e71d70b-0131:2588:3472",
+          "2e71d70b-0131:3917:3925"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0011",
+          "output": "physical-recovery-binding-and-writer-fence"
+        },
+        {
+          "provider": "BST-PST-0012",
+          "output": "journal-and-outbox-exact-resource-discovery"
+        }
+      ],
+      "prerequisite_shelves": [
+        "BST-PST-0011",
+        "BST-PST-0012"
+      ],
+      "validation": "Persisted Core Data fixtures for duplicate/forged/expired/reused approval, partial coverage, outbox replay obligations, concurrent CAS and repeat restoration.",
+      "limitations": "Partial changes only; task completion must be qualified against the canonical task record.",
+      "status": "PRESERVED"
+    },
+    "BST-PST-0016": {
+      "name": "BST-PST-0016__historical-classification",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0016/BST-PST-0016__historical-classification.tar.gz",
+      "sha256": "63c1b60f546264388701119815470c59e333cf9b820919d5137020649dca2d34",
+      "manifest_sha256": "e91143de4ac556110f7142bb35b15a1cda94f3ca2e4cc810a4c26dba6ca53e97",
+      "description": "Conservative mapping and legacy-unmapped/unsupported rows within the changed discovery paths.",
+      "changes": {
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": [
+          "2e71d70b-0131:2172:2315"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0011",
+          "output": "physical-recovery-binding-and-writer-fence"
+        },
+        {
+          "provider": "BST-PST-0012",
+          "output": "journal-and-outbox-exact-resource-discovery"
+        },
+        {
+          "provider": "BST-PST-0015",
+          "output": "verified-pages-hold-resolution-and-reservation"
+        }
+      ],
+      "prerequisite_shelves": [
+        "BST-PST-0011",
+        "BST-PST-0012",
+        "BST-PST-0015"
+      ],
+      "validation": "Core Data mixed-generation replay fixtures with stale classification, unknown history, incompatible schema, owner-verified resolution and intact consumer cursors.",
+      "limitations": "This shelf contains the prior typed legacy-unknown/incomplete discovery regression slice only. Durable versioned history-classification records remain unimplemented and are still required by BST-PST-0016.",
+      "status": "PRESERVED"
+    },
+    "BST-PST-0017": {
+      "name": "BST-PST-0017__recovery-coordinator",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0017/BST-PST-0017__recovery-coordinator.tar.gz",
+      "sha256": "8eb8ac069fc565fed2263396be3d97cc47c8f54bd57b4c9c027490aab5488ee1",
+      "manifest_sha256": "f4452cd967a564177791e515da3045812b935c0260c3dd0368a99e0d531942cc",
+      "description": "Mixed private recovery view and unavailable-partition/storage scaffolding for Workflows integration.",
+      "changes": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": [
+          "fb3fe782-0105:1720:1745",
+          "fb3fe782-0105:1876:1892",
+          "fb3fe782-0105:2767:2779",
+          "fb3fe782-0105:3235:3254",
+          "fb3fe782-0105:3271:3281"
+        ],
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": [
+          "2e71d70b-0131:3772:3796",
+          "2e71d70b-0131:3828:3847"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0012",
+          "output": "journal-and-outbox-exact-resource-discovery"
+        },
+        {
+          "provider": "BST-PST-0013",
+          "output": "vault-metadata-inventory"
+        },
+        {
+          "provider": "BST-PST-0014",
+          "output": "protected-file-inventory"
+        },
+        {
+          "provider": "BST-PST-0015",
+          "output": "verified-pages-hold-resolution-and-reservation"
+        },
+        {
+          "provider": "BST-APP-0004",
+          "output": "deterministic-test-fixtures"
+        }
+      ],
+      "prerequisite_shelves": [
+        "BST-PST-0012",
+        "BST-PST-0013",
+        "BST-PST-0014",
+        "BST-PST-0015"
+      ],
+      "validation": "Deterministic async tests over injected deadlines, bounded pages, rollback, cancellation, missing participant, invalid attestation and shared partition.",
+      "limitations": "This shelf contains recovery-view and partition-input support only. It does not contain the required Workflows ResourceRecoveryCoordinator, which remains future work for BST-PST-0017.",
+      "status": "PRESERVED"
+    },
+    "BST-PST-0018": {
+      "name": "BST-PST-0018__cleanup-dispatch",
+      "set": "adr-027-isolation-v1",
+      "archive": "BST-PST-0018/BST-PST-0018__cleanup-dispatch.tar.gz",
+      "sha256": "d9b91ebc432ced021413ca23867c88800c28866ab2281bed38d9f79b0ff9c5e8",
+      "manifest_sha256": "bb904eeb702a8a12cc4cdd3bbc5f0ee0df91a5d38f296f95699465d3deda015b",
+      "description": "Fail-closed execution/reconciliation stubs and durable cleanup-state validation.",
+      "changes": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": [
+          "fb3fe782-0105:495:528",
+          "fb3fe782-0105:1745:1837",
+          "fb3fe782-0105:2442:2476",
+          "fb3fe782-0105:2635:2767",
+          "fb3fe782-0105:2894:2959",
+          "fb3fe782-0105:3019:3096",
+          "fb3fe782-0105:3163:3231"
+        ],
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": [
+          "2e71d70b-0131:3905:3917"
+        ]
+      },
+      "dependencies": [
+        {
+          "provider": "BST-PST-0013",
+          "output": "vault-metadata-inventory"
+        },
+        {
+          "provider": "BST-PST-0014",
+          "output": "protected-file-inventory"
+        },
+        {
+          "provider": "BST-PST-0015",
+          "output": "verified-pages-hold-resolution-and-reservation"
+        },
+        {
+          "provider": "BST-PST-0016",
+          "output": "revisioned-historical-classification"
+        },
+        {
+          "provider": "BST-PST-0017",
+          "output": "preservation-workflow"
+        }
+      ],
+      "prerequisite_shelves": [
+        "BST-PST-0013",
+        "BST-PST-0014",
+        "BST-PST-0015",
+        "BST-PST-0016",
+        "BST-PST-0017"
+      ],
+      "validation": "Deterministic interruption before/after every receipt, effect and readback boundary using isolated fixtures; test stale grants, lost completion, lease/policy revocation and repeated uncertain restart.",
+      "limitations": "Cleanup execution remains fail-closed/disabled; the archived changes do not authorize production cleanup.",
+      "status": "PRESERVED"
+    }
+  },
+  "root_env": "BYSTORE_SHELF_ROOT"
+}

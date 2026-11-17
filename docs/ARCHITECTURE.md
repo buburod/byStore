@@ -1226,7 +1226,10 @@ elsewhere, but hosting that service/assets has its own rights/licensing/AGPL13 a
 operator approval is selected by this policy. All local/remote functionality remains in parity inventory; blocked
 artifacts become explicit rights/compatibility/remediation prerequisites, not permanent omissions.
 
-The per-mode client/provider acquisition, storage, execution, integrity, rights and distribution evidence is recorded in [BST-VAL-0006](roadmap/tasks-274-313.md#bst-val-0006). That documentation preserves the historical artifact observations and unknown grants; it does not qualify a remote operator, authorize either ADI file, or close DG-003/DG-006/DG-010/T16.
+The per-mode client/provider acquisition, storage, execution, integrity, rights and distribution evidence is recorded
+in [BST-VAL-0006](roadmap/tasks-274-313.md#bst-val-0006). That documentation preserves the historical artifact
+observations and unknown grants; it does not qualify a remote operator, authorize either ADI file, or close
+DG-003/DG-006/DG-010/T16.
 
 For the initial candidate distribution configuration: retain repaired IDevice strategy; factor unqualified C/RPK/EMProxy
 products where not selected; factor remote anisette away from Unicorn/ADI; build the helper and widget with the minimal
@@ -2187,7 +2190,11 @@ preview/confirmation/operation navigation, never executes a secret export merely
 updates at the composition boundary. BST-APP-0031 declares the value and BST-APP-0005 wires the mapping.
 
 **Concurrency, cancellation, errors, lifecycle and security:** MainActor UI; startup waits for store/config migration
-then reconciliation. Scene cancellation detaches observers; explicit user cancellation goes to the operation owner.
+then invokes the composed `ResourceRecoveryCoordinatorPort`
+under [CON-M17 resource recovery](#con-m17-resource-recovery).
+M01 uses the report to gate affected work and preserves last-good state when recovery remains pending. App composition
+injects owner ports through Domain, without new feature-to-feature dependencies or a change to `AppShellPort`.
+Scene cancellation detaches observers; explicit user cancellation goes to the operation owner.
 Background/foreground starts/stops M14 services and invalidates stale live probes. Reject malformed/expired callbacks,
 unavailable scenes and headless decisions. Persist only onboarding and nonsecret restoration refs through M02.
 
@@ -2621,7 +2628,8 @@ child plan and child attempt, then passes the returned opaque capability to the 
 M17 issues it only while the parent attempt is running and its durable conflict lock matches the child owner, exact
 scope/generations and conflict key. M17 consumes it atomically with child admission; the child does not acquire a
 second lock. A parent leaving `running` revokes unconsumed grants. A consumed grant supports only an exact idempotent
-retry for the same child plan and attempt; it cannot authorize another child. If the parent ends while a child is active,
+retry for the same child plan and attempt; it cannot authorize another child. If the parent ends while a child is
+active,
 the parent lock remains until that child is terminal.
 
 **Concurrency, cancellation, errors, lifecycle and security:** Coordinator actor holds same target lock through child
@@ -2834,16 +2842,49 @@ is a defense-in-depth target check, while the app sandbox and nonshared store lo
 architecture does not authorize cross-process Core Data writers. Any future shared-writer topology requires a separate
 accepted design and independent-process qualification before access is added.
 
+**Migration and staged-resource recovery:** `PrivateStore.open` acquires a protected cross-process migration lock,
+recovers durable attempt evidence, and inspects installation/schema identity before it creates a writable Core Data
+context. Store actors in the authorized app process hold reference-counted leases on one OS lock descriptor and use
+the process writer gate; independent processes contend on `flock`. The final lease is released only after its store
+coordinator closes. Failed teardown retains authority through process exit. The coordinator registry counts every
+attached store and candidate replacement/snapshot cleanup requires all coordinators to be closed. Current V1 opens
+idempotently; unknown schemas, routes, and interrupted attempts fail closed without resetting the authoritative store.
+Snapshot creation uses SQLite's online backup API so committed WAL state is captured consistently; candidates require
+identity, schema metadata, logical-content and file digests, and SQLite integrity validation before fresh-process
+promotion. Promotion phases distinguish pending, unknown, failed, promoted, evidence-pending, rollback and recovery.
+Completion-evidence failure is reconciled against the exact candidate and does not itself trigger rollback. Rollback
+requires a verified source snapshot plus the exact recorded candidate identity/revision; restart recovery will not
+overwrite a newer authoritative revision. A test-only additive route exercises the registered migration machinery
+and exact generic owner/journal/event/outbox/cursor row preservation. It is not a production historical schema or
+owner-specific migration fixture; the production route set remains empty until a real destination model and
+owner-approved transformation exist.
+
+The Vault and protected-file recovery inventories expose validated metadata only and never secret/file bytes. Their
+optional expected-reference arrays are comparison inputs, not owner attestations: `referenceEvidence` is either
+`unavailable` or `callerSuppliedUnattested`; a non-null/empty array, zero unknown count, or successful storage scan
+cannot establish completeness. Positive file matches are `suppliedReferenceMatches`; omissions can produce only
+`unreferencedCandidates`. All discovered staged/promoted/stale-generation resources remain `pendingRecovery`; no
+`confirmedOrphan` or `cleanupAuthorized` state is produced. A reported missing resource is an exact supplied reference
+not found in the local scan, not evidence of an orphan. These metadata-only APIs do not delete resources.
+
+The production baseline still uses keyed owner reads, operation-scoped journal reads and adapter-local lease checks.
+The additive [resource recovery contract](#con-m17-resource-recovery) defines the required revision boundary,
+owner attestations and cleanup lifecycle. Its production adapters and M01 composition remain pending.
+
 **Concurrency, cancellation, errors, lifecycle and security:** Store actor contains private contexts on their own
 queues; one writer transaction lane, immutable DTO reads. Keychain/files/DB are not one atomic transaction: stage→write
-receipt→DB promote; recovery deletes unreferenced candidates or repairs references. Cancel only before commit; committed
+receipt→DB promote; recovery reports unattested unreferenced candidates and preserves resources until an
+owner-authorized
+decision is available. Cancel only before commit; committed
 receipt must be observable. Locked/corrupt/migration/disk-full errors fail explicitly; never silently create a blank
 replacement store. Journal reads require operation ID, caller owner, scope and generations; M17 authorizes these before
 decoding the snapshot. Unknown and wrong-owner reads reveal no private identifiers or scope. A rejected read cannot
 mutate revision, events, effects or outbox. When validation or another typed operation failure is proven to occur before
 `context.save()` is attempted and the durable revision is unchanged, the original typed failure is preserved. If a save
-attempt fails and durable readback proves the expected revision is still current, the result is a `persistenceFailure` with
-`unavailable` certainty and no committed receipt. If readback cannot establish the outcome, it remains unknown; an exact durable post-save
+attempt fails and durable readback proves the expected revision is still current, the result is a `persistenceFailure`
+with
+`unavailable` certainty and no committed receipt. If readback cannot establish the outcome, it remains unknown; an exact
+durable post-save
 state returns the committed receipt.
 
 **Dependencies:** none. **Owned state / persistence:** P01–P20 mechanics; schema/version + vault/file
@@ -2852,6 +2893,491 @@ feature dependencies and shared-policy violations above.
 
 **Tests:** T05,T07,T15,T16; **RUNTIME_PENDING:** G08,G13. **Source
 baseline:** [EV-24](#ev-24), [EV-28](#ev-28), [EV-32](#ev-32).
+
+<a id="con-m17-resource-recovery"></a>
+
+
+#### Production recovery and release execution allocations
+
+The [canonical roadmap graph](roadmap/dependency-graph.md#adr-027-production-sequence) assigns the accepted
+architecture to independent producers and qualification issues. The current producer scopes are normative in the task
+records. Dated evidence in this document refers to the earlier mixed worktree and remains recorded as observed.
+
+| Requirement | Production boundary |
+| --- | --- |
+| <a id="prod-recovery-migration"></a>PROD-RECOVERY-MIGRATION | BST-PST-0006 owns exclusive independent migration, protected WAL snapshots, stable identity and restart. BST-VAL-0046 owns the actual supported schema/writer and signed protected continuity. |
+| <a id="prod-recovery-owner-authority"></a>PROD-RECOVERY-OWNER-AUTHORITY | M17 owns the bindings, exact discovery, bounded Vault/File census and reservation CAS. Business owners retain durable reference and retirement authority. M01 composes startup in BST-APP-0037 and registers owner families in BST-APP-0049/0050/0056/0057. BST-VAL-0045 and BST-VAL-0053 own the real chain and all required coverage. |
+| <a id="prod-recovery-unknown-effect"></a>PROD-RECOVERY-UNKNOWN-EFFECT | BST-PST-0018 owns exact durable dispatch and unknown-effect reconciliation with disabled activation. BST-VAL-0054 qualifies isolated actual storage and activation evidence. Read-only startup is enforced by ADR-027. |
+| <a id="prod-native-provenance"></a>PROD-NATIVE-PROVENANCE | BST-DEV-0032 source repair is an input to the exact selected artifact in BST-DEV-0037; BST-VAL-0017 and per-cell G owners qualify its use. Alternative native capabilities retain separate cell and grant boundaries. |
+| <a id="prod-app-composition"></a>PROD-APP-COMPOSITION | Each application assembly consumes its actual owner adapters and immutable ports. Catalog and IPA ingress, Portal and identity/provisioning, OS budgets and command ingress, notification and widget consumers, diagnostics and maintenance have independent outputs. |
+| <a id="prod-localization-accessibility"></a>PROD-LOCALIZATION-ACCESSIBILITY | BST-APP-0029 supplies presentation foundations. BST-VAL-0047 qualifies accessibility and localization across the actual routed application. |
+| <a id="prod-performance"></a>PROD-PERFORMANCE | BST-VAL-0051 measures bounded workloads and resource consumption on real selected targets with exact artifact, device and baseline evidence. |
+| <a id="prod-release"></a>PROD-RELEASE | BST-VAL-0010 checks exact pre-sign selection, grants, notices and corresponding source. BST-VAL-0052 binds candidate digests. BST-VAL-0041/0042 independently inspect and test the exact targets. BST-VAL-0043 requires full parity and release evidence. |
+
+#### CON-M17 resource recovery (BST-PST-0006 B02)
+
+**DESIGN_ACCEPTED** under [ADR-027](DECISIONS.md#adr-027). The six-method `PersistenceSecurityPort`,
+`JournalCommand.read`,
+`FileScope`, `VaultScope` and business deletion contracts keep their existing signatures. Domain defines
+`ResourceOwnerRecoveryPort`, `RecoveryJournalDiscoveryPort`, `RecoveryOutboxDiscoveryPort`,
+`PersistenceResourceRecoveryPort` and `ResourceRecoveryCoordinatorPort` in the two resource recovery source files.
+M17 implements catalog, evidence, journal, reservation and execution mechanics. Workflows implements the coordinator
+against those ports. M01 installs one private composition and injects the owner participants. Business owners approve
+cleanup for their own families according to their existing retention, confirmation and revocation rules.
+
+##### Protected resource ownership
+
+`RecoveryPartition` is an exact installation, family, `Scope` and Vault or protected file root. Nil scope members are
+exact. Each partition covers all registered namespace bindings and generations, including inactive ones.
+`RecoveryResourceKey` identifies a stable resource in that partition. Cleanup uses the full `RecoveryResource` binding
+including generations, Vault purpose/protection class and namespace digest, or the file's root, revision, creation
+attempt, length and digest. The Vault digest covers versioned, canonical `VaultNamespaceRecord` metadata only.
+Physical identity cannot be reused after retirement. An `ArtifactID`, key fingerprint, backup content ID or
+provider's storage scope alone cannot identify a deletion target. The private registration maps those business keys to
+the complete reference and keeps the originating owner's committed scope revision.
+
+| Family and authority                                                                     | Scope, stable identity and generation                                                                                                                                                                    | Durable reference and revision                                                                                                                                                                                                                    | Staging, retention and recovery obligations                                                                                                                                                                                                                                                                                          |
+|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `accountCredentials` · M03 `.accounts` · ENT-01/03, P02                                  | Installation and account. Keep the account generation and the session generation for restored sessions separately. `SecretRef.id` identifies the exact credential.                                       | `AccountRecord.credentialReference` and `AuthenticationSessionRecord.credentialReference` at their owner revisions.                                                                                                                               | Store a candidate before visibility. Login, repair, account transfer and logout hold exact staged or retired refs until M03 policy and borrowers have resolved. Logout invalidates local access and never implies remote revocation or disposal of M04/M06 state. Passwords, challenges and session leases are transient.            |
+| `anisetteState` · M04 `.anisette` · ENT-04, P03                                          | Installation and account or private login-attempt namespace. `ProviderStateKey` includes provider and configuration revision. Use exact protected generations and owner-revalidated provider generation. | `ProviderStateSnapshot.adiIdentifierReference` / `adiBlobReference` and any explicitly registered private provider state file at M04 revision.                                                                                                    | Preserve prior state during isolated provisioning and transfer. M04 resolves pending local provider calls and reset retention before approval. Headers, OTP leases and live native state remain transient. External provider artifacts keep their separate qualification rules.                                                      |
+| `signingKeys`, `identityFiles` · M06 `.identities` · ENT-07–09, P04                      | Installation, account/team and exact identity/key fingerprint. Keep `SecretRef` or full file binding and its original generations.                                                                       | `IdentityReport` has no key ref. Add a private M06 identity-to-key binding using the verified key ref and fingerprint. Persist it in the activation/transfer transaction. Public certificate or staged export bytes use registered file bindings. | Retain staged key/CSR through issuer reconciliation. Keep committed keys while M08 signer borrows, M12 transfer is unresolved or user retention applies. Encrypted export output is operation-bound. Invalidate live signing/export leases on restart and preserve staged bytes until the recorded owner lifecycle resolves.         |
+| `provisioningFiles` · M07 `.provisioning` · ENT-11, P05                                  | Installation/account/team, applicable device/target and certificate/profile identity. File binding carries original scope/generations.                                                                   | ProfileSet/assignment records contain profile IDs, not a file address. Add a verified digest-to-file binding at the same owner revision.                                                                                                          | Validate a staged candidate before assignment. M11 refresh/install and M08 signing hold the exact required profile until verified completion or owner release. External profile removal continues under M11/M10 authority.                                                                                                           |
+| `artifactFiles` · M08 `.artifacts` · ENT-12/17/18/19, P10                                | Exact acquisition/cache or attempt scope, ArtifactID/digest and file incarnation. File identity is stable across promotion.                                                                              | `ArtifactRef.storageReferenceID` is opaque. M08 records a full binding with the artifact, manifest, download or stage registration at its revision.                                                                                               | Keep immutable input and prior good cache. Unfinished acquisition/sign/export, M09 presentation cache, M02 import, M04 approved acquisition, M10 uploads, M11 install/update/refresh, M12 original IPA/backup and M13 DDI/trustcache/manifest retain typed holds. Both native readers and in-use export bytes drain before approval. |
+| `pairingState` · M10 `.pairing` · ENT-05/06, P11                                         | Installation/device, exact `PairingRecordIdentity`, protocol, peer binding and device/pairing generations.                                                                                               | `PairingRecordRef.credential` under `.devices`, with exact backend namespace. Private file-backed records/exports require an explicit M10 mapping.                                                                                                | Stage candidate trust until proof and commit. Unresolved pairing, service borrowers and configuration/route transitions retain referenced state. M10 alone applies the pairing-specific deletion policy. PINs, connections and pairing session handles remain transient.                                                             |
+| `selfUpdateHandoff` · M11 `.appManagement` · ENT-16/20, P08/P18                          | Exact installed slot, device and operation attempt. Separate M08 artifacts keep M08 ownership.                                                                                                           | Private handoff file binding, pinned source artifact and owning journal revision committed before replacement.                                                                                                                                    | Preserve the handoff and original until next-launch authoritative reconciliation. Completion, failure or a consumer acknowledgement alone cannot release an unresolved handoff.                                                                                                                                                      |
+| `backupState`, `accountTransferState` · M12 `.backup` / `.accountTransfer` · ENT-21, P15 | Exact installation, target slot/backup ID/manifest or transfer candidate/attempt. Keep exact scope/generations including team/group binding in the owner record.                                         | `BackupContentReference.id` is opaque. Add per-content file mappings and exact transfer container/envelope registrations. M03/M04/M06 retain separate ownership of approved account, ADI and key refs.                                            | Preserve prior backup, staged candidate and original IPA through helper/reinstall/restore and transfer visibility. Only M12 can resolve its holds after readback/retention checks. Helper group leases use CON-M12's nonce and group protocol; M17 scans only private registered copies.                                             |
+| `diagnosticsExports` · M18 `.diagnostics` · P19                                          | Authorized installation/scope and exact export attempt/generation.                                                                                                                                       | Sanitized, private staged export file binding and creation evidence until the lease closes.                                                                                                                                                       | Retain while export or share is active. M18 resolves its own export output only. Diagnostic maintenance relating to another owner must use that owner's existing approval.                                                                                                                                                           |
+| Journal resources · ENT-20, P18                                                          | M08/M11/M12/M13 retain matching resource keys under their exact operation scope/attempt and `EventSequence`.                                                                                             | Committed operation/effect or proposal-to-resource edges under the original owner and revision. M17 persists cleanup mechanics in the same journal.                                                                                               | An unresolved operation or proposal pins the resource even under stale or terminal operation metadata. The owning reducer or owner transaction resolves the edge. Being an operation owner never grants cleanup for a resource family owned elsewhere.                                                                               |
+| Event obligations · P14/P18/P19/P20                                                      | Exact resource key, original owner, operation/attempt, event revision and consumer.                                                                                                                      | Explicit resource edge plus durable consumer cursor and producer's owner-policy revision.                                                                                                                                                         | M15/M18 require ordered replay, M16 can acknowledge a committed replacement. Until the recorded producer/resource owner resolves a hold, the resource stays pending. The widget projection store and its icon generations are M16's separate lifecycle.                                                                              |
+
+M01 input handles, M03/M04/M06/M10/M12 borrows, M13 JIT grants, M14 budgets and App Group wire handles never become
+durable live authorities. M05 portal snapshots and device/OS-owned resources have no private cleanup authority by
+association. M01 never treats a link from a helper, URL callback or widget as ownership proof.
+Account, provider, identity and pairing transitions use their own committed owner revisions. Where they support an
+M08/M11/M12/M13 workflow, that workflow records its separate operation hold. Owner-only login, pairing or export
+staging need no new business operation kind or synthetic outbox event.
+
+##### Inventory, journal and outbox
+
+- Register each supported partition, its producer and required holders before the first staged write. The holder
+  set follows the ownership matrix and includes every configured writer that can create a link to the partition.
+  M17 persists an allowlisted private binding index and stamps each owner link with its holder's committed
+  `StoreRevision`. Link registration, replacement, retention and removal share the holder's existing CAS transaction.
+  Stage and unresolved-effect holds are recorded before physical creation or submission and replaced by committed links
+  only after verified promotion. Callers can hold a resource from a narrower operation scope within the same
+  installation. The registration validates that relationship against the typed source. A UUID match or an arbitrary
+  digest cannot backfill it. Legacy or undecodable data without a validated mapping leaves affected scopes partial.
+  Missing registration can establish no coverage by itself. Confirm never-enabled families from the versioned
+  registry and storage census before accepting an empty result for them.
+- `beginRecovery` requires the app-private writer role, open compatible schema and existing process-lifetime
+  migration authority. M17 permits one coordinated view per installation under a process-local recovery session.
+  Its `ResourceRecoveryView` holds the installation-only `StoreMetadata.revision` as a `StoreRevision` and a finite
+  monotonic deadline. Capture the partition registry, owner policy/revision, journal/outbox rows and protected
+  metadata/lease revisions under this view. Each page checks revision before and after reading. Ownership or lease
+  changes that do not write Core Data advance the relevant producer epoch within the same admission boundary.
+  Owner/operation scoped revisions remain separate from the installation revision.
+- `RecoveryInventoryRequest` selects the partition registry or one owner, journal, outbox or storage feed for an
+  exact partition. Producers use deterministic keyset order and at most 128 rows per page. The private cursor
+  registration binds issuer, view, target, last key and accumulated count. Reject skipped, forged, stale or
+  wrong-source cursors. An exact read retry repeats the same page. Continue within the deadline and bounded
+  producer storage, returning typed partial/unavailable on limits. Release cursor and attestation state at
+  view close, expiry, restart or invalidation.
+- `.complete(attestation)` is terminal and requires an actual registered producer to finish covering the declared
+  set, with the same revision and required holders throughout. The producer records the exact attestation ID,
+  count/coverage and inventory revision, including a verified empty set. M17 checks presence in that registry
+  and authoritative revisions before proposal. `.partial` means traversal or participating-holder coverage is
+  incomplete. `.unavailable` means the source cannot produce a coherent view. `.stale` means view,
+  generation or required revision changed. `.conflicting` means incompatible bindings or producer claims.
+  `.unknownOwner` means ownership cannot be established. `.unsupportedFamily` means a family or backend has
+  no registered implementation for that boundary. These outcomes preserve resources and confer no attestation.
+  Wrong installation or malformed queries throw scoped `Failure`. Cancellation/deadline abort further reads
+  and release active work with typed `Failure`. Only durable and current source facts can establish empty or live.
+- `journalInventory` scans the same journal under the installation view, filtered by the target resource partition.
+  Use indexed holds across all relevant operation scopes. Return `RecoveryJournalHold` for nonterminal work
+  including operations without a saved proposal, and unresolved proposals with original attempt/plan ID/base revision
+  alongside current operation identity, state and committed revision. Retain a stale proposal until its owner
+  resolves it under the existing reducer and CAS. Expiry/restart invalidates approval, while unresolved resource
+  holds survive. Project only metadata and unfinished cleanup receipts. Corrupt or legacy unindexed proposals which
+  might refer to a partition make that inventory incomplete. Discovery never advances operation revisions,
+  resets deduplication or releases conflict locks.
+- `outboxInventory` projects `RecoveryOutboxHold` at the same revision. Only explicit, producer-approved obligations
+  can pin resources. Write each edge with the committed event if downstream work needs exact bytes, such as finishing
+  a private artifact handoff or building an icon projection from a retained private input. Ordinary redacted
+  notifications, diagnostics and event history need no protected payload. Item/attempt/sequence/consumer stay bound
+  to the committed event. Use its resulting committed attempt when the event starts a new attempt. Record event
+  delivery or snapshot replacement as cursor progress. Resolve the hold in
+  an owner transaction only after delivery and required owner evidence, or explicit accepted owner cancellation.
+  This preserves exact history for replay-required consumers and keeps snapshot replacement limited to M16.
+  Cleanup cannot prune an event, advance a cursor or discard replay obligations.
+
+##### Reconciliation and cleanup admission
+
+1. M01 runs the coordinator after store/config migration and durable fence restoration. If authority, configuration or
+   protected data is unavailable, keep affected work pending. Reconcile previously dispatched cleanup using the
+   original record and adapters before considering new candidates. A read failure preserves its fence.
+2. Discover the partition registry, owner inventory, journal/outbox holdings and metadata-only Vault/File state in
+   one view. A wrong owner, unregistered root/namespace, missing participant, conflicting binding, cancellation,
+   expired deadline or unproven empty set stops cleanup in that scope. Unassignable resources preserve any possibly
+   affected partition. Other exact partitions may proceed with independently proven complete coverage.
+3. Correlate full incarnation for presence, and stable key across revisions for holds, including active or draining
+   read/borrow/export leases. Live means a committed protected link with matching present storage. Staged means
+   physical storage pending visibility. Pending recovery includes stage/cleanup in flight or an unresolved hold.
+   An exact committed reference absent from a verified scan is missing. A different generation is stale only with
+   owner evidence of the current namespace generation. Unresolved generation/ownership preserves the resource.
+   Missing, stale and unknown states require owner recovery or an explicit policy decision outside this sweep.
+4. A present resource with no matching reference or hold is only an `unreferencedCandidate` until all five complete
+   inventories agree in the same view. `proposeCleanup` checks the registered attestation IDs and consistency tokens,
+   rechecks no holds for the stable key, matches exact current metadata and proves all borrowers drained. Write a
+   `.proposed` receipt at installation revision R+1 from scan revision R. Only that durable proposal establishes
+   `confirmedOrphan`. A conflicting hold, invalidated view, lost authority or ambiguous save preserves the resource.
+5. The owner port revalidates its current retention/consent policy, exact scope, generation, owner inventory revision
+   and proposal. Its privately injected M17 issuer is bound to the composed owner. M17 mints a random 32-byte
+   `ResourceCleanupAuthorization` only upon successful CAS to `.authorized` at R+2. Persist the digest and exact
+   binding, which includes process incarnation, resource/attempt, view and inventory revisions. Retain the earliest
+   deadline of the view, owner approval and requested validity with inclusive expiry. Expiry, owner revocation or an
+   intervening commit invalidates unconsumed approval. Duplicate issuance returns the existing receipt without
+   replacing or reexposing the bearer. The owner port's `revokeCleanup` closes an exact proposal or pre-dispatch
+   approval with a failed receipt, under CAS. If execution won the race, return the recorded phase for reconciliation.
+6. M17 verifies the issued proof, installation revision, exact metadata and every live owner/journal/outbox/lease
+   precondition at mutation admission. CAS to `.pending` at R+3 consumes the grant and claims a durable reservation
+   for the stable physical key. Recheck with the reservation held and persist `.executing` at R+4 before one
+   adapter dispatch. Only this cleanup's contiguous writes can advance the pre-dispatch revision. External changes
+   before dispatch expire the authorization and preserve the target. Normalize unknown saves by exact row readback.
+   If executing cannot be confirmed, no call is made.
+7. All owner link writes, promotion/allocation, alternative removes, new holds and borrow/read/export admissions
+   for the same physical key obey the reservation, including across generations. Recheck lease states at their
+   source under the existing adapter actor/root lock immediately before dispatch. The dispatch linearization point
+   orders cancellation and revocation before or after the effect. Use the existing writer lane and resource
+   reservation without suspending on a Core Data transaction or awaiting business callbacks while holding an adapter
+   lock. After an effect may start, keep the reservation through independent readback and outcome commit even if the
+   caller cancels. Same-process actor isolation alone is insufficient. Unregistered external writers and shared roots
+   remain ineligible.
+8. Commit or reconcile the original cleanup. End the view on exit, dropping volatile cursors, attestations and
+   unused grants. Never release an unresolved durable reservation when closing the view. Start a fresh view for
+   another candidate after changes. A report is complete only after the full registered set has been reviewed and
+   unresolved findings are accounted for. Bound the report and return pending for missing, incomplete or unknown
+   work. M01 can allow independent scopes whose readiness is separately established.
+
+##### Durable cleanup evidence
+
+Use versioned private rows in the existing ENT-20/P18 journal and the same writer gate, scope isolation, CAS, dedup
+and save/readback rules. `ResourceCleanupIdentity` binds the exact incarnation, separate cleanup `OperationIdentity`
+and required `RequestID`. Dedup by installation and request ID, require identical full identity and immutable
+proposal on retry, and allow only one in-flight reservation for the physical key. A cleanup row is a local storage
+effect record, so it adds no business `OperationKind`, user operation, second store or second journal.
+Each phase increments its row revision once and records the applied installation revision. Preserve original owner
+inventory evidence and exact scope/generations in private metadata. Never serialize the proof, live deadline authority,
+secret bytes, raw paths or storage handles. Migration validates and preserves these rows and reservations by exact
+identity/revision. Replacement or rollback to an older snapshot cannot erase cleanup evidence for a later dispatched
+effect.
+
+Before enabling durable B02 writes, advance the accepted byStore writer/schema version so a build without reservation
+enforcement fails closed on open. The existing generic Core Data entities can hold the versioned row kinds. The
+versioned route must prove preservation of V1 state, migrate or quarantine unindexed bindings, and reject a
+downgrade while recovery rows or reservations exist. This contract delivery defines no historical migration fixture.
+
+| Phase                                     | Journal revision and durable evidence                                                             | Interruption rule                                                                                                                                                                                                                                          |
+|-------------------------------------------|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Proposed → Authorized                     | 1 then 2. Validated absence-of-refs evidence and exact grant digest.                              | Unissued or unconsumed approval expires on close, relevant change or restart. Mark failed before dispatch once no dispatch is proven. Replan with fresh evidence and request identity.                                                                     |
+| Pending → Executing                       | 3 then 4. Grant consumed with reservation. Executing records the write-ahead effect intent.       | Pending has no dispatch. Exact durable executing is required to dispatch and can dispatch only once in the live process. Restart at executing always reconciles.                                                                                           |
+| Completed or Failed                       | 5 after execution or 7 after reconciliation. A pre-dispatch failure can instead terminate at 2–4. | Completion requires exact operation-bound deletion evidence and independent corroboration. A post-dispatch failure requires evidence that the exact target remains intact and that no partial deletion occurred. Terminal rows and receipts are immutable. |
+| Outcome unknown → Reconciliation required | 5 then 6. Store uncertainty under the original operation and keep the reservation.                | Observe only. Keep the row at reconciliation required when no decisive evidence exists. Match the original attempt and executing revision before committing a result.                                                                                      |
+
+For a Vault cleanup, validate the recorded private namespace/item/attributes before submission. A successful delete and
+exact metadata-only absence readback can support a completion receipt if their operation-bound evidence is durably
+stored. Absence alone after a process interruption leaves outcome unknown. For files, reuse confined descriptor-relative
+operations. Bind retirement evidence to the cleanup operation, exact file reference and executing revision. Verify
+rename/unlink and the required directory flush/readback. A pre-rename marker is intent. A partially removed trash
+record or a failed evidence write without matching durable proof stays uncertain. The observe-only route never
+redispatches a delete, and it never treats a replacement incarnation as proof about the original. An exact already
+completed retry returns the existing receipt. After a proven intact failure, only a fresh owner-approved operation over
+new evidence can try again.
+
+Production implementation and proof require
+the [active ADR-027 task allocations](roadmap/dependency-graph.md#adr-027-production-sequence).
+The pinned SideStore [Keychain](../ref/SideStore/AltStore/Core/Components/Keychain.swift#L139),
+[PairingFileManager](../ref/SideStore/SideStore/Core/Pairing/PairingFileManager.swift#L134) and
+[backup staging](../ref/SideStore/SideStore/Core/Operations/PipelineOperations/StageBackupAppOperation.swift#L35)
+show distinct resource lifecycles at revision `cd260851ae99bf1fc946b123db24e89c8cd21dc6`. No reference code is
+needed for the byStore recovery contract.
+
+##### Phase 1 implementation evidence (2026-11-15)
+
+The first implementation slice is recorded in
+the [BST-PST-0006 Phase 1 follow-up](roadmap/tasks-274-313.md#bst-pst-0006).
+The generated `ByStorePrivateStoreV1` Core Data model is unchanged: V2 is a writer-capability generation stored in
+the existing schema/revision metadata, not a fabricated `.xcdatamodel`. The V1-to-V2 transition takes exclusive
+migration authority, requires every attached same-process coordinator to close, verifies installation/schema
+identity and decodes existing owner, journal and outbox rows, then writes a protected SQLite online-backup snapshot,
+durable transition intent, the V2 marker, independent readback and completion evidence. Restart reconciles only a
+verified V1 or V2 state; unknown or corrupt transition evidence stays blocked. The repository V1 open path rejects a
+store whose writer marker exceeds its requested version. This does not certify unknown historical binaries; no
+destructive recovery is enabled until the supported writer set is established.
+
+Recovery producer registration and page validation now have an Infrastructure-private SPI boundary. A registration
+binds producer authority, installation, owner/family/scope coverage, registration revision, and source callbacks for
+authoritative revision and terminal-attestation validation. The volatile page ledger checks query and page order,
+cursor continuity, unique entries, canonical digests, revision stability, registration identity and terminal proof.
+Cleanup proposal and CAS reservation code require the resulting five-source evidence set. Current app composition
+does not install real partition, owner, journal, outbox or storage producers; production inventory therefore remains
+incomplete and cannot create a production-authorized reservation. Synthetic registered producers test the
+validation mechanism only.
+
+When authorized evidence is available, cleanup and its physical-resource reservation are saved together through the
+existing PrivateStore writer and installation-revision CAS. Pending, executing, uncertain, released and reconciled
+reservation records retain the same resource/owner/scope/generation/attempt/grant/revision binding. Startup restores
+active physical fences before store readiness; restoration failure invalidates the gate and fails the open. A prior
+session's pending pre-dispatch reservation may be released only with its exact durable before-dispatch failure;
+executing or uncertain reservations remain fenced. Vault conflicts use their complete scoped namespace identity.
+File conflicts use the same installation, root and file ID across family and scope labels; an unknown root conflicts
+conservatively, while a different known root or file ID is independent. Owner-record writes compare previous and
+replacement reference indexes inside the authoritative transaction; unknown references in a reserved family reject
+the mutation. `ScopedVault` and `ProtectedFileStore` admissions check restored physical fences. `JournalCommand` still
+has no exact physical-resource links, so mutations in a reserved operation scope remain conservatively rejected.
+One-shot fault injection is internal to Infrastructure tests.
+
+Phase 1 is **PARTIAL**, not complete. There are no production owner/partition/journal/outbox/storage registrations or
+complete owner reference links, and the cleanup effect adapter is not implemented. The SPI registration tests are not
+production owner evidence. T05/T07/T15/T16, historical writer compatibility evidence, target runtime/device and release
+qualification remain independent gates. BST-PST-0006 remains BLOCKED/BLOCKED with `derived_done: false`; the remaining
+owner participation, journal/outbox integration, coordinated startup, and cleanup execution are assigned to the
+later phases of its existing plan. The following Phase 2 evidence is a later implementation slice and does not amend
+this Phase 1 disposition.
+
+##### Phase 2 implementation evidence (2026-11-16)
+
+The [BST-PST-0006 Phase 2 follow-up](roadmap/tasks-274-313.md#bst-pst-0006) corrects file reservation aliasing and
+adds production-bound read discovery over the existing private journal. File reservations now match physical
+installation/root/file-ID identity across family, scope and generation labels, while distinct known roots remain
+independent; Vault identity remains exact to its scoped Keychain namespace. Owner reference writes are checked in the
+same PrivateStore transaction against active physical fences. Producer page retries are idempotent only for bytewise
+identical query/page/end evidence. Removal and re-registration invalidate the old session, and initial store revision
+zero is a valid authoritative revision for an actually empty source.
+
+`ResourceRecoveryStore` now registers built-in journal and outbox producers against the same PrivateStore revision,
+captures a bounded, canonical-payload-validating census under the process writer gate, binds pages/cursors to the exact
+view and producer instance, rejects forged cursors and stale revisions, and seals complete evidence only after the
+actual source scan. An empty journal/outbox source can attest an empty result. The journal projects exact, durable
+incomplete cleanup receipts. Existing operation/proposal rows without exact resource links produce `.partial`; existing
+committed-event/outbox rows without explicit event-resource/consumer mappings also produce `.partial`. No references,
+consumer requirements, or delivery outcomes are inferred from operation names or event payload text. The journal and
+outbox schemas currently have no write path for those exact mappings, so no `RecoveryJournalHold` or
+`RecoveryOutboxHold` is fabricated and no existing history is changed. Discovery does not write journal state, advance
+consumer cursors, or delete events. The existing outbox replay/acknowledgement transaction remains unchanged.
+
+The exclusive process-lifetime `StoreMigrationAuthority` prevents a second process from opening a competing writer
+while a store coordinator is open; existing process tests cover contention and lock release after unexpected exit.
+This stronger single-writer boundary means a second process cannot demonstrate an independent write during the first
+process's reservation lifetime. That cross-process independence case remains unqualified; the lock was not weakened.
+Same-scope journal writes remain blocked because the accepted `JournalCommand` contains no verifiable physical resource
+relationship. Unknown legacy operation and event rows remain explicit incomplete-coverage blockers. Production owner
+inventories, atomic resource-link writes, consumer hold registration, and complete five-authority coverage remain
+unavailable, so cleanup remains disabled. Phase 2 is **PARTIAL**; B02 and BST-PST-0006 remain BLOCKED/BLOCKED with
+`derived_done: false`. Phase 3 and BST-PST-0007 were not started.
+
+##### Phase 2 atomic mapping and hold-resolution follow-up (2026-11-16)
+
+This follow-up supersedes the preceding Phase 2 statements that the journal/outbox had no mapping write path. The
+existing
+PrivateStore journal transaction now accepts validated `JournalRecoveryMetadata`: an operation can atomically bind typed
+resources, explicitly declare resource-free state, retain its exact binding or preserve an owner-resolved lifecycle; a
+committed event can atomically add typed resource/consumer obligations. These versioned records share the same Core Data
+save and authoritative store revision as the associated operation/event transition. Duplicate command retries must match
+the committed mappings. Legacy rows without a mapping remain unknown and are never converted to resource-free by
+absence.
+
+Consumer acknowledgement records delivery progress but does not release an event hold. A separate
+`RecoveryHoldResolutionRequest`/owner approval transaction is bound to the exact owner, resource identity and
+generation,
+scope, operation or event/consumer subject, expected store revision and resolution attempt. PrivateStore commits the
+resolution under CAS; exact retries are idempotent, conflicting attempts fail, and history/cursors remain intact. The
+owner approval port defaults to unavailable and only synthetic owner approval has been tested; production business-owner
+implementations are not present.
+
+Journal and outbox inventories now project mapped holds, explicit resource-free entries, pending proposals, cleanup
+evidence, owner-resolved outcomes and unknown historical records. The source scan uses sorted 128-row keyset fetches,
+validates canonical records and identity/scope/generation/revision relationships, and checks that the shared
+PrivateStore
+revision remained stable. Returned pages and cursors are bounded and producer-bound. Exact file-root partitions are
+filtered independently when their mapping is known; unknown relationships remain blockers for every partition they may
+affect. Producer IDs are deterministic per authority/partition, and built-in registrations are exact-partition-bound so
+two file roots under one scope do not collide.
+
+Operation bindings and event obligations participate in reservation checks inside the same writer transaction. Tests
+reject exact physical conflicts while permitting tested known-independent resources and roots; unknown references remain
+fail-closed. The existing exclusive process-lifetime writer lock is preserved, so independent cross-process writes are
+not supported or claimed. Pagination tests cover 129 actual journal/outbox entries and a 16,385-row recovery-record
+scan; the latter is not a 16,385-operation/event census test, and current discovery sessions retain their full projected
+census in memory after bounded database fetches.
+
+All four Swift package suites pass 392/392 (Domain 330, Workflows 1, Infrastructure 60, WidgetShared 1). The temporary
+macOS Core Data regression harness passes BST-PST-0001 through BST-PST-0006 (221 tests, zero failures, two existing
+environment-specific skips); focused M11, M12 and BST-PST-0009 suites pass 18/18, 19/19 and 11/11. Four selected
+reservation, atomic-mapping and restart-sensitive tests each pass five isolated repetitions (20/20). Infrastructure,
+generic unsigned iOS, generic Simulator and app-hosted Simulator `build-for-testing` pass. The app-hosted test bundle
+compiled but no Simulator test executed because no runtime is installed; Xcode warns that XCTest/libXCTestSwiftSupport
+17.0 link into the iOS 15.0 test target. `scripts/check_task_index.py` verifies all 352 ordered tasks and
+`git diff --check` passes. `scripts/tools.py --check --json` remains 67/69 because the preserved macOS 27.2/build 26B123
+pin differs from observed 27.2.1/build 26B131.
+
+Phase 2 remains **PARTIAL**. Existing unmapped history, production owner inventory/approval adapters, owner and storage
+producer coverage, M01 recovery composition, full five-authority attestations and >16,384 actual journal/event census
+remain outstanding. Host integration tests prove cross-process lock exclusion/release, but independent concurrent
+cross-process writes are intentionally unsupported and no Simulator-specific runtime execution occurred. T05/T07/T15/T16
+and runtime/device/release qualification remain open. No cleanup is enabled; BST-PST-0006 remains BLOCKED/BLOCKED with
+`derived_done: false`. Phase 3 and BST-PST-0007 were not started.
+
+##### Phase 2 security corrections and completion follow-up (2026-11-16)
+
+This follow-up supersedes the preceding full-census-memory and sub-16,384 journal/event test gaps. Operation bindings
+persist individual resource resolutions; event obligations persist individual resource/consumer resolutions. The
+record-level `ownerResolved` state is written only after every corresponding resource or obligation has an exact
+resolution. Consumer acknowledgements remain delivery evidence and do not resolve holds. Before the PrivateStore write,
+`ResourceRecoveryStore` obtains approval from the unique registered owner authority covering the exact owner, family,
+scope and operation. Its Infrastructure-private proof binds the registration and instance identities/revision to the
+exact hold, resource/generation, subject, attempt and expected store revision. `PrivateStore` rechecks this proof at its
+writer boundary, validates CAS and rejects physical identities with an active cleanup reservation in that same
+transaction. Exact committed retries reconcile after restart; other attempts, revoked/replaced registrations and
+stale requests fail closed. The resolution transaction does not alter other resources, event obligations, consumer
+cursors or history.
+
+Discovery reads the existing journal store in sorted 128-row keyset fetches, then completes projection of that bounded
+source batch before fetching another. Public pages and retained idempotent replay are each capped at 128 entries; the
+drained session array is replaced so its backing capacity cannot ratchet with historical length. The registry keeps a
+fixed Bloom summary and caps its exact positive partition/storage samples at 512. A source row and its mapping limits
+bound projection size independently of total history. In the one-entry-per-row large fixture, test instrumentation
+asserts peak queued count and backing capacity at or below 256 while scanning 16,385 actual operation rows and 16,385
+actual committed-event rows over more than 100 pages in each inventory. Every unmapped historical record remains an
+explicit `.partial`/unknown blocker; malformed data on a later page fails integrity validation and no terminal
+attestation is issued. Cancellation and deadline expiry invalidate reads. Known file roots are partition-filtered;
+uncertain physical relationships and stale revisions remain blockers.
+
+The current repository contains no production `ResourceOwnerRecoveryPort` conformer or M01 recovery composition.
+Existing M03/M04/M06/M07/M08/M10/M11/M12/M18 contracts and values do not supply complete revision-attested resource
+enumeration plus approval lifecycle; the only implementations found are Domain test fakes and the Infrastructure test
+fake. No synthetic production registration is installed. Production owner, partition and storage authorities, full
+five-source coverage, historical unknown reconciliation and cross-process independent-write qualification remain
+unavailable, so destructive cleanup remains disabled and Phase 2 remains **PARTIAL**.
+
+The final corrective run passes 24/24 focused `ResourceRecoveryStoreTests` and 65/65 Infrastructure tests. All four
+package suites pass 397/397 (Domain 330, Workflows 1, Infrastructure 65, WidgetShared 1). The temporary host integration
+harness executes BST-PST-0001 through BST-PST-0006: 221 tests, 0 failures, 2 existing environment-specific skips;
+focused M11, M12 and BST-PST-0009 suites pass 18/18, 19/19 and 11/11. The per-resource resolution, mapping and physical
+reservation/restart regressions passed five isolated runs each; a concurrent two-attempt resolution regression also
+passed five runs, with exactly one durable winner. Existing journal transition-CAS and outbox acknowledgement
+concurrency integrations each passed five isolated host runs. Generic unsigned iOS, generic Simulator and app-hosted
+Simulator
+`build-for-testing` pass; Simulator runtime execution is unavailable. The app-hosted link reports XCTest 17.0 against
+the iOS 15.0 deployment target. `check_task_index.py` and `git diff --check` pass. `tools.py --check --json` is 67/69
+solely because observed macOS 27.2.1/build 26B131 differs from the preserved 27.2/build 26B123 pin. BST-PST-0006
+remains BLOCKED/BLOCKED (`derived_done: false`); Phase 3 and BST-PST-0007 were not started.
+
+##### Phase 2 production integration review (2026-11-16)
+
+Recovery resolution and reservation checks now keep exact logical identity separate from physical conflict identity.
+Logical evidence includes installation, family/owner, storage root or Vault namespace digest, resource ID, scope and
+generation, plus the reference incarnation metadata. Operation completion compares complete archived references;
+outbox completion compares complete archived references and consumer ID. Physical fencing compares installation and
+the storage namespace/root plus physical resource ID, deliberately excluding family, owner, scope and generation so
+an alias cannot evade an active reservation. Different verified Vault namespaces and different known file roots may
+be independent. An unknown Vault namespace or root remains a wildcard conflict.
+
+Journal and event mappings accept at most 128 references at the Domain write boundary. Separately, the M17
+recovery metadata codec rejects its records over 64 KiB. The journal reader conservatively caps the possible entries
+projected
+from one keyset batch at 128. It stops before the first row that would exceed that projection budget, leaves the keyset
+cursor before that row, and resumes from the same authoritative store revision. This bounds one-record projections,
+many adjacent mapped records and retained discovery pages independently of historical store size. Tests exercise three
+64-resource operation mappings and three 64-obligation event mappings across source-batch continuation, reject
+129-resource/obligation inputs, and verify no rows are skipped. Mutations to journal bindings, outbox acknowledgement,
+owner-approved resolution and durable reservation invalidate a prior discovery view.
+
+The production-owner inventory review found persisted M17 owner DTOs but no production M03–M18 port adapters or M01
+composition. Persisted DTOs are not, by themselves, owner approval or complete resource coverage:
+
+| Owner                       | Persisted metadata observed                                                                        | Missing evidence required for a production recovery adapter                                                                                                    | Disposition                                       |
+|-----------------------------|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------|
+| M03 Accounts                | Account/session rows can carry credential `SecretRef` and generations.                             | No production `AccountsPort`; no durable retirement receipt binding logout/credential replacement to the exact reference, owner revision and recovery attempt. | No adapter; coverage unavailable.                 |
+| M04 Anisette                | Provider rows can carry ADI identifier/blob references, provider revision, status and generations. | No production `AnisettePort` or durable reset/retention receipt tied to exact old references and borrowers.                                                    | No adapter; coverage unavailable.                 |
+| M06 Identities              | Identity reports and signing artifact DTOs are stored.                                             | The identity report lacks an exact private-key reference binding and durable key retirement evidence.                                                          | No adapter; signing-key coverage unavailable.     |
+| M07 Provisioning            | Profile-set records retain profile identifiers.                                                    | No exact protected file reference/digest binding or committed owner lifecycle receipt.                                                                         | No adapter; file coverage unavailable.            |
+| M08 Artifacts               | Artifact rows retain opaque `storageReferenceID`, size and manifest metadata.                      | No authoritative root-bound `ProtectedFileReference`/promotion lifecycle or production `ArtifactsPort`.                                                        | No adapter; file coverage unavailable.            |
+| M10 DeviceConnectivity      | Pairing rows retain credential references and device/pairing generations.                          | No production device owner implementation or durable revoke/retirement approval tied to live service borrowers.                                                | No adapter; pairing coverage unavailable.         |
+| M11 AppManagement           | Installed-application and operation snapshots are stored.                                          | No persisted self-update handoff file reference with owner revision and completion/reconciliation evidence.                                                    | No adapter; handoff coverage unavailable.         |
+| M12 Backups                 | Backup manifests retain artifact references and transfer-root metadata.                            | No production backup owner adapter, complete per-content file bindings or durable transfer retirement evidence.                                                | No adapter; backup/transfer coverage unavailable. |
+| M18 Diagnostics             | Diagnostics Domain ports and sanitized event/export values exist.                                  | No persisted diagnostics-export owner record or production diagnostics adapter.                                                                                | No adapter; export coverage unavailable.          |
+| M13 JIT / M15–M16 consumers | Domain contracts identify developer image and event-consumer behavior.                             | No production JIT resource owner or consumer registration/composition that can attest exact image, trustcache, manifest or consumer obligations.               | No adapter; those holds remain unavailable.       |
+
+`ScopedVault` and `ProtectedFileStore` can report metadata-only inventory candidates, but their unattested candidate
+lists
+do not establish global owner references, producer completeness or deletion approval. Only test fakes implement the
+registered `ResourceOwnerRecoveryPort` approval interface. The maximum safe chain demonstrated remains the
+Infrastructure journal/outbox writer, revision-bound discovery and synthetic exact owner approval/resolution; no
+production owner-created resource can traverse the accepted five-authority chain in this repository. Unmapped history
+remains explicit unknown/partial. No synthetic production registration, resource deletion, Phase 3 work or BST-PST-0007
+implementation is permitted by this evidence.
+
+Verification for this Phase 2 follow-up: the focused `ResourceRecoveryStoreTests` suite passes 26/26, and all four
+Swift package suites pass 399/399 (Domain 330, Workflows 1, Infrastructure 67, WidgetShared 1). Six focused
+hold-resolution, proposal/reservation, revision-bound discovery, and writer-recovery cases each pass
+five isolated host repetitions (30/30), including 10/10 discovery-revision runs.
+The BST-PST-0006 Domain contract suite passes 16/16. Generic unsigned iOS build, generic iOS Simulator build, and
+app-hosted Simulator `build-for-testing` succeed. Xcode reports generic-destination OS-version metadata and skipped
+AppIntents metadata extraction because the framework is not linked. No Simulator runtime is installed, so app-hosted
+integration tests were compiled but not executed; no physical-device or live-owner evidence is claimed. The task
+index and `git diff --check` pass. The tools audit remains 67/69 because host macOS 27.2.1/build 26B131 differs from
+the preserved 27.2/build 26B123 pin. These local checks do not close owner coverage, historical mapping, M01
+composition, runtime, or release gates; Phase 2 remains partial and cleanup remains disabled.
+
+##### Phase 2 owner, storage and composition audit (2026-11-16)
+
+The production ownership audit found typed owner values persisted through M17's private Core Data `OwnerRecord`
+codec, but the store exposes owner-bound reads by known key rather than complete owner enumeration. The production
+Infrastructure package contains no M03–M12 or M18 owner repository/service, no production
+`ResourceOwnerRecoveryPort` conformer, and no application call site that supplies `JournalRecoveryMetadata` to the
+atomic journal write. The application entry point contains only the `byStore` placeholder view; there is no existing
+M01 `AppComposition` or launch coordinator to wire. Domain record types and generic M17 persistence do not transfer
+business ownership to M17.
+
+| Owner | Resource, persistence and writer found | Generation and lifecycle evidence | Journal, outbox and history | Complete inventory and exact approval | Disposition |
+| --- | --- | --- | --- | --- | --- |
+| M03 Accounts | `AccountRecord`, team membership and session values in private `OwnerRecord`; no Accounts repository/service. | Account/session generations and credential `SecretRef` exist; no durable logout or credential-replacement retirement receipt or borrower closure. | No production atomic mapping call site; unmapped operation/event history remains unknown. | Per-key storage reads cannot enumerate all account holders; no registered M03 approval adapter. | PARTIALLY_INTEGRABLE; missing lifecycle authority. |
+| M04 Anisette | Provider state and ADI identifier/blob references in private `OwnerRecord`; no Anisette repository/service. | Provider revision and protected generations exist; reset/retention completion and borrowers are not durably tied to exact old references. | No production atomic mapping call site; historical missing mappings remain unknown. | No complete owner inventory or verifiable reset approval. | PARTIALLY_INTEGRABLE; missing lifecycle authority. |
+| M06 Identities | Identity reports and signing-artifact values in private `OwnerRecord`; no identity repository/service. | Reports do not bind the exact private-key `SecretRef` or its retirement lifecycle. | No production atomic mapping call site; legacy history is unknown. | No exact key enumeration or key-retirement approval. | BLOCKED_BY_MISSING_AUTHORITY. |
+| M07 Provisioning | Profile-set values with profile identifiers in private `OwnerRecord`; no Provisioning repository/service. | No root-bound protected-file reference, generation and durable release receipt for profile bytes. | No production atomic mapping call site; historical rows are unknown. | Profile identifiers cannot enumerate or approve the physical files. | BLOCKED_BY_MISSING_AUTHORITY. |
+| M08 Artifacts | Artifact values with opaque storage-reference IDs and manifest metadata in private `OwnerRecord`; no Artifacts repository/service. | No exact protected-file reference/promotion revision or committed owner lifecycle receipt. | No production atomic resource/consumer mapping call site; unmapped rows remain unknown. | Opaque IDs do not provide complete physical-file enumeration or exact hold approval. | PARTIALLY_INTEGRABLE; physical binding and lifecycle evidence missing. |
+| M10 DeviceConnectivity | Device and pairing values, credential refs and generations in private `OwnerRecord`; no device repository/service. | Pairing/device generations exist; no durable revoke/retirement evidence tied to live service borrowers. | No production atomic mapping call site; history remains unknown. | No complete pairing inventory or exact revoke approval. | PARTIALLY_INTEGRABLE; missing revocation authority. |
+| M11 AppManagement | Installed-application and operation snapshots in private `OwnerRecord`; no AppManagement repository/service. | No persisted self-update handoff file ref and completion/reconciliation receipt. | M17 can persist mappings, but no production call site supplies them; old rows remain unknown. | Snapshots do not enumerate handoff files or authorize their release. | PARTIALLY_INTEGRABLE; handoff authority absent. |
+| M12 Backups | Backup manifests and transfer metadata in private `OwnerRecord`; no Backups repository/service. | No complete per-content file bindings and durable transfer-retirement evidence. | No production atomic mapping/consumer integration; historical rows remain unknown. | Manifests cannot establish all content references or exact approval. | PARTIALLY_INTEGRABLE; content lifecycle incomplete. |
+| M18 Diagnostics | Sanitized diagnostics Domain values; no persisted export-owner record or Diagnostics repository/service. | No durable export-file lifecycle or release receipt. | No production event-consumer registration or owner mapping. | No export inventory or exact owner approval. | NOT_YET_IMPLEMENTED. |
+
+**Storage and partition disposition.** `ScopedVault.recoveryInventory` is an internal migration comparison: it reads Keychain
+metadata without secret bytes, but caller-supplied references remain unattested; without them discovered rows are marked
+unknown, and the result has no stable storage revision or cursor-based pagination contract. Keychain inventory failures are
+unavailable, not empty. `ProtectedFileStore.recoveryInventory` safely scans a specified root's staged/promoted metadata
+and leases, but always returns pending recovery; supplied owner references are unattested, and no filesystem inventory
+revision or complete root catalog is exposed. Neither can issue terminal storage evidence or authorize a hold release.
+Accordingly, `ResourceRecoveryStore.storageInventory` remains `.incomplete(.unavailable)` and partition discovery
+remains `.incomplete(.unsupportedFamily)`. No production write path registers a complete partition catalog; the
+Infrastructure producer-registration mechanism has no M01 caller. These fail-closed results are preserved rather than
+replaced with synthetic completeness.
+
+**M01 and end-to-end disposition.** `Apps/ByStore/App/ByStoreApp.swift` creates no store, journal, outbox, vault, file
+store, recovery store or business repository. There is no existing composition root to extend, and adding an isolated
+container without real owner adapters would not establish authority or safe startup ordering. No production owner →
+journal → outbox → storage/partition → owner approval → restart chain can be demonstrated. Existing persisted owner
+values can support later adapter work, but absent owner enumeration, exact physical bindings, durable release evidence
+and owner service call sites block that work now. Legacy unmapped rows continue to produce partial/unknown coverage;
+no history is reclassified from filenames, labels, timestamps or absence. Phase 2 remains **PARTIAL** and cleanup stays
+disabled.
+
+The package regression rerun passes 399/399 (Domain 330, Workflows 1, Infrastructure 67, WidgetShared 1), including
+26/26 `ResourceRecoveryStoreTests`. The Infrastructure test runner reports success; only the output-capture wrapper
+returned nonzero after completion when assigning zsh's read-only `status` variable. Generic app-build evidence from the
+immediately preceding same-source validation remains applicable because this follow-up changed documentation only.
+`python3 scripts/check_task_index.py` passes for all 352 tasks and `git diff --check` passes. The tools audit remains
+67/69 for the preserved macOS 27.2/build 26B123 pin versus observed 27.2.1/build 26B131. `simctl` lists no installed
+runtimes; Simulator runtime execution remains unclaimed. The reference checkout is unchanged.
 
 <a id="m18"></a>
 <a id="con-m18"></a>

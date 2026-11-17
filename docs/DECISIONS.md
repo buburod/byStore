@@ -15,7 +15,8 @@ source/design claims here.
 Phase 1 counts were 10 ACCEPTED / 11 PROPOSED / 5 PENDING; Phase 1.5 reached 25 ACCEPTED / 0 PROPOSED / 1 PENDING. Phase
 1.6 accepts ADR-025 as enforceable policy: **26 ACCEPTED / 0 PROPOSED / 0 PENDING**. Individual component
 integration/redistribution can remain conditional or blocked; no license grant or release PASS is created by this count.
-No other ADR body was rewritten and no decision IDs were added/renumbered.
+No other ADR body was rewritten and no decision IDs were added or renumbered in Phase 1.6.
+The BST-PST-0006 contract review adds ADR-027. The current register has **27 ACCEPTED / 0 PROPOSED / 0 PENDING**.
 
 Every accepted-contract change
 follows [Structure change control](STRUCTURE.md#documentation-authority-and-contract-change-control); do not silently
@@ -52,6 +53,7 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-024 — Catalog, legacy and dormant surfaces](#adr-024)               | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
 | [ADR-025 — Dependency distribution, licenses and provenance](#adr-025)   | ACCEPTED | Policy accepted; component/release gates retained |
 | [ADR-026 — Testing, FFI and completion evidence](#adr-026)               | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
+| [ADR-027 — Owner-attested protected resource recovery](#adr-027)         | ACCEPTED | CON-M17 recovery extension and CON-M01 composition |
 
 <a id="adr-001"></a>
 
@@ -921,6 +923,61 @@ The accepted mission constraints additionally derive from the user instruction r
 **Related modules:** M01–M18. **Related roadmap requirements:** Contract/ENT/SET/WF coverage and scoped
 implementation-vs-qualification dependencies; no tasks assigned in this phase.
 
+<a id="adr-027"></a>
+
+## ADR-027 — Owner-attested protected resource recovery
+
+**Status** ACCEPTED for BST-PST-0006 B02, 2026-11-15. Production implementation and runtime/release qualification
+remain pending.
+
+**Problem and prior behavior.** Under ADR-007/012/019/021 and CON-M01/M17, business owners retain reference policy and
+M17 owns storage mechanics. `PrivateStore` can read known owner keys, `JournalCommand.read` reads one operation,
+and `CommittedEventOutbox` tracks per-operation consumer cursors. The Vault/File lists are local, unattested metadata
+and live leases are adapter-local. An ordinary `VaultScope` or `FileScope` lacks an owner inventory revision and
+cannot safely authorize a recovery delete. A private implementation change to the scanner alone cannot supply
+missing reference authority or coordinate state changes across actors.
+
+**Alternatives considered.** Storage-wide sweeps, operation-scoped cleanup only, a second recovery store with its own
+authority, and a scoped extension to the existing private journal backed by complete owner inventories. Sweeps can
+delete live resources on partial input. Operation-only discovery misses retained and shared assets. A second store
+would lose the current journal/owner CAS boundary. Select the scoped extension.
+
+**Selected design.**
+
+1. Capture a registered recovery view at the private store's installation revision. A complete result requires
+   attestation by the actual owner or source and valid partition, inventory revision and pagination evidence.
+   Exact per-resource links preserve both the original owner and scopes of any holders. Unknown ownership or
+   incomplete coverage preserves affected resources.
+2. Add read-only journal proposal/operation and outbox hold discovery filtered by resource partition, including
+   cross-scope holds. Preserve ordinary journal CAS and replay/ack semantics. Consumer progress alone cannot
+   resolve a resource hold.
+3. Require an exact owner approval after M17 records a confirmed orphan. Issue one process-local, expiring
+   proof bound to the specific resource, generation, revisions and cleanup attempt. Persist only its digest and
+   binding. M17 validates and consumes it atomically while claiming the physical reservation.
+4. Record write-ahead execution and durable completion evidence for the exact attempt in the existing ENT-20/P18
+   journal. Reconcile ambiguity by observing the original target and evidence. A missing resource, stale generation,
+   partial storage error or unavailable owner cannot authorize a new deletion.
+
+**Ownership and public contract.** CON-M03/M04/M06/M07/M08/M10/M11/M12/M18 retain the policy mapped in
+[CON-M17 resource recovery](ARCHITECTURE.md#con-m17-resource-recovery). M08/M11/M12/M13 own their operation holds.
+M15/M16/M18 retain event obligations according to their consumer semantics. M17 implements the new inventory,
+discovery and execution ports and persists exact bindings. Workflows coordinates them and CON-M01 composes the
+private app startup. FEAT-167, WF-01, ENT-01/03/04/06–09/11/12/16–21 and the associated P families gain explicit
+recovery semantics. Existing public business, persistence, file, vault and journal methods stay compatible.
+
+**Compatibility and security.** Extend `ProtectedValueOwner` with separate file owners for M07, M08 and M11.
+Existing raw values and Vault purpose/protection rules are retained. Exhaustive switches must handle the new cases.
+Move the existing event-consumer IDs and recovery mode to Domain. Infrastructure re-exports the ID by typealias
+and its persisted raw values and delivery semantics are unchanged. No live leases or proof bytes enter the new rows.
+Existing unindexed records stay ineligible until owners prove their exact bindings and coverage. Protected metadata
+stays in the private app. Migration/rollback must preserve cleanup evidence at the authoritative committed revision.
+
+**Required implementation and tests.** Follow the [canonical ADR-027 production allocation](roadmap/dependency-graph.md#adr-027-production-sequence). BST-PST-0006 is the independent migration slice. Business-owner, startup and qualification outputs have separate canonical owners. Qualify bounded owner coverage, exact revision CAS,
+cross-scope holds, replay-required gaps, active borrowers, duplicate and forged grants, concurrent admission/revocation,
+interruption before and after deletion, restart and migration with outstanding reservations. T05/T07/T15/T16 and
+app-private protected storage qualification remain required. ADR-008/025/026 continue to separate local implementation,
+synthetic integration evidence, target entitlement/device evidence and release rights.
+
 ## Revisit and exception protocol
 
 Retain ADR IDs. Explain changed evidence, affected contracts/entities/features/settings/workflows and why compatible
@@ -931,8 +988,8 @@ evidence, not architectural opinion.
 
 ## Phase 2 planning allocation
 
-All 26 ADR policies and their individual bodies remain accepted. Their contract,
-qualification and remaining-evidence implications are allocated
+All Phase 2 baseline ADR policies remain accepted. ADR-027 adds the scoped B02 recovery design above.
+Contract, qualification and remaining-evidence implications are allocated
 in [Roadmap decision/gate crosswalks](roadmap/crosswalks-workflows-contracts-decisions.md#decisions-tests-runtime-gates-and-questions);
 historical references to unpopulated tasks describe the earlier phases. DG-001 owner source/channel commitment, exact
 grants, native/security/artifact/device and redistribution qualifications remain separate from architectural acceptance.
@@ -949,7 +1006,7 @@ Implementation and runtime evidence remain in the individual roadmap tasks.
 | ADR-007/019 — operation lifecycle              | [BST-ART-0022](roadmap/tasks-120-157.md#bst-art-0022) publishes the common observation and recovery values for M08/M11/M12/M13. The M11 plan depends on M08 artifact values, so placing the common contract in the complete M11 port would make those port tasks depend on each other. BST-OPS-0001 stays the reducer and evidence producer. One committed event envelope gives replay its CAS cursor and terminal snapshot. M17 owns journal mechanics, and each owner chooses and authorizes its recovery. |
 | ADR-012/017/021 — protected inputs and exports | [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010) publishes protected values ahead of the full M17 port. The business port producers need those values before they can publish the approval DTOs required by BST-PST-0009. The separate Domain slice avoids that cycle. Owner authorization, scoped borrow/expiry, secret redaction, vault and protected file isolation remain mandatory. Widget and helper wire schemas stay independent.                                                               |
 | ADR-008/010/026 — device evidence              | [BST-APP-0014](roadmap/tasks-001-038.md#bst-app-0014) owns the opt-in app-hosted iOS device XCTest target and plan. All fourteen suites consume this runner. Signed authorized device execution and independent OS observations remain separate from generic SDK builds, deterministic fixtures and the local simulator plan.                                                                                                                                                                                |
-| ADR-011 — tvOS boundary                        | [BST-DEV-0027](roadmap/tasks-158-196.md#bst-dev-0027) owns the scoped listener transport under FEAT-168. The M08/M10/M12 payload owners retain their own validation and authorization. [BST-WGT-0009](roadmap/tasks-274-313.md#bst-wgt-0009) wires the platform app routes and keeps Top Shelf projection-only. Q02/G14 still require the exact platform and delivery evidence.                                                                                                                              |
+| ADR-011 — tvOS boundary                        | [BST-DEV-0027](roadmap/tasks-158-196.md#bst-dev-0027) owns the scoped listener transport under FEAT-168. The M08/M10/M12 payload owners retain their own validation and authorization. [BST-WGT-0009](roadmap/tasks-274-313.md#bst-wgt-0009) owns the separate projection-only Top Shelf extension. BST-APP-0048 owns the tvOS host and validated app route. Q02/G14 still require the exact platform and delivery evidence.                                                                                                                              |
 
 
 ## BST-VAL-0001 — Owner-confirmed source/license and release profile

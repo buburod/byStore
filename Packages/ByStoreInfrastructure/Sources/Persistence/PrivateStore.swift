@@ -23,12 +23,33 @@ public actor PrivateStore {
     private var armedFault: PrivateStoreFault
     private var container: NSPersistentContainer?
     private var writerContext: NSManagedObjectContext?
+    private var activeStoreURL: URL?
+    /// Holds the same exclusive lock used during migration for the full lifetime of the
+    /// authoritative coordinator. A second process cannot migrate or open another writer.
+    private var storeAuthority: StoreMigrationAuthority?
     private var openedSchema: StoreSchema?
     private var readiness: StoreReadiness?
     private var opening = false
     private var openingSchema: StoreSchema?
     private var openWaiters: [PrivateStoreOpenWaiter] = []
     private var openWaiterObservers: [(Int, CheckedContinuation<Void, Never>)] = []
+
+    deinit {
+        guard let activeStoreURL else {
+            storeAuthority?.close()
+            return
+        }
+        if Self.closePersistentContainer(container, writerContext: writerContext) {
+            StoreMigrationCoordinatorRegistry.shared.unregisterOpenCoordinator(for: activeStoreURL)
+            storeAuthority?.close()
+        } else if let storeAuthority {
+            // A coordinator that cannot be detached keeps its lock until process exit.
+            StoreMigrationCoordinatorRegistry.shared.retainAuthorityUntilProcessExit(
+                storeAuthority,
+                for: activeStoreURL
+            )
+        }
+    }
 
     /// Creates a store rooted in this application installation's Application Support container.
     public init(installationID: InstallationID) {
@@ -133,6 +154,39 @@ public actor PrivateStore {
     }
 
     /// Test synchronization point; production code never waits on waiter counts.
+    /// Closes the coordinator before releasing its cross-process storage authority.
+    /// The app normally retains its writer for the process lifetime; explicit close exists
+    /// for controlled lifecycle transitions and deterministic integration tests.
+    public func close() async throws {
+        readiness = .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            if let context = writerContext {
+                await context.perform {
+                    context.reset()
+                }
+            }
+            guard Self.closePersistentContainer(container, writerContext: writerContext) else {
+                throw StoreMigrationError.activeStoreCoordinator
+            }
+            if let activeStoreURL {
+                StoreMigrationCoordinatorRegistry.shared.unregisterOpenCoordinator(for: activeStoreURL)
+            }
+            activeStoreURL = nil
+            writerContext = nil
+            container = nil
+            openedSchema = nil
+            readiness = nil
+            let authority = storeAuthority
+            storeAuthority = nil
+            authority?.close()
+            await PrivateStoreProcessGate.shared.release()
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
+        }
+    }
+
     func waitForOpenWaiters(_ count: Int) async {
         guard count > 0, openWaiters.count < count else { return }
         await withCheckedContinuation { continuation in
@@ -914,7 +968,7 @@ public actor PrivateStore {
 
     private var storeURL: URL? {
         (injectedRootURL ?? Self.applicationSupportURL(fileManager: fileManager))?
-            .appendingPathComponent("ByStore.sqlite", isDirectory: false)
+            .appendingPathComponent(StoreMigrator.storeFileName, isDirectory: false)
     }
 
     private var processStoreIdentity: String {
@@ -953,6 +1007,22 @@ public actor PrivateStore {
             return Self.readiness(for: error, existingStore: false)
         }
 
+        let migrationAuthority: StoreMigrationAuthority
+        do {
+            migrationAuthority = try StoreMigrator.acquireExclusiveAuthority(in: rootURL)
+        } catch {
+            return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+        }
+        let coordinators = StoreMigrationCoordinatorRegistry.shared
+        var coordinatorAdmitted = false
+        var authorityTransferred = false
+        defer {
+            if !authorityTransferred {
+                if coordinatorAdmitted { coordinators.unregisterOpenCoordinator(for: storeURL) }
+                migrationAuthority.close()
+            }
+        }
+
         let mainExists = fileManager.fileExists(atPath: storeURL.path)
         let sidecarExists = ["-wal", "-shm"].contains {
             fileManager.fileExists(atPath: storeURL.path + $0)
@@ -960,11 +1030,86 @@ public actor PrivateStore {
         if !mainExists && sidecarExists {
             return .corrupt(PrivateStoreFailure.make(.integrityFailure))
         }
+        if mainExists {
+            do {
+                // A prior startup may have created the SQLite file and then failed while
+                // applying its protection policy. Re-establish file privacy before migration
+                // metadata inspection, which deliberately rejects permissive store files.
+                try applyFileProtectionIfPresent(phase: .reopen)
+            } catch {
+                return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+            }
+        }
+        let managedObjectModel = Self.makeModel()
+        let supportedWriter = StoreMigrator.routeExists(from: schema.version, to: schema.version)
+        do {
+            if supportedWriter {
+                let migrationsURL = rootURL.appendingPathComponent(StoreMigrator.snapshotDirectoryName, isDirectory: true)
+                switch try StoreMigrator.recoverInterruptedAttempt(
+                    storeURL: storeURL,
+                    migrationDirectoryURL: migrationsURL,
+                    schema: schema,
+                    installationID: installationID,
+                    model: managedObjectModel,
+                    authority: migrationAuthority
+                ) {
+                case .noAttempt, .recoveredNoOp, .alreadyCompleted:
+                    break
+                case .recoveryRequired(_, let sourceVersion):
+                    return .migrationRequired(actualVersion: sourceVersion)
+                }
+            }
+            try coordinators.admitOpenCoordinator(for: storeURL)
+            coordinatorAdmitted = true
+            switch try StoreMigrator.inspect(
+                storeURL: storeURL,
+                schema: schema,
+                installationID: installationID,
+                model: managedObjectModel
+            ) {
+            case .uninitialized, .compatible:
+                guard supportedWriter else {
+                    return .unsupportedSchema(actualVersion: schema.version)
+                }
+            case .versionMismatch(let actualVersion) where actualVersion == StoreMigrator.currentSchemaVersion
+                    && actualVersion < schema.version
+                    && schema.canRead(version: actualVersion):
+                return .migrationRequired(actualVersion: actualVersion)
+            case .versionMismatch(let actualVersion):
+                return .unsupportedSchema(actualVersion: actualVersion)
+            case .incompatible:
+                return .unsupportedSchema(actualVersion: schema.version)
+            }
+        } catch StoreMigrationError.corruptStore {
+            return .corrupt(PrivateStoreFailure.make(.integrityFailure))
+        } catch StoreMigrationError.activeStoreCoordinator {
+            return .migrationRequired(actualVersion: StoreMigrator.currentSchemaVersion)
+        } catch StoreMigrationError.lockUnavailable {
+            return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+        } catch StoreMigrationError.injectedFailure {
+            return .migrationRequired(actualVersion: StoreMigrator.currentSchemaVersion)
+        } catch {
+            return .corrupt(PrivateStoreFailure.make(.integrityFailure))
+        }
 
         let persistentContainer = NSPersistentContainer(
-            name: "ByStorePrivateStoreV1",
-            managedObjectModel: Self.makeModel()
+            name: StoreMigrator.currentModelIdentifier,
+            managedObjectModel: managedObjectModel
         )
+        var openedContext: NSManagedObjectContext?
+        var coordinatorTransferred = false
+        defer {
+            if !coordinatorTransferred,
+               !Self.closePersistentContainer(persistentContainer, writerContext: openedContext) {
+                // Failed startup may retain its coordinator. Keep the lock with it so no
+                // other process can migrate beneath an attached Core Data store.
+                container = persistentContainer
+                writerContext = openedContext
+                storeAuthority = migrationAuthority
+                activeStoreURL = storeURL
+                authorityTransferred = true
+            }
+        }
         let description = NSPersistentStoreDescription(url: storeURL)
         description.type = NSSQLiteStoreType
         description.shouldMigrateStoreAutomatically = false
@@ -991,6 +1136,7 @@ public actor PrivateStore {
         }
 
         let context = persistentContainer.newBackgroundContext()
+        openedContext = context
         context.mergePolicy = NSMergePolicy(merge: .errorMergePolicyType)
         context.undoManager = nil
         let installationID = self.installationID
@@ -1061,32 +1207,59 @@ public actor PrivateStore {
         case .migrationRequired(let actual):
             return .migrationRequired(actualVersion: actual)
         case .compatible, .initialized:
-            do {
-                try applyFileProtectionIfPresent(phase: mainExists ? .reopen : .duringOpen)
-            } catch {
-                return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+            if !mainExists {
+                do {
+                    try applyFileProtectionIfPresent(phase: .duringOpen)
+                } catch {
+                    return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+                }
             }
-            container = persistentContainer
-            writerContext = context
             do {
                 let scope = try Scope(installationID: installationID)
                 let revisionValue: UInt64
                 if case .compatible(let value) = status { revisionValue = value }
                 else { revisionValue = 0 }
-                return .ready(try StoreRevision(
+                let revision = try StoreRevision(
                     schemaID: schema.id,
                     schemaVersion: schema.version,
                     scope: scope,
                     generations: ContextGenerations(),
                     value: revisionValue
-                ))
+                )
+                container = persistentContainer
+                writerContext = context
+                storeAuthority = migrationAuthority
+                activeStoreURL = storeURL
+                coordinatorTransferred = true
+                authorityTransferred = true
+                return .ready(revision)
             } catch {
                 return .unavailable(PrivateStoreFailure.make(.invariantViolation))
             }
         }
     }
 
-    private static func makeModel() -> NSManagedObjectModel {
+    private static func closePersistentContainer(
+        _ container: NSPersistentContainer?,
+        writerContext: NSManagedObjectContext?
+    ) -> Bool {
+        guard let container else { return true }
+        if let writerContext {
+            writerContext.performAndWait { writerContext.reset() }
+        }
+        container.viewContext.performAndWait { container.viewContext.reset() }
+        let coordinator = container.persistentStoreCoordinator
+        for store in coordinator.persistentStores {
+            do {
+                try coordinator.remove(store)
+            } catch {
+                return false
+            }
+        }
+        return coordinator.persistentStores.isEmpty
+    }
+
+    static func makeModel() -> NSManagedObjectModel {
         let model = NSManagedObjectModel()
         let metadata = makeEntity(
             name: "StoreMetadata",
