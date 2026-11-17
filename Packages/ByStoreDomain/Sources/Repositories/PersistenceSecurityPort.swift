@@ -130,7 +130,7 @@ public struct StoreRevision: Hashable, Sendable, CustomStringConvertible, Custom
         )
     }
 
-    private static func generationsFit(_ generations: ContextGenerations, scope: Scope) -> Bool {
+    static func generationsFit(_ generations: ContextGenerations, scope: Scope) -> Bool {
         (generations.account == nil || scope.accountID != nil)
             && (generations.session == nil || scope.accountID != nil)
             && (generations.team == nil || (scope.accountID != nil && scope.teamID != nil))

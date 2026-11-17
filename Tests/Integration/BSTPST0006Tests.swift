@@ -168,6 +168,29 @@ final class BSTPST0006Tests: XCTestCase {
         XCTAssertEqual(denied, .unsupportedSchema(actualVersion: fixture.schema.version))
         XCTAssertEqual(try Data(contentsOf: fixture.storeURL), promotedBytes)
     }
+
+    func testPinnedPreMigrationWriterRejectsRecoveryV2Marker() async throws {
+        let executable = try XCTUnwrap(
+            ProcessInfo.processInfo.environment["BYSTORE_PST0006_LEGACY_WRITER"],
+            "Use the host runner to build the pinned V1 writer."
+        )
+        let fixture = try StoreFixture()
+        let probe = URL(fileURLWithPath: executable)
+        XCTAssertEqual(try runLegacyWriter(probe, fixture: fixture, mode: "seed"), "StoreReadiness(ready)")
+        let current = fixture.makeStore()
+        let recoverySchema = try StoreSchema(id: fixture.schema.id, version: 2, minimumReadableVersion: 1)
+        guard case .ready = try await current.open(recoverySchema) else { return XCTFail("V2 marker transition failed") }
+        try await current.close()
+
+        // This pinned writer predates flock participation. Exercise the marker itself
+        // against the quiescent store, with no current process holding the startup lock.
+        let marked = try Data(contentsOf: fixture.storeURL)
+        XCTAssertEqual(try runLegacyWriter(probe, fixture: fixture, mode: "open"), "StoreReadiness(unsupportedSchema)")
+        XCTAssertEqual(try Data(contentsOf: fixture.storeURL), marked)
+        let restart = fixture.makeStore()
+        guard case .ready = try await restart.open(recoverySchema) else { return XCTFail("V2 restart failed") }
+        try await restart.close()
+    }
 #endif
 
     func testCurrentV1StartupIsRecognizedAndIdempotent() async throws {
@@ -215,10 +238,10 @@ final class BSTPST0006Tests: XCTestCase {
 
     func testUnregisteredVersionCannotInitializePrivateStore() async throws {
         let fixture = try StoreFixture()
-        let unsupported = try StoreSchema(id: fixture.schema.id, version: 2, minimumReadableVersion: 1)
+        let unsupported = try StoreSchema(id: fixture.schema.id, version: 3, minimumReadableVersion: 1)
         let store = fixture.makeStore()
         let denied = try await store.open(unsupported)
-        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 2))
+        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 3))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.storeURL.path))
         let recovered = try await store.open(fixture.schema)
         XCTAssertEqual(recovered.revision?.schemaVersion, 1)
@@ -231,13 +254,13 @@ final class BSTPST0006Tests: XCTestCase {
         _ = try await store.open(fixture.schema)
         try await store.close()
         try withWritableMigrationMetadata(at: fixture.storeURL, model: PrivateStore.makeModel()) { row in
-            row.setValue(Int64(2), forKey: "schemaVersion")
+            row.setValue(Int64(3), forKey: "schemaVersion")
         }
-        let unsupported = try StoreSchema(id: fixture.schema.id, version: 2, minimumReadableVersion: 1)
+        let unsupported = try StoreSchema(id: fixture.schema.id, version: 3, minimumReadableVersion: 1)
         let denied = try await store.open(unsupported)
-        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 2))
+        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 3))
         let metadata = try readMigrationMetadata(at: fixture.storeURL, model: PrivateStore.makeModel())
-        XCTAssertEqual(metadata.schemaVersion, 2)
+        XCTAssertEqual(metadata.schemaVersion, 3)
         XCTAssertEqual(metadata.revisionValue, "0")
     }
 

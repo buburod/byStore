@@ -100,6 +100,7 @@ public actor ScopedVault {
     private let referenceAuthority: (any VaultReferenceAuthority)?
     private let exportLeaseAccess: (any VaultExportLeaseAccess)?
     private let maximumBorrowDuration: UInt64
+    private let requiresReservationFence: Bool
 
     private var leases: [UUID: BorrowLeaseState] = [:]
     private var leaseByReference: [UUID: UUID] = [:]
@@ -137,6 +138,7 @@ public actor ScopedVault {
         self.referenceAuthority = referenceAuthority
         self.exportLeaseAccess = exportLeaseAccess
         self.maximumBorrowDuration = maximumBorrowDurationNanoseconds
+        self.requiresReservationFence = true
     }
 
     /// Internal injection point used by deterministic integration tests. It does not expose a
@@ -162,6 +164,7 @@ public actor ScopedVault {
         self.referenceAuthority = referenceAuthority
         self.exportLeaseAccess = exportLeaseAccess
         self.maximumBorrowDuration = maximumBorrowDurationNanoseconds
+        self.requiresReservationFence = false
     }
 
     /// Isolated service injection for host Keychain integration coverage. Callers outside this
@@ -187,34 +190,49 @@ public actor ScopedVault {
         self.referenceAuthority = nil
         self.exportLeaseAccess = nil
         self.maximumBorrowDuration = maximumBorrowDurationNanoseconds
+        self.requiresReservationFence = false
     }
 
     /// Executes exactly one accepted vault command. Security queries and mutations are synchronous
     /// inside this actor, avoiding actor reentrancy while an item is being claimed or removed.
     public func vault(_ command: VaultCommand, authorization: VaultScope) async throws -> VaultReceipt {
         do {
-            let admittedAt = clock.now()
-            try validate(command, authorization: authorization, at: admittedAt)
-
-            switch command {
-            case let .store(input, protectionClass):
-                return try store(input, protectionClass: protectionClass, command: command, authorization: authorization)
-            case let .borrow(reference, operation, requestedDeadline):
-                return try issueBorrow(
-                    reference,
-                    operation: operation,
-                    requestedDeadline: requestedDeadline,
-                    command: command,
-                    authorization: authorization
-                )
-            case let .release(lease):
+            // Releasing a process-local claim must remain possible while admission is closed.
+            if case .release(let lease) = command {
+                try validate(command, authorization: authorization, at: clock.now())
                 return try release(lease, command: command, authorization: authorization)
-            case let .remove(reference, _):
-                return try remove(reference, command: command, authorization: authorization)
-            case let .export(lease):
-                return try export(lease, command: command, authorization: authorization)
-            case let .consumeTransferInput(input):
-                return try consume(input, command: command, authorization: authorization)
+            }
+            return try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: authorization.scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                try validate(command, authorization: authorization, at: clock.now())
+                switch command {
+                case let .store(input, protectionClass):
+                    return try store(input, protectionClass: protectionClass, command: command,
+                                     authorization: authorization, admission: admission)
+                case let .borrow(reference, operation, requestedDeadline):
+                    try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+                    return try issueBorrow(
+                        reference, operation: operation, requestedDeadline: requestedDeadline,
+                        command: command, authorization: authorization
+                    )
+                case let .release(lease):
+                    return try release(lease, command: command, authorization: authorization)
+                case let .remove(reference, _):
+                    try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+                    return try remove(reference, command: command, authorization: authorization)
+                case let .export(lease):
+                    let target = RecoveryPhysicalResourceIdentity.fromFileOutput(
+                        owner: lease.owner, rootID: lease.rootID, scope: lease.scope,
+                        resourceID: lease.stagedOutputID, generations: lease.generations
+                    )
+                    try admission.validate(target, scope: lease.scope, storage: .files)
+                    return try export(lease, command: command, authorization: authorization)
+                case let .consumeTransferInput(input):
+                    // The one-shot input handle is not an exact persistent resource identity.
+                    try admission.validate(nil, scope: input.scope)
+                    return try consume(input, command: command, authorization: authorization)
+                }
             }
         } catch let failure as Failure {
             throw failure
@@ -230,9 +248,14 @@ public actor ScopedVault {
         _ lease: VaultBorrowLease,
         authorization: VaultScope,
         using body: @Sendable (UnsafeRawBufferPointer) throws -> Void
-    ) throws {
+    ) async throws {
         do {
-            try lend(lease, authorization: authorization, using: body)
+            try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: authorization.scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                try admission.validate(RecoveryPhysicalResourceIdentity.from(lease.reference), scope: lease.scope, storage: .vault)
+                try lend(lease, authorization: authorization, using: body)
+            }
         } catch let failure as Failure {
             throw failure
         } catch {
@@ -301,7 +324,8 @@ public actor ScopedVault {
         _ input: SecretInput,
         protectionClass: SecretProtectionClass,
         command: VaultCommand,
-        authorization: VaultScope
+        authorization: VaultScope,
+        admission: PrivateStoreResourceAdmission
     ) throws -> VaultReceipt {
         guard let inputAccess else {
             throw failure(.unavailable, operation: input.operation, scope: input.scope)
@@ -328,6 +352,7 @@ public actor ScopedVault {
                 }
                 let namespace = try storeNamespace(for: input, protectionClass: protectionClass, binding: binding)
                 let reference = try makeReference(input: input, protectionClass: protectionClass, namespace: namespace)
+                try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
                 let metadataData = try makeMetadata(reference: reference, inputID: input.id, namespace: namespace)
                 let account = try lookupAccount(for: reference, namespace: namespace)
 

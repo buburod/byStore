@@ -10,6 +10,9 @@ public enum ProtectedValueOwner: String, CaseIterable, Codable, Hashable, Sendab
     case accountTransfer
     case backup
     case diagnostics
+    case provisioning
+    case artifacts
+    case appManagement
 }
 
 /// Closed purpose vocabulary prevents a capability from being retargeted with caller-provided text.

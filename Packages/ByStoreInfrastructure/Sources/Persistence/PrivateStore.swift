@@ -9,6 +9,8 @@ import Foundation
 /// Core Data objects and file locations remain inside Infrastructure.
 public actor PrivateStore {
     static let codecVersion: Int64 = 1
+    /// V2 is the first writer generation that atomically fences physical resource references.
+    static let recoveryWriterSchemaVersion: UInt32 = 2
     static let maximumEncodedRecordBytes = 1_048_576
     static let maximumBatchBytes = 16_777_216
     static let currentJournalProcessIncarnation = UUID()
@@ -20,6 +22,8 @@ public actor PrivateStore {
     private let writerAuthorized: Bool
     private let journalProcessIncarnation: UUID
     private let openBarrier: PrivateStoreOpenBarrier?
+    private let migrationFaults: StoreMigrationFaultPlan
+    private let afterReservationSave: (@Sendable () async throws -> Void)?
     private var armedFault: PrivateStoreFault
     private var container: NSPersistentContainer?
     private var writerContext: NSManagedObjectContext?
@@ -60,6 +64,8 @@ public actor PrivateStore {
         self.writerAuthorized = Self.writerRoleIsAuthorized(in: Bundle.main.infoDictionary)
         self.journalProcessIncarnation = Self.currentJournalProcessIncarnation
         self.openBarrier = nil
+        self.migrationFaults = .none
+        self.afterReservationSave = nil
         self.armedFault = .none
     }
 
@@ -80,7 +86,9 @@ public actor PrivateStore {
         fault: PrivateStoreFault = .none,
         openBarrier: PrivateStoreOpenBarrier? = nil,
         writerAuthorized: Bool = true,
-        journalProcessIncarnation: UUID = PrivateStore.currentJournalProcessIncarnation
+        journalProcessIncarnation: UUID = PrivateStore.currentJournalProcessIncarnation,
+        migrationFaults: StoreMigrationFaultPlan = .none,
+        afterReservationSave: (@Sendable () async throws -> Void)? = nil
     ) {
         self.installationID = installationID
         self.injectedRootURL = rootURL
@@ -89,6 +97,8 @@ public actor PrivateStore {
         self.writerAuthorized = writerAuthorized
         self.journalProcessIncarnation = journalProcessIncarnation
         self.openBarrier = openBarrier
+        self.migrationFaults = migrationFaults
+        self.afterReservationSave = afterReservationSave
         self.armedFault = fault
     }
 
@@ -125,7 +135,7 @@ public actor PrivateStore {
 
         opening = true
         openingSchema = schema
-        await PrivateStoreProcessGate.shared.acquire()
+        await PrivateStoreProcessGate.shared.acquireAdmissionBarrier()
         let result = await openStore(schema)
         await PrivateStoreProcessGate.shared.release()
         if case .ready = result {
@@ -159,7 +169,7 @@ public actor PrivateStore {
     /// for controlled lifecycle transitions and deterministic integration tests.
     public func close() async throws {
         readiness = .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
-        await PrivateStoreProcessGate.shared.acquire()
+        await PrivateStoreProcessGate.shared.acquireAdmissionBarrier()
         do {
             if let context = writerContext {
                 await context.perform {
@@ -179,6 +189,9 @@ public actor PrivateStore {
             readiness = nil
             let authority = storeAuthority
             storeAuthority = nil
+            if let authority {
+                await PrivateStoreProcessGate.shared.removeReservationAuthority(authority, for: installationID)
+            }
             authority?.close()
             await PrivateStoreProcessGate.shared.release()
         } catch {
@@ -375,7 +388,7 @@ public actor PrivateStore {
         let failAfterFirstMutation = armedFault == .failAfterFirstMutation
         if failAfterFirstMutation { armedFault = .none }
 
-        await PrivateStoreProcessGate.shared.acquire()
+        await PrivateStoreProcessGate.shared.acquireAdmissionBarrier()
         let outcome = await context.perform {
             if Task.isCancelled {
                 return PrivateStoreSaveOutcome.cancelled
@@ -383,7 +396,7 @@ public actor PrivateStore {
             var saveAttempted = false
             do {
                 context.refreshAllObjects()
-                _ = try Self.storeMetadataRevision(
+                let storeRevision = try Self.storeMetadataRevision(
                     schema: schema,
                     installationID: installationID,
                     in: context
@@ -423,6 +436,55 @@ public actor PrivateStore {
                         scopeBytes: scopeBytes,
                         generationsBytes: generationsBytes,
                         expectedScopeRevision: currentRevision,
+                        in: context
+                    )
+                }
+
+                let recovery = try Self.readRecoveryRows(
+                    schema: schema, installationID: installationID, revision: storeRevision, in: context
+                )
+                for mutation in encodedMutations.mutations where schema.version == Self.recoveryWriterSchemaVersion {
+                    let existing = try Self.readValidatedRecord(
+                        key: mutation.key,
+                        owner: mutation.key.owner,
+                        scopeBytes: scopeBytes,
+                        generationsBytes: generationsBytes,
+                        expectedScopeRevision: currentRevision,
+                        in: context
+                    )
+                    if let existing {
+                        try Self.validateRecoveryAdmission(
+                            existing.recoveryReferenceIndex,
+                            reservations: recovery.identities,
+                            operation: batch.operation,
+                            scope: batch.scope
+                        )
+                    }
+                    let proposedReferences: RecoveryOwnerReferenceIndex
+                    if case .upsert(let payload) = mutation.action {
+                        let proposed = try PrivateOwnerRecordCodec.decode(
+                            typeCode: payload.recordTypeCode,
+                            version: payload.version,
+                            payload: payload.data
+                        )
+                        proposedReferences = proposed.recoveryReferenceIndex
+                        try Self.validateRecoveryAdmission(
+                            proposedReferences,
+                            reservations: recovery.identities,
+                            operation: batch.operation,
+                            scope: batch.scope
+                        )
+                    } else {
+                        proposedReferences = RecoveryOwnerReferenceIndex()
+                    }
+                    try Self.replaceRecoveryBindings(
+                        for: mutation.keyFingerprint,
+                        holder: mutation.key.owner,
+                        identities: Array(proposedReferences.references),
+                        sourceScope: batch.scope,
+                        sourceGenerations: batch.generations,
+                        operation: batch.operation,
+                        revision: nextRevision.value,
                         in: context
                     )
                 }
@@ -977,6 +1039,9 @@ public actor PrivateStore {
     }
 
     private func openStore(_ schema: StoreSchema) async -> StoreReadiness {
+        guard schema.version <= Self.recoveryWriterSchemaVersion else {
+            return .unsupportedSchema(actualVersion: schema.version)
+        }
         guard writerAuthorized else {
             return .unavailable(PrivateStoreFailure.make(.userRejected, phase: .acquiring))
         }
@@ -1041,8 +1106,26 @@ public actor PrivateStore {
             }
         }
         let managedObjectModel = Self.makeModel()
-        let supportedWriter = StoreMigrator.routeExists(from: schema.version, to: schema.version)
+        let supportedWriter = schema.version == Self.recoveryWriterSchemaVersion
+            || StoreMigrator.routeExists(from: schema.version, to: schema.version)
         do {
+            if schema.version == Self.recoveryWriterSchemaVersion {
+                let migrationsURL = rootURL.appendingPathComponent(StoreMigrator.snapshotDirectoryName, isDirectory: true)
+                switch try StoreMigrator.upgradeWriterProtocolV1ToV2(
+                    storeURL: storeURL,
+                    migrationDirectoryURL: migrationsURL,
+                    schema: schema,
+                    installationID: installationID,
+                    model: managedObjectModel,
+                    authority: migrationAuthority,
+                    faults: migrationFaults
+                ) {
+                case .notRequired, .completed:
+                    break
+                case .pending(let sourceVersion):
+                    return .migrationRequired(actualVersion: sourceVersion)
+                }
+            }
             if supportedWriter {
                 let migrationsURL = rootURL.appendingPathComponent(StoreMigrator.snapshotDirectoryName, isDirectory: true)
                 switch try StoreMigrator.recoverInterruptedAttempt(
@@ -1114,10 +1197,9 @@ public actor PrivateStore {
         description.type = NSSQLiteStoreType
         description.shouldMigrateStoreAutomatically = false
         description.shouldInferMappingModelAutomatically = false
-        description.setOption(
-            ["journal_mode": "WAL", "secure_delete": "YES"] as NSDictionary,
-            forKey: NSSQLitePragmasOption
-        )
+        var pragmas = ["journal_mode": "WAL", "secure_delete": "YES"]
+        if schema.version == Self.recoveryWriterSchemaVersion { pragmas["synchronous"] = "FULL" }
+        description.setOption(pragmas as NSDictionary, forKey: NSSQLitePragmasOption)
         #if os(iOS)
         description.setOption(
             FileProtectionType.completeUntilFirstUserAuthentication as NSObject,
@@ -1226,6 +1308,17 @@ public actor PrivateStore {
                     generations: ContextGenerations(),
                     value: revisionValue
                 )
+                let reservations = try await context.perform {
+                    let durableRevision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                    return try Self.readRecoveryRows(
+                        schema: schema, installationID: installationID, revision: durableRevision, in: context
+                    ).identities
+                }
+                await PrivateStoreProcessGate.shared.restoreReservations(
+                    for: installationID,
+                    authority: migrationAuthority,
+                    identities: reservations
+                )
                 container = persistentContainer
                 writerContext = context
                 storeAuthority = migrationAuthority
@@ -1234,7 +1327,10 @@ public actor PrivateStore {
                 authorityTransferred = true
                 return .ready(revision)
             } catch {
-                return .unavailable(PrivateStoreFailure.make(.invariantViolation))
+                if let failure = error as? Failure {
+                    return failure.code == .integrityFailure ? .corrupt(failure) : .unavailable(failure)
+                }
+                return .corrupt(PrivateStoreFailure.make(.integrityFailure, phase: .acquiring))
             }
         }
     }
@@ -1257,6 +1353,699 @@ public actor PrivateStore {
             }
         }
         return coordinator.persistentStores.isEmpty
+    }
+
+    var installationIdentity: InstallationID { installationID }
+
+    /// Validates the complete V1 authoritative row set before the V2 marker is allowed to exist.
+    /// The validation is read-only and bounded; no legacy row is normalized or rewritten.
+    static func validatePersistentRowsForWriterUpgrade(
+        at url: URL,
+        installationID: InstallationID,
+        schema: StoreSchema,
+        model: NSManagedObjectModel
+    ) throws {
+        guard schema.version == StoreMigrator.currentSchemaVersion
+                || schema.version == Self.recoveryWriterSchemaVersion else {
+            throw StoreMigrationError.invalidMigrationEvidence
+        }
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+        let persistentStore = try coordinator.addPersistentStore(
+            ofType: NSSQLiteStoreType,
+            configurationName: nil,
+            at: url,
+            options: [NSReadOnlyPersistentStoreOption: true,
+                      NSMigratePersistentStoresAutomaticallyOption: false,
+                      NSInferMappingModelAutomaticallyOption: false]
+        )
+        defer { try? coordinator.remove(persistentStore) }
+        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        try context.performAndWait {
+            let metadataRequest = NSFetchRequest<NSManagedObject>(entityName: "StoreMetadata")
+            metadataRequest.fetchLimit = 2
+            let metadataRows = try context.fetch(metadataRequest)
+            guard metadataRows.count == 1, let metadata = metadataRows.first,
+                  metadata.value(forKey: "key") as? String == "schema",
+                  metadata.value(forKey: "schemaID") as? String == schema.id.rawValue.uuidString,
+                  metadata.value(forKey: "schemaVersion") as? Int64 == Int64(schema.version),
+                  metadata.value(forKey: "installationID") as? String == installationID.rawValue.uuidString,
+                  parseRevision(metadata.value(forKey: "revisionValue")) != nil else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            let scopeRequest = NSFetchRequest<NSManagedObject>(entityName: "ScopeRevision")
+            scopeRequest.fetchLimit = 100_001
+            scopeRequest.sortDescriptors = [NSSortDescriptor(key: "scopeKey", ascending: true)]
+            let scopeRows = try context.fetch(scopeRequest)
+            guard scopeRows.count <= 100_000 else { throw StoreMigrationError.invalidMigrationEvidence }
+            var revisions: [String: UInt64] = [:]
+            for row in scopeRows {
+                guard let key = row.value(forKey: "scopeKey") as? String,
+                      let scopeData = row.value(forKey: "scopeData") as? Data,
+                      let generationsData = row.value(forKey: "generationsData") as? Data,
+                      let rawRevision = row.value(forKey: "revisionValue") as? String,
+                      let revision = UInt64(rawRevision),
+                      row.value(forKey: "schemaID") as? String == schema.id.rawValue.uuidString,
+                      row.value(forKey: "schemaVersion") as? Int64 == Int64(schema.version) else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+                let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                guard scope.installationID == installationID,
+                      try PrivatePersistenceKey.scope(scope, generations: generations) == key,
+                      try PrivatePersistenceKey.encode(scope) == scopeData,
+                      try PrivatePersistenceKey.encode(generations) == generationsData,
+                      (try? StoreRevision(schemaID: schema.id, schemaVersion: schema.version,
+                                          scope: scope, generations: generations, value: revision)) != nil,
+                      revisions.updateValue(revision, forKey: key) == nil else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+            }
+
+            let recordRequest = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            recordRequest.fetchLimit = 100_001
+            recordRequest.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+            let rows = try context.fetch(recordRequest)
+            guard rows.count <= 100_000 else { throw StoreMigrationError.invalidMigrationEvidence }
+            var recordKeys = Set<String>()
+            for row in rows {
+                guard let key = row.value(forKey: "keyFingerprint") as? String,
+                      !key.isEmpty, key.utf8.count <= 512, recordKeys.insert(key).inserted,
+                      let ownerCode = row.value(forKey: "ownerCode") as? Int16,
+                      let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                      let scopeData = row.value(forKey: "scopeData") as? Data,
+                      let generationsData = row.value(forKey: "generationsData") as? Data,
+                      let operationData = row.value(forKey: "operationData") as? Data,
+                      let rawRevision = row.value(forKey: "recordRevision") as? String,
+                      let recordRevision = UInt64(rawRevision), recordRevision > 0,
+                      let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                      let payload = row.value(forKey: "payload") as? Data,
+                      payload.count <= Self.maximumEncodedRecordBytes else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+                let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                guard scope.installationID == installationID,
+                      try PrivatePersistenceKey.encode(scope) == scopeData,
+                      try PrivatePersistenceKey.encode(generations) == generationsData,
+                      try PrivatePersistenceKey.encode(operation) == operationData,
+                      let scopeKey = try? PrivatePersistenceKey.scope(scope, generations: generations),
+                      revisions[scopeKey].map({ recordRevision <= $0 }) == true else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+
+                if let owner = Self.owner(forPersistenceCode: ownerCode), (1...18).contains(typeCode) {
+                    guard key.utf8.count == 64 else { throw StoreMigrationError.invalidSnapshot }
+                    let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: codecVersion, payload: payload)
+                    guard record.owner == owner, try PrivatePersistenceKey.record(record.key) == key else {
+                        throw StoreMigrationError.invalidSnapshot
+                    }
+                    try record.validate(owner: owner, operation: operation, scope: scope, generations: generations)
+                    continue
+                }
+                guard ownerCode == Int16.min else { throw StoreMigrationError.invalidSnapshot }
+                if typeCode == 0 {
+                    guard key == Self.commitLedgerKey(for: scopeKey), codecVersion == 1, payload.count <= 4_096 else {
+                        throw StoreMigrationError.invalidSnapshot
+                    }
+                    let ledger = try PrivatePersistenceKey.decode(PrivateCommitLedger.self, from: payload)
+                    let (next, overflow) = ledger.expectedRevision.addingReportingOverflow(1)
+                    guard !overflow, ledger.operation == operation,
+                          ledger.resultingRevision == recordRevision, ledger.resultingRevision == next else {
+                        throw StoreMigrationError.invalidSnapshot
+                    }
+                    continue
+                }
+                guard let kind = JournalRecordKind(rawValue: typeCode),
+                      codecVersion == JournalStorageEnvelope.currentVersion else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+                let envelope = try JournalStorageCodec.decode(JournalStorageEnvelope.self, from: payload)
+                try envelope.validate(kind: kind)
+                try validateJournalPayloadForWriterUpgrade(
+                    envelope.payload, kind: kind, key: key, scope: scope, generations: generations, operation: operation
+                )
+            }
+        }
+    }
+
+    private static func validateJournalPayloadForWriterUpgrade(
+        _ bytes: Data, kind: JournalRecordKind, key: String, scope: Scope,
+        generations: ContextGenerations, operation: OperationIdentity
+    ) throws {
+        let installation = scope.installationID
+        switch kind {
+        case .operation:
+            let row = try JournalStorageCodec.decode(JournalStoredOperation.self, from: bytes)
+            let snapshot = try JournalStorageCodec.snapshot(from: row.snapshot)
+            guard let owner = OperationOwner(rawValue: row.owner),
+                  row.operationID == operation.operationID, snapshot.attemptID == operation.attemptID,
+                  row.lockKey == conflictKey(for: snapshot.plan),
+                  key == JournalStorageCodec.operationKey(installation, row.operationID) else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            try validateStoredOperation(row, snapshot: snapshot, owner: owner, scope: scope, generations: generations)
+            _ = try JournalStorageCodec.installedState(from: row.installedState)
+        case .requestIndex:
+            let row = try JournalStorageCodec.decode(JournalStoredRequestIndex.self, from: bytes)
+            guard row.operationID == operation.operationID, row.scope == scope, row.generations == generations,
+                  OperationOwner(rawValue: row.owner) != nil,
+                  key == JournalStorageCodec.requestKey(installation, row.requestID) else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            _ = try row.planVersion.reconstruct()
+        case .conflictLock:
+            let row = try JournalStorageCodec.decode(JournalStoredConflictLock.self, from: bytes)
+            // An inherited child may be the writer of the lock row, so the row's operation
+            // and scope revision do not necessarily identify the lock's root operation.
+            guard row.key.installationID == installation, row.rootScope.installationID == installation,
+                  row.rootScope.deviceID == row.key.deviceID, key == (try JournalStorageCodec.lockKey(row.key)),
+                  OperationOwner(rawValue: row.rootOwner) != nil, OperationKind(rawValue: row.rootKind) != nil,
+                  OperationState(rawValue: row.rootState) != nil,
+                  row.inheritedChildren.allSatisfy({
+                      OperationOwner(rawValue: $0.owner) != nil && OperationState(rawValue: $0.state) != nil
+                  }), Set(row.inheritedChildren.map(\.operationID)).count == row.inheritedChildren.count else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+        case .committedEvent, .outbox:
+            let event: CommittedOperationEvent
+            let matchesRow: Bool
+            if kind == .committedEvent {
+                let row = try JournalStorageCodec.decode(JournalStoredCommittedEvent.self, from: bytes)
+                event = try JournalStorageCodec.committedEvent(from: row.archive)
+                matchesRow = row.operationID == event.operationID && row.revision == event.committedRevision
+                    && row.owner == event.owner.rawValue && row.scope == scope && row.generations == generations
+                    && key == JournalStorageCodec.eventKey(row.operationID, row.revision)
+            } else {
+                let row = try JournalStorageCodec.decode(JournalStoredOutbox.self, from: bytes)
+                event = try JournalStorageCodec.committedEvent(from: row.committedEvent)
+                matchesRow = row.operationID == event.operationID && row.revision == event.committedRevision
+                    && row.owner == event.owner.rawValue && row.scope == scope && row.generations == generations
+                    && key == JournalStorageCodec.outboxKey(row.operationID, row.revision)
+                _ = try JournalStorageCodec.installedState(from: row.installedState)
+            }
+            guard matchesRow, event.operationID == operation.operationID, event.attemptID == operation.attemptID,
+                  event.terminalSnapshot.map({ $0.scope == scope }) ?? true, event.generations == generations else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+        case .recoveryProposal:
+            let row = try JournalStorageCodec.decode(JournalStoredRecoveryProposal.self, from: bytes)
+            let plan = try JournalStorageCodec.decode(JournalRecoveryPlanArchive.self, from: row.plan)
+            guard row.operationID == operation.operationID, plan.operationID == row.operationID,
+                  plan.attemptID == operation.attemptID, plan.id == row.planID, plan.owner == row.owner,
+                  OperationOwner(rawValue: row.owner) != nil, RecoveryPlanAction(rawValue: plan.action) != nil,
+                  row.scope == scope, plan.scope == scope, row.generations == generations, plan.generations == generations,
+                  key == JournalStorageCodec.recoveryKey(row.operationID, row.planID) else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            _ = try plan.planVersion.reconstruct()
+        case .parentLockCapability:
+            let row = try JournalStorageCodec.decode(JournalStoredParentLockCapability.self, from: bytes)
+            guard row.scope == scope, row.generations == generations, row.proofDigest.count == 32,
+                  row.owner == OperationOwner.backups.rawValue, row.conflictKey.installationID == installation,
+                  key == JournalStorageCodec.parentLockCapabilityKey(row.parentOperationID, row.childOperationID, row.childAttemptID) else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            _ = try row.parentPlanVersion.reconstruct()
+            _ = try row.childPlanVersion.reconstruct()
+        case .consumerAcknowledgement:
+            let row = try JournalStorageCodec.decode(JournalStoredConsumerAcknowledgement.self, from: bytes)
+            guard let owner = OperationOwner(rawValue: row.owner),
+                  row.operationID == operation.operationID, row.attemptID == operation.attemptID,
+                  row.scope == scope, row.generations == generations, row.cursor.rawValue > 0,
+                  (row.acknowledgedEventDigest == nil) != (row.resynchronizedSnapshotDigest == nil),
+                  (row.acknowledgedEventDigest?.count ?? 32) == 32,
+                  (row.resynchronizedSnapshotDigest?.count ?? 32) == 32,
+                  key == (try JournalStorageCodec.consumerAcknowledgementKey(
+                    installationID: installation, consumer: row.consumer, owner: owner,
+                    operationID: row.operationID, scope: scope, generations: generations
+                  )) else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+        }
+    }
+
+    /// CASes the V1 writer marker and every scope schema marker in one Core Data save. Existing
+    /// journal/outbox/cursor and owner rows are untouched byte-for-byte.
+    static func applyWriterProtocolVersion(
+        at url: URL,
+        installationID: InstallationID,
+        schemaID: StoreSchemaID,
+        sourceVersion: UInt32,
+        destinationVersion: UInt32,
+        model: NSManagedObjectModel
+    ) throws {
+        guard sourceVersion == 1, destinationVersion == Self.recoveryWriterSchemaVersion else {
+            throw StoreMigrationError.unsupportedRoute(source: sourceVersion, destination: destinationVersion)
+        }
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+        let store = try coordinator.addPersistentStore(
+            ofType: NSSQLiteStoreType,
+            configurationName: nil,
+            at: url,
+            options: [NSMigratePersistentStoresAutomaticallyOption: false,
+                      NSInferMappingModelAutomaticallyOption: false,
+                      NSSQLitePragmasOption: ["journal_mode": "WAL", "synchronous": "FULL"]]
+        )
+        defer { try? coordinator.remove(store) }
+        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        try context.performAndWait {
+            let metadataRequest = NSFetchRequest<NSManagedObject>(entityName: "StoreMetadata")
+            metadataRequest.fetchLimit = 2
+            let metadataRows = try context.fetch(metadataRequest)
+            guard metadataRows.count == 1, let metadata = metadataRows.first,
+                  metadata.value(forKey: "key") as? String == "schema",
+                  metadata.value(forKey: "schemaID") as? String == schemaID.rawValue.uuidString,
+                  metadata.value(forKey: "schemaVersion") as? Int64 == Int64(sourceVersion),
+                  metadata.value(forKey: "installationID") as? String == installationID.rawValue.uuidString,
+                  let storeRevision = parseRevision(metadata.value(forKey: "revisionValue")) else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            let (nextRevision, overflow) = storeRevision.addingReportingOverflow(1)
+            guard !overflow else { throw StoreMigrationError.invalidMigrationEvidence }
+            let scopeRequest = NSFetchRequest<NSManagedObject>(entityName: "ScopeRevision")
+            scopeRequest.fetchLimit = 100_001
+            let scopeRows = try context.fetch(scopeRequest)
+            guard scopeRows.count <= 100_000 else { throw StoreMigrationError.invalidMigrationEvidence }
+            for row in scopeRows {
+                guard row.value(forKey: "schemaID") as? String == schemaID.rawValue.uuidString,
+                      row.value(forKey: "schemaVersion") as? Int64 == Int64(sourceVersion),
+                      let scopeData = row.value(forKey: "scopeData") as? Data,
+                      let generationsData = row.value(forKey: "generationsData") as? Data,
+                      let key = row.value(forKey: "scopeKey") as? String,
+                      let rawRevision = row.value(forKey: "revisionValue") as? String,
+                      UInt64(rawRevision) != nil else { throw StoreMigrationError.invalidSnapshot }
+                let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                guard scope.installationID == installationID,
+                      try PrivatePersistenceKey.scope(scope, generations: generations) == key,
+                      try PrivatePersistenceKey.encode(scope) == scopeData,
+                      try PrivatePersistenceKey.encode(generations) == generationsData else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+                row.setValue(Int64(destinationVersion), forKey: "schemaVersion")
+            }
+            metadata.setValue(Int64(destinationVersion), forKey: "schemaVersion")
+            metadata.setValue(String(nextRevision), forKey: "revisionValue")
+            try context.save()
+        }
+    }
+
+    private static func owner(forPersistenceCode code: Int16) -> StoreOwner? {
+        switch code {
+        case 1: .configuration
+        case 2: .accounts
+        case 3: .anisette
+        case 4: .identities
+        case 5: .provisioning
+        case 6: .portal
+        case 7: .devices
+        case 8: .appManagement
+        case 9: .catalog
+        case 10: .artifacts
+        case 11: .backups
+        case 12: .operations
+        case 13: .notifications
+        case 14: .widgets
+        case 15: .accountTransfer
+        default: nil
+        }
+    }
+
+    private struct RecoveryRows {
+        var count = 0
+        var reservationIDs = Set<UUID>()
+        var identities: [RecoveryPhysicalResourceIdentity] = []
+        var bindings: [RecoveryPhysicalResourceIdentity] = []
+    }
+
+    /// Validates all persisted recovery rows before admitting a write or reopening a V2
+    /// store. An unknown/corrupt row is a fail-closed condition, never an empty reservation set.
+    private static func readRecoveryRows(
+        schema: StoreSchema, installationID: InstallationID, revision storeRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> RecoveryRows {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 100_001
+        request.predicate = NSPredicate(
+            format: "recordTypeCode IN %@ OR keyFingerprint BEGINSWITH %@",
+            RecoveryRecordKind.allCases.map { NSNumber(value: $0.rawValue) }, "!bystore-recovery-"
+        )
+        request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+        let rows = try context.fetch(request)
+        guard rows.count <= 100_000 else { throw PrivateStoreFailure.make(.unavailable, phase: .acquiring) }
+        guard rows.isEmpty || schema.version == Self.recoveryWriterSchemaVersion else {
+            throw PrivateStoreFailure.make(.integrityFailure, phase: .acquiring)
+        }
+        var keys = Set<String>()
+        // All rows are checked against this store's installation below.
+        var physicalIDs: [RecoveryPhysicalResourceIdentity.Storage: Set<UUID>] = [:]
+        var result = RecoveryRows(count: rows.count)
+        for row in rows {
+            guard let key = row.value(forKey: "keyFingerprint") as? String,
+                  let ownerCode = row.value(forKey: "ownerCode") as? Int16,
+                  ownerCode == Int16.min,
+                  let rawKind = row.value(forKey: "recordTypeCode") as? Int16,
+                  let kind = RecoveryRecordKind(rawValue: rawKind),
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let operationData = row.value(forKey: "operationData") as? Data,
+                  let revision = parseRevision(row.value(forKey: "recordRevision")),
+                  revision > 0, revision <= storeRevision,
+                  let codecVersion = row.value(forKey: "codecVersion") as? Int64, codecVersion == 1,
+                  let bytes = row.value(forKey: "payload") as? Data,
+                  keys.insert(key).inserted else {
+                throw PrivateStoreFailure.make(.integrityFailure, phase: .acquiring)
+            }
+            let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+            let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+            let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+            guard scope.installationID == installationID,
+                  try PrivatePersistenceKey.encode(scope) == scopeData,
+                  try PrivatePersistenceKey.encode(generations) == generationsData,
+                  try PrivatePersistenceKey.encode(operation) == operationData else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+            }
+            switch kind {
+            case .binding:
+                let value = try RecoveryRecordCodec.decode(RecoveryBindingPayload.self, from: bytes, kind: kind, key: key)
+                try value.validate(scope: scope, generations: generations)
+                guard value.operation == operation, value.sourceRevision == revision,
+                      key == RecoveryRecordCodec.key(kind: kind, identity: "\(value.sourceRecordDigest):\(value.identity.stableIdentity)") else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                result.bindings.append(value.identity)
+            case .reservation:
+                let value = try RecoveryRecordCodec.decode(RecoveryReservationPayload.self, from: bytes, kind: kind, key: key)
+                try value.validate(scope: scope, generations: generations)
+                guard value.operation == operation,
+                      key == RecoveryRecordCodec.key(kind: kind, identity: value.identity.stableIdentity),
+                      value.expectedStoreRevision == revision - 1,
+                      result.reservationIDs.insert(value.id).inserted,
+                      physicalIDs[value.identity.storage, default: []].insert(value.identity.resourceID).inserted else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                result.identities.append(value.identity)
+            }
+        }
+        return result
+    }
+
+    private static func validateRecoveryAdmission(
+        _ references: RecoveryOwnerReferenceIndex,
+        reservations: [RecoveryPhysicalResourceIdentity],
+        operation: OperationIdentity,
+        scope: Scope
+    ) throws {
+        if reservations.contains(where: { references.conflicts(with: $0, in: scope.installationID) }) {
+            throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+    }
+
+    /// Check the source records as well as the exact bindings. Older rows can predate the
+    /// binding index, and opaque handles cannot prove that a file is independent.
+    private static func validateUnreferencedReservation(
+        _ identity: RecoveryPhysicalResourceIdentity,
+        operation: OperationIdentity,
+        in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "ownerCode != %d", Int16.min)
+        request.fetchLimit = 100_001
+        request.fetchBatchSize = 128
+        let rows = try context.fetch(request)
+        guard rows.count <= 100_000 else {
+            throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: identity.scope)
+        }
+        for row in rows {
+            guard let ownerCode = row.value(forKey: "ownerCode") as? Int16,
+                  let kind = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data,
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let scope = try? PrivatePersistenceKey.decode(Scope.self, from: scopeData),
+                  scope.installationID == identity.installationID else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: identity.scope)
+            }
+            let record = try PrivateOwnerRecordCodec.decode(typeCode: kind, version: version, payload: payload)
+            guard Self.owner(forPersistenceCode: ownerCode) == record.owner else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: identity.scope)
+            }
+            if record.recoveryReferenceIndex.conflicts(with: identity, in: scope.installationID) {
+                throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: identity.scope)
+            }
+        }
+    }
+
+    private static func writeRecoveryBinding(
+        _ payload: RecoveryBindingPayload,
+        key: String,
+        sourceScope: Scope,
+        sourceGenerations: ContextGenerations,
+        operation: OperationIdentity,
+        revision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        try payload.validate(scope: sourceScope, generations: sourceGenerations)
+        let bytes = try RecoveryRecordCodec.encode(payload, kind: .binding, key: key)
+        guard bytes.count <= RecoveryRecordCodec.maximumBytes else {
+            throw PrivateStoreFailure.make(.invalidInput, operation: operation, scope: sourceScope)
+        }
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: sourceScope) }
+        let row: NSManagedObject
+        if let existing = rows.first {
+            guard existing.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                  existing.value(forKey: "recordTypeCode") as? Int16 == RecoveryRecordKind.binding.rawValue else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: sourceScope)
+            }
+            row = existing
+        } else {
+            row = NSManagedObject(entity: try entity(named: "OwnerRecord", in: context), insertInto: context)
+        }
+        row.setValue(key, forKey: "keyFingerprint")
+        row.setValue(Int16.min, forKey: "ownerCode")
+        row.setValue(RecoveryRecordKind.binding.rawValue, forKey: "recordTypeCode")
+        row.setValue(try PrivatePersistenceKey.encode(sourceScope), forKey: "scopeData")
+        row.setValue(try PrivatePersistenceKey.encode(sourceGenerations), forKey: "generationsData")
+        row.setValue(try PrivatePersistenceKey.encode(operation), forKey: "operationData")
+        row.setValue(String(revision), forKey: "recordRevision")
+        row.setValue(Int64(1), forKey: "codecVersion")
+        row.setValue(bytes, forKey: "payload")
+    }
+
+    /// Reconciles an owner's durable physical bindings in the same Core Data transaction as
+    /// its owner-record mutation. Removed references lose their binding atomically; unknown or
+    /// malformed existing rows abort the owner commit instead of being silently discarded.
+    private static func replaceRecoveryBindings(
+        for sourceRecordDigest: String,
+        holder: StoreOwner,
+        identities: [RecoveryPhysicalResourceIdentity],
+        sourceScope: Scope,
+        sourceGenerations: ContextGenerations,
+        operation: OperationIdentity,
+        revision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        let wanted = Set(identities.map(\.stableIdentity))
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 100_001
+        request.predicate = NSPredicate(format: "recordTypeCode == %d", RecoveryRecordKind.binding.rawValue)
+        request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+        let rows = try context.fetch(request)
+        guard rows.count <= 100_000 else {
+            throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: sourceScope)
+        }
+        var keys = Set<String>()
+        for row in rows {
+            guard let key = row.value(forKey: "keyFingerprint") as? String,
+                  keys.insert(key).inserted,
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let bytes = row.value(forKey: "payload") as? Data,
+                  let rawKind = row.value(forKey: "recordTypeCode") as? Int16,
+                  let kind = RecoveryRecordKind(rawValue: rawKind), kind == .binding else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: sourceScope)
+            }
+            let rowScope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+            let rowGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+            guard try PrivatePersistenceKey.encode(rowScope) == scopeData,
+                  try PrivatePersistenceKey.encode(rowGenerations) == generationsData else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: sourceScope)
+            }
+            let binding = try RecoveryRecordCodec.decode(RecoveryBindingPayload.self, from: bytes, kind: kind, key: key)
+            try binding.validate(scope: rowScope, generations: rowGenerations)
+            guard key == RecoveryRecordCodec.key(
+                kind: kind,
+                identity: "\(binding.sourceRecordDigest):\(binding.identity.stableIdentity)"
+            ) else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: sourceScope)
+            }
+            if binding.sourceRecordDigest == sourceRecordDigest,
+               binding.holder == holder,
+               rowScope == sourceScope,
+               rowGenerations == sourceGenerations,
+               !wanted.contains(binding.identity.stableIdentity) {
+                context.delete(row)
+            }
+        }
+
+        for identity in identities.sorted(by: { $0.stableIdentity < $1.stableIdentity }) {
+            let binding = RecoveryBindingPayload(
+                identity: identity,
+                holder: holder,
+                sourceRecordDigest: sourceRecordDigest,
+                sourceRevision: revision,
+                operation: operation
+            )
+            let bindingKey = RecoveryRecordCodec.key(
+                kind: .binding,
+                identity: "\(sourceRecordDigest):\(identity.stableIdentity)"
+            )
+            try writeRecoveryBinding(
+                binding,
+                key: bindingKey,
+                sourceScope: sourceScope,
+                sourceGenerations: sourceGenerations,
+                operation: operation,
+                revision: revision,
+                in: context
+            )
+        }
+    }
+
+    /// Installation-wide V2 revision used by recovery CAS. The exact store writer instance and
+    /// migration lock remain private to Infrastructure.
+    func recoveryStoreRevision(schema: StoreSchema) async throws -> StoreRevision {
+        guard schema.version == Self.recoveryWriterSchemaVersion,
+              case .ready = readiness,
+              openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              let context = writerContext else { throw PrivateStoreFailure.make(.unavailable, phase: .acquiring) }
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let value = try await context.perform {
+                context.refreshAllObjects()
+                return try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return try StoreRevision(schemaID: schema.id, schemaVersion: schema.version,
+                                     scope: Scope(installationID: installationID),
+                                     generations: ContextGenerations(), value: value)
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
+    /// Persists an exclusive physical reservation with the installation revision CAS. This is
+    /// an internal admission primitive; owner approval and deletion remain unavailable at P11.
+    func reserveRecoveryResource(
+        _ identity: RecoveryPhysicalResourceIdentity,
+        id: UUID,
+        operation: OperationIdentity,
+        expectedStoreRevision: StoreRevision,
+        schema: StoreSchema
+    ) async throws -> StoreRevision {
+        guard schema.version == Self.recoveryWriterSchemaVersion,
+              identity.installationID == installationID,
+              expectedStoreRevision.scope == (try Scope(installationID: installationID)),
+              expectedStoreRevision.schemaID == schema.id,
+              expectedStoreRevision.schemaVersion == schema.version,
+              expectedStoreRevision.generations == ContextGenerations() else {
+            throw PrivateStoreFailure.make(.invalidInput, operation: operation, scope: identity.scope)
+        }
+        guard !Task.isCancelled else { throw PrivateStoreFailure.make(.cancelled, operation: operation, scope: identity.scope) }
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquireAdmissionBarrier()
+        do {
+            // A cancellation while waiting for readers must not create a reservation.
+            // Once admitted, commit and publication run to completion as one effect.
+            guard !Task.isCancelled else {
+                throw PrivateStoreFailure.make(.cancelled, operation: operation, scope: identity.scope)
+            }
+            guard case .ready = readiness, openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+                  let context = writerContext, let authority = storeAuthority, authority.isHeld else {
+                throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: identity.scope)
+            }
+            try await gate.requireReservationState(for: installationID, authority: authority)
+            let installationID = self.installationID
+            let next = try expectedStoreRevision.successor()
+            let unknown = PrivateStoreFailure.make(
+                .unknownOutcome, operation: operation, scope: identity.scope, certainty: .unknown, phase: .committing
+            )
+            let identities: [RecoveryPhysicalResourceIdentity]
+            do {
+                identities = try await context.perform {
+                    context.refreshAllObjects()
+                    var saveAttempted = false
+                    do {
+                        let current = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                        guard current == expectedStoreRevision.value else {
+                            throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: identity.scope)
+                        }
+                        let recovery = try Self.readRecoveryRows(
+                            schema: schema, installationID: installationID, revision: current, in: context
+                        )
+                        guard recovery.count < 100_000 else {
+                            throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: identity.scope)
+                        }
+                        guard !recovery.reservationIDs.contains(id),
+                              !recovery.identities.contains(where: { $0.conflicts(with: identity) }),
+                              !recovery.bindings.contains(where: { $0.conflicts(with: identity) }) else {
+                            throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: identity.scope)
+                        }
+                        try Self.validateUnreferencedReservation(identity, operation: operation, in: context)
+                        let key = RecoveryRecordCodec.key(kind: .reservation, identity: identity.stableIdentity)
+                        let payload = RecoveryReservationPayload(id: id, identity: identity, operation: operation,
+                                                                 expectedStoreRevision: current)
+                        try payload.validate(scope: identity.scope, generations: identity.generations)
+                        let row = NSManagedObject(entity: try Self.entity(named: "OwnerRecord", in: context), insertInto: context)
+                        row.setValue(key, forKey: "keyFingerprint")
+                        row.setValue(Int16.min, forKey: "ownerCode")
+                        row.setValue(RecoveryRecordKind.reservation.rawValue, forKey: "recordTypeCode")
+                        row.setValue(try PrivatePersistenceKey.encode(identity.scope), forKey: "scopeData")
+                        row.setValue(try PrivatePersistenceKey.encode(identity.generations), forKey: "generationsData")
+                        row.setValue(try PrivatePersistenceKey.encode(operation), forKey: "operationData")
+                        row.setValue(String(next.value), forKey: "recordRevision")
+                        row.setValue(Int64(1), forKey: "codecVersion")
+                        row.setValue(try RecoveryRecordCodec.encode(payload, kind: .reservation, key: key), forKey: "payload")
+                        try Self.incrementStoreRevision(schema: schema, installationID: installationID, in: context)
+                        let nextFences = recovery.identities + [identity]
+                        saveAttempted = true
+                        try context.save()
+                        return nextFences
+                    } catch {
+                        context.rollback()
+                        if saveAttempted { throw unknown }
+                        throw error
+                    }
+                }
+                if let afterReservationSave {
+                    do { try await afterReservationSave() } catch { throw unknown }
+                }
+            } catch let failure as Failure where failure.code == .unknownOutcome || failure.code == .integrityFailure {
+                // The durable save or the prior fence set could not be established. Physical
+                // admission stays unavailable until a fresh open restores durable evidence.
+                await gate.suspendReservations(for: installationID)
+                throw failure
+            }
+            // The already validated fence set is published before this barrier releases.
+            // No fetch or fallible receipt construction occurs after the save.
+            await gate.restoreReservations(for: installationID, authority: authority, identities: identities)
+            await gate.release()
+            return next
+        } catch {
+            await gate.release()
+            throw (error as? Failure) ?? PrivateStoreFailure.make(
+                .persistenceFailure, operation: operation, scope: identity.scope, phase: .committing
+            )
+        }
     }
 
     static func makeModel() -> NSManagedObjectModel {
@@ -4086,20 +4875,66 @@ private struct PrivateStoreOpenWaiter {
     let continuation: CheckedContinuation<StoreReadiness, Error>
 }
 
-private actor PrivateStoreProcessGate {
+/// Immutable fence view protected by an in-flight admission until the effect returns.
+struct PrivateStoreResourceAdmission: Sendable {
+    fileprivate let authority: StoreMigrationAuthority?
+    fileprivate let fences: [RecoveryPhysicalResourceIdentity]
+
+    func validate(
+        _ identity: RecoveryPhysicalResourceIdentity?,
+        scope: Scope,
+        storage: RecoveryPhysicalResourceIdentity.Storage? = nil
+    ) throws {
+        let conflicts = fences.contains { reservation in
+            guard reservation.installationID == scope.installationID else { return false }
+            if let identity { return identity.conflicts(with: reservation) }
+            return storage == nil || reservation.storage == storage
+        }
+        if conflicts {
+            throw PrivateStoreFailure.make(.userRejected, scope: scope, phase: .validating)
+        }
+    }
+
+    var hasProtectedFileReservations: Bool {
+        fences.contains { $0.storage == .files }
+    }
+}
+
+actor PrivateStoreProcessGate {
     static let shared = PrivateStoreProcessGate()
+
+    private struct ReservationState {
+        var authorities: [StoreMigrationAuthority]
+        var fences: [RecoveryPhysicalResourceIdentity]
+        var isVerified: Bool
+    }
 
     private var held = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var activeResourceAdmissions = 0
+    private var admissionDrainWaiters: [CheckedContinuation<Void, Never>] = []
+    private var reservationStates: [InstallationID: ReservationState] = [:]
     private var currentProcessTemporalIncarnations: [String: [String: PrivateTemporalRecordIncarnation]] = [:]
     private let committedEventChanges = CommittedEventChangeSignal()
+
+#if DEBUG
+    private var queuedEntryObservers: [CheckedContinuation<Void, Never>] = []
+    private var resourceDrainObservers: [CheckedContinuation<Void, Never>] = []
+#endif
 
     func acquire() async {
         if !held {
             held = true
             return
         }
-        await withCheckedContinuation { waiters.append($0) }
+        await withCheckedContinuation {
+            waiters.append($0)
+#if DEBUG
+            let observers = queuedEntryObservers
+            queuedEntryObservers.removeAll()
+            for observer in observers { observer.resume() }
+#endif
+        }
     }
 
     func release() {
@@ -4108,6 +4943,119 @@ private actor PrivateStoreProcessGate {
         } else {
             waiters.removeFirst().resume()
         }
+    }
+
+    /// Acquires the short process mutex and waits for already admitted resource operations to
+    /// finish. The mutex remains held until `release`, preventing a new operation from entering
+    /// between the drain and an authoritative store transition.
+    func acquireAdmissionBarrier() async {
+        await acquire()
+        guard activeResourceAdmissions > 0 else { return }
+        await withCheckedContinuation {
+            admissionDrainWaiters.append($0)
+#if DEBUG
+            let observers = resourceDrainObservers
+            resourceDrainObservers.removeAll()
+            for observer in observers { observer.resume() }
+#endif
+        }
+    }
+
+    /// Converts the currently held short mutex into an in-flight resource admission. The
+    /// operation no longer holds the mutex, so unrelated file locks and resource work can
+    /// progress concurrently. Reservations and store transitions wait for this lease to drain.
+    private func beginResourceAdmission(scope: Scope, requireLoaded: Bool) async throws -> PrivateStoreResourceAdmission {
+        await acquire()
+        defer { release() }
+        guard !Task.isCancelled else { throw PrivateStoreFailure.make(.cancelled, scope: scope, phase: .acquiring) }
+        let state = reservationStates[scope.installationID]
+        let authority = state?.authorities.first(where: { $0.isHeld })
+        let lease: StoreMigrationAuthority?
+        if let state, let authority {
+            guard state.isVerified, let retained = try? authority.retainForResourceAdmission() else {
+                throw PrivateStoreFailure.make(.unavailable, scope: scope, phase: .acquiring)
+            }
+            lease = retained
+        } else {
+            // Isolated adapter fixtures can run without a database. An unavailable or
+            // previously fenced installation never turns into an unfenced fixture.
+            guard !requireLoaded, state?.isVerified != false, state?.fences.isEmpty != false else {
+                throw PrivateStoreFailure.make(.unavailable, scope: scope, phase: .acquiring)
+            }
+            lease = nil
+        }
+        activeResourceAdmissions += 1
+        return PrivateStoreResourceAdmission(authority: lease, fences: state?.fences ?? [])
+    }
+
+    private func finishResourceAdmission(_ admission: PrivateStoreResourceAdmission) {
+        admission.authority?.close()
+        activeResourceAdmissions -= 1
+        guard activeResourceAdmissions == 0 else { return }
+        let waiters = admissionDrainWaiters
+        admissionDrainWaiters.removeAll(keepingCapacity: false)
+        for waiter in waiters { waiter.resume() }
+    }
+
+    /// Run synchronous adapter work outside the short mutex while keeping the fence view and
+    /// cross-process authority alive. Every exit drains the admission before returning.
+    func withResourceAdmission<Result: Sendable>(
+        scope: Scope,
+        requireLoaded: Bool,
+        isolation: isolated (any Actor)? = #isolation,
+        _ work: (PrivateStoreResourceAdmission) throws -> Result
+    ) async throws -> Result {
+        let admission = try await beginResourceAdmission(scope: scope, requireLoaded: requireLoaded)
+        do {
+            let result = try work(admission)
+            await finishResourceAdmission(admission)
+            return result
+        } catch {
+            await finishResourceAdmission(admission)
+            throw error
+        }
+    }
+
+#if DEBUG
+    func waitForQueuedEntryForTesting() async {
+        guard waiters.isEmpty else { return }
+        await withCheckedContinuation { queuedEntryObservers.append($0) }
+    }
+
+    func waitForResourceDrainForTesting() async {
+        guard admissionDrainWaiters.isEmpty else { return }
+        await withCheckedContinuation { resourceDrainObservers.append($0) }
+    }
+#endif
+
+    func restoreReservations(
+        for installationID: InstallationID,
+        authority: StoreMigrationAuthority,
+        identities: [RecoveryPhysicalResourceIdentity]
+    ) {
+        var authorities = reservationStates[installationID]?.authorities.filter {
+            $0 !== authority && $0.isHeld && $0.rootURL == authority.rootURL
+        } ?? []
+        authorities.append(authority)
+        reservationStates[installationID] = ReservationState(authorities: authorities, fences: identities, isVerified: true)
+    }
+
+    func removeReservationAuthority(_ authority: StoreMigrationAuthority, for installationID: InstallationID) {
+        guard var state = reservationStates[installationID],
+              state.authorities.contains(where: { $0 === authority }) else { return }
+        state.authorities.removeAll { $0 === authority || !$0.isHeld }
+        reservationStates[installationID] = state.authorities.isEmpty ? nil : state
+    }
+
+    func requireReservationState(for installationID: InstallationID, authority: StoreMigrationAuthority) throws {
+        guard let state = reservationStates[installationID], state.isVerified,
+              state.authorities.contains(where: { $0 === authority }) else {
+            throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
+        }
+    }
+
+    func suspendReservations(for installationID: InstallationID) {
+        reservationStates[installationID]?.isVerified = false
     }
 
     func observeCommittedEventChanges(for operationID: OperationID) async throws -> CommittedEventChangeSubscription {
@@ -4149,7 +5097,7 @@ private actor PrivateStoreProcessGate {
     }
 #endif
 
-    func recordCurrentTemporalMutations(
+    fileprivate func recordCurrentTemporalMutations(
         storeIdentity: String,
         mutations: [PrivateTemporalMutationUpdate]
     ) {
@@ -4167,7 +5115,7 @@ private actor PrivateStoreProcessGate {
         currentProcessTemporalIncarnations[storeIdentity] = incarnations
     }
 
-    func invalidateCurrentTemporalMutations(
+    fileprivate func invalidateCurrentTemporalMutations(
         storeIdentity: String,
         mutations: [PrivateEncodedMutation]
     ) {
@@ -4178,7 +5126,7 @@ private actor PrivateStoreProcessGate {
         currentProcessTemporalIncarnations[storeIdentity] = incarnations
     }
 
-    func temporalValidity(
+    fileprivate func temporalValidity(
         storeIdentity: String,
         incarnation: PrivateTemporalRecordIncarnation
     ) -> PrivateOwnerRecordFreshness {

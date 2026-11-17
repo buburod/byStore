@@ -197,6 +197,12 @@ enum StoreMigrationError: Error, Equatable {
     case injectedFailure(StoreMigrationFaultPoint)
 }
 
+enum StoreWriterUpgradeResult: Equatable, Sendable {
+    case notRequired
+    case completed
+    case pending(sourceVersion: UInt32)
+}
+
 enum StoreMigrationStartupRecovery: Equatable, Sendable {
     case noAttempt
     case recoveredNoOp(attemptID: UUID)
@@ -223,6 +229,13 @@ enum StoreMigrationFaultPoint: String, Hashable, Sendable {
     case duringRollback
     case afterRollbackCompletion
     case recoveryCleanup
+    case writerUpgradeAfterSnapshot
+    case writerUpgradeBeforeIntent
+    case writerUpgradeAfterIntent
+    case writerUpgradeBeforeMarker
+    case writerUpgradeAfterMarker
+    case writerUpgradeDuringRestart
+    case writerUpgradeBeforeCompletion
 }
 
 /// Explicit, per-call fault plan for deterministic integration tests. Production callers use
@@ -268,6 +281,15 @@ final class StoreMigrationAuthority: @unchecked Sendable {
         let isOpen = !closed
         lock.unlock()
         return isOpen && registry.isHeld(for: rootURL)
+    }
+
+    /// Keep the cross-process lock through an admitted Vault/File effect even if the store
+    /// coordinator is deallocated while that effect is running.
+    func retainForResourceAdmission() throws -> StoreMigrationAuthority {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !closed else { throw StoreMigrationError.lockUnavailable }
+        return try registry.acquire(for: rootURL)
     }
 
     func close() {
@@ -445,6 +467,203 @@ enum StoreMigrator {
     static let maximumBusySteps = 256
     static let currentSchemaVersion: UInt32 = 1
 
+    /// Advances the writer protocol while keeping the Core Data model and application records
+    /// unchanged. The durable marker lives in existing metadata fields that V1 writers compare
+    /// before loading their writable coordinator. A protected snapshot plus a durable attempt
+    /// makes interruption before/after the marker reconcilable without replaying owner writes.
+    static func upgradeWriterProtocolV1ToV2(
+        storeURL: URL,
+        migrationDirectoryURL: URL,
+        schema: StoreSchema,
+        installationID: InstallationID,
+        model: NSManagedObjectModel,
+        authority: StoreMigrationAuthority,
+        faults: StoreMigrationFaultPlan = .none
+    ) throws -> StoreWriterUpgradeResult {
+        try validateAuthority(authority, migrationDirectory: migrationDirectoryURL, store: storeURL)
+        guard schema.version == 2 else { throw StoreMigrationError.invalidMigrationEvidence }
+        guard FileManager.default.fileExists(atPath: storeURL.path) else { return .notRequired }
+
+        let coordinators = StoreMigrationCoordinatorRegistry.shared
+        try coordinators.beginExclusiveMigration(for: storeURL)
+        defer { coordinators.endExclusiveMigration(for: storeURL) }
+
+        let identity = try privateStoreIdentity(at: storeURL, model: model)
+        guard identity.installationID == installationID.rawValue,
+              identity.schemaID == schema.id.rawValue,
+              identity.schemaVersion == 1 || identity.schemaVersion == 2 else {
+            throw StoreMigrationError.invalidSnapshot
+        }
+        var attempt = try readAttempt(under: migrationDirectoryURL)
+        let isWriterAttempt = attempt.map {
+            $0.sourceVersion == 1 && $0.destinationVersion == 2
+                && $0.schemaID == schema.id.rawValue
+                && $0.installationID == installationID.rawValue
+                && ($0.recoveryPhase?.hasPrefix("writer-protocol-v1-v2") == true)
+        } ?? false
+        if let attempt, attempt.phase != .completed, !isWriterAttempt {
+            return .pending(sourceVersion: attempt.sourceVersion)
+        }
+
+        if identity.schemaVersion == 2 {
+            guard isWriterAttempt, var completed = attempt,
+                  completed.phase != .completed else { return .notRequired }
+            guard (completed.phase == .migrationInProgress && completed.recoveryPhase == "writer-protocol-v1-v2-intent")
+                    || (completed.phase == .promotionCompleted && completed.recoveryPhase == "writer-protocol-v1-v2-verified") else {
+                return .pending(sourceVersion: 1)
+            }
+            try faults.check(.writerUpgradeDuringRestart)
+            guard let name = completed.snapshotName,
+                  let snapshotDigest = completed.snapshotDigest,
+                  let sourceContent = completed.sourceContentDigest,
+                  name == "snapshot-\(completed.attemptID.uuidString.lowercased()).sqlite",
+                  snapshotDigest == completed.sourceFamilyDigest else {
+                return .pending(sourceVersion: 1)
+            }
+            let sourceSchema = try StoreSchema(id: schema.id, version: 1, minimumReadableVersion: 1)
+            let snapshot = StoreMigrationSnapshot(
+                attemptID: completed.attemptID,
+                fileURL: migrationDirectoryURL.appendingPathComponent(name, isDirectory: false),
+                digest: snapshotDigest,
+                sourceSchemaID: schema.id.rawValue,
+                sourceVersion: 1,
+                installationID: installationID.rawValue
+            )
+            try verifySnapshot(snapshot, schema: sourceSchema, installationID: installationID, model: model)
+            guard try storeContentDigest(at: snapshot.fileURL, model: model) == sourceContent,
+                  try writerTransitionContentDigest(at: snapshot.fileURL, model: model)
+                    == writerTransitionContentDigest(at: storeURL, model: model) else {
+                return .pending(sourceVersion: 1)
+            }
+            try PrivateStore.validatePersistentRowsForWriterUpgrade(
+                at: storeURL, installationID: installationID, schema: schema, model: model
+            )
+            guard let sourceRevision = UInt64(try privateStoreIdentity(at: snapshot.fileURL, model: model).revisionValue) else {
+                return .pending(sourceVersion: 1)
+            }
+            let (expectedRevision, overflow) = sourceRevision.addingReportingOverflow(1)
+            guard !overflow,
+                  UInt64(identity.revisionValue) == expectedRevision else { return .pending(sourceVersion: 1) }
+            completed.phase = .promotionCompleted
+            completed.lastVerifiedAuthoritativeDigest = try fileDigest(storeURL)
+            completed.lastVerifiedAuthoritativeVersion = 2
+            completed.recoveryPhase = "writer-protocol-v1-v2-verified"
+            try writeAttempt(completed, under: migrationDirectoryURL)
+            try faults.check(.writerUpgradeBeforeCompletion)
+            completed.phase = .completed
+            completed.recoveryPhase = "writer-protocol-v1-v2-completed"
+            try writeAttempt(completed, under: migrationDirectoryURL)
+            return .completed
+        }
+
+        guard schema.canRead(version: 1) else { return .pending(sourceVersion: 1) }
+        if let existing = attempt, existing.phase == .completed {
+            attempt = nil
+        }
+        var current = attempt
+        if !isWriterAttempt || current == nil {
+            try PrivateStore.validatePersistentRowsForWriterUpgrade(
+                at: storeURL,
+                installationID: installationID,
+                schema: try StoreSchema(id: schema.id, version: 1, minimumReadableVersion: 1),
+                model: model
+            )
+            let sourceSchema = try StoreSchema(id: schema.id, version: 1, minimumReadableVersion: 1)
+            _ = try createProtectedSnapshot(
+                of: storeURL,
+                under: migrationDirectoryURL,
+                installationID: installationID,
+                schema: sourceSchema,
+                model: model,
+                authority: authority,
+                destinationVersion: 2,
+                initialRecoveryPhase: "writer-protocol-v1-v2-snapshot",
+                faults: faults
+            )
+            try faults.check(.writerUpgradeAfterSnapshot)
+            current = try readAttempt(under: migrationDirectoryURL)
+        }
+
+        guard var intent = current,
+              intent.sourceVersion == 1, intent.destinationVersion == 2,
+              intent.schemaID == schema.id.rawValue,
+              intent.installationID == installationID.rawValue,
+              let snapshotName = intent.snapshotName,
+              let snapshotDigest = intent.snapshotDigest else {
+            return .pending(sourceVersion: 1)
+        }
+        if intent.phase == .snapshotPrepared {
+            try faults.check(.writerUpgradeBeforeIntent)
+            intent.phase = .migrationInProgress
+            intent.recoveryPhase = "writer-protocol-v1-v2-intent"
+            try writeAttempt(intent, under: migrationDirectoryURL)
+            try faults.check(.writerUpgradeAfterIntent)
+        } else if intent.phase != .migrationInProgress || intent.recoveryPhase != "writer-protocol-v1-v2-intent" {
+            return .pending(sourceVersion: 1)
+        }
+
+        let snapshotURL = migrationDirectoryURL.appendingPathComponent(snapshotName, isDirectory: false)
+        let sourceSchema = try StoreSchema(id: schema.id, version: 1, minimumReadableVersion: 1)
+        let snapshot = StoreMigrationSnapshot(
+            attemptID: intent.attemptID,
+            fileURL: snapshotURL,
+            digest: snapshotDigest,
+            sourceSchemaID: schema.id.rawValue,
+            sourceVersion: 1,
+            installationID: installationID.rawValue
+        )
+        try verifySnapshot(snapshot, schema: sourceSchema, installationID: installationID, model: model)
+        guard let sourceContent = intent.sourceContentDigest,
+              try storeContentDigest(at: snapshotURL, model: model) == sourceContent,
+              try storeContentDigest(at: storeURL, model: model) == sourceContent,
+              try identityDigest(identity) == intent.sourceIdentityDigest else {
+            return .pending(sourceVersion: 1)
+        }
+        if try privateStoreIdentity(at: storeURL, model: model).schemaVersion == 1 {
+            try faults.check(.writerUpgradeBeforeMarker)
+            try PrivateStore.applyWriterProtocolVersion(
+                at: storeURL,
+                installationID: installationID,
+                schemaID: schema.id,
+                sourceVersion: 1,
+                destinationVersion: 2,
+                model: model
+            )
+            try setProtection(at: storeURL, directory: false)
+            try synchronizeFile(storeURL)
+            try verifySQLiteIntegrity(at: storeURL)
+            try faults.check(.writerUpgradeAfterMarker)
+        }
+        let live = try privateStoreIdentity(at: storeURL, model: model)
+        let snapshotIdentity = try privateStoreIdentity(at: snapshotURL, model: model)
+        guard let sourceRevision = UInt64(snapshotIdentity.revisionValue) else {
+            return .pending(sourceVersion: 1)
+        }
+        let (expectedRevision, overflow) = sourceRevision.addingReportingOverflow(1)
+        guard !overflow, live.schemaVersion == 2,
+              live.installationID == installationID.rawValue,
+              live.schemaID == schema.id.rawValue,
+              UInt64(live.revisionValue) == expectedRevision,
+              try storeContentDigest(at: snapshotURL, model: model) == sourceContent,
+              try writerTransitionContentDigest(at: storeURL, model: model)
+                == writerTransitionContentDigest(at: snapshotURL, model: model) else {
+            return .pending(sourceVersion: 1)
+        }
+        try PrivateStore.validatePersistentRowsForWriterUpgrade(
+            at: storeURL, installationID: installationID, schema: schema, model: model
+        )
+        try faults.check(.writerUpgradeBeforeCompletion)
+        intent.phase = .promotionCompleted
+        intent.lastVerifiedAuthoritativeDigest = try fileDigest(storeURL)
+        intent.lastVerifiedAuthoritativeVersion = 2
+        intent.recoveryPhase = "writer-protocol-v1-v2-verified"
+        try writeAttempt(intent, under: migrationDirectoryURL)
+        intent.phase = .completed
+        intent.recoveryPhase = "writer-protocol-v1-v2-completed"
+        try writeAttempt(intent, under: migrationDirectoryURL)
+        return .completed
+    }
+
     static func acquireExclusiveAuthority(in rootURL: URL) throws -> StoreMigrationAuthority {
         try StoreMigrationAuthorityRegistry.shared.acquire(for: rootURL)
     }
@@ -524,6 +743,7 @@ enum StoreMigrator {
         model: NSManagedObjectModel,
         authority: StoreMigrationAuthority,
         destinationVersion: UInt32? = nil,
+        initialRecoveryPhase: String? = nil,
         faults: StoreMigrationFaultPlan = .none
     ) throws -> StoreMigrationSnapshot {
         try validateAuthority(authority, migrationDirectory: migrationDirectoryURL, store: sourceURL)
@@ -582,6 +802,7 @@ enum StoreMigrator {
                 sourceStoreDigest: try fileDigest(sourceURL),
                 sourceContentDigest: snapshotContentDigest,
                 sourceIdentityDigest: try identityDigest(sourceIdentity),
+                recoveryPhase: initialRecoveryPhase,
                 phase: .snapshotPrepared,
                 snapshotName: snapshotURL.lastPathComponent,
                 snapshotDigest: snapshotDigest
@@ -1345,6 +1566,11 @@ enum StoreMigrator {
             // explicit route from the currently stored schema to a newer requested schema.
             return .alreadyCompleted(attemptID: attempt.attemptID)
         }
+        if attempt.recoveryPhase?.hasPrefix("writer-protocol-v1-v2-") == true {
+            // Only writer-protocol startup can resume this intent. The migration-only
+            // engine must not translate it into a V1 rollback or admit a V1 writer.
+            return .recoveryRequired(attemptID: attempt.attemptID, sourceVersion: attempt.sourceVersion)
+        }
 
         let coordinators = StoreMigrationCoordinatorRegistry.shared
         try coordinators.beginExclusiveMigration(for: storeURL)
@@ -1745,6 +1971,7 @@ enum StoreMigrator {
     private static func storeContentDigest(
         at url: URL,
         model: NSManagedObjectModel,
+        normalizeWriterMetadata: Bool = false
     ) throws -> String {
         try validatePrivateRegularFile(url)
         try verifySQLiteIntegrity(at: url)
@@ -1784,10 +2011,13 @@ enum StoreMigrator {
                     for attribute in attributes {
                         appendString(attribute.name, to: &row)
                         appendString(String(attribute.attributeType.rawValue), to: &row)
-                        let value = try canonicalAttributeValue(
-                            object.value(forKey: attribute.name),
-                            type: attribute.attributeType
+                        let isWriterMetadata = normalizeWriterMetadata && (
+                            (entityName == "StoreMetadata" && ["schemaVersion", "revisionValue"].contains(attribute.name))
+                                || (entityName == "ScopeRevision" && attribute.name == "schemaVersion")
                         )
+                        let value = isWriterMetadata
+                            ? Data("writer-protocol-transition".utf8)
+                            : try canonicalAttributeValue(object.value(forKey: attribute.name), type: attribute.attributeType)
                         appendFrame(value, to: &row)
                     }
                     return row
@@ -1799,6 +2029,10 @@ enum StoreMigrator {
             }
             return digest(canonical)
         }
+    }
+
+    private static func writerTransitionContentDigest(at url: URL, model: NSManagedObjectModel) throws -> String {
+        try storeContentDigest(at: url, model: model, normalizeWriterMetadata: true)
     }
 
     private static func canonicalAttributeValue(_ value: Any?, type: NSAttributeType) throws -> Data {

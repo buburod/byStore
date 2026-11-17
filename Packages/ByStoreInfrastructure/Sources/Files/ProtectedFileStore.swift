@@ -145,6 +145,7 @@ public actor ProtectedFileStore {
     private let exportLeases: ProtectedFileExportLeaseRegistry
     private let maximumBytes: UInt64
     private let fault: (@Sendable (ProtectedFileFaultPoint) -> Int32?)?
+    private let requiresReservationFence: Bool
     private let sessionID = UUID()
 
     private var roots: [String: ProtectedFileRootContext] = [:]
@@ -168,6 +169,7 @@ public actor ProtectedFileStore {
         self.exportLeases = exportLeases
         self.maximumBytes = Self.maximumFileBytes
         self.fault = nil
+        self.requiresReservationFence = true
         let manager = FileManager.default
         let support = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
@@ -202,31 +204,36 @@ public actor ProtectedFileStore {
         self.exportLeases = exportLeases ?? ProtectedFileExportLeaseRegistry(clock: clock)
         self.maximumBytes = max(1, min(maximumBytes, Self.maximumFileBytes))
         self.fault = fault
+        self.requiresReservationFence = false
     }
 
     /// Executes one typed file command. Authorization and cancellation are checked before and
     /// after source borrowing and immediately before effectful filesystem operations.
     public func files(_ command: ProtectedFileCommand, authorization: FileScope) async throws -> FileReceipt {
         do {
-            try command.validate(authorization: authorization, at: clock.now())
-            guard authorization.scope.installationID == installationID else {
-                throw ProtectedFileFailure.make(.userRejected, operation: command.operation, scope: command.scope)
-            }
-            guard !Task.isCancelled else {
-                throw ProtectedFileFailure.make(.cancelled, operation: command.operation, scope: command.scope, domain: .cancellation, certainty: .cancelled)
-            }
-            let root = try rootContext(for: authorization)
-            switch command {
-            case .stage(let stage):
-                return try stageFile(stage, command: command, authorization: authorization, root: root)
-            case .promote(let file, let expectedRevision):
-                return try promote(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root)
-            case .read(let file, let requestedDeadline):
-                return try issueReadLease(file, requestedDeadline: requestedDeadline, command: command, authorization: authorization, root: root)
-            case .remove(let file, let expectedRevision):
-                return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: false)
-            case .cleanupStage(let file, let expectedRevision):
-                return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: true)
+            return try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: authorization.scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                try validateAgain(command, authorization: authorization)
+                for identity in reservationIdentities(for: command, authorization: authorization) {
+                    try admission.validate(identity, scope: authorization.scope, storage: .files)
+                }
+                if case .stage(let staged) = command, case .transfer = staged.source {
+                    try admission.validate(nil, scope: authorization.scope)
+                }
+                let root = try rootContext(for: authorization, admission: admission)
+                switch command {
+                case .stage(let stage):
+                    return try stageFile(stage, command: command, authorization: authorization, root: root)
+                case .promote(let file, let expectedRevision):
+                    return try promote(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root)
+                case .read(let file, let requestedDeadline):
+                    return try issueReadLease(file, requestedDeadline: requestedDeadline, command: command, authorization: authorization, root: root)
+                case .remove(let file, let expectedRevision):
+                    return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: false)
+                case .cleanupStage(let file, let expectedRevision):
+                    return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: true)
+                }
             }
         } catch let failure as Failure {
             throw failure
@@ -237,36 +244,71 @@ public actor ProtectedFileStore {
         }
     }
 
+    private func reservationIdentities(
+        for command: ProtectedFileCommand,
+        authorization: FileScope
+    ) -> [RecoveryPhysicalResourceIdentity?] {
+        switch command {
+        case .stage(let stage):
+            var identities: [RecoveryPhysicalResourceIdentity?] = [
+                RecoveryPhysicalResourceIdentity.fromFileOutput(
+                    owner: authorization.owner,
+                    rootID: authorization.rootID,
+                    scope: stage.scope,
+                    resourceID: stage.id,
+                    generations: stage.generations
+                )
+            ]
+            switch stage.source {
+            case .existing(let file): identities.append(RecoveryPhysicalResourceIdentity.from(file))
+            case .artifact, .backup:
+                // The source adapter owns resolution of these opaque handles. The output
+                // root and the handle UUID cannot identify an independent physical source.
+                identities.append(nil)
+            case .transfer:
+                break // The caller checks both storage families for this opaque input.
+            }
+            return identities
+        case .promote(let file, _), .read(let file, _), .remove(let file, _), .cleanupStage(let file, _):
+            return [RecoveryPhysicalResourceIdentity.from(file)]
+        }
+    }
+
     /// Borrows bytes through a synchronous, nonescaping callback. The actor does not suspend
     /// while bytes are mapped; mutations queue behind it and a shared flock protects other stores.
     public func withBorrowedFile(
         _ lease: ProtectedFileReadLease,
         authorization: FileScope,
         using body: (UnsafeRawBufferPointer) throws -> Void
-    ) throws {
+    ) async throws {
         do {
-            let now = clock.now()
-            let command = ProtectedFileCommand.read(lease.file, leaseDeadline: lease.deadline)
-            try command.validate(authorization: authorization, at: now)
-            guard authorization.scope.installationID == installationID,
-                  lease.deadline.instant <= authorization.deadline.instant,
-                  readLeases[lease.id] == lease,
-                  !lease.deadline.isExpired(at: now) else {
-                throw ProtectedFileFailure.make(.staleGeneration, operation: lease.file.operation, scope: lease.file.scope)
-            }
-            guard !Task.isCancelled else {
-                throw ProtectedFileFailure.make(.cancelled, operation: lease.file.operation, scope: lease.file.scope, domain: .cancellation, certainty: .cancelled)
-            }
-            readLeases.removeValue(forKey: lease.id)
-            rememberSpent(lease.id)
-            let root = try rootContext(for: authorization)
-            try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.file.operation, scope: lease.file.scope)
-            defer { _ = flock(root.operationLockFD, LOCK_UN) }
-            let location = try locate(lease.file, root: root)
-            defer { location.close() }
-            try withVerifiedMapping(lease.file, location: location, until: lease.deadline, using: body)
-            guard !Task.isCancelled, !lease.deadline.isExpired(at: clock.now()) else {
-                throw unknownFailure(lease.file.operation, lease.file.scope)
+            try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: authorization.scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                let now = clock.now()
+                let command = ProtectedFileCommand.read(lease.file, leaseDeadline: lease.deadline)
+                try command.validate(authorization: authorization, at: now)
+                guard authorization.scope.installationID == installationID,
+                      lease.deadline.instant <= authorization.deadline.instant,
+                      readLeases[lease.id] == lease,
+                      !lease.deadline.isExpired(at: now) else {
+                    throw ProtectedFileFailure.make(.staleGeneration, operation: lease.file.operation, scope: lease.file.scope)
+                }
+                guard !Task.isCancelled else {
+                    throw ProtectedFileFailure.make(.cancelled, operation: lease.file.operation, scope: lease.file.scope, domain: .cancellation, certainty: .cancelled)
+                }
+                try admission.validate(RecoveryPhysicalResourceIdentity.from(lease.file), scope: lease.file.scope, storage: .files)
+                readLeases.removeValue(forKey: lease.id)
+                rememberSpent(lease.id)
+                let root = try rootContext(for: authorization, admission: admission)
+                try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.file.operation, scope: lease.file.scope)
+                defer { _ = flock(root.operationLockFD, LOCK_UN) }
+                let location = try locate(lease.file, root: root)
+                defer { location.close() }
+                try withVerifiedMapping(lease.file, location: location, until: lease.deadline, using: body)
+                guard !Task.isCancelled, !lease.deadline.isExpired(at: clock.now()) else {
+                    throw unknownFailure(lease.file.operation, lease.file.scope)
+                }
             }
         } catch let failure as Failure {
             throw failure
@@ -283,46 +325,55 @@ public actor ProtectedFileStore {
         _ lease: ExportLease,
         authorization: FileScope,
         using body: (UnsafeRawBufferPointer) throws -> Void
-    ) throws {
+    ) async throws {
         do {
-            let now = clock.now()
-            guard authorization.owner == lease.owner,
-                  authorization.rootID == lease.rootID,
-                  authorization.operation == lease.operation,
-                  authorization.scope == lease.scope,
-                  authorization.generations == lease.generations,
-                  authorization.allowedActions.contains(.read),
-                  authorization.scope.installationID == installationID,
-                  !authorization.deadline.isExpired(at: now),
-                  !lease.deadline.isExpired(at: now) else {
-                throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
-            }
-            guard !Task.isCancelled else {
-                throw ProtectedFileFailure.make(.cancelled, operation: lease.operation, scope: lease.scope, domain: .cancellation, certainty: .cancelled)
-            }
-            let root = try rootContext(for: authorization)
-            guard let staged = root.stagedReferences[lease.stagedOutputID],
-                  staged.operation == lease.operation,
-                  staged.owner == lease.owner,
-                  staged.rootID == lease.rootID,
-                  staged.scope == lease.scope,
-                  staged.generations == lease.generations else {
-                throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
-            }
-            try ProtectedFileCommand.read(staged, leaseDeadline: lease.deadline).validate(authorization: authorization, at: now)
-            try exportLeases.beginBorrow(lease, at: now)
-            defer { exportLeases.finishBorrow(lease) }
-            try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.operation, scope: lease.scope)
-            defer { _ = flock(root.operationLockFD, LOCK_UN) }
-            let location = try locate(staged, root: root)
-            defer { location.close() }
-            try applyProtection(.complete, path: location.path, descriptor: location.directoryFD, directory: true)
-            let dataFD = try openData(location.directoryFD)
-            defer { Darwin.close(dataFD) }
-            try applyProtection(.complete, path: location.path + "/data", descriptor: dataFD, directory: false)
-            try withVerifiedMapping(staged, location: location, until: lease.deadline, using: body)
-            guard !Task.isCancelled, !lease.deadline.isExpired(at: clock.now()) else {
-                throw unknownFailure(lease.operation, lease.scope)
+            try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: authorization.scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                let now = clock.now()
+                guard authorization.owner == lease.owner,
+                      authorization.rootID == lease.rootID,
+                      authorization.operation == lease.operation,
+                      authorization.scope == lease.scope,
+                      authorization.generations == lease.generations,
+                      authorization.allowedActions.contains(.read),
+                      authorization.scope.installationID == installationID,
+                      !authorization.deadline.isExpired(at: now),
+                      !lease.deadline.isExpired(at: now) else {
+                    throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
+                }
+                guard !Task.isCancelled else {
+                    throw ProtectedFileFailure.make(.cancelled, operation: lease.operation, scope: lease.scope, domain: .cancellation, certainty: .cancelled)
+                }
+                let target = RecoveryPhysicalResourceIdentity.fromFileOutput(
+                    owner: lease.owner, rootID: lease.rootID, scope: lease.scope,
+                    resourceID: lease.stagedOutputID, generations: lease.generations
+                )
+                try admission.validate(target, scope: lease.scope, storage: .files)
+                let root = try rootContext(for: authorization, admission: admission)
+                guard let staged = root.stagedReferences[lease.stagedOutputID],
+                      staged.operation == lease.operation,
+                      staged.owner == lease.owner,
+                      staged.rootID == lease.rootID,
+                      staged.scope == lease.scope,
+                      staged.generations == lease.generations else {
+                    throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+                }
+                try ProtectedFileCommand.read(staged, leaseDeadline: lease.deadline).validate(authorization: authorization, at: now)
+                try exportLeases.beginBorrow(lease, at: now)
+                defer { exportLeases.finishBorrow(lease) }
+                try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.operation, scope: lease.scope)
+                defer { _ = flock(root.operationLockFD, LOCK_UN) }
+                let location = try locate(staged, root: root)
+                defer { location.close() }
+                try applyProtection(.complete, path: location.path, descriptor: location.directoryFD, directory: true)
+                let dataFD = try openData(location.directoryFD)
+                defer { Darwin.close(dataFD) }
+                try applyProtection(.complete, path: location.path + "/data", descriptor: dataFD, directory: false)
+                try withVerifiedMapping(staged, location: location, until: lease.deadline, using: body)
+                guard !Task.isCancelled, !lease.deadline.isExpired(at: clock.now()) else {
+                    throw unknownFailure(lease.operation, lease.scope)
+                }
             }
         } catch let failure as Failure {
             throw failure
@@ -376,7 +427,7 @@ public actor ProtectedFileStore {
             var written: UInt64 = 0
             do {
                 guard let descriptor = dataFD else { throw ProtectedFilePOSIXError(EBADF) }
-                try streamSource(stage.source, authorization: authorization, stage: stage, into: descriptor, hasher: &hasher, byteCount: &written)
+                try streamSource(stage.source, authorization: authorization, stage: stage, root: root, into: descriptor, hasher: &hasher, byteCount: &written)
                 guard written == stage.byteCount else { throw ProtectedFilePOSIXError(EINVAL) }
                 let digest = try SHA256Digest(bytes: Data(hasher.finalize()))
                 guard digest == stage.digest else { throw ProtectedFilePOSIXError(EBADMSG) }
@@ -654,6 +705,7 @@ public actor ProtectedFileStore {
         _ source: ProtectedFileSource,
         authorization: FileScope,
         stage: ProtectedFileStage,
+        root: ProtectedFileRootContext,
         into descriptor: Int32,
         hasher: inout SHA256,
         byteCount: inout UInt64
@@ -687,7 +739,6 @@ public actor ProtectedFileStore {
                   file.scope == authorization.scope, file.generations == authorization.generations else {
                 throw ProtectedFileFailure.make(.userRejected, operation: stage.operation, scope: stage.scope)
             }
-            let root = try rootContext(for: authorization)
             guard let location = try locateIfPresent(file, root: root) else {
                 throw ProtectedFileFailure.make(.staleGeneration, operation: stage.operation, scope: stage.scope)
             }
@@ -704,7 +755,7 @@ public actor ProtectedFileStore {
         }
     }
 
-    private func rootContext(for authorization: FileScope) throws -> ProtectedFileRootContext {
+    private func rootContext(for authorization: FileScope, admission: PrivateStoreResourceAdmission) throws -> ProtectedFileRootContext {
         guard authorization.scope.installationID == installationID else {
             throw ProtectedFileFailure.make(.userRejected, operation: authorization.operation, scope: authorization.scope)
         }
@@ -767,7 +818,11 @@ public actor ProtectedFileStore {
             guard flock(sessionLockFD, LOCK_EX | LOCK_NB) == 0 else { throw ProtectedFilePOSIXError(errno) }
             let currentSessionFD = try ensureDirectory(stagingFD, name: currentSession); opened.append(currentSessionFD)
             try applyDirectoryPolicy(path: stagingPath + "/" + currentSession, descriptor: currentSessionFD, excludedFromBackup: true)
-            try recoverAbandonedStages(stagingFD: stagingFD, sessionsFD: sessionsFD, currentSession: currentSession)
+            if !admission.hasProtectedFileReservations {
+                // The legacy session sweep can touch any candidate in the root, including
+                // candidates without a complete binding. Preserve them while files are fenced.
+                try recoverAbandonedStages(stagingFD: stagingFD, sessionsFD: sessionsFD, currentSession: currentSession)
+            }
             let context = ProtectedFileRootContext(
                 key: digest, path: path, rootFD: rootFD, stagingFD: stagingFD, objectsFD: objectsFD,
                 sessionsFD: sessionsFD, tombstonesFD: tombstonesFD, operationLockFD: openedOperationLockFD,
