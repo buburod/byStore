@@ -30,6 +30,7 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
     private var states: [UUID: State] = [:]
     private var order: [UUID] = []
     private var outputClaims: [UUID: UUID] = [:]
+    private var epoch: UInt64 = 0
 
     public init(clock: any MonotonicClock = ProtectedFileSystemClock(), maximumClaims: Int = 512) {
         self.clock = clock
@@ -50,6 +51,7 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
         states[lease.id] = .claimed(lease)
         outputClaims[lease.stagedOutputID] = lease.id
         order.append(lease.id)
+        epoch &+= 1
     }
 
     /// Revokes a claimed handoff for its authorized owner. A borrow already in progress drains,
@@ -65,8 +67,10 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
         switch state {
         case .claimed:
             states[lease.id] = .revoked(lease)
+            epoch &+= 1
         case .borrowed:
             states[lease.id] = .revokedBorrowed(lease)
+            epoch &+= 1
         case .revoked, .revokedBorrowed:
             return
         case .spent:
@@ -83,6 +87,7 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
             throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
         }
         states[lease.id] = .borrowed(lease)
+        epoch &+= 1
     }
 
     fileprivate func finishBorrow(_ lease: ExportLease) {
@@ -92,14 +97,17 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
         switch state {
         case .borrowed:
             states[lease.id] = .spent(lease)
+            epoch &+= 1
         case .revokedBorrowed:
             states[lease.id] = .revoked(lease)
+            epoch &+= 1
         case .claimed, .revoked, .spent:
             return
         }
     }
 
     private func prune(at now: MonotonicInstant) {
+        let countBefore = states.count
         for id in order {
             guard let state = states[id] else { continue }
             switch state {
@@ -117,6 +125,22 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
             }
         }
         order.removeAll { states[$0] == nil }
+        if states.count != countBefore { epoch &+= 1 }
+    }
+
+    /// A bounded, metadata-only lease observation for protected-file recovery. The epoch
+    /// changes whenever claim, borrow, revocation, completion or expiry changes the live set.
+    fileprivate func recoverySnapshot(at now: MonotonicInstant) -> (epoch: UInt64, activeOutputIDs: Set<UUID>) {
+        lock.lock()
+        defer { lock.unlock() }
+        prune(at: now)
+        let active = Set(states.values.compactMap { state -> UUID? in
+            switch state {
+            case .claimed(let lease), .borrowed(let lease), .revokedBorrowed(let lease): lease.stagedOutputID
+            case .revoked, .spent: nil
+            }
+        })
+        return (epoch, active)
     }
 
     private static func lease(in state: State) -> ExportLease {
@@ -124,6 +148,122 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
         case .claimed(let lease), .borrowed(let lease), .revoked(let lease),
              .revokedBorrowed(let lease), .spent(let lease):
             lease
+        }
+    }
+}
+
+private struct ProtectedFileInventoryPhysicalIdentity: Hashable {
+    let device: UInt64
+    let inode: UInt64
+}
+
+private struct ProtectedFileInventorySnapshot {
+    let entries: [RecoveryStorageEntry]
+    let issue: RecoveryInventoryIssue?
+    let fingerprint: String
+    let inventoryRevision: UInt64
+    let storageEpoch: UInt64
+    let readLeaseEpoch: UInt64
+    let exportLeaseEpoch: UInt64
+    let protectionEpoch: UInt64
+}
+
+private struct ProtectedFileInventoryScan {
+    let query: RecoveryInventoryQuery
+    var entries: [RecoveryStorageEntry]
+    let fingerprint: String
+    let inventoryRevision: UInt64
+    let storageEpoch: UInt64
+    let readLeaseEpoch: UInt64
+    let exportLeaseEpoch: UInt64
+    let protectionEpoch: UInt64
+    var emittedCount: UInt64 = 0
+    var currentCursorID: UUID?
+    var cachedInputCursorID: UUID?
+    var cachedInputScannedCount: UInt64?
+    var cachedPage: RecoveryInventoryPage<RecoveryStorageEntry>?
+    var initialPage: RecoveryInventoryPage<RecoveryStorageEntry>?
+    var exhausted = false
+    var invalidated = false
+}
+
+private struct ProtectedFileInventoryRegistry {
+    var scans: [UUID: ProtectedFileInventoryScan] = [:]
+    var scanOrder: [UUID] = []
+    var cursorToScan: [UUID: UUID] = [:]
+    var initialQueryToScan: [RecoveryInventoryQuery: UUID] = [:]
+
+    mutating func retain(_ scan: ProtectedFileInventoryScan, for id: UUID) {
+        scans[id] = scan
+        scanOrder.append(id)
+    }
+
+    mutating func invalidate(
+        _ scan: inout ProtectedFileInventoryScan,
+        id: UUID,
+        preservingRetryCursor cursor: RecoveryInventoryCursor?,
+        with page: RecoveryInventoryPage<RecoveryStorageEntry>
+    ) {
+        scan.invalidated = true
+        scan.entries.removeAll(keepingCapacity: false)
+        scan.currentCursorID = nil
+        scan.initialPage = page
+        if let cursor {
+            scan.cachedInputCursorID = cursor.id
+            scan.cachedInputScannedCount = cursor.scannedCount
+            scan.cachedPage = page
+        } else {
+            scan.cachedInputCursorID = nil
+            scan.cachedInputScannedCount = nil
+            scan.cachedPage = nil
+        }
+        cursorToScan = cursorToScan.filter { $0.value != id || $0.key == cursor?.id }
+        scans[id] = scan
+    }
+
+    mutating func evictOldestTerminal() -> Bool {
+        guard let id = scanOrder.first(where: {
+                  guard let scan = scans[$0] else { return false }
+                  return scan.exhausted || scan.invalidated
+              }),
+              let scan = scans.removeValue(forKey: id) else { return false }
+        scanOrder.removeAll { $0 == id }
+        cursorToScan = cursorToScan.filter { $0.value != id }
+        if initialQueryToScan[scan.query] == id { initialQueryToScan.removeValue(forKey: scan.query) }
+        return true
+    }
+}
+
+private struct ProtectedFileInventoryAccumulator {
+    var entries: [RecoveryStorageEntry] = []
+    var issue: RecoveryInventoryIssue?
+    var remainingWork = 8_192
+    var transcript: [String] = []
+    var rootIdentities: [ProtectedFileInventoryPhysicalIdentity: String] = [:]
+    var dataIdentities: [ProtectedFileInventoryPhysicalIdentity: String] = [:]
+    var resourceIdentities: [String: RecoveryPhysicalResourceIdentity] = [:]
+    var observedBindingIdentities: Set<String> = []
+    var deadline: MonotonicDeadline?
+    var scope: Scope?
+
+    mutating func record(_ candidate: RecoveryInventoryIssue) {
+        guard let current = issue else { issue = candidate; return }
+        func priority(_ value: RecoveryInventoryIssue) -> Int {
+            switch value {
+            case .stale, .conflicting, .corrupt, .locked, .accessDenied: 5
+            case .unknownOwner, .unavailable: 4
+            case .partial, .unsupportedFamily: 3
+            }
+        }
+        if priority(candidate) > priority(current) { issue = candidate }
+    }
+
+    func check(at now: MonotonicInstant) throws {
+        if Task.isCancelled {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        if let deadline, deadline.isExpired(at: now) {
+            throw ResourceRecoveryStoreFailure.make(.deadlineExceeded, scope: scope)
         }
     }
 }
@@ -136,6 +276,9 @@ public actor ProtectedFileStore {
     public static let maximumRootContexts = 64
     public static let maximumTombstones = 4_096
     public static let maximumLeaseDurationNanoseconds: UInt64 = 120_000_000_000
+    static let maximumRetainedRecoveryInventorySessions = 16
+    static let maximumRecoveryInventoryRoots = 64
+    static let maximumRecoveryInventoryEntries = 8_192
 
     private let installationID: InstallationID
     private let baseURL: URL
@@ -144,6 +287,8 @@ public actor ProtectedFileStore {
     private let sourceAccess: (any ProtectedFileSourceAccess)?
     private let exportLeases: ProtectedFileExportLeaseRegistry
     private let maximumBytes: UInt64
+    private let recoveryInventorySessionLimit: Int
+    private let recoveryInventoryEntryLimit: Int
     private let fault: (@Sendable (ProtectedFileFaultPoint) -> Int32?)?
     private let requiresReservationFence: Bool
     private let sessionID = UUID()
@@ -154,6 +299,10 @@ public actor ProtectedFileStore {
     private var readLeases: [UUID: ProtectedFileReadLease] = [:]
     private var spentReadLeaseOrder: [UUID] = []
     private var spentReadLeases: Set<UUID> = []
+    private var storageEpoch: UInt64 = 0
+    private var readLeaseEpoch: UInt64 = 0
+    private var protectionEpoch: UInt64 = 0
+    private var recoveryInventory = ProtectedFileInventoryRegistry()
 
     /// Production initializer. The caller cannot select an absolute path or shared container.
     public init(
@@ -168,6 +317,8 @@ public actor ProtectedFileStore {
         self.sourceAccess = sourceAccess
         self.exportLeases = exportLeases
         self.maximumBytes = Self.maximumFileBytes
+        self.recoveryInventorySessionLimit = Self.maximumRetainedRecoveryInventorySessions
+        self.recoveryInventoryEntryLimit = Self.maximumRecoveryInventoryEntries
         self.fault = nil
         self.requiresReservationFence = true
         let manager = FileManager.default
@@ -192,6 +343,8 @@ public actor ProtectedFileStore {
         clock: any MonotonicClock = ProtectedFileSystemClock(),
         fileManager: FileManager = .default,
         maximumBytes: UInt64 = ProtectedFileStore.maximumFileBytes,
+        inventorySessionLimit: Int = ProtectedFileStore.maximumRetainedRecoveryInventorySessions,
+        inventoryEntryLimit: Int = ProtectedFileStore.maximumRecoveryInventoryEntries,
         fault: (@Sendable (ProtectedFileFaultPoint) -> Int32?)? = nil
     ) {
         self.installationID = installationID
@@ -203,6 +356,12 @@ public actor ProtectedFileStore {
         self.sourceAccess = sourceAccess
         self.exportLeases = exportLeases ?? ProtectedFileExportLeaseRegistry(clock: clock)
         self.maximumBytes = max(1, min(maximumBytes, Self.maximumFileBytes))
+        self.recoveryInventorySessionLimit = max(
+            1, min(inventorySessionLimit, Self.maximumRetainedRecoveryInventorySessions)
+        )
+        self.recoveryInventoryEntryLimit = max(
+            1, min(inventoryEntryLimit, Self.maximumRecoveryInventoryEntries)
+        )
         self.fault = fault
         self.requiresReservationFence = false
     }
@@ -210,6 +369,9 @@ public actor ProtectedFileStore {
     /// Executes one typed file command. Authorization and cancellation are checked before and
     /// after source borrowing and immediately before effectful filesystem operations.
     public func files(_ command: ProtectedFileCommand, authorization: FileScope) async throws -> FileReceipt {
+        // Even an unknown effect can have changed the physical namespace. Invalidate snapshots
+        // before dispatch so a lost result can never preserve a stale recovery observation.
+        storageEpoch &+= 1
         do {
             return try await PrivateStoreProcessGate.shared.withResourceAdmission(
                 scope: authorization.scope, requireLoaded: requiresReservationFence
@@ -242,6 +404,883 @@ public actor ProtectedFileStore {
         } catch {
             throw ProtectedFileFailure.make(.unavailable, operation: command.operation, scope: command.scope)
         }
+    }
+
+    /// Read-only storage discovery for M17. This deliberately does not use `rootContext`,
+    /// because opening a normal file context may reclaim abandoned staged data.
+    func recoveryStorageInventoryPage(
+        _ request: RecoveryInventoryRequest,
+        registeredBindings: [RecoveryPhysicalResourceIdentity]
+    ) async throws -> RecoveryInventoryPage<RecoveryStorageEntry> {
+        guard case .storage(let partition) = request.query.target,
+              case .files = partition.storage,
+              partition.scope.installationID == installationID,
+              request.query.view.revision.scope.installationID == installationID else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: request.query.view.revision.scope)
+        }
+        try request.query.view.validate(at: clock.now())
+        return try await PrivateStoreProcessGate.shared.withResourceAdmission(
+            scope: partition.scope, requireLoaded: requiresReservationFence
+        ) { admission in
+            try self.buildRecoveryStoragePage(request, partition: partition,
+                                              registeredBindings: registeredBindings,
+                                              admission: admission)
+        }
+    }
+
+    func endRecoveryInventory(_ view: ResourceRecoveryView) {
+        let remainingScans = recoveryInventory.scans.filter { $0.value.query.view != view }
+        let remainingIDs = Set(remainingScans.keys)
+        recoveryInventory.scans = remainingScans
+        recoveryInventory.scanOrder.removeAll { !remainingIDs.contains($0) }
+        recoveryInventory.cursorToScan = recoveryInventory.cursorToScan.filter { remainingIDs.contains($0.value) }
+        recoveryInventory.initialQueryToScan = recoveryInventory.initialQueryToScan.filter {
+            remainingIDs.contains($0.value)
+        }
+    }
+
+    var recoveryInventoryRetentionForTesting: (
+        sessionCount: Int,
+        snapshotEntryCount: Int,
+        cachedPageEntryCount: Int,
+        cursorMappingCount: Int
+    ) {
+        let scans = Array(recoveryInventory.scans.values)
+        return (
+            sessionCount: scans.count,
+            snapshotEntryCount: scans.reduce(0) { $0 + $1.entries.count },
+            cachedPageEntryCount: scans.reduce(0) {
+                $0 + ($1.initialPage?.entries.count ?? 0) + ($1.cachedPage?.entries.count ?? 0)
+            },
+            cursorMappingCount: recoveryInventory.cursorToScan.count
+        )
+    }
+
+    private func buildRecoveryStoragePage(
+        _ request: RecoveryInventoryRequest,
+        partition: RecoveryPartition,
+        registeredBindings: [RecoveryPhysicalResourceIdentity],
+        admission: PrivateStoreResourceAdmission
+    ) throws -> RecoveryInventoryPage<RecoveryStorageEntry> {
+        try request.query.view.validate(at: clock.now())
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+        }
+        let snapshot = try recoveryStorageSnapshot(
+            query: request.query, partition: partition,
+            registeredBindings: registeredBindings, admission: admission
+        )
+        var updated = recoveryInventory
+
+        if let cursor = request.after {
+            guard let scanID = updated.cursorToScan[cursor.id],
+                  var scan = updated.scans[scanID], scan.query == request.query else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            if scan.cachedInputCursorID == cursor.id,
+               scan.cachedInputScannedCount == cursor.scannedCount,
+               let cached = scan.cachedPage {
+                guard matches(snapshot, scan: scan) else {
+                    let stale = try incompleteRecoveryPage(request, issue: .stale)
+                    updated.invalidate(&scan, id: scanID, preservingRetryCursor: cursor, with: stale)
+                    recoveryInventory = updated
+                    return stale
+                }
+                return cached
+            }
+            guard !scan.invalidated, !scan.exhausted,
+                  scan.currentCursorID == cursor.id,
+                  cursor.scannedCount == scan.emittedCount else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            guard snapshot.issue == nil, matches(snapshot, scan: scan) else {
+                let stale = try incompleteRecoveryPage(request, issue: snapshot.issue == nil ? .stale : snapshot.issue!)
+                updated.invalidate(&scan, id: scanID, preservingRetryCursor: cursor, with: stale)
+                recoveryInventory = updated
+                return stale
+            }
+            let page = try advanceRecoveryStorageScan(&scan, request: request, scanID: scanID,
+                                                      registry: &updated)
+            updated.scans[scanID] = scan
+            recoveryInventory = updated
+            return page
+        }
+
+        if let scanID = updated.initialQueryToScan[request.query],
+           var scan = updated.scans[scanID], let cached = scan.initialPage {
+            guard matches(snapshot, scan: scan) else {
+                let stale = try incompleteRecoveryPage(request, issue: .stale)
+                updated.invalidate(&scan, id: scanID, preservingRetryCursor: nil, with: stale)
+                recoveryInventory = updated
+                return stale
+            }
+            return cached
+        }
+
+        if let issue = snapshot.issue {
+            let entries = Array(snapshot.entries.prefix(RecoveryInventoryPage<RecoveryStorageEntry>.capacity))
+            return try RecoveryInventoryPage(request: request, entries: entries, end: .incomplete(issue))
+        }
+        guard updated.scans.count < recoveryInventorySessionLimit
+                || updated.evictOldestTerminal() else {
+            return try incompleteRecoveryPage(request, issue: .unavailable)
+        }
+        let scanID = UUID()
+        var scan = ProtectedFileInventoryScan(
+            query: request.query, entries: snapshot.entries, fingerprint: snapshot.fingerprint,
+            inventoryRevision: snapshot.inventoryRevision, storageEpoch: snapshot.storageEpoch,
+            readLeaseEpoch: snapshot.readLeaseEpoch, exportLeaseEpoch: snapshot.exportLeaseEpoch,
+            protectionEpoch: snapshot.protectionEpoch
+        )
+        let page = try advanceRecoveryStorageScan(&scan, request: request, scanID: scanID,
+                                                  registry: &updated)
+        scan.initialPage = page
+        updated.retain(scan, for: scanID)
+        updated.initialQueryToScan[request.query] = scanID
+        recoveryInventory = updated
+        return page
+    }
+
+    private func advanceRecoveryStorageScan(
+        _ scan: inout ProtectedFileInventoryScan,
+        request: RecoveryInventoryRequest,
+        scanID: UUID,
+        registry: inout ProtectedFileInventoryRegistry
+    ) throws -> RecoveryInventoryPage<RecoveryStorageEntry> {
+        let start = Int(scan.emittedCount)
+        let endIndex = min(start + RecoveryInventoryPage<RecoveryStorageEntry>.capacity, scan.entries.count)
+        let entries = Array(scan.entries[start..<endIndex])
+        let (nextCount, overflow) = scan.emittedCount.addingReportingOverflow(UInt64(entries.count))
+        guard !overflow else {
+            throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: scan.query.view.revision.scope)
+        }
+        let pageEnd: RecoveryInventoryPageEnd
+        if endIndex == scan.entries.count {
+            scan.exhausted = true
+            scan.currentCursorID = nil
+            pageEnd = .complete(RecoveryInventoryAttestation(
+                id: UUID(), query: scan.query, inventoryRevision: scan.inventoryRevision,
+                scannedCount: nextCount
+            ))
+        } else {
+            let cursor = try RecoveryInventoryCursor(id: UUID(), query: scan.query, scannedCount: nextCount)
+            scan.currentCursorID = cursor.id
+            registry.cursorToScan[cursor.id] = scanID
+            pageEnd = .next(cursor)
+        }
+        let page = try RecoveryInventoryPage(request: request, entries: entries, end: pageEnd)
+        scan.emittedCount = nextCount
+        scan.cachedInputCursorID = request.after?.id
+        scan.cachedInputScannedCount = request.after?.scannedCount
+        scan.cachedPage = request.after == nil ? nil : page
+        if scan.exhausted {
+            // Retry pages contain the contractually replayable results. The full sorted
+            // snapshot is no longer needed once no continuation cursor remains.
+            scan.entries.removeAll(keepingCapacity: false)
+        }
+        return page
+    }
+
+    private func matches(_ snapshot: ProtectedFileInventorySnapshot,
+                         scan: ProtectedFileInventoryScan) -> Bool {
+        !scan.invalidated
+            && snapshot.issue == nil
+            && snapshot.fingerprint == scan.fingerprint
+            && snapshot.storageEpoch == scan.storageEpoch
+            && snapshot.readLeaseEpoch == scan.readLeaseEpoch
+            && snapshot.exportLeaseEpoch == scan.exportLeaseEpoch
+            && snapshot.protectionEpoch == scan.protectionEpoch
+    }
+
+    private func incompleteRecoveryPage(
+        _ request: RecoveryInventoryRequest,
+        issue: RecoveryInventoryIssue
+    ) throws -> RecoveryInventoryPage<RecoveryStorageEntry> {
+        try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(issue))
+    }
+
+    private func recoveryStorageSnapshot(
+        query: RecoveryInventoryQuery,
+        partition: RecoveryPartition,
+        registeredBindings: [RecoveryPhysicalResourceIdentity],
+        admission: PrivateStoreResourceAdmission
+    ) throws -> ProtectedFileInventorySnapshot {
+        let now = clock.now()
+        pruneReadLeases(at: now)
+        let readLeaseIDs = Set(readLeases.values.map { $0.file.id })
+        let exportSnapshot = exportLeases.recoverySnapshot(at: now)
+        let activeLeaseIDs = readLeaseIDs.union(exportSnapshot.activeOutputIDs)
+        let rootID: UUID
+        if case .files(let value) = partition.storage { rootID = value } else {
+            return incompleteProtectedFileSnapshot(.unsupportedFamily)
+        }
+        let matchingBindings = registeredBindings.filter {
+            $0.installationID == installationID
+                && $0.storage == .files
+                && $0.rootID == rootID
+                && $0.family == partition.family
+                && $0.owner == partition.owner
+                && $0.scope == partition.scope
+        }.sorted { $0.stableIdentity < $1.stableIdentity }
+        let unrelatedSameRoot = registeredBindings.contains {
+            $0.installationID == installationID && $0.storage == .files && $0.rootID == rootID
+                && ($0.family != partition.family || $0.owner != partition.owner || $0.scope != partition.scope)
+        }
+
+        var accumulator = ProtectedFileInventoryAccumulator()
+        accumulator.deadline = query.view.deadline
+        accumulator.scope = partition.scope
+        if unrelatedSameRoot { accumulator.record(.conflicting) }
+        if Set(matchingBindings.map(\.stableIdentity)).count != matchingBindings.count {
+            accumulator.record(.conflicting)
+        }
+        accumulator.transcript.append("view:\(query.view.revision.value)")
+        accumulator.transcript.append("root:\(rootID.uuidString.lowercased())")
+        accumulator.transcript.append("partition:\(partition.family.rawValue):\(partition.owner.rawValue)")
+        accumulator.transcript.append("scope:\(String(reflecting: partition.scope))")
+        accumulator.transcript.append("storageEpoch:\(storageEpoch)")
+        accumulator.transcript.append("readLeaseEpoch:\(readLeaseEpoch)")
+        accumulator.transcript.append("exportLeaseEpoch:\(exportSnapshot.epoch)")
+        accumulator.transcript.append("protectionEpoch:\(protectionEpoch)")
+        accumulator.transcript.append(contentsOf: matchingBindings.map { "binding:\($0.stableIdentity)" })
+        accumulator.transcript.append(contentsOf: activeLeaseIDs.sorted(by: { $0.uuidString < $1.uuidString }).map {
+            "activeLease:\($0.uuidString.lowercased())"
+        })
+
+        var generations = Set(matchingBindings.map(\.generations))
+        generations.insert(ContextGenerations())
+        let orderedGenerations = generations.sorted { generationSortKey($0) < generationSortKey($1) }
+        guard orderedGenerations.count <= Self.maximumRecoveryInventoryRoots else {
+            accumulator.record(.partial)
+            return finishProtectedFileSnapshot(accumulator, readLeaseEpoch: readLeaseEpoch,
+                                               exportLeaseEpoch: exportSnapshot.epoch)
+        }
+
+        var presentRootCount = 0
+        for generations in orderedGenerations {
+            try accumulator.check(at: clock.now())
+            let bindings = matchingBindings.filter { $0.generations == generations }
+            do {
+                guard let result = try inventoryRecoveryRoot(
+                    partition: partition, rootID: rootID, generations: generations,
+                    expectedBindings: matchingBindings, activeLeaseIDs: activeLeaseIDs,
+                    admission: admission, accumulator: &accumulator
+                ) else {
+                    if !bindings.isEmpty { accumulator.record(.partial) }
+                    accumulator.transcript.append("missingRoot:\(generationSortKey(generations))")
+                    continue
+                }
+                presentRootCount += 1
+                accumulator.transcript.append("rootIdentity:\(result.identity.device):\(result.identity.inode)")
+            } catch let error as ProtectedFilePOSIXError {
+                accumulator.record(inventoryIssue(for: error))
+                accumulator.transcript.append("rootFailure:\(generationSortKey(generations)):\(error.code)")
+            } catch let failure as Failure where failure.code == .cancelled || failure.code == .deadlineExceeded {
+                throw failure
+            } catch {
+                accumulator.record(.unavailable)
+                accumulator.transcript.append("rootFailure:\(generationSortKey(generations)):unknown")
+            }
+            let expected = matchingBindings.filter { $0.generations == generations }
+            if !expected.allSatisfy({ accumulator.observedBindingIdentities.contains($0.stableIdentity) }) {
+                accumulator.record(.partial)
+            }
+        }
+
+        if presentRootCount == 0 { accumulator.record(.unavailable) }
+        return finishProtectedFileSnapshot(accumulator, readLeaseEpoch: readLeaseEpoch,
+                                           exportLeaseEpoch: exportSnapshot.epoch)
+    }
+
+    private func incompleteProtectedFileSnapshot(_ issue: RecoveryInventoryIssue) -> ProtectedFileInventorySnapshot {
+        let digest = Data(SHA256.hash(data: Data("incomplete".utf8)))
+        return ProtectedFileInventorySnapshot(
+            entries: [], issue: issue, fingerprint: hex(digest), inventoryRevision: 1,
+            storageEpoch: storageEpoch, readLeaseEpoch: readLeaseEpoch,
+            exportLeaseEpoch: 0, protectionEpoch: protectionEpoch
+        )
+    }
+
+    private func finishProtectedFileSnapshot(
+        _ accumulator: ProtectedFileInventoryAccumulator,
+        readLeaseEpoch: UInt64,
+        exportLeaseEpoch: UInt64
+    ) -> ProtectedFileInventorySnapshot {
+        let entries = accumulator.entries.sorted { storageEntryKey($0) < storageEntryKey($1) }
+        var transcript = accumulator.transcript
+        transcript.append(contentsOf: entries.map { "entry:\(storageEntryKey($0))" })
+        transcript.sort()
+        let digest = Data(SHA256.hash(data: Data(transcript.joined(separator: "\n").utf8)))
+        var revision: UInt64 = 0
+        for byte in digest.prefix(MemoryLayout<UInt64>.size) { revision = (revision << 8) | UInt64(byte) }
+        if revision == 0 { revision = 1 }
+        return ProtectedFileInventorySnapshot(
+            entries: entries, issue: accumulator.issue, fingerprint: hex(digest),
+            inventoryRevision: revision, storageEpoch: storageEpoch,
+            readLeaseEpoch: readLeaseEpoch, exportLeaseEpoch: exportLeaseEpoch,
+            protectionEpoch: protectionEpoch
+        )
+    }
+
+    private func inventoryRecoveryRoot(
+        partition: RecoveryPartition,
+        rootID: UUID,
+        generations: ContextGenerations,
+        expectedBindings: [RecoveryPhysicalResourceIdentity],
+        activeLeaseIDs: Set<UUID>,
+        admission: PrivateStoreResourceAdmission,
+        accumulator: inout ProtectedFileInventoryAccumulator
+    ) throws -> (identity: ProtectedFileInventoryPhysicalIdentity, present: Bool)? {
+        let bindingData = try rootBinding(
+            rootID: rootID, owner: partition.owner, scope: partition.scope, generations: generations
+        )
+        let rootDigest = Data(SHA256.hash(data: bindingData))
+        let rootName = hex(rootDigest)
+        let path = baseURL
+            .appendingPathComponent("i-" + installationID.rawValue.uuidString.lowercased(), isDirectory: true)
+            .appendingPathComponent(partition.owner.rawValue, isDirectory: true)
+            .appendingPathComponent(rootName, isDirectory: true).path
+        guard let rootFD = try openDirectoryTreeIfPresent(path) else { return nil }
+        var descriptors = [rootFD]
+        defer { descriptors.reversed().forEach { _ = Darwin.close($0) } }
+        try validatePrivateDirectory(rootFD)
+        guard try readPrivateMetadataFile(rootFD, name: "root.binding", maximumBytes: 64) == rootDigest else {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+        if let code = fault?(.inventoryRootOpened) { throw ProtectedFilePOSIXError(code) }
+        try accumulator.check(at: clock.now())
+        var rootInfo = stat()
+        guard fstat(rootFD, &rootInfo) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        let rootIdentity = ProtectedFileInventoryPhysicalIdentity(
+            device: UInt64(rootInfo.st_dev), inode: UInt64(rootInfo.st_ino)
+        )
+        if let prior = accumulator.rootIdentities[rootIdentity], prior != rootName {
+            accumulator.record(.conflicting)
+        } else {
+            accumulator.rootIdentities[rootIdentity] = rootName
+        }
+        appendStat("root", rootInfo, to: &accumulator)
+
+        let operationLockFD = openat(rootFD, "operation.lock", O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+        guard operationLockFD >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        descriptors.append(operationLockFD)
+        try validatePrivateFileDescriptor(operationLockFD)
+        var lockInfo = stat()
+        guard fstat(operationLockFD, &lockInfo) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        guard flock(operationLockFD, LOCK_SH | LOCK_NB) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        defer { _ = flock(operationLockFD, LOCK_UN) }
+        appendStat("operationLock", lockInfo, to: &accumulator)
+
+        let stagingFD = try openInventoryDirectory(rootFD, name: "staging", descriptors: &descriptors)
+        let objectsFD = try openInventoryDirectory(rootFD, name: "objects", descriptors: &descriptors)
+        let sessionsFD = try openInventoryDirectory(rootFD, name: "sessions", descriptors: &descriptors)
+        let tombstonesFD = try openInventoryDirectory(rootFD, name: "tombstones", descriptors: &descriptors)
+        let rootNames = try boundedDirectoryNames(
+            rootFD, budget: &accumulator.remainingWork, deadline: accumulator.deadline, scope: accumulator.scope
+        )
+        let expectedRootNames: Set<String> = [".", "..", "root.binding", "operation.lock", "staging", "objects", "sessions", "tombstones"]
+        for name in rootNames.sorted() {
+            accumulator.transcript.append("rootName:\(name)")
+            if !expectedRootNames.contains(name) { accumulator.record(.corrupt) }
+        }
+
+        let objectNames = try boundedDirectoryNames(
+            objectsFD, budget: &accumulator.remainingWork, deadline: accumulator.deadline, scope: accumulator.scope
+        )
+        for name in objectNames.sorted() where name != "." && name != ".." {
+            if Task.isCancelled { throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope) }
+            accumulator.transcript.append("objectName:\(name)")
+            guard let id = fileID(from: name, suffix: ".r2") else {
+                accumulator.record(.corrupt)
+                continue
+            }
+            do {
+                try inventoryRecoveryFile(
+                    name: name, expectedID: id, parentFD: objectsFD, partition: partition,
+                    generations: generations, expectedBindings: expectedBindings,
+                    expectedRevision: 2, staged: false, sessionActive: false,
+                    activeLeaseIDs: activeLeaseIDs, admission: admission,
+                    accumulator: &accumulator
+                )
+            } catch let error as ProtectedFilePOSIXError {
+                accumulator.record(inventoryIssue(for: error))
+                accumulator.transcript.append("objectFailure:\(name):\(error.code)")
+            }
+        }
+
+        let stageNames = try boundedDirectoryNames(
+            stagingFD, budget: &accumulator.remainingWork, deadline: accumulator.deadline, scope: accumulator.scope
+        )
+        var observedSessions = Set<String>()
+        for session in stageNames.sorted() where session != "." && session != ".." {
+            accumulator.transcript.append("stageSession:\(session)")
+            guard UUID(uuidString: session)?.uuidString.lowercased() == session else {
+                accumulator.record(.corrupt)
+                continue
+            }
+            observedSessions.insert(session)
+            do {
+                let sessionFD = try openDirectory(stagingFD, name: session)
+                descriptors.append(sessionFD)
+                try validateDirectoryEntry(sessionFD, parentFD: stagingFD, name: session)
+                try validatePrivateDirectory(sessionFD)
+                var sessionInfo = stat()
+                guard fstat(sessionFD, &sessionInfo) == 0 else { throw ProtectedFilePOSIXError(errno) }
+                appendStat("session:\(session)", sessionInfo, to: &accumulator)
+                let sessionActive = try isSessionActive(session, sessionsFD: sessionsFD)
+                let candidates = try boundedDirectoryNames(
+                    sessionFD, budget: &accumulator.remainingWork, deadline: accumulator.deadline, scope: accumulator.scope
+                )
+                for name in candidates.sorted() where name != "." && name != ".." {
+                    accumulator.transcript.append("stagedName:\(session):\(name)")
+                    guard let id = fileID(from: name, suffix: ".candidate") else {
+                        accumulator.record(.partial)
+                        continue
+                    }
+                    do {
+                        try inventoryRecoveryFile(
+                            name: name, expectedID: id, parentFD: sessionFD, partition: partition,
+                            generations: generations, expectedBindings: expectedBindings,
+                            expectedRevision: 1, staged: true, sessionActive: sessionActive,
+                            activeLeaseIDs: activeLeaseIDs, admission: admission,
+                            accumulator: &accumulator
+                        )
+                    } catch let error as ProtectedFilePOSIXError {
+                        accumulator.record(inventoryIssue(for: error))
+                        accumulator.transcript.append("stagedFailure:\(session):\(name):\(error.code)")
+                    }
+                }
+            } catch let error as ProtectedFilePOSIXError {
+                accumulator.record(inventoryIssue(for: error))
+            }
+        }
+
+        let lockNames = try boundedDirectoryNames(
+            sessionsFD, budget: &accumulator.remainingWork, deadline: accumulator.deadline, scope: accumulator.scope
+        )
+        var observedLockSessions = Set<String>()
+        for name in lockNames.sorted() where name != "." && name != ".." {
+            accumulator.transcript.append("sessionLockName:\(name)")
+            guard name.hasSuffix(".lock") else { accumulator.record(.corrupt); continue }
+            let session = String(name.dropLast(".lock".count))
+            guard UUID(uuidString: session)?.uuidString.lowercased() == session else {
+                accumulator.record(.corrupt)
+                continue
+            }
+            observedLockSessions.insert(session)
+            if !observedSessions.contains(session) { accumulator.record(.partial) }
+        }
+        if observedSessions != observedLockSessions { accumulator.record(.partial) }
+
+        let tombstoneNames = try boundedDirectoryNames(
+            tombstonesFD, budget: &accumulator.remainingWork, deadline: accumulator.deadline, scope: accumulator.scope
+        )
+        for name in tombstoneNames.sorted() where name != "." && name != ".." {
+            accumulator.transcript.append("tombstone:\(name)")
+            do {
+                if name.hasSuffix(".trash") {
+                    accumulator.record(.partial)
+                    continue
+                }
+                guard validTombstoneName(name),
+                      let bytes = try readPrivateMetadataFile(tombstonesFD, name: name, maximumBytes: 4_096),
+                      validTombstone(bytes, filename: name) else {
+                    accumulator.record(.corrupt)
+                    continue
+                }
+                accumulator.transcript.append("tombstoneDigest:\(hex(Data(SHA256.hash(data: bytes))))")
+            } catch let error as ProtectedFilePOSIXError {
+                accumulator.record(inventoryIssue(for: error))
+            }
+        }
+
+        try validateInventoryDirectory(objectsFD, parentFD: rootFD, name: "objects")
+        try validateInventoryDirectory(stagingFD, parentFD: rootFD, name: "staging")
+        try validateInventoryDirectory(sessionsFD, parentFD: rootFD, name: "sessions")
+        try validateInventoryDirectory(tombstonesFD, parentFD: rootFD, name: "tombstones")
+        guard let reopened = try openDirectoryTreeIfPresent(path) else { throw ProtectedFilePOSIXError(ESTALE) }
+        defer { _ = Darwin.close(reopened) }
+        var reopenedInfo = stat()
+        guard fstat(reopened, &reopenedInfo) == 0,
+              reopenedInfo.st_dev == rootInfo.st_dev,
+              reopenedInfo.st_ino == rootInfo.st_ino else { throw ProtectedFilePOSIXError(ESTALE) }
+        try accumulator.check(at: clock.now())
+        return (rootIdentity, true)
+    }
+
+    private func inventoryRecoveryFile(
+        name: String,
+        expectedID: UUID,
+        parentFD: Int32,
+        partition: RecoveryPartition,
+        generations: ContextGenerations,
+        expectedBindings: [RecoveryPhysicalResourceIdentity],
+        expectedRevision: UInt64,
+        staged: Bool,
+        sessionActive: Bool,
+        activeLeaseIDs: Set<UUID>,
+        admission: PrivateStoreResourceAdmission,
+        accumulator: inout ProtectedFileInventoryAccumulator
+    ) throws {
+        try accumulator.check(at: clock.now())
+        if let code = fault?(.inventoryStat) { throw ProtectedFilePOSIXError(code) }
+        let directoryFD = try openDirectory(parentFD, name: name)
+        defer { _ = Darwin.close(directoryFD) }
+        if let code = fault?(.inventoryAfterDirectoryOpen) { throw ProtectedFilePOSIXError(code) }
+        try validateDirectoryEntry(directoryFD, parentFD: parentFD, name: name)
+        try validatePrivateDirectory(directoryFD)
+        let recordNames = try boundedDirectoryNames(
+            directoryFD, budget: &accumulator.remainingWork, deadline: accumulator.deadline, scope: accumulator.scope
+        )
+        let expectedRecordNames: Set<String> = [".", "..", "binding", "data"]
+        if !expectedRecordNames.isSubset(of: Set(recordNames))
+            || recordNames.contains(where: { !expectedRecordNames.contains($0) }) {
+            accumulator.record(.corrupt)
+        }
+        let bindingBytes = try readPrivateMetadataFile(directoryFD, name: "binding", maximumBytes: 16_384)
+        guard let bindingBytes else { throw ProtectedFilePOSIXError(EBADMSG) }
+        let binding: ProtectedFileBinding
+        do {
+            let value = try JSONDecoder().decode(ProtectedFileBinding.self, from: bindingBytes)
+            guard value.formatVersion == 1, value.reference != nil else { throw ProtectedFilePOSIXError(EBADMSG) }
+            binding = value
+        } catch let error as ProtectedFilePOSIXError {
+            throw error
+        } catch {
+            throw ProtectedFilePOSIXError(EBADMSG)
+        }
+        guard let file = binding.reference,
+              file.id == expectedID,
+              file.revision == expectedRevision,
+              file.rootID == partitionRootID(partition),
+              file.owner == partition.owner,
+              file.scope == partition.scope else { throw ProtectedFilePOSIXError(EBADMSG) }
+        let dataFD = try openData(directoryFD)
+        defer { _ = Darwin.close(dataFD) }
+        try validateDataEntry(dataFD, directoryFD: directoryFD)
+        var directoryInfo = stat()
+        var dataInfo = stat()
+        guard fstat(directoryFD, &directoryInfo) == 0, fstat(dataFD, &dataInfo) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        appendStat("record:\(name)", directoryInfo, to: &accumulator)
+        appendStat("data:\(name)", dataInfo, to: &accumulator)
+        accumulator.transcript.append("binding:\(hex(Data(SHA256.hash(data: bindingBytes))))")
+
+        let resource = try RecoveryResource(partition: partition, reference: .file(file))
+        let actualIdentity = RecoveryPhysicalResourceIdentity.from(file)
+        let exactBinding = actualIdentity.map { expectedBindings.contains($0) } ?? false
+        let hasSameLogicalIdentity = expectedBindings.contains {
+            $0.resourceID == file.id && $0.scope == file.scope && $0.rootID == file.rootID
+                && $0.family == partition.family
+        }
+        let generation: RecoveryStorageEntry.Generation
+        if exactBinding && file.generations == generations {
+            generation = .current
+            if let actualIdentity {
+                accumulator.observedBindingIdentities.insert(actualIdentity.stableIdentity)
+            }
+        } else if hasSameLogicalIdentity {
+            generation = .stale
+            accumulator.record(.stale)
+        } else {
+            generation = .unavailable
+            accumulator.record(.unknownOwner)
+        }
+        let physicalKey = actualIdentity?.stableIdentity ?? name
+        let inode = ProtectedFileInventoryPhysicalIdentity(
+            device: UInt64(dataInfo.st_dev), inode: UInt64(dataInfo.st_ino)
+        )
+        if let prior = accumulator.dataIdentities[inode], prior != physicalKey {
+            accumulator.record(.conflicting)
+        } else {
+            accumulator.dataIdentities[inode] = physicalKey
+        }
+        if let actualIdentity, admission.isReserved(actualIdentity) {
+            accumulator.record(.conflicting)
+            accumulator.transcript.append("reserved:\(actualIdentity.stableIdentity)")
+        }
+        if let actualIdentity {
+            if let prior = accumulator.resourceIdentities[actualIdentity.stableIdentity], prior != actualIdentity {
+                accumulator.record(.conflicting)
+            }
+            accumulator.resourceIdentities[actualIdentity.stableIdentity] = actualIdentity
+        }
+        let lease: RecoveryStorageEntry.Lease = (sessionActive || activeLeaseIDs.contains(file.id))
+            ? .activeOrDraining : .unleased
+        if let entry = try? RecoveryStorageEntry(
+            resource: resource, state: staged ? .staged : .promoted,
+            generation: generation, lease: lease
+        ) {
+            if accumulator.entries.count < recoveryInventoryEntryLimit {
+                accumulator.entries.append(entry)
+            } else {
+                accumulator.record(.partial)
+            }
+        } else {
+            accumulator.record(.corrupt)
+        }
+    }
+
+    private func openInventoryDirectory(
+        _ parentFD: Int32,
+        name: String,
+        descriptors: inout [Int32]
+    ) throws -> Int32 {
+        let fd = try openDirectory(parentFD, name: name)
+        descriptors.append(fd)
+        try validateDirectoryEntry(fd, parentFD: parentFD, name: name)
+        try validatePrivateDirectory(fd)
+        return fd
+    }
+
+    private func openDirectoryTreeIfPresent(_ path: String) throws -> Int32? {
+        guard path.hasPrefix("/"), !path.contains("\0") else { throw ProtectedFilePOSIXError(EINVAL) }
+        let components = path.split(separator: "/").map(String.init)
+        guard components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
+            throw ProtectedFilePOSIXError(EINVAL)
+        }
+        var current = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard current >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        for component in components {
+            let next = openat(current, component, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+            if next < 0 {
+                let code = errno
+                Darwin.close(current)
+                if code == ENOENT { return nil }
+                throw ProtectedFilePOSIXError(code)
+            }
+            var info = stat()
+            guard fstat(next, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else {
+                let code = errno == 0 ? ENOTDIR : errno
+                Darwin.close(next)
+                Darwin.close(current)
+                throw ProtectedFilePOSIXError(code)
+            }
+            Darwin.close(current)
+            current = next
+        }
+        return current
+    }
+
+    private func validatePrivateDirectory(_ fd: Int32) throws {
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        guard (info.st_mode & S_IFMT) == S_IFDIR,
+              info.st_uid == geteuid(),
+              (info.st_mode & 0o777) == 0o700 else { throw ProtectedFilePOSIXError(EBADMSG) }
+    }
+
+    private func validatePrivateFileDescriptor(_ fd: Int32) throws {
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { throw ProtectedFilePOSIXError(errno) }
+        guard (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_nlink == 1,
+              info.st_uid == geteuid(),
+              (info.st_mode & 0o777) == 0o600 else { throw ProtectedFilePOSIXError(EBADMSG) }
+    }
+
+    private func readPrivateMetadataFile(_ parentFD: Int32, name: String, maximumBytes: Int) throws -> Data? {
+        let fd = openat(parentFD, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+        if fd < 0 {
+            if errno == ENOENT { return nil }
+            throw ProtectedFilePOSIXError(errno)
+        }
+        defer { _ = Darwin.close(fd) }
+        var before = stat()
+        var named = stat()
+        guard fstat(fd, &before) == 0,
+              fstatat(parentFD, name, &named, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw ProtectedFilePOSIXError(errno)
+        }
+        guard (before.st_mode & S_IFMT) == S_IFREG,
+              before.st_dev == named.st_dev,
+              before.st_ino == named.st_ino,
+              before.st_nlink == 1,
+              before.st_uid == geteuid(),
+              (before.st_mode & 0o777) == 0o600,
+              before.st_size >= 0,
+              before.st_size <= maximumBytes else { throw ProtectedFilePOSIXError(EBADMSG) }
+        var bytes = Data(count: Int(before.st_size))
+        let count = try bytes.withUnsafeMutableBytes { buffer -> Int in
+            guard let base = buffer.baseAddress else { return 0 }
+            var offset = 0
+            while offset < buffer.count {
+                if Task.isCancelled { throw ResourceRecoveryStoreFailure.make(.cancelled) }
+                let readCount = pread(fd, base.advanced(by: offset), buffer.count - offset, off_t(offset))
+                if readCount < 0 { if errno == EINTR { continue }; throw ProtectedFilePOSIXError(errno) }
+                if readCount == 0 { break }
+                offset += readCount
+            }
+            return offset
+        }
+        guard count == bytes.count else { throw ProtectedFilePOSIXError(EBADMSG) }
+        var after = stat()
+        var namedAfter = stat()
+        guard fstat(fd, &after) == 0,
+              fstatat(parentFD, name, &namedAfter, AT_SYMLINK_NOFOLLOW) == 0,
+              sameFileSnapshot(before, after),
+              after.st_dev == namedAfter.st_dev,
+              after.st_ino == namedAfter.st_ino else { throw ProtectedFilePOSIXError(ESTALE) }
+        return bytes
+    }
+
+    private func validateInventoryDirectory(_ fd: Int32, parentFD: Int32, name: String) throws {
+        try validateDirectoryEntry(fd, parentFD: parentFD, name: name)
+        try validatePrivateDirectory(fd)
+    }
+
+    private func boundedDirectoryNames(
+        _ fd: Int32,
+        budget: inout Int,
+        deadline: MonotonicDeadline?,
+        scope: Scope?
+    ) throws -> [String] {
+        if let code = fault?(.inventoryEnumeration) { throw ProtectedFilePOSIXError(code) }
+        let independent = openat(fd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard independent >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        guard let directory = fdopendir(independent) else {
+            let code = errno
+            Darwin.close(independent)
+            throw ProtectedFilePOSIXError(code)
+        }
+        defer { closedir(directory) }
+        var names: [String] = []
+        while true {
+            if Task.isCancelled { throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope) }
+            if let deadline, deadline.isExpired(at: clock.now()) {
+                throw ResourceRecoveryStoreFailure.make(.deadlineExceeded, scope: scope)
+            }
+            errno = 0
+            guard let entry = readdir(directory) else {
+                if errno != 0 { throw ProtectedFilePOSIXError(errno) }
+                break
+            }
+            guard budget > 0 else { throw ProtectedFilePOSIXError(EFBIG) }
+            budget -= 1
+            let name = withUnsafePointer(to: &entry.pointee.d_name) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(NAME_MAX) + 1) { String(cString: $0) }
+            }
+            names.append(name)
+        }
+        return names
+    }
+
+    private func isSessionActive(_ session: String, sessionsFD: Int32) throws -> Bool {
+        let name = session + ".lock"
+        let fd = openat(sessionsFD, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+        guard fd >= 0 else { throw ProtectedFilePOSIXError(errno) }
+        defer { _ = Darwin.close(fd) }
+        try validatePrivateFileDescriptor(fd)
+        var opened = stat()
+        var named = stat()
+        guard fstat(fd, &opened) == 0,
+              fstatat(sessionsFD, name, &named, AT_SYMLINK_NOFOLLOW) == 0,
+              opened.st_dev == named.st_dev,
+              opened.st_ino == named.st_ino else { throw ProtectedFilePOSIXError(ESTALE) }
+        if flock(fd, LOCK_SH | LOCK_NB) == 0 {
+            _ = flock(fd, LOCK_UN)
+            return false
+        }
+        let code = errno
+        if code == EWOULDBLOCK || code == EAGAIN { return true }
+        throw ProtectedFilePOSIXError(code)
+    }
+
+    private func fileID(from name: String, suffix: String) -> UUID? {
+        guard name.hasSuffix(suffix) else { return nil }
+        let raw = String(name.dropLast(suffix.count))
+        guard let value = UUID(uuidString: raw), value.uuidString.lowercased() == raw else { return nil }
+        return value
+    }
+
+    private func validTombstoneName(_ name: String) -> Bool {
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 3,
+              let id = UUID(uuidString: parts[0]), id.uuidString.lowercased() == parts[0],
+              parts[1].first == "r", UInt64(parts[1].dropFirst()) != nil,
+              parts[2] == "removed" || parts[2] == "cleaned" else { return false }
+        return true
+    }
+
+    private func validTombstone(_ data: Data, filename: String) -> Bool {
+        guard let value = String(data: data, encoding: .utf8) else { return false }
+        let fields = value.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard fields.count == 8, fields[0] == "bystore-protected-file-v1",
+              validTombstoneName(filename), fields[1] == "removed" || fields[1] == "cleaned",
+              let id = UUID(uuidString: fields[2]), id.uuidString.lowercased() == fields[2],
+              UInt64(fields[3]) != nil,
+              let operation = UUID(uuidString: fields[4]), operation.uuidString.lowercased() == fields[4],
+              let attempt = UUID(uuidString: fields[5]), attempt.uuidString.lowercased() == fields[5],
+              fields[6].count == 64,
+              fields[6].utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              UInt64(fields[7]) != nil else { return false }
+        let nameFields = filename.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        return nameFields.count == 3 && nameFields[0] == fields[2]
+            && nameFields[1].dropFirst() == fields[3] && nameFields[2] == fields[1]
+    }
+
+    private func partitionRootID(_ partition: RecoveryPartition) -> UUID {
+        if case .files(let rootID) = partition.storage { return rootID }
+        return UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+    }
+
+    private func generationSortKey(_ generations: ContextGenerations) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(generations)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    private func storageEntryKey(_ entry: RecoveryStorageEntry) -> String {
+        let identity = (try? RecoveryPhysicalResourceIdentity.from(entry.resource))?.stableIdentity ?? "unknown"
+        let state: String
+        switch entry.state { case .stored: state = "stored"; case .staged: state = "staged"; case .promoted: state = "promoted" }
+        return "\(identity):\(state):\(generationSortKey(entry.resource.generations))"
+    }
+
+    private func inventoryIssue(for error: ProtectedFilePOSIXError) -> RecoveryInventoryIssue {
+        switch error.code {
+        case EACCES, EPERM: .accessDenied
+        case EWOULDBLOCK, EAGAIN: .locked
+        case ESTALE: .stale
+        case ELOOP, EBADMSG, ENOTDIR, EISDIR: .corrupt
+        case ENOENT, EFBIG: .partial
+        default: .unavailable
+        }
+    }
+
+    private func appendStat(_ label: String, _ info: stat, to accumulator: inout ProtectedFileInventoryAccumulator) {
+        accumulator.transcript.append(
+            "stat:\(label):\(info.st_dev):\(info.st_ino):\(info.st_mode):\(info.st_uid):\(info.st_nlink):\(info.st_size):\(info.st_mtimespec.tv_sec):\(info.st_mtimespec.tv_nsec):\(info.st_ctimespec.tv_sec):\(info.st_ctimespec.tv_nsec)"
+        )
+    }
+
+    private func rootBinding(
+        rootID: UUID,
+        owner: ProtectedValueOwner,
+        scope: Scope,
+        generations: ContextGenerations
+    ) throws -> Data {
+        struct Binding: Encodable {
+            let version: UInt32
+            let installation: UUID
+            let root: UUID
+            let owner: ProtectedValueOwner
+            let scope: Scope
+            let generations: ContextGenerations
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(Binding(
+            version: 1, installation: installationID.rawValue, root: rootID,
+            owner: owner, scope: scope, generations: generations
+        ))
+    }
+
+    private func hex(_ data: Data) -> String {
+        data.map { String(format: "%02x", $0) }.joined()
     }
 
     private func reservationIdentities(
@@ -299,6 +1338,7 @@ public actor ProtectedFileStore {
                 }
                 try admission.validate(RecoveryPhysicalResourceIdentity.from(lease.file), scope: lease.file.scope, storage: .files)
                 readLeases.removeValue(forKey: lease.id)
+                readLeaseEpoch &+= 1
                 rememberSpent(lease.id)
                 let root = try rootContext(for: authorization, admission: admission)
                 try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.file.operation, scope: lease.file.scope)
@@ -612,6 +1652,7 @@ public actor ProtectedFileStore {
             throw ProtectedFileFailure.make(.invariantViolation, operation: file.operation, scope: file.scope)
         }
         readLeases[lease.id] = lease
+        readLeaseEpoch &+= 1
         return try makeReceipt(command, authorization: authorization, .readLease(lease))
     }
 
@@ -1416,6 +2457,7 @@ public actor ProtectedFileStore {
             throw ProtectedFilePOSIXError(EACCES)
         }
         #endif
+        protectionEpoch &+= 1
     }
 
     private func applyBackupExclusion(_ excluded: Bool, path: String) throws {
@@ -1429,6 +2471,7 @@ public actor ProtectedFileStore {
             guard try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == excluded else {
                 throw ProtectedFilePOSIXError(EIO)
             }
+            protectionEpoch &+= 1
         } catch let error as ProtectedFilePOSIXError {
             throw error
         } catch {
@@ -1551,7 +2594,9 @@ public actor ProtectedFileStore {
     }
 
     private func pruneReadLeases(at now: MonotonicInstant) {
-        readLeases = readLeases.filter { !$0.value.deadline.isExpired(at: now) }
+        let live = readLeases.filter { !$0.value.deadline.isExpired(at: now) }
+        if live.count != readLeases.count { readLeaseEpoch &+= 1 }
+        readLeases = live
     }
 
     private func rememberSpent(_ id: UUID) {
@@ -1563,17 +2608,12 @@ public actor ProtectedFileStore {
     }
 
     private func rootBinding(_ authorization: FileScope) throws -> Data {
-        struct Binding: Encodable {
-            let version: UInt32
-            let installation: UUID
-            let root: UUID
-            let owner: ProtectedValueOwner
-            let scope: Scope
-            let generations: ContextGenerations
-        }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(Binding(version: 1, installation: installationID.rawValue, root: authorization.rootID, owner: authorization.owner, scope: authorization.scope, generations: authorization.generations))
+        try rootBinding(
+            rootID: authorization.rootID,
+            owner: authorization.owner,
+            scope: authorization.scope,
+            generations: authorization.generations
+        )
     }
 
     private func makeReference(_ file: ProtectedFileReference, revision: UInt64) throws -> ProtectedFileReference {
@@ -1626,6 +2666,10 @@ enum ProtectedFileFaultPoint: Sendable {
     case recoveryLockAcquired
     case recoverySessionLockAcquired
     case recoverySessionRemoval
+    case inventoryRootOpened
+    case inventoryStat
+    case inventoryAfterDirectoryOpen
+    case inventoryEnumeration
 }
 
 private enum ProtectedFileFailure {

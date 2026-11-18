@@ -5755,6 +5755,16 @@ struct PrivateStoreResourceAdmission: Sendable {
         }
     }
 
+    /// Returns true when the current immutable admission snapshot fences this exact
+    /// physical resource. Inventory uses this only to describe a protected entry; it
+    /// never converts an observation into cleanup authority.
+    func isReserved(_ identity: RecoveryPhysicalResourceIdentity) -> Bool {
+        fences.contains { reservation in
+            reservation.installationID == identity.installationID
+                && identity.conflicts(with: reservation)
+        }
+    }
+
     var hasProtectedFileReservations: Bool {
         fences.contains { $0.storage == .files }
     }

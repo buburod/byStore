@@ -6,6 +6,54 @@ import Foundation
 import XCTest
 
 final class BSTPST0003Tests: XCTestCase {
+    func testReadOnlyRecoveryInventoryPreservesAbandonedStage() async throws {
+        let fixture = try Fixture()
+        var writer: ProtectedFileStore? = fixture.makeStore()
+        let stage = try fixture.stage(Data("stage-must-remain".utf8))
+        let receipt = try await writer!.files(
+            .stage(stage), authorization: fixture.scope(actions: [.write, .read, .rename, .delete])
+        )
+        let reference = try XCTUnwrap(receipt.stagedReference)
+        let binding = try XCTUnwrap(RecoveryPhysicalResourceIdentity.from(reference))
+        writer = nil
+
+        let physicalRoot = fixture.rootURL
+            .appendingPathComponent("i-\(fixture.installationID.rawValue.uuidString.lowercased())")
+            .appendingPathComponent(ProtectedValueOwner.backup.rawValue)
+        let root = try XCTUnwrap(FileManager.default.contentsOfDirectory(
+            at: physicalRoot, includingPropertiesForKeys: [.isDirectoryKey]
+        ).first)
+        let staging = root.appendingPathComponent("staging", isDirectory: true)
+        let session = try XCTUnwrap(FileManager.default.contentsOfDirectory(
+            at: staging, includingPropertiesForKeys: [.isDirectoryKey]
+        ).first)
+        let candidate = session.appendingPathComponent("\(reference.id.uuidString.lowercased()).candidate", isDirectory: true)
+        let bytesBefore = try Data(contentsOf: candidate.appendingPathComponent("data"))
+
+        let installationScope = try Scope(installationID: fixture.installationID)
+        let revision = try StoreRevision(
+            schemaID: StoreSchemaID(rawValue: UUID()), schemaVersion: 1,
+            scope: installationScope, generations: ContextGenerations(), value: 1
+        )
+        let view = try ResourceRecoveryView(
+            id: UUID(), revision: revision,
+            deadline: MonotonicDeadline(instant: try fixture.clock.now().advanced(byNanoseconds: 1_000_000_000))
+        )
+        let partition = try RecoveryPartition(
+            family: .backupState, scope: fixture.scopeValue, storage: .files(rootID: reference.rootID)
+        )
+        let query = try RecoveryInventoryQuery(view: view, target: .storage(partition))
+        let request = try RecoveryInventoryRequest(query: query)
+        let observer = fixture.makeStore()
+
+        let page = try await observer.recoveryStorageInventoryPage(request, registeredBindings: [binding])
+
+        guard case .complete = page.end else { return XCTFail("The exact abandoned stage remains enumerable.") }
+        XCTAssertEqual(page.entries.first?.state, .staged)
+        XCTAssertEqual(try Data(contentsOf: candidate.appendingPathComponent("data")), bytesBefore)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: candidate.path))
+    }
+
     func testStagePromoteReadAndRemoveUseExactRevisionsAndPreservePreviousFile() async throws {
         let fixture = try Fixture()
         let renameFault = RenameFaultSwitch()

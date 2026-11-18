@@ -587,17 +587,26 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     private let schema: StoreSchema
     private let clock: any MonotonicClock
     private let vault: ScopedVault?
+    private let protectedFiles: ProtectedFileStore?
     private let discoveryRowsPerPage: UInt64
     private let vaultRowsScannedPerRequest: UInt64
     private var activeView: ResourceRecoveryView?
+    private var recoveryViewTransitionInProgress = false
     private var discoveryInProgress = false
     private var journalScans = RecoveryDiscoveryRegistry<RecoveryJournalEntry>()
     private var outboxScans = RecoveryDiscoveryRegistry<RecoveryOutboxEntry>()
     private var outboxHoldScans = RecoveryDiscoveryRegistry<RecoveryOutboxHold>()
     private var vaultStorageScans = VaultStorageDiscoveryRegistry()
     private var vaultBindingSnapshot: RecoveryBindingViewSnapshot?
+    private var fileBindingSnapshot: RecoveryBindingViewSnapshot?
 
-    public init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock, vault: ScopedVault? = nil) throws {
+    public init(
+        store: PrivateStore,
+        schema: StoreSchema,
+        clock: any MonotonicClock,
+        vault: ScopedVault? = nil,
+        protectedFiles: ProtectedFileStore? = nil
+    ) throws {
         guard schema.version == PrivateStore.recoveryWriterSchemaVersion else {
             throw ResourceRecoveryStoreFailure.make(.unavailable)
         }
@@ -605,6 +614,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         self.schema = schema
         self.clock = clock
         self.vault = vault
+        self.protectedFiles = protectedFiles
         discoveryRowsPerPage = Self.maximumDiscoveryRowsPerPage
         vaultRowsScannedPerRequest = Self.maximumVaultRowsScannedPerRequest
     }
@@ -613,7 +623,8 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     /// and Vault continuation without materializing large persistent fixtures.
     init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock,
          discoveryRowsPerPage: UInt64, vault: ScopedVault? = nil,
-         vaultRowsScannedPerRequest: UInt64? = nil) throws {
+         vaultRowsScannedPerRequest: UInt64? = nil,
+         protectedFiles: ProtectedFileStore? = nil) throws {
         let vaultBudget = vaultRowsScannedPerRequest ?? Self.maximumVaultRowsScannedPerRequest
         guard schema.version == PrivateStore.recoveryWriterSchemaVersion,
               discoveryRowsPerPage > 0, vaultBudget > 0,
@@ -624,6 +635,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         self.schema = schema
         self.clock = clock
         self.vault = vault
+        self.protectedFiles = protectedFiles
         self.discoveryRowsPerPage = discoveryRowsPerPage
         self.vaultRowsScannedPerRequest = vaultBudget
     }
@@ -633,6 +645,12 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     }
 
     public func beginRecovery(_ request: ResourceRecoveryRequest) async throws -> ResourceRecoveryView {
+        guard !recoveryViewTransitionInProgress else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable)
+        }
+        recoveryViewTransitionInProgress = true
+        defer { recoveryViewTransitionInProgress = false }
+
         let installationID = await store.installationIdentity
         guard request.installationID == installationID else {
             throw ResourceRecoveryStoreFailure.make(.userRejected)
@@ -642,11 +660,17 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         }
         let revision = try await store.recoveryStoreRevision(schema: schema)
         let view = try ResourceRecoveryView(id: UUID(), revision: revision, deadline: request.deadline)
+        let previousView = activeView
+        activeView = nil
         journalScans = RecoveryDiscoveryRegistry()
         outboxScans = RecoveryDiscoveryRegistry()
         outboxHoldScans = RecoveryDiscoveryRegistry()
         vaultStorageScans = VaultStorageDiscoveryRegistry()
         vaultBindingSnapshot = nil
+        fileBindingSnapshot = nil
+        if let previousView {
+            await protectedFiles?.endRecoveryInventory(previousView)
+        }
         activeView = view
         return view
     }
@@ -705,8 +729,11 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     }
 
     public func storageInventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryStorageEntry> {
-        guard case .storage = request.query.target else {
+        guard case .storage(let partition) = request.query.target else {
             throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: request.query.view.revision.scope)
+        }
+        if partition.storage != .vault {
+            return try await protectedFileStoragePage(request, partition: partition)
         }
         let result = try await vaultStorageDiscoveryPage(request, registry: vaultStorageScans)
         vaultStorageScans = result.registry
@@ -743,7 +770,69 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
             outboxHoldScans = RecoveryDiscoveryRegistry()
             vaultStorageScans = VaultStorageDiscoveryRegistry()
             vaultBindingSnapshot = nil
+            fileBindingSnapshot = nil
+            await protectedFiles?.endRecoveryInventory(view)
         }
+    }
+
+    private func protectedFileStoragePage(
+        _ request: RecoveryInventoryRequest,
+        partition: RecoveryPartition
+    ) async throws -> RecoveryInventoryPage<RecoveryStorageEntry> {
+        let view = request.query.view
+        guard !discoveryInProgress else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope)
+        }
+        discoveryInProgress = true
+        defer { discoveryInProgress = false }
+        try validate(view)
+        guard case .files = partition.storage,
+              partition.scope.installationID == view.revision.scope.installationID else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: partition.scope)
+        }
+        guard let protectedFiles else {
+            return try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unavailable))
+        }
+
+        let before = try await store.recoveryStoreRevision(schema: schema)
+        try validate(view)
+        guard before == view.revision else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+        }
+        if let cached = fileBindingSnapshot {
+            guard cached.revision == view.revision else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+        } else {
+            do {
+                let bindings = try await store.recoveryBindingSnapshot(schema: schema, expectedRevision: view.revision)
+                try validate(view)
+                let afterRead = try await store.recoveryStoreRevision(schema: schema)
+                try validate(view)
+                guard afterRead == view.revision else {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                fileBindingSnapshot = RecoveryBindingViewSnapshot(
+                    revision: view.revision,
+                    bindings: bindings.map(\.identity).filter { $0.storage == .files }
+                )
+            } catch let failure as Failure where failure.code == .integrityFailure {
+                return try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.corrupt))
+            }
+        }
+        guard let snapshot = fileBindingSnapshot, snapshot.revision == view.revision else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+        }
+        let page = try await protectedFiles.recoveryStorageInventoryPage(
+            request, registeredBindings: snapshot.bindings
+        )
+        try validate(view)
+        let after = try await store.recoveryStoreRevision(schema: schema)
+        try validate(view)
+        guard after == view.revision else {
+            return try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.stale))
+        }
+        return page
     }
 
     private func discoveryPage<Entry: Hashable & Sendable>(
@@ -936,7 +1025,9 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
 
     private func validate(_ view: ResourceRecoveryView) throws {
         try view.validate(at: clock.now())
-        guard activeView == view else { throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: view.revision.scope) }
+        guard !recoveryViewTransitionInProgress, activeView == view else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: view.revision.scope)
+        }
     }
 
     private func vaultStorageDiscoveryPage(
