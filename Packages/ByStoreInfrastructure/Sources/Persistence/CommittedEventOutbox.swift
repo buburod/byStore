@@ -1,29 +1,9 @@
 import Foundation
 @_spi(PrivateStore) import ByStoreDomain
 
-/// A fixed, versioned projection identity. Each projection keeps its own durable cursor.
-public enum CommittedEventConsumerID: String, CaseIterable, Codable, Hashable, Sendable {
-    case diagnostics
-    case notifications
-    case widgetProjection
-
-    /// Whether an authoritative operation snapshot can replace all consumer obligations
-    /// through its revision. Diagnostics and notifications retain per-event obligations;
-    /// widgets publish a replaceable current-state projection.
-    var recoveryMode: CommittedEventRecoveryMode {
-        switch self {
-        case .diagnostics, .notifications:
-            .replayRequired
-        case .widgetProjection:
-            .snapshotReplaceable
-        }
-    }
-}
-
-enum CommittedEventRecoveryMode: Equatable, Sendable {
-    case replayRequired
-    case snapshotReplaceable
-}
+/// Reuse the Domain identity shared by event delivery and recovery discovery.
+public typealias CommittedEventConsumerID = ByStoreDomain.CommittedEventConsumerID
+typealias CommittedEventRecoveryMode = ByStoreDomain.CommittedEventRecoveryMode
 
 /// Owner-bound coordinates for replaying one operation's committed event stream.
 public struct CommittedEventReplayRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {

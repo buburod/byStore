@@ -14,6 +14,23 @@ public actor OperationJournalStore {
     }
 
     public func journal(_ command: JournalCommand, owner: OperationOwner) async throws -> JournalReceipt {
+        try await execute(command, owner: owner, recovery: nil)
+    }
+
+    public func journal(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        recovery: JournalRecoveryMetadata
+    ) async throws -> JournalReceipt {
+        try recovery.validate(command: command, owner: owner)
+        return try await execute(command, owner: owner, recovery: recovery)
+    }
+
+    private func execute(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        recovery: JournalRecoveryMetadata?
+    ) async throws -> JournalReceipt {
         do {
             let readiness = try await store.open(schema)
             let receipt: JournalReceipt
@@ -22,6 +39,7 @@ public actor OperationJournalStore {
                 receipt = try await store.journalTransaction(
                     command,
                     owner: owner,
+                    recovery: recovery,
                     schema: schema
                 )
             case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
@@ -314,6 +332,206 @@ struct JournalStoredRecoveryProposal: Codable, Sendable {
     let scope: Scope
     let generations: ContextGenerations
     let plan: Data
+}
+
+/// Secret-free persistent representation of an exact protected reference.
+struct JournalRecoveryResourceArchive: Codable, Hashable, Sendable {
+    let version: Int
+    let family: String
+    let storage: String
+    let rootID: UUID?
+    let resourceID: UUID
+    let scope: Scope
+    let generations: ContextGenerations
+    let digest: String?
+    let namespaceDigest: String?
+    let resourceOperation: OperationIdentity?
+    let byteCount: UInt64?
+    let resourceRevision: UInt64?
+    let purpose: String?
+    let protectionClass: String?
+
+    var stableIdentity: String {
+        (try? RecoveryRecordCodec.canonicalEncode(self).base64EncodedString()) ?? "invalid"
+    }
+
+    init(_ resource: RecoveryResource) {
+        version = 1
+        family = resource.key.partition.family.rawValue
+        resourceID = resource.key.id
+        scope = resource.key.partition.scope
+        generations = resource.generations
+        switch resource.reference {
+        case .vault(let secret, let namespaceDigest):
+            storage = "vault"
+            rootID = nil
+            digest = nil
+            self.namespaceDigest = namespaceDigest.hex
+            resourceOperation = nil
+            byteCount = nil
+            resourceRevision = nil
+            purpose = secret.purpose.rawValue
+            protectionClass = secret.protectionClass.rawValue
+        case .file(let file):
+            storage = "files"
+            rootID = file.rootID
+            digest = file.digest.hex
+            self.namespaceDigest = nil
+            resourceOperation = file.operation
+            byteCount = file.byteCount
+            resourceRevision = file.revision
+            purpose = nil
+            protectionClass = nil
+        }
+    }
+
+    func value() throws -> RecoveryResource {
+        guard version == 1, let family = RecoveryResourceFamily(rawValue: family) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, scope: scope)
+        }
+        switch storage {
+        case "vault":
+            guard rootID == nil, digest == nil, let namespaceDigest,
+                  let purpose = ProtectedValuePurpose(rawValue: purpose ?? ""),
+                  let protectionClass = SecretProtectionClass(rawValue: protectionClass ?? ""),
+                  Self.vaultClassification(for: family)?.0 == purpose,
+                  Self.vaultClassification(for: family)?.1 == protectionClass else {
+                throw JournalInfrastructureFailure.make(.integrityFailure, scope: scope)
+            }
+            let partition = try RecoveryPartition(family: family, scope: scope, storage: .vault)
+            let reference = SecretRef(id: resourceID, owner: family.owner, purpose: purpose,
+                                      scope: scope, generations: generations, protectionClass: protectionClass)
+            return try RecoveryResource(partition: partition,
+                                        reference: .vault(reference, namespaceDigest: SHA256Digest(hex: namespaceDigest)))
+        case "files":
+            guard let rootID, let digest, let resourceOperation, let byteCount, let resourceRevision,
+                  purpose == nil, protectionClass == nil, namespaceDigest == nil else {
+                throw JournalInfrastructureFailure.make(.integrityFailure, scope: scope)
+            }
+            let partition = try RecoveryPartition(family: family, scope: scope, storage: .files(rootID: rootID))
+            let reference = try ProtectedFileReference(id: resourceID, rootID: rootID, owner: family.owner,
+                                                       operation: resourceOperation, scope: scope, generations: generations,
+                                                       digest: SHA256Digest(hex: digest), byteCount: byteCount,
+                                                       revision: resourceRevision)
+            return try RecoveryResource(partition: partition, reference: .file(reference))
+        default:
+            throw JournalInfrastructureFailure.make(.integrityFailure, scope: scope)
+        }
+    }
+
+    private static func vaultClassification(for family: RecoveryResourceFamily) -> (ProtectedValuePurpose, SecretProtectionClass)? {
+        switch family {
+        case .accountCredentials: (.accountCredential, .accountCredential)
+        case .anisetteState: (.providerState, .providerState)
+        case .signingKeys: (.signingKey, .signingKey)
+        case .pairingState: (.pairingCredential, .pairingCredential)
+        case .backupState: (.backup, .backupMaterial)
+        case .accountTransferState: (.accountTransfer, .transferMaterial)
+        case .identityFiles, .provisioningFiles, .artifactFiles, .selfUpdateHandoff, .diagnosticsExports: nil
+        }
+    }
+}
+
+enum JournalRecoveryBindingState: String, Codable, Sendable { case bound, resourceFree }
+
+struct JournalStoredOperationBindings: Codable, Sendable {
+    static let currentVersion = 1
+    let version: Int
+    let operation: OperationIdentity
+    let owner: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let operationRevision: UInt64
+    let operationState: String
+    let appliedStoreRevision: UInt64
+    let state: JournalRecoveryBindingState
+    let resources: [JournalRecoveryResourceArchive]
+
+    func validate() throws {
+        let keys = try resources.map { try $0.value().key }
+        guard version == Self.currentVersion, OperationOwner(rawValue: owner) != nil,
+              OperationState(rawValue: operationState) != nil, Self.generationsFit(generations, scope: scope),
+              appliedStoreRevision > 0, resources.count <= 128, Set(keys).count == keys.count,
+              (state == .bound && !resources.isEmpty) || (state == .resourceFree && resources.isEmpty),
+              resources.allSatisfy({ $0.scope.installationID == scope.installationID }) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+        }
+    }
+
+    private static func generationsFit(_ generations: ContextGenerations, scope: Scope) -> Bool {
+        (try? StoreRevision(schemaID: StoreSchemaID(rawValue: UUID()), schemaVersion: 1,
+                            scope: scope, generations: generations, value: 1)) != nil
+    }
+}
+
+struct JournalStoredEventObligation: Codable, Hashable, Sendable {
+    let resource: JournalRecoveryResourceArchive
+    let consumer: String
+
+    init(_ hold: RecoveryOutboxHold) {
+        resource = JournalRecoveryResourceArchive(hold.resource)
+        consumer = hold.consumer.rawValue
+    }
+
+    func hold(operation: OperationIdentity, owner: OperationOwner, scope: Scope,
+              generations: ContextGenerations, eventRevision: EventSequence,
+              delivery: RecoveryOutboxHold.Delivery) throws -> RecoveryOutboxHold {
+        guard let consumer = ByStoreDomain.CommittedEventConsumerID(rawValue: consumer) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+        }
+        return try RecoveryOutboxHold(resource: resource.value(), owner: owner, operation: operation,
+                                      scope: scope, generations: generations, eventRevision: eventRevision,
+                                      consumer: consumer, delivery: delivery)
+    }
+}
+
+enum JournalStoredEventObligationState: String, Codable, Sendable { case mapped, resourceFree }
+
+struct JournalStoredEventObligations: Codable, Sendable {
+    static let currentVersion = 1
+    let version: Int
+    let operation: OperationIdentity
+    let owner: String
+    let scope: Scope
+    let generations: ContextGenerations
+    let eventRevision: UInt64
+    let appliedStoreRevision: UInt64
+    let state: JournalStoredEventObligationState
+    let obligations: [JournalStoredEventObligation]
+
+    func validate() throws {
+        let identities = obligations.map { "\($0.resource.stableIdentity):\($0.consumer)" }
+        guard version == Self.currentVersion, OperationOwner(rawValue: owner) != nil,
+              Self.generationsFit(generations, scope: scope), eventRevision > 0,
+              appliedStoreRevision > 0, obligations.count <= 128, Set(identities).count == identities.count,
+              (state == .mapped && !obligations.isEmpty) || (state == .resourceFree && obligations.isEmpty) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+        }
+        for obligation in obligations {
+            guard ByStoreDomain.CommittedEventConsumerID(rawValue: obligation.consumer) != nil,
+                  try obligation.resource.value().key.partition.scope.installationID == scope.installationID else {
+                throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+            }
+        }
+    }
+
+    private static func generationsFit(_ generations: ContextGenerations, scope: Scope) -> Bool {
+        (try? StoreRevision(schemaID: StoreSchemaID(rawValue: UUID()), schemaVersion: 1,
+                            scope: scope, generations: generations, value: 1)) != nil
+    }
+}
+
+enum PrivateJournalRecoveryEntry: Sendable {
+    case journal(RecoveryJournalEntry)
+    case outbox(RecoveryOutboxEntry)
+}
+
+struct PrivateJournalRecoveryRow: Sendable {
+    let key: String?
+    let entries: [PrivateJournalRecoveryEntry]
+    let incomplete: Bool
+    let storeRevision: UInt64
+    let exhausted: Bool
 }
 
 /// Persisted authority metadata contains only a one-way digest of the bearer proof.

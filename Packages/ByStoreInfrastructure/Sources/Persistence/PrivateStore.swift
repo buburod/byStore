@@ -24,6 +24,7 @@ public actor PrivateStore {
     private let openBarrier: PrivateStoreOpenBarrier?
     private let migrationFaults: StoreMigrationFaultPlan
     private let afterReservationSave: (@Sendable () async throws -> Void)?
+    private let afterJournalRecoveryRead: (@Sendable (PrivateJournalRecoveryRow) async -> Void)?
     private var armedFault: PrivateStoreFault
     private var container: NSPersistentContainer?
     private var writerContext: NSManagedObjectContext?
@@ -66,6 +67,7 @@ public actor PrivateStore {
         self.openBarrier = nil
         self.migrationFaults = .none
         self.afterReservationSave = nil
+        self.afterJournalRecoveryRead = nil
         self.armedFault = .none
     }
 
@@ -88,7 +90,8 @@ public actor PrivateStore {
         writerAuthorized: Bool = true,
         journalProcessIncarnation: UUID = PrivateStore.currentJournalProcessIncarnation,
         migrationFaults: StoreMigrationFaultPlan = .none,
-        afterReservationSave: (@Sendable () async throws -> Void)? = nil
+        afterReservationSave: (@Sendable () async throws -> Void)? = nil,
+        afterJournalRecoveryRead: (@Sendable (PrivateJournalRecoveryRow) async -> Void)? = nil
     ) {
         self.installationID = installationID
         self.injectedRootURL = rootURL
@@ -99,6 +102,7 @@ public actor PrivateStore {
         self.openBarrier = openBarrier
         self.migrationFaults = migrationFaults
         self.afterReservationSave = afterReservationSave
+        self.afterJournalRecoveryRead = afterJournalRecoveryRead
         self.armedFault = fault
     }
 
@@ -1390,7 +1394,7 @@ public actor PrivateStore {
                   metadata.value(forKey: "schemaID") as? String == schema.id.rawValue.uuidString,
                   metadata.value(forKey: "schemaVersion") as? Int64 == Int64(schema.version),
                   metadata.value(forKey: "installationID") as? String == installationID.rawValue.uuidString,
-                  parseRevision(metadata.value(forKey: "revisionValue")) != nil else {
+                  let storeRevision = parseRevision(metadata.value(forKey: "revisionValue")) else {
                 throw StoreMigrationError.invalidSnapshot
             }
             let scopeRequest = NSFetchRequest<NSManagedObject>(entityName: "ScopeRevision")
@@ -1474,6 +1478,58 @@ public actor PrivateStore {
                     guard !overflow, ledger.operation == operation,
                           ledger.resultingRevision == recordRevision, ledger.resultingRevision == next else {
                         throw StoreMigrationError.invalidSnapshot
+                    }
+                    continue
+                }
+                if let recoveryKind = RecoveryRecordKind(rawValue: typeCode) {
+                    guard codecVersion == 1, ownerCode == Int16.min else {
+                        throw StoreMigrationError.invalidSnapshot
+                    }
+                    switch recoveryKind {
+                    case .binding:
+                        let value = try RecoveryRecordCodec.decode(
+                            RecoveryBindingPayload.self, from: payload, kind: recoveryKind, key: key
+                        )
+                        try value.validate(scope: scope, generations: generations)
+                        guard operation == value.operation, recordRevision == value.sourceRevision,
+                              key == RecoveryRecordCodec.key(
+                                kind: recoveryKind,
+                                identity: "\(value.sourceRecordDigest):\(value.identity.stableIdentity)"
+                              ) else { throw StoreMigrationError.invalidSnapshot }
+                    case .reservation:
+                        let value = try RecoveryRecordCodec.decode(
+                            RecoveryReservationPayload.self, from: payload, kind: recoveryKind, key: key
+                        )
+                        try value.validate(scope: scope, generations: generations)
+                        guard operation == value.operation,
+                              key == RecoveryRecordCodec.key(kind: recoveryKind, identity: value.identity.stableIdentity),
+                              value.expectedStoreRevision == recordRevision - 1 else {
+                            throw StoreMigrationError.invalidSnapshot
+                        }
+                    case .journalOperationBinding:
+                        let value = try RecoveryRecordCodec.decode(
+                            JournalStoredOperationBindings.self, from: payload, kind: recoveryKind, key: key
+                        )
+                        try value.validate()
+                        guard operation == value.operation, scope == value.scope,
+                              generations == value.generations,
+                              recordRevision <= value.appliedStoreRevision,
+                              value.appliedStoreRevision <= storeRevision,
+                              key == Self.operationBindingKey(operation) else {
+                            throw StoreMigrationError.invalidSnapshot
+                        }
+                    case .eventConsumerObligation:
+                        let value = try RecoveryRecordCodec.decode(
+                            JournalStoredEventObligations.self, from: payload, kind: recoveryKind, key: key
+                        )
+                        try value.validate()
+                        guard operation == value.operation, scope == value.scope,
+                              generations == value.generations,
+                              recordRevision <= value.appliedStoreRevision,
+                              value.appliedStoreRevision <= storeRevision,
+                              key == Self.eventObligationKey(operation, revision: value.eventRevision) else {
+                            throw StoreMigrationError.invalidSnapshot
+                        }
                     }
                     continue
                 }
@@ -1748,6 +1804,30 @@ public actor PrivateStore {
                     throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                 }
                 result.identities.append(value.identity)
+            case .journalOperationBinding:
+                let value = try RecoveryRecordCodec.decode(
+                    JournalStoredOperationBindings.self, from: bytes, kind: kind, key: key
+                )
+                try value.validate()
+                guard value.operation == operation, OperationOwner(rawValue: value.owner) != nil,
+                      value.scope == scope, value.generations == generations,
+                      revision <= value.appliedStoreRevision,
+                      value.appliedStoreRevision <= storeRevision,
+                      key == operationBindingKey(operation) else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+            case .eventConsumerObligation:
+                let value = try RecoveryRecordCodec.decode(
+                    JournalStoredEventObligations.self, from: bytes, kind: kind, key: key
+                )
+                try value.validate()
+                guard value.operation == operation, OperationOwner(rawValue: value.owner) != nil,
+                      value.scope == scope, value.generations == generations,
+                      revision <= value.appliedStoreRevision,
+                      value.appliedStoreRevision <= storeRevision,
+                      key == eventObligationKey(operation, revision: value.eventRevision) else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
             }
         }
         return result
@@ -2692,6 +2772,7 @@ extension PrivateStore {
     func journalTransaction(
         _ command: JournalCommand,
         owner: OperationOwner,
+        recovery: JournalRecoveryMetadata? = nil,
         schema: StoreSchema
     ) async throws -> JournalReceipt {
         guard case .ready = readiness,
@@ -2704,6 +2785,7 @@ extension PrivateStore {
         if Task.isCancelled {
             throw PrivateStoreFailure.make(.cancelled, operation: Self.journalIdentity(command))
         }
+        try recovery?.validate(command: command, owner: owner)
         do {
             try applyFileProtectionIfPresent(phase: .beforeCommit)
         } catch let failure as Failure {
@@ -2737,6 +2819,7 @@ extension PrivateStore {
                 let output = try Self.applyJournalCommand(
                     command,
                     owner: owner,
+                    recovery: recovery,
                     installationID: installationID,
                     schema: schema,
                     now: monotonicClock.now(),
@@ -2780,6 +2863,231 @@ extension PrivateStore {
         case .failure(let failure):
             throw failure
         }
+    }
+
+    /// Reads one deterministic keyset row from the existing operation journal. The caller
+    /// captures the installation revision once and must present it again for every page.
+    func readNextJournalRecoveryRow(
+        target: RecoveryInventoryTarget,
+        expectedStoreRevision: UInt64,
+        afterKey: String?,
+        schema: StoreSchema
+    ) async throws -> PrivateJournalRecoveryRow {
+        guard schema.version == Self.recoveryWriterSchemaVersion,
+              case .ready = readiness, openedSchema?.id == schema.id,
+              openedSchema?.version == schema.version, let context = writerContext,
+              let partition = target.partition,
+              partition.scope.installationID == installationID else {
+            throw PrivateStoreFailure.make(.unavailable, scope: target.partition?.scope, phase: .acquiring)
+        }
+        switch target {
+        case .journal, .outbox:
+            break
+        case .partitions, .owner, .storage:
+            throw PrivateStoreFailure.make(.invalidInput, scope: partition.scope)
+        }
+        if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: partition.scope, phase: .acquiring) }
+        await PrivateStoreProcessGate.shared.acquire()
+        let result = await context.perform { () -> Result<PrivateJournalRecoveryRow, Failure> in
+            do {
+                context.refreshAllObjects()
+                let liveRevision = try Self.storeMetadataRevision(schema: schema, installationID: self.installationID, in: context)
+                guard liveRevision == expectedStoreRevision else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                let recordKind: JournalRecordKind
+                let isJournal: Bool
+                switch target {
+                case .journal:
+                    recordKind = .operation
+                    isJournal = true
+                case .outbox:
+                    recordKind = .committedEvent
+                    isJournal = false
+                case .partitions, .owner, .storage:
+                    throw PrivateStoreFailure.make(.invalidInput, scope: partition.scope)
+                }
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.fetchLimit = 1
+                request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+                let typePredicate = NSPredicate(format: "ownerCode == %d AND recordTypeCode == %d",
+                                                Int16.min, recordKind.rawValue)
+                request.predicate = if let afterKey {
+                    NSCompoundPredicate(andPredicateWithSubpredicates: [
+                        typePredicate, NSPredicate(format: "keyFingerprint > %@", afterKey)
+                    ])
+                } else {
+                    typePredicate
+                }
+                let rows = try context.fetch(request)
+                guard let row = rows.first else {
+                    return .success(PrivateJournalRecoveryRow(
+                        key: nil, entries: [], incomplete: false,
+                        storeRevision: liveRevision, exhausted: true
+                    ))
+                }
+                guard let key = row.value(forKey: "keyFingerprint") as? String,
+                      key.utf8.count == 64,
+                      key.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+                      row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                      row.value(forKey: "recordTypeCode") as? Int16 == recordKind.rawValue,
+                      row.value(forKey: "codecVersion") as? Int64 == JournalStorageEnvelope.currentVersion,
+                      let rawRecordRevision = row.value(forKey: "recordRevision") as? String,
+                      let recordRevision = Self.parseRevision(rawRecordRevision),
+                      recordRevision > 0, recordRevision <= liveRevision,
+                      let scopeData = row.value(forKey: "scopeData") as? Data,
+                      let generationsData = row.value(forKey: "generationsData") as? Data,
+                      let operationData = row.value(forKey: "operationData") as? Data else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: partition.scope)
+                }
+                let rowScope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                let rowGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                let rowOperation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                guard rowScope.installationID == self.installationID,
+                      try PrivatePersistenceKey.encode(rowScope) == scopeData,
+                      try PrivatePersistenceKey.encode(rowGenerations) == generationsData,
+                      try PrivatePersistenceKey.encode(rowOperation) == operationData else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope)
+                }
+
+                var entries: [PrivateJournalRecoveryEntry] = []
+                let incomplete: Bool
+                if isJournal {
+                    guard let stored = try Self.fetchJournalRecord(
+                        key: key, kind: .operation, as: JournalStoredOperation.self, context: context
+                    ) else { throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope) }
+                    let snapshot = try JournalStorageCodec.snapshot(from: stored.snapshot)
+                    guard key == JournalStorageCodec.operationKey(self.installationID, stored.operationID),
+                          stored.operationID == rowOperation.operationID,
+                          snapshot.attemptID == rowOperation.attemptID,
+                          snapshot.scope == rowScope, snapshot.generations == rowGenerations,
+                          stored.scope == rowScope, stored.generations == rowGenerations,
+                          let owner = OperationOwner(rawValue: stored.owner) else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope)
+                    }
+                    try Self.validateStoredOperation(stored, snapshot: snapshot, owner: owner,
+                                                     scope: rowScope, generations: rowGenerations)
+                    let bindingKey = Self.operationBindingKey(rowOperation)
+                    guard let binding = try Self.fetchJournalRecoveryRecord(
+                        JournalStoredOperationBindings.self, kind: .journalOperationBinding, key: bindingKey,
+                        scope: rowScope, generations: rowGenerations, operation: rowOperation,
+                        maximumRevision: liveRevision, context: context
+                    ) else {
+                        let unknown = try RecoveryJournalUnknown(
+                            operation: rowOperation, owner: owner, scope: rowScope,
+                            generations: rowGenerations, committedRevision: snapshot.revision
+                        )
+                        return .success(PrivateJournalRecoveryRow(key: key, entries: [.journal(.unknownLegacy(unknown))], incomplete: true,
+                                                                  storeRevision: liveRevision, exhausted: false))
+                    }
+                    try binding.validate()
+                    guard binding.operation == rowOperation, binding.owner == owner.rawValue,
+                          binding.scope == rowScope, binding.generations == rowGenerations,
+                          binding.appliedStoreRevision <= liveRevision,
+                          binding.operationRevision <= snapshot.revision.rawValue,
+                          binding.operationRevision != snapshot.revision.rawValue
+                            || binding.operationState == snapshot.state.rawValue else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope)
+                    }
+                    if binding.state == .resourceFree {
+                        entries = []
+                    } else {
+                        let matching = try binding.resources
+                            .sorted { $0.stableIdentity < $1.stableIdentity }
+                            .compactMap { archive -> RecoveryJournalEntry? in
+                                let resource = try archive.value()
+                                guard resource.key.partition == partition else { return nil }
+                                return .operationHold(try RecoveryJournalHold(
+                                    resource: resource, owner: owner, operation: rowOperation,
+                                    scope: rowScope, generations: rowGenerations,
+                                    committedRevision: snapshot.revision, state: snapshot.state,
+                                    reason: .resourceBinding
+                                ))
+                            }
+                        entries = matching.map(PrivateJournalRecoveryEntry.journal)
+                    }
+                    incomplete = false
+                } else {
+                    guard let stored = try Self.fetchJournalRecord(
+                        key: key, kind: .committedEvent, as: JournalStoredCommittedEvent.self, context: context
+                    ) else { throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope) }
+                    let event = try JournalStorageCodec.committedEvent(from: stored.archive)
+                    let eventOperation = OperationIdentity(operationID: event.operationID, attemptID: event.attemptID)
+                    guard key == JournalStorageCodec.eventKey(event.operationID, event.committedRevision),
+                          stored.operationID == event.operationID, stored.revision == event.committedRevision,
+                          eventOperation == rowOperation, event.owner.rawValue == stored.owner,
+                          event.generations == rowGenerations,
+                          stored.scope == rowScope, stored.generations == rowGenerations else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope)
+                    }
+                    guard let operationRecord = try Self.fetchJournalRecord(
+                        key: JournalStorageCodec.operationKey(self.installationID, event.operationID),
+                        kind: .operation, as: JournalStoredOperation.self, context: context
+                    ), operationRecord.owner == event.owner.rawValue,
+                       operationRecord.scope == rowScope, operationRecord.generations == rowGenerations,
+                       let operationSnapshot = try? JournalStorageCodec.snapshot(from: operationRecord.snapshot),
+                       operationSnapshot.operationID == event.operationID,
+                       event.terminalSnapshot.map({ $0.scope == rowScope && $0.generations == rowGenerations }) ?? true else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope)
+                    }
+                    let unknown = try RecoveryOutboxUnknown(
+                        operation: eventOperation, owner: event.owner, scope: rowScope,
+                        generations: rowGenerations, eventRevision: event.committedRevision
+                    )
+                    let mappingKey = Self.eventObligationKey(eventOperation, revision: event.committedRevision.rawValue)
+                    guard let mapping = try Self.fetchJournalRecoveryRecord(
+                        JournalStoredEventObligations.self, kind: .eventConsumerObligation, key: mappingKey,
+                        scope: rowScope, generations: rowGenerations, operation: eventOperation,
+                        maximumRevision: liveRevision, context: context
+                    ) else {
+                        return .success(PrivateJournalRecoveryRow(key: key, entries: [.outbox(.unknownLegacy(unknown))], incomplete: true,
+                                                                  storeRevision: liveRevision, exhausted: false))
+                    }
+                    try mapping.validate()
+                    guard mapping.operation == eventOperation, mapping.owner == event.owner.rawValue,
+                          mapping.scope == rowScope, mapping.generations == rowGenerations,
+                          mapping.appliedStoreRevision <= liveRevision,
+                          mapping.eventRevision == event.committedRevision.rawValue else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: eventOperation, scope: rowScope)
+                    }
+                    if mapping.state == .resourceFree {
+                        entries = []
+                    } else {
+                        let matching = try mapping.obligations.sorted {
+                            "\($0.resource.stableIdentity):\($0.consumer)" < "\($1.resource.stableIdentity):\($1.consumer)"
+                        }.compactMap { obligation -> RecoveryOutboxEntry? in
+                            let resource = try obligation.resource.value()
+                            guard resource.key.partition == partition,
+                                  let consumer = CommittedEventConsumerID(rawValue: obligation.consumer) else { return nil }
+                            let delivery = try Self.recoveryDelivery(
+                                for: consumer, event: event, eventRevision: event.committedRevision,
+                                scope: rowScope, generations: rowGenerations,
+                                operationSnapshot: operationSnapshot, operationArchive: operationRecord.snapshot,
+                                installationID: self.installationID, context: context
+                            )
+                            let hold = try obligation.hold(operation: eventOperation, owner: event.owner,
+                                                           scope: rowScope, generations: rowGenerations,
+                                                           eventRevision: event.committedRevision, delivery: delivery)
+                            return .hold(hold)
+                        }
+                        entries = matching.map(PrivateJournalRecoveryEntry.outbox)
+                    }
+                    incomplete = false
+                }
+                if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: partition.scope) }
+                return .success(PrivateJournalRecoveryRow(key: key, entries: entries, incomplete: incomplete,
+                                                          storeRevision: liveRevision, exhausted: false))
+            } catch let failure as Failure {
+                return .failure(failure)
+            } catch {
+                return .failure(PrivateStoreFailure.make(.integrityFailure, scope: partition.scope))
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+        let row = try result.get()
+        if let afterJournalRecoveryRead { await afterJournalRecoveryRead(row) }
+        if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: partition.scope) }
+        return row
     }
 
     func observeCommittedEventChanges(for operationID: OperationID) async throws -> CommittedEventChangeSubscription {
@@ -3549,7 +3857,58 @@ extension PrivateStore {
         _ = installationID
     }
 
+    private static func recoveryDelivery(
+        for consumer: CommittedEventConsumerID,
+        event: CommittedOperationEvent,
+        eventRevision: EventSequence,
+        scope: Scope,
+        generations: ContextGenerations,
+        operationSnapshot: OperationSnapshot,
+        operationArchive: Data,
+        installationID: InstallationID,
+        context: NSManagedObjectContext
+    ) throws -> RecoveryOutboxHold.Delivery {
+        let key = try JournalStorageCodec.consumerAcknowledgementKey(
+            installationID: installationID,
+            consumer: consumer,
+            owner: event.owner,
+            operationID: event.operationID,
+            scope: scope,
+            generations: generations
+        )
+        guard let acknowledgement = try fetchJournalRecord(
+            key: key,
+            kind: .consumerAcknowledgement,
+            as: JournalStoredConsumerAcknowledgement.self,
+            context: context
+        ) else { return .awaitingAcknowledgement }
+        try validateAcknowledgement(
+            acknowledgement,
+            consumer: consumer,
+            operationID: event.operationID,
+            owner: event.owner,
+            scope: scope,
+            generations: generations,
+            snapshot: operationSnapshot,
+            snapshotArchive: operationArchive,
+            installationID: installationID,
+            context: context
+        )
+        guard acknowledgement.cursor.rawValue >= eventRevision.rawValue else {
+            return .awaitingAcknowledgement
+        }
+        if consumer.recoveryMode == .snapshotReplaceable,
+           acknowledgement.resynchronizedSnapshotDigest != nil {
+            return .snapshotAcknowledged(through: acknowledgement.cursor)
+        }
+        return .eventAcknowledged
+    }
+
 #if DEBUG
+    func armFaultForTesting(_ fault: PrivateStoreFault) {
+        armedFault = fault
+    }
+
     /// Simulates a separately authorized retention pruner in integration tests only.
     func removeCommittedEventForTesting(operationID: OperationID, revision: EventSequence) async throws {
         guard case .ready = readiness, let context = writerContext else {
@@ -3589,6 +3948,7 @@ extension PrivateStore {
     private static func applyJournalCommand(
         _ command: JournalCommand,
         owner: OperationOwner,
+        recovery: JournalRecoveryMetadata?,
         installationID: InstallationID,
         schema: StoreSchema,
         now: MonotonicInstant,
@@ -3680,7 +4040,7 @@ extension PrivateStore {
         }
 
         let nextScopeRevision = try incremented(currentScopeRevision, scope: scope)
-        _ = try incremented(storeRevision, scope: scope)
+        let nextStoreRevision = try incremented(storeRevision, scope: scope)
         let committedRevision = try StoreRevision(
             schemaID: schema.id,
             schemaVersion: schema.version,
@@ -3923,6 +4283,11 @@ extension PrivateStore {
                         throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command), scope: scope)
                     }
                 }
+                try validateDuplicateJournalRecoveryMetadata(
+                    recovery, command: command, owner: owner,
+                    operation: OperationIdentity(operationID: existingSnapshot.operationID, attemptID: existingSnapshot.attemptID),
+                    snapshot: existingSnapshot, context: context
+                )
                 let duplicateRevision = try StoreRevision(
                     schemaID: schema.id,
                     schemaVersion: schema.version,
@@ -4092,6 +4457,11 @@ extension PrivateStore {
                       outbox?.installedState == nil else {
                     throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
                 }
+                try validateDuplicateJournalRecoveryMetadata(
+                    recovery, command: command, owner: owner,
+                    operation: OperationIdentity(operationID: committedSnapshot.operationID, attemptID: committedSnapshot.attemptID),
+                    snapshot: committedSnapshot, context: context
+                )
                 let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
                 let envelope = try JournalStorageCodec.committedEvent(from: prior.archive)
                 return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .transitioned(envelope)))
@@ -4175,6 +4545,11 @@ extension PrivateStore {
                       existing.installedState == (try installedState.map(JournalStorageCodec.installedState)) else {
                     throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
                 }
+                try validateDuplicateJournalRecoveryMetadata(
+                    recovery, command: command, owner: owner,
+                    operation: OperationIdentity(operationID: terminal.operationID, attemptID: terminal.attemptID),
+                    snapshot: terminal, context: context
+                )
                 let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
                 return .committed(try makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .outcomeCommitted(event, installedState: installedState)))
             }
@@ -4251,6 +4626,11 @@ extension PrivateStore {
                       prior.committedEvent == archive else {
                     throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
                 }
+                try validateDuplicateJournalRecoveryMetadata(
+                    recovery, command: command, owner: owner,
+                    operation: OperationIdentity(operationID: event.operationID, attemptID: event.attemptID),
+                    snapshot: persistedSnapshot, context: context
+                )
                 let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
                 return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .outboxPublished(event)))
             }
@@ -4280,6 +4660,10 @@ extension PrivateStore {
                       prior.plan == payload else {
                     throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
                 }
+                try validateDuplicateJournalRecoveryMetadata(
+                    recovery, command: command, owner: owner, operation: operationIdentity,
+                    snapshot: try JournalStorageCodec.snapshot(from: stored.snapshot), context: context
+                )
                 let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
                 return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .recoveryStored(plan)))
             }
@@ -4290,6 +4674,24 @@ extension PrivateStore {
 
         case .read:
             throw PrivateStoreFailure.make(.invariantViolation, operation: Self.journalIdentity(command), scope: scope)
+        }
+
+        if let recovery {
+            let currentSnapshot = try Self.recoverySnapshot(for: command, fallback: persistedSnapshot)
+            try persistJournalRecoveryMetadata(
+                recovery,
+                command: command,
+                owner: owner,
+                operation: OperationIdentity(operationID: currentSnapshot.operationID, attemptID: currentSnapshot.attemptID),
+                scope: currentSnapshot.scope,
+                generations: currentSnapshot.generations,
+                operationRevision: currentSnapshot.revision.rawValue,
+                operationState: currentSnapshot.state,
+                recordRevision: nextScopeRevision,
+                appliedStoreRevision: nextStoreRevision,
+                context: context
+            )
+            try checkpoint()
         }
 
         try writeRevision(
@@ -4333,6 +4735,7 @@ extension PrivateStore {
                 exactCommittedState = try Self.journalCommandMatchesCommittedState(
                     command,
                     owner: owner,
+                    recovery: recovery,
                     installationID: installationID,
                     issuedCapability: issuedCapabilityForCommand,
                     context: context
@@ -4379,6 +4782,7 @@ extension PrivateStore {
     private static func journalCommandMatchesCommittedState(
         _ command: JournalCommand,
         owner: OperationOwner,
+        recovery: JournalRecoveryMetadata?,
         installationID: InstallationID,
         issuedCapability: ParentLockCapability?,
         context: NSManagedObjectContext
@@ -4428,6 +4832,11 @@ extension PrivateStore {
                         $0.operationID == plan.operationID && $0.attemptID == initial.attemptID && $0.owner == owner.rawValue
                       }) else { return false }
             }
+            try validateDuplicateJournalRecoveryMetadata(
+                recovery, command: command, owner: owner,
+                operation: OperationIdentity(operationID: initial.operationID, attemptID: initial.attemptID),
+                snapshot: initial, context: context
+            )
             return true
 
         case .authorizeBackupChild(let parent, let childPlan, let childAttemptID):
@@ -4476,8 +4885,16 @@ extension PrivateStore {
                     as: JournalStoredOutbox.self,
                     context: context
                   ) else { return false }
-            return outbox.committedEvent == archive && outbox.owner == owner.rawValue
-                && outbox.scope == committedSnapshot.scope && outbox.generations == committedSnapshot.generations
+            guard outbox.committedEvent == archive, outbox.owner == owner.rawValue,
+                  outbox.scope == committedSnapshot.scope, outbox.generations == committedSnapshot.generations else {
+                return false
+            }
+            try validateDuplicateJournalRecoveryMetadata(
+                recovery, command: command, owner: owner,
+                operation: OperationIdentity(operationID: committedSnapshot.operationID, attemptID: committedSnapshot.attemptID),
+                snapshot: committedSnapshot, context: context
+            )
+            return true
 
         case .commitOutcome(let event, let installedState):
             guard let terminal = event.terminalSnapshot,
@@ -4503,10 +4920,16 @@ extension PrivateStore {
                   ) else { return false }
             let archivedEvent = try JournalStorageCodec.committedEvent(from: eventRecord.archive)
             let expectedInstalledState = try installedState.map(JournalStorageCodec.installedState)
-            return outbox.owner == owner.rawValue
-                && archivedEvent == event
-                && outbox.committedEvent == eventRecord.archive
-                && outbox.installedState == expectedInstalledState
+            guard outbox.owner == owner.rawValue,
+                  archivedEvent == event,
+                  outbox.committedEvent == eventRecord.archive,
+                  outbox.installedState == expectedInstalledState else { return false }
+            try validateDuplicateJournalRecoveryMetadata(
+                recovery, command: command, owner: owner,
+                operation: OperationIdentity(operationID: terminal.operationID, attemptID: terminal.attemptID),
+                snapshot: terminal, context: context
+            )
+            return true
 
         case .saveRecoveryProposal(let plan):
             let key = JournalStorageCodec.recoveryKey(plan.operationID, plan.id)
@@ -4517,9 +4940,20 @@ extension PrivateStore {
                 context: context
             ) else { return false }
             let expectedPayload = try JournalRecoveryPlanArchive(plan).encode()
-            return stored.owner == owner.rawValue && stored.planID == plan.id
-                && stored.scope == plan.scope && stored.generations == plan.generations
-                && stored.plan == expectedPayload
+            guard stored.owner == owner.rawValue && stored.planID == plan.id
+                    && stored.scope == plan.scope && stored.generations == plan.generations
+                    && stored.plan == expectedPayload,
+                  let operationRow = try fetchJournalRecord(
+                    key: JournalStorageCodec.operationKey(installationID, plan.operationID),
+                    kind: .operation, as: JournalStoredOperation.self, context: context
+                  ) else { return false }
+            let snapshot = try JournalStorageCodec.snapshot(from: operationRow.snapshot)
+            try validateDuplicateJournalRecoveryMetadata(
+                recovery, command: command, owner: owner,
+                operation: OperationIdentity(operationID: snapshot.operationID, attemptID: snapshot.attemptID),
+                snapshot: snapshot, context: context
+            )
+            return true
 
         case .publishOutbox(let event):
             guard let row = try fetchJournalRecord(
@@ -4809,6 +5243,338 @@ extension PrivateStore {
             ) else { throw PrivateStoreFailure.make(.integrityFailure) }
             if capability.parentOperationID == parentOperationID && !capability.consumed {
                 try deleteJournalRecord(key: key, kind: .parentLockCapability, context: context)
+            }
+        }
+    }
+
+    private static func recoverySnapshot(
+        for command: JournalCommand,
+        fallback: OperationSnapshot?
+    ) throws -> OperationSnapshot {
+        switch command {
+        case .admit(_, let initial), .admitBackupChild(_, let initial, _): return initial
+        case .transition(_, _, let committed): return committed
+        case .commitOutcome(let event, _):
+            guard let snapshot = event.terminalSnapshot else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: Self.journalIdentity(command))
+            }
+            return snapshot
+        case .authorizeBackupChild, .saveRecoveryProposal, .publishOutbox, .read:
+            guard let fallback else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: Self.journalIdentity(command))
+            }
+            return fallback
+        }
+    }
+
+    private static func operationBindingKey(_ operation: OperationIdentity) -> String {
+        RecoveryRecordCodec.key(
+            kind: .journalOperationBinding,
+            identity: "\(operation.operationID.rawValue.uuidString.lowercased())|\(operation.attemptID.rawValue.uuidString.lowercased())"
+        )
+    }
+
+    private static func eventObligationKey(_ operation: OperationIdentity, revision: UInt64) -> String {
+        RecoveryRecordCodec.key(
+            kind: .eventConsumerObligation,
+            identity: "\(operation.operationID.rawValue.uuidString.lowercased())|\(operation.attemptID.rawValue.uuidString.lowercased())|\(revision)"
+        )
+    }
+
+    private static func fetchJournalRecoveryRecord<T: Codable & Sendable>(
+        _ type: T.Type,
+        kind: RecoveryRecordKind,
+        key: String,
+        scope expectedScope: Scope,
+        generations expectedGenerations: ContextGenerations,
+        operation expectedOperation: OperationIdentity,
+        maximumRevision: UInt64,
+        context: NSManagedObjectContext
+    ) throws -> T? {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: expectedOperation, scope: expectedScope)
+        }
+        guard let row = rows.first else { return nil }
+        guard row.value(forKey: "keyFingerprint") as? String == key,
+              row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+              row.value(forKey: "recordTypeCode") as? Int16 == kind.rawValue,
+              row.value(forKey: "codecVersion") as? Int64 == 1,
+              let rawRevision = row.value(forKey: "recordRevision") as? String,
+              let revision = parseRevision(rawRevision), revision > 0, revision <= maximumRevision,
+              let scopeData = row.value(forKey: "scopeData") as? Data,
+              let generationsData = row.value(forKey: "generationsData") as? Data,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let payload = row.value(forKey: "payload") as? Data,
+              payload.count <= RecoveryRecordCodec.maximumBytes else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: expectedOperation, scope: expectedScope)
+        }
+        let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+        let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+        let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+        guard scope == expectedScope, generations == expectedGenerations, operation == expectedOperation,
+              try PrivatePersistenceKey.encode(scope) == scopeData,
+              try PrivatePersistenceKey.encode(generations) == generationsData,
+              try PrivatePersistenceKey.encode(operation) == operationData else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: expectedOperation, scope: expectedScope)
+        }
+        let value = try RecoveryRecordCodec.decode(type, from: payload, kind: kind, key: key)
+        if let binding = value as? JournalStoredOperationBindings,
+           binding.appliedStoreRevision < revision {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: expectedOperation, scope: expectedScope)
+        }
+        if let obligations = value as? JournalStoredEventObligations,
+           obligations.appliedStoreRevision < revision {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: expectedOperation, scope: expectedScope)
+        }
+        return value
+    }
+
+    private static func writeJournalRecoveryRecord<T: Codable & Sendable>(
+        _ value: T,
+        kind: RecoveryRecordKind,
+        key: String,
+        scope: Scope,
+        generations: ContextGenerations,
+        operation: OperationIdentity,
+        revision: UInt64,
+        context: NSManagedObjectContext
+    ) throws {
+        guard revision > 0 else {
+            throw PrivateStoreFailure.make(.invariantViolation, operation: operation, scope: scope)
+        }
+        let payload = try RecoveryRecordCodec.encode(value, kind: kind, key: key)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let row: NSManagedObject
+        if let existing = rows.first {
+            guard existing.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                  existing.value(forKey: "recordTypeCode") as? Int16 == kind.rawValue,
+                  existing.value(forKey: "codecVersion") as? Int64 == 1,
+                  let rawRecordRevision = existing.value(forKey: "recordRevision") as? String,
+                  let existingRevision = parseRevision(rawRecordRevision),
+                  existingRevision > 0, existingRevision < revision,
+                  let scopeData = existing.value(forKey: "scopeData") as? Data,
+                  let generationsData = existing.value(forKey: "generationsData") as? Data,
+                  let operationData = existing.value(forKey: "operationData") as? Data,
+                  let existingPayload = existing.value(forKey: "payload") as? Data,
+                  try PrivatePersistenceKey.decode(Scope.self, from: scopeData) == scope,
+                  try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData) == generations,
+                  try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData) == operation else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: scope)
+            }
+            let previous = try RecoveryRecordCodec.decode(T.self, from: existingPayload, kind: kind, key: key)
+            if let previous = previous as? JournalStoredOperationBindings {
+                try previous.validate()
+                guard previous.operation == operation, previous.scope == scope,
+                      previous.generations == generations,
+                      existingRevision <= previous.appliedStoreRevision else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+            } else if let previous = previous as? JournalStoredEventObligations {
+                try previous.validate()
+                guard previous.operation == operation, previous.scope == scope,
+                      previous.generations == generations,
+                      existingRevision <= previous.appliedStoreRevision else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+            }
+            row = existing
+        } else {
+            row = NSManagedObject(entity: try entity(named: "OwnerRecord", in: context), insertInto: context)
+        }
+        row.setValue(key, forKey: "keyFingerprint")
+        row.setValue(Int16.min, forKey: "ownerCode")
+        row.setValue(kind.rawValue, forKey: "recordTypeCode")
+        row.setValue(try PrivatePersistenceKey.encode(scope), forKey: "scopeData")
+        row.setValue(try PrivatePersistenceKey.encode(generations), forKey: "generationsData")
+        row.setValue(try PrivatePersistenceKey.encode(operation), forKey: "operationData")
+        row.setValue(String(revision), forKey: "recordRevision")
+        row.setValue(Int64(1), forKey: "codecVersion")
+        row.setValue(payload, forKey: "payload")
+    }
+
+    private static func persistJournalRecoveryMetadata(
+        _ recovery: JournalRecoveryMetadata,
+        command: JournalCommand,
+        owner: OperationOwner,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        operationRevision: UInt64,
+        operationState: OperationState,
+        recordRevision: UInt64,
+        appliedStoreRevision: UInt64,
+        context: NSManagedObjectContext
+    ) throws {
+        try recovery.validate(command: command, owner: owner)
+        let bindingKey = operationBindingKey(operation)
+        switch recovery.operationResources {
+        case .unchanged:
+            if let existing = try fetchJournalRecoveryRecord(
+                JournalStoredOperationBindings.self, kind: .journalOperationBinding, key: bindingKey,
+                scope: scope, generations: generations, operation: operation,
+                maximumRevision: appliedStoreRevision, context: context
+            ) {
+                try existing.validate()
+                let updated = JournalStoredOperationBindings(
+                    version: JournalStoredOperationBindings.currentVersion,
+                    operation: operation, owner: owner.rawValue, scope: scope, generations: generations,
+                    operationRevision: operationRevision, operationState: operationState.rawValue,
+                    appliedStoreRevision: appliedStoreRevision, state: existing.state, resources: existing.resources
+                )
+                try updated.validate()
+                try writeJournalRecoveryRecord(updated, kind: .journalOperationBinding, key: bindingKey,
+                                               scope: scope, generations: generations, operation: operation,
+                                               revision: recordRevision, context: context)
+            }
+        case .resourceFree:
+            let record = JournalStoredOperationBindings(
+                version: JournalStoredOperationBindings.currentVersion,
+                operation: operation, owner: owner.rawValue, scope: scope, generations: generations,
+                operationRevision: operationRevision, operationState: operationState.rawValue,
+                appliedStoreRevision: appliedStoreRevision, state: .resourceFree, resources: []
+            )
+            try record.validate()
+            try writeJournalRecoveryRecord(record, kind: .journalOperationBinding, key: bindingKey,
+                                           scope: scope, generations: generations, operation: operation,
+                                           revision: recordRevision, context: context)
+        case .replace(let resources):
+            let ordered = resources.map(JournalRecoveryResourceArchive.init).sorted { $0.stableIdentity < $1.stableIdentity }
+            let record = JournalStoredOperationBindings(
+                version: JournalStoredOperationBindings.currentVersion,
+                operation: operation, owner: owner.rawValue, scope: scope, generations: generations,
+                operationRevision: operationRevision, operationState: operationState.rawValue,
+                appliedStoreRevision: appliedStoreRevision, state: .bound, resources: ordered
+            )
+            try record.validate()
+            try writeJournalRecoveryRecord(record, kind: .journalOperationBinding, key: bindingKey,
+                                           scope: scope, generations: generations, operation: operation,
+                                           revision: recordRevision, context: context)
+        }
+
+        switch recovery.eventResources {
+        case .notApplicable, .preserve:
+            break
+        case .resourceFree, .holds:
+            guard let event = committedEventIdentity(command) else {
+                throw PrivateStoreFailure.make(.invalidInput, operation: operation, scope: scope)
+            }
+            let state: JournalStoredEventObligationState
+            let obligations: [JournalStoredEventObligation]
+            switch recovery.eventResources {
+            case .resourceFree:
+                state = .resourceFree
+                obligations = []
+            case .holds(let holds):
+                state = .mapped
+                obligations = holds.map(JournalStoredEventObligation.init).sorted {
+                    "\($0.resource.stableIdentity):\($0.consumer)" < "\($1.resource.stableIdentity):\($1.consumer)"
+                }
+            case .notApplicable, .preserve:
+                throw PrivateStoreFailure.make(.invariantViolation, operation: operation, scope: scope)
+            }
+            let record = JournalStoredEventObligations(
+                version: JournalStoredEventObligations.currentVersion,
+                operation: event.operation, owner: owner.rawValue, scope: event.scope,
+                generations: event.generations, eventRevision: event.revision,
+                appliedStoreRevision: appliedStoreRevision, state: state, obligations: obligations
+            )
+            try record.validate()
+            let key = eventObligationKey(event.operation, revision: event.revision)
+            try writeJournalRecoveryRecord(record, kind: .eventConsumerObligation, key: key,
+                                           scope: event.scope, generations: event.generations,
+                                           operation: event.operation, revision: recordRevision, context: context)
+        }
+    }
+
+    private static func committedEventIdentity(
+        _ command: JournalCommand
+    ) -> (operation: OperationIdentity, scope: Scope, generations: ContextGenerations, revision: UInt64)? {
+        switch command {
+        case .transition(_, _, let committed):
+            return (OperationIdentity(operationID: committed.operationID, attemptID: committed.attemptID),
+                    committed.scope, committed.generations, committed.revision.rawValue)
+        case .commitOutcome(let event, _):
+            guard let snapshot = event.terminalSnapshot else { return nil }
+            return (OperationIdentity(operationID: event.operationID, attemptID: event.attemptID),
+                    snapshot.scope, snapshot.generations, event.committedRevision.rawValue)
+        default:
+            return nil
+        }
+    }
+
+    private static func validateDuplicateJournalRecoveryMetadata(
+        _ recovery: JournalRecoveryMetadata?,
+        command: JournalCommand,
+        owner: OperationOwner,
+        operation: OperationIdentity,
+        snapshot: OperationSnapshot?,
+        context: NSManagedObjectContext
+    ) throws {
+        guard let recovery else { return }
+        try recovery.validate(command: command, owner: owner)
+        let bindingKey = operationBindingKey(operation)
+        switch recovery.operationResources {
+        case .unchanged:
+            break
+        case .resourceFree, .replace:
+            guard let snapshot else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation)
+            }
+            guard let current = try fetchJournalRecoveryRecord(
+                JournalStoredOperationBindings.self, kind: .journalOperationBinding, key: bindingKey,
+                scope: snapshot.scope, generations: snapshot.generations, operation: operation,
+                maximumRevision: UInt64.max, context: context
+            ) else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: snapshot.scope)
+            }
+            try current.validate()
+            switch recovery.operationResources {
+            case .resourceFree:
+                guard current.state == .resourceFree else { throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: snapshot.scope) }
+            case .replace(let resources):
+                let expected = Set(resources.map(JournalRecoveryResourceArchive.init))
+                guard current.state == .bound, Set(current.resources) == expected else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: snapshot.scope)
+                }
+            case .unchanged:
+                break
+            }
+        }
+
+        switch recovery.eventResources {
+        case .notApplicable, .preserve:
+            break
+        case .resourceFree, .holds:
+            guard let event = committedEventIdentity(command),
+                  let current = try fetchJournalRecoveryRecord(
+                    JournalStoredEventObligations.self, kind: .eventConsumerObligation,
+                    key: eventObligationKey(event.operation, revision: event.revision),
+                    scope: event.scope, generations: event.generations, operation: event.operation,
+                    maximumRevision: UInt64.max, context: context
+                  ) else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: snapshot?.scope)
+            }
+            try current.validate()
+            switch recovery.eventResources {
+            case .resourceFree:
+                guard current.state == .resourceFree else { throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: event.scope) }
+            case .holds(let holds):
+                let expected = Set(holds.map(JournalStoredEventObligation.init))
+                guard current.state == .mapped, Set(current.obligations) == expected else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: event.scope)
+                }
+            case .notApplicable, .preserve:
+                break
             }
         }
     }

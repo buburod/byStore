@@ -1555,6 +1555,147 @@ public enum JournalCommand: Hashable, Sendable, CustomStringConvertible, CustomD
     public var debugDescription: String { description }
 }
 
+/// Complete resource binding state supplied with an operation-journal transaction. `unchanged`
+/// preserves a previously explicit binding; it never turns an unindexed legacy row into a
+/// resource-free operation. `resourceFree` is an explicit owner assertion for this attempt.
+public enum JournalOperationResourceUpdate: Hashable, Sendable {
+    case unchanged
+    case resourceFree
+    case replace([RecoveryResource])
+}
+
+/// Consumer obligations for an event created by the same journal transaction. `preserve` is
+/// valid only when replaying an already-persisted outbox row; new events must be explicit.
+public enum JournalEventResourceUpdate: Hashable, Sendable {
+    case notApplicable
+    case preserve
+    case resourceFree
+    case holds([RecoveryOutboxHold])
+}
+
+/// Additive M17 metadata for atomic owner-operation, journal and outbox writes. The legacy
+/// journal overload remains available, but records written through it have unknown resource
+/// coverage until an owner supplies a typed mapping.
+public struct JournalRecoveryMetadata: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let operationResources: JournalOperationResourceUpdate
+    public let eventResources: JournalEventResourceUpdate
+
+    public init(
+        operationResources: JournalOperationResourceUpdate,
+        eventResources: JournalEventResourceUpdate = .notApplicable
+    ) throws {
+        switch operationResources {
+        case .replace(let resources):
+            guard !resources.isEmpty, resources.count <= 128,
+                  Set(resources.map(\.key)).count == resources.count else {
+                throw PersistenceContractFailure.make(.invalidInput)
+            }
+        case .unchanged, .resourceFree:
+            break
+        }
+        if case .holds(let holds) = eventResources {
+            guard !holds.isEmpty, holds.count <= 128,
+                  Set(holds.map { EventHoldKey(resource: $0.resource.key, consumer: $0.consumer) }).count == holds.count else {
+                throw PersistenceContractFailure.make(.invalidInput)
+            }
+        }
+        self.operationResources = operationResources
+        self.eventResources = eventResources
+    }
+
+    @_spi(PrivateStore)
+    public func validate(command: JournalCommand, owner: OperationOwner) throws {
+        switch command {
+        case .admit(let plan, _), .admitBackupChild(let plan, _, _):
+            guard owner == OperationOwner.owner(for: plan.kind),
+                  operationResources != .unchanged,
+                  eventResources == .notApplicable else {
+                throw PersistenceContractFailure.make(.userRejected, scope: plan.context.scope)
+            }
+            try validateResources(operationResources, installationID: plan.context.scope.installationID)
+
+        case .authorizeBackupChild(_, let plan, _):
+            guard operationResources == .unchanged, eventResources == .notApplicable else {
+                throw PersistenceContractFailure.make(.invalidInput, scope: plan.context.scope)
+            }
+
+        case .transition(let before, let event, let committed):
+            let envelope = try CommittedOperationEvent(before: before, event: event, committedSnapshot: committed)
+            guard envelope.owner == owner,
+                  eventResources != .notApplicable, eventResources != .preserve else {
+                throw PersistenceContractFailure.make(.userRejected, scope: before.scope)
+            }
+            try validateResources(operationResources, installationID: before.scope.installationID)
+            try validateEventResources(eventResources, event: envelope, owner: owner, scope: before.scope)
+
+        case .commitOutcome(let event, _):
+            guard event.owner == owner,
+                  eventResources != .notApplicable, eventResources != .preserve,
+                  let snapshot = event.terminalSnapshot else {
+                throw PersistenceContractFailure.make(.userRejected, scope: event.terminalSnapshot?.scope)
+            }
+            try validateResources(operationResources, installationID: snapshot.scope.installationID)
+            try validateEventResources(eventResources, event: event, owner: owner, scope: snapshot.scope)
+
+        case .saveRecoveryProposal(let plan):
+            guard plan.owner == owner, eventResources == .notApplicable else {
+                throw PersistenceContractFailure.make(.userRejected, scope: plan.scope)
+            }
+            try validateResources(operationResources, installationID: plan.scope.installationID)
+
+        case .publishOutbox(let event):
+            guard event.owner == owner,
+                  operationResources == .unchanged,
+                  eventResources == .preserve else {
+                throw PersistenceContractFailure.make(.invalidInput, scope: event.terminalSnapshot?.scope)
+            }
+
+        case .read:
+            guard operationResources == .unchanged, eventResources == .notApplicable else {
+                throw PersistenceContractFailure.make(.invalidInput)
+            }
+        }
+    }
+
+    private func validateResources(
+        _ update: JournalOperationResourceUpdate,
+        installationID: InstallationID
+    ) throws {
+        guard case .replace(let resources) = update else { return }
+        guard resources.allSatisfy({ $0.key.partition.scope.installationID == installationID }) else {
+            throw PersistenceContractFailure.make(.invalidInput)
+        }
+    }
+
+    private func validateEventResources(
+        _ update: JournalEventResourceUpdate,
+        event: CommittedOperationEvent,
+        owner: OperationOwner,
+        scope: Scope
+    ) throws {
+        guard case .holds(let holds) = update else { return }
+        guard holds.allSatisfy({ hold in
+                  hold.owner == owner
+                      && hold.operation.operationID == event.operationID
+                      && hold.operation.attemptID == event.attemptID
+                      && hold.scope == scope
+                      && hold.generations == event.generations
+                      && hold.eventRevision == event.committedRevision
+                      && hold.delivery == .awaitingAcknowledgement
+              }) else {
+            throw PersistenceContractFailure.make(.invalidInput, scope: event.terminalSnapshot?.scope)
+        }
+    }
+
+    public var description: String { "JournalRecoveryMetadata(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+private struct EventHoldKey: Hashable {
+    let resource: RecoveryResourceKey
+    let consumer: CommittedEventConsumerID
+}
+
 /// Journal outcome receipts reference the common event/owner contracts and retain unknown outcomes.
 public struct JournalReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public enum Outcome: Hashable, Sendable {
@@ -1875,5 +2016,22 @@ public protocol PersistenceSecurityPort: Sendable {
     func vault(_ command: VaultCommand, authorization: VaultScope) async throws -> VaultReceipt
     func files(_ command: ProtectedFileCommand, authorization: FileScope) async throws -> FileReceipt
     func journal(_ command: JournalCommand, owner: OperationOwner) async throws -> JournalReceipt
+    func journal(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        recovery: JournalRecoveryMetadata
+    ) async throws -> JournalReceipt
     func migrate(_ plan: MigrationPlan) async throws -> MigrationReceipt
+}
+
+public extension PersistenceSecurityPort {
+    /// Existing adapters fail closed until they implement the same-transaction recovery write.
+    func journal(
+        _ command: JournalCommand,
+        owner: OperationOwner,
+        recovery: JournalRecoveryMetadata
+    ) async throws -> JournalReceipt {
+        try recovery.validate(command: command, owner: owner)
+        throw PersistenceContractFailure.make(.unavailable)
+    }
 }

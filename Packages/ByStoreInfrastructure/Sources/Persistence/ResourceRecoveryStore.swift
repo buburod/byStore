@@ -7,6 +7,8 @@ import Foundation
 enum RecoveryRecordKind: Int16, Codable, CaseIterable, Sendable {
     case binding = 110
     case reservation = 113
+    case journalOperationBinding = 114
+    case eventConsumerObligation = 115
 }
 
 /// Exact logical identity plus a conservative physical conflict key. Until the storage
@@ -482,14 +484,66 @@ enum ResourceRecoveryStoreFailure {
     }
 }
 
-/// M17's bounded recovery surface. This position stores identities and reservation fences only;
-/// inventory completeness, owner approvals, journal/outbox discovery and cleanup stay unavailable
-/// until their later canonical tasks provide authoritative producers.
-public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort {
+private struct RecoveryDiscoveryScan<Entry: Hashable & Sendable> {
+    let query: RecoveryInventoryQuery
+    var afterKey: String?
+    var scannedRows: UInt64 = 0
+    var emittedCount: UInt64 = 0
+    var pending: [Entry] = []
+    var exhausted = false
+    var issue: RecoveryInventoryIssue?
+    var currentCursorID: UUID?
+    var cachedInputCursorID: UUID?
+    var cachedInputScannedCount: UInt64?
+    var cachedPage: RecoveryInventoryPage<Entry>?
+    var initialPage: RecoveryInventoryPage<Entry>?
+}
+
+private struct RecoveryDiscoveryRegistry<Entry: Hashable & Sendable> {
+    var scans: [UUID: RecoveryDiscoveryScan<Entry>] = [:]
+    var scanOrder: [UUID] = []
+    var cursorToScan: [UUID: UUID] = [:]
+    var initialQueryToScan: [RecoveryInventoryQuery: UUID] = [:]
+
+    mutating func retain(_ scan: RecoveryDiscoveryScan<Entry>, for id: UUID) {
+        scans[id] = scan
+        scanOrder.append(id)
+    }
+
+    /// Only completed read-only scans may be evicted. Active cursors and incomplete evidence
+    /// remain bound to their original query until the view ends or a new view replaces it.
+    mutating func evictOldestCompleted() -> Bool {
+        guard let id = scanOrder.first(where: { candidate in
+            guard let scan = scans[candidate] else { return false }
+            return scan.exhausted && scan.issue == nil && scan.pending.isEmpty
+        }), let scan = scans.removeValue(forKey: id) else {
+            return false
+        }
+        scanOrder.removeAll { $0 == id }
+        cursorToScan = cursorToScan.filter { $0.value != id }
+        if initialQueryToScan[scan.query] == id {
+            initialQueryToScan.removeValue(forKey: scan.query)
+        }
+        return true
+    }
+}
+
+/// M17 recovery persistence uses the existing private store. Journal and event discovery is
+/// read-only and revision-bound; owner completeness and destructive recovery remain later gates.
+public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
+    RecoveryJournalDiscoveryPort, RecoveryOutboxDiscoveryPort {
+    static let maximumRetainedDiscoverySessionsPerProducer = 256
+    static let maximumDiscoveryRowsPerPage: UInt64 = 100_000
+
     private let store: PrivateStore
     private let schema: StoreSchema
     private let clock: any MonotonicClock
+    private let discoveryRowsPerPage: UInt64
     private var activeView: ResourceRecoveryView?
+    private var discoveryInProgress = false
+    private var journalScans = RecoveryDiscoveryRegistry<RecoveryJournalEntry>()
+    private var outboxScans = RecoveryDiscoveryRegistry<RecoveryOutboxEntry>()
+    private var outboxHoldScans = RecoveryDiscoveryRegistry<RecoveryOutboxHold>()
 
     public init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock) throws {
         guard schema.version == PrivateStore.recoveryWriterSchemaVersion else {
@@ -498,6 +552,23 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort {
         self.store = store
         self.schema = schema
         self.clock = clock
+        discoveryRowsPerPage = Self.maximumDiscoveryRowsPerPage
+    }
+
+    /// A smaller deterministic budget lets infrastructure tests exercise the production
+    /// continuation boundary without materializing 100,000 journal rows in a fixture.
+    init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock, discoveryRowsPerPage: UInt64) throws {
+        guard schema.version == PrivateStore.recoveryWriterSchemaVersion, discoveryRowsPerPage > 0 else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable)
+        }
+        self.store = store
+        self.schema = schema
+        self.clock = clock
+        self.discoveryRowsPerPage = discoveryRowsPerPage
+    }
+
+    var retainedDiscoverySessionCountForTesting: Int {
+        journalScans.scans.count + outboxScans.scans.count + outboxHoldScans.scans.count
     }
 
     public func beginRecovery(_ request: ResourceRecoveryRequest) async throws -> ResourceRecoveryView {
@@ -510,8 +581,59 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort {
         }
         let revision = try await store.recoveryStoreRevision(schema: schema)
         let view = try ResourceRecoveryView(id: UUID(), revision: revision, deadline: request.deadline)
+        journalScans = RecoveryDiscoveryRegistry()
+        outboxScans = RecoveryDiscoveryRegistry()
+        outboxHoldScans = RecoveryDiscoveryRegistry()
         activeView = view
         return view
+    }
+
+    public func journalInventory(
+        _ request: RecoveryInventoryRequest
+    ) async throws -> RecoveryInventoryPage<RecoveryJournalEntry> {
+        guard case .journal = request.query.target else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: request.query.view.revision.scope)
+        }
+        let result = try await discoveryPage(request, registry: journalScans) { row in
+            row.entries.compactMap { entry in
+                guard case .journal(let journalEntry) = entry else { return nil }
+                return journalEntry
+            }
+        }
+        journalScans = result.registry
+        return result.page
+    }
+
+    public func outboxEntries(
+        _ request: RecoveryInventoryRequest
+    ) async throws -> RecoveryInventoryPage<RecoveryOutboxEntry> {
+        guard case .outbox = request.query.target else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: request.query.view.revision.scope)
+        }
+        let result = try await discoveryPage(request, registry: outboxScans) { row in
+            row.entries.compactMap { entry in
+                guard case .outbox(let outboxEntry) = entry else { return nil }
+                return outboxEntry
+            }
+        }
+        outboxScans = result.registry
+        return result.page
+    }
+
+    public func outboxInventory(
+        _ request: RecoveryInventoryRequest
+    ) async throws -> RecoveryInventoryPage<RecoveryOutboxHold> {
+        guard case .outbox = request.query.target else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: request.query.view.revision.scope)
+        }
+        let result = try await discoveryPage(request, registry: outboxHoldScans) { row in
+            row.entries.compactMap { entry in
+                guard case .outbox(.hold(let hold)) = entry else { return nil }
+                return hold
+            }
+        }
+        outboxHoldScans = result.registry
+        return result.page
     }
 
     public func partitions(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryPartition> {
@@ -547,7 +669,200 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort {
     }
 
     public func endRecovery(_ view: ResourceRecoveryView) async {
-        if activeView == view { activeView = nil }
+        if activeView == view {
+            activeView = nil
+            journalScans = RecoveryDiscoveryRegistry()
+            outboxScans = RecoveryDiscoveryRegistry()
+            outboxHoldScans = RecoveryDiscoveryRegistry()
+        }
+    }
+
+    private func discoveryPage<Entry: Hashable & Sendable>(
+        _ request: RecoveryInventoryRequest,
+        registry: RecoveryDiscoveryRegistry<Entry>,
+        map: (PrivateJournalRecoveryRow) -> [Entry]
+    ) async throws -> (page: RecoveryInventoryPage<Entry>, registry: RecoveryDiscoveryRegistry<Entry>) {
+        let view = request.query.view
+        // Actor reentrancy across the Core Data awaits would otherwise let concurrent scans
+        // publish stale copies of the same value registry. Reject overlap explicitly; callers
+        // can retry against the same revision-bound query.
+        guard !discoveryInProgress else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable, scope: view.revision.scope)
+        }
+        discoveryInProgress = true
+        defer { discoveryInProgress = false }
+        try validate(view)
+        guard let partition = request.query.target.partition,
+              partition.scope.installationID == view.revision.scope.installationID else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: view.revision.scope)
+        }
+
+        let liveRevision = try await store.recoveryStoreRevision(schema: schema)
+        guard liveRevision.scope.installationID == view.revision.scope.installationID,
+              liveRevision.schemaID == view.revision.schemaID,
+              liveRevision.schemaVersion == view.revision.schemaVersion,
+              liveRevision.value == view.revision.value else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+        }
+        if Task.isCancelled {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+        }
+
+        var updated = registry
+        let scanID: UUID
+        if let cursor = request.after {
+            guard let found = updated.cursorToScan[cursor.id], var scan = updated.scans[found],
+                  scan.query == request.query else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            scanID = found
+            if scan.cachedInputCursorID == cursor.id,
+               scan.cachedInputScannedCount == cursor.scannedCount,
+               let cached = scan.cachedPage {
+                return (cached, updated)
+            }
+            guard scan.currentCursorID == cursor.id, cursor.scannedCount == scan.emittedCount else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            if let previousInput = scan.cachedInputCursorID {
+                updated.cursorToScan.removeValue(forKey: previousInput)
+            }
+            scan.cachedInputCursorID = cursor.id
+            let pageAndScan = try await buildDiscoveryPage(request, scan: scan, partition: partition, map: map)
+            var nextScan = pageAndScan.scan
+            nextScan.cachedInputCursorID = cursor.id
+            nextScan.cachedInputScannedCount = cursor.scannedCount
+            nextScan.cachedPage = pageAndScan.page
+            if case .next(let next) = pageAndScan.page.end {
+                nextScan.currentCursorID = next.id
+                updated.cursorToScan[next.id] = scanID
+            } else {
+                nextScan.currentCursorID = nil
+            }
+            updated.scans[scanID] = nextScan
+            updated.cursorToScan[cursor.id] = scanID
+            return (pageAndScan.page, updated)
+        }
+
+        if let existingID = updated.initialQueryToScan[request.query],
+           let existing = updated.scans[existingID], let page = existing.initialPage {
+            return (page, updated)
+        }
+        scanID = UUID()
+        if updated.scans.count >= Self.maximumRetainedDiscoverySessionsPerProducer,
+           !updated.evictOldestCompleted() {
+            let unavailable = try RecoveryInventoryPage<Entry>(request: request, entries: [], end: .incomplete(.unavailable))
+            return (unavailable, updated)
+        }
+        let initial = RecoveryDiscoveryScan<Entry>(query: request.query)
+        let pageAndScan = try await buildDiscoveryPage(request, scan: initial, partition: partition, map: map)
+        var nextScan = pageAndScan.scan
+        nextScan.initialPage = pageAndScan.page
+        if case .next(let next) = pageAndScan.page.end {
+            nextScan.currentCursorID = next.id
+            updated.cursorToScan[next.id] = scanID
+        }
+        updated.retain(nextScan, for: scanID)
+        updated.initialQueryToScan[request.query] = scanID
+        return (pageAndScan.page, updated)
+    }
+
+    private func buildDiscoveryPage<Entry: Hashable & Sendable>(
+        _ request: RecoveryInventoryRequest,
+        scan initialScan: RecoveryDiscoveryScan<Entry>,
+        partition: RecoveryPartition,
+        map: (PrivateJournalRecoveryRow) -> [Entry]
+    ) async throws -> (page: RecoveryInventoryPage<Entry>, scan: RecoveryDiscoveryScan<Entry>) {
+        var scan = initialScan
+        var entries: [Entry] = []
+        var rowsScannedThisPage: UInt64 = 0
+        let capacity = RecoveryInventoryPage<Entry>.capacity
+        if !scan.pending.isEmpty {
+            let count = min(capacity, scan.pending.count)
+            entries.append(contentsOf: scan.pending.prefix(count))
+            scan.pending.removeFirst(count)
+        }
+        while entries.count < capacity, !scan.exhausted, scan.issue == nil {
+            if Task.isCancelled {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+            }
+            if rowsScannedThisPage >= discoveryRowsPerPage {
+                if entries.isEmpty {
+                    // Empty continuation pages are forbidden by the accepted cursor contract.
+                    // One exhaustion probe permits an exact-limit empty inventory to complete;
+                    // finding another row remains an explicit partial result.
+                    let probe = try await store.readNextJournalRecoveryRow(
+                        target: request.query.target,
+                        expectedStoreRevision: request.query.view.revision.value,
+                        afterKey: scan.afterKey,
+                        schema: schema
+                    )
+                    try validate(request.query.view)
+                    if Task.isCancelled {
+                        throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+                    }
+                    guard probe.storeRevision == request.query.view.revision.value else {
+                        throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                    }
+                    if probe.key == nil, probe.exhausted, !probe.incomplete {
+                        scan.exhausted = true
+                    } else {
+                        scan.issue = .partial
+                    }
+                }
+                break
+            }
+            let row = try await store.readNextJournalRecoveryRow(
+                target: request.query.target,
+                expectedStoreRevision: request.query.view.revision.value,
+                afterKey: scan.afterKey,
+                schema: schema
+            )
+            try validate(request.query.view)
+            if Task.isCancelled {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+            }
+            guard row.storeRevision == request.query.view.revision.value else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            if let key = row.key {
+                guard scan.afterKey.map({ key > $0 }) ?? true else {
+                    throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+                }
+                scan.afterKey = key
+                let (nextRows, overflow) = scan.scannedRows.addingReportingOverflow(1)
+                guard !overflow else { throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope) }
+                scan.scannedRows = nextRows
+                rowsScannedThisPage += 1
+            }
+            scan.pending.append(contentsOf: map(row))
+            if row.incomplete { scan.issue = .partial }
+            if row.exhausted { scan.exhausted = true }
+            if !scan.pending.isEmpty {
+                let count = min(capacity - entries.count, scan.pending.count)
+                entries.append(contentsOf: scan.pending.prefix(count))
+                scan.pending.removeFirst(count)
+            }
+        }
+
+        let (total, overflow) = scan.emittedCount.addingReportingOverflow(UInt64(entries.count))
+        guard !overflow else { throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope) }
+        scan.emittedCount = total
+        let end: RecoveryInventoryPageEnd
+        if let issue = scan.issue {
+            end = .incomplete(issue)
+        } else if scan.exhausted && scan.pending.isEmpty {
+            end = .complete(RecoveryInventoryAttestation(
+                id: UUID(), query: request.query, inventoryRevision: request.query.view.revision.value,
+                scannedCount: total
+            ))
+        } else {
+            guard !entries.isEmpty else {
+                throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+            }
+            end = .next(try RecoveryInventoryCursor(id: UUID(), query: request.query, scannedCount: total))
+        }
+        return (try RecoveryInventoryPage(request: request, entries: entries, end: end), scan)
     }
 
     private func validate(_ view: ResourceRecoveryView) throws {
