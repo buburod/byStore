@@ -96,7 +96,8 @@ final class BSTPST0006ContractTests: XCTestCase {
         let attestation = RecoveryInventoryAttestation(id: fixture.id(4), query: query, inventoryRevision: 10, scannedCount: 0)
         let terminal = try RecoveryInventoryPage<Int>(request: request, entries: [], end: .complete(attestation))
         XCTAssertEqual(terminal.end, .complete(attestation))
-        for issue: RecoveryInventoryIssue in [.partial, .unavailable, .stale, .conflicting, .unknownOwner, .unsupportedFamily] {
+        for issue: RecoveryInventoryIssue in [.partial, .unavailable, .stale, .conflicting, .unknownOwner, .unsupportedFamily,
+                                               .locked, .accessDenied, .corrupt] {
             let incomplete = try RecoveryInventoryPage<Int>(request: request, entries: [], end: .incomplete(issue))
             XCTAssertEqual(incomplete.end, .incomplete(issue))
             XCTAssertNotEqual(incomplete, terminal)

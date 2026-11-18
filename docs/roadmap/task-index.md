@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,026 staged task edges** (2536 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 333 DRAFT, 14 READY, 0 IN_PROGRESS, 45 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 333 DRAFT, 13 READY, 0 IN_PROGRESS, 46 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 114 NOT_RUN, 0 IN_PROGRESS, 3 PASS, 0 FAIL, 279 BLOCKED. Derived DONE is 3.
+Validation totals are 113 NOT_RUN, 0 IN_PROGRESS, 4 PASS, 0 FAIL, 279 BLOCKED. Derived DONE is 4.
 
-42 committed historical positions. 14 tasks are READY. 17 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 13 tasks are READY. 16 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -68,7 +68,7 @@ ELIGIBLE means the recorded gates permit qualification to be attempted, and VERI
 | 043 | [BST-PST-0006](tasks-274-313.md#bst-pst-0006) | [RUN-001](execution.md#run-001) | Migrate the independent private store and preserve recovery evidence | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 044 | [BST-PST-0011](tasks-274-313.md#bst-pst-0011) | [RUN-002](execution.md#run-002) | Implement private recovery bindings and writer admission | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 045 | [BST-PST-0012](tasks-274-313.md#bst-pst-0012) | [RUN-002](execution.md#run-002) | Commit and discover exact journal and event resource holds | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 046 | [BST-PST-0013](tasks-274-313.md#bst-pst-0013) | [RUN-002](execution.md#run-002) | Inventory registered Vault namespaces without accessing payloads | M17 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 046 | [BST-PST-0013](tasks-274-313.md#bst-pst-0013) | [RUN-002](execution.md#run-002) | Inventory registered Vault namespaces without accessing payloads | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 047 | [BST-PST-0014](tasks-274-313.md#bst-pst-0014) | [RUN-002](execution.md#run-002) | Inventory registered protected file roots and staged leases | M17 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 048 | [BST-PST-0015](tasks-274-313.md#bst-pst-0015) | [RUN-002](execution.md#run-002) | Persist exact owner approval, hold resolution and reservations | M17 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 049 | [BST-PST-0016](tasks-274-313.md#bst-pst-0016) | [RUN-002](execution.md#run-002) | Classify historical resource relationships without rewriting history | M17 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
@@ -101,8 +101,8 @@ ELIGIBLE means the recorded gates permit qualification to be attempted, and VERI
 | 076 | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | [RUN-014](execution.md#run-014) | Establish the scoped app-composition seam | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 077 | [BST-APP-0038](tasks-001-038.md#bst-app-0038) | [RUN-015](execution.md#run-015) | Deliver first-party resources and unsigned product variant inputs | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 078 | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [RUN-016](execution.md#run-016) | Implement scoped AppShell lifecycle over Configuration | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
-| 079 | [BST-PST-0017](tasks-274-313.md#bst-pst-0017) | [RUN-017](execution.md#run-017) | Coordinate the preservation-only recovery flow through Domain | M17 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
-| 080 | [BST-PST-0018](tasks-274-313.md#bst-pst-0018) | [RUN-017](execution.md#run-017) | Implement recovery dispatch receipts and uncertain-outcome reconciliation | M17 | DRAFT | BLOCKED | false | 5 | NOT_RUN | N/A | WAITING | N/A |
+| 079 | [BST-PST-0017](tasks-274-313.md#bst-pst-0017) | [RUN-017](execution.md#run-017) | Coordinate the preservation-only recovery flow through Domain | M17 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
+| 080 | [BST-PST-0018](tasks-274-313.md#bst-pst-0018) | [RUN-017](execution.md#run-017) | Implement recovery dispatch receipts and uncertain-outcome reconciliation | M17 | DRAFT | BLOCKED | false | 4 | NOT_RUN | N/A | WAITING | N/A |
 | 081 | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [RUN-018](execution.md#run-018) | Build independent navigation and decision presentation | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 082 | [BST-APP-0016](tasks-001-038.md#bst-app-0016) | [RUN-018](execution.md#run-018) | Present account, challenge, repair and team workflows | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 083 | [BST-APP-0017](tasks-001-038.md#bst-app-0017) | [RUN-018](execution.md#run-018) | Present provider consent, registry and configuration editors | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
@@ -113,7 +113,7 @@ ELIGIBLE means the recorded gates permit qualification to be attempted, and VERI
 | 088 | [BST-APP-0022](tasks-001-038.md#bst-app-0022) | [RUN-019](execution.md#run-019) | Present installed slots, updates and operation outcomes | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 089 | [BST-APP-0007](tasks-001-038.md#bst-app-0007) | [RUN-020](execution.md#run-020) | First-launch identity hygiene | M01 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 090 | [BST-APP-0008](tasks-001-038.md#bst-app-0008) | [RUN-020](execution.md#run-020) | Implement ordered startup dependencies and bounded recovery seam | M01 | DRAFT | BLOCKED | false | 4 | NOT_RUN | N/A | WAITING | N/A |
-| 091 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | DRAFT | NOT_RUN | false | 10 | NOT_RUN | N/A | N/A | N/A |
+| 091 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | N/A | N/A | N/A |
 | 092 | [BST-APP-0009](tasks-001-038.md#bst-app-0009) | [RUN-022](execution.md#run-022) | Onboarding pages and replay | M01 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 093 | [BST-APP-0010](tasks-001-038.md#bst-app-0010) | [RUN-022](execution.md#run-022) | Deep-link installation | M01 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 094 | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [RUN-023](execution.md#run-023) | Present per-bundle customization and profile editors | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
@@ -400,7 +400,7 @@ ELIGIBLE means the recorded gates permit qualification to be attempted, and VERI
 | 375 | [BST-APP-0049](tasks-001-038.md#bst-app-0049) | [RUN-172](execution.md#run-172) | Compose credential and provisioning recovery registrations | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
 | 376 | [BST-APP-0050](tasks-001-038.md#bst-app-0050) | [RUN-172](execution.md#run-172) | Compose device and application recovery registrations | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
 | 377 | [BST-APP-0056](tasks-001-038.md#bst-app-0056) | [RUN-172](execution.md#run-172) | Compose transfer and event-consumer recovery registrations | M01 | DRAFT | NOT_RUN | false | 15 | NOT_RUN | N/A | N/A | N/A |
-| 378 | [BST-VAL-0053](tasks-314-351.md#bst-val-0053) | [RUN-173](execution.md#run-173) | Qualify all required recovery authorities and partition coverage | M01 | DRAFT | BLOCKED | false | 9 | NOT_RUN | WAITING | WAITING | N/A |
+| 378 | [BST-VAL-0053](tasks-314-351.md#bst-val-0053) | [RUN-173](execution.md#run-173) | Qualify all required recovery authorities and partition coverage | M01 | DRAFT | BLOCKED | false | 8 | NOT_RUN | WAITING | WAITING | N/A |
 | 379 | [BST-VAL-0010](tasks-314-351.md#bst-val-0010) | [RUN-174](execution.md#run-174) | Assemble exact pre-sign notices, SBOM and corresponding source | M17 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
 | 380 | [BST-VAL-0052](tasks-314-351.md#bst-val-0052) | [RUN-175](execution.md#run-175) | Assemble exact signed release candidate identities and evidence | M01 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | N/A | WAITING |
 | 381 | [BST-VAL-0041](tasks-314-351.md#bst-val-0041) | [RUN-176](execution.md#run-176) | Qualify main app, helper and widget as distinct release targets | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |

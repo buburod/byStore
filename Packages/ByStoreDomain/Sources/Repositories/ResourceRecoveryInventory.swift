@@ -270,6 +270,9 @@ public enum RecoveryInventoryIssue: String, Hashable, Sendable {
     case conflicting
     case unknownOwner
     case unsupportedFamily
+    case locked
+    case accessDenied
+    case corrupt
 }
 
 public enum RecoveryInventoryPageEnd: Hashable, Sendable {

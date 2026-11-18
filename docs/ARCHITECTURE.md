@@ -2992,6 +2992,15 @@ staging need no new business operation kind or synthetic outbox event.
   no registered implementation for that boundary. These outcomes preserve resources and confer no attestation.
   Wrong installation or malformed queries throw scoped `Failure`. Cancellation/deadline abort further reads
   and release active work with typed `Failure`. Only durable and current source facts can establish empty or live.
+- Storage producers also preserve `.locked`, `.accessDenied` and `.corrupt` as distinct incomplete outcomes;
+  none is equivalent to an empty inventory. The registered Vault producer reads only generic-password attributes
+  for its exact service, matches each canonical private namespace record to the exact M17 physical binding and
+  generation, and binds continuation to source revision plus lease, protection and Vault metadata epochs. A changed
+  epoch invalidates both page continuations and cached observations. The Security.framework adapter requests at most
+  one attribute row because it exposes no stable keyset/offset continuation for this query: an absent exact service
+  may establish complete-empty storage coverage, while a nonempty service returns `.partial` and cannot attest a
+  full scan. Injected providers may use the bounded 128-row keyset contract. Vault storage coverage remains exact to
+  the registered partition and cannot prove owner completeness, retirement or cleanup authority.
 - `journalInventory` scans the same journal under the installation view, filtered by the target resource partition.
   Use indexed holds across all relevant operation scopes. Return `RecoveryJournalHold` for nonterminal work
   including operations without a saved proposal, and unresolved proposals with original attempt/plan ID/base revision

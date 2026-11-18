@@ -4,6 +4,9 @@ import CryptoKit
 import Dispatch
 import Foundation
 import Security
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The input owner lends bytes only for the synchronous callback. Implementations must claim
 /// the opaque handle once, validate its complete binding, and clear their mutable source buffer
@@ -104,6 +107,8 @@ public actor ScopedVault {
 
     private var leases: [UUID: BorrowLeaseState] = [:]
     private var leaseByReference: [UUID: UUID] = [:]
+    private var leaseEpoch: UInt64 = 1
+    private var metadataEpoch: UInt64 = 1
     private var releasedLeaseOrder: [UUID] = []
     private var releasedLeaseIDs: Set<UUID> = []
 
@@ -263,6 +268,236 @@ public actor ScopedVault {
         }
     }
 
+    /// Reads only the registered service's Keychain attributes. The owner-binding list is an
+    /// immutable PrivateStore snapshot for the same recovery view; this method never receives a
+    /// VaultScope and cannot borrow, add, update, or delete a credential.
+    func recoveryMetadataInventoryPage(
+        partition: RecoveryPartition,
+        registeredBindings: [RecoveryPhysicalResourceIdentity],
+        afterAccount: String?,
+        limit: Int
+    ) throws -> ScopedVaultRecoveryMetadataPage {
+        guard leaseEpoch > 0, metadataEpoch > 0 else {
+            return ScopedVaultRecoveryMetadataPage(
+                entries: [], revision: 0, nextAccount: nil, scannedCount: 0,
+                leaseEpoch: leaseEpoch, protectionEpoch: keychain.protectionEpoch,
+                metadataEpoch: metadataEpoch, issue: .stale
+            )
+        }
+        guard partition.storage == .vault,
+              (1...RecoveryInventoryPage<RecoveryStorageEntry>.capacity).contains(limit),
+              registeredBindings.allSatisfy({ $0.installationID == partition.scope.installationID }) else {
+            return ScopedVaultRecoveryMetadataPage(
+                entries: [], revision: 0, nextAccount: nil, scannedCount: 0,
+                leaseEpoch: leaseEpoch, protectionEpoch: keychain.protectionEpoch,
+                metadataEpoch: metadataEpoch, issue: .unsupportedFamily
+            )
+        }
+        if Task.isCancelled {
+            throw failure(.cancelled, operation: nil, scope: partition.scope,
+                          domain: .cancellation, certainty: .cancelled)
+        }
+
+        let leaseEpochAtStart = leaseEpoch
+        let protectionEpochAtStart = keychain.protectionEpoch
+        let metadataEpochAtStart = metadataEpoch
+        let result = keychain.inventoryMetadata(afterAccount: afterAccount, limit: limit)
+        guard !Task.isCancelled else {
+            throw failure(.cancelled, operation: nil, scope: partition.scope,
+                          domain: .cancellation, certainty: .cancelled)
+        }
+        let protectionEpochAtEnd = keychain.protectionEpoch
+        guard leaseEpoch == leaseEpochAtStart,
+              protectionEpochAtStart == protectionEpochAtEnd,
+              metadataEpoch == metadataEpochAtStart else {
+            return ScopedVaultRecoveryMetadataPage(
+                entries: [], revision: 0, nextAccount: nil, scannedCount: 0,
+                leaseEpoch: leaseEpoch, protectionEpoch: protectionEpochAtEnd,
+                metadataEpoch: metadataEpoch, issue: .stale
+            )
+        }
+
+        let items: [ScopedVaultKeychainInventoryItem]
+        let revision: UInt64
+        let nextAccount: String?
+        switch result {
+        case .failure(let status):
+            return ScopedVaultRecoveryMetadataPage(
+                entries: [], revision: 0, nextAccount: nil, scannedCount: 0,
+                leaseEpoch: leaseEpochAtStart, protectionEpoch: protectionEpochAtEnd,
+                metadataEpoch: metadataEpochAtStart, issue: Self.inventoryIssue(for: status)
+            )
+        case .page(let pageItems, let pageRevision, let cursor):
+            items = pageItems
+            revision = pageRevision
+            nextAccount = cursor
+        }
+
+        guard items.count <= limit, revision > 0,
+              Set(items.map(\.attributes.account)).count == items.count else {
+            return ScopedVaultRecoveryMetadataPage(
+                entries: [], revision: revision, nextAccount: nil, scannedCount: UInt64(items.count),
+                leaseEpoch: leaseEpochAtStart, protectionEpoch: protectionEpochAtEnd,
+                metadataEpoch: metadataEpochAtStart, issue: .corrupt
+            )
+        }
+
+        var entries: [RecoveryStorageEntry] = []
+        var issue: RecoveryInventoryIssue?
+        var previousAccount = afterAccount
+        var seenPhysicalIDs = Set<UUID>()
+        for item in items {
+            let account = item.attributes.account
+            guard !account.isEmpty, previousAccount.map({ account > $0 }) ?? true else {
+                issue = .stale
+                break
+            }
+            previousAccount = account
+            guard item.metadata.count <= 16_384,
+                  item.attributes.itemClass == (kSecClassGenericPassword as String),
+                  item.attributes.serviceIdentifier == keychain.policy.serviceIdentifier,
+                  item.attributes.accessibility == (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String),
+                  !item.attributes.synchronizable,
+                  keychain.policy.synchronizable == false,
+                  keychain.policy.accessGroup == nil || item.attributes.accessGroup == keychain.policy.accessGroup else {
+                issue = .corrupt
+                continue
+            }
+
+            let stored: VaultStoredMetadata
+            do {
+                stored = try JSONDecoder().decode(VaultStoredMetadata.self, from: item.metadata)
+                guard try Self.encode(stored) == item.metadata else {
+                    issue = .corrupt
+                    continue
+                }
+            } catch {
+                issue = .corrupt
+                continue
+            }
+            guard stored.version == 1,
+                  Self.validNamespace(stored.namespace, for: stored.reference.purpose) else {
+                issue = .corrupt
+                continue
+            }
+
+            let reference = stored.reference
+            let namespaceDigestBytes: [UInt8]
+            let expectedAccount: String
+            do {
+                let referenceMaterial = VaultReferenceMaterial(
+                    inputID: stored.inputID,
+                    owner: reference.owner,
+                    purpose: reference.purpose,
+                    scope: reference.scope,
+                    generations: reference.generations,
+                    protectionClass: reference.protectionClass,
+                    namespace: stored.namespace
+                )
+                guard Self.uuid(from: try Self.digest(of: referenceMaterial)) == reference.id else {
+                    issue = .corrupt
+                    continue
+                }
+                namespaceDigestBytes = try Self.digest(of: stored.namespace)
+                let lookup = VaultLookupMaterial(version: 1, reference: reference, namespace: stored.namespace)
+                expectedAccount = try Self.digest(of: lookup).map { String(format: "%02x", $0) }.joined()
+            } catch {
+                issue = .corrupt
+                continue
+            }
+            guard expectedAccount == account else {
+                issue = .corrupt
+                continue
+            }
+
+            guard let family = Self.family(for: reference) else {
+                issue = .unknownOwner
+                continue
+            }
+            let namespaceDigest = namespaceDigestBytes.map { String(format: "%02x", $0) }.joined()
+            let actualIdentity: RecoveryPhysicalResourceIdentity
+            do {
+                actualIdentity = try RecoveryPhysicalResourceIdentity(
+                    family: family, storage: .vault, namespaceDigest: namespaceDigest,
+                    scope: reference.scope, generations: reference.generations, resourceID: reference.id
+                )
+            } catch {
+                issue = .corrupt
+                continue
+            }
+
+            guard reference.scope.installationID == partition.scope.installationID else {
+                issue = .unknownOwner
+                continue
+            }
+            if reference.owner != partition.owner || family != partition.family || reference.scope != partition.scope {
+                if registeredBindings.contains(where: { $0.conflicts(with: actualIdentity) && $0 != actualIdentity }) {
+                    issue = .conflicting
+                }
+                continue
+            }
+
+            guard seenPhysicalIDs.insert(reference.id).inserted else {
+                issue = .conflicting
+                continue
+            }
+            let samePhysicalBindings = registeredBindings.filter { $0.conflicts(with: actualIdentity) }
+            let exactBindings = samePhysicalBindings.filter {
+                $0.family == family && $0.owner == reference.owner && $0.scope == reference.scope
+                    && $0.generations == reference.generations
+                    && ($0.namespaceDigest == nil || $0.namespaceDigest == namespaceDigest)
+            }
+            let hasStaleGeneration = samePhysicalBindings.contains {
+                $0.family == family && $0.owner == reference.owner && $0.scope == reference.scope
+                    && $0.generations != reference.generations
+            }
+            let generation: RecoveryStorageEntry.Generation
+            let lease: RecoveryStorageEntry.Lease
+            if !exactBindings.isEmpty {
+                generation = .current
+                lease = leaseByReference[reference.id].flatMap { leases[$0] } == nil ? .unleased : .activeOrDraining
+            } else if hasStaleGeneration {
+                generation = .stale
+                lease = .unavailable
+                issue = .stale
+            } else {
+                generation = .unavailable
+                lease = .unavailable
+                issue = .unknownOwner
+            }
+            if samePhysicalBindings.contains(where: {
+                $0.family != family || $0.owner != reference.owner || $0.scope != reference.scope
+                    || ($0.namespaceDigest != nil && $0.namespaceDigest != namespaceDigest)
+            }) {
+                issue = .conflicting
+            }
+            do {
+                let digest = try SHA256Digest(bytes: Data(namespaceDigestBytes))
+                let resource = try RecoveryResource(partition: partition, reference: .vault(reference, namespaceDigest: digest))
+                entries.append(try RecoveryStorageEntry(resource: resource, state: .stored,
+                                                        generation: generation, lease: lease))
+            } catch {
+                issue = .corrupt
+            }
+        }
+
+        if let nextAccount {
+            if items.isEmpty || nextAccount != items.last?.attributes.account
+                || !(previousAccount.map({ nextAccount >= $0 }) ?? true) {
+                issue = .stale
+            }
+        }
+        return ScopedVaultRecoveryMetadataPage(
+            entries: entries, revision: revision, nextAccount: nextAccount,
+            scannedCount: UInt64(items.count), leaseEpoch: leaseEpochAtStart,
+            protectionEpoch: protectionEpochAtEnd, metadataEpoch: metadataEpochAtStart, issue: issue
+        )
+    }
+
+    func recoveryMetadataEpochs() -> ScopedVaultRecoveryEpochs {
+        ScopedVaultRecoveryEpochs(lease: leaseEpoch, protection: keychain.protectionEpoch, metadata: metadataEpoch)
+    }
+
     private func lend(
         _ lease: VaultBorrowLease,
         authorization: VaultScope,
@@ -280,6 +515,7 @@ public actor ScopedVault {
         // on every exit path (including read failure and a throwing callback). This actor method
         // contains no suspension, so the spent lease cannot be pruned while its callback is live.
         leases[lease.id] = .spent(lease)
+        advanceLeaseEpoch()
         defer { finishLease(lease.id) }
 
         let namespace = try expectedNamespace(for: lease.reference, authorization: authorization)
@@ -362,6 +598,7 @@ public actor ScopedVault {
                 let addResult = KeychainAddClassification.classify(
                     keychain.add(account: account, metadata: metadataData, secret: bytes)
                 )
+                advanceMetadataEpoch()
                 switch addResult {
                 case .success:
                     result = .stored(reference)
@@ -481,6 +718,7 @@ public actor ScopedVault {
         )
         leases[lease.id] = .available(lease)
         leaseByReference[reference.id] = lease.id
+        advanceLeaseEpoch()
         return try receipt(command, authorization: authorization, outcome: .borrowed(lease))
     }
 
@@ -528,6 +766,7 @@ public actor ScopedVault {
         }
         try validate(command, authorization: authorization, at: clock.now())
         let status = keychain.delete(account: account)
+        advanceMetadataEpoch()
         if status == errSecSuccess {
             revokeLeases(for: reference.id)
             return try receipt(command, authorization: authorization, outcome: .removed(reference))
@@ -616,6 +855,67 @@ public actor ScopedVault {
     }
 
     // MARK: - Validation and private metadata
+
+    private static func family(for reference: SecretRef) -> RecoveryResourceFamily? {
+        switch (reference.owner, reference.purpose, reference.protectionClass) {
+        case (.accounts, .accountCredential, .accountCredential): .accountCredentials
+        case (.anisette, .providerState, .providerState): .anisetteState
+        case (.identities, .signingKey, .signingKey): .signingKeys
+        case (.pairing, .pairingCredential, .pairingCredential): .pairingState
+        case (.accountTransfer, .accountTransfer, .transferMaterial): .accountTransferState
+        case (.backup, .backup, .backupMaterial): .backupState
+        default: nil
+        }
+    }
+
+    private static func validNamespace(_ namespace: VaultNamespaceRecord, for purpose: ProtectedValuePurpose) -> Bool {
+        let hasNoOtherValues: Bool
+        switch namespace.kind {
+        case .none:
+            hasNoOtherValues = namespace.providerKey == nil && namespace.signingKeyFingerprint == nil
+                && namespace.pairingIdentity == nil && namespace.pairingProtocol == nil
+                && namespace.accountTransferID == nil && namespace.backupID == nil
+        case .provider:
+            hasNoOtherValues = namespace.providerKey != nil && namespace.signingKeyFingerprint == nil
+                && namespace.pairingIdentity == nil && namespace.pairingProtocol == nil
+                && namespace.accountTransferID == nil && namespace.backupID == nil
+        case .signingKeyFingerprint:
+            hasNoOtherValues = namespace.providerKey == nil && namespace.signingKeyFingerprint != nil
+                && namespace.pairingIdentity == nil && namespace.pairingProtocol == nil
+                && namespace.accountTransferID == nil && namespace.backupID == nil
+        case .pairing:
+            hasNoOtherValues = namespace.providerKey == nil && namespace.signingKeyFingerprint == nil
+                && namespace.pairingIdentity != nil && namespace.pairingProtocol.flatMap(PairingProtocol.init(rawValue:)) != nil
+                && namespace.accountTransferID == nil && namespace.backupID == nil
+        case .accountTransfer:
+            hasNoOtherValues = namespace.providerKey == nil && namespace.signingKeyFingerprint == nil
+                && namespace.pairingIdentity == nil && namespace.pairingProtocol == nil
+                && namespace.accountTransferID != nil && namespace.backupID == nil
+        case .backup:
+            hasNoOtherValues = namespace.providerKey == nil && namespace.signingKeyFingerprint == nil
+                && namespace.pairingIdentity == nil && namespace.pairingProtocol == nil
+                && namespace.accountTransferID == nil && namespace.backupID != nil
+        }
+        guard hasNoOtherValues else { return false }
+        switch (purpose, namespace.kind) {
+        case (.accountCredential, .none), (.providerState, .provider), (.signingKey, .signingKeyFingerprint),
+             (.pairingCredential, .pairing), (.accountTransfer, .accountTransfer), (.backup, .backup):
+            return true
+        default:
+            return false
+        }
+    }
+
+    private static func inventoryIssue(for status: OSStatus) -> RecoveryInventoryIssue {
+        switch status {
+        case errSecInteractionNotAllowed: .locked
+        case errSecAuthFailed, errSecMissingEntitlement, errSecNoAccessForItem, errSecUserCanceled: .accessDenied
+        case errSecDecode: .corrupt
+        case errSecDataTooLarge: .partial
+        case errSecNotAvailable, errSecUnimplemented: .unavailable
+        default: .unavailable
+        }
+    }
 
     private func validate(_ command: VaultCommand, authorization: VaultScope, at now: MonotonicInstant) throws {
         do {
@@ -915,6 +1215,7 @@ public actor ScopedVault {
 
     private func revokeLease(_ id: UUID) {
         if let state = leases.removeValue(forKey: id) {
+            advanceLeaseEpoch()
             let lease: VaultBorrowLease
             switch state {
             case let .available(value), let .spent(value): lease = value
@@ -941,6 +1242,14 @@ public actor ScopedVault {
         if releasedLeaseOrder.count > 512 {
             releasedLeaseIDs.remove(releasedLeaseOrder.removeFirst())
         }
+    }
+
+    private func advanceLeaseEpoch() {
+        leaseEpoch = leaseEpoch == UInt64.max ? 0 : leaseEpoch + 1
+    }
+
+    private func advanceMetadataEpoch() {
+        metadataEpoch = metadataEpoch == UInt64.max ? 0 : metadataEpoch + 1
     }
 
     private func receipt(
@@ -1227,6 +1536,36 @@ struct ScopedVaultKeychainAttributes: Sendable {
     let accessGroup: String?
 }
 
+struct ScopedVaultKeychainInventoryItem: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    let metadata: Data
+    let attributes: ScopedVaultKeychainAttributes
+
+    var description: String { "ScopedVaultKeychainInventoryItem(<redacted>)" }
+    var debugDescription: String { description }
+}
+
+enum ScopedVaultKeychainInventoryResult: Sendable {
+    case page(items: [ScopedVaultKeychainInventoryItem], revision: UInt64, nextAccount: String?)
+    case failure(OSStatus)
+}
+
+struct ScopedVaultRecoveryMetadataPage: Sendable {
+    let entries: [RecoveryStorageEntry]
+    let revision: UInt64
+    let nextAccount: String?
+    let scannedCount: UInt64
+    let leaseEpoch: UInt64
+    let protectionEpoch: UInt64
+    let metadataEpoch: UInt64
+    let issue: RecoveryInventoryIssue?
+}
+
+struct ScopedVaultRecoveryEpochs: Equatable, Sendable {
+    let lease: UInt64
+    let protection: UInt64
+    let metadata: UInt64
+}
+
 enum ScopedVaultKeychainResult: Sendable {
     case success(ScopedVaultKeychainRecord)
     case failure(OSStatus)
@@ -1234,9 +1573,19 @@ enum ScopedVaultKeychainResult: Sendable {
 
 protocol ScopedVaultKeychainClient: Sendable {
     var policy: ScopedVaultKeychainPolicy { get }
+    var protectionEpoch: UInt64 { get }
     func add(account: String, metadata: Data, secret: UnsafeRawBufferPointer) -> ScopedVaultKeychainAddResult
     func copy(account: String, includeSecret: Bool) -> ScopedVaultKeychainResult
     func delete(account: String) -> OSStatus
+    func inventoryMetadata(afterAccount: String?, limit: Int) -> ScopedVaultKeychainInventoryResult
+}
+
+extension ScopedVaultKeychainClient {
+    var protectionEpoch: UInt64 { 0 }
+
+    func inventoryMetadata(afterAccount: String?, limit: Int) -> ScopedVaultKeychainInventoryResult {
+        .failure(errSecUnimplemented)
+    }
 }
 
 /// A private Infrastructure boundary for write outcomes. The production Security adapter can
@@ -1250,6 +1599,9 @@ enum ScopedVaultKeychainAddResult: Sendable {
 
 private struct SystemScopedVaultKeychain: ScopedVaultKeychainClient {
     let policy: ScopedVaultKeychainPolicy
+    private let protectionEpochSource = SystemVaultProtectionEpoch.shared
+
+    var protectionEpoch: UInt64 { protectionEpochSource.current() }
 
     func add(account: String, metadata: Data, secret: UnsafeRawBufferPointer) -> ScopedVaultKeychainAddResult {
         guard let secretData = CFDataCreate(
@@ -1296,6 +1648,26 @@ private struct SystemScopedVaultKeychain: ScopedVaultKeychainClient {
         SecItemDelete(baseQuery(account: account) as CFDictionary)
     }
 
+    func inventoryMetadata(afterAccount: String?, limit: Int) -> ScopedVaultKeychainInventoryResult {
+        // Security.framework provides no stable offset/keyset continuation for this query.
+        // Ask for at most one metadata row; if one exists, report partial instead of treating
+        // that row as a complete inventory. Injected providers can exercise deterministic paging.
+        guard afterAccount == nil, limit == RecoveryInventoryPage<RecoveryStorageEntry>.capacity else {
+            return .failure(errSecUnimplemented)
+        }
+        let query = ScopedVaultKeychainInventoryQuery.attributesOnly(policy: policy)
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            return .page(items: [], revision: 1, nextAccount: nil)
+        }
+        guard status == errSecSuccess else { return .failure(status) }
+        // A successful one-row response proves that this service is nonempty, but cannot prove
+        // that the remaining rows were observed. Do not expose a partial sample as a page.
+        _ = result
+        return .failure(errSecDataTooLarge)
+    }
+
     private func baseQuery(account: String) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -1309,5 +1681,59 @@ private struct SystemScopedVaultKeychain: ScopedVaultKeychainClient {
         query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
         #endif
         return query
+    }
+}
+
+enum ScopedVaultKeychainInventoryQuery {
+    static func attributesOnly(policy: ScopedVaultKeychainPolicy) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: policy.serviceIdentifier,
+            kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecReturnAttributes as String: kCFBooleanTrue as Any
+        ]
+        #if os(macOS)
+        query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
+        #endif
+        return query
+    }
+}
+
+private final class SystemVaultProtectionEpoch: @unchecked Sendable {
+    static let shared = SystemVaultProtectionEpoch()
+
+    private let lock = NSLock()
+    private var value: UInt64 = 1
+    #if canImport(UIKit)
+    private var observers: [NSObjectProtocol] = []
+    #endif
+
+    private init() {
+        #if canImport(UIKit)
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(
+            forName: UIApplication.protectedDataWillBecomeUnavailableNotification,
+            object: nil, queue: nil
+        ) { [weak self] _ in self?.advance() })
+        observers.append(center.addObserver(
+            forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+            object: nil, queue: nil
+        ) { [weak self] _ in self?.advance() })
+        #endif
+    }
+
+    func current() -> UInt64 { lock.withLock { value } }
+
+    private func advance() {
+        lock.withLock {
+            if value < UInt64.max { value += 1 }
+        }
+    }
+
+    deinit {
+        #if canImport(UIKit)
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        #endif
     }
 }

@@ -528,47 +528,108 @@ private struct RecoveryDiscoveryRegistry<Entry: Hashable & Sendable> {
     }
 }
 
+private struct RecoveryBindingViewSnapshot {
+    let revision: StoreRevision
+    let bindings: [RecoveryPhysicalResourceIdentity]
+}
+
+private struct VaultStorageDiscoveryScan {
+    let query: RecoveryInventoryQuery
+    var afterAccount: String?
+    var emittedCount: UInt64 = 0
+    var seenResourceIDs = Set<UUID>()
+    var pending: [RecoveryStorageEntry] = []
+    var exhausted = false
+    var issue: RecoveryInventoryIssue?
+    var inventoryRevision: UInt64?
+    var leaseEpoch: UInt64?
+    var protectionEpoch: UInt64?
+    var metadataEpoch: UInt64?
+    var currentCursorID: UUID?
+    var cachedInputCursorID: UUID?
+    var cachedInputScannedCount: UInt64?
+    var cachedPage: RecoveryInventoryPage<RecoveryStorageEntry>?
+    var initialPage: RecoveryInventoryPage<RecoveryStorageEntry>?
+}
+
+private struct VaultStorageDiscoveryRegistry {
+    var scans: [UUID: VaultStorageDiscoveryScan] = [:]
+    var scanOrder: [UUID] = []
+    var cursorToScan: [UUID: UUID] = [:]
+    var initialQueryToScan: [RecoveryInventoryQuery: UUID] = [:]
+
+    mutating func retain(_ scan: VaultStorageDiscoveryScan, for id: UUID) {
+        scans[id] = scan
+        scanOrder.append(id)
+    }
+
+    mutating func evictOldestCompleted() -> Bool {
+        guard let id = scanOrder.first(where: { candidate in
+            guard let scan = scans[candidate] else { return false }
+            return scan.exhausted && scan.pending.isEmpty && scan.issue == nil
+        }), let scan = scans.removeValue(forKey: id) else { return false }
+        scanOrder.removeAll { $0 == id }
+        cursorToScan = cursorToScan.filter { $0.value != id }
+        if initialQueryToScan[scan.query] == id { initialQueryToScan.removeValue(forKey: scan.query) }
+        return true
+    }
+}
+
 /// M17 recovery persistence uses the existing private store. Journal and event discovery is
 /// read-only and revision-bound; owner completeness and destructive recovery remain later gates.
 public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     RecoveryJournalDiscoveryPort, RecoveryOutboxDiscoveryPort {
     static let maximumRetainedDiscoverySessionsPerProducer = 256
     static let maximumDiscoveryRowsPerPage: UInt64 = 100_000
+    private static let maximumVaultRowsScannedPerRequest: UInt64 = 4_096
 
     private let store: PrivateStore
     private let schema: StoreSchema
     private let clock: any MonotonicClock
+    private let vault: ScopedVault?
     private let discoveryRowsPerPage: UInt64
+    private let vaultRowsScannedPerRequest: UInt64
     private var activeView: ResourceRecoveryView?
     private var discoveryInProgress = false
     private var journalScans = RecoveryDiscoveryRegistry<RecoveryJournalEntry>()
     private var outboxScans = RecoveryDiscoveryRegistry<RecoveryOutboxEntry>()
     private var outboxHoldScans = RecoveryDiscoveryRegistry<RecoveryOutboxHold>()
+    private var vaultStorageScans = VaultStorageDiscoveryRegistry()
+    private var vaultBindingSnapshot: RecoveryBindingViewSnapshot?
 
-    public init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock) throws {
+    public init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock, vault: ScopedVault? = nil) throws {
         guard schema.version == PrivateStore.recoveryWriterSchemaVersion else {
             throw ResourceRecoveryStoreFailure.make(.unavailable)
         }
         self.store = store
         self.schema = schema
         self.clock = clock
+        self.vault = vault
         discoveryRowsPerPage = Self.maximumDiscoveryRowsPerPage
+        vaultRowsScannedPerRequest = Self.maximumVaultRowsScannedPerRequest
     }
 
-    /// A smaller deterministic budget lets infrastructure tests exercise the production
-    /// continuation boundary without materializing 100,000 journal rows in a fixture.
-    init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock, discoveryRowsPerPage: UInt64) throws {
-        guard schema.version == PrivateStore.recoveryWriterSchemaVersion, discoveryRowsPerPage > 0 else {
+    /// Smaller deterministic budgets let infrastructure tests exercise both bounded journal
+    /// and Vault continuation without materializing large persistent fixtures.
+    init(store: PrivateStore, schema: StoreSchema, clock: any MonotonicClock,
+         discoveryRowsPerPage: UInt64, vault: ScopedVault? = nil,
+         vaultRowsScannedPerRequest: UInt64? = nil) throws {
+        let vaultBudget = vaultRowsScannedPerRequest ?? Self.maximumVaultRowsScannedPerRequest
+        guard schema.version == PrivateStore.recoveryWriterSchemaVersion,
+              discoveryRowsPerPage > 0, vaultBudget > 0,
+              vaultBudget <= Self.maximumVaultRowsScannedPerRequest else {
             throw ResourceRecoveryStoreFailure.make(.unavailable)
         }
         self.store = store
         self.schema = schema
         self.clock = clock
+        self.vault = vault
         self.discoveryRowsPerPage = discoveryRowsPerPage
+        self.vaultRowsScannedPerRequest = vaultBudget
     }
 
     var retainedDiscoverySessionCountForTesting: Int {
-        journalScans.scans.count + outboxScans.scans.count + outboxHoldScans.scans.count
+        journalScans.scans.count + outboxScans.scans.count + outboxHoldScans.scans.count + vaultStorageScans.scans.count
     }
 
     public func beginRecovery(_ request: ResourceRecoveryRequest) async throws -> ResourceRecoveryView {
@@ -584,6 +645,8 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         journalScans = RecoveryDiscoveryRegistry()
         outboxScans = RecoveryDiscoveryRegistry()
         outboxHoldScans = RecoveryDiscoveryRegistry()
+        vaultStorageScans = VaultStorageDiscoveryRegistry()
+        vaultBindingSnapshot = nil
         activeView = view
         return view
     }
@@ -642,8 +705,12 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     }
 
     public func storageInventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryStorageEntry> {
-        try validate(request.query.view)
-        return try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unavailable))
+        guard case .storage = request.query.target else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: request.query.view.revision.scope)
+        }
+        let result = try await vaultStorageDiscoveryPage(request, registry: vaultStorageScans)
+        vaultStorageScans = result.registry
+        return result.page
     }
 
     public func proposeCleanup(_ proposal: ResourceCleanupProposal) async throws -> ResourceCleanupReceipt {
@@ -674,6 +741,8 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
             journalScans = RecoveryDiscoveryRegistry()
             outboxScans = RecoveryDiscoveryRegistry()
             outboxHoldScans = RecoveryDiscoveryRegistry()
+            vaultStorageScans = VaultStorageDiscoveryRegistry()
+            vaultBindingSnapshot = nil
         }
     }
 
@@ -868,5 +937,264 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     private func validate(_ view: ResourceRecoveryView) throws {
         try view.validate(at: clock.now())
         guard activeView == view else { throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: view.revision.scope) }
+    }
+
+    private func vaultStorageDiscoveryPage(
+        _ request: RecoveryInventoryRequest,
+        registry: VaultStorageDiscoveryRegistry
+    ) async throws -> (page: RecoveryInventoryPage<RecoveryStorageEntry>, registry: VaultStorageDiscoveryRegistry) {
+        let view = request.query.view
+        guard !discoveryInProgress else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable, scope: view.revision.scope)
+        }
+        discoveryInProgress = true
+        defer { discoveryInProgress = false }
+
+        try validate(view)
+        guard case .storage(let partition) = request.query.target,
+              partition.storage == .vault,
+              partition.scope.installationID == view.revision.scope.installationID else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: view.revision.scope)
+        }
+
+        let currentRevision = try await store.recoveryStoreRevision(schema: schema)
+        try validate(view)
+        guard currentRevision == view.revision else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+        }
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+        }
+        guard let vault else {
+            return (try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unavailable)), registry)
+        }
+
+        if let cached = vaultBindingSnapshot {
+            guard cached.revision == view.revision else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+        } else {
+            do {
+                let bindings = try await store.recoveryBindingSnapshot(schema: schema, expectedRevision: view.revision)
+                try validate(view)
+                let afterRead = try await store.recoveryStoreRevision(schema: schema)
+                try validate(view)
+                guard afterRead == view.revision else {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                vaultBindingSnapshot = RecoveryBindingViewSnapshot(
+                    revision: view.revision,
+                    bindings: bindings.map(\.identity).filter { $0.storage == .vault }
+                )
+            } catch let failure as Failure where failure.code == .integrityFailure {
+                return (try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.corrupt)), registry)
+            }
+        }
+        guard let bindingSnapshot = vaultBindingSnapshot,
+              bindingSnapshot.revision == view.revision else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+        }
+
+        var updated = registry
+        let scanID: UUID
+        var scan: VaultStorageDiscoveryScan
+        if let cursor = request.after {
+            guard let found = updated.cursorToScan[cursor.id],
+                  let foundScan = updated.scans[found], foundScan.query == request.query else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            scanID = found
+            scan = foundScan
+            if scan.cachedInputCursorID == cursor.id,
+               scan.cachedInputScannedCount == cursor.scannedCount,
+               let cached = scan.cachedPage {
+                let epochs = await vault.recoveryMetadataEpochs()
+                try validate(view)
+                guard epochs.lease == scan.leaseEpoch,
+                      epochs.protection == scan.protectionEpoch,
+                      epochs.metadata == scan.metadataEpoch else {
+                    scan.issue = .stale
+                    let stale = try RecoveryInventoryPage<RecoveryStorageEntry>(request: request, entries: [], end: .incomplete(.stale))
+                    scan.cachedPage = stale
+                    updated.scans[scanID] = scan
+                    return (stale, updated)
+                }
+                return (cached, updated)
+            }
+            guard scan.currentCursorID == cursor.id, cursor.scannedCount == scan.emittedCount else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            if let previousInput = scan.cachedInputCursorID {
+                updated.cursorToScan.removeValue(forKey: previousInput)
+            }
+            scan.cachedInputCursorID = cursor.id
+        } else {
+            if let existingID = updated.initialQueryToScan[request.query],
+               let existing = updated.scans[existingID], let cached = existing.initialPage {
+                let epochs = await vault.recoveryMetadataEpochs()
+                try validate(view)
+                guard epochs.lease == existing.leaseEpoch,
+                      epochs.protection == existing.protectionEpoch,
+                      epochs.metadata == existing.metadataEpoch else {
+                    var staleScan = existing
+                    staleScan.issue = .stale
+                    let stale = try RecoveryInventoryPage<RecoveryStorageEntry>(request: request, entries: [], end: .incomplete(.stale))
+                    staleScan.initialPage = stale
+                    updated.scans[existingID] = staleScan
+                    return (stale, updated)
+                }
+                return (cached, updated)
+            }
+            guard updated.scans.count < Self.maximumRetainedDiscoverySessionsPerProducer
+                    || updated.evictOldestCompleted() else {
+                return (try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unavailable)), updated)
+            }
+            scanID = UUID()
+            scan = VaultStorageDiscoveryScan(query: request.query)
+        }
+
+        let built = try await buildVaultStoragePage(
+            request, scan: scan, partition: partition,
+            registeredBindings: bindingSnapshot.bindings, vault: vault
+        )
+        try validate(view)
+        var nextScan = built.scan
+        if request.after == nil { nextScan.initialPage = built.page }
+        if let input = request.after {
+            nextScan.cachedInputCursorID = input.id
+            nextScan.cachedInputScannedCount = input.scannedCount
+            nextScan.cachedPage = built.page
+        }
+        if case .next(let next) = built.page.end {
+            nextScan.currentCursorID = next.id
+            updated.cursorToScan[next.id] = scanID
+        } else {
+            nextScan.currentCursorID = nil
+        }
+        if request.after == nil {
+            updated.retain(nextScan, for: scanID)
+            updated.initialQueryToScan[request.query] = scanID
+        } else {
+            updated.scans[scanID] = nextScan
+            if let input = request.after { updated.cursorToScan[input.id] = scanID }
+        }
+        return (built.page, updated)
+    }
+
+    private func buildVaultStoragePage(
+        _ request: RecoveryInventoryRequest,
+        scan initialScan: VaultStorageDiscoveryScan,
+        partition: RecoveryPartition,
+        registeredBindings: [RecoveryPhysicalResourceIdentity],
+        vault: ScopedVault
+    ) async throws -> (page: RecoveryInventoryPage<RecoveryStorageEntry>, scan: VaultStorageDiscoveryScan) {
+        var scan = initialScan
+        var entries: [RecoveryStorageEntry] = []
+        var scannedThisPage: UInt64 = 0
+
+        while entries.count < RecoveryInventoryPage<RecoveryStorageEntry>.capacity,
+              !scan.exhausted, scan.issue == nil,
+              scannedThisPage < vaultRowsScannedPerRequest {
+            try validate(request.query.view)
+            guard !Task.isCancelled else {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+            }
+
+            let remainingBudget = min(
+                UInt64(RecoveryInventoryPage<RecoveryStorageEntry>.capacity - entries.count),
+                vaultRowsScannedPerRequest - scannedThisPage
+            )
+            guard remainingBudget > 0 else { scan.issue = .partial; break }
+            let metadataPage = try await vault.recoveryMetadataInventoryPage(
+                partition: partition,
+                registeredBindings: registeredBindings,
+                afterAccount: scan.afterAccount,
+                limit: Int(remainingBudget)
+            )
+            guard metadataPage.revision > 0 || metadataPage.issue != nil else {
+                scan.issue = .corrupt
+                break
+            }
+            if let prior = scan.inventoryRevision, prior != metadataPage.revision {
+                scan.issue = .stale
+                break
+            }
+            if let prior = scan.leaseEpoch, prior != metadataPage.leaseEpoch {
+                scan.issue = .stale
+                break
+            }
+            if let prior = scan.protectionEpoch, prior != metadataPage.protectionEpoch {
+                scan.issue = .stale
+                break
+            }
+            if let prior = scan.metadataEpoch, prior != metadataPage.metadataEpoch {
+                scan.issue = .stale
+                break
+            }
+            scan.inventoryRevision = metadataPage.revision > 0 ? metadataPage.revision : scan.inventoryRevision
+            scan.leaseEpoch = metadataPage.leaseEpoch
+            scan.protectionEpoch = metadataPage.protectionEpoch
+            scan.metadataEpoch = metadataPage.metadataEpoch
+
+            let (nextPageScanned, pageScannedOverflow) = scannedThisPage.addingReportingOverflow(metadataPage.scannedCount)
+            guard !pageScannedOverflow else {
+                scan.issue = .corrupt
+                break
+            }
+            scannedThisPage = nextPageScanned
+
+            if let issue = metadataPage.issue { scan.issue = issue }
+            if let account = metadataPage.nextAccount {
+                guard account != scan.afterAccount,
+                      scan.afterAccount.map({ account > $0 }) ?? true else {
+                    scan.issue = .stale
+                    break
+                }
+                scan.afterAccount = account
+            } else {
+                scan.exhausted = true
+            }
+
+            for entry in metadataPage.entries {
+                guard entry.resource.key.partition == partition,
+                      scan.seenResourceIDs.insert(entry.resource.key.id).inserted else {
+                    scan.issue = .conflicting
+                    continue
+                }
+                entries.append(entry)
+                if entries.count == RecoveryInventoryPage<RecoveryStorageEntry>.capacity { break }
+            }
+
+            let epochs = await vault.recoveryMetadataEpochs()
+            try validate(request.query.view)
+            if epochs.lease != metadataPage.leaseEpoch
+                || epochs.protection != metadataPage.protectionEpoch
+                || epochs.metadata != metadataPage.metadataEpoch {
+                scan.issue = .stale
+                break
+            }
+            if metadataPage.nextAccount == nil { scan.exhausted = true }
+        }
+
+        let (total, overflow) = (request.after?.scannedCount ?? 0).addingReportingOverflow(UInt64(entries.count))
+        guard !overflow else { throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope) }
+        scan.emittedCount = total
+        let end: RecoveryInventoryPageEnd
+        if let issue = scan.issue {
+            end = .incomplete(issue)
+        } else if scan.exhausted {
+            guard let inventoryRevision = scan.inventoryRevision else {
+                return (try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unavailable)), scan)
+            }
+            end = .complete(RecoveryInventoryAttestation(
+                id: UUID(), query: request.query, inventoryRevision: inventoryRevision, scannedCount: total
+            ))
+        } else if entries.isEmpty {
+            scan.issue = .partial
+            end = .incomplete(.partial)
+        } else {
+            end = .next(try RecoveryInventoryCursor(id: UUID(), query: request.query, scannedCount: total))
+        }
+        return (try RecoveryInventoryPage(request: request, entries: entries, end: end), scan)
     }
 }

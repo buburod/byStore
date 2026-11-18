@@ -2023,6 +2023,100 @@ public actor PrivateStore {
         }
     }
 
+    /// Owner-bound read path for the existing private recovery-binding rows. The result is
+    /// captured under the same store gate and revision as the requested recovery view; no owner
+    /// payloads or protected Keychain values are read.
+    func recoveryBindingSnapshot(
+        schema: StoreSchema,
+        expectedRevision: StoreRevision
+    ) async throws -> [RecoveryBindingPayload] {
+        guard schema.version == Self.recoveryWriterSchemaVersion,
+              expectedRevision.schemaID == schema.id,
+              expectedRevision.schemaVersion == schema.version,
+              expectedRevision.scope == (try Scope(installationID: installationID)),
+              expectedRevision.generations == ContextGenerations(),
+              case .ready = readiness,
+              openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.staleGeneration, scope: expectedRevision.scope)
+        }
+        if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: expectedRevision.scope) }
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let values = try await context.perform { () throws -> [RecoveryBindingPayload] in
+                context.refreshAllObjects()
+                let currentRevision = try Self.storeMetadataRevision(
+                    schema: schema, installationID: installationID, in: context
+                )
+                guard currentRevision == expectedRevision.value else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: expectedRevision.scope)
+                }
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.predicate = NSPredicate(format: "recordTypeCode == %d", RecoveryRecordKind.binding.rawValue)
+                request.fetchLimit = 100_001
+                request.fetchBatchSize = 128
+                request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+                let rows = try context.fetch(request)
+                guard rows.count <= 100_000 else {
+                    throw PrivateStoreFailure.make(.unavailable, scope: expectedRevision.scope)
+                }
+
+                var keys = Set<String>()
+                var bindings: [RecoveryBindingPayload] = []
+                bindings.reserveCapacity(rows.count)
+                for row in rows {
+                    if Task.isCancelled {
+                        throw PrivateStoreFailure.make(.cancelled, scope: expectedRevision.scope)
+                    }
+                    guard let key = row.value(forKey: "keyFingerprint") as? String,
+                          keys.insert(key).inserted,
+                          row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                          row.value(forKey: "recordTypeCode") as? Int16 == RecoveryRecordKind.binding.rawValue,
+                          row.value(forKey: "codecVersion") as? Int64 == 1,
+                          let rawRevision = row.value(forKey: "recordRevision") as? String,
+                          let revision = Self.parseRevision(rawRevision), revision > 0,
+                          revision <= currentRevision,
+                          let scopeData = row.value(forKey: "scopeData") as? Data,
+                          let generationsData = row.value(forKey: "generationsData") as? Data,
+                          let operationData = row.value(forKey: "operationData") as? Data,
+                          let bytes = row.value(forKey: "payload") as? Data,
+                          bytes.count <= RecoveryRecordCodec.maximumBytes else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: expectedRevision.scope)
+                    }
+                    let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                    let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                    let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                    guard scope.installationID == installationID,
+                          try PrivatePersistenceKey.encode(scope) == scopeData,
+                          try PrivatePersistenceKey.encode(generations) == generationsData,
+                          try PrivatePersistenceKey.encode(operation) == operationData else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
+                    let binding = try RecoveryRecordCodec.decode(
+                        RecoveryBindingPayload.self, from: bytes, kind: .binding, key: key
+                    )
+                    try binding.validate(scope: scope, generations: generations)
+                    guard binding.operation == operation,
+                          binding.sourceRevision == revision,
+                          key == RecoveryRecordCodec.key(
+                            kind: .binding,
+                            identity: "\(binding.sourceRecordDigest):\(binding.identity.stableIdentity)"
+                          ) else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
+                    bindings.append(binding)
+                }
+                return bindings
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return values
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
     /// Persists an exclusive physical reservation with the installation revision CAS. This is
     /// an internal admission primitive; owner approval and deletion remain unavailable at P11.
     func reserveRecoveryResource(
