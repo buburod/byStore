@@ -16613,6 +16613,102 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0001-20261119-host": {
+      "kind": "execution",
+      "owner": "BST-CFG-0001",
+      "result": "PASS",
+      "revision": "532f1dae947160a61c03c583ae78faec03b1b13dd477b1878a519ba59d98730b",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0001",
+      "evidence_id": "BST-CFG-0001-20261119-HOST",
+      "method": "swift test --package-path Packages/ByStoreDomain --filter BSTCFG0001Tests; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreWidgetShared",
+      "observation": "BSTCFG0001Tests passed 13/13. Complete package suites passed: Domain 343, Workflows 1, Infrastructure 154 and WidgetShared 1; 499 tests passed with zero failures. Generic iOS, generic Simulator and app-hosted build-for-testing also succeeded; no Simulator runtime is installed, so runtime execution is not claimed. The build-input checker returned 67/69 because the installed macOS 27.2.1/build 26B131 differs from the preserved 27.2/build 26B123 pin; all other checks passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9f65ff716c53fe3d7af6788cff96a10cb09150605a95d3b78e07e336dab5e5d5",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "ebdaffaf8f6df2b450408681749b56b3170f7c2a21a01801f4c3374cc76726b6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0001/T01",
+          "scope": "2754e87f218c43352c76af4a57df25e078d1cdf3ab5b233eadbc545019b562fd",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0001/T15",
+          "scope": "1bc48e838c4b3083869881c11c300bc1922daa0a81efcd2d188017f5d51cf578",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0001-20261119-corrective": {
+      "kind": "execution",
+      "owner": "BST-CFG-0001",
+      "result": "PASS",
+      "revision": "48135d76480e15c8916a5f0d092bdf3d2e917204494f381366fb47050770e12e",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0001",
+      "evidence_id": "BST-CFG-0001-20261119-CORRECTIVE",
+      "method": "swift test --package-path Packages/ByStoreDomain --filter BSTCFG0001Tests; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreWidgetShared; xcodebuild generic iOS build; xcodebuild generic iOS Simulator build; xcodebuild app-hosted Simulator build-for-testing; xcrun simctl list runtimes; python3 -m unittest discover -s scripts/tests; python3 scripts/check_task_index.py --write --json; python3 scripts/tools.py --check --json; git diff --check",
+      "observation": "BSTCFG0001Tests passed 18/18. Complete package suites passed: Domain 348, Workflows 1, Infrastructure 154 and WidgetShared 1; 504 tests passed with zero failures. Generic iOS, generic Simulator and app-hosted build-for-testing succeeded. Roadmap regression tests passed 68/68 and the roadmap checker passed. No Simulator runtime is installed, so runtime execution is not claimed. The build-input checker returned 67/69 because the installed macOS 27.2.1/build 26B131 differs from the preserved 27.2/build 26B123 pin; all other checks passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "aec31c9b1959d5d0022544565f219f67391cf23a2102ec123387fe786de7f27b",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "55f595ee3efdc9568976203707cadde3be62bdc5dec621c92b10e4ec95055319"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0001/T01",
+          "scope": "2754e87f218c43352c76af4a57df25e078d1cdf3ab5b233eadbc545019b562fd",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0001/T15",
+          "scope": "1bc48e838c4b3083869881c11c300bc1922daa0a81efcd2d188017f5d51cf578",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0001-20261119-api-review": {
+      "kind": "execution",
+      "owner": "BST-CFG-0001",
+      "result": "PASS",
+      "revision": "931dd9c9dcacd9d5ae60c8682848fa3297ad3a03b9deb51c489dc386c97ebf5f",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0001",
+      "evidence_id": "BST-CFG-0001-20261119-API-REVIEW",
+      "method": "swift test --package-path Packages/ByStoreDomain --filter BSTCFG0001Tests; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreWidgetShared; xcodebuild generic iOS build; xcodebuild generic iOS Simulator build; xcodebuild app-hosted Simulator build-for-testing; xcrun simctl list runtimes; python3 -m unittest discover -s scripts/tests; python3 scripts/check_task_index.py --json; python3 scripts/tools.py --check --json; git diff --check",
+      "observation": "The API review focused suite passed 19/19 and the complete Domain suite passed 349/349. All four package suites passed 505/505. Generic iOS, generic Simulator and app-hosted build-for-testing succeeded; no Simulator runtime is installed, so runtime execution is not claimed. Roadmap regression tests passed 68/68 and git diff --check passed. The build-input checker returned 67/69 solely because the observed macOS 27.2.1/build 26B131 differs from the preserved 27.2/26B123 pin.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "237a7e98d3aafba90cd85fc3aa6c60b3597ab03efe26dda0b1eeba9b08154a2a",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "3e90d3f7f1f657dc870bc7052b66cd73fe54a93376981e304b6be13e58a1315c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0001/T01",
+          "scope": "2754e87f218c43352c76af4a57df25e078d1cdf3ab5b233eadbc545019b562fd",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0001/T15",
+          "scope": "1bc48e838c4b3083869881c11c300bc1922daa0a81efcd2d188017f5d51cf578",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
     }
   },
   "acceptance_transfers": {

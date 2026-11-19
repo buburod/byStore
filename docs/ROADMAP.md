@@ -47,7 +47,7 @@ A later qualification gate can remain open after its implementation output is av
 <!-- BEGIN ROADMAP OVERVIEW -->
 The active sequence retains committed positions 001–042 and enrolls 396 issues.
 
-The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0001](roadmap/tasks-001-038.md#bst-cfg-0001) at 051.
+The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0003](roadmap/tasks-039-079.md#bst-cfg-0003) at 052.
 
 Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 395 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
 <!-- END ROADMAP OVERVIEW -->
@@ -72,10 +72,10 @@ documentation and source inventories. Ten are DONE: the seven persistence tasks 
 [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010), [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012)
 and the written policy at 050. The remaining 40 retain their distinct integration, device, runtime or distribution
 obligations. The final acceptance chain still covers all 396 tasks. [BST-CFG-0001](roadmap/tasks-001-038.md#bst-cfg-0001)
-at 051 is the next READY implementation issue. The owner decision also delivers the policy input for
+at 051 is IMPLEMENTED with host evidence but remains VALIDATION BLOCKED by T14 runtime availability and the observed host pin mismatch; [BST-CFG-0003](roadmap/tasks-039-079.md#bst-cfg-0003) at 052 is the first separately READY implementation issue. The owner decision also delivers the policy input for
 [BST-VAL-0007](roadmap/tasks-314-351.md#bst-val-0007) at its existing position 270.
 
-All four package suites passed 486 tests, the isolated host harness ran 17 workspace, deterministic-fixture and
+All four package suites passed 505 tests, the isolated host harness ran 17 workspace, deterministic-fixture and
 tooling tests, and the persistence harness selected 212 tests with two skips. The descriptor-pressure case then
 passed in its isolated host run. The real Keychain test still requires a host with the required entitlement.
 All three generic unsigned iOS and Simulator product builds and the app-hosted Simulator test bundle build passed.
