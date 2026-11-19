@@ -211,19 +211,23 @@ public struct RecoveryInventoryQuery: Hashable, Sendable {
 }
 
 /// Cursor token resolves to a source-owned position in this view. It is only valid for the
-/// producer that issued it, for the next page (or an exact retry of that page).
+/// producer that issued it, for the next page (or an exact retry of that page). Owner-inventory
+/// cursors also carry the nonzero authoritative inventory revision pinned by the producer; it
+/// must remain unchanged through continuation and match terminal attestation evidence.
 public struct RecoveryInventoryCursor: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let id: UUID
     public let query: RecoveryInventoryQuery
     public let scannedCount: UInt64
+    public let inventoryRevision: UInt64?
 
-    public init(id: UUID, query: RecoveryInventoryQuery, scannedCount: UInt64) throws {
-        guard scannedCount > 0 else {
+    public init(id: UUID, query: RecoveryInventoryQuery, scannedCount: UInt64, inventoryRevision: UInt64? = nil) throws {
+        guard scannedCount > 0, inventoryRevision.map({ $0 > 0 }) ?? true else {
             throw RecoveryContractFailure.make(.invalidInput, scope: query.view.revision.scope)
         }
         self.id = id
         self.query = query
         self.scannedCount = scannedCount
+        self.inventoryRevision = inventoryRevision
     }
 
     public var description: String { "RecoveryInventoryCursor(<redacted>)" }
@@ -307,9 +311,22 @@ public struct RecoveryInventoryPage<Entry: Hashable & Sendable>: Hashable, Senda
                   cursor.id != request.after?.id else {
                 throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
             }
+            if case .owner = request.query.target {
+                guard let revision = cursor.inventoryRevision, revision > 0,
+                      request.after.map({ $0.inventoryRevision == revision }) ?? true else {
+                    throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
+                }
+            }
         case .complete(let attestation):
             guard attestation.query == request.query, attestation.scannedCount == total else {
                 throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
+            }
+            if case .owner = request.query.target {
+                guard attestation.id != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!,
+                      attestation.inventoryRevision > 0,
+                      request.after.map({ $0.inventoryRevision == attestation.inventoryRevision }) ?? true else {
+                    throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
+                }
             }
         case .incomplete:
             break

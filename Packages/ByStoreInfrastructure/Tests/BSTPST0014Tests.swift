@@ -613,7 +613,7 @@ final class BSTPST0014Tests: XCTestCase {
         let revision = try await privateStore.recoveryStoreRevision(schema: schema)
         let nextRevision = try await privateStore.reserveRecoveryResource(
             identity, id: fixture.uuid(30_000), operation: fixture.operation,
-            expectedStoreRevision: revision, schema: schema
+            expectedStoreRevision: revision, recoverySessionID: fixture.uuid(30_010), schema: schema
         )
         XCTAssertGreaterThan(nextRevision.value, revision.value)
 
@@ -657,7 +657,7 @@ final class BSTPST0014Tests: XCTestCase {
 
         _ = try await privateStore.reserveRecoveryResource(
             identity, id: fixture.uuid(30_001), operation: fixture.operation,
-            expectedStoreRevision: initialStoreRevision, schema: schema
+            expectedStoreRevision: initialStoreRevision, recoverySessionID: fixture.uuid(30_011), schema: schema
         )
         let resumed = try await protectedFiles.recoveryStorageInventoryPage(
             RecoveryInventoryRequest(query: query, after: cursor), registeredBindings: bindings

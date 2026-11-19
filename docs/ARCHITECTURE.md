@@ -2980,12 +2980,17 @@ staging need no new business operation kind or synthetic outbox event.
   exact partition. Producers use deterministic keyset order and at most 128 rows per page. The private cursor
   registration binds issuer, view, target, last key and accumulated count. Reject skipped, forged, stale or
   wrong-source cursors. An exact read retry repeats the same page. Continue within the deadline and bounded
-  producer storage, returning typed partial/unavailable on limits. Release cursor and attestation state at
+  producer storage, returning typed partial/unavailable on limits. An owner continuation cursor carries the
+  producer's nonzero authoritative inventory revision; every continuation must retain that revision and the terminal
+  owner attestation must match it. A producer that cannot pin and preserve one owner snapshot returns partial or
+  unavailable. Release cursor and attestation state at
   view close, expiry, restart or invalidation.
 - `.complete(attestation)` is terminal and requires an actual registered producer to finish covering the declared
   set, with the same revision and required holders throughout. The producer records the exact attestation ID,
   count/coverage and inventory revision, including a verified empty set. M17 checks presence in that registry
-  and authoritative revisions before proposal. `.partial` means traversal or participating-holder coverage is
+  and authoritative revisions before proposal. M17's local page transcript digest binds the observed sequence but
+  does not establish owner snapshot consistency by itself; the registered producer's revision-pinned continuation
+  and terminal attestation are required. `.partial` means traversal or participating-holder coverage is
   incomplete. `.unavailable` means the source cannot produce a coherent view. `.stale` means view,
   generation or required revision changed. `.conflicting` means incompatible bindings or producer claims.
   `.unknownOwner` means ownership cannot be established. `.unsupportedFamily` means a family or backend has

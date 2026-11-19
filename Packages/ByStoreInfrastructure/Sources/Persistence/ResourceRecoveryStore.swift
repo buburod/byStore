@@ -11,6 +11,150 @@ enum RecoveryRecordKind: Int16, Codable, CaseIterable, Sendable {
     case eventConsumerObligation = 115
 }
 
+@_spi(PrivateStore) public enum RecoveryOwnerApprovalOperation: Hashable, Sendable {
+    case holdResolution
+}
+
+/// Composition-only registration for the original business owner. Replacing an owner
+/// authority requires a new instance ID and a higher authoritative registration revision.
+@_spi(PrivateStore) public struct RecoveryOwnerAuthorityRegistration: Sendable {
+    public let id: UUID
+    public let instanceID: UUID
+    public let owner: ProtectedValueOwner
+    public let families: Set<RecoveryResourceFamily>
+    public let scopes: Set<Scope>
+    public let operations: Set<RecoveryOwnerApprovalOperation>
+    public let registrationRevision: UInt64
+    public let port: any ResourceOwnerRecoveryPort
+
+    @_spi(PrivateStore) public init(
+        id: UUID,
+        instanceID: UUID,
+        owner: ProtectedValueOwner,
+        families: Set<RecoveryResourceFamily>,
+        scopes: Set<Scope>,
+        operations: Set<RecoveryOwnerApprovalOperation>,
+        registrationRevision: UInt64,
+        port: any ResourceOwnerRecoveryPort
+    ) throws {
+        guard id != .zero, instanceID != .zero, port.owner == owner,
+              !families.isEmpty, !scopes.isEmpty, !operations.isEmpty,
+              registrationRevision > 0, families.allSatisfy({ $0.owner == owner }),
+              scopes.allSatisfy({ $0.installationID == scopes.first?.installationID }) else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput)
+        }
+        self.id = id
+        self.instanceID = instanceID
+        self.owner = owner
+        self.families = families
+        self.scopes = scopes
+        self.operations = operations
+        self.registrationRevision = registrationRevision
+        self.port = port
+    }
+}
+
+struct RecoveryOwnerInventoryEvidence: Sendable {
+    let attestationID: UUID
+    let revision: UInt64
+    let digest: String
+}
+
+/// Infrastructure-only authority. A new approval can be committed only with complete,
+/// revision-bound pages from the registered owner; an evidence-free instance is accepted only
+/// by PrivateStore when reconciling the exact approval already committed earlier.
+struct VerifiedOwnerHoldResolutionAuthority: Sendable {
+    let registrationID: UUID
+    let instanceID: UUID
+    let registrationRevision: UInt64
+    let owner: ProtectedValueOwner
+    let families: Set<RecoveryResourceFamily>
+    let scopes: Set<Scope>
+    let operations: Set<RecoveryOwnerApprovalOperation>
+    let inventoryEvidence: RecoveryOwnerInventoryEvidence?
+    let authorizationDigest: String?
+
+    fileprivate init(registration: RecoveryOwnerAuthorityRegistration, request: RecoveryHoldResolutionRequest,
+                     inventoryEvidence: RecoveryOwnerInventoryEvidence?) throws {
+        registrationID = registration.id
+        instanceID = registration.instanceID
+        registrationRevision = registration.registrationRevision
+        owner = registration.owner
+        families = registration.families
+        scopes = registration.scopes
+        operations = registration.operations
+        self.inventoryEvidence = inventoryEvidence
+        if let inventoryEvidence {
+            authorizationDigest = try JournalStoredHoldResolution.authorizationDigest(
+                request: request,
+                registrationID: registration.id,
+                instanceID: registration.instanceID,
+                registrationRevision: registration.registrationRevision,
+                inventoryAttestationID: inventoryEvidence.attestationID,
+                inventoryRevision: inventoryEvidence.revision,
+                inventoryDigest: inventoryEvidence.digest
+            )
+        } else {
+            authorizationDigest = nil
+        }
+    }
+
+    func covers(_ request: RecoveryHoldResolutionRequest) -> Bool {
+        registrationID != .zero && instanceID != .zero && registrationRevision > 0
+            && owner == request.owner
+            && families.contains(request.resource.key.partition.family)
+            && scopes.contains(request.resource.key.partition.scope)
+            && operations.contains(.holdResolution)
+            && ((inventoryEvidence == nil && authorizationDigest == nil)
+                || (inventoryEvidence.map {
+                        $0.attestationID != .zero && $0.revision > 0 && Self.validDigest($0.digest)
+                    } == true
+                    && authorizationDigest.map(Self.validDigest) == true))
+    }
+
+    private static func validDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
+    }
+}
+
+private struct RecoveryOwnerPageFingerprint: Codable, Sendable {
+    let version: Int
+    let previousDigest: String
+    let registrationID: UUID
+    let registrationInstanceID: UUID
+    let registrationRevision: UInt64
+    let viewID: UUID
+    let storeRevision: UInt64
+    let pageIndex: UInt64
+    let inputCursorID: UUID?
+    let inputScannedCount: UInt64
+    let entryKeys: [String]
+    let endKind: String
+    let outputCursorID: UUID?
+    let outputScannedCount: UInt64?
+    let attestationID: UUID?
+    let inventoryRevision: UInt64?
+    let totalScanned: UInt64
+}
+
+private struct RecoveryOwnerReferenceRevisionFingerprint: Codable, Sendable {
+    let schemaID: UUID
+    let schemaVersion: UInt32
+    let scope: Scope
+    let generations: ContextGenerations
+    let value: UInt64
+}
+
+private struct RecoveryOwnerReferenceFingerprint: Codable, Sendable {
+    let resource: JournalRecoveryResourceArchive
+    let holder: String
+    let sourceKind: String
+    let sourceIdentity: String
+    let revision: RecoveryOwnerReferenceRevisionFingerprint
+}
+
 /// Exact logical identity plus a conservative physical conflict key. Until the storage
 /// authorities can certify distinct namespaces, root and namespace labels cannot split a fence.
 struct RecoveryPhysicalResourceIdentity: Codable, Hashable, Sendable,
@@ -368,28 +512,36 @@ private func recoveryGenerationsFit(_ generations: ContextGenerations, scope: Sc
 }
 
 struct RecoveryReservationPayload: Codable, Hashable, Sendable {
-    static let version = 1
+    static let version = 2
     let version: Int
     let id: UUID
     let identity: RecoveryPhysicalResourceIdentity
     let operation: OperationIdentity
     let expectedStoreRevision: UInt64
+    /// The live recovery view that admitted this reservation. Legacy V1 reservations have no
+    /// session binding and remain conservative fences after restoration.
+    let recoverySessionID: UUID?
     let state: State
 
     enum State: String, Codable, Hashable, Sendable { case active }
 
     init(id: UUID, identity: RecoveryPhysicalResourceIdentity, operation: OperationIdentity,
-         expectedStoreRevision: UInt64) {
+         expectedStoreRevision: UInt64, recoverySessionID: UUID) {
         version = Self.version
         self.id = id
         self.identity = identity
         self.operation = operation
         self.expectedStoreRevision = expectedStoreRevision
+        self.recoverySessionID = recoverySessionID
         state = .active
     }
 
     func validate(scope: Scope, generations: ContextGenerations) throws {
-        guard version == Self.version, state == .active, identity.scope == scope,
+        let sessionIsValid = (version == 1 && recoverySessionID == nil)
+            || (version == Self.version && recoverySessionID != nil
+                && recoverySessionID != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!)
+        guard (version == 1 || version == Self.version), sessionIsValid,
+              state == .active, identity.scope == scope,
               identity.generations == generations, identity.installationID == scope.installationID else {
             throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: scope)
         }
@@ -581,6 +733,8 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     RecoveryJournalDiscoveryPort, RecoveryOutboxDiscoveryPort {
     static let maximumRetainedDiscoverySessionsPerProducer = 256
     static let maximumDiscoveryRowsPerPage: UInt64 = 100_000
+    private static let maximumOwnerAttestationRows: UInt64 = 100_000
+    private static let maximumOwnerAttestationPages: UInt64 = 1_024
     private static let maximumVaultRowsScannedPerRequest: UInt64 = 4_096
 
     private let store: PrivateStore
@@ -593,6 +747,11 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     private var activeView: ResourceRecoveryView?
     private var recoveryViewTransitionInProgress = false
     private var discoveryInProgress = false
+    private var evidenceOperationInProgress = false
+    private var ownerAuthorities: [UUID: RecoveryOwnerAuthorityRegistration] = [:]
+    private var retiredOwnerAuthorityIDs = Set<UUID>()
+    private var retiredOwnerAuthorityInstances = Set<UUID>()
+    private var ownerAuthorityRevisionHighWater: [String: UInt64] = [:]
     private var journalScans = RecoveryDiscoveryRegistry<RecoveryJournalEntry>()
     private var outboxScans = RecoveryDiscoveryRegistry<RecoveryOutboxEntry>()
     private var outboxHoldScans = RecoveryDiscoveryRegistry<RecoveryOutboxHold>()
@@ -644,8 +803,51 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         journalScans.scans.count + outboxScans.scans.count + outboxHoldScans.scans.count + vaultStorageScans.scans.count
     }
 
+    /// Registers an original business owner after its production dependency is available.
+    /// The ordinary application initializer registers none, so hold release stays unavailable
+    /// until M01 supplies an actual owner implementation.
+    @_spi(PrivateStore) public func registerOwnerAuthority(
+        _ registration: RecoveryOwnerAuthorityRegistration
+    ) throws {
+        guard !evidenceOperationInProgress, activeView == nil,
+              !ownerAuthorities.keys.contains(registration.id),
+              !retiredOwnerAuthorityIDs.contains(registration.id),
+              !retiredOwnerAuthorityInstances.contains(registration.instanceID),
+              !ownerAuthorities.values.contains(where: { $0.instanceID == registration.instanceID }) else {
+            throw ResourceRecoveryStoreFailure.make(.userRejected)
+        }
+        for current in ownerAuthorities.values {
+            let overlappingFamilies = current.families.intersection(registration.families)
+            let overlappingScopes = current.scopes.intersection(registration.scopes)
+            let overlappingOperations = current.operations.intersection(registration.operations)
+            guard current.owner != registration.owner
+                    || overlappingFamilies.isEmpty || overlappingScopes.isEmpty || overlappingOperations.isEmpty else {
+                throw ResourceRecoveryStoreFailure.make(.userRejected)
+            }
+        }
+        let revisionKeys = registration.families.flatMap { family in
+            registration.scopes.map { scope in
+                (Self.ownerAuthorityRevisionKey(owner: registration.owner, family: family, scope: scope), scope)
+            }
+        }
+        guard revisionKeys.allSatisfy({ registration.registrationRevision > ownerAuthorityRevisionHighWater[$0.0, default: 0] }) else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: registration.scopes.first)
+        }
+        for (key, _) in revisionKeys { ownerAuthorityRevisionHighWater[key] = registration.registrationRevision }
+        ownerAuthorities[registration.id] = registration
+    }
+
+    @_spi(PrivateStore) public func removeOwnerAuthority(_ id: UUID) throws {
+        guard !evidenceOperationInProgress, activeView == nil,
+              let removed = ownerAuthorities.removeValue(forKey: id) else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable)
+        }
+        retiredOwnerAuthorityIDs.insert(id)
+        retiredOwnerAuthorityInstances.insert(removed.instanceID)
+    }
+
     public func beginRecovery(_ request: ResourceRecoveryRequest) async throws -> ResourceRecoveryView {
-        guard !recoveryViewTransitionInProgress else {
+        guard !recoveryViewTransitionInProgress, !evidenceOperationInProgress else {
             throw ResourceRecoveryStoreFailure.make(.unavailable)
         }
         recoveryViewTransitionInProgress = true
@@ -759,7 +961,370 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     }
 
     public func resolveHold(_ approval: RecoveryHoldResolutionApproval) async throws -> RecoveryHoldResolutionReceipt {
-        throw ResourceRecoveryStoreFailure.make(.unavailable, scope: approval.request.resource.key.partition.scope)
+        let request = approval.request
+        let scope = request.resource.key.partition.scope
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        guard !evidenceOperationInProgress, approval.approvingOwner == request.owner,
+              request.owner == request.resource.key.partition.owner else {
+            throw ResourceRecoveryStoreFailure.make(.userRejected, scope: scope)
+        }
+
+        let partition = request.resource.key.partition
+        let matches = ownerAuthorities.values.filter { registration in
+            registration.owner == request.owner
+                && registration.families.contains(partition.family)
+                && registration.scopes.contains(partition.scope)
+                && registration.operations.contains(.holdResolution)
+        }
+        guard matches.count == 1, let registration = matches.first else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable, scope: scope)
+        }
+
+        // A durable receipt is reconciled only while the same registered producer identity and
+        // registration revision remain active. The evidence-free proof cannot authorize a new
+        // write; PrivateStore accepts it only when an exact prior resolution row exists.
+        let reconciliationAuthority = try VerifiedOwnerHoldResolutionAuthority(
+            registration: registration,
+            request: request,
+            inventoryEvidence: nil
+        )
+        if let prior = try await store.resolveRecoveryHold(
+            approval, authority: reconciliationAuthority, view: nil, schema: schema
+        ) {
+            guard !Task.isCancelled else {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+            }
+            guard ownerAuthorities[registration.id]?.instanceID == registration.instanceID,
+                  ownerAuthorities[registration.id]?.registrationRevision == registration.registrationRevision else {
+                throw ResourceRecoveryStoreFailure.make(.userRejected, scope: scope)
+            }
+            return prior
+        }
+
+        guard let view = activeView else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable, scope: scope)
+        }
+        try validate(view)
+        guard view.revision == request.expectedStoreRevision else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: scope)
+        }
+
+        evidenceOperationInProgress = true
+        defer { evidenceOperationInProgress = false }
+        try await validateStorageLease(for: request.resource, view: view)
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        let inventoryEvidence = try await attestOwnerInventory(for: request, view: view, registration: registration)
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        try validate(view)
+        let currentRevision = try await store.recoveryStoreRevision(schema: schema)
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        guard currentRevision == view.revision else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: scope)
+        }
+
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        let authorized = try await registration.port.authorizeHoldResolution(request)
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        try validate(view)
+        guard authorized == approval, authorized.request == request,
+              authorized.approvingOwner == registration.owner,
+              ownerAuthorities[registration.id]?.instanceID == registration.instanceID,
+              ownerAuthorities[registration.id]?.registrationRevision == registration.registrationRevision else {
+            throw ResourceRecoveryStoreFailure.make(.userRejected, scope: scope)
+        }
+        let authority = try VerifiedOwnerHoldResolutionAuthority(
+            registration: registration,
+            request: request,
+            inventoryEvidence: inventoryEvidence
+        )
+        guard authority.covers(request) else {
+            throw ResourceRecoveryStoreFailure.make(.userRejected, scope: scope)
+        }
+        guard !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(.cancelled, scope: scope)
+        }
+        guard let receipt = try await store.resolveRecoveryHold(
+            approval, authority: authority, view: view, schema: schema
+        ) else {
+            throw ResourceRecoveryStoreFailure.make(.invariantViolation, scope: scope)
+        }
+        return receipt
+    }
+
+    private func validateStorageLease(for resource: RecoveryResource, view: ResourceRecoveryView) async throws {
+        let partition = resource.key.partition
+        let query = try RecoveryInventoryQuery(view: view, target: .storage(partition))
+        var pageRequest = try RecoveryInventoryRequest(query: query)
+        var scanned: UInt64 = 0
+        var pages: UInt64 = 0
+        var foundExactResource = false
+        var cursorIDs = Set<UUID>()
+
+        while true {
+            guard pages < Self.maximumOwnerAttestationPages else {
+                throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope)
+            }
+            try validate(view)
+            let page = try await storageInventory(pageRequest)
+            guard !Task.isCancelled else {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+            }
+            try validate(view)
+            guard page.request == pageRequest else {
+                throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+            }
+            let (nextScanned, overflow) = scanned.addingReportingOverflow(UInt64(page.entries.count))
+            guard !overflow, nextScanned <= Self.maximumOwnerAttestationRows else {
+                throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope)
+            }
+            for entry in page.entries {
+                guard entry.resource.key.partition == partition else {
+                    throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+                }
+                let physical = try RecoveryPhysicalResourceIdentity.from(entry.resource)
+                let expectedPhysical = try RecoveryPhysicalResourceIdentity.from(resource)
+                if physical.conflicts(with: expectedPhysical), entry.resource != resource {
+                    throw ResourceRecoveryStoreFailure.make(.userRejected, scope: partition.scope)
+                }
+                if entry.resource == resource {
+                    guard !foundExactResource, entry.generation == .current, entry.lease == .unleased,
+                          entry.state != .staged else {
+                        throw ResourceRecoveryStoreFailure.make(.userRejected, scope: partition.scope)
+                    }
+                    foundExactResource = true
+                }
+            }
+            scanned = nextScanned
+            pages += 1
+            switch page.end {
+            case .next(let cursor):
+                guard cursor.query == query, cursor.scannedCount == scanned,
+                      cursorIDs.insert(cursor.id).inserted else {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                pageRequest = try RecoveryInventoryRequest(query: query, after: cursor)
+            case .complete(let attestation):
+                guard attestation.query == query, attestation.scannedCount == scanned,
+                      attestation.inventoryRevision > 0, foundExactResource else {
+                    throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope)
+                }
+                return
+            case .incomplete(let issue):
+                let code: FailureCode = issue == .stale ? .staleGeneration : (issue == .corrupt ? .integrityFailure : .unavailable)
+                throw ResourceRecoveryStoreFailure.make(code, scope: partition.scope)
+            }
+        }
+    }
+
+    private func attestOwnerInventory(
+        for hold: RecoveryHoldResolutionRequest,
+        view: ResourceRecoveryView,
+        registration: RecoveryOwnerAuthorityRegistration
+    ) async throws -> RecoveryOwnerInventoryEvidence {
+        let partition = hold.resource.key.partition
+        let query = try RecoveryInventoryQuery(view: view, target: .owner(partition))
+        var pageRequest = try RecoveryInventoryRequest(query: query)
+        var pageIndex: UInt64 = 0
+        var totalScanned: UInt64 = 0
+        var previousFingerprint: String?
+        var previousDigest = String(repeating: "0", count: 64)
+        var cursorIDs = Set<UUID>()
+        var ownerInventoryRevision: UInt64?
+
+        while true {
+            guard pageIndex < Self.maximumOwnerAttestationPages else {
+                throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope)
+            }
+            try validate(view)
+            let currentRevision = try await store.recoveryStoreRevision(schema: schema)
+            guard !Task.isCancelled else {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+            }
+            guard currentRevision == view.revision else {
+                throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+            }
+            guard !Task.isCancelled else {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+            }
+            let page = try await registration.port.inventory(pageRequest)
+            guard !Task.isCancelled else {
+                throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+            }
+            try validate(view)
+            guard page.request == pageRequest else {
+                throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+            }
+
+            let inputCursorID = pageRequest.after?.id
+            let inputScannedCount = pageRequest.after?.scannedCount ?? 0
+            let fingerprints = try page.entries.map { entry -> String in
+                guard entry.resource.key.partition == partition,
+                      entry.resource.key.partition.family.owner == registration.owner,
+                      entry.committedRevision.schemaID == view.revision.schemaID,
+                      entry.committedRevision.schemaVersion == view.revision.schemaVersion,
+                      entry.committedRevision.scope.installationID == view.revision.scope.installationID,
+                      entry.committedRevision.value > 0,
+                      entry.committedRevision.value <= view.revision.value else {
+                    throw ResourceRecoveryStoreFailure.make(.userRejected, scope: partition.scope)
+                }
+                let sourceKind: String
+                let sourceIdentity: String
+                switch entry.source {
+                case .committed(let key):
+                    sourceKind = "committed"
+                    sourceIdentity = try PrivatePersistenceKey.record(key)
+                case .retained(let key):
+                    sourceKind = "retained"
+                    sourceIdentity = try PrivatePersistenceKey.record(key)
+                case .staged(let operation):
+                    sourceKind = "staged"
+                    sourceIdentity = Self.digest(try RecoveryRecordCodec.canonicalEncode(operation))
+                case .pendingRecovery(let operation):
+                    sourceKind = "pendingRecovery"
+                    sourceIdentity = Self.digest(try RecoveryRecordCodec.canonicalEncode(operation))
+                }
+                let material = RecoveryOwnerReferenceFingerprint(
+                    resource: JournalRecoveryResourceArchive(entry.resource),
+                    holder: entry.holder.rawValue,
+                    sourceKind: sourceKind,
+                    sourceIdentity: sourceIdentity,
+                    revision: RecoveryOwnerReferenceRevisionFingerprint(
+                        schemaID: entry.committedRevision.schemaID.rawValue,
+                        schemaVersion: entry.committedRevision.schemaVersion,
+                        scope: entry.committedRevision.scope,
+                        generations: entry.committedRevision.generations,
+                        value: entry.committedRevision.value
+                    )
+                )
+                return Self.digest(try RecoveryRecordCodec.canonicalEncode(material))
+            }
+            guard zip(fingerprints, fingerprints.dropFirst()).allSatisfy({ $0 < $1 }),
+                  fingerprints.first.map({ first in previousFingerprint.map { $0 < first } ?? true }) ?? true else {
+                throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+            }
+            if let last = fingerprints.last { previousFingerprint = last }
+
+            let (nextTotal, overflow) = totalScanned.addingReportingOverflow(UInt64(fingerprints.count))
+            guard !overflow, nextTotal <= Self.maximumOwnerAttestationRows else {
+                throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope)
+            }
+            totalScanned = nextTotal
+            let endKind: String
+            let outputCursorID: UUID?
+            let outputScannedCount: UInt64?
+            let attestationID: UUID?
+            let inventoryRevision: UInt64?
+            switch page.end {
+            case .next(let cursor):
+                guard cursor.query == query, cursor.scannedCount == totalScanned,
+                      cursorIDs.insert(cursor.id).inserted else {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                guard let cursorRevision = cursor.inventoryRevision, cursorRevision > 0 else {
+                    throw ResourceRecoveryStoreFailure.make(.unavailable, scope: partition.scope)
+                }
+                if let ownerInventoryRevision, ownerInventoryRevision != cursorRevision {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                if let inputCursor = pageRequest.after, inputCursor.inventoryRevision != cursorRevision {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                ownerInventoryRevision = cursorRevision
+                endKind = "next"
+                outputCursorID = cursor.id
+                outputScannedCount = cursor.scannedCount
+                attestationID = nil
+                inventoryRevision = cursorRevision
+                pageRequest = try RecoveryInventoryRequest(query: query, after: cursor)
+            case .complete(let attestation):
+                guard attestation.query == query, attestation.scannedCount == totalScanned,
+                      attestation.inventoryRevision > 0, attestation.id != .zero else {
+                    throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+                }
+                if let ownerInventoryRevision, ownerInventoryRevision != attestation.inventoryRevision {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                if let inputCursor = pageRequest.after,
+                   inputCursor.inventoryRevision != attestation.inventoryRevision {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                ownerInventoryRevision = attestation.inventoryRevision
+                endKind = "complete"
+                outputCursorID = nil
+                outputScannedCount = nil
+                attestationID = attestation.id
+                inventoryRevision = attestation.inventoryRevision
+            case .incomplete(let issue):
+                let code: FailureCode = issue == .stale ? .staleGeneration : (issue == .corrupt ? .integrityFailure : .unavailable)
+                throw ResourceRecoveryStoreFailure.make(code, scope: partition.scope)
+            }
+
+            let transcript = RecoveryOwnerPageFingerprint(
+                version: 1,
+                previousDigest: previousDigest,
+                registrationID: registration.id,
+                registrationInstanceID: registration.instanceID,
+                registrationRevision: registration.registrationRevision,
+                viewID: view.id,
+                storeRevision: view.revision.value,
+                pageIndex: pageIndex,
+                inputCursorID: inputCursorID,
+                inputScannedCount: inputScannedCount,
+                entryKeys: fingerprints,
+                endKind: endKind,
+                outputCursorID: outputCursorID,
+                outputScannedCount: outputScannedCount,
+                attestationID: attestationID,
+                inventoryRevision: inventoryRevision,
+                totalScanned: totalScanned
+            )
+            previousDigest = Self.digest(try RecoveryRecordCodec.canonicalEncode(transcript))
+            pageIndex += 1
+
+            if case .complete = page.end {
+                try validate(view)
+                let finalRevision = try await store.recoveryStoreRevision(schema: schema)
+                guard !Task.isCancelled else {
+                    throw ResourceRecoveryStoreFailure.make(.cancelled, scope: partition.scope)
+                }
+                guard finalRevision == view.revision else {
+                    throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                guard let attestationID, let inventoryRevision else {
+                    throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: partition.scope)
+                }
+                return RecoveryOwnerInventoryEvidence(
+                    attestationID: attestationID,
+                    revision: inventoryRevision,
+                    digest: previousDigest
+                )
+            }
+        }
+    }
+
+    private static func ownerAuthorityRevisionKey(
+        owner: ProtectedValueOwner,
+        family: RecoveryResourceFamily,
+        scope: Scope
+    ) -> String {
+        let bytes = (try? RecoveryRecordCodec.canonicalEncode(scope)) ?? Data()
+        return "\(owner.rawValue)|\(family.rawValue)|\(digest(bytes))"
+    }
+
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     public func endRecovery(_ view: ResourceRecoveryView) async {
@@ -773,6 +1338,41 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
             fileBindingSnapshot = nil
             await protectedFiles?.endRecoveryInventory(view)
         }
+    }
+
+    /// Persists a conservative physical fence only from the currently registered recovery
+    /// session. A successful reservation advances the installation revision and ends the old
+    /// view; callers must start a fresh view before any further recovery decision.
+    func reserveRecoveryResource(
+        _ identity: RecoveryPhysicalResourceIdentity,
+        id: UUID,
+        operation: OperationIdentity,
+        in view: ResourceRecoveryView
+    ) async throws -> StoreRevision {
+        try validate(view)
+        guard identity.installationID == view.revision.scope.installationID,
+              identity.scope.installationID == view.revision.scope.installationID,
+              !Task.isCancelled else {
+            throw ResourceRecoveryStoreFailure.make(
+                Task.isCancelled ? .cancelled : .invalidInput,
+                scope: identity.scope
+            )
+        }
+        let current = try await store.recoveryStoreRevision(schema: schema)
+        try validate(view)
+        guard current == view.revision else {
+            throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: identity.scope)
+        }
+        let committed = try await store.reserveRecoveryResource(
+            identity,
+            id: id,
+            operation: operation,
+            expectedStoreRevision: view.revision,
+            recoverySessionID: view.id,
+            schema: schema
+        )
+        await endRecovery(view)
+        return committed
     }
 
     private func protectedFileStoragePage(

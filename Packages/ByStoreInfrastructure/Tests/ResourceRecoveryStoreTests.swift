@@ -15,8 +15,9 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         let key = RecoveryRecordCodec.key(kind: .reservation, identity: identity.stableIdentity)
         let payload = RecoveryReservationPayload(
             id: fixture.id(20), identity: identity, operation: fixture.operation,
-            expectedStoreRevision: 0
+            expectedStoreRevision: 0, recoverySessionID: fixture.id(21)
         )
+        XCTAssertEqual(payload.recoverySessionID, fixture.id(21))
         let encoded = try RecoveryRecordCodec.encode(payload, kind: .reservation, key: key)
         XCTAssertEqual(try RecoveryRecordCodec.decode(RecoveryReservationPayload.self, from: encoded, kind: .reservation, key: key), payload)
 
@@ -460,14 +461,14 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         let initialStoreRevision = try await store.recoveryStoreRevision(schema: fixture.schemaV2)
         let reservedRevision = try await store.reserveRecoveryResource(
             physical, id: fixture.id(44), operation: fixture.operation,
-            expectedStoreRevision: initialStoreRevision, schema: fixture.schemaV2
+            expectedStoreRevision: initialStoreRevision, recoverySessionID: fixture.id(43), schema: fixture.schemaV2
         )
         XCTAssertEqual(reservedRevision.value, initialStoreRevision.value + 1)
 
         do {
             _ = try await store.reserveRecoveryResource(
                 physical, id: fixture.id(45), operation: fixture.operation,
-                expectedStoreRevision: initialStoreRevision, schema: fixture.schemaV2
+                expectedStoreRevision: initialStoreRevision, recoverySessionID: fixture.id(43), schema: fixture.schemaV2
             )
             XCTFail("A stale store revision must not reserve the resource twice")
         } catch let failure as Failure {
@@ -520,7 +521,8 @@ final class ResourceRecoveryStoreTests: XCTestCase {
             group.addTask {
                 do {
                     _ = try await store.reserveRecoveryResource(identity, id: fixture.id(51), operation: fixture.operation,
-                                                                 expectedStoreRevision: revision, schema: fixture.schemaV2)
+                                                                 expectedStoreRevision: revision, recoverySessionID: fixture.id(50),
+                                                                 schema: fixture.schemaV2)
                     return "success"
                 } catch let failure as Failure { return "failure:\(failure.code.rawValue)" }
                 catch { return "error:\(error)" }
@@ -528,7 +530,8 @@ final class ResourceRecoveryStoreTests: XCTestCase {
             group.addTask {
                 do {
                     _ = try await store.reserveRecoveryResource(identity, id: fixture.id(52), operation: fixture.operation,
-                                                                 expectedStoreRevision: revision, schema: fixture.schemaV2)
+                                                                 expectedStoreRevision: revision, recoverySessionID: fixture.id(50),
+                                                                 schema: fixture.schemaV2)
                     return "success"
                 } catch let failure as Failure { return "failure:\(failure.code.rawValue)" }
                 catch { return "error:\(error)" }
@@ -908,7 +911,8 @@ private struct RecoveryStoreFixture: Sendable {
         _ identity: RecoveryPhysicalResourceIdentity, in store: PrivateStore, expected: StoreRevision, id: UInt8 = 44
     ) async throws -> StoreRevision {
         try await store.reserveRecoveryResource(
-            identity, id: self.id(id), operation: operation, expectedStoreRevision: expected, schema: schemaV2
+            identity, id: self.id(id), operation: operation, expectedStoreRevision: expected,
+            recoverySessionID: self.id(100), schema: schemaV2
         )
     }
 

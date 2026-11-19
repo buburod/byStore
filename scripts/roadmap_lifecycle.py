@@ -188,11 +188,20 @@ def evaluate(root, cards, old, obligations, receipts, external_evidence_failures
         require(env.get("kind") in ENVIRONMENTS and env.get("identity"), f"{rid}: missing actual environment identity")
         require(receipt.get("claims"), f"{rid}: no exact acceptance obligations covered")
         inputs = receipt.get("sha256")
-        stale = _digest_status(root, inputs)
+        record = receipt["record"].split("#", 1)[0]
+        # Execution receipts live inside their canonical task record. Hashing that
+        # same catalog creates a self-referential digest that becomes stale as
+        # soon as the receipt or derived task status is written. The locator is
+        # still checked below; evidence integrity is bound to the tested source,
+        # fixtures and other artifact inputs instead.
+        digest_inputs = {
+            path: digest for path, digest in inputs.items()
+            if receipt.get("kind") != "execution" or path != record
+        }
+        stale = _digest_status(root, digest_inputs)
         evidence_id = receipt.get("evidence_id")
         if evidence_id in external_evidence_failures:
             stale = stale or external_evidence_failures[evidence_id]
-        record = receipt["record"].split("#", 1)[0]
         if receipt["kind"] == "execution":
             card = cards[producer]
             require(receipt["record"] == card.locator,
@@ -202,8 +211,7 @@ def evaluate(root, cards, old, obligations, receipts, external_evidence_failures
             require(isinstance(evidence_id, str) and any(
                 isinstance(item, dict) and item.get("evidence_id") == evidence_id for item in records
             ), f"{rid}: missing canonical task evidence identifier")
-            require(record in inputs, f"{rid}: evidence location needs its own digest")
-            artifacts = {p: d for p, d in inputs.items() if p != record}
+            artifacts = digest_inputs
             require(artifacts and receipt["revision"] == canonical_digest(artifacts),
                     f"{rid}: incompatible tested artifact revision")
             if cards[producer].row["implementation_status"] not in {"IMPLEMENTED", "IN_PROGRESS"}:

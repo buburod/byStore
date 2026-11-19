@@ -432,10 +432,127 @@ struct JournalRecoveryResourceArchive: Codable, Hashable, Sendable {
     }
 }
 
-enum JournalRecoveryBindingState: String, Codable, Sendable { case bound, resourceFree }
+enum JournalRecoveryBindingState: String, Codable, Sendable { case bound, resourceFree, ownerResolved }
+
+/// Durable evidence for one exact owner-approved hold resolution. The approval material is
+/// represented only by stable digests and identities; it never contains protected bytes.
+struct JournalStoredHoldResolution: Codable, Hashable, Sendable {
+    let version: Int
+    let resource: JournalRecoveryResourceArchive
+    let consumer: String?
+    let resolutionAttemptID: UUID
+    let owner: String
+    let scope: Scope
+    let expectedStoreRevision: UInt64
+    let appliedStoreRevision: UInt64
+    let authorityRegistrationID: UUID
+    let authorityInstanceID: UUID
+    let authorityRegistrationRevision: UInt64
+    let inventoryAttestationID: UUID
+    let inventoryRevision: UInt64
+    let inventoryDigest: String
+    let authorizationDigest: String
+
+    func validate(operation: OperationIdentity, parentScope: Scope,
+                  resource expectedResource: JournalRecoveryResourceArchive, expectedConsumer: String?) throws {
+        let decoded = try resource.value()
+        guard version == 1, resource == expectedResource, consumer == expectedConsumer,
+              resolutionAttemptID != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!,
+              scope == decoded.key.partition.scope, scope.installationID == parentScope.installationID,
+              owner == decoded.key.partition.owner.rawValue,
+              expectedStoreRevision > 0, appliedStoreRevision > expectedStoreRevision,
+              authorityRegistrationID != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!,
+              authorityInstanceID != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!,
+              inventoryAttestationID != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!,
+              authorityRegistrationRevision > 0, inventoryRevision > 0,
+              Self.validDigest(inventoryDigest), Self.validDigest(authorizationDigest) else {
+            throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: parentScope)
+        }
+    }
+
+    static func authorizationDigest(
+        request: RecoveryHoldResolutionRequest,
+        registrationID: UUID,
+        instanceID: UUID,
+        registrationRevision: UInt64,
+        inventoryAttestationID: UUID,
+        inventoryRevision: UInt64,
+        inventoryDigest: String
+    ) throws -> String {
+        let operation: OperationIdentity
+        let subjectKind: String
+        let eventRevision: UInt64?
+        let consumer: String?
+        switch request.subject {
+        case .operation(let identity):
+            operation = identity
+            subjectKind = "operation"
+            eventRevision = nil
+            consumer = nil
+        case .event(let identity, let revision, let value):
+            operation = identity
+            subjectKind = "event"
+            eventRevision = revision.rawValue
+            consumer = value.rawValue
+        }
+        let material = JournalHoldResolutionFingerprint(
+            version: 1,
+            operation: operation,
+            subjectKind: subjectKind,
+            eventRevision: eventRevision,
+            consumer: consumer,
+            owner: request.owner.rawValue,
+            resource: JournalRecoveryResourceArchive(request.resource),
+            schemaID: request.expectedStoreRevision.schemaID.rawValue.uuidString.lowercased(),
+            schemaVersion: request.expectedStoreRevision.schemaVersion,
+            revisionScope: request.expectedStoreRevision.scope,
+            generations: request.expectedStoreRevision.generations,
+            revisionValue: request.expectedStoreRevision.value,
+            attemptID: request.resolutionAttemptID,
+            registrationID: registrationID,
+            instanceID: instanceID,
+            registrationRevision: registrationRevision,
+            inventoryAttestationID: inventoryAttestationID,
+            inventoryRevision: inventoryRevision,
+            inventoryDigest: inventoryDigest
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let digest = SHA256.hash(data: try encoder.encode(material))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func validDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
+    }
+}
+
+private struct JournalHoldResolutionFingerprint: Codable {
+    let version: Int
+    let operation: OperationIdentity
+    let subjectKind: String
+    let eventRevision: UInt64?
+    let consumer: String?
+    let owner: String
+    let resource: JournalRecoveryResourceArchive
+    let schemaID: String
+    let schemaVersion: UInt32
+    let revisionScope: Scope
+    let generations: ContextGenerations
+    let revisionValue: UInt64
+    let attemptID: UUID
+    let registrationID: UUID
+    let instanceID: UUID
+    let registrationRevision: UInt64
+    let inventoryAttestationID: UUID
+    let inventoryRevision: UInt64
+    let inventoryDigest: String
+}
 
 struct JournalStoredOperationBindings: Codable, Sendable {
-    static let currentVersion = 1
+    static let currentVersion = 2
     let version: Int
     let operation: OperationIdentity
     let owner: String
@@ -445,16 +562,65 @@ struct JournalStoredOperationBindings: Codable, Sendable {
     let operationState: String
     let appliedStoreRevision: UInt64
     let state: JournalRecoveryBindingState
+    /// Only populated by legacy record-wide resolutions in v1 records.
+    let resolutionAttemptID: UUID?
     let resources: [JournalRecoveryResourceArchive]
+    /// Nil is accepted only when decoding a v1 record. Legacy resolution markers are not
+    /// treated as proof that any individual resource hold was released.
+    let resolutions: [JournalStoredHoldResolution]?
+
+    init(version: Int = Self.currentVersion, operation: OperationIdentity, owner: String, scope: Scope,
+         generations: ContextGenerations, operationRevision: UInt64, operationState: String,
+         appliedStoreRevision: UInt64, state: JournalRecoveryBindingState,
+         resolutionAttemptID: UUID? = nil, resources: [JournalRecoveryResourceArchive],
+         resolutions: [JournalStoredHoldResolution]? = []) {
+        self.version = version
+        self.operation = operation
+        self.owner = owner
+        self.scope = scope
+        self.generations = generations
+        self.operationRevision = operationRevision
+        self.operationState = operationState
+        self.appliedStoreRevision = appliedStoreRevision
+        self.state = state
+        self.resolutionAttemptID = resolutionAttemptID
+        self.resources = resources
+        self.resolutions = resolutions
+    }
 
     func validate() throws {
         let keys = try resources.map { try $0.value().key }
-        guard version == Self.currentVersion, OperationOwner(rawValue: owner) != nil,
+        let resourceSet = Set(resources)
+        let resolutionResources = resolutions?.map(\.resource) ?? []
+        let resolvedResources = Set(resolutionResources)
+        let fullyResolvedV2 = version == Self.currentVersion && resolutions != nil
+            && resolvedResources.count == resolutionResources.count && resolvedResources == resourceSet
+        guard version == 1 || version == Self.currentVersion, OperationOwner(rawValue: owner) != nil,
               OperationState(rawValue: operationState) != nil, Self.generationsFit(generations, scope: scope),
               appliedStoreRevision > 0, resources.count <= 128, Set(keys).count == keys.count,
-              (state == .bound && !resources.isEmpty) || (state == .resourceFree && resources.isEmpty),
+              (state == .bound && !resources.isEmpty) || (state == .resourceFree && resources.isEmpty)
+                  || (version == 1 && state == .ownerResolved && !resources.isEmpty && resolutionAttemptID != nil)
+                  || (state == .ownerResolved && !resources.isEmpty && fullyResolvedV2),
               resources.allSatisfy({ $0.scope.installationID == scope.installationID }) else {
             throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+        }
+        if version == Self.currentVersion {
+            guard resolutionAttemptID == nil, let resolutions, resolutions.count <= resources.count else {
+                throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+            }
+            let identities = resolutions.map(\.resource)
+            let attemptIDs = resolutions.map(\.resolutionAttemptID)
+            let resolvedSet = Set(identities)
+            guard resolvedSet.count == identities.count, Set(attemptIDs).count == attemptIDs.count,
+                  resolvedSet.isSubset(of: resourceSet),
+                  (state != .ownerResolved || resolvedSet == resourceSet),
+                  (state != .bound || resolvedSet != resourceSet) else {
+                throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+            }
+            for resolution in resolutions {
+                try resolution.validate(operation: operation, parentScope: scope,
+                                        resource: resolution.resource, expectedConsumer: nil)
+            }
         }
     }
 
@@ -485,10 +651,15 @@ struct JournalStoredEventObligation: Codable, Hashable, Sendable {
     }
 }
 
-enum JournalStoredEventObligationState: String, Codable, Sendable { case mapped, resourceFree }
+enum JournalStoredEventObligationState: String, Codable, Sendable { case mapped, resourceFree, ownerResolved }
+
+struct JournalStoredEventObligationIdentity: Hashable, Sendable {
+    let resource: JournalRecoveryResourceArchive
+    let consumer: String
+}
 
 struct JournalStoredEventObligations: Codable, Sendable {
-    static let currentVersion = 1
+    static let currentVersion = 2
     let version: Int
     let operation: OperationIdentity
     let owner: String
@@ -497,20 +668,71 @@ struct JournalStoredEventObligations: Codable, Sendable {
     let eventRevision: UInt64
     let appliedStoreRevision: UInt64
     let state: JournalStoredEventObligationState
+    let resolutionAttemptID: UUID?
     let obligations: [JournalStoredEventObligation]
+    let resolutions: [JournalStoredHoldResolution]?
+
+    init(version: Int = Self.currentVersion, operation: OperationIdentity, owner: String, scope: Scope,
+         generations: ContextGenerations, eventRevision: UInt64, appliedStoreRevision: UInt64,
+         state: JournalStoredEventObligationState, resolutionAttemptID: UUID? = nil,
+         obligations: [JournalStoredEventObligation], resolutions: [JournalStoredHoldResolution]? = []) {
+        self.version = version
+        self.operation = operation
+        self.owner = owner
+        self.scope = scope
+        self.generations = generations
+        self.eventRevision = eventRevision
+        self.appliedStoreRevision = appliedStoreRevision
+        self.state = state
+        self.resolutionAttemptID = resolutionAttemptID
+        self.obligations = obligations
+        self.resolutions = resolutions
+    }
 
     func validate() throws {
         let identities = obligations.map { "\($0.resource.stableIdentity):\($0.consumer)" }
-        guard version == Self.currentVersion, OperationOwner(rawValue: owner) != nil,
+        let obligationSet = Set(obligations.map {
+            JournalStoredEventObligationIdentity(resource: $0.resource, consumer: $0.consumer)
+        })
+        let resolvedIdentities = resolutions?.compactMap { value in
+            value.consumer.map { JournalStoredEventObligationIdentity(resource: value.resource, consumer: $0) }
+        } ?? []
+        let resolvedIdentitySet = Set(resolvedIdentities)
+        let fullyResolvedV2 = version == Self.currentVersion && resolutions != nil
+            && resolvedIdentitySet.count == resolvedIdentities.count && resolvedIdentitySet == obligationSet
+        guard version == 1 || version == Self.currentVersion, OperationOwner(rawValue: owner) != nil,
               Self.generationsFit(generations, scope: scope), eventRevision > 0,
               appliedStoreRevision > 0, obligations.count <= 128, Set(identities).count == identities.count,
-              (state == .mapped && !obligations.isEmpty) || (state == .resourceFree && obligations.isEmpty) else {
+              (state == .mapped && !obligations.isEmpty) || (state == .resourceFree && obligations.isEmpty)
+                  || (version == 1 && state == .ownerResolved && !obligations.isEmpty && resolutionAttemptID != nil)
+                  || (state == .ownerResolved && !obligations.isEmpty && fullyResolvedV2) else {
             throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
         }
         for obligation in obligations {
             guard ByStoreDomain.CommittedEventConsumerID(rawValue: obligation.consumer) != nil,
                   try obligation.resource.value().key.partition.scope.installationID == scope.installationID else {
                 throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+            }
+        }
+        if version == Self.currentVersion {
+            guard resolutionAttemptID == nil, let resolutions, resolutions.count <= obligations.count,
+                  resolutions.allSatisfy({ $0.consumer != nil }) else {
+                throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+            }
+            let resolved = resolutions.compactMap { value in
+                value.consumer.map { JournalStoredEventObligationIdentity(resource: value.resource, consumer: $0) }
+            }
+            let attemptIDs = resolutions.map(\.resolutionAttemptID)
+            let resolvedSet = Set(resolved)
+            guard resolvedSet.count == resolutions.count, Set(attemptIDs).count == attemptIDs.count,
+                  resolvedSet.isSubset(of: obligationSet),
+                  (state != .ownerResolved || resolvedSet == obligationSet),
+                  (state != .mapped || resolvedSet != obligationSet) else {
+                throw JournalInfrastructureFailure.make(.integrityFailure, operationID: operation.operationID, scope: scope)
+            }
+            for resolution in resolutions {
+                try resolution.validate(operation: operation, parentScope: scope,
+                                        resource: resolution.resource, expectedConsumer: resolution.consumer)
             }
         }
     }

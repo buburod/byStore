@@ -70,12 +70,22 @@ final class BSTPST0006ContractTests: XCTestCase {
         let fixture = try RecoveryFixture()
         let query = try RecoveryInventoryQuery(view: fixture.view, target: .owner(fixture.partition))
         let first = try RecoveryInventoryRequest(query: query)
-        let cursor = try RecoveryInventoryCursor(id: fixture.id(22), query: query, scannedCount: 2)
+        let cursor = try RecoveryInventoryCursor(
+            id: fixture.id(22), query: query, scannedCount: 2, inventoryRevision: 8
+        )
         _ = try RecoveryInventoryPage(request: first, entries: [1, 2], end: .next(cursor))
         let second = try RecoveryInventoryRequest(query: query, after: cursor)
         let complete = RecoveryInventoryAttestation(id: fixture.id(23), query: query, inventoryRevision: 8, scannedCount: 3)
         let page = try RecoveryInventoryPage(request: second, entries: [3], end: .complete(complete))
         XCTAssertEqual(page.end, .complete(complete))
+        let changedRevision = RecoveryInventoryAttestation(
+            id: fixture.id(24), query: query, inventoryRevision: 9, scannedCount: 3
+        )
+        XCTAssertThrowsError(try RecoveryInventoryPage(request: second, entries: [3], end: .complete(changedRevision)))
+        let changedCursor = try RecoveryInventoryCursor(
+            id: fixture.id(25), query: query, scannedCount: 3, inventoryRevision: 9
+        )
+        XCTAssertThrowsError(try RecoveryInventoryPage(request: second, entries: [3], end: .next(changedCursor)))
         XCTAssertThrowsError(try RecoveryInventoryPage(request: first, entries: [1], end: .next(cursor)))
         XCTAssertThrowsError(try RecoveryInventoryPage(request: first, entries: [1, 1], end: .next(cursor)))
         XCTAssertThrowsError(try RecoveryInventoryPage(request: first, entries: Array(0...128), end: .incomplete(.partial)))

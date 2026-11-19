@@ -153,8 +153,6 @@ class RoadmapValidatorTests(unittest.TestCase):
         case = lifecycle.definitions(self.entries)[key]
         files = {p:hashlib.sha256((self.root/p).read_bytes()).hexdigest() for p in case.files}
         inputs = dict(files)
-        evidence = CATALOG
-        inputs[evidence] = hashlib.sha256((self.root/evidence).read_bytes()).hexdigest()
         receipt = {
             "kind":"execution", "owner":owner, "result":result,
             "revision":lifecycle.canonical_digest(files),
@@ -171,7 +169,14 @@ class RoadmapValidatorTests(unittest.TestCase):
     def test_execution_evidence_is_resolved_from_the_canonical_task(self):
         receipt = self.policy["validation_evidence"]["base-pass"]
         self.assertEqual(receipt["record"], self.entries[BASE].locator)
-        self.assertIn(CATALOG, receipt["sha256"])
+        self.assertNotIn(CATALOG, receipt["sha256"])
+        self.assertEqual(self.cases()[BASE+"/T01"].status, "PASS")
+
+    def test_execution_evidence_does_not_self_hash_its_task_catalog(self):
+        receipt = self.policy["validation_evidence"]["base-pass"]
+        receipt["sha256"][CATALOG] = hashlib.sha256((self.root/CATALOG).read_bytes()).hexdigest()
+        catalog = self.root / CATALOG
+        catalog.write_text(catalog.read_text() + "Updated derived status and receipt metadata.\n")
         self.assertEqual(self.cases()[BASE+"/T01"].status, "PASS")
 
     def test_execution_evidence_rejects_a_separate_markdown_record(self):

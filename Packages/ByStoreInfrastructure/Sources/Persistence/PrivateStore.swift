@@ -5,6 +5,11 @@ import Darwin
 import Foundation
 @_spi(PrivateStore) import ByStoreDomain
 
+private struct PrivateHoldResolutionResult: Sendable {
+    let revision: StoreRevision
+    let alreadyResolved: Bool
+}
+
 /// The application-owned Core Data boundary for the private M17 v1 SQLite store.
 /// Core Data objects and file locations remain inside Infrastructure.
 public actor PrivateStore {
@@ -1733,6 +1738,7 @@ public actor PrivateStore {
     private struct RecoveryRows {
         var count = 0
         var reservationIDs = Set<UUID>()
+        var resolutionAttemptIDs = Set<UUID>()
         var identities: [RecoveryPhysicalResourceIdentity] = []
         var bindings: [RecoveryPhysicalResourceIdentity] = []
     }
@@ -1816,6 +1822,17 @@ public actor PrivateStore {
                       key == operationBindingKey(operation) else {
                     throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                 }
+                if let legacyAttempt = value.resolutionAttemptID {
+                    guard value.version == 1, result.resolutionAttemptIDs.insert(legacyAttempt).inserted else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
+                }
+                for resolution in value.resolutions ?? [] {
+                    guard resolution.appliedStoreRevision <= storeRevision,
+                          result.resolutionAttemptIDs.insert(resolution.resolutionAttemptID).inserted else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
+                }
             case .eventConsumerObligation:
                 let value = try RecoveryRecordCodec.decode(
                     JournalStoredEventObligations.self, from: bytes, kind: kind, key: key
@@ -1827,6 +1844,17 @@ public actor PrivateStore {
                       value.appliedStoreRevision <= storeRevision,
                       key == eventObligationKey(operation, revision: value.eventRevision) else {
                     throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                if let legacyAttempt = value.resolutionAttemptID {
+                    guard value.version == 1, result.resolutionAttemptIDs.insert(legacyAttempt).inserted else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
+                }
+                for resolution in value.resolutions ?? [] {
+                    guard resolution.appliedStoreRevision <= storeRevision,
+                          result.resolutionAttemptIDs.insert(resolution.resolutionAttemptID).inserted else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
                 }
             }
         }
@@ -2023,6 +2051,315 @@ public actor PrivateStore {
         }
     }
 
+    /// Reconciles an exact prior hold resolution only with the same currently registered owner
+    /// identity and no live view. A new resolution requires the file-private proof created after a
+    /// complete owner scan and the live recovery view. The mapping update and installation
+    /// revision CAS commit together.
+    func resolveRecoveryHold(
+        _ approval: RecoveryHoldResolutionApproval,
+        authority: VerifiedOwnerHoldResolutionAuthority?,
+        view: ResourceRecoveryView?,
+        schema: StoreSchema
+    ) async throws -> RecoveryHoldResolutionReceipt? {
+        let request = approval.request
+        let resource = request.resource
+        let scope = resource.key.partition.scope
+        guard schema.version == Self.recoveryWriterSchemaVersion,
+              case .ready = readiness,
+              let openedSchema,
+              openedSchema.id == schema.id,
+              openedSchema.version == schema.version,
+              request.owner == approval.approvingOwner,
+              request.owner == resource.key.partition.owner,
+              request.expectedStoreRevision.schemaID == schema.id,
+              request.expectedStoreRevision.schemaVersion == schema.version,
+              request.expectedStoreRevision.scope == (try Scope(installationID: installationID)),
+              request.expectedStoreRevision.generations == ContextGenerations() else {
+            throw PrivateStoreFailure.make(.invalidInput, scope: scope)
+        }
+        let operation: OperationIdentity
+        switch request.subject {
+        case .operation(let identity), .event(let identity, _, _): operation = identity
+        }
+        if Task.isCancelled {
+            throw PrivateStoreFailure.make(.cancelled, operation: operation, scope: scope)
+        }
+        if let view {
+            guard let authority, authority.covers(request), view.revision == request.expectedStoreRevision,
+                  !view.deadline.isExpired(at: clock.now()) else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: scope)
+            }
+        } else if authority == nil {
+            throw PrivateStoreFailure.make(.invalidInput, operation: operation, scope: scope)
+        }
+
+        let installationID = self.installationID
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquireAdmissionBarrier()
+        var gateHeld = true
+        do {
+            guard !Task.isCancelled else {
+                throw PrivateStoreFailure.make(.cancelled, operation: operation, scope: scope)
+            }
+            guard case .ready = readiness, openedSchema.id == schema.id,
+                  openedSchema.version == schema.version,
+                  let context = writerContext, let storeAuthority, storeAuthority.isHeld else {
+                throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: scope)
+            }
+            if authority != nil {
+                try await gate.requireReservationState(for: installationID, authority: storeAuthority)
+            }
+
+            let fault = armedFault
+            let transactionClock = self.clock
+            let usesHoldFault = authority != nil && view != nil && (fault == .failAfterFirstMutation
+                || fault == .saveFailedBeforeCommit || fault == .unknownAfterSave
+            )
+            if usesHoldFault { armedFault = .none }
+            let result = await context.perform { () -> Result<PrivateHoldResolutionResult?, Failure> in
+                do {
+                    context.refreshAllObjects()
+                    let currentValue = try Self.storeMetadataRevision(
+                        schema: schema,
+                        installationID: installationID,
+                        in: context
+                    )
+                    let currentRevision = try StoreRevision(
+                        schemaID: schema.id,
+                        schemaVersion: schema.version,
+                        scope: Scope(installationID: installationID),
+                        generations: ContextGenerations(),
+                        value: currentValue
+                    )
+                    let recovery = try Self.readRecoveryRows(
+                        schema: schema,
+                        installationID: installationID,
+                        revision: currentValue,
+                        in: context
+                    )
+                    let archive = JournalRecoveryResourceArchive(resource)
+                    let resolved: PrivateHoldResolutionResult?
+
+                    switch request.subject {
+                    case .operation(let identity):
+                        guard identity == operation,
+                              let stored = try Self.loadJournalOperationBindings(
+                                identity, installationID: installationID, maximumRevision: currentValue, in: context
+                              ), stored.resources.contains(archive) else {
+                            throw PrivateStoreFailure.make(.userRejected, operation: identity, scope: scope)
+                        }
+                        try Self.validateOperationBinding(stored, installationID: installationID, in: context)
+                        if let prior = stored.resolutions?.first(where: { $0.resource == archive }) {
+                            // A same-attempt retry is accepted only for the original exact request;
+                            // new attempts cannot consume a previously resolved hold again.
+                            guard try Self.matchesResolutionRequest(
+                                prior, request: request, operation: identity, consumer: nil, eventRevision: nil,
+                                authority: authority
+                            ) else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: identity, scope: scope)
+                            }
+                            resolved = PrivateHoldResolutionResult(revision: currentRevision, alreadyResolved: true)
+                        } else {
+                            guard !recovery.resolutionAttemptIDs.contains(request.resolutionAttemptID),
+                                  stored.state == .bound else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: identity, scope: scope)
+                            }
+                            guard let authority, let view else {
+                                return .success(nil)
+                            }
+                            guard view.revision == request.expectedStoreRevision,
+                                  !view.deadline.isExpired(at: transactionClock.now()), currentRevision == view.revision else {
+                                throw PrivateStoreFailure.make(.staleGeneration, operation: identity, scope: scope)
+                            }
+                            try Self.requireUnreserved(resource, operation: identity, recovery: recovery)
+                            let nextValue = try Self.incremented(currentValue, scope: scope)
+                            let resolution = try Self.makeHoldResolution(
+                                request: request,
+                                authority: authority,
+                                consumer: nil,
+                                appliedStoreRevision: nextValue
+                            )
+                            let resolutions = (stored.resolutions ?? []) + [resolution]
+                            let next = JournalStoredOperationBindings(
+                                operation: stored.operation,
+                                owner: stored.owner,
+                                scope: stored.scope,
+                                generations: stored.generations,
+                                operationRevision: stored.operationRevision,
+                                operationState: stored.operationState,
+                                appliedStoreRevision: nextValue,
+                                state: Set(resolutions.map(\.resource)) == Set(stored.resources) ? .ownerResolved : .bound,
+                                resources: stored.resources,
+                                resolutions: resolutions
+                            )
+                            try next.validate()
+                            try Self.writeJournalRecoveryRecord(
+                                next,
+                                kind: .journalOperationBinding,
+                                key: Self.operationBindingKey(identity),
+                                scope: next.scope,
+                                generations: next.generations,
+                                operation: identity,
+                                revision: nextValue,
+                                context: context
+                            )
+                            if fault == .failAfterFirstMutation {
+                                throw PrivateStoreFailure.make(.persistenceFailure, operation: identity, scope: scope)
+                            }
+                            try Self.incrementStoreRevision(schema: schema, installationID: installationID, in: context)
+                            guard try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context) == nextValue else {
+                                throw PrivateStoreFailure.make(.integrityFailure, operation: identity, scope: scope)
+                            }
+                            if Task.isCancelled {
+                                throw PrivateStoreFailure.make(.cancelled, operation: identity, scope: scope)
+                            }
+                            if fault == .saveFailedBeforeCommit {
+                                throw PrivateStoreFailure.make(.persistenceFailure, operation: identity, scope: scope)
+                            }
+                            let committedRevision = try StoreRevision(
+                                schemaID: schema.id,
+                                schemaVersion: schema.version,
+                                scope: Scope(installationID: installationID),
+                                generations: ContextGenerations(),
+                                value: nextValue
+                            )
+                            try context.save()
+                            if fault == .unknownAfterSave {
+                                throw PrivateStoreFailure.make(
+                                    .unknownOutcome, operation: identity, scope: scope,
+                                    certainty: .unknown, phase: .committing
+                                )
+                            }
+                            resolved = PrivateHoldResolutionResult(revision: committedRevision, alreadyResolved: false)
+                        }
+
+                    case .event(let identity, let eventRevision, let consumer):
+                        guard identity == operation,
+                              let stored = try Self.loadJournalEventObligations(
+                                identity, revision: eventRevision.rawValue,
+                                installationID: installationID, maximumRevision: currentValue, in: context
+                              ),
+                              stored.obligations.contains(where: {
+                                  $0.resource == archive && $0.consumer == consumer.rawValue
+                              }) else {
+                            throw PrivateStoreFailure.make(.userRejected, operation: identity, scope: scope)
+                        }
+                        try Self.validateEventObligations(stored, installationID: installationID, in: context)
+                        if let prior = stored.resolutions?.first(where: {
+                            $0.resource == archive && $0.consumer == consumer.rawValue
+                        }) {
+                            guard try Self.matchesResolutionRequest(
+                                prior, request: request, operation: identity, consumer: consumer.rawValue,
+                                eventRevision: eventRevision.rawValue, authority: authority
+                            ) else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: identity, scope: scope)
+                            }
+                            resolved = PrivateHoldResolutionResult(revision: currentRevision, alreadyResolved: true)
+                        } else {
+                            guard !recovery.resolutionAttemptIDs.contains(request.resolutionAttemptID),
+                                  stored.state == .mapped else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: identity, scope: scope)
+                            }
+                            guard let authority, let view else {
+                                return .success(nil)
+                            }
+                            guard view.revision == request.expectedStoreRevision,
+                                  !view.deadline.isExpired(at: transactionClock.now()), currentRevision == view.revision else {
+                                throw PrivateStoreFailure.make(.staleGeneration, operation: identity, scope: scope)
+                            }
+                            try Self.requireUnreserved(resource, operation: identity, recovery: recovery)
+                            let nextValue = try Self.incremented(currentValue, scope: scope)
+                            let resolution = try Self.makeHoldResolution(
+                                request: request,
+                                authority: authority,
+                                consumer: consumer.rawValue,
+                                appliedStoreRevision: nextValue
+                            )
+                            let resolutions = (stored.resolutions ?? []) + [resolution]
+                            let resolvedHolds = Set(resolutions.compactMap { value in
+                                value.consumer.map { JournalStoredEventObligationIdentity(resource: value.resource, consumer: $0) }
+                            })
+                            let allResolved = resolvedHolds == Set(stored.obligations.map {
+                                JournalStoredEventObligationIdentity(resource: $0.resource, consumer: $0.consumer)
+                            })
+                            let next = JournalStoredEventObligations(
+                                operation: stored.operation,
+                                owner: stored.owner,
+                                scope: stored.scope,
+                                generations: stored.generations,
+                                eventRevision: stored.eventRevision,
+                                appliedStoreRevision: nextValue,
+                                state: allResolved ? .ownerResolved : .mapped,
+                                obligations: stored.obligations,
+                                resolutions: resolutions
+                            )
+                            try next.validate()
+                            try Self.writeJournalRecoveryRecord(
+                                next,
+                                kind: .eventConsumerObligation,
+                                key: Self.eventObligationKey(identity, revision: eventRevision.rawValue),
+                                scope: next.scope,
+                                generations: next.generations,
+                                operation: identity,
+                                revision: nextValue,
+                                context: context
+                            )
+                            if fault == .failAfterFirstMutation {
+                                throw PrivateStoreFailure.make(.persistenceFailure, operation: identity, scope: scope)
+                            }
+                            try Self.incrementStoreRevision(schema: schema, installationID: installationID, in: context)
+                            guard try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context) == nextValue else {
+                                throw PrivateStoreFailure.make(.integrityFailure, operation: identity, scope: scope)
+                            }
+                            if Task.isCancelled {
+                                throw PrivateStoreFailure.make(.cancelled, operation: identity, scope: scope)
+                            }
+                            if fault == .saveFailedBeforeCommit {
+                                throw PrivateStoreFailure.make(.persistenceFailure, operation: identity, scope: scope)
+                            }
+                            let committedRevision = try StoreRevision(
+                                schemaID: schema.id,
+                                schemaVersion: schema.version,
+                                scope: Scope(installationID: installationID),
+                                generations: ContextGenerations(),
+                                value: nextValue
+                            )
+                            try context.save()
+                            if fault == .unknownAfterSave {
+                                throw PrivateStoreFailure.make(
+                                    .unknownOutcome, operation: identity, scope: scope,
+                                    certainty: .unknown, phase: .committing
+                                )
+                            }
+                            resolved = PrivateHoldResolutionResult(revision: committedRevision, alreadyResolved: false)
+                        }
+                    }
+                    return .success(resolved)
+                } catch let failure as Failure {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .failure(failure)
+                } catch {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .failure(PrivateStoreFailure.make(.persistenceFailure, operation: operation, scope: scope))
+                }
+            }
+            await gate.release()
+            gateHeld = false
+            let value = try result.get()
+            guard let value else { return nil }
+            return try RecoveryHoldResolutionReceipt(
+                approval: approval,
+                committedRevision: value.revision,
+                alreadyResolved: value.alreadyResolved
+            )
+        } catch {
+            if gateHeld { await gate.release() }
+            throw error
+        }
+    }
+
     /// Owner-bound read path for the existing private recovery-binding rows. The result is
     /// captured under the same store gate and revision as the requested recovery view; no owner
     /// payloads or protected Keychain values are read.
@@ -2124,6 +2461,7 @@ public actor PrivateStore {
         id: UUID,
         operation: OperationIdentity,
         expectedStoreRevision: StoreRevision,
+        recoverySessionID: UUID,
         schema: StoreSchema
     ) async throws -> StoreRevision {
         guard schema.version == Self.recoveryWriterSchemaVersion,
@@ -2131,7 +2469,8 @@ public actor PrivateStore {
               expectedStoreRevision.scope == (try Scope(installationID: installationID)),
               expectedStoreRevision.schemaID == schema.id,
               expectedStoreRevision.schemaVersion == schema.version,
-              expectedStoreRevision.generations == ContextGenerations() else {
+              expectedStoreRevision.generations == ContextGenerations(),
+              recoverySessionID != UUID(uuidString: "00000000-0000-0000-0000-000000000000")! else {
             throw PrivateStoreFailure.make(.invalidInput, operation: operation, scope: identity.scope)
         }
         guard !Task.isCancelled else { throw PrivateStoreFailure.make(.cancelled, operation: operation, scope: identity.scope) }
@@ -2177,7 +2516,8 @@ public actor PrivateStore {
                         try Self.validateUnreferencedReservation(identity, operation: operation, in: context)
                         let key = RecoveryRecordCodec.key(kind: .reservation, identity: identity.stableIdentity)
                         let payload = RecoveryReservationPayload(id: id, identity: identity, operation: operation,
-                                                                 expectedStoreRevision: current)
+                                                                 expectedStoreRevision: current,
+                                                                 recoverySessionID: recoverySessionID)
                         try payload.validate(scope: identity.scope, generations: identity.generations)
                         let row = NSManagedObject(entity: try Self.entity(named: "OwnerRecord", in: context), insertInto: context)
                         row.setValue(key, forKey: "keyFingerprint")
@@ -3086,11 +3426,13 @@ extension PrivateStore {
                     if binding.state == .resourceFree {
                         entries = []
                     } else {
+                        let resolvedResources = Set(binding.resolutions?.map(\.resource) ?? [])
                         let matching = try binding.resources
                             .sorted { $0.stableIdentity < $1.stableIdentity }
                             .compactMap { archive -> RecoveryJournalEntry? in
                                 let resource = try archive.value()
-                                guard resource.key.partition == partition else { return nil }
+                                guard resource.key.partition == partition,
+                                      !resolvedResources.contains(archive) else { return nil }
                                 return .operationHold(try RecoveryJournalHold(
                                     resource: resource, owner: owner, operation: rowOperation,
                                     scope: rowScope, generations: rowGenerations,
@@ -3147,12 +3489,20 @@ extension PrivateStore {
                     if mapping.state == .resourceFree {
                         entries = []
                     } else {
+                        let resolvedHolds = Set((mapping.resolutions ?? []).compactMap { value in
+                            value.consumer.map {
+                                JournalStoredEventObligationIdentity(resource: value.resource, consumer: $0)
+                            }
+                        })
                         let matching = try mapping.obligations.sorted {
                             "\($0.resource.stableIdentity):\($0.consumer)" < "\($1.resource.stableIdentity):\($1.consumer)"
                         }.compactMap { obligation -> RecoveryOutboxEntry? in
                             let resource = try obligation.resource.value()
                             guard resource.key.partition == partition,
-                                  let consumer = CommittedEventConsumerID(rawValue: obligation.consumer) else { return nil }
+                                  let consumer = CommittedEventConsumerID(rawValue: obligation.consumer),
+                                  !resolvedHolds.contains(JournalStoredEventObligationIdentity(
+                                    resource: obligation.resource, consumer: obligation.consumer
+                                  )) else { return nil }
                             let delivery = try Self.recoveryDelivery(
                                 for: consumer, event: event, eventRevision: event.committedRevision,
                                 scope: rowScope, generations: rowGenerations,
@@ -5361,6 +5711,253 @@ extension PrivateStore {
         }
     }
 
+    private static func loadJournalOperationBindings(
+        _ operation: OperationIdentity,
+        installationID: InstallationID,
+        maximumRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> JournalStoredOperationBindings? {
+        let key = operationBindingKey(operation)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation)
+        }
+        guard let row = rows.first else { return nil }
+        guard row.value(forKey: "keyFingerprint") as? String == key,
+              row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+              row.value(forKey: "recordTypeCode") as? Int16 == RecoveryRecordKind.journalOperationBinding.rawValue,
+              row.value(forKey: "codecVersion") as? Int64 == 1,
+              let rowRevision = parseRevision(row.value(forKey: "recordRevision")),
+              rowRevision > 0, rowRevision <= maximumRevision,
+              let scopeData = row.value(forKey: "scopeData") as? Data,
+              let generationsData = row.value(forKey: "generationsData") as? Data,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let payload = row.value(forKey: "payload") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation)
+        }
+        let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+        let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+        let rowOperation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+        guard scope.installationID == installationID, rowOperation == operation,
+              try PrivatePersistenceKey.encode(scope) == scopeData,
+              try PrivatePersistenceKey.encode(generations) == generationsData,
+              try PrivatePersistenceKey.encode(rowOperation) == operationData else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let value = try RecoveryRecordCodec.decode(
+            JournalStoredOperationBindings.self,
+            from: payload,
+            kind: .journalOperationBinding,
+            key: key
+        )
+        try value.validate()
+        guard value.operation == operation, value.scope == scope, value.generations == generations,
+              rowRevision <= value.appliedStoreRevision,
+              value.appliedStoreRevision <= maximumRevision else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        return value
+    }
+
+    private static func loadJournalEventObligations(
+        _ operation: OperationIdentity,
+        revision: UInt64,
+        installationID: InstallationID,
+        maximumRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> JournalStoredEventObligations? {
+        guard revision > 0 else { throw PrivateStoreFailure.make(.invalidInput, operation: operation) }
+        let key = eventObligationKey(operation, revision: revision)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation)
+        }
+        guard let row = rows.first else { return nil }
+        guard row.value(forKey: "keyFingerprint") as? String == key,
+              row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+              row.value(forKey: "recordTypeCode") as? Int16 == RecoveryRecordKind.eventConsumerObligation.rawValue,
+              row.value(forKey: "codecVersion") as? Int64 == 1,
+              let rowRevision = parseRevision(row.value(forKey: "recordRevision")),
+              rowRevision > 0, rowRevision <= maximumRevision,
+              let scopeData = row.value(forKey: "scopeData") as? Data,
+              let generationsData = row.value(forKey: "generationsData") as? Data,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let payload = row.value(forKey: "payload") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation)
+        }
+        let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+        let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+        let rowOperation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+        guard scope.installationID == installationID, rowOperation == operation,
+              try PrivatePersistenceKey.encode(scope) == scopeData,
+              try PrivatePersistenceKey.encode(generations) == generationsData,
+              try PrivatePersistenceKey.encode(rowOperation) == operationData else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let value = try RecoveryRecordCodec.decode(
+            JournalStoredEventObligations.self,
+            from: payload,
+            kind: .eventConsumerObligation,
+            key: key
+        )
+        try value.validate()
+        guard value.operation == operation, value.scope == scope, value.generations == generations,
+              value.eventRevision == revision, rowRevision <= value.appliedStoreRevision,
+              value.appliedStoreRevision <= maximumRevision else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        return value
+    }
+
+    private static func validateOperationBinding(
+        _ binding: JournalStoredOperationBindings,
+        installationID: InstallationID,
+        in context: NSManagedObjectContext
+    ) throws {
+        guard let stored = try fetchJournalRecord(
+            key: JournalStorageCodec.operationKey(installationID, binding.operation.operationID),
+            kind: .operation,
+            as: JournalStoredOperation.self,
+            context: context
+        ) else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: binding.operation, scope: binding.scope)
+        }
+        let snapshot = try JournalStorageCodec.snapshot(from: stored.snapshot)
+        guard stored.operationID == binding.operation.operationID,
+              snapshot.operationID == binding.operation.operationID,
+              snapshot.attemptID == binding.operation.attemptID,
+              snapshot.scope == binding.scope, snapshot.generations == binding.generations,
+              OperationOwner(rawValue: stored.owner) != nil,
+              binding.owner == stored.owner,
+              stored.scope == binding.scope, stored.generations == binding.generations,
+              binding.operationRevision <= snapshot.revision.rawValue,
+              binding.operationRevision != snapshot.revision.rawValue
+                || binding.operationState == snapshot.state.rawValue else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: binding.operation, scope: binding.scope)
+        }
+    }
+
+    private static func validateEventObligations(
+        _ obligations: JournalStoredEventObligations,
+        installationID: InstallationID,
+        in context: NSManagedObjectContext
+    ) throws {
+        let eventRevision = EventSequence(rawValue: obligations.eventRevision)
+        guard let storedEvent = try fetchJournalRecord(
+            key: JournalStorageCodec.eventKey(obligations.operation.operationID, eventRevision),
+            kind: .committedEvent,
+            as: JournalStoredCommittedEvent.self,
+            context: context
+        ) else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: obligations.operation, scope: obligations.scope)
+        }
+        let event = try JournalStorageCodec.committedEvent(from: storedEvent.archive)
+        let eventOperation = OperationIdentity(operationID: event.operationID, attemptID: event.attemptID)
+        guard eventOperation == obligations.operation,
+              event.committedRevision.rawValue == obligations.eventRevision,
+              event.owner.rawValue == storedEvent.owner,
+              obligations.owner == storedEvent.owner,
+              event.generations == obligations.generations,
+              storedEvent.scope == obligations.scope,
+              storedEvent.generations == obligations.generations,
+              obligations.scope.installationID == installationID,
+              event.terminalSnapshot.map({
+                  $0.scope == obligations.scope && $0.generations == obligations.generations
+              }) ?? true else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: obligations.operation, scope: obligations.scope)
+        }
+    }
+
+    private static func matchesResolutionRequest(
+        _ stored: JournalStoredHoldResolution,
+        request: RecoveryHoldResolutionRequest,
+        operation: OperationIdentity,
+        consumer: String?,
+        eventRevision: UInt64?,
+        authority: VerifiedOwnerHoldResolutionAuthority?
+    ) throws -> Bool {
+        guard let authority,
+              authority.covers(request),
+              authority.registrationID == stored.authorityRegistrationID,
+              authority.instanceID == stored.authorityInstanceID,
+              authority.registrationRevision == stored.authorityRegistrationRevision else {
+            return false
+        }
+        guard stored.resolutionAttemptID == request.resolutionAttemptID,
+              stored.resource == JournalRecoveryResourceArchive(request.resource),
+              stored.consumer == consumer,
+              stored.owner == request.owner.rawValue,
+              stored.scope == request.resource.key.partition.scope,
+              stored.expectedStoreRevision == request.expectedStoreRevision.value else {
+            return false
+        }
+        let expectedAuthorizationDigest = try JournalStoredHoldResolution.authorizationDigest(
+            request: request,
+            registrationID: stored.authorityRegistrationID,
+            instanceID: stored.authorityInstanceID,
+            registrationRevision: stored.authorityRegistrationRevision,
+            inventoryAttestationID: stored.inventoryAttestationID,
+            inventoryRevision: stored.inventoryRevision,
+            inventoryDigest: stored.inventoryDigest
+        )
+        guard expectedAuthorizationDigest == stored.authorizationDigest else { return false }
+        switch request.subject {
+        case .operation(let requestedOperation):
+            return requestedOperation == operation && consumer == nil && eventRevision == nil
+        case .event(let requestedOperation, let revision, let requestedConsumer):
+            return requestedOperation == operation && revision.rawValue > 0
+                && revision.rawValue == eventRevision
+                && requestedConsumer.rawValue == consumer
+        }
+    }
+
+    private static func makeHoldResolution(
+        request: RecoveryHoldResolutionRequest,
+        authority: VerifiedOwnerHoldResolutionAuthority,
+        consumer: String?,
+        appliedStoreRevision: UInt64
+    ) throws -> JournalStoredHoldResolution {
+        guard authority.covers(request), appliedStoreRevision > request.expectedStoreRevision.value,
+              let inventory = authority.inventoryEvidence,
+              let authorizationDigest = authority.authorizationDigest else {
+            throw PrivateStoreFailure.make(.userRejected, scope: request.resource.key.partition.scope)
+        }
+        return JournalStoredHoldResolution(
+            version: 1,
+            resource: JournalRecoveryResourceArchive(request.resource),
+            consumer: consumer,
+            resolutionAttemptID: request.resolutionAttemptID,
+            owner: request.owner.rawValue,
+            scope: request.resource.key.partition.scope,
+            expectedStoreRevision: request.expectedStoreRevision.value,
+            appliedStoreRevision: appliedStoreRevision,
+            authorityRegistrationID: authority.registrationID,
+            authorityInstanceID: authority.instanceID,
+            authorityRegistrationRevision: authority.registrationRevision,
+            inventoryAttestationID: inventory.attestationID,
+            inventoryRevision: inventory.revision,
+            inventoryDigest: inventory.digest,
+            authorizationDigest: authorizationDigest
+        )
+    }
+
+    private static func requireUnreserved(
+        _ resource: RecoveryResource,
+        operation: OperationIdentity,
+        recovery: RecoveryRows
+    ) throws {
+        let identity = try RecoveryPhysicalResourceIdentity.from(resource)
+        guard !recovery.identities.contains(where: { $0.conflicts(with: identity) }) else {
+            throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: resource.key.partition.scope)
+        }
+    }
+
     private static func operationBindingKey(_ operation: OperationIdentity) -> String {
         RecoveryRecordCodec.key(
             kind: .journalOperationBinding,
@@ -5520,10 +6117,13 @@ extension PrivateStore {
             ) {
                 try existing.validate()
                 let updated = JournalStoredOperationBindings(
-                    version: JournalStoredOperationBindings.currentVersion,
+                    version: existing.version,
                     operation: operation, owner: owner.rawValue, scope: scope, generations: generations,
                     operationRevision: operationRevision, operationState: operationState.rawValue,
-                    appliedStoreRevision: appliedStoreRevision, state: existing.state, resources: existing.resources
+                    appliedStoreRevision: appliedStoreRevision, state: existing.state,
+                    resolutionAttemptID: existing.resolutionAttemptID,
+                    resources: existing.resources,
+                    resolutions: existing.resolutions
                 )
                 try updated.validate()
                 try writeJournalRecoveryRecord(updated, kind: .journalOperationBinding, key: bindingKey,
@@ -10126,7 +10726,7 @@ private struct PrivateStoreCodingKey: CodingKey, Hashable {
     }
 }
 
-private enum PrivatePersistenceKey {
+enum PrivatePersistenceKey {
     private struct KeyMaterial: Codable {
         let owner: Int16
         let kind: Int16
