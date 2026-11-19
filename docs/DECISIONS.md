@@ -803,12 +803,12 @@ notices/manifests/lockfiles, all 14 audit licensing/provenance findings, officia
 five downloaded XCFrameworks, two public ODA ELF inputs and 62 tracked native/debug/test payload paths (60 OpenSSL, two
 Unicorn fixtures). Existing references/pins and accepted backend/contracts remain unchanged.
 
-**Owner instruction / distribution model (updated 2026-11-08):** byStore is intended to be an independent, free,
-publicly available, open-source iOS application. This resolves the project-level direction away from source-restricted
-distribution. The project still has no LICENSE or selected per-target SPDX grant for the app, helper and widget; exact
-license terms, source-delivery method and public IPA/channel route remain open under DG-001/007. The owner’s direction
-does not license third-party code/assets, qualify copyleft combinations or itself provide corresponding source/build
-materials for a release. This ADR does not silently choose owner copyright terms.
+**Owner instruction / distribution model (2026-11-19):** byStore is an independent iOS application in private
+development. The owner approved AGPL-3.0-only for byStore-owned code within their authority, an eventual public release
+free of charge with corresponding source and attribution, and GitHub Releases as the preferred future delivery
+channel. The [target and source delivery policy](#bst-val-0050-release-policy) records the exact roles and terms.
+DG-001 and DG-007 still apply to the actual release, selected grants, matching source and legal and signing
+conditions. The approval does not authorize repository visibility changes or publication.
 
 **Alternatives considered:** Treat public distribution/checksum/root license as blanket clearance (rejected); keep all
 development blocked until every release artifact qualified (rejected); assume dynamic/process/external boundaries remove
@@ -865,7 +865,8 @@ remain.
   colored/webpki-roots, cbindgen, Unicode/data and Rust runtime notices are explicit, not inherited from parent MIT.
   Missing packaged notices have bounded recovery gates.
 
-**Remaining external/legal evidence:** DG-001 owner final release/source terms; DG-002 exact inherited/extra README
+**Remaining external/legal evidence:** DG-001 exact approved terms matched to source delivery for the release;
+DG-002 exact inherited/extra README
 grant/notice scope (relevant copyright holders/maintainers and qualified reviewer); DG-003/005 producer
 build/feature/header/slice/source chain or controlled documented build; DG-004 sufficient Unicorn-compatible
 grants/implementation and LGPL relink plan; DG-006 ADI lawful origin/rights; DG-007 concrete
@@ -1011,7 +1012,9 @@ Implementation and runtime evidence remain in the individual roadmap tasks.
 
 ## BST-VAL-0001 — Owner-confirmed source/license and release profile
 
-**Evidence snapshot:** 2026-11-12. This is a status/profile record under accepted [ADR-025](#adr-025), not a new license grant or an amendment to an accepted contract. Current project evidence was read from `ByStore.xcodeproj/project.pbxproj`, the checked-in app/helper/widget source members and four `Packages/*/Package.swift` manifests; third-party evidence is linked to the exact pins and existing audits below.
+**Historical evidence snapshot:** 2026-11-12. The pending first-party terms in this snapshot were resolved for planning by the
+[2026-11-19 owner decision](#bst-val-0050-release-policy). Third-party and artifact evidence still follows ADR-025.
+This is a status/profile record under accepted [ADR-025](#adr-025), not a new license grant or an amendment to an accepted contract. Current project evidence was read from `ByStore.xcodeproj/project.pbxproj`, the checked-in app/helper/widget source members and four `Packages/*/Package.swift` manifests; third-party evidence is linked to the exact pins and existing audits below.
 
 ### Owner intent and unresolved legal choices
 
@@ -1071,3 +1074,89 @@ The owner’s source-publication intent is recorded; there is no completed match
 5. `BLOCKED` until per-target final bytes and selected components satisfy applicable DG-001–010 and T16 requirements. This is a release/inclusion restriction; it does not block the completed documentation item or unrelated original engineering.
 
 **Validation boundary:** This profile was made from the working-tree Xcode/package/source evidence and referenced pinned audits. It does not claim app build, device, live service, rightsholder-contact, grant, release-artifact, source-offer or legal-review evidence. Task-specific repository checker results are recorded in BST-VAL-0001.
+
+<a id="bst-val-0050-release-policy"></a>
+
+## BST-VAL-0050 — Owner-approved target licensing and source delivery
+
+**Written owner decision, 2026-11-19.** The project owner approved **AGPL-3.0-only** for all byStore-owned
+code they have authority to license. All applicable third-party licenses and notices remain in force. byStore is
+private and under development. When the app is operational and ready for release, the planned public delivery is
+free of charge with corresponding source and attribution. **GitHub Releases** is the owner's preferred future
+binary delivery channel. The decision supplies a planning baseline for evaluation under DG-001 and DG-007.
+Publication, making the private repository public, and releasing any artifact require separate owner authorization.
+Free distribution describes the publisher's price. The AGPL grant places no noncommercial restriction on recipients.
+
+### Exact target and delivery roles
+
+| Subject | Owner-source terms | Planned published or signed role |
+| --- | --- | --- |
+| `ByStore` for iOS and iPadOS | AGPL-3.0-only for byStore-owned code | Owner-controlled GitHub Release is the preferred host for a qualified byStore IPA and its matching source. Exact signers, target identifiers, entitlements, profiles and permitted install or re-sign route are established by VAL-0007, VAL-0052 and VAL-0042. The current `com.example.bystore.local` identifiers are development fixtures. |
+| `ByStoreWidgets` for iOS and iPadOS | Same grant for original extension and shared code | Extension deliverable within the main IPA. Include its source and resources and qualify its own signature, group permissions and nested identity with the app. There is no separately hosted widget binary planned. |
+| `ByStoreBackupHelper` for iOS and iPadOS | Same grant for original helper and shared code | Separate byStore-built helper application. Pin and qualify its own source, signature and digest for the approved M12 distribution or embedding path. Only a qualified first-party helper may be supplied with the release. The stock reference helper and other projects' helper IPAs are excluded. |
+| Planned tvOS app and Top Shelf availability cells | Same grant for any original byStore code delivered in this scope | No current tvOS or Top Shelf target or signed output. Keep Q02/G14 scope. A later tvOS product or extension needs its own build, entitlements, channel, artifact and acceptance checks before delivery. |
+| Support sources, build recipes and package inputs | Same grant for byStore-owned code | Publish the sources and build support required to reconstruct the approved targets. A separate executable, vendored library, resource or support download needs its own closure and matching terms. The `ByStoreIntegrationTests` target is test-only and is never a release binary. |
+
+LocalDevVPN, SideJITServer, Apple services and a user-selected Anisette service are operated or delivered externally.
+Record the actual external operator, license, signing or service terms where needed. A catalog may describe and link
+an externally hosted IPA. Any byStore-hosted, mirrored, cached or redistributed bytes require review of the exact
+act, origin and grant. Project-maintained release assets must be byStore's own authorized artifacts plus their
+required release materials.
+
+### Why AGPL-3.0-only
+
+The app, helper, extension, and their four local Swift packages currently contain original byStore implementations.
+The source repository also carries upstream IDevice under MIT and adapted RemotePairingKit under GNU AGPL v3,
+with the source and modification evidence in [third-party notices](../THIRD_PARTY_NOTICES.md). Neither native source
+tree is linked into the current product. An MIT release for wholly original source is possible in principle, but it
+would not be the grant for adapted AGPL code or an AGPL-covered combination. AGPL-3.0-only matches the owner's
+choice and the accepted path for AGPLv3 reference adaptations. GPLv3 is a different first-party choice. GPLv3 and
+AGPLv3 §13 allow covered portions to be combined under the stated terms while retaining their respective licenses.
+Account for source of both portions and applicable network-source obligations. A GPL-2.0-only portion does not
+become compatible with AGPLv3 through this permission. Apply exact file and dependency terms and keep incomplete
+grants excluded. See the [AGPL v3](https://opensource.org/license/agpl-3.0), [GPL v3](https://opensource.org/license/gpl-3.0)
+and [SPDX version distinction](https://spdx.org/licenses/AGPL-3.0-only.html).
+
+### Source and notices for each release
+
+1. Produce a reviewed public source export or repository revision for the exact candidate. Make the matching source
+   and notices available without a fee or login with each downloadable covered binary. Link from the same release
+   location to the exact revision and to the freely accessible corresponding-source archive if it is separate. Keep
+   the source accessible while offering the matching binary and for any longer period required by the delivery terms
+   used. A moving branch or a generic link to byStore does not identify the corresponding source.
+2. Include the preferred form for modifying all shipped covered code, applicable vendor code and exact patches,
+   copyright and modification notices, full license texts, manifests and lockfiles, asset source and build
+   configuration, and scripts and instructions for controlling generation, compilation and installation. Pin tools,
+   versions, features and build options. Include covered code needed to build or install, reproduce generated
+   headers/resources or attach them with their required inputs, and account for applicable system-library exclusions.
+3. Provide any required AGPL source offer for remote interaction with a modified covered program and any applicable
+   GPL/AGPL §6 installation information or LGPL modified-library relinking/replacement material. Verify recipients
+   can use the allowed build/install path for the shipped variant. Instructions use eligible recipient or release
+   authority. Keep private signing identities and provisioning secrets, account and device material, private user
+   data, reference checkouts, proprietary SDK binaries and unqualified artifacts out of the public export.
+4. Deliver [LICENSE](../LICENSE) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) with the source and provide
+   applicable notices and source access with the binary distribution. The release record binds the tag/commit,
+   published source and notice files, target and feature closure, signature/entitlement evidence, and exact artifact
+   digests. The recipe, SBOM, inspection and checksums support reproducibility and verification. They do not replace
+   the legal requirements for corresponding source, notices or downstream rights.
+5. Release engineering reviews the public export and what GitHub will expose for the selected tag, including history
+   when republishing a repository. Only the owner can authorize publication. Original artwork, app acknowledgements
+   or later support bundles must be tied to actual delivered resources and reviewed under DG-008/010 and their
+   assigned tasks. The current project has no acknowledgement surface beyond its shell.
+
+### Channel qualification still required
+
+| Route | Policy and evidence required |
+| --- | --- |
+| Public source | Approved direction once ready. Verify authority over the exported source and files, include applicable licenses and modifications, and review the exact export for nonredistributable inputs and protected material. |
+| Owner-hosted first-party IPA on GitHub Releases | Preferred future channel. GitHub attaches assets to a tag and can present the matching source. Hosting confers neither Apple authorization nor installability. Review the actual Developer Program agreement, installation information, distribution terms and the recipient path before publishing any IPA, including a proposed unsigned or re-signed route. [GitHub Releases documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) · [Apple Developer Program agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) |
+| App Store, Custom App Distribution, TestFlight and registered-device testing | Each has separate eligibility, terms and scope. App Review 2.5.1 and 2.5.2 affect the intended APIs and installation of other apps. The standard EULA limits transfer and modification, with a limited open-source carve-out in its modification clause. Review any proposed EULA, platform terms, signing restrictions and additional upstream README restrictions against actual GPL/AGPL recipient rights. App Store compatibility has not been established for byStore. TestFlight and Ad Hoc are limited testing/distribution routes. [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [Apple standard EULA](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/) · [Apple program agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) |
+| Apple-authorized alternative distribution | Marketplace and web distribution have platform, region, entitlement, notarization and eligibility requirements. A generic GitHub download is distinct from Apple's Web Distribution program. Reassess the exact channel and recipient conditions if selected. [Alternative marketplaces](https://developer.apple.com/support/alternative-app-marketplace-in-the-eu/) · [EU Web Distribution](https://developer.apple.com/support/web-distribution-eu/) |
+| Independent development and local tests | May proceed within the already authorized scope using original source, synthetic inputs and verified local dependency candidates. The public release date, selected signing route and legal review do not gate these checks. Unknown rights still block the affected third-party actions. |
+
+AC1–AC3 at position 050 cover the written plan. VAL-0007 qualifies the actual channel, VAL-0010 qualifies the
+pre-sign closure and grants, VAL-0052 assembles exact signed candidates, and VAL-0041 and VAL-0042 inspect their
+closure and installation. No DG-002–010 component or artifact permission is conferred by the first-party grant.
+The owner retains the applicable legal and administrative decisions. Keep the SideSign inherited source spans,
+kit README terms, selected native closure, incompatible Unicorn portions, opaque ADI bytes and third-party asset,
+companion, operator and IPA rights gated as recorded by ADR-025.

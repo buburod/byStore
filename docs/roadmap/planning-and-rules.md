@@ -417,6 +417,22 @@ optional/hidden/disabled/experimental/legacy/platform/helper/native capabilities
 cannot substitute a smaller remote-only or single-backend feature set without the accepted explicit
 equivalent-compatibility procedure.
 
+### Historical receipts and written release policy
+
+An implemented task may have passing local execution while retaining required later qualification. For positions
+001–042, an unchanged original local gate can use refreshed evidence for the exact named inputs. When the original
+gate belongs to a future integration, device or release owner, a separate `LOCAL-SCOPED` obligation records only
+the task's executable host, build or source-inspection slice. Retain the earlier receipts and every applicable
+integration, real-use and distribution obligation. (The local-test column is N/A when there is no applicable local
+obligation.)
+
+[BST-VAL-0050](tasks-314-351.md#bst-val-0050) verifies the written project-owner policy within the DG-001 distribution
+lane. The policy is an input to channel qualification and release assembly. It has no signed artifact or release
+authority. Historical DG-001 cells that asked only for the written policy may consume its matching authorization
+receipt. Keep any cell requiring actual target, grant and corresponding-source evidence with the final artifact
+qualification owner. DG-002–010, channel, pre-sign closure, signing and independent install checks stay with their
+original task boundaries. Release-only evidence cannot satisfy or revoke an unrelated implementation output.
+
 ## Execution strategy and graph semantics
 
 Task specifications own the dependency edges, their required outputs, evidence, owners and `blocks` stages. The

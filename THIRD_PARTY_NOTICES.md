@@ -1,0 +1,42 @@
+# byStore licensing and third-party notices
+
+The byStore-owned code that the project owner has authority to license is licensed under
+**AGPL-3.0-only** ([license text](LICENSE)). This covers the original application,
+backup helper, widget, shared packages, test fixtures and build or support code, and
+applies to original byStore tvOS code when delivered. It does not replace any
+third-party license, attribution, separately granted rights or trademark terms.
+
+## Third-party source carried in this repository
+
+| Component and scope | Provenance and license | Modification and notice requirements |
+| --- | --- | --- |
+| **IDevice** source and local build recipes | The source is based on [SideStore/idevice at `3e55c8486b2057e40c1f74aaaa1155c82341cf76`](https://github.com/SideStore/idevice/tree/3e55c8486b2057e40c1f74aaaa1155c82341cf76). The staged [MIT license](Dependencies/IDevice/LICENSE.txt) retains the 2026 Jackson Coxson copyright. The Rust dependency graph and any vendored or generated inputs keep their own terms. | byStore staged the source and build recipe on 2026-11-10 (BST-DEV-0002) and changed peer trust and service completion on 2026-11-12 (BST-DEV-0032). Preserve the MIT notice and all applicable file notices. The [patch manifest](Dependencies/IDevice/Build/SourcePatchManifest.json) records the pin, patch SHA-256, affected paths, build inputs and local-only artifact scope. The manifest and current device and simulator archives do not establish redistribution rights for the resolved native closure. |
+| **RemotePairingKit** staged C++ candidate | [mahee96/RemotePairingKit at `e3f70d16c0c551540a533a39d540e78e5b0a60a8`](https://github.com/mahee96/RemotePairingKit/tree/e3f70d16c0c551540a533a39d540e78e5b0a60a8). The staged [GNU AGPL v3 text](Dependencies/RemotePairingKit/LICENSE), [license declaration](Dependencies/RemotePairingKit/README.md) and Magesh K.'s 2026 file notices are preserved. The different OpenSSL inputs used by the upstream manifest and the host harness are separately licensed. | **Modified by byStore on 2026-11-10 and 2026-11-11.** BST-DEV-0029 changed peer proof and handshake completion (`04d479a`), BST-DEV-0030 bounded packet/service processing (`ebf2a7d`), and BST-DEV-0031 changed TLS, the C ABI and reader lifetime (`c8b173d`). Comparing the staged tracked files to the pin shows 15 matching and 17 modified, with the same paths. Include this modification notice and the upstream license and file notices in any export of this source. Exact selected binary, OpenSSL linkage and source closure require separate review. |
+
+Neither candidate is linked into the current byStore app, helper or widget. The current
+Xcode project references four byStore Swift packages and platform SDKs. The native
+source and local validation artifacts are still inputs to the historical host checks.
+Treat each source redistribution, including a public repository export containing
+vendor source, as its own compliance check.
+
+## Project acknowledgements and separately delivered software
+
+byStore credits [SideStore](https://github.com/SideStore/SideStore),
+[AltStore](https://github.com/altstoreio/AltStore) and
+[AltSideStore](https://github.com/buburod/AltSideStore) for reference behavior and
+architecture. It also credits the maintainers of SideSign, Minimuxer and the
+CodeSignKit, GSACryptoKit and AnisetteKit libraries, and the AltSign and PyDunk work
+credited by SideSign. The exact audited revisions, file notices and unresolved
+inherited spans are in the [source trace](docs/ARCHITECTURE.md#bst-val-0002-source-trace)
+and [reference inventory](docs/REF.md). This acknowledgement does not license names,
+artwork, binaries or unselected source.
+
+[LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN) and
+[SideJITServer](https://github.com/nythepegasus/SideJITServer) are external companion or
+service references. External IPA metadata, the reference helper, Apple SDK tools,
+proprietary ADI libraries, unqualified Unicorn binaries and other projects' IPAs are
+outside the byStore release grant. For an eventually included code, asset, tool,
+library or support artifact, preserve its applicable notices and supply the exact
+matching source, build and installation or relinking materials required by its
+license. Follow the [approved release policy](docs/DECISIONS.md#bst-val-0050-release-policy)
+and review the actual target and artifact before conveying it.

@@ -58,6 +58,30 @@ Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reache
 [Final readiness and shelving review](roadmap/audit-ledger.md#final-roadmap-review-and-issue-based-shelving) ·
 [Issue shelf registry](roadmap/issue-shelves.json)
 
+## Current licensing and historical qualification
+
+The [owner-approved policy](DECISIONS.md#bst-val-0050-release-policy) adopts AGPL-3.0-only for authorized byStore-owned
+code and preserves [third-party terms](../THIRD_PARTY_NOTICES.md). Public delivery is planned when byStore is ready,
+free of charge and with exact corresponding source and attribution. GitHub Releases is the preferred future channel.
+The repository and product remain in private development. Actual channel terms, rights, signing, source delivery
+and independent installation still require their own release receipts.
+
+The 2026-11-19 audit verified the named outputs and current local scopes for all 50 positions through
+[BST-VAL-0050](roadmap/tasks-314-351.md#bst-val-0050). Fifty have passing scoped local evidence, including six
+documentation and source inventories. Ten are DONE: the seven persistence tasks at 043–049,
+[BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010), [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012)
+and the written policy at 050. The remaining 40 retain their distinct integration, device, runtime or distribution
+obligations. The final acceptance chain still covers all 396 tasks. [BST-CFG-0001](roadmap/tasks-001-038.md#bst-cfg-0001)
+at 051 is the next READY implementation issue. The owner decision also delivers the policy input for
+[BST-VAL-0007](roadmap/tasks-314-351.md#bst-val-0007) at its existing position 270.
+
+All four package suites passed 486 tests, the isolated host harness ran 17 workspace, deterministic-fixture and
+tooling tests, and the persistence harness selected 212 tests with two skips. The descriptor-pressure case then
+passed in its isolated host run. The real Keychain test still requires a host with the required entitlement.
+All three generic unsigned iOS and Simulator product builds and the app-hosted Simulator test bundle build passed.
+No Simulator runtime is installed. The host toolchain pin still expects macOS 27.2/26B123, while the observed
+host is 27.2.1/26B131. Current commands, receipts and outstanding gates are kept in each audited task record.
+
 ## Historical foundation evidence
 
 The entries below record earlier observations and then-current planning. Current validation and DONE states follow the canonical index and exact obligation receipts.

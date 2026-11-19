@@ -172,6 +172,16 @@ class RoadmapValidatorTests(unittest.TestCase):
         self.assertNotIn(CATALOG, receipt["sha256"])
         self.assertEqual(self.cases()[BASE+"/T01"].status, "PASS")
 
+    def test_local_execution_and_implementation_handoff_stay_valid_with_distribution_pending(self):
+        gate = "DG-001"
+        self.add_gate(BASE, gate, END, lane="distribution")
+        self.validate(refresh=True)
+        self.assertEqual(self.row(BASE)["local_validation"]["status"], "PASS")
+        self.assertEqual(self.row(BASE)["validation_status"], "BLOCKED")
+        self.assertFalse(self.row(BASE)["derived_done"])
+        self.assertEqual(self.row(REPAIR)["implementation_status"], "READY")
+        self.assertEqual(self.cases()[f"{BASE}/{gate}"].status, "PENDING")
+
     def test_execution_evidence_does_not_self_hash_its_task_catalog(self):
         receipt = self.policy["validation_evidence"]["base-pass"]
         receipt["sha256"][CATALOG] = hashlib.sha256((self.root/CATALOG).read_bytes()).hexdigest()
@@ -602,6 +612,105 @@ class RoadmapValidatorTests(unittest.TestCase):
         self.assertTrue(self.row(BASE)["derived_done"])
         self.assertEqual(self.cases()[BASE+"/T15"].receipt, "qualified-together")
         self.assertEqual(self.cases()[BASE+"/T16"].receipt, "qualified-together")
+
+
+class TargetReleasePolicyTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "docs").mkdir()
+        (self.root / "docs/DECISIONS.md").write_text('<a id="bst-val-0050-release-policy"></a>\n')
+        (self.root / "LICENSE").write_text("Controlled license fixture")
+        (self.root / "THIRD_PARTY_NOTICES.md").write_text("Controlled notices fixture")
+        self.project = self.root / "ByStore.xcodeproj/project.pbxproj"
+        self.project.parent.mkdir()
+        self.project.write_text(
+            "/* Begin PBXNativeTarget section */\n"
+            "  name = ByStore;\n"
+            '  name = "ByStoreBackupHelper";\n'
+            "  name = ByStoreWidgets;\n"
+            "  name = ByStoreIntegrationTests;\n"
+            "/* End PBXNativeTarget section */\n"
+        )
+        self.profile = {
+            "approval": {
+                "role": "Project owner",
+                "scope": "byStore-owned code within owner's licensing authority",
+                "record": "docs/DECISIONS.md#bst-val-0050-release-policy",
+            },
+            "first_party_license": "AGPL-3.0-only",
+            "preferred_binary_channel": "GitHub Releases",
+            "price": "free of charge",
+            "publication_authorized": False,
+            "target_roles": {
+                "ByStore": "qualified-ipa",
+                "ByStoreWidgets": "embedded-signed-extension",
+                "ByStoreBackupHelper": "separately-qualified-helper",
+                "tvOS and Top Shelf": "planned-platform-no-current-product",
+                "Support source and recipes": "matching-source-and-build-inputs",
+                "ByStoreIntegrationTests": "test-only",
+            },
+            "source_delivery": {
+                "access": "public matching source with every covered release",
+                "notices": "retain applicable license, copyright and modification notices",
+                "install_and_relink": "provide materials where required by exact target and channel",
+                "external_hosting": "first-party release assets only; third-party bytes need separate rights",
+            },
+            "qualification_owners": {
+                "channel": "BST-VAL-0007", "pre-sign-closure": "BST-VAL-0010",
+                "signed-candidate": "BST-VAL-0052", "artifact-inspection": "BST-VAL-0041",
+                "signed-install": "BST-VAL-0042",
+            },
+        }
+
+    def check(self):
+        roadmap.check_target_release_policy(self.root, {
+            "implementation_status": "IMPLEMENTED", "target_release_policy": self.profile,
+        })
+
+    def test_root_license_paths_are_valid_but_empty_and_traversal_paths_are_rejected(self):
+        self.assertTrue(roadmap.relative_path("LICENSE"))
+        self.assertTrue(roadmap.receipt_path(self.root, "THIRD_PARTY_NOTICES.md"))
+        for bad in ("", ".", "../LICENSE", "/LICENSE"):
+            with self.subTest(bad=bad):
+                self.assertFalse(roadmap.relative_path(bad))
+
+    def test_written_profile_passes_without_signed_release(self):
+        self.check()
+
+    def test_missing_owner_approval_is_rejected(self):
+        self.profile.pop("approval")
+        with self.assertRaisesRegex(roadmap.PlanError, "written project-owner approval"):
+            self.check()
+
+    def test_missing_owner_decision_anchor_is_rejected(self):
+        (self.root / "docs/DECISIONS.md").write_text("Unrelated historical profile")
+        with self.assertRaisesRegex(roadmap.PlanError, "written project-owner approval"):
+            self.check()
+
+    def test_unmatched_policy_target_is_rejected(self):
+        self.profile["target_roles"]["ThirdPartyHelper"] = self.profile["target_roles"].pop("ByStoreBackupHelper")
+        with self.assertRaisesRegex(roadmap.PlanError, "unmatched target"):
+            self.check()
+
+    def test_new_xcode_target_requires_matching_policy(self):
+        self.project.write_text(self.project.read_text().replace(
+            "/* End PBXNativeTarget section */",
+            '  name = "UnreviewedTarget";\n/* End PBXNativeTarget section */',
+        ))
+        with self.assertRaisesRegex(roadmap.PlanError, "current Xcode targets differ"):
+            self.check()
+
+    def test_matching_source_commitment_is_required(self):
+        self.profile["source_delivery"].pop("install_and_relink")
+        with self.assertRaisesRegex(roadmap.PlanError, "missing source, notice"):
+            self.check()
+
+    def test_planning_approval_is_not_publication_authority(self):
+        self.profile["publication_authorized"] = True
+        with self.assertRaisesRegex(roadmap.PlanError, "claims publication authority"):
+            self.check()
 
 
 if __name__ == "__main__":

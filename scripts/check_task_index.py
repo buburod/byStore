@@ -248,7 +248,7 @@ def accepted_decisions(root):
 
 def relative_path(name):
     p = PurePosixPath(name)
-    return not p.is_absolute() and ".." not in p.parts and len(p.parts) > 1
+    return bool(p.parts) and not p.is_absolute() and ".." not in p.parts
 
 
 def receipt_path(root, value):
@@ -386,6 +386,57 @@ def check_card(root, card, file_owners, output_owners, receipts, decisions):
                 except EvidenceDrift:
                     pass
     return delivery
+
+
+def check_target_release_policy(root, row):
+    """Check the written authority and exact delivery roles for BST-VAL-0050."""
+    profile = row.get("target_release_policy")
+    if profile is None and row["implementation_status"] != "IMPLEMENTED":
+        return
+    require(isinstance(profile, dict), "BST-VAL-0050: missing approved target release policy")
+    approval = profile.get("approval")
+    decision = "docs/DECISIONS.md#bst-val-0050-release-policy"
+    decision_file, _, anchor = decision.partition("#")
+    require(isinstance(approval, dict) and approval.get("role") == "Project owner"
+            and approval.get("scope") == "byStore-owned code within owner's licensing authority"
+            and approval.get("record") == decision
+            and receipt_path(root, decision)
+            and f'<a id="{anchor}"></a>' in (root / decision_file).read_text(),
+            "BST-VAL-0050: missing exact written project-owner approval")
+    require(profile.get("first_party_license") == "AGPL-3.0-only"
+            and profile.get("preferred_binary_channel") == "GitHub Releases"
+            and profile.get("price") == "free of charge"
+            and profile.get("publication_authorized") is False,
+            "BST-VAL-0050: policy differs from approved terms or claims publication authority")
+    expected_roles = {
+        "ByStore": "qualified-ipa",
+        "ByStoreWidgets": "embedded-signed-extension",
+        "ByStoreBackupHelper": "separately-qualified-helper",
+        "tvOS and Top Shelf": "planned-platform-no-current-product",
+        "Support source and recipes": "matching-source-and-build-inputs",
+        "ByStoreIntegrationTests": "test-only",
+    }
+    require(profile.get("target_roles") == expected_roles, "BST-VAL-0050: unmatched target or artifact role")
+    project = (root / "ByStore.xcodeproj/project.pbxproj").read_text()
+    _, begin, remainder = project.partition("/* Begin PBXNativeTarget section */")
+    native_section, end, _ = remainder.partition("/* End PBXNativeTarget section */")
+    native_targets = [quoted or plain for quoted, plain in
+                      re.findall(r'^\s*name = (?:"([^"]+)"|([^;]+));$', native_section, re.M)]
+    current_roles = {"ByStore", "ByStoreWidgets", "ByStoreBackupHelper", "ByStoreIntegrationTests"}
+    require(begin and end and len(native_targets) == len(current_roles) and set(native_targets) == current_roles,
+            "BST-VAL-0050: current Xcode targets differ from the reviewed roles")
+    require(profile.get("source_delivery") == {
+        "access": "public matching source with every covered release",
+        "notices": "retain applicable license, copyright and modification notices",
+        "install_and_relink": "provide materials where required by exact target and channel",
+        "external_hosting": "first-party release assets only; third-party bytes need separate rights",
+    } and all(receipt_path(root, p) for p in ("LICENSE", "THIRD_PARTY_NOTICES.md")),
+        "BST-VAL-0050: missing source, notice, installation or hosting commitment")
+    require(profile.get("qualification_owners") == {
+        "channel": "BST-VAL-0007", "pre-sign-closure": "BST-VAL-0010",
+        "signed-candidate": "BST-VAL-0052", "artifact-inspection": "BST-VAL-0041",
+        "signed-install": "BST-VAL-0042",
+    }, "BST-VAL-0050: missing downstream qualification owner")
 
 
 def check_history(root, cards, order, old, positions, policy):
@@ -703,6 +754,8 @@ def validate(root, cards, policy, old, positions, sources, decisions, *, refresh
     graph, _ = check_inputs(cards, outputs)
     check_order(cards, graph, order)
     issue_shelves.validate_registry(cards, shelves)
+    if "BST-VAL-0050" in cards:
+        check_target_release_policy(root, cards["BST-VAL-0050"].row)
     check_requirements(cards, policy["requirements"], sources)
     ancestors = check_terminal(cards, graph, order, policy)
     obligations = lifecycle.definitions(cards)
