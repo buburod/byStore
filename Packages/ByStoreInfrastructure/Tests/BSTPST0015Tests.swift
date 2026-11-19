@@ -156,6 +156,136 @@ final class BSTPST0015Tests: XCTestCase {
         try await prepared.store.close()
     }
 
+    func testHistoricalClassificationRemainsSeparateFromLaterOwnerResolution() async throws {
+        let fixture = try P15Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let prepared = try await fixture.prepare(operationCount: 2)
+        let (initialView, _, initialPage) = try await prepared.journalPage()
+        guard case .complete = initialPage.end else { return XCTFail("Initial owner inventory must be complete") }
+        let firstOperation = try XCTUnwrap(prepared.operations.first)
+        let originalRevision = try await prepared.store.recoveryStoreRevision(schema: fixture.schema)
+        await prepared.recovery.endRecovery(initialView)
+
+        let classificationRequest = try HistoricalClassificationRequest(
+            subject: .operation(firstOperation.operationID), expectedStoreRevision: originalRevision,
+            attemptID: fixture.uuid(930)
+        )
+        let historical = try await prepared.recovery.classifyHistoricalRecord(classificationRequest)
+        guard case .explicitlyMapped = historical.record.disposition else {
+            return XCTFail("Before owner resolution, history must record only its existing mapping.")
+        }
+
+        let resolutionView = try await prepared.recovery.beginRecovery(fixture.recoveryRequest)
+        let resolutionQuery = try RecoveryInventoryQuery(
+            view: resolutionView, target: .journal(prepared.resource.key.partition)
+        )
+        let beforeResolution = try await prepared.recovery.journalInventory(
+            RecoveryInventoryRequest(query: resolutionQuery)
+        )
+        let activeOperations = beforeResolution.entries.compactMap { entry -> OperationIdentity? in
+            guard case .operationHold(let hold) = entry else { return nil }
+            return hold.operation
+        }
+        XCTAssertEqual(Set(activeOperations), Set(prepared.operations),
+                       "Classification alone must leave both current operation holds active.")
+        let holdRequest = try fixture.holdRequest(
+            resource: prepared.resource, subject: .operation(firstOperation),
+            revision: resolutionView.revision, attempt: fixture.uuid(931)
+        )
+        _ = try await prepared.recovery.resolveHold(
+            RecoveryHoldResolutionApproval(request: holdRequest, approvingOwner: .accounts)
+        )
+        await prepared.recovery.endRecovery(resolutionView)
+
+        let currentClassification = try await prepared.recovery.historicalClassification(
+            for: classificationRequest.subject
+        )
+        XCTAssertEqual(currentClassification, historical.record,
+                       "A later owner resolution cannot rewrite the historical classification.")
+        let currentView = try await prepared.recovery.beginRecovery(fixture.recoveryRequest)
+        let currentQuery = try RecoveryInventoryQuery(
+            view: currentView, target: .journal(prepared.resource.key.partition)
+        )
+        let afterResolution = try await prepared.recovery.journalInventory(
+            RecoveryInventoryRequest(query: currentQuery)
+        )
+        let remainingOperations = afterResolution.entries.compactMap { entry -> OperationIdentity? in
+            guard case .operationHold(let hold) = entry else { return nil }
+            return hold.operation
+        }
+        XCTAssertEqual(remainingOperations, [prepared.operations[1]],
+                       "Only the separately approved individual hold may be resolved.")
+        await prepared.recovery.endRecovery(currentView)
+        try await prepared.store.close()
+    }
+
+    func testHistoricalOwnerReceiptSurvivesAuthorityReplacementButRejectsNewRequestIdentity() async throws {
+        let fixture = try P15Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let prepared = try await fixture.prepare(operationCount: 1)
+        let (view, _, page) = try await prepared.journalPage()
+        guard case .complete = page.end else { return XCTFail("Owner inventory must be complete") }
+        let operation = try XCTUnwrap(prepared.operations.first)
+        let resolutionRequest = try fixture.holdRequest(
+            resource: prepared.resource, subject: .operation(operation),
+            revision: view.revision, attempt: fixture.uuid(932)
+        )
+        _ = try await prepared.recovery.resolveHold(
+            RecoveryHoldResolutionApproval(request: resolutionRequest, approvingOwner: .accounts)
+        )
+        await prepared.recovery.endRecovery(view)
+
+        let originalStoreRevision = try await prepared.store.recoveryStoreRevision(schema: fixture.schema)
+        let classificationRequest = try HistoricalClassificationRequest(
+            subject: .operation(operation.operationID), expectedStoreRevision: originalStoreRevision,
+            attemptID: fixture.uuid(933)
+        )
+        let originalReceipt = try await prepared.recovery.classifyHistoricalRecord(classificationRequest)
+        guard case .ownerVerifiedResolution(let evidence) = originalReceipt.record.disposition else {
+            return XCTFail("The original registered resolution must be captured as historical evidence.")
+        }
+        XCTAssertEqual(evidence.first?.authorityInstanceID, fixture.uuid(111))
+        XCTAssertEqual(originalReceipt.record.authorityRegistrationRevision, 1)
+
+        try await prepared.recovery.removeOwnerAuthority(fixture.uuid(110))
+        try await prepared.recovery.registerOwnerAuthority(
+            RecoveryOwnerAuthorityRegistration(
+                id: fixture.uuid(112), instanceID: fixture.uuid(113), owner: .accounts,
+                families: [.accountCredentials], scopes: [fixture.accountScope],
+                operations: [.holdResolution], registrationRevision: 2, port: prepared.ownerAuthority
+            )
+        )
+        let exactRetry = try await prepared.recovery.classifyHistoricalRecord(classificationRequest)
+        XCTAssertTrue(exactRetry.alreadyCommitted)
+        XCTAssertEqual(exactRetry.record, originalReceipt.record,
+                       "Authority replacement changes current authority, not the durable historical receipt.")
+
+        let changedRequest = try HistoricalClassificationRequest(
+            subject: classificationRequest.subject,
+            expectedStoreRevision: try originalStoreRevision.successor(),
+            attemptID: classificationRequest.attemptID
+        )
+        let revisionBeforeRejectedRetry = try await prepared.store.recoveryStoreRevision(schema: fixture.schema)
+        do {
+            _ = try await prepared.recovery.classifyHistoricalRecord(changedRequest)
+            XCTFail("A new request under the replaced authority cannot inherit the old classification receipt.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .userRejected)
+        }
+        let revisionAfterRejectedRetry = try await prepared.store.recoveryStoreRevision(schema: fixture.schema)
+        XCTAssertEqual(revisionAfterRejectedRetry, revisionBeforeRejectedRetry,
+                       "A conflicting retry must not mutate persisted history or current obligations.")
+
+        try await prepared.store.close()
+        let reopened = fixture.makeStore()
+        guard case .ready = try await reopened.open(fixture.schema) else { return XCTFail("Store must reopen") }
+        let reopenedRecovery = try ResourceRecoveryStore(store: reopened, schema: fixture.schema, clock: fixture.clock)
+        let afterRestart = try await reopenedRecovery.classifyHistoricalRecord(classificationRequest)
+        XCTAssertTrue(afterRestart.alreadyCommitted)
+        XCTAssertEqual(afterRestart.record, originalReceipt.record)
+        try await reopened.close()
+    }
+
     func testAuthorizationDigestBindsAuthorityAndAttestationRevisions() async throws {
         let fixture = try P15Fixture()
         defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
@@ -527,21 +657,20 @@ final class BSTPST0015Tests: XCTestCase {
     }
 
     func testOwnerInventoryCannotMixPagesFromDifferentOwnerRevisions() async throws {
-        let fixture = try P15Fixture()
+        let fixture = try P15Fixture(deterministicIdentity: true)
         defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
         let prepared = try await fixture.prepare(operationCount: 1, ownerInventory: .changingPaged)
         let firstReference = await prepared.ownerAuthority.referenceForTesting()
         let firstFingerprint = try p15OwnerReferenceFingerprint(firstReference)
-        let replacement = try (1...200).compactMap { suffix -> RecoveryOwnerReference? in
-            let candidate = try RecoveryOwnerReference(
-                resource: firstReference.resource,
-                holder: firstReference.holder,
-                source: .staged(fixture.identity(UInt8(suffix))),
-                committedRevision: firstReference.committedRevision
-            )
-            return try p15OwnerReferenceFingerprint(candidate) > firstFingerprint ? candidate : nil
-        }.first
-        let replacementReference = try XCTUnwrap(replacement)
+        let replacementReference = try RecoveryOwnerReference(
+            resource: firstReference.resource,
+            holder: firstReference.holder,
+            source: .staged(fixture.identity(1)),
+            committedRevision: firstReference.committedRevision
+        )
+        let replacementFingerprint = try p15OwnerReferenceFingerprint(replacementReference)
+        XCTAssertGreaterThan(replacementFingerprint, firstFingerprint,
+                             "The fixed fixture must exercise a valid next-page fingerprint ordering.")
         XCTAssertNotEqual(firstReference, replacementReference)
         XCTAssertEqual([firstReference].count, [replacementReference].count)
         await prepared.ownerAuthority.replaceSecondPage(with: replacementReference)
@@ -639,7 +768,17 @@ final class BSTPST0015Tests: XCTestCase {
     }
 }
 
-private struct P15Fixture: Sendable {
+private func p15UUID(_ suffix: Int) -> UUID {
+    var bytes = [UInt8](repeating: 0, count: 16)
+    bytes[12] = UInt8((suffix >> 24) & 0xff)
+    bytes[13] = UInt8((suffix >> 16) & 0xff)
+    bytes[14] = UInt8((suffix >> 8) & 0xff)
+    bytes[15] = UInt8(suffix & 0xff)
+    return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                       bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+}
+
+struct P15Fixture: Sendable {
 
     let rootURL: URL
     let installationID: InstallationID
@@ -648,31 +787,28 @@ private struct P15Fixture: Sendable {
     let installationScope: Scope
     let generations: ContextGenerations
     let schema: StoreSchema
-    let clock: P15Clock
+    fileprivate let clock: P15Clock
     let deadline: MonotonicDeadline
     let recoveryRequest: ResourceRecoveryRequest
 
-    init() throws {
+    init(deterministicIdentity: Bool = false) throws {
         rootURL = FileManager.default.temporaryDirectory.appendingPathComponent("BSTPST0015-\(UUID().uuidString)")
-        installationID = InstallationID(rawValue: UUID())
-        accountID = AccountID(UUID())
+        installationID = InstallationID(rawValue: deterministicIdentity ? p15UUID(50_001) : UUID())
+        accountID = AccountID(deterministicIdentity ? p15UUID(50_002) : UUID())
         accountScope = try Scope(installationID: installationID, accountID: accountID)
         installationScope = try Scope(installationID: installationID)
         generations = ContextGenerations(account: AccountGeneration(rawValue: 1))
-        schema = try StoreSchema(id: StoreSchemaID(rawValue: UUID()), version: 2, minimumReadableVersion: 1)
+        schema = try StoreSchema(
+            id: StoreSchemaID(rawValue: deterministicIdentity ? p15UUID(50_003) : UUID()),
+            version: 2, minimumReadableVersion: 1
+        )
         clock = P15Clock()
         deadline = MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: 100_000))
         recoveryRequest = ResourceRecoveryRequest(installationID: installationID, deadline: deadline)
     }
 
     func uuid(_ suffix: Int) -> UUID {
-        var bytes = [UInt8](repeating: 0, count: 16)
-        bytes[12] = UInt8((suffix >> 24) & 0xff)
-        bytes[13] = UInt8((suffix >> 16) & 0xff)
-        bytes[14] = UInt8((suffix >> 8) & 0xff)
-        bytes[15] = UInt8(suffix & 0xff)
-        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+        p15UUID(suffix)
     }
 
     func makeStore() -> PrivateStore {
@@ -740,7 +876,7 @@ private struct P15Fixture: Sendable {
                                  status: .verified, selectedMembership: nil, credentialReference: reference)
     }
 
-    func prepare(
+    fileprivate func prepare(
         operationCount: Int,
         registerOwner: Bool = true,
         ownerInventory: P15OwnerInventoryMode = .complete,
@@ -807,6 +943,31 @@ private struct P15Fixture: Sendable {
         }
         return P15Prepared(store: store, vault: vault, recovery: recovery, ownerAuthority: ownerAuthority, resource: resource,
                            keychain: keychain, secret: secret, operations: operationIDs, fixture: self)
+    }
+
+    func historicalClassificationFixture() async throws -> (
+        store: PrivateStore,
+        recovery: ResourceRecoveryStore,
+        schema: StoreSchema,
+        subject: HistoricalRecordSubject,
+        revision: StoreRevision
+    ) {
+        let prepared = try await prepare(operationCount: 1)
+        let (view, _, page) = try await prepared.journalPage()
+        guard case .complete = page.end else { throw P15TestError.storeUnavailable }
+        let operation = try XCTUnwrap(prepared.operations.first)
+        let request = try holdRequest(
+            resource: prepared.resource,
+            subject: .operation(operation),
+            revision: view.revision,
+            attempt: uuid(901)
+        )
+        _ = try await prepared.recovery.resolveHold(
+            RecoveryHoldResolutionApproval(request: request, approvingOwner: .accounts)
+        )
+        await prepared.recovery.endRecovery(view)
+        let revision = try await prepared.store.recoveryStoreRevision(schema: schema)
+        return (prepared.store, prepared.recovery, schema, .operation(operation.operationID), revision)
     }
 }
 

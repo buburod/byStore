@@ -9,6 +9,286 @@ enum RecoveryRecordKind: Int16, Codable, CaseIterable, Sendable {
     case reservation = 113
     case journalOperationBinding = 114
     case eventConsumerObligation = 115
+    case historicalClassification = 116
+}
+
+/// A stable key for metadata describing one immutable journal row. Event sequence is part of
+/// the key because a single operation can publish multiple committed events.
+enum HistoricalRecordSubject: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case operation(OperationID)
+    case event(OperationID, EventSequence)
+
+    var operationID: OperationID {
+        switch self {
+        case .operation(let id), .event(let id, _): id
+        }
+    }
+
+    var stableIdentity: String {
+        switch self {
+        case .operation(let id): "operation:\(id.rawValue.uuidString.lowercased())"
+        case .event(let id, let sequence):
+            "event:\(id.rawValue.uuidString.lowercased()):\(sequence.rawValue)"
+        }
+    }
+
+    var description: String { "HistoricalRecordSubject(<redacted>)" }
+    var debugDescription: String { description }
+}
+
+enum HistoricalRelationshipDisposition: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case explicitlyMapped(resources: [JournalRecoveryResourceArchive], resolved: [HistoricalOwnerResolutionEvidence])
+    case explicitlyResourceFree
+    case ownerVerifiedResolution([HistoricalOwnerResolutionEvidence])
+    case legacyUnknown
+    case unsupported(schemaVersion: Int64)
+    case corrupt
+    case missingEvidence
+    case conflictingEvidence
+
+    var description: String { "HistoricalRelationshipDisposition(<redacted>)" }
+    var debugDescription: String { description }
+}
+
+/// A projection of an already-durable PST-0015 receipt. It contains no caller assertion or
+/// secret material and cannot itself resolve a journal or event hold.
+struct HistoricalOwnerResolutionEvidence: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    let resource: JournalRecoveryResourceArchive
+    let consumer: String?
+    let resolutionAttemptID: UUID
+    let owner: String
+    let scope: Scope
+    let authorityRegistrationID: UUID
+    let authorityInstanceID: UUID
+    let authorityRegistrationRevision: UInt64
+    let inventoryAttestationID: UUID
+    let inventoryRevision: UInt64
+    let inventoryDigest: String
+    let authorizationDigest: String
+
+    var description: String { "HistoricalOwnerResolutionEvidence(<redacted>)" }
+    var debugDescription: String { description }
+
+    var stableEvidenceIdentity: String {
+        "\(resource.stableIdentity):\(consumer ?? "operation")"
+    }
+
+    init(_ resolution: JournalStoredHoldResolution) {
+        resource = resolution.resource
+        consumer = resolution.consumer
+        resolutionAttemptID = resolution.resolutionAttemptID
+        owner = resolution.owner
+        scope = resolution.scope
+        authorityRegistrationID = resolution.authorityRegistrationID
+        authorityInstanceID = resolution.authorityInstanceID
+        authorityRegistrationRevision = resolution.authorityRegistrationRevision
+        inventoryAttestationID = resolution.inventoryAttestationID
+        inventoryRevision = resolution.inventoryRevision
+        inventoryDigest = resolution.inventoryDigest
+        authorizationDigest = resolution.authorizationDigest
+    }
+
+    func validate(operation: OperationIdentity) throws {
+        guard resolutionAttemptID != .zero,
+              authorityRegistrationID != .zero, authorityInstanceID != .zero,
+              authorityRegistrationRevision > 0, inventoryAttestationID != .zero,
+              inventoryRevision > 0, Self.validDigest(inventoryDigest),
+              Self.validDigest(authorizationDigest),
+              let resourceValue = try? resource.value(),
+              resourceValue.key.partition.owner.rawValue == owner,
+              resourceValue.key.partition.scope == scope,
+              operation.operationID.rawValue != .zero else {
+            throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        if let consumer, CommittedEventConsumerID(rawValue: consumer) == nil {
+            throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: scope)
+        }
+    }
+
+    private static func validDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
+    }
+}
+
+struct HistoricalEvidenceFingerprint: Codable, Sendable {
+    let version: Int
+    let subject: HistoricalRecordSubject
+    let sourceOperation: OperationIdentity
+    let originalRecordRevision: UInt64
+    let originalJournalRevision: UInt64
+    let owner: String?
+    let scope: Scope
+    let generations: ContextGenerations
+    let authorityRevision: UInt64
+    let registrationID: UUID?
+    let registrationInstanceID: UUID?
+    let registrationRevision: UInt64?
+    let attemptID: UUID
+    let sourceDigest: String
+    let disposition: HistoricalRelationshipDisposition
+}
+
+enum HistoricalClassificationFailure: Error, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    case missingOriginalRecord
+    case staleClassification
+    case incompatibleClassificationVersion(Int)
+    case corruptClassification
+
+    var description: String { "HistoricalClassificationFailure(<redacted>)" }
+    var debugDescription: String { description }
+}
+
+/// Versioned metadata stored in the existing private OwnerRecord table. The source digest
+/// binds the decision to the original bytes and record envelope; the source row is never edited.
+struct HistoricalClassificationRecord: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    static let currentVersion = 1
+
+    let version: Int
+    let subject: HistoricalRecordSubject
+    let sourceOperation: OperationIdentity
+    let originalRecordRevision: UInt64
+    let originalJournalRevision: UInt64
+    let owner: String?
+    let scope: Scope
+    let generations: ContextGenerations
+    let authorityRevision: UInt64
+    let authorityRegistrationID: UUID?
+    let authorityRegistrationInstanceID: UUID?
+    let authorityRegistrationRevision: UInt64?
+    let classificationAttemptID: UUID
+    let sourceDigest: String
+    let evidenceDigest: String
+    let disposition: HistoricalRelationshipDisposition
+    let appliedStoreRevision: UInt64
+
+    var description: String { "HistoricalClassificationRecord(<redacted>)" }
+    var debugDescription: String { description }
+
+    func validate(expectedOperation: OperationIdentity, expectedScope: Scope,
+                  rowRevision: UInt64, maximumStoreRevision: UInt64) throws {
+        guard version == Self.currentVersion else {
+            throw HistoricalClassificationFailure.incompatibleClassificationVersion(version)
+        }
+        let registrations: [HistoricalOwnerResolutionEvidence]
+        let requiresOriginalOwner: Bool
+        switch disposition {
+        case .explicitlyMapped(let resources, let resolved):
+            let identities = Set(resources.map(\.stableIdentity))
+            guard !resources.isEmpty, resources.count <= 128, identities.count == resources.count,
+                  resolved.count <= 128,
+                  Set(resolved.map(\.stableEvidenceIdentity)).count == resolved.count,
+                  resolved.allSatisfy({ identities.contains($0.resource.stableIdentity) }) else {
+                throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: expectedScope)
+            }
+            registrations = resolved
+            requiresOriginalOwner = true
+        case .ownerVerifiedResolution(let resolved):
+            guard !resolved.isEmpty, resolved.count <= 128,
+                  Set(resolved.map(\.stableEvidenceIdentity)).count == resolved.count else {
+                throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: expectedScope)
+            }
+            registrations = resolved
+            requiresOriginalOwner = true
+        case .explicitlyResourceFree:
+            registrations = []
+            requiresOriginalOwner = true
+        case .legacyUnknown, .unsupported, .corrupt, .missingEvidence, .conflictingEvidence:
+            registrations = []
+            requiresOriginalOwner = false
+        }
+        guard subject.operationID == sourceOperation.operationID,
+              sourceOperation == expectedOperation, scope == expectedScope,
+              scope.installationID == expectedScope.installationID,
+              originalRecordRevision > 0, originalRecordRevision == rowRevision,
+              authorityRevision > 0,
+              classificationAttemptID != .zero,
+              Self.validDigest(sourceDigest), Self.validDigest(evidenceDigest),
+              appliedStoreRevision > originalRecordRevision,
+              appliedStoreRevision <= maximumStoreRevision,
+              owner.map({ OperationOwner(rawValue: $0) != nil }) ?? !requiresOriginalOwner,
+              (authorityRegistrationID == nil) == (authorityRegistrationInstanceID == nil),
+              (authorityRegistrationID == nil) == (authorityRegistrationRevision == nil),
+              registrations.allSatisfy({ evidence in
+                  guard (try? evidence.validate(operation: expectedOperation)) != nil,
+                        let resource = try? evidence.resource.value() else { return false }
+                  return resource.key.partition.scope.installationID == scope.installationID
+              }) else {
+            throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: expectedScope)
+        }
+        if case .event(_, let sequence) = subject, sequence.rawValue != originalJournalRevision {
+            throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: expectedScope)
+        }
+        if case .ownerVerifiedResolution = disposition {
+            guard let registrationID = authorityRegistrationID,
+                  let instanceID = authorityRegistrationInstanceID,
+                  let revision = authorityRegistrationRevision,
+                  registrationID != .zero, instanceID != .zero, revision > 0,
+                  registrations.allSatisfy({
+                      $0.authorityRegistrationID == registrationID
+                          && $0.authorityInstanceID == instanceID
+                          && $0.authorityRegistrationRevision == revision
+                  }) else {
+                throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: expectedScope)
+            }
+        }
+        let fingerprint = HistoricalEvidenceFingerprint(
+            version: version, subject: subject, sourceOperation: sourceOperation,
+            originalRecordRevision: originalRecordRevision,
+            originalJournalRevision: originalJournalRevision, owner: owner, scope: scope,
+            generations: generations, authorityRevision: authorityRevision,
+            registrationID: authorityRegistrationID,
+            registrationInstanceID: authorityRegistrationInstanceID,
+            registrationRevision: authorityRegistrationRevision,
+            attemptID: classificationAttemptID, sourceDigest: sourceDigest, disposition: disposition
+        )
+        let expectedEvidenceDigest = SHA256.hash(data: try RecoveryRecordCodec.canonicalEncode(fingerprint))
+            .map { String(format: "%02x", $0) }.joined()
+        guard expectedEvidenceDigest == evidenceDigest else {
+            throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: expectedScope)
+        }
+    }
+
+    private static func validDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
+    }
+}
+
+struct HistoricalClassificationReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    let record: HistoricalClassificationRecord
+    let alreadyCommitted: Bool
+
+    var description: String { "HistoricalClassificationReceipt(<redacted>)" }
+    var debugDescription: String { description }
+}
+
+struct HistoricalClassificationRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    let subject: HistoricalRecordSubject
+    let expectedStoreRevision: StoreRevision
+    let attemptID: UUID
+
+    var description: String { "HistoricalClassificationRequest(<redacted>)" }
+    var debugDescription: String { description }
+
+    init(subject: HistoricalRecordSubject, expectedStoreRevision: StoreRevision, attemptID: UUID) throws {
+        guard attemptID != .zero, expectedStoreRevision.value > 0,
+              expectedStoreRevision.generations == ContextGenerations(),
+              (try? StoreRevision(
+                  schemaID: expectedStoreRevision.schemaID,
+                  schemaVersion: expectedStoreRevision.schemaVersion,
+                  scope: expectedStoreRevision.scope,
+                  generations: expectedStoreRevision.generations,
+                  value: expectedStoreRevision.value
+              )) != nil else {
+            throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: expectedStoreRevision.scope)
+        }
+        self.subject = subject
+        self.expectedStoreRevision = expectedStoreRevision
+        self.attemptID = attemptID
+    }
 }
 
 @_spi(PrivateStore) public enum RecoveryOwnerApprovalOperation: Hashable, Sendable {
@@ -923,6 +1203,38 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         }
         outboxHoldScans = result.registry
         return result.page
+    }
+
+    /// Persists a classification of an exact immutable journal/outbox record. The decision is
+    /// derived inside PrivateStore from the original record, its existing mapping, and any
+    /// durable PST-0015 receipts; callers cannot submit a claimed relationship or owner proof.
+    func classifyHistoricalRecord(
+        _ request: HistoricalClassificationRequest
+    ) async throws -> HistoricalClassificationReceipt {
+        guard activeView == nil, !recoveryViewTransitionInProgress,
+              !discoveryInProgress, !evidenceOperationInProgress,
+              request.expectedStoreRevision.schemaID == schema.id,
+              request.expectedStoreRevision.schemaVersion == schema.version else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable, scope: request.expectedStoreRevision.scope)
+        }
+        let installationID = await store.installationIdentity
+        let installationScope = try Scope(installationID: installationID)
+        guard request.expectedStoreRevision.scope == installationScope,
+              request.expectedStoreRevision.generations == ContextGenerations() else {
+            throw ResourceRecoveryStoreFailure.make(.userRejected, scope: request.expectedStoreRevision.scope)
+        }
+        evidenceOperationInProgress = true
+        defer { evidenceOperationInProgress = false }
+        return try await store.persistHistoricalClassification(request, schema: schema)
+    }
+
+    func historicalClassification(
+        for subject: HistoricalRecordSubject
+    ) async throws -> HistoricalClassificationRecord? {
+        guard !discoveryInProgress, !evidenceOperationInProgress else {
+            throw ResourceRecoveryStoreFailure.make(.unavailable)
+        }
+        return try await store.readHistoricalClassification(subject, schema: schema)
     }
 
     public func partitions(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryPartition> {

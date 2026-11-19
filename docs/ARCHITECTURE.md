@@ -3023,6 +3023,18 @@ staging need no new business operation kind or synthetic outbox event.
   an owner transaction only after delivery and required owner evidence, or explicit accepted owner cancellation.
   This preserves exact history for replay-required consumers and keeps snapshot replacement limited to M16.
   Cleanup cannot prune an event, advance a cursor or discard replay obligations.
+- Historical classification (PST-0016) is a versioned record of evidence accepted for one exact original operation or
+  event at its recorded revision. It is not a current resource-clearance result, owner authorization, hold resolution,
+  reservation, cleanup proposal or effect permission. Keep current journal holds, outbox consumer obligations, owner
+  resolutions, resource bindings, generations and reservations authoritative and query them independently after a
+  classification. A later obligation or authority change does not rewrite a valid historical classification and does
+  not make the resource safe; unresolved or newly active obligations continue to block the relevant current work.
+  An exact retry is identified by the original subject, installation `StoreRevision` context and value, attempt and
+  unchanged source digest, and returns the original durable receipt even after the live store revision advances.
+  Reusing its attempt with another expected revision, scope, generation or changed source evidence is a conflicting
+  request and cannot inherit that receipt. The stored evidence digest and authority/owner fields describe what was
+  accepted historically; they are not revalidated as current authority or current obligation state during exact
+  receipt reconciliation.
 
 ##### Reconciliation and cleanup admission
 
