@@ -17238,6 +17238,114 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0002-t01-20261120": {
+      "kind": "execution",
+      "owner": "BST-CFG-0002",
+      "result": "PASS",
+      "revision": "ee1b1735ab7ff32c0422d363f3837e3eeca916d4312bc2f6319510fa252868bd",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0002",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --disable-sandbox --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreInfrastructure --disable-sandbox",
+      "observation": "Focused BSTCFG0002Tests passed 16/16, including exact frozen scope/generation, saved-versus-active revision, idempotency key and redaction assertions. Infrastructure persistence suite executed 197 tests with zero failures and one explicit archived V2-writer skip. This is host synthetic evidence; it makes no production owner or Simulator-runtime claim.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "15952d914ce18399a20baa8e7d8260e0bf06d23c119dbc98fd24e65e015dd49e",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "282acb9d1d3451d1fcf0139451785e9bfbe3119b386a7168cc58f0639f74832b",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "2c6010f9af3b674d1e0cae4552e3f7b2868ade99db537102d20dba32f5cec49d"
+      },
+      "evidence_id": "BST-CFG-0002-20261120-T01",
+      "claims": [
+        {
+          "obligation": "BST-CFG-0002/T01",
+          "scope": "0ce5d8ff42882240823f7c25f35133a0c7882f13dce0e202ca3ad2808bdbe87e",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0002-t15-20261120": {
+      "kind": "execution",
+      "owner": "BST-CFG-0002",
+      "result": "PASS",
+      "revision": "ee1b1735ab7ff32c0422d363f3837e3eeca916d4312bc2f6319510fa252868bd",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0002",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --disable-sandbox --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreInfrastructure --disable-sandbox",
+      "observation": "Focused BSTCFG0002Tests passed 16/16, including exact frozen scope/generation, saved-versus-active revision, idempotency key and redaction assertions. Infrastructure persistence suite executed 197 tests with zero failures and one explicit archived V2-writer skip. This is host synthetic evidence; it makes no production owner or Simulator-runtime claim.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "15952d914ce18399a20baa8e7d8260e0bf06d23c119dbc98fd24e65e015dd49e",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "282acb9d1d3451d1fcf0139451785e9bfbe3119b386a7168cc58f0639f74832b",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "2c6010f9af3b674d1e0cae4552e3f7b2868ade99db537102d20dba32f5cec49d"
+      },
+      "evidence_id": "BST-CFG-0002-20261120-T15",
+      "claims": [
+        {
+          "obligation": "BST-CFG-0002/T15",
+          "scope": "8d89f37e97983422fcaf764e881fbfe2aaa1e2548c8617eece81928f82898ce7",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0002-t01-20261120-corrective-r2": {
+      "kind": "execution",
+      "owner": "BST-CFG-0002",
+      "result": "PASS",
+      "revision": "8a4efa4a1faab6d789dc36ebd52edc225fc212c58dfad7a022e33ba3bf2a77e9",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0002",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "50e1ea6ec2bed715b565b36451a1edf388b161867989dc4d3f12b96df58fcbb9",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "d220350ae1f1e3b4cb32e3d3885741c178988375e34aa2a95aa819078c2df841",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "b1f3a384e5a0498919fb83bbdd85d39e3cd7ddfe81c3aed8351115f191cf75b3"
+      },
+      "method": "swift test --package-path Packages/ByStoreWorkflows --disable-sandbox --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreInfrastructure --disable-sandbox --filter BSTCFG0003Tests; swift test --package-path Packages/ByStoreDomain --disable-sandbox; swift test --package-path Packages/ByStoreWorkflows --disable-sandbox; swift test --package-path Packages/ByStoreInfrastructure --disable-sandbox; swift test --package-path Packages/ByStoreWidgetShared --disable-sandbox; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination \"generic/platform=iOS\" -derivedDataPath /var/tmp/bystore-cfg0002-review-validation/derived-ios CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination \"generic/platform=iOS Simulator\" -derivedDataPath /var/tmp/bystore-cfg0002-review-validation/derived-simulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath /var/tmp/bystore-cfg0002-review-validation/derived-test CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; python3 -m unittest scripts.tests.test_check_task_index; python3 scripts/check_task_index.py --json; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check",
+      "observation": "Focused BSTCFG0002Tests 21/21; Domain 349/349; Workflows 22/22; Infrastructure 197 executed with 0 failures and 1 explicit skip; WidgetShared 1/1. Focused BSTCFG0003Tests 43 executed with 0 failures and 1 explicit archived V2-writer skip. Generic iOS, generic Simulator, and app-hosted build-for-testing builds succeeded. Roadmap regression tests passed 59/59 and the checker reported 396 tasks. tools.py reported 67/69: only the pinned macOS version/build differed (expected 27.2 / 26B123, observed 27.2.1 / 26B131). No Simulator runtime was installed and no Simulator test execution occurred.",
+      "evidence_id": "BST-CFG-0002-20261120-T01-R2",
+      "claims": [
+        {
+          "obligation": "BST-CFG-0002/T01",
+          "scope": "0ce5d8ff42882240823f7c25f35133a0c7882f13dce0e202ca3ad2808bdbe87e",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0002-t15-20261120-corrective-r2": {
+      "kind": "execution",
+      "owner": "BST-CFG-0002",
+      "result": "PASS",
+      "revision": "8a4efa4a1faab6d789dc36ebd52edc225fc212c58dfad7a022e33ba3bf2a77e9",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0002",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "50e1ea6ec2bed715b565b36451a1edf388b161867989dc4d3f12b96df58fcbb9",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "d220350ae1f1e3b4cb32e3d3885741c178988375e34aa2a95aa819078c2df841",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "b1f3a384e5a0498919fb83bbdd85d39e3cd7ddfe81c3aed8351115f191cf75b3"
+      },
+      "method": "swift test --package-path Packages/ByStoreWorkflows --disable-sandbox --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreInfrastructure --disable-sandbox --filter BSTCFG0003Tests; swift test --package-path Packages/ByStoreInfrastructure --disable-sandbox",
+      "observation": "Focused BSTCFG0002Tests passed 21/21; focused BSTCFG0003Tests executed 43 with 0 failures and 1 explicit archived V2-writer skip; full Infrastructure suite executed 197 with 0 failures and 1 explicit archived V2-writer skip. Redaction, typed unknown outcomes, owner generation/CAS and persistence regressions passed. No secrets, credentials, external services or device data were used.",
+      "evidence_id": "BST-CFG-0002-20261120-T15-R2",
+      "claims": [
+        {
+          "obligation": "BST-CFG-0002/T15",
+          "scope": "8d89f37e97983422fcaf764e881fbfe2aaa1e2548c8617eece81928f82898ce7",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
