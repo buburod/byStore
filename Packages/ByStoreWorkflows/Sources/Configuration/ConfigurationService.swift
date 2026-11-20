@@ -432,7 +432,7 @@ public actor ConfigurationService: ConfigurationPort {
         }
         for change in validation.changes {
             guard let descriptor = schema.registry.descriptor(for: change.identity.id),
-                  descriptor.definition.accepts(change) == nil else {
+                  descriptor.accepts(change.identity, action: change.action) == nil else {
                 throw Self.failure(.invalidInput, phase: .validating, certainty: .unavailable, context: validation.context)
             }
             let owner = descriptor.businessOwner

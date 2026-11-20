@@ -486,7 +486,18 @@ final class BSTCFG0002Tests: XCTestCase {
 
     func testStaleCompareAndSwapRejectsBeforeAnyOwnerDispatch() async throws {
         let fixture = try ConfigurationFixture(effect: .applyLive, transition: .none)
-        let repository = TestConfigurationRepository(fixture: fixture, commitFailure: .staleGeneration)
+        let advancedID = ConfigSnapshotID(
+            scope: fixture.scope.identity,
+            schemaVersion: fixture.current.id.schemaVersion,
+            revision: ConfigurationRevision(rawValue: fixture.current.revision.rawValue + 1)
+        )
+        let advancedSnapshot = try ConfigSnapshot(
+            id: advancedID,
+            scope: fixture.scope,
+            settings: fixture.current.settings,
+            compatibilityEntries: fixture.current.compatibilityEntries
+        )
+        let repository = TestConfigurationRepository(fixture: fixture, current: advancedSnapshot)
         let owner = RecordingConfigurationOwner(observation: try fixture.activeObservation())
         let service = try ConfigurationService(
             repository: repository,
@@ -507,7 +518,66 @@ final class BSTCFG0002Tests: XCTestCase {
         let storedSnapshot = try await repository.snapshot(fixture.scope)
         XCTAssertTrue(events.isEmpty)
         XCTAssertEqual(commitCount, 1)
-        XCTAssertEqual(storedSnapshot.id, fixture.current.id)
+        XCTAssertEqual(storedSnapshot, advancedSnapshot, "A stale prepared plan must preserve the newer accepted snapshot.")
+    }
+
+    func testPreparedPlanCannotBypassM01ThemeConstraint() async throws {
+        let fixture = try ConfigurationFixture(
+            effect: .applyLive,
+            transition: .reprobe,
+            secret: "AABBCC",
+            owner: .application,
+            settingID: "SET-100"
+        )
+        let constrainedSchema = try SettingSchema(descriptors: [
+            SettingDescriptor(definition: fixture.definition, valueConstraint: .rgbOrRgbaHex)
+        ])
+        let invalidValue = try SettingValue(string: "not-a-color")
+        let candidate = try ConfigDraft(
+            scope: fixture.scope,
+            baseSnapshotID: fixture.current.id,
+            context: fixture.draft.context,
+            changes: [.set(invalidValue, for: SettingIdentity(id: fixture.id, scope: fixture.scope))]
+        )
+
+        // The legacy definition-only validator sees a String of the right kind. The workflow must
+        // independently revalidate this already-prepared plan against the complete shared schema.
+        let legacyValidation = try candidate.validate(
+            against: fixture.current,
+            definitions: [fixture.id: fixture.definition],
+            expectedRevision: fixture.current.revision.rawValue,
+            currentGenerations: fixture.generations,
+            at: fixture.now
+        )
+        XCTAssertTrue(legacyValidation.isValid)
+        let malformedPlan = try ChangePlan(id: ConfigurationFixture.uuid(78), validation: legacyValidation)
+        let repository = TestConfigurationRepository(
+            fixture: fixture,
+            schema: constrainedSchema,
+            draft: candidate,
+            plan: malformedPlan
+        )
+        let owner = RecordingConfigurationOwner(observation: try fixture.activeObservation())
+        let service = try ConfigurationService(
+            repository: repository,
+            schema: constrainedSchema,
+            ownerPorts: [.init(owner: .application, port: owner)],
+            clock: FixedConfigurationClock(date: fixture.now)
+        )
+
+        do {
+            _ = try await service.apply(malformedPlan)
+            XCTFail("A previously prepared plan that violates the registered SET-100 constraint must be rejected.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .invalidInput)
+            XCTAssertEqual(failure.effectCertainty, .unavailable)
+        }
+        let storedSnapshot = try await repository.snapshot(fixture.scope)
+        let commitCount = await repository.commitCount()
+        let events = await owner.events()
+        XCTAssertEqual(storedSnapshot, fixture.current, "Rejected preparation must retain the complete last-good snapshot.")
+        XCTAssertEqual(commitCount, 0)
+        XCTAssertTrue(events.isEmpty)
     }
 
     func testMissingOwnerAdapterAndExpiredPlanFailBeforeSaving() async throws {

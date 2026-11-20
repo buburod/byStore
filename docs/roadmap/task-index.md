@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,033 staged task edges** (2543 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 308 DRAFT, 32 READY, 0 IN_PROGRESS, 53 IMPLEMENTED, 3 BLOCKED.
+Implementation totals are 308 DRAFT, 31 READY, 0 IN_PROGRESS, 54 IMPLEMENTED, 3 BLOCKED.
 
-Validation totals are 107 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 284 BLOCKED. Derived DONE is 5.
+Validation totals are 106 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 285 BLOCKED. Derived DONE is 5.
 
-42 committed historical positions. 32 tasks are READY. 34 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 31 tasks are READY. 33 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -78,7 +78,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 051 | [BST-CFG-0001](tasks-001-038.md#bst-cfg-0001) | [RUN-004](execution.md#run-004) | Implement typed CFG-v1 schemas and accepted default overrides | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 052 | [BST-CFG-0003](tasks-039-079.md#bst-cfg-0003) | [RUN-004](execution.md#run-004) | Implement Configuration owner repository and lifecycle | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 053 | [BST-CFG-0002](tasks-001-038.md#bst-cfg-0002) | [RUN-005](execution.md#run-005) | Apply scoped configuration change plans with drain and reprobe | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
-| 054 | [BST-CFG-0004](tasks-039-079.md#bst-cfg-0004) | [RUN-006](execution.md#run-006) | Implement m01 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 054 | [BST-CFG-0004](tasks-039-079.md#bst-cfg-0004) | [RUN-006](execution.md#run-006) | Implement m01 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 055 | [BST-CFG-0005](tasks-039-079.md#bst-cfg-0005) | [RUN-006](execution.md#run-006) | Implement m03 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 056 | [BST-CFG-0006](tasks-039-079.md#bst-cfg-0006) | [RUN-006](execution.md#run-006) | Implement provider setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 057 | [BST-CFG-0007](tasks-039-079.md#bst-cfg-0007) | [RUN-006](execution.md#run-006) | Implement m13 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |

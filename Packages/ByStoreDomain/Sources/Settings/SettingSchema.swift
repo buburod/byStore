@@ -76,6 +76,34 @@ public enum SettingValueOrigin: String, CaseIterable, Codable, Hashable, Sendabl
     case explicitCandidate
 }
 
+/// Optional canonicalization/validation performed by the schema before a value is persisted.
+/// Rules are value semantics rather than closures so descriptor registries remain immutable,
+/// deterministic and `Sendable`.
+public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sendable {
+    case none
+    /// Trim surrounding whitespace, accept an optional `#`, and store uppercase RGB/RGBA hex
+    /// without the prefix. The input must contain exactly six or eight ASCII hex digits.
+    case rgbOrRgbaHex
+
+    public func normalize(_ value: SettingValue) throws -> SettingValue {
+        guard self == .rgbOrRgbaHex else { return value }
+        guard let raw = value.stringValue else { throw SettingSchemaContractFailure.invalid() }
+
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let digits = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+        let bytes = Array(digits.utf8)
+        guard bytes.count == 6 || bytes.count == 8,
+              bytes.allSatisfy(Self.isASCIIHexDigit) else {
+            throw SettingSchemaContractFailure.invalid()
+        }
+        return try SettingValue(string: digits.uppercased())
+    }
+
+    private static func isASCIIHexDigit(_ byte: UInt8) -> Bool {
+        (48...57).contains(byte) || (65...70).contains(byte) || (97...102).contains(byte)
+    }
+}
+
 /// A descriptor is the M02-owned schema wrapper around the existing SettingDefinition contract.
 /// Owner tasks supply concrete definitions, legacy aliases and any explicitly accepted byStore
 /// default override; this task does not register owner-family settings itself.
@@ -88,6 +116,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
     public let upstreamDefault: ConfigurationDefault
     public let acceptedOverride: ConfigurationDefault
     public let isSensitive: Bool
+    public let valueConstraint: SettingValueConstraint
 
     public var id: SettingID { definition.id }
     public var valueKind: SettingValueKind { definition.valueKind }
@@ -124,11 +153,12 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         aliases: [String] = [],
         upstreamDefault: ConfigurationDefault? = nil,
         acceptedOverride: ConfigurationDefault = .absent,
-        isSensitive: Bool = false
+        isSensitive: Bool = false,
+        valueConstraint: SettingValueConstraint = .none
     ) throws {
         let sourceDefault = upstreamDefault ?? definition.defaultValue
-        try Self.validateDefault(sourceDefault, for: definition)
-        try Self.validateDefault(acceptedOverride, for: definition)
+        try Self.validateDefault(sourceDefault, for: definition, constraint: valueConstraint)
+        try Self.validateDefault(acceptedOverride, for: definition, constraint: valueConstraint)
         try Self.validateAliases(aliases, canonicalID: definition.id)
 
         self.definition = definition
@@ -136,6 +166,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         self.upstreamDefault = sourceDefault
         self.acceptedOverride = acceptedOverride
         self.isSensitive = isSensitive
+        self.valueConstraint = valueConstraint
     }
 
     public init(
@@ -152,7 +183,8 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         effect: ConfigurationEffect,
         transition: ConfigurationTransitionRequirement,
         requiresExplicitAuthorization: Bool = true,
-        isSensitive: Bool = false
+        isSensitive: Bool = false,
+        valueConstraint: SettingValueConstraint = .none
     ) throws {
         let effectiveDefault: ConfigurationDefault
         switch acceptedOverride {
@@ -179,20 +211,38 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
             aliases: aliases,
             upstreamDefault: upstreamDefault,
             acceptedOverride: acceptedOverride,
-            isSensitive: isSensitive
+            isSensitive: isSensitive,
+            valueConstraint: valueConstraint
         )
     }
 
     public func accepts(_ identity: SettingIdentity, action: SettingChangeAction) -> ConfigurationValidationIssueCode? {
-        definition.accepts(SettingChange(identity: identity, action: action))
+        if let issue = definition.accepts(SettingChange(identity: identity, action: action)) {
+            return issue
+        }
+        guard case .set(let value) = action else { return nil }
+        guard let normalized = try? valueConstraint.normalize(value), normalized == value else {
+            return .valueNotAllowed
+        }
+        if let allowedValues = definition.allowedValues, !allowedValues.contains(normalized) {
+            return .valueNotAllowed
+        }
+        return nil
+    }
+
+    public func normalizedValue(_ value: SettingValue) throws -> SettingValue {
+        guard value.kind == valueKind else { throw SettingSchemaContractFailure.invalid() }
+        return try valueConstraint.normalize(value)
     }
 
     private static func validateDefault(
         _ value: ConfigurationDefault,
-        for definition: SettingDefinition
+        for definition: SettingDefinition,
+        constraint: SettingValueConstraint
     ) throws {
         guard case .value(let settingValue) = value else { return }
         guard settingValue.kind == definition.valueKind,
+              (try? constraint.normalize(settingValue)) == settingValue,
               definition.allowedValues.map({ $0.contains(settingValue) }) ?? true else {
             throw SettingSchemaContractFailure.invalid()
         }
@@ -857,11 +907,20 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
                     identifier: existing.identity.id.rawValue,
                     settingID: existing.identity.id
                 ))
+                continue
+            }
+            if (try? descriptor.normalizedValue(existing.value)) != existing.value {
+                issues.append(SettingSchemaIssue(
+                    code: .existingValueNotAllowed,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
             }
         }
 
         var resolvedEntries: [(index: Int, raw: String, resolution: SettingIdentifierResolution, action: SettingCandidateAction)] = []
         var seenIDs: [SettingID: (index: Int, raw: String, usedAlias: Bool)] = [:]
+        var normalizedValues: [SettingID: SettingValue] = [:]
         for (index, entry) in candidate.entries.enumerated() {
             guard let resolution = registry.resolve(entry.identifier),
                   let descriptor = registry.descriptor(for: resolution.id) else {
@@ -899,14 +958,18 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
                     issues.append(SettingSchemaIssue(code: .wrongValueType, identifier: entry.identifier, settingID: resolution.id))
                     continue
                 }
+                guard let sourceValue = try? rawValue.settingValue() else {
+                    issues.append(SettingSchemaIssue(code: .wrongValueType, identifier: entry.identifier, settingID: resolution.id))
+                    continue
+                }
+                guard let value = try? descriptor.normalizedValue(sourceValue) else {
+                    issues.append(SettingSchemaIssue(code: .valueNotAllowed, identifier: entry.identifier, settingID: resolution.id))
+                    continue
+                }
+                normalizedValues[resolution.id] = value
                 if let allowed = descriptor.definition.allowedValues {
-                    do {
-                        let value = try rawValue.settingValue()
-                        if !allowed.contains(value) {
-                            issues.append(SettingSchemaIssue(code: .valueNotAllowed, identifier: entry.identifier, settingID: resolution.id))
-                        }
-                    } catch {
-                        issues.append(SettingSchemaIssue(code: .wrongValueType, identifier: entry.identifier, settingID: resolution.id))
+                    if !allowed.contains(value) {
+                        issues.append(SettingSchemaIssue(code: .valueNotAllowed, identifier: entry.identifier, settingID: resolution.id))
                     }
                 }
             }
@@ -921,7 +984,8 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
             let identity = SettingIdentity(id: descriptor.id, scope: candidate.scope)
             switch item.action {
             case .set(let rawValue):
-                guard let value = try? rawValue.settingValue(), value.kind == descriptor.valueKind else { continue }
+                guard rawValue.kind == descriptor.valueKind,
+                      let value = normalizedValues[descriptor.id] else { continue }
                 let change = SettingChange.set(value, for: identity)
                 changes.append(change)
                 let setting = ConfigurationSetting(identity: identity, value: value, businessOwner: descriptor.businessOwner)

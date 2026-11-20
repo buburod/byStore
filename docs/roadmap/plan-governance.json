@@ -17346,6 +17346,211 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0001-20261120-cfg-0004-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0001",
+      "result": "PASS",
+      "revision": "5bc20b2155a337e5098c573fccb12953d875ae21569c536a721e35f49d02287e",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0001",
+      "evidence_id": "BST-CFG-0001-20261120-CFG-0004-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --disable-sandbox --filter BSTCFG0001Tests; swift test --package-path Packages/ByStoreDomain --disable-sandbox",
+      "observation": "BSTCFG0001Tests passed 19/19 and the complete ByStoreDomain suite passed 363/363 with zero failures. Current SettingSchema.swift and BSTCFG0001Tests.swift hashes are recorded; CFG-0001 T14 remains blocked because no Simulator runtime is installed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "79391389c3a3df885cd75a7d513b53e99368a08f2f904f2ebec998f74794f342",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "3e90d3f7f1f657dc870bc7052b66cd73fe54a93376981e304b6be13e58a1315c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0001/T01",
+          "scope": "2754e87f218c43352c76af4a57df25e078d1cdf3ab5b233eadbc545019b562fd",
+          "generation": 4,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0001/T15",
+          "scope": "1bc48e838c4b3083869881c11c300bc1922daa0a81efcd2d188017f5d51cf578",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0002-20261120-cfg-0004-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0002",
+      "result": "PASS",
+      "revision": "51d281818467d79a55a90ac572693dc949b656b39c3e3f2e86b0edee380949c7",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0002",
+      "evidence_id": "BST-CFG-0002-20261120-CFG-0004-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --disable-sandbox --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreWorkflows --disable-sandbox",
+      "observation": "BSTCFG0002Tests passed 21/21 and the complete ByStoreWorkflows suite passed 22/22 with zero failures. Current ConfigurationService.swift hash is recorded. CFG-0002 T14 remains blocked because no Simulator runtime is installed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "50e1ea6ec2bed715b565b36451a1edf388b161867989dc4d3f12b96df58fcbb9",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "e1d93636bc527aa8950cabd0708f9bbf32f0aa888990afcf0489f815576458f6",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "b1f3a384e5a0498919fb83bbdd85d39e3cd7ddfe81c3aed8351115f191cf75b3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0002/T01",
+          "scope": "0ce5d8ff42882240823f7c25f35133a0c7882f13dce0e202ca3ad2808bdbe87e",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0002/T15",
+          "scope": "8d89f37e97983422fcaf764e881fbfe2aaa1e2548c8617eece81928f82898ce7",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0004-20261120-implementation-validation": {
+      "kind": "execution",
+      "owner": "BST-CFG-0004",
+      "result": "PASS",
+      "revision": "074ad1ae95ba23ac78c1c606daa4344762c0fa6ac49d7f8fabb6f63340d38d98",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0004",
+      "evidence_id": "BST-CFG-0004-20261120-IMPLEMENTATION-VALIDATION",
+      "method": "swift test --package-path Packages/ByStoreDomain --disable-sandbox --filter BSTCFG0004Tests; swift test --package-path Packages/ByStoreDomain --disable-sandbox; swift test --package-path Packages/ByStoreWorkflows --disable-sandbox; swift test --package-path Packages/ByStoreInfrastructure --disable-sandbox; swift test --package-path Packages/ByStoreWidgetShared --disable-sandbox; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS\" -derivedDataPath /var/tmp/bystore-cfg0004-build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath /var/tmp/bystore-cfg0004-build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath /var/tmp/bystore-cfg0004-build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing",
+      "observation": "BSTCFG0004Tests passed 14/14; full package suites passed Domain 363/363, Workflows 22/22, Infrastructure 197 executed with 0 failures and 1 explicit skip, and WidgetShared 1/1 (583 executed, 582 passed, one skipped, zero failures). Generic unsigned iOS, generic iOS Simulator, and app-hosted Simulator build-for-testing succeeded. The simulator test bundle compiled but did not execute because no compatible Simulator runtime is installed. The implementation provides exact M01 descriptors, CFG-v1 alias migration, safe normalization, versioned M01 launch-state migration, OS-owned alternate icon validation, and typed owner-change metadata; it adds no persistence or production adapters.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "606e3ee59046a1c087c71da109ccc00361251f37734e7a5fc82431211eda3eb1",
+        "Packages/ByStoreDomain/Tests/BSTCFG0004Tests.swift": "cbc98f37ce1a84cb3096eb8dfa150eaf284d97cc656beb3236ef0b6f90edcbea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0004/T01",
+          "scope": "15a4e7d9da129b8374aeabae6017c4c49de6ea7b589a1ce25064eef8414b5da1",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0004/T15",
+          "scope": "8d1747b029676b2fd135b6dfeb561ddc9f638d90042372b41398fbc63716663a",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0002-20261120-final-review": {
+      "kind": "execution",
+      "owner": "BST-CFG-0002",
+      "result": "PASS",
+      "revision": "bc66c1d72a4241618ae5ee0302abb772ed1e2048cffa89bb4bd13ad54e878a42",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0002",
+      "evidence_id": "BST-CFG-0002-20261120-FINAL-REVIEW",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0004-review-workflows --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreWorkflows",
+      "observation": "Focused BSTCFG0002Tests passed 22/22; complete ByStoreWorkflows passed 23/23. The stale-CAS test advanced the stored revision and proved rejection before owner dispatch while preserving the exact newer snapshot. The new preprepared SET-100 case constructed a type-valid legacy plan containing an invalid color and proved ConfigurationService rejected it before commit or owner effects. These checks validate the existing guards; no production-code defect was confirmed. The whole candidate remains constrained by M02 schema validation. T14 remains blocked: no Simulator runtime is installed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "50e1ea6ec2bed715b565b36451a1edf388b161867989dc4d3f12b96df58fcbb9",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "e1d93636bc527aa8950cabd0708f9bbf32f0aa888990afcf0489f815576458f6",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "ea80baa982b56adcc1c1ef867e3afedba30ab85f463fc15cf9ce79339a189df3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0002/T01",
+          "scope": "0ce5d8ff42882240823f7c25f35133a0c7882f13dce0e202ca3ad2808bdbe87e",
+          "generation": 4,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0002/T15",
+          "scope": "8d89f37e97983422fcaf764e881fbfe2aaa1e2548c8617eece81928f82898ce7",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0003-20261120-final-review": {
+      "kind": "execution",
+      "owner": "BST-CFG-0003",
+      "result": "PASS",
+      "revision": "189a1e33cf5db6fee8d4ff98d1bc76e4b8bc53ac62c9dfbb0d56656066f08563",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
+      "evidence_id": "BST-CFG-0003-20261120-FINAL-REVIEW",
+      "method": "swift test --package-path Packages/ByStoreInfrastructure; BYSTORE_CFG0003_V2_WRITER=/var/tmp/bystore-cfg0004-host-cfg3-20261120/runner/writer-v2/.build/out/Products/Debug/LegacyWriter BYSTORE_PST0006_LEGACY_WRITER=/var/tmp/bystore-cfg0004-host-cfg3-20261120/runner/writer-v1/.build/out/Products/Debug/LegacyWriter swift test --package-path /var/tmp/bystore-cfg0004-host-cfg3-20261120/runner/host --filter BSTCFG0003Tests; python3 scripts/test_pst0006_host.py --output /var/tmp/bystore-cfg0004-host-regression-20261120/runner --configuration-writer",
+      "observation": "Current-source Infrastructure suite completed: 197 tests, 0 failures, 1 explicit archived-writer skip. The dedicated persisted CFG-0003 host suite passed 43/43 including the archived V2 writer behavior. Host persistence regressions PST-0001 through PST-0006 completed 213 tests with 0 failures and 2 explicit conditional skips. The isolated cross-process lock test passed 1/1 in 0.167 seconds. An additional combined host invocation completed the CFG-0003 suite and PST-0001/PST-0002, then timed out while the PST-0003 cross-process lock test waited in Process.waitUntilExit; diagnostics show the test-harness wait, and the same lock test passed alone and in the completed PST-0001–0006 run. The combined invocation is recorded as incomplete, not as passing evidence. No Simulator runtime execution occurred; T14 remains blocked.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "cc87f6a3115fd7e19297d3a9b6cd36435c4dc4416bd1559b1c5cbd8dd29673ca",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "3c0489fa62bfc004d67dd6c63591edcf27b036140f8aabb8e862346ef1c7ca89",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "aae3e502fd4059e172af0e095c3f2081aaf2aa47e1c413e8440b472c83977c0f",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationGenerationFenceCoordinator.swift": "4e40650ded8a3c117774c8389031b62e49c4c45dcb6b234dbe34608c9ef336a6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "b30e58d2acdbfb98772d9791e6c5e9dd5d9a13593077f3e16bd18f8d8f7984dd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "b70ab0449f53a32558b901b865df4e4fa81066cfde6f414f314617193382d992",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "798431d241e6c163721afaa84dbf942b58c4b141ef0cd1d944355dc90ec0a266",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "641e00f24dbe97081d03ba28e8aad8e4eb1e4f504ffb0d550093f177619404b9",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/BSTPST0006Tests.swift": "f7fb18ff8a7d33fd91b61b0fcc17e1c714b8e5c721c4d153d13df030dcbb930c",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0003/T01",
+          "scope": "1dff6d57f421de89c88811fc8b19a57a01cee00fbb9ffae8e41158b2827a11df",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0003/T15",
+          "scope": "f4820c587d80986433680dfbcfb9c4af37ba8a5ce031d7ca07924828cc5c5c51",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0004-20261120-final-review": {
+      "kind": "execution",
+      "owner": "BST-CFG-0004",
+      "result": "PASS",
+      "revision": "074ad1ae95ba23ac78c1c606daa4344762c0fa6ac49d7f8fabb6f63340d38d98",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0004",
+      "evidence_id": "BST-CFG-0004-20261120-FINAL-REVIEW",
+      "method": "swift test --package-path Packages/ByStoreDomain --filter BSTCFG0004Tests; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreWidgetShared; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination generic/platform=iOS -derivedDataPath /var/tmp/bystore-cfg0004-final-xcodebuild/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination generic/platform=iOS Simulator -derivedDataPath /var/tmp/bystore-cfg0004-final-xcodebuild/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination generic/platform=iOS Simulator -derivedDataPath /var/tmp/bystore-cfg0004-final-xcodebuild/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing",
+      "observation": "BSTCFG0004Tests passed 14/14. Four package suites: Domain 363/363; Workflows 23/23; Infrastructure 197 executed, 0 failures, 1 explicit skip; WidgetShared 1/1, for 584 executed, 583 passed, 1 skipped, 0 failures. Generic unsigned iOS, generic iOS Simulator and app-hosted Simulator build-for-testing all succeeded. The Simulator test bundle was compiled but not run because simctl reports no installed runtime. The app-hosted build emitted existing XCTest 17.0 versus iOS Simulator 15.0 linker deployment-version warnings. Roadmap regression tests passed 68/68; after receipt synchronization the roadmap checker passes. tools.py remains 67/69 solely because observed macOS 27.2.1 / 26B131 differs from pinned 27.2 / 26B123; pins were not changed. T14 remains blocked.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "606e3ee59046a1c087c71da109ccc00361251f37734e7a5fc82431211eda3eb1",
+        "Packages/ByStoreDomain/Tests/BSTCFG0004Tests.swift": "cbc98f37ce1a84cb3096eb8dfa150eaf284d97cc656beb3236ef0b6f90edcbea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0004/T01",
+          "scope": "15a4e7d9da129b8374aeabae6017c4c49de6ea7b589a1ce25064eef8414b5da1",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0004/T15",
+          "scope": "8d1747b029676b2fd135b6dfeb561ddc9f638d90042372b41398fbc63716663a",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
