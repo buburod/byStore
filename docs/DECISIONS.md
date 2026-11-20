@@ -16,7 +16,8 @@ Phase 1 counts were 10 ACCEPTED / 11 PROPOSED / 5 PENDING; Phase 1.5 reached 25 
 1.6 accepts ADR-025 as enforceable policy: **26 ACCEPTED / 0 PROPOSED / 0 PENDING**. Individual component
 integration/redistribution can remain conditional or blocked; no license grant or release PASS is created by this count.
 No other ADR body was rewritten and no decision IDs were added or renumbered in Phase 1.6.
-The BST-PST-0006 contract review adds ADR-027. The current register has **27 ACCEPTED / 0 PROPOSED / 0 PENDING**.
+The BST-PST-0006 contract review added ADR-027. The BST-CFG-0003 boundary review adds ADR-028.
+The current register has **28 ACCEPTED / 0 PROPOSED / 0 PENDING**.
 
 Every accepted-contract change
 follows [Structure change control](STRUCTURE.md#documentation-authority-and-contract-change-control); do not silently
@@ -54,6 +55,7 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-025 — Dependency distribution, licenses and provenance](#adr-025)   | ACCEPTED | Policy accepted; component/release gates retained |
 | [ADR-026 — Testing, FFI and completion evidence](#adr-026)               | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
 | [ADR-027 — Owner-attested protected resource recovery](#adr-027)         | ACCEPTED | CON-M17 recovery extension and CON-M01 composition |
+| [ADR-028 — Configuration and owner generation admission](#adr-028)       | ACCEPTED | CON-M01/M02/M03/M10/M17 writer and startup allocation |
 
 <a id="adr-001"></a>
 
@@ -959,6 +961,25 @@ would lose the current journal/owner CAS boundary. Select the scoped extension.
    journal. Reconcile ambiguity by observing the original target and evidence. A missing resource, stale generation,
    partial storage error or unavailable owner cannot authorize a new deletion.
 
+#### Configuration import and retention allocation (BST-CFG-0003)
+
+This is an implementation allocation under accepted ADR-027, not a new authority or a change to the accepted
+ownership model. Configuration import must not treat an opaque `ArtifactRef`, a parsed candidate, or a read
+acknowledgement as proof of ownership or retention. The selected boundary is an owner-issued, bounded protected-file
+lease from M08, an independent revision-bound retention approval from that same original owner, and M17 persistence
+of the resulting reference and recovery binding in the existing owner-mutation transaction. A transaction-time
+generation fence supplied by M01 must serialize the external owner generations with the durable configuration write;
+without that composition, the repository fails closed or reports an unknown outcome.
+
+Two alternatives are rejected. Passing raw paths/bytes or an unverified `ArtifactRef` into M02 would bypass the
+protected-file and original-owner boundaries. Making M17 the configuration artifact owner would contradict ADR-027's
+rule that business owners retain policy and lifecycle authority. The selected seams are therefore narrow Domain
+contracts (`ConfigurationArtifactReader`, `ConfigurationRetentionAuthority` and `ConfigurationGenerationFence`),
+with an Infrastructure-private deterministic receipt codec and owner-bound lookup. The local injected fakes prove
+the contract and restart path only. BST-ART-0001 supplies the reader and retention authority. BST-APP-0057 registers
+them. BST-APP-0056 joins M02's retained metadata with that registration and the M03/M10 generation authorities.
+BST-APP-0005 delivers the injection seam. Original owners retain approval and recovery authority.
+
 **Ownership and public contract.** CON-M03/M04/M06/M07/M08/M10/M11/M12/M18 retain the policy mapped in
 [CON-M17 resource recovery](ARCHITECTURE.md#con-m17-resource-recovery). M08/M11/M12/M13 own their operation holds.
 M15/M16/M18 retain event obligations according to their consumer semantics. M17 implements the new inventory,
@@ -978,6 +999,96 @@ cross-scope holds, replay-required gaps, active borrowers, duplicate and forged 
 interruption before and after deletion, restart and migration with outstanding reservations. T05/T07/T15/T16 and
 app-private protected storage qualification remain required. ADR-008/025/026 continue to separate local implementation,
 synthetic integration evidence, target entitlement/device evidence and release rights.
+
+<a id="adr-028"></a>
+
+## ADR-028 — Configuration and owner generation admission
+
+**Status:** ACCEPTED as an additive allocation under CON-M01, CON-M02, CON-M03, CON-M10 and CON-M17.
+The BST-CFG-0003 execution authorizes this adoption under [Structure change control](STRUCTURE.md#documentation-authority-and-contract-change-control).
+Production activation and qualification remain pending.
+
+**Problem.** `ConfigurationGenerationFenceCoordinator` serializes replacements on one actor instance.
+`PrivateStore.commit` previously checked a CAS revision for the mutation's exact scope and generations.
+Neither mechanism could detect a durable owner write in a different scope during configuration validation.
+`AccountsPort` and `DeviceConnectivityPort` have Domain contracts and synthetic conformers. The checkout
+has no production account or device repository, selection or restoration implementation, or startup composition.
+Account, membership, session, pairing and device records and the multi-owner transfer batch share the private
+writer. Existing same-key writes enforce the original scope and generation. Changing a generation in a
+DTO is insufficient to retire its previous generation, move selection, or preserve protected and replay holds.
+
+**Decision.** Use one installation-wide admission protocol at the existing M17 writer. M03 owns
+account, team and session generation evidence. M10 owns target device and pairing generation evidence.
+M02 owns configuration. M01 registers the real owners and restores their evidence on startup. M17 persists
+admission and enforces it in the transaction. The existing Domain signatures remain valid.
+
+1. A configuration save uses a checkpoint containing the installation's committed store revision,
+   then revalidates independent owner generations and the exact `SettingScope` and snapshot base. M17
+   checks the checkpoint and the scoped CAS inside the same transaction as the append-only settings,
+   exact request receipt and optional retention binding. An authoritative import may persist owner
+   preparation before taking its final checkpoint. The original base and generations must still match.
+2. Before publishing any generation change, the original M03 or M10 owner opens an exclusive durable intent
+   through the same writer. The control record identifies installation and schema, its monotonically advancing
+   admission revision, the registered owner and registration instance, exact previous and proposed scopes and
+   generations, owner record revisions and the operation and attempt. The writer CASes the expected
+   installation revision and denies new configuration saves while this record is pending. Use one
+   installation-wide pending record. Overlapping account, team and device scopes make independent scope locks
+   insufficient. Unrelated commits may conservatively invalidate a checkpoint.
+3. Keep the control state in versioned M17 metadata in the same database. Use an internal writer entry
+   for begin, an explicit admitted owner batch or dispatch phase, and exact completion/readback. Owner writes
+   affecting admission must either be in the same Core Data transaction as their generation publication or
+   follow this durable sequence. At the writer, reject a generation-affecting account, membership, session,
+   device, pairing or transfer write that lacks matching admission. Existing owner and per-scope CAS,
+   reservation checks and immutable journal/event history still apply. Direct owner effects and callbacks
+   also require the owning lifecycle actor's admission.
+4. Persist the owner's exact resulting record revision, commit/attempt identity and observation digest before
+   reopening configuration admission. A process-local snapshot, acknowledgement, absent resource or successful
+   asynchronous probe supplies insufficient evidence. Persist no credentials, paths, or live leases in the
+   control record. The current configuration checkpoint, exact request digest and scope-preserving snapshot
+   codec implement the M02 save side. They cannot prove a transition that never entered the shared writer.
+
+**Recovery and failure transitions.** Before dispatch, cancellation, expiry or stale CAS can abort an intent
+only if durable evidence proves that publication and external effects did not begin. Persist the dispatch phase
+before starting effects that might outlive the process. Cancellation and deadline expiry after that point detach
+the caller and keep admission closed. Startup opens and migrates the store, restores the admission record, and checks
+the exact registered owner records and any attempt-bound external receipts before admitting mutations. A readback
+with the original known unstarted state can close an aborted attempt. Exact committed proof can finalize the matching
+new generation. Unknown, partial, stale, corrupt or unavailable evidence keeps the marker in place. Neither a
+missing record nor a timer reopens the writer. Restored registrations require evidence continuity across process
+incarnations and cannot reuse an old live grant. An exact replay is read-only. Changed evidence or CAS losers
+must use a new attempt or explicit reconciliation.
+
+**Migration.** Legacy settings rows remain readable through the existing V1 to V2 route. Newly written rows store
+only a versioned request's digest as retry evidence and use the provider-qualified M02 key when applicable.
+Reading a legacy snapshot cannot establish an exact past request. The transition control protocol needs a writer
+version beyond recovery V2 before activation because an older V2 writer can ignore the new admission record.
+Use the existing protected, exclusive migration mechanism and preserve row identities, WAL state, reservations and
+history. Qualify the previous writer against the new marker and account for an older process that is already
+running. The current change does not perform that version upgrade or permit production activation.
+
+**Rejected options.** Repeated reads and process-only scope locks leave an interleaving across owner stores or
+actor suspensions. Comparing the configuration scope's CAS revision misses another scope. A second database
+or process cache of authoritative generations creates a crash window and a competing owner. Wrapping an arbitrary
+asynchronous effect in a database transaction cannot provide durable recovery. The selected writer checkpoint
+and pending-intent state provide ordering without moving business authority.
+
+**Delivery and proof.** BST-CFG-0003 supplies the M02 repository and local M17 admission boundary, including the
+persisted gate and older-writer exclusion needed to qualify it independently of real owner composition.
+BST-ACC-0001 and BST-DEV-0001 provide exact owner transition and restoration records. Account login/challenge,
+restore, switch, team selection, invalidation, logout and transfer promotion must route through M03. Device target
+selection, pairing/import/removal, replacement, and backend/route-driven generation changes must route through
+M10. APP-0037 installs the startup and writer admission infrastructure before owners register. APP-0049 and
+APP-0050 compose their actual authorities. APP-0056 can enable the protected import chain only with both
+registration outputs and the original M08 reader and retention authority from APP-0057. VAL-0053 qualifies
+the composed evidence, and VAL-0046 owns deployed writer compatibility. APP-0005 and APP-0008 can deliver their
+local injection and bootstrap behavior using typed unavailable scopes.
+
+The mandatory fixtures interleave configuration with each owner entry point, including the transfer batch and
+generation changes on different scopes. They verify cancellation and timeout around the intent, dispatch, save and
+publication boundaries, incorrect revisions/attempts and any unfenced alternate write path. Restart fixtures must
+exercise unstarted, committed, partial, unavailable and unknown readback. Include the real previous writer and the
+physical reservation and replay protections. Synthetic fixtures qualify M02 and M17 primitives. Production owner
+registration and restart verification have separate evidence in the later tasks.
 
 ## Revisit and exception protocol
 

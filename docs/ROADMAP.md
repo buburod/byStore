@@ -47,7 +47,7 @@ A later qualification gate can remain open after its implementation output is av
 <!-- BEGIN ROADMAP OVERVIEW -->
 The active sequence retains committed positions 001–042 and enrolls 396 issues.
 
-The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0003](roadmap/tasks-039-079.md#bst-cfg-0003) at 052.
+The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0002](roadmap/tasks-001-038.md#bst-cfg-0002) at 053.
 
 Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 395 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
 <!-- END ROADMAP OVERVIEW -->
@@ -66,21 +66,29 @@ free of charge and with exact corresponding source and attribution. GitHub Relea
 The repository and product remain in private development. Actual channel terms, rights, signing, source delivery
 and independent installation still require their own release receipts.
 
-The 2026-11-19 audit verified the named outputs and current local scopes for all 50 positions through
-[BST-VAL-0050](roadmap/tasks-314-351.md#bst-val-0050). Fifty have passing scoped local evidence, including six
-documentation and source inventories. Ten are DONE: the seven persistence tasks at 043–049,
-[BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010), [BST-ACC-0012](roadmap/tasks-039-079.md#bst-acc-0012)
-and the written policy at 050. The remaining 40 retain their distinct integration, device, runtime or distribution
-obligations. The final acceptance chain still covers all 396 tasks. [BST-CFG-0001](roadmap/tasks-001-038.md#bst-cfg-0001)
-at 051 is IMPLEMENTED with host evidence but remains VALIDATION BLOCKED by T14 runtime availability and the observed host pin mismatch; [BST-CFG-0003](roadmap/tasks-039-079.md#bst-cfg-0003) at 052 is the first separately READY implementation issue. The owner decision also delivers the policy input for
-[BST-VAL-0007](roadmap/tasks-314-351.md#bst-val-0007) at its existing position 270.
+The 2026-11-19 audit recorded named outputs and separate local and downstream evidence for the first 50
+positions. Current completion follows the [canonical index](roadmap/task-index.md#canonical-execution-sequence)
+and the exact obligation receipts. [BST-VAL-0050](roadmap/tasks-314-351.md#bst-val-0050) supplies the owner policy
+input to [BST-VAL-0007](roadmap/tasks-314-351.md#bst-val-0007). [BST-CFG-0001](roadmap/tasks-001-038.md#bst-cfg-0001)
+at 051 supplies the verified typed schemas and defaults. Its T14 runtime obligation remains open.
 
-All four package suites passed 505 tests, the isolated host harness ran 17 workspace, deterministic-fixture and
-tooling tests, and the persistence harness selected 212 tests with two skips. The descriptor-pressure case then
-passed in its isolated host run. The real Keychain test still requires a host with the required entitlement.
-All three generic unsigned iOS and Simulator product builds and the app-hosted Simulator test bundle build passed.
-No Simulator runtime is installed. The host toolchain pin still expects macOS 27.2/26B123, while the observed
-host is 27.2.1/26B131. Current commands, receipts and outstanding gates are kept in each audited task record.
+### BST-CFG-0003 status at 052
+
+[ADR-028](DECISIONS.md#adr-028) now has a verified local M02/M17 implementation. V3 uses the existing private writer
+for durable transition begin, dispatch, exact owner completion and configuration saves. Pending or unknown transitions
+fence all configuration scopes across restart. The transaction preserves exact request retries, account/provider keys,
+immutable snapshots, retention bindings and scoped CAS. A separate archived V2 process proved the earlier writer
+could commit before the upgrade and could no longer open or mutate the upgraded store.
+
+The task is **IMPLEMENTED / BLOCKED / derived_done=false**. T01 and T15 have current executed host evidence.
+All 43 focused tests and 548 package tests passed. Generic iOS, generic Simulator and app-hosted build-for-testing
+passed. T14 still requires Simulator execution. The host pin check reports 67/69 checks passing due to the macOS
+version and build mismatch.
+
+ACC-0001 and DEV-0001 supply production owner state. APP-0037/0049/0050/0056 supply registration and startup.
+ART-0001 and APP-0057 supply the original M08 reader and retention authority. VAL-0046 and VAL-0053 qualify the
+deployed writer and production owner chain. The [task record](roadmap/tasks-039-079.md#bst-cfg-0003) lists the exact
+evidence and [the index](roadmap/task-index.md#canonical-execution-sequence) reflects current readiness.
 
 ## Historical foundation evidence
 

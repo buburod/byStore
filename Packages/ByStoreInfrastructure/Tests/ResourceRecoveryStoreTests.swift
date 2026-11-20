@@ -131,9 +131,9 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         let oldWriter = fixture.makeStore()
         let oldReadiness = try await oldWriter.open(fixture.schemaV1)
         if case .ready = oldReadiness { XCTFail("A V1 writer must never attach after V2 intent or marker") }
-        let unknown = try StoreSchema(id: fixture.schemaID, version: 3, minimumReadableVersion: 1)
+        let unknown = try StoreSchema(id: fixture.schemaID, version: 4, minimumReadableVersion: 1)
         let unknownReadiness = try await fixture.makeStore().open(unknown)
-        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 3))
+        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 4))
     }
 
     func testV1JournalReplayAndConsumerCursorSurviveWriterProtocolUpgrade() async throws {
@@ -222,6 +222,23 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         let v2PersistedCursor = try await v2Journal.readConsumerAcknowledgement(replayRequest, consumer: .notifications)
         XCTAssertEqual(v2PersistedCursor, v1Cursor)
         try await v2Store.close()
+
+        let v3 = try StoreSchema(
+            id: fixture.schemaID, version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1
+        )
+        let v3Store = fixture.makeStore()
+        guard case .ready = try await v3Store.open(v3) else {
+            return XCTFail("V3 must preserve the V2 journal and outbox.")
+        }
+        let v3Journal = OperationJournalStore(store: v3Store, schema: v3)
+        let v3Outbox = CommittedEventOutbox(journal: v3Journal)
+        guard case .events(let v3Page) = try await v3Outbox.replay(replayRequest) else {
+            return XCTFail("V3 must replay the same committed event.")
+        }
+        XCTAssertEqual(v3Page, v1Page)
+        let v3Cursor = try await v3Journal.readConsumerAcknowledgement(replayRequest, consumer: .notifications)
+        XCTAssertEqual(v3Cursor, v1Cursor)
+        try await v3Store.close()
     }
 
     func testUnauthorizedCallerCannotActivateV2Protocol() async throws {
@@ -508,6 +525,35 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         }
         await recovery.endRecovery(view)
         try await restarted.close()
+
+        let v3 = try StoreSchema(
+            id: fixture.schemaID, version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1
+        )
+        let interrupted = fixture.makeStore(migrationFaults: StoreMigrationFaultPlan(point: .writerUpgradeAfterMarker))
+        guard case .migrationRequired = try await interrupted.open(v3) else {
+            return XCTFail("V3 may reopen only after reconciling the exact marker and genesis.")
+        }
+        let oldWriter = fixture.makeStore()
+        guard case .corrupt = try await oldWriter.open(fixture.schemaV2) else {
+            return XCTFail("A restart after the V3 marker must not admit a V2 writer.")
+        }
+        let upgraded = fixture.makeStore()
+        guard case .ready(let upgradeRevision) = try await upgraded.open(v3) else {
+            return XCTFail("V3 must restore fences written in the V2 revision domain.")
+        }
+        XCTAssertEqual(upgradeRevision.value, reservedRevision.value + 1)
+        let upgradedScopeRevision = try await upgraded.revision(for: fixture.scope, generations: fixture.generations)
+        XCTAssertEqual(upgradedScopeRevision.value, currentOwnerRevision.value)
+        do {
+            _ = try await upgraded.commit(
+                fixture.batch(record: .artifact(artifact), operation: fixture.operationFor(93)),
+                expectedRevision: upgradedScopeRevision
+            )
+            XCTFail("The V3 migration must preserve V2 physical reservation admission.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .userRejected)
+        }
+        try await upgraded.close()
     }
 
     func testConcurrentReservationsUseSingleCASWinner() async throws {

@@ -9,6 +9,8 @@ public enum RecoveryResourceFamily: String, CaseIterable, Hashable, Sendable {
     case identityFiles
     case provisioningFiles
     case artifactFiles
+    /// References retained by Configuration remain owned by M08's artifact holder.
+    case configurationRetainedArtifacts
     case pairingState
     case selfUpdateHandoff
     case backupState
@@ -21,7 +23,7 @@ public enum RecoveryResourceFamily: String, CaseIterable, Hashable, Sendable {
         case .anisetteState: .anisette
         case .signingKeys, .identityFiles: .identities
         case .provisioningFiles: .provisioning
-        case .artifactFiles: .artifacts
+        case .artifactFiles, .configurationRetainedArtifacts: .artifacts
         case .pairingState: .pairing
         case .selfUpdateHandoff: .appManagement
         case .backupState: .backup
@@ -38,7 +40,8 @@ public enum RecoveryResourceFamily: String, CaseIterable, Hashable, Sendable {
         case .pairingState: (.pairingCredential, .pairingCredential)
         case .backupState: (.backup, .backupMaterial)
         case .accountTransferState: (.accountTransfer, .transferMaterial)
-        case .identityFiles, .provisioningFiles, .artifactFiles, .selfUpdateHandoff, .diagnosticsExports: nil
+        case .identityFiles, .provisioningFiles, .artifactFiles, .configurationRetainedArtifacts,
+             .selfUpdateHandoff, .diagnosticsExports: nil
         }
     }
 
@@ -84,7 +87,7 @@ public struct RecoveryPartition: Hashable, Sendable, CustomStringConvertible, Cu
         case .accountTransferState:
             // An encrypted file can precede destination account selection. A vault item cannot.
             validScope = storage != .vault || scope.accountID != nil
-        case .identityFiles, .artifactFiles, .backupState, .diagnosticsExports:
+        case .identityFiles, .artifactFiles, .configurationRetainedArtifacts, .backupState, .diagnosticsExports:
             validScope = true
         }
         guard permitsStorage, validScope else {

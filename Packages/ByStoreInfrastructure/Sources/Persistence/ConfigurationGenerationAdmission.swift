@@ -1,0 +1,415 @@
+import CoreData
+import Foundation
+import ByStoreDomain
+
+enum ConfigurationGenerationOwner: String, Codable, Hashable, Sendable {
+    case accounts, devices
+
+    static func responsible(for batch: OwnerMutationBatch) -> Self? {
+        switch batch {
+        case .ownerChanges(let plan) where plan.owner == .accounts: .accounts
+        case .ownerChanges(let plan) where plan.owner == .devices: .devices
+        case .transfer: .accounts
+        default: nil
+        }
+    }
+}
+
+struct ConfigurationGenerationRegistration: Codable, Hashable, Sendable {
+    let owner: ConfigurationGenerationOwner
+    let authorityID: UUID
+    let instanceID: UUID
+}
+
+struct ConfigurationGenerationOwnerState: Codable, Hashable, Sendable {
+    let scope: Scope
+    let generations: ContextGenerations
+    let ownerRevision: UInt64
+
+    /// Each registered owner can corroborate the portion of an M02 context it owns.
+    /// Independent per-scope evidence still covers different accounts, teams and devices.
+    func corroborates(_ requested: ContextGenerations, in scope: Scope, owner: ConfigurationGenerationOwner) -> Bool {
+        switch owner {
+        case .accounts:
+            guard self.scope.accountID != nil, self.scope.accountID == scope.accountID else { return true }
+            return requested.account == generations.account && requested.session == generations.session
+                && (self.scope.teamID != scope.teamID || requested.team == generations.team)
+        case .devices:
+            guard self.scope.deviceID != nil, self.scope.deviceID == scope.deviceID else { return true }
+            return requested.device == generations.device && requested.pairing == generations.pairing
+        }
+    }
+
+    fileprivate func fits(_ registration: ConfigurationGenerationRegistration, installation: InstallationID) -> Bool {
+        guard scope.installationID == installation, scope.appID == nil, scope.sourceID == nil else { return false }
+        switch registration.owner {
+        case .accounts:
+            return scope.deviceID == nil && generations.device == nil && generations.pairing == nil
+        case .devices:
+            return scope.accountID == nil && generations.account == nil
+                && generations.team == nil && generations.session == nil
+        }
+    }
+}
+
+struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugStringConvertible {
+    let schemaID: UUID
+    let writerVersion: UInt32
+    let registration: ConfigurationGenerationRegistration
+    let operation: OperationIdentity
+    let previous: ConfigurationGenerationOwnerState
+    let proposed: ConfigurationGenerationOwnerState
+    let expectedStoreRevision: UInt64
+    let expectedAdmissionRevision: UInt64
+
+    var debugDescription: String { "ConfigurationGenerationIntent(<redacted>)" }
+
+    func digest() throws -> String {
+        PrivatePersistenceKey.fingerprint(try PrivatePersistenceKey.encode(self))
+    }
+
+    func validate(schema: StoreSchema, installation: InstallationID) throws {
+        guard schemaID == schema.id.rawValue,
+              writerVersion == schema.version, writerVersion == PrivateStore.configurationWriterSchemaVersion,
+              previous.fits(registration, installation: installation),
+              proposed.fits(registration, installation: installation),
+              proposed.ownerRevision > previous.ownerRevision,
+              previous.scope != proposed.scope || previous.generations != proposed.generations,
+              expectedAdmissionRevision <= expectedStoreRevision else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.invalidInput)
+        }
+        for state in [previous, proposed] {
+            _ = try StoreRevision(
+                schemaID: schema.id, schemaVersion: schema.version, scope: state.scope,
+                generations: state.generations, value: state.ownerRevision
+            )
+        }
+    }
+
+    func permits(_ batch: OwnerMutationBatch) -> Bool {
+        operation == batch.operation && ConfigurationGenerationOwner.responsible(for: batch) == registration.owner
+            && [(previous.scope, previous.generations), (proposed.scope, proposed.generations)].contains {
+                $0.0 == batch.scope && $0.1 == batch.generations
+            }
+    }
+}
+
+struct ConfigurationGenerationCommitWitness: Codable, Hashable, Sendable, CustomDebugStringConvertible {
+    let batchID: UUID
+    let scope: Scope
+    let generations: ContextGenerations
+    let scopedRevision: UInt64
+    let storeRevision: UInt64
+    let mutationDigest: String
+
+    var debugDescription: String { "ConfigurationGenerationCommitWitness(<redacted>)" }
+
+    fileprivate func fits(_ intent: ConfigurationGenerationIntent, at revision: UInt64) -> Bool {
+        scopedRevision > 0 && storeRevision > intent.expectedStoreRevision && storeRevision <= revision
+            && PrivatePersistenceKey.isFingerprint(mutationDigest)
+            && [(intent.previous.scope, intent.previous.generations), (intent.proposed.scope, intent.proposed.generations)]
+                .contains { $0.0 == scope && $0.1 == generations }
+    }
+}
+
+enum ConfigurationGenerationReadback: Hashable, Sendable, CustomDebugStringConvertible {
+    case notStarted(intentDigest: String, state: ConfigurationGenerationOwnerState, observationDigest: String)
+    case committed(intentDigest: String, state: ConfigurationGenerationOwnerState,
+                   witness: ConfigurationGenerationCommitWitness, observationDigest: String)
+    case partial, unavailable, unknown
+
+    var debugDescription: String { "ConfigurationGenerationReadback(<redacted>)" }
+}
+
+/// The owning module supplies a durable, attempt-specific readback and the current owner state.
+/// A replacement instance must prove continuity with the original intent it is asked to recover.
+protocol ConfigurationGenerationOwnerAuthority: Sendable {
+    var registration: ConfigurationGenerationRegistration { get }
+    func readback(of intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback
+}
+
+struct ConfigurationGenerationPending: Codable, Hashable, Sendable {
+    enum Phase: String, Codable, Sendable {
+        case pending, dispatched, unknown
+    }
+    let intent: ConfigurationGenerationIntent
+    var phase: Phase
+    var dispatchRevision: UInt64?
+    var ownerCommit: ConfigurationGenerationCommitWitness?
+
+    fileprivate func validate(at revision: UInt64) -> Bool {
+        guard intent.expectedStoreRevision < revision else { return false }
+        switch phase {
+        case .pending:
+            return dispatchRevision == nil && ownerCommit == nil
+        case .dispatched, .unknown:
+            guard let dispatchRevision,
+                  dispatchRevision > intent.expectedStoreRevision + 1, dispatchRevision <= revision else { return false }
+            guard let ownerCommit else { return true }
+            return ownerCommit.storeRevision > dispatchRevision && ownerCommit.fits(intent, at: revision)
+        }
+    }
+}
+
+struct ConfigurationGenerationReceipt: Codable, Hashable, Sendable, CustomDebugStringConvertible {
+    let intent: ConfigurationGenerationIntent
+    let ownerCommit: ConfigurationGenerationCommitWitness?
+    let observationDigest: String
+    let admissionRevision: UInt64
+    let recordedAtStoreRevision: UInt64
+
+    var debugDescription: String { "ConfigurationGenerationReceipt(<redacted>)" }
+
+    func validates(_ readback: ConfigurationGenerationReadback) throws -> Bool {
+        guard let ownerCommit else { return false }
+        return try .committed(
+            intentDigest: intent.digest(), state: intent.proposed, witness: ownerCommit,
+            observationDigest: observationDigest
+        ) == readback
+    }
+}
+
+/// There is one active attempt per installation. Completed attempts have their own immutable keys;
+/// the last committed receipt for each owner is reread through its registered authority on restart.
+struct ConfigurationGenerationAdmissionState: Codable, Hashable, Sendable {
+    let version = 1
+    let installationID: InstallationID
+    let schemaID: UUID
+    let writerVersion: UInt32
+    var admissionRevision: UInt64 = 0
+    var recordedAtStoreRevision: UInt64
+    var pending: ConfigurationGenerationPending?
+    var accountsReceipt: AttemptID?
+    var devicesReceipt: AttemptID?
+
+    private enum CodingKeys: String, CodingKey {
+        case version, installationID, schemaID, writerVersion, admissionRevision, recordedAtStoreRevision
+        case pending, accountsReceipt, devicesReceipt
+    }
+
+    init(schema: StoreSchema, installationID: InstallationID, storeRevision: UInt64) {
+        self.installationID = installationID
+        schemaID = schema.id.rawValue
+        writerVersion = schema.version
+        recordedAtStoreRevision = storeRevision
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        guard try values.decode(Int.self, forKey: .version) == version else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.integrityFailure)
+        }
+        installationID = try values.decode(InstallationID.self, forKey: .installationID)
+        schemaID = try values.decode(UUID.self, forKey: .schemaID)
+        writerVersion = try values.decode(UInt32.self, forKey: .writerVersion)
+        admissionRevision = try values.decode(UInt64.self, forKey: .admissionRevision)
+        recordedAtStoreRevision = try values.decode(UInt64.self, forKey: .recordedAtStoreRevision)
+        pending = try values.decodeIfPresent(ConfigurationGenerationPending.self, forKey: .pending)
+        accountsReceipt = try values.decodeIfPresent(AttemptID.self, forKey: .accountsReceipt)
+        devicesReceipt = try values.decodeIfPresent(AttemptID.self, forKey: .devicesReceipt)
+    }
+
+    mutating func advance(to revision: UInt64) throws {
+        let (next, overflow) = admissionRevision.addingReportingOverflow(1)
+        guard !overflow, recordedAtStoreRevision < revision else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.invariantViolation)
+        }
+        admissionRevision = next
+        recordedAtStoreRevision = revision
+    }
+}
+
+enum ConfigurationGenerationAdmissionStorage {
+    static let stateKey = "!bystore-configuration-generation-v1"
+    private static let receiptPrefix = "!bystore-configuration-generation-receipt-v1!"
+    static let stateCode: Int16 = 117
+    private static let receiptCode: Int16 = 118
+    private static let codecVersion: Int64 = 1
+    private static let maximumBytes = 16_384
+
+    private struct Envelope: Codable {
+        let bytes: Data
+        let digest: String
+    }
+
+    static func verifyGenesis(
+        schema: StoreSchema, installation: InstallationID, storeRevision: UInt64, in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 1
+        request.predicate = NSPredicate(
+            format: "recordTypeCode == %d OR keyFingerprint BEGINSWITH %@", receiptCode, receiptPrefix
+        )
+        guard try context.count(for: request) == 0 else { throw failure(.integrityFailure) }
+        if schema.version == PrivateStore.configurationWriterSchemaVersion {
+            guard try read(schema: schema, installation: installation, storeRevision: storeRevision, in: context)
+                    == ConfigurationGenerationAdmissionState(
+                        schema: schema, installationID: installation, storeRevision: storeRevision
+                    ) else { throw failure(.integrityFailure) }
+        } else {
+            guard try findState(in: context) == nil else { throw failure(.integrityFailure) }
+        }
+    }
+
+    static func read(
+        schema: StoreSchema, installation: InstallationID, storeRevision: UInt64, in context: NSManagedObjectContext
+    ) throws -> ConfigurationGenerationAdmissionState {
+        guard let row = try findState(in: context) else { throw failure(.integrityFailure) }
+        let value = try decode(
+            ConfigurationGenerationAdmissionState.self, from: row, key: stateKey, code: stateCode,
+            installation: installation, bindOperation: nil
+        )
+        guard value.installationID == installation, value.schemaID == schema.id.rawValue,
+              value.writerVersion == schema.version, value.writerVersion == PrivateStore.configurationWriterSchemaVersion,
+              value.admissionRevision <= value.recordedAtStoreRevision,
+              value.recordedAtStoreRevision <= storeRevision,
+              row.value(forKey: "recordRevision") as? String == String(value.recordedAtStoreRevision),
+              value.admissionRevision > 0 || (value.pending == nil && value.accountsReceipt == nil && value.devicesReceipt == nil)
+        else { throw failure(.integrityFailure) }
+        if let pending = value.pending {
+            guard (try? pending.intent.validate(schema: schema, installation: installation)) != nil,
+                  pending.intent.expectedAdmissionRevision < value.admissionRevision,
+                  pending.validate(at: value.recordedAtStoreRevision),
+                  try receipt(
+                      of: pending.intent.operation.attemptID, schema: schema,
+                      installation: installation, maximumRevision: storeRevision, in: context
+                  ) == nil else { throw failure(.integrityFailure) }
+        }
+        return value
+    }
+
+    static func committedReceipts(
+        in state: ConfigurationGenerationAdmissionState, schema: StoreSchema, context: NSManagedObjectContext
+    ) throws -> [ConfigurationGenerationReceipt] {
+        try [(ConfigurationGenerationOwner.accounts, state.accountsReceipt), (.devices, state.devicesReceipt)]
+            .compactMap { owner, attempt in
+                guard let attempt else { return nil }
+                guard let receipt = try receipt(
+                    of: attempt, schema: schema, installation: state.installationID,
+                    maximumRevision: state.recordedAtStoreRevision, in: context
+                ), receipt.intent.registration.owner == owner, receipt.ownerCommit != nil,
+                   receipt.admissionRevision <= state.admissionRevision else { throw failure(.integrityFailure) }
+                return receipt
+            }
+    }
+
+    static func write(_ state: ConfigurationGenerationAdmissionState, in context: NSManagedObjectContext) throws {
+        let row = try findState(in: context)
+            ?? NSEntityDescription.insertNewObject(forEntityName: "OwnerRecord", into: context)
+        try encode(
+            state, row: row, key: stateKey, code: stateCode, installation: state.installationID,
+            revision: state.recordedAtStoreRevision, operation: nil
+        )
+    }
+
+    static func receipt(
+        of attempt: AttemptID, schema: StoreSchema, installation: InstallationID, maximumRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> ConfigurationGenerationReceipt? {
+        let key = receiptKey(attempt)
+        guard let row = try find(NSPredicate(format: "keyFingerprint == %@", key), in: context) else { return nil }
+        let receipt = try decode(
+            ConfigurationGenerationReceipt.self, from: row, key: key, code: receiptCode, installation: installation,
+            bindOperation: { $0.intent.operation }
+        )
+        guard (try? receipt.intent.validate(schema: schema, installation: installation)) != nil,
+              receipt.intent.operation.attemptID == attempt,
+              receipt.intent.expectedStoreRevision < receipt.recordedAtStoreRevision,
+              receipt.recordedAtStoreRevision <= maximumRevision,
+              receipt.intent.expectedAdmissionRevision < receipt.admissionRevision,
+              receipt.admissionRevision <= receipt.recordedAtStoreRevision,
+              row.value(forKey: "recordRevision") as? String == String(receipt.recordedAtStoreRevision),
+              receipt.ownerCommit.map({ $0.fits(receipt.intent, at: receipt.recordedAtStoreRevision - 1) }) ?? true,
+              PrivatePersistenceKey.isFingerprint(receipt.observationDigest) else { throw failure(.integrityFailure) }
+        return receipt
+    }
+
+    static func insert(_ receipt: ConfigurationGenerationReceipt, in context: NSManagedObjectContext) throws {
+        let key = receiptKey(receipt.intent.operation.attemptID)
+        guard try find(NSPredicate(format: "keyFingerprint == %@", key), in: context) == nil else {
+            throw failure(.staleGeneration)
+        }
+        let row = NSEntityDescription.insertNewObject(forEntityName: "OwnerRecord", into: context)
+        try encode(
+            receipt, row: row, key: key, code: receiptCode, installation: receipt.intent.previous.scope.installationID,
+            revision: receipt.recordedAtStoreRevision, operation: receipt.intent.operation
+        )
+    }
+
+    private static func receiptKey(_ attempt: AttemptID) -> String {
+        receiptPrefix + attempt.rawValue.uuidString.lowercased()
+    }
+
+    private static func findState(in context: NSManagedObjectContext) throws -> NSManagedObject? {
+        try find(NSPredicate(format: "keyFingerprint == %@ OR recordTypeCode == %d", stateKey, stateCode), in: context)
+    }
+
+    private static func find(_ predicate: NSPredicate, in context: NSManagedObjectContext) throws -> NSManagedObject? {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = predicate
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw failure(.integrityFailure) }
+        return rows.first
+    }
+
+    private static func encode<Value: Encodable>(
+        _ value: Value, row: NSManagedObject, key: String, code: Int16, installation: InstallationID,
+        revision: UInt64, operation: OperationIdentity?
+    ) throws {
+        let bytes = try PrivatePersistenceKey.encode(value)
+        let payload = try PrivatePersistenceKey.encode(Envelope(bytes: bytes, digest: PrivatePersistenceKey.fingerprint(bytes)))
+        guard payload.count <= maximumBytes else { throw failure(.integrityFailure) }
+        row.setValue(key, forKey: "keyFingerprint")
+        row.setValue(Int16.min, forKey: "ownerCode")
+        row.setValue(code, forKey: "recordTypeCode")
+        row.setValue(codecVersion, forKey: "codecVersion")
+        row.setValue(try PrivatePersistenceKey.encode(Scope(installationID: installation)), forKey: "scopeData")
+        row.setValue(try PrivatePersistenceKey.encode(ContextGenerations()), forKey: "generationsData")
+        row.setValue(
+            try PrivatePersistenceKey.encode(operation ?? controlRowIdentity(installation)), forKey: "operationData"
+        )
+        row.setValue(String(revision), forKey: "recordRevision")
+        row.setValue(payload, forKey: "payload")
+    }
+
+    private static func decode<Value: Codable>(
+        _ type: Value.Type, from row: NSManagedObject, key: String, code: Int16, installation: InstallationID,
+        bindOperation: ((Value) -> OperationIdentity)?
+    ) throws -> Value {
+        do {
+            guard row.value(forKey: "keyFingerprint") as? String == key,
+                  row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                  row.value(forKey: "recordTypeCode") as? Int16 == code,
+                  row.value(forKey: "codecVersion") as? Int64 == codecVersion,
+                  row.value(forKey: "scopeData") as? Data == (try PrivatePersistenceKey.encode(Scope(installationID: installation))),
+                  row.value(forKey: "generationsData") as? Data == (try PrivatePersistenceKey.encode(ContextGenerations())),
+                  let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumBytes
+            else { throw failure(.integrityFailure) }
+            let envelope = try PrivatePersistenceKey.decode(Envelope.self, from: payload)
+            guard PrivatePersistenceKey.fingerprint(envelope.bytes) == envelope.digest else { throw failure(.integrityFailure) }
+            let value = try PrivatePersistenceKey.decode(type, from: envelope.bytes)
+            let operation = bindOperation?(value) ?? controlRowIdentity(installation)
+            guard row.value(forKey: "operationData") as? Data == (try PrivatePersistenceKey.encode(operation)) else {
+                throw failure(.integrityFailure)
+            }
+            return value
+        } catch {
+            throw failure(.integrityFailure)
+        }
+    }
+
+    private static func controlRowIdentity(_ installation: InstallationID) -> OperationIdentity {
+        OperationIdentity(operationID: OperationID(installation.rawValue), attemptID: AttemptID(installation.rawValue))
+    }
+
+    static func failure(_ code: FailureCode) -> Failure {
+        Failure(classification: FailureClassification(
+            domain: (code == .cancelled || code == .deadlineExceeded) ? .cancellation : .persistence,
+            code: code, phase: .committing,
+            retry: code == .unknownOutcome ? .afterReconciliation : .never,
+            effectCertainty: code == .unknownOutcome ? .unknown : (code == .cancelled ? .cancelled : .unavailable),
+            recoveryAction: code == .unknownOutcome ? .reconcileEffect : .none
+        ))
+    }
+}

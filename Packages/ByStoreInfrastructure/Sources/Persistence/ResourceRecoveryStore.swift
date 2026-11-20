@@ -523,6 +523,14 @@ struct RecoveryPhysicalResourceIdentity: Codable, Hashable, Sendable,
 
     static func from(_ reference: ProtectedFileReference) -> Self? {
         guard let family = RecoveryResourceFamily.fileFamily(for: reference.owner) else { return nil }
+        return from(reference, family: family)
+    }
+
+    static func from(
+        _ reference: ProtectedFileReference,
+        family: RecoveryResourceFamily
+    ) -> Self? {
+        guard family.owner == reference.owner else { return nil }
         return try? Self(
             family: family,
             storage: .files,
@@ -714,6 +722,18 @@ extension OwnerStoreRecord {
             // These DTOs contain business-side handles. Their owners have not established
             // that any handle is the protected file ID or that its root is the transfer root.
             index.uncertainStorage.insert(.files)
+        case .configurationRetention(let value):
+            // The retained reference carries the exact M08 protected-file identity. Keep it in
+            // a separate configuration-retention family so a discovery consumer cannot mistake
+            // a config hold for general artifact-owner coverage.
+            if let identity = RecoveryPhysicalResourceIdentity.from(
+                value.protectedFile,
+                family: .configurationRetainedArtifacts
+            ) {
+                index.references.insert(identity)
+            } else {
+                index.uncertainFamilies.insert(.configurationRetainedArtifacts)
+            }
         case .identity: index.uncertainFamilies.insert(.signingKeys)
         case .profileSet: index.uncertainFamilies.insert(.provisioningFiles)
         case .configuration, .teamMembership, .portalSnapshot, .device, .installedApplication,
@@ -1046,7 +1066,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         vault: ScopedVault? = nil,
         protectedFiles: ProtectedFileStore? = nil
     ) throws {
-        guard schema.version == PrivateStore.recoveryWriterSchemaVersion else {
+        guard PrivateStore.supportsRecoveryProtocol(schema.version) else {
             throw ResourceRecoveryStoreFailure.make(.unavailable)
         }
         self.store = store
@@ -1065,7 +1085,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
          vaultRowsScannedPerRequest: UInt64? = nil,
          protectedFiles: ProtectedFileStore? = nil) throws {
         let vaultBudget = vaultRowsScannedPerRequest ?? Self.maximumVaultRowsScannedPerRequest
-        guard schema.version == PrivateStore.recoveryWriterSchemaVersion,
+        guard PrivateStore.supportsRecoveryProtocol(schema.version),
               discoveryRowsPerPage > 0, vaultBudget > 0,
               vaultBudget <= Self.maximumVaultRowsScannedPerRequest else {
             throw ResourceRecoveryStoreFailure.make(.unavailable)

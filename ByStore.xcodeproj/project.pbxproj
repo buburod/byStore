@@ -22,6 +22,7 @@
 		A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */; };
 		B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */; };
 		B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */; };
+		CF6000300000000000000001 /* BSTCFG0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6000300000000000000002 /* BSTCFG0003Tests.swift */; };
 		B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000009 /* BSTPST0001Tests.swift */; };
 		B1B1A0000000000000000011 /* BSTPST0002Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000012 /* BSTPST0002Tests.swift */; };
 		C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37000000000000000000002 /* BSTPST0003Tests.swift */; };
@@ -74,6 +75,7 @@
 		0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0001Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0004Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeterministicOperationFixtures.swift; sourceTree = "<group>"; };
+		CF6000300000000000000002 /* BSTCFG0003Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BSTCFG0003Tests.swift; path = Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift; sourceTree = SOURCE_ROOT; };
 		B1B1A0000000000000000009 /* BSTPST0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0001Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000012 /* BSTPST0002Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0002Tests.swift; sourceTree = "<group>"; };
 		C37000000000000000000002 /* BSTPST0003Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0003Tests.swift; sourceTree = "<group>"; };
@@ -216,6 +218,7 @@
 				0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */,
 				B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */,
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
+				CF6000300000000000000002 /* BSTCFG0003Tests.swift */,
 				B1B1A0000000000000000009 /* BSTPST0001Tests.swift */,
 				B1B1A0000000000000000012 /* BSTPST0002Tests.swift */,
 				C37000000000000000000002 /* BSTPST0003Tests.swift */,
@@ -483,6 +486,7 @@
 				A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */,
 				B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */,
 				B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */,
+				CF6000300000000000000001 /* BSTCFG0003Tests.swift in Sources */,
 				B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */,
 				B1B1A0000000000000000011 /* BSTPST0002Tests.swift in Sources */,
 				C37000000000000000000001 /* BSTPST0003Tests.swift in Sources */,

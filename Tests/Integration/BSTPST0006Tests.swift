@@ -238,10 +238,10 @@ final class BSTPST0006Tests: XCTestCase {
 
     func testUnregisteredVersionCannotInitializePrivateStore() async throws {
         let fixture = try StoreFixture()
-        let unsupported = try StoreSchema(id: fixture.schema.id, version: 3, minimumReadableVersion: 1)
+        let unsupported = try StoreSchema(id: fixture.schema.id, version: 4, minimumReadableVersion: 1)
         let store = fixture.makeStore()
         let denied = try await store.open(unsupported)
-        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 3))
+        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 4))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.storeURL.path))
         let recovered = try await store.open(fixture.schema)
         XCTAssertEqual(recovered.revision?.schemaVersion, 1)
@@ -256,9 +256,9 @@ final class BSTPST0006Tests: XCTestCase {
         try withWritableMigrationMetadata(at: fixture.storeURL, model: PrivateStore.makeModel()) { row in
             row.setValue(Int64(3), forKey: "schemaVersion")
         }
-        let unsupported = try StoreSchema(id: fixture.schema.id, version: 3, minimumReadableVersion: 1)
+        let unsupported = try StoreSchema(id: fixture.schema.id, version: 4, minimumReadableVersion: 1)
         let denied = try await store.open(unsupported)
-        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 3))
+        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 4))
         let metadata = try readMigrationMetadata(at: fixture.storeURL, model: PrivateStore.makeModel())
         XCTAssertEqual(metadata.schemaVersion, 3)
         XCTAssertEqual(metadata.revisionValue, "0")

@@ -344,6 +344,12 @@ before admitting work after launch. Inventory reports, cursor acknowledgements a
 confer no recovery delete authority. Keep proof bytes, live leases, protected paths and raw metadata out of logs,
 ordinary DTO persistence and widget/helper targets.
 
+[ADR-028](DECISIONS.md#adr-028) uses that private writer for configuration and account/device generation ordering.
+The configuration checkpoint and scoped CAS must be verified in the save transaction. Keep the full setting scope
+when looking up saved revisions or commit evidence. Production transition state is durable, and incompatible
+writers must be excluded before activation. M01 restores and registers exact owner evidence before enabling writes.
+An injected fixture coordinator may verify the local contract and cannot qualify production generation admission.
+
 Security rules are mandatory:
 
 - No passwords/tokens/2FA/PIN/private keys/P12/pairing/ADI blobs/raw GSA/provider messages in logs, crash attachments,

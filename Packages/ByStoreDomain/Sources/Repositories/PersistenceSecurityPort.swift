@@ -193,6 +193,7 @@ public enum StoreOwner: String, CaseIterable, Hashable, Sendable {
 /// Closed record-key vocabulary. It cannot carry arbitrary field names or serialized objects.
 public enum StoreRecordKey: Hashable, Sendable {
     case configuration(ConfigSnapshotID)
+    case configurationRetention(UUID)
     case account(AccountID)
     case teamMembership(TeamMembershipID)
     case session(SessionID)
@@ -213,7 +214,7 @@ public enum StoreRecordKey: Hashable, Sendable {
 
     public var owner: StoreOwner {
         switch self {
-        case .configuration: .configuration
+        case .configuration, .configurationRetention: .configuration
         case .account, .teamMembership, .session: .accounts
         case .provider: .anisette
         case .identity: .identities
@@ -235,6 +236,7 @@ public enum StoreRecordKey: Hashable, Sendable {
 /// Ephemeral device/service handles, OS background assertions, and JIT grants are intentionally absent.
 public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case configuration(ConfigSnapshot)
+    case configurationRetention(ConfigurationRetainedReference)
     case account(AccountRecord)
     case teamMembership(TeamMembershipSnapshot)
     case session(AuthenticationSessionRecord)
@@ -255,7 +257,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
 
     public var owner: StoreOwner {
         switch self {
-        case .configuration: .configuration
+        case .configuration, .configurationRetention: .configuration
         case .account, .teamMembership, .session: .accounts
         case .provider: .anisette
         case .identity: .identities
@@ -275,6 +277,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     public var key: StoreRecordKey {
         switch self {
         case .configuration(let value): .configuration(value.id)
+        case .configurationRetention(let value): .configurationRetention(value.id)
         case .account(let value): .account(value.reference.accountID)
         case .teamMembership(let value): .teamMembership(value.reference.membershipID)
         case .session(let value): .session(value.reference.sessionID)
@@ -308,6 +311,12 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         switch self {
         case .configuration(let value):
             guard value.scope.scope == scope else { throw PersistenceContractFailure.stale(operation, scope: scope) }
+        case .configurationRetention(let value):
+            guard value.scope == scope,
+                  value.generations == generations,
+                  value.operation == operation else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
         case .account(let value):
             guard value.installationID == scope.installationID,
                   value.reference.accountID == scope.accountID,
@@ -753,6 +762,21 @@ public struct CommitReceipt: Hashable, Sendable, CustomStringConvertible, Custom
     public var debugDescription: String { description }
 }
 
+/// The owner of account/device generations can serialize a durable mutation with the same
+/// authority that advances those generations. A preflight read or a second asynchronous probe is
+/// not a transaction-time fence; production composition must route both operations here.
+public protocol ConfigurationGenerationFence: Sendable {
+    func currentGenerations(for scope: Scope) async throws -> ContextGenerations
+
+    func withExclusiveMutation(
+        scope: Scope,
+        expected: ContextGenerations,
+        operation: OperationIdentity,
+        deadline: MonotonicDeadline,
+        body: @escaping @Sendable () async throws -> CommitReceipt
+    ) async throws -> CommitReceipt
+}
+
 /// Capabilities that may be granted for one protected vault operation.
 public enum VaultAction: String, CaseIterable, Hashable, Sendable {
     case store
@@ -1104,7 +1128,7 @@ public struct VaultReceipt: Hashable, Sendable, CustomStringConvertible, CustomD
 }
 
 /// Opaque identity of one private protected file. No path, descriptor, or file bytes cross Domain.
-public struct ProtectedFileReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+public struct ProtectedFileReference: Hashable, Codable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let id: UUID
     public let rootID: UUID
     public let owner: ProtectedValueOwner

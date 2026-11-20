@@ -427,7 +427,8 @@ struct JournalRecoveryResourceArchive: Codable, Hashable, Sendable {
         case .pairingState: (.pairingCredential, .pairingCredential)
         case .backupState: (.backup, .backupMaterial)
         case .accountTransferState: (.accountTransfer, .transferMaterial)
-        case .identityFiles, .provisioningFiles, .artifactFiles, .selfUpdateHandoff, .diagnosticsExports: nil
+        case .identityFiles, .provisioningFiles, .artifactFiles, .configurationRetainedArtifacts,
+             .selfUpdateHandoff, .diagnosticsExports: nil
         }
     }
 }

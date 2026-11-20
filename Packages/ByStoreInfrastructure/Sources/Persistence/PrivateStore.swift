@@ -10,14 +10,62 @@ private struct PrivateHoldResolutionResult: Sendable {
     let alreadyResolved: Bool
 }
 
+/// Stateless continuation issued only by the private store after validating the page.
+/// The store identity and keyset position are private and are not serialized.
+public struct ConfigurationRetainedReferenceInventoryCursor: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let scope: Scope
+    public let revision: StoreRevision
+    public let pageSize: Int
+    public let scannedRecordCount: UInt64
+    public let retainedReferenceCount: UInt64
+    fileprivate let storeUUID: UUID
+    fileprivate let afterKeyFingerprint: String
+
+    fileprivate init(
+        scope: Scope,
+        revision: StoreRevision,
+        pageSize: Int,
+        scannedRecordCount: UInt64,
+        retainedReferenceCount: UInt64,
+        storeUUID: UUID,
+        afterKeyFingerprint: String
+    ) {
+        self.scope = scope
+        self.revision = revision
+        self.pageSize = pageSize
+        self.scannedRecordCount = scannedRecordCount
+        self.retainedReferenceCount = retainedReferenceCount
+        self.storeUUID = storeUUID
+        self.afterKeyFingerprint = afterKeyFingerprint
+    }
+
+    public var description: String { "ConfigurationRetainedReferenceInventoryCursor(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// The application-owned Core Data boundary for the private M17 v1 SQLite store.
 /// Core Data objects and file locations remain inside Infrastructure.
 public actor PrivateStore {
     static let codecVersion: Int64 = 1
     /// V2 is the first writer generation that atomically fences physical resource references.
     static let recoveryWriterSchemaVersion: UInt32 = 2
+    /// V3 is the first writer that participates in durable owner generation admission.
+    static let configurationWriterSchemaVersion: UInt32 = 3
+
+    static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
+        version == recoveryWriterSchemaVersion || version == configurationWriterSchemaVersion
+    }
     static let maximumEncodedRecordBytes = 1_048_576
     static let maximumBatchBytes = 16_777_216
+    /// Configuration snapshots are immutable revisions.  Keep startup/reopen discovery bounded
+    /// while allowing normal long-lived stores to retain substantially more than one settings
+    /// page; exceeding this limit fails closed rather than materializing an unbounded result.
+    static let maximumConfigurationRows = 100_000
+    /// Retained-reference scans inspect at most this many persisted rows per request. A separate
+    /// one-row lookahead permits exact-limit inventories to return terminal coverage.
+    static let maximumConfigurationInventoryRowsPerPage = 128
     static let currentJournalProcessIncarnation = UUID()
 
     private let installationID: InstallationID
@@ -199,6 +247,7 @@ public actor PrivateStore {
             let authority = storeAuthority
             storeAuthority = nil
             if let authority {
+                await PrivateStoreProcessGate.shared.removeConfigurationGenerationAuthorities(for: authority)
                 await PrivateStoreProcessGate.shared.removeReservationAuthority(authority, for: installationID)
             }
             authority?.close()
@@ -310,12 +359,89 @@ public actor PrivateStore {
         _ batch: OwnerMutationBatch,
         expectedRevision: StoreRevision
     ) async throws -> CommitReceipt {
+        try await commit(batch, expectedRevision: expectedRevision, configuration: nil)
+    }
+
+    /// The M02 writer supplies the installation checkpoint captured before it observed owner
+    /// generations or read the configuration base. A scope CAS alone cannot detect a durable
+    /// account, device, or transfer write under another scope.
+    func commitConfiguration(
+        _ plan: OwnerMutationPlan,
+        expectedRevision: StoreRevision,
+        observedStoreRevision: StoreRevision,
+        requestDigest: String
+    ) async throws -> CommitReceipt {
+        let snapshots = plan.mutations.compactMap { mutation -> ConfigSnapshot? in
+            guard case .upsert(.configuration(let snapshot)) = mutation else { return nil }
+            return snapshot
+        }
+        let retained = plan.mutations.compactMap { mutation -> ConfigurationRetainedReference? in
+            guard case .upsert(.configurationRetention(let reference)) = mutation else { return nil }
+            return reference
+        }
+        guard plan.owner == .configuration,
+              snapshots.count == 1, retained.count <= 1,
+              snapshots.count + retained.count == plan.mutations.count,
+              snapshots[0].revision.rawValue > 0,
+              plan.operation.attemptID.rawValue == plan.id,
+              retained.allSatisfy({ $0.id == plan.id && $0.state == .retained }),
+              PrivatePersistenceKey.isFingerprint(requestDigest) else {
+            throw PrivateStoreFailure.make(.invalidInput, operation: plan.operation, scope: plan.scope)
+        }
+        let registrations = try await prepareConfigurationGenerationAdmission(
+            at: observedStoreRevision, scope: plan.scope, generations: plan.generations
+        )
+        return try await commit(
+            .ownerChanges(plan),
+            expectedRevision: expectedRevision,
+            configuration: ConfigurationCommitAdmission(
+                storeRevision: observedStoreRevision, requestDigest: requestDigest, registrations: registrations
+            )
+        )
+    }
+
+    private struct ConfigurationCommitAdmission: Sendable {
+        let storeRevision: StoreRevision
+        let requestDigest: String
+        let registrations: [UUID]
+    }
+
+    private func commit(
+        _ batch: OwnerMutationBatch,
+        expectedRevision: StoreRevision,
+        configuration: ConfigurationCommitAdmission?,
+        generationDispatch: ConfigurationGenerationDispatch? = nil
+    ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
               let context = writerContext else {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         try expectedRevision.validate(schema: schema, scope: batch.scope, generations: batch.generations)
+        if let configuration {
+            guard schema.version == Self.configurationWriterSchemaVersion else {
+                throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+            }
+            try configuration.storeRevision.validate(
+                schema: schema,
+                scope: Scope(installationID: installationID),
+                generations: ContextGenerations()
+            )
+        } else if case .ownerChanges(let plan) = batch, plan.owner == .configuration,
+                  Self.supportsRecoveryProtocol(schema.version) || plan.mutations.contains(where: {
+                      if case .configurationRetention = $0.key { return true }
+                      return false
+                  }) {
+            throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+        }
+        if schema.version == Self.configurationWriterSchemaVersion,
+           ConfigurationGenerationOwner.responsible(for: batch) != nil {
+            guard let generationDispatch, generationDispatch.intent.permits(batch) else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+        } else if generationDispatch != nil {
+            throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+        }
         if case .transfer(let promotion) = batch,
            promotion.expectedStoreRevision != expectedRevision {
             throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
@@ -324,7 +450,7 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.cancelled, operation: batch.operation, scope: batch.scope)
         }
 
-        let encodedMutations = try PrivateOwnerMutationCodec.encode(batch)
+        let encodedMutations = try PrivateOwnerMutationCodec.encode(batch, configurationDigest: configuration?.requestDigest)
         guard encodedMutations.totalBytes <= Self.maximumBatchBytes else {
             throw PrivateStoreFailure.make(.invalidInput, operation: batch.operation, scope: batch.scope)
         }
@@ -397,7 +523,13 @@ public actor PrivateStore {
         let failAfterFirstMutation = armedFault == .failAfterFirstMutation
         if failAfterFirstMutation { armedFault = .none }
 
-        await PrivateStoreProcessGate.shared.acquireAdmissionBarrier()
+        let processGate = PrivateStoreProcessGate.shared
+        await processGate.acquireAdmissionBarrier()
+        if let registrations = configuration?.registrations ?? generationDispatch.map({ [$0.registrationToken] }),
+           !(await processGate.hasConfigurationGenerationAuthorities(registrations, store: processStoreIdentity)) {
+            await processGate.release()
+            throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+        }
         let outcome = await context.perform {
             if Task.isCancelled {
                 return PrivateStoreSaveOutcome.cancelled
@@ -410,6 +542,26 @@ public actor PrivateStore {
                     installationID: installationID,
                     in: context
                 )
+                if let configuration, configuration.storeRevision.value != storeRevision {
+                    return PrivateStoreSaveOutcome.stale
+                }
+                var generationAdmission: ConfigurationGenerationAdmissionState?
+                if configuration != nil || generationDispatch != nil {
+                    let state = try ConfigurationGenerationAdmissionStorage.read(
+                        schema: schema, installation: installationID, storeRevision: storeRevision, in: context
+                    )
+                    if configuration != nil, state.pending != nil {
+                        throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+                    }
+                    if let dispatch = generationDispatch {
+                        guard state.pending?.intent == dispatch.intent,
+                              state.pending?.dispatchRevision == dispatch.revision,
+                              state.pending?.phase == .dispatched else {
+                            return .stale
+                        }
+                        generationAdmission = state
+                    }
+                }
                 let currentRevision = try Self.currentRevision(
                     for: scopedKey,
                     scopeBytes: scopeBytes,
@@ -430,13 +582,19 @@ public actor PrivateStore {
                    priorCommit.expectedRevision == commitIdentity.expectedRevision,
                    priorCommit.resultingRevision == currentRevision,
                    priorCommit.mutationDigest == commitIdentity.mutationDigest {
+                    if generationDispatch != nil, generationAdmission?.pending?.ownerCommit?.matches(batch, ledger: priorCommit) != true {
+                        return .stale
+                    }
                     return .reconciledAfterCommit
                 }
                 guard currentRevision == expectedRevision.value else {
                     return .stale
                 }
-                if priorCommit?.batchID == commitIdentity.batchID {
+                if priorCommit?.batchID == commitIdentity.batchID || generationAdmission?.pending?.ownerCommit != nil {
                     return .duplicateBatchIdentity
+                }
+                if let generationDispatch, generationDispatch.deadline.isExpired(at: monotonicClock.now()) {
+                    throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
                 try batch.validate(expectedRevision: expectedRevision, at: monotonicClock.now())
                 if case .transfer(let promotion) = batch {
@@ -452,9 +610,10 @@ public actor PrivateStore {
                 let recovery = try Self.readRecoveryRows(
                     schema: schema, installationID: installationID, revision: storeRevision, in: context
                 )
-                for mutation in encodedMutations.mutations where schema.version == Self.recoveryWriterSchemaVersion {
+                for mutation in encodedMutations.mutations where Self.supportsRecoveryProtocol(schema.version) {
                     let existing = try Self.readValidatedRecord(
                         key: mutation.key,
+                        fingerprint: mutation.keyFingerprint,
                         owner: mutation.key.owner,
                         scopeBytes: scopeBytes,
                         generationsBytes: generationsBytes,
@@ -505,6 +664,7 @@ public actor PrivateStore {
                         generationsBytes: generationsBytes,
                         operationBytes: operationBytes,
                         expectedScopeRevision: currentRevision,
+                        requireInsert: configuration != nil,
                         in: context
                     )
                     if failAfterFirstMutation && index == 0 {
@@ -523,6 +683,18 @@ public actor PrivateStore {
                     generationsBytes: generationsBytes,
                     in: context
                 )
+                if var state = generationAdmission, var pending = state.pending {
+                    let (revision, overflow) = storeRevision.addingReportingOverflow(1)
+                    guard !overflow else { throw PrivateStoreFailure.make(.invariantViolation) }
+                    pending.ownerCommit = ConfigurationGenerationCommitWitness(
+                        batchID: commitIdentity.batchID, scope: batch.scope, generations: batch.generations,
+                        scopedRevision: nextRevision.value, storeRevision: revision,
+                        mutationDigest: commitIdentity.mutationDigest
+                    )
+                    state.pending = pending
+                    try state.advance(to: revision)
+                    try ConfigurationGenerationAdmissionStorage.write(state, in: context)
+                }
                 try Self.incrementStoreRevision(
                     schema: schema,
                     installationID: installationID,
@@ -538,6 +710,13 @@ public actor PrivateStore {
                 if Task.isCancelled {
                     context.rollback()
                     return .cancelled
+                }
+                if let generationDispatch, generationDispatch.deadline.isExpired(at: monotonicClock.now()) {
+                    throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
+                }
+                if configuration != nil || generationDispatch != nil {
+                    // File/owner evidence and the request expire at the same writer boundary.
+                    try batch.validate(expectedRevision: expectedRevision, at: monotonicClock.now())
                 }
                 if saveFailedBeforeCommit {
                     context.rollback()
@@ -565,6 +744,12 @@ public actor PrivateStore {
             } catch let transactionError {
                 context.rollback()
                 context.refreshAllObjects()
+                if !saveAttempted, configuration != nil || generationDispatch != nil {
+                    // A failed recheck must not be covered up by an older scope ledger entry.
+                    return .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
+                        .persistenceFailure, operation: batch.operation, scope: batch.scope
+                    ))
+                }
                 do {
                     let observedRevision = try Self.currentRevision(
                         for: scopedKey,
@@ -585,6 +770,18 @@ public actor PrivateStore {
                            ledger.expectedRevision == commitIdentity.expectedRevision,
                            ledger.resultingRevision == observedRevision,
                            ledger.mutationDigest == commitIdentity.mutationDigest {
+                            if let generationDispatch {
+                                let revision = try Self.storeMetadataRevision(
+                                    schema: schema, installationID: installationID, in: context
+                                )
+                                let state = try ConfigurationGenerationAdmissionStorage.read(
+                                    schema: schema, installation: installationID, storeRevision: revision, in: context
+                                )
+                                guard state.pending?.intent == generationDispatch.intent,
+                                      state.pending?.ownerCommit?.matches(batch, ledger: ledger) == true else {
+                                    return .saveFailed
+                                }
+                            }
                             return .reconciledAfterCommit
                         }
                         return .stale
@@ -881,6 +1078,533 @@ public actor PrivateStore {
         }
     }
 
+    /// Reads the newest durable configuration snapshot for an exact scope and generation.
+    /// Configuration snapshots are immutable rows keyed by their own configuration revision;
+    /// the private-store scope revision is shared by other owner records and therefore cannot be
+    /// used as a configuration pointer.  This bounded owner-specific scan keeps that distinction
+    /// inside Infrastructure while preserving the existing serial read boundary.
+    func readLatestConfiguration(
+        scope settingScope: SettingScope,
+        generations: ContextGenerations,
+        schema: StoreSchema
+    ) async throws -> ConfigSnapshot? {
+        let scope = settingScope.identity
+        guard scope.installationID == installationID,
+              schema.version > 0,
+              case .ready = readiness,
+              openedSchema?.id == schema.id,
+              openedSchema?.version == schema.version,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        // Generations fence current work. ENT-25 keys saved preferences by exact scope and
+        // configuration revision, so a session or pairing refresh cannot reset that history.
+        _ = try StoreRevision(
+            schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: 0
+        )
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let result = try await context.perform { () throws -> ConfigSnapshot? in
+                context.refreshAllObjects()
+                let storeRevision = try Self.storeMetadataRevision(
+                    schema: schema,
+                    installationID: installationID,
+                    in: context
+                )
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.fetchLimit = Self.maximumConfigurationRows + 1
+                request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+                request.predicate = NSPredicate(
+                    format: "ownerCode == %d AND scopeData == %@ AND recordTypeCode == %d",
+                    PrivatePersistenceKey.ownerCode(.configuration),
+                    scopeBytes as NSData,
+                    Int(PrivateOwnerRecordCodec.configurationSnapshotTypeCode)
+                )
+                let rows = try context.fetch(request)
+                guard rows.count <= Self.maximumConfigurationRows else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                var latest: ConfigSnapshot?
+                var revisions = Set<UInt64>()
+                var scopeRevisions: [Data: UInt64] = [:]
+                for row in rows {
+                    guard let fingerprint = row.value(forKey: "keyFingerprint") as? String,
+                          row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.configuration),
+                          let rowScope = row.value(forKey: "scopeData") as? Data,
+                          let rowGenerations = row.value(forKey: "generationsData") as? Data,
+                          rowScope == scopeBytes,
+                          let revisionText = row.value(forKey: "recordRevision") as? String,
+                          let recordRevision = Self.parseRevision(revisionText),
+                          recordRevision > 0,
+                          recordRevision <= storeRevision,
+                          let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                          let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                          let operationData = row.value(forKey: "operationData") as? Data,
+                          let payload = row.value(forKey: "payload") as? Data else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    let storedGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: rowGenerations)
+                    let scopeRevision: UInt64
+                    if let cached = scopeRevisions[rowGenerations] {
+                        scopeRevision = cached
+                    } else {
+                        let revisionKey = try PrivatePersistenceKey.scope(scope, generations: storedGenerations)
+                        scopeRevision = try Self.currentRevision(
+                            for: revisionKey, scopeBytes: scopeBytes, generationsBytes: rowGenerations, schema: schema, in: context
+                        )
+                        scopeRevisions[rowGenerations] = scopeRevision
+                    }
+                    guard recordRevision <= scopeRevision else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                    let stored = try PrivateOwnerRecordCodec.configurationSnapshot(
+                        typeCode: typeCode, version: codecVersion, payload: payload
+                    )
+                    let snapshot = try stored.value
+                    let expectedKey = if stored.requestDigest != nil {
+                        try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope)
+                    } else {
+                        try PrivatePersistenceKey.record(.configuration(snapshot.id))
+                    }
+                    guard snapshot.scope.identity == scope, expectedKey == fingerprint else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
+                    try OwnerStoreRecord.configuration(snapshot).validate(
+                        owner: .configuration,
+                        operation: operation,
+                        scope: scope,
+                        generations: storedGenerations
+                    )
+                    guard snapshot.scope == settingScope else { continue }
+                    guard revisions.insert(snapshot.revision.rawValue).inserted else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    if latest == nil || snapshot.revision.rawValue > latest!.revision.rawValue {
+                        latest = snapshot
+                    }
+                }
+                return latest
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return result
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
+    /// Reads a configuration snapshot together with the exact owner attempt that committed it.
+    /// The operation identity is persisted with every owner row, so this remains available after
+    /// a process restart and does not rely on an in-memory repository or service acknowledgement.
+    /// It is deliberately read-only: it never creates a revision or replays a mutation.
+    func configurationCommit(
+        snapshotID: ConfigSnapshotID,
+        scope settingScope: SettingScope,
+        generations: ContextGenerations,
+        schema: StoreSchema
+    ) async throws -> (snapshot: ConfigSnapshot, operation: OperationIdentity, requestDigest: String?)? {
+        let scope = settingScope.identity
+        guard scope.installationID == installationID,
+              snapshotID.scope == scope,
+              schema.version > 0,
+              case .ready = readiness,
+              openedSchema?.id == schema.id,
+              openedSchema?.version == schema.version,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        let fingerprint = try PrivatePersistenceKey.configurationSnapshot(id: snapshotID, scope: settingScope)
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(generations)
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let matches = try await context.perform { () throws -> (
+                snapshot: ConfigSnapshot, operation: OperationIdentity, requestDigest: String?
+            )? in
+                context.refreshAllObjects()
+                let storeRevision = try Self.storeMetadataRevision(
+                    schema: schema,
+                    installationID: installationID,
+                    in: context
+                )
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.fetchLimit = 2
+                request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+                let rows = try context.fetch(request)
+                guard rows.count <= 1 else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                guard let row = rows.first else { return nil }
+                guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.configuration),
+                      row.value(forKey: "scopeData") as? Data == scopeBytes,
+                      row.value(forKey: "generationsData") as? Data == generationsBytes,
+                      let recordRevision = Self.parseRevision(row.value(forKey: "recordRevision")),
+                      recordRevision > 0,
+                      recordRevision <= storeRevision,
+                      let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                      let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                      let operationData = row.value(forKey: "operationData") as? Data,
+                      let payload = row.value(forKey: "payload") as? Data else {
+                    throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                }
+                let storedOperation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                let stored = try PrivateOwnerRecordCodec.configurationSnapshot(typeCode: typeCode, version: codecVersion, payload: payload)
+                let snapshot = try stored.value
+                guard snapshot.id == snapshotID, snapshot.scope == settingScope else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: storedOperation, scope: scope)
+                }
+                try OwnerStoreRecord.configuration(snapshot).validate(
+                    owner: .configuration,
+                    operation: storedOperation,
+                    scope: scope,
+                    generations: generations
+                )
+                return (snapshot, storedOperation, stored.requestDigest)
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return matches
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
+    /// Reads the durable retention receipt paired with one imported configuration snapshot.
+    /// This is intentionally owner-bound and read-only: a retry may reconcile the original
+    /// retained reference after restart, but it cannot manufacture a new retention authority.
+    func configurationRetention(
+        id: UUID,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> ConfigurationRetainedReference? {
+        guard let record = try await read(
+            owner: .configuration,
+            key: .configurationRetention(id),
+            scope: scope,
+            generations: generations
+        ) else {
+            return nil
+        }
+        guard case .configurationRetention(let reference) = record,
+              reference.id == id,
+              reference.scope == scope,
+              reference.generations == generations else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        return reference
+    }
+
+    /// Reads Configuration-owned retained-reference metadata at one installation-wide store
+    /// revision. The stateless keyset cursor remains usable after reopening the persistent store.
+    /// This is not an M08 inventory and cannot establish artifact availability or authorize release.
+    func configurationRetainedReferenceInventoryPage(
+        scope: Scope,
+        after cursor: ConfigurationRetainedReferenceInventoryCursor?,
+        limit: Int,
+        schema: StoreSchema
+    ) async -> ConfigurationRetainedReferenceInventoryPage {
+        guard Self.supportsRecoveryProtocol(schema.version),
+              case .ready = readiness,
+              openedSchema?.id == schema.id,
+              openedSchema?.version == schema.version,
+              let context = writerContext else {
+            return ConfigurationRetainedReferenceInventoryPage(
+                scope: scope, revision: nil, pageSize: limit, entries: [], end: .incomplete(.unavailable)
+            )
+        }
+        guard scope.installationID == installationID,
+              (1...ConfigurationRetainedReferenceInventoryPage.maximumPageSize).contains(limit) else {
+            return ConfigurationRetainedReferenceInventoryPage(
+                scope: scope, revision: nil, pageSize: limit, entries: [], end: .incomplete(.invalidRequest)
+            )
+        }
+        guard !Task.isCancelled else {
+            return ConfigurationRetainedReferenceInventoryPage(
+                scope: scope, revision: nil, pageSize: limit, entries: [], end: .incomplete(.cancelled)
+            )
+        }
+
+        let installationID = self.installationID
+        let configurationOwnerCode = PrivatePersistenceKey.ownerCode(.configuration)
+        await PrivateStoreProcessGate.shared.acquire()
+        let page = await context.perform { () -> ConfigurationRetainedReferenceInventoryPage in
+            context.refreshAllObjects()
+            var observedRevision: StoreRevision?
+
+            func incomplete(_ issue: ConfigurationRetainedReferenceInventoryIssue) -> ConfigurationRetainedReferenceInventoryPage {
+                ConfigurationRetainedReferenceInventoryPage(
+                    scope: scope,
+                    revision: observedRevision,
+                    pageSize: limit,
+                    entries: [],
+                    end: .incomplete(issue)
+                )
+            }
+
+            do {
+                guard let coordinator = context.persistentStoreCoordinator,
+                      coordinator.persistentStores.count == 1,
+                      let store = coordinator.persistentStores.first,
+                      let uuid = coordinator.metadata(for: store)[NSStoreUUIDKey] as? String,
+                      let storeUUID = UUID(uuidString: uuid) else {
+                    return incomplete(.unavailable)
+                }
+                let beforeValue = try Self.storeMetadataRevision(
+                    schema: schema,
+                    installationID: installationID,
+                    in: context
+                )
+                let installationScope = try Scope(installationID: installationID)
+                let revision = try StoreRevision(
+                    schemaID: schema.id,
+                    schemaVersion: schema.version,
+                    scope: installationScope,
+                    generations: ContextGenerations(),
+                    value: beforeValue
+                )
+                observedRevision = revision
+
+                if let cursor {
+                    guard cursor.scope == scope,
+                          cursor.storeUUID == storeUUID,
+                          cursor.revision.schemaID == schema.id,
+                          cursor.revision.schemaVersion == schema.version,
+                          cursor.revision.scope == installationScope,
+                          cursor.revision.generations == ContextGenerations(),
+                          cursor.revision.value == beforeValue,
+                          cursor.pageSize == limit,
+                          cursor.scannedRecordCount > 0,
+                          cursor.retainedReferenceCount <= cursor.scannedRecordCount,
+                          PrivatePersistenceKey.isFingerprint(cursor.afterKeyFingerprint) else {
+                        return incomplete(.stale)
+                    }
+                }
+                if Task.isCancelled { return incomplete(.cancelled) }
+
+                let scopeBytes = try PrivatePersistenceKey.encode(scope)
+                // Inspect type-19 rows across scopes so corrupt owner/scope metadata cannot be
+                // hidden. Other unknown Configuration row types are relevant only in this exact
+                // requested scope. Known configuration snapshots are not retention records.
+                let retentionPredicate = NSPredicate(
+                    format: "recordTypeCode == %d",
+                    Int(PrivateOwnerRecordCodec.configurationRetentionTypeCode)
+                )
+                let unknownConfigurationPredicate = NSPredicate(
+                    format: "ownerCode == %d AND scopeData == %@ AND recordTypeCode != %d",
+                    Int(configurationOwnerCode),
+                    scopeBytes as NSData,
+                    Int(PrivateOwnerRecordCodec.configurationSnapshotTypeCode)
+                )
+                let basePredicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
+                    retentionPredicate,
+                    unknownConfigurationPredicate
+                ])
+
+                // Fetch one bounded ordered batch of identities. Materialize payloads one at a
+                // time so corruption checks do not depend on loading an entire page of blobs.
+                let scanBudget = Self.maximumConfigurationInventoryRowsPerPage
+                let request = NSFetchRequest<NSManagedObjectID>(entityName: "OwnerRecord")
+                request.resultType = .managedObjectIDResultType
+                request.includesPropertyValues = false
+                request.includesPendingChanges = false
+                request.fetchLimit = scanBudget + 1
+                request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+                if let key = cursor?.afterKeyFingerprint {
+                    request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                        basePredicate,
+                        NSPredicate(format: "keyFingerprint > %@", key)
+                    ])
+                } else {
+                    request.predicate = basePredicate
+                }
+
+                let rowIDs = try context.fetch(request)
+                var entries: [ConfigurationRetainedReferenceInventoryEntry] = []
+                entries.reserveCapacity(limit)
+                var lastKey = cursor?.afterKeyFingerprint
+                var scannedThisPage = 0
+                var scannedTotal = cursor?.scannedRecordCount ?? 0
+                var retainedTotal = cursor?.retainedReferenceCount ?? 0
+
+                for rowID in rowIDs.prefix(scanBudget) {
+                    if entries.count == limit { break }
+                    if Task.isCancelled { return incomplete(.cancelled) }
+                    let row = try context.existingObject(with: rowID)
+
+                    // At most one persisted metadata payload is materialized at a time. Writes
+                    // are bounded to maximumEncodedRecordBytes; a corrupt oversized row is
+                    // rejected immediately after its single-row read.
+                    let key = row.value(forKey: "keyFingerprint") as? String
+                    let storedOwner = row.value(forKey: "ownerCode") as? Int16
+                    let scopeData = row.value(forKey: "scopeData") as? Data
+                    let generationsData = row.value(forKey: "generationsData") as? Data
+                    let revisionText = row.value(forKey: "recordRevision") as? String
+                    let typeCode = row.value(forKey: "recordTypeCode") as? Int16
+                    let codecVersion = row.value(forKey: "codecVersion") as? Int64
+                    let operationData = row.value(forKey: "operationData") as? Data
+                    let payload = row.value(forKey: "payload") as? Data
+                    context.refresh(row, mergeChanges: false)
+
+                    guard let key,
+                          PrivatePersistenceKey.isFingerprint(key),
+                          lastKey.map({ key > $0 }) ?? true,
+                          let storedOwner,
+                          let scopeData,
+                          scopeData.count <= 65_536,
+                          let generationsData,
+                          generationsData.count <= 65_536,
+                          let revisionText,
+                          revisionText.utf8.count <= 20,
+                          let recordRevision = Self.parseRevision(revisionText),
+                          recordRevision > 0,
+                          recordRevision <= beforeValue,
+                          let typeCode,
+                          let codecVersion,
+                          let operationData,
+                          operationData.count <= 65_536,
+                          let payload,
+                          payload.count <= Self.maximumEncodedRecordBytes else {
+                        return incomplete(.corrupt)
+                    }
+                    guard typeCode == PrivateOwnerRecordCodec.configurationRetentionTypeCode else {
+                        return incomplete(.unknown)
+                    }
+                    guard storedOwner == configurationOwnerCode else {
+                        return incomplete(.corrupt)
+                    }
+                    guard codecVersion == Self.codecVersion else {
+                        return incomplete(.unsupported)
+                    }
+
+                    let storedScope: Scope
+                    let generations: ContextGenerations
+                    let operation: OperationIdentity
+                    do {
+                        storedScope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                        generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                        operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                    } catch {
+                        return incomplete(.corrupt)
+                    }
+                    guard storedScope.installationID == installationID,
+                          try PrivatePersistenceKey.encode(storedScope) == scopeData,
+                          try PrivatePersistenceKey.encode(generations) == generationsData,
+                          try PrivatePersistenceKey.encode(operation) == operationData else {
+                        return incomplete(.corrupt)
+                    }
+
+                    let record: OwnerStoreRecord
+                    do {
+                        record = try PrivateOwnerRecordCodec.decode(
+                            typeCode: typeCode,
+                            version: codecVersion,
+                            payload: payload
+                        )
+                    } catch {
+                        return incomplete(.corrupt)
+                    }
+                    guard record.owner == .configuration,
+                          case .configurationRetention(let reference) = record,
+                          reference.scope == storedScope,
+                          reference.generations == generations,
+                          reference.operation == operation,
+                          reference.id == operation.attemptID.rawValue,
+                          try PrivatePersistenceKey.record(.configurationRetention(reference.id)) == key else {
+                        return incomplete(.corrupt)
+                    }
+                    do {
+                        try record.validate(
+                            owner: .configuration,
+                            operation: operation,
+                            scope: storedScope,
+                            generations: generations
+                        )
+                    } catch {
+                        return incomplete(.corrupt)
+                    }
+
+                    lastKey = key
+                    scannedThisPage += 1
+                    let (nextScanned, scanOverflow) = scannedTotal.addingReportingOverflow(1)
+                    guard !scanOverflow else { return incomplete(.unknown) }
+                    scannedTotal = nextScanned
+                    if storedScope == scope {
+                        let (nextRetained, retainedOverflow) = retainedTotal.addingReportingOverflow(1)
+                        guard !retainedOverflow else { return incomplete(.unknown) }
+                        retainedTotal = nextRetained
+                        entries.append(ConfigurationRetainedReferenceInventoryEntry(
+                            reference: reference,
+                            recordOperation: operation,
+                            recordRevision: recordRevision
+                        ))
+                    }
+                }
+
+                if Task.isCancelled { return incomplete(.cancelled) }
+                let afterValue = try Self.storeMetadataRevision(
+                    schema: schema,
+                    installationID: installationID,
+                    in: context
+                )
+                guard afterValue == beforeValue else { return incomplete(.stale) }
+
+                if scannedThisPage == rowIDs.count {
+                    return ConfigurationRetainedReferenceInventoryPage(
+                        scope: scope,
+                        revision: revision,
+                        pageSize: limit,
+                        entries: entries,
+                        end: .complete(ConfigurationRetainedReferenceInventoryCoverage(
+                            scope: scope,
+                            revision: revision,
+                            scannedRecordCount: scannedTotal,
+                            retainedReferenceCount: retainedTotal
+                        ))
+                    )
+                }
+                guard let lastKey else { return incomplete(.unknown) }
+                let nextCursor = ConfigurationRetainedReferenceInventoryCursor(
+                    scope: scope,
+                    revision: revision,
+                    pageSize: limit,
+                    scannedRecordCount: scannedTotal,
+                    retainedReferenceCount: retainedTotal,
+                    storeUUID: storeUUID,
+                    afterKeyFingerprint: lastKey
+                )
+                return ConfigurationRetainedReferenceInventoryPage(
+                    scope: scope,
+                    revision: revision,
+                    pageSize: limit,
+                    entries: entries,
+                    end: .next(nextCursor)
+                )
+            } catch let failure as Failure {
+                switch failure.code {
+                case .cancelled: return incomplete(.cancelled)
+                case .staleGeneration: return incomplete(.stale)
+                case .integrityFailure: return incomplete(.corrupt)
+                case .invalidInput: return incomplete(.invalidRequest)
+                case .unavailable, .persistenceFailure: return incomplete(.unavailable)
+                default: return incomplete(.unknown)
+                }
+            } catch {
+                return incomplete(.unknown)
+            }
+        }
+        await PrivateStoreProcessGate.shared.release()
+        if Task.isCancelled {
+            return ConfigurationRetainedReferenceInventoryPage(
+                scope: scope, revision: nil, pageSize: limit, entries: [], end: .incomplete(.cancelled)
+            )
+        }
+        return page
+    }
+
     /// Returns the current owner-bound revision; it is confined to Infrastructure.
     func revision(
         for scope: Scope,
@@ -1012,6 +1736,21 @@ public actor PrivateStore {
         }
     }
 
+    func setRecordTypeCodeForTesting(for key: StoreRecordKey, to typeCode: Int16) async throws {
+        guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 1
+            request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+            guard let row = try context.fetch(request).first else {
+                throw PrivateStoreFailure.make(.unavailable)
+            }
+            row.setValue(typeCode, forKey: "recordTypeCode")
+            try context.save()
+        }
+    }
+
     func addUnknownRecordPayloadField(for key: StoreRecordKey, name: String) async throws {
         guard let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
         let fingerprint = try PrivatePersistenceKey.record(key)
@@ -1048,7 +1787,7 @@ public actor PrivateStore {
     }
 
     private func openStore(_ schema: StoreSchema) async -> StoreReadiness {
-        guard schema.version <= Self.recoveryWriterSchemaVersion else {
+        guard schema.version <= Self.configurationWriterSchemaVersion else {
             return .unsupportedSchema(actualVersion: schema.version)
         }
         guard writerAuthorized else {
@@ -1115,12 +1854,12 @@ public actor PrivateStore {
             }
         }
         let managedObjectModel = Self.makeModel()
-        let supportedWriter = schema.version == Self.recoveryWriterSchemaVersion
+        let supportedWriter = Self.supportsRecoveryProtocol(schema.version)
             || StoreMigrator.routeExists(from: schema.version, to: schema.version)
         do {
-            if schema.version == Self.recoveryWriterSchemaVersion {
+            if Self.supportsRecoveryProtocol(schema.version) {
                 let migrationsURL = rootURL.appendingPathComponent(StoreMigrator.snapshotDirectoryName, isDirectory: true)
-                switch try StoreMigrator.upgradeWriterProtocolV1ToV2(
+                switch try StoreMigrator.upgradeWriterProtocol(
                     storeURL: storeURL,
                     migrationDirectoryURL: migrationsURL,
                     schema: schema,
@@ -1207,7 +1946,7 @@ public actor PrivateStore {
         description.shouldMigrateStoreAutomatically = false
         description.shouldInferMappingModelAutomatically = false
         var pragmas = ["journal_mode": "WAL", "secure_delete": "YES"]
-        if schema.version == Self.recoveryWriterSchemaVersion { pragmas["synchronous"] = "FULL" }
+        if Self.supportsRecoveryProtocol(schema.version) { pragmas["synchronous"] = "FULL" }
         description.setOption(pragmas as NSDictionary, forKey: NSSQLitePragmasOption)
         #if os(iOS)
         description.setOption(
@@ -1282,6 +2021,12 @@ public actor PrivateStore {
                 row.setValue(Int64(schema.version), forKey: "schemaVersion")
                 row.setValue(installationID.rawValue.uuidString, forKey: "installationID")
                 row.setValue("0", forKey: "revisionValue")
+                if schema.version == Self.configurationWriterSchemaVersion {
+                    try ConfigurationGenerationAdmissionStorage.write(
+                        ConfigurationGenerationAdmissionState(schema: schema, installationID: installationID, storeRevision: 0),
+                        in: context
+                    )
+                }
                 try context.save()
                 return .initialized
             }
@@ -1319,6 +2064,12 @@ public actor PrivateStore {
                 )
                 let reservations = try await context.perform {
                     let durableRevision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                    if schema.version == Self.configurationWriterSchemaVersion {
+                        let state = try ConfigurationGenerationAdmissionStorage.read(
+                            schema: schema, installation: installationID, storeRevision: durableRevision, in: context
+                        )
+                        _ = try ConfigurationGenerationAdmissionStorage.committedReceipts(in: state, schema: schema, context: context)
+                    }
                     return try Self.readRecoveryRows(
                         schema: schema, installationID: installationID, revision: durableRevision, in: context
                     ).identities
@@ -1375,7 +2126,7 @@ public actor PrivateStore {
         model: NSManagedObjectModel
     ) throws {
         guard schema.version == StoreMigrator.currentSchemaVersion
-                || schema.version == Self.recoveryWriterSchemaVersion else {
+                || Self.supportsRecoveryProtocol(schema.version) else {
             throw StoreMigrationError.invalidMigrationEvidence
         }
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
@@ -1431,6 +2182,14 @@ public actor PrivateStore {
                 }
             }
 
+            try ConfigurationGenerationAdmissionStorage.verifyGenesis(
+                schema: schema, installation: installationID, storeRevision: storeRevision, in: context
+            )
+            // Recovery records use either source scope revisions or the installation revision,
+            // depending on their kind. Validate their exact keys and revision domains together.
+            _ = try readRecoveryRows(
+                schema: schema, installationID: installationID, revision: storeRevision, in: context
+            )
             let recordRequest = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
             recordRequest.fetchLimit = 100_001
             recordRequest.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
@@ -1452,6 +2211,10 @@ public actor PrivateStore {
                       payload.count <= Self.maximumEncodedRecordBytes else {
                     throw StoreMigrationError.invalidSnapshot
                 }
+                if RecoveryRecordKind(rawValue: typeCode) != nil
+                    || (schema.version == Self.configurationWriterSchemaVersion
+                        && typeCode == ConfigurationGenerationAdmissionStorage.stateCode) { continue }
+
                 let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
                 let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
                 let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
@@ -1464,10 +2227,22 @@ public actor PrivateStore {
                     throw StoreMigrationError.invalidSnapshot
                 }
 
-                if let owner = Self.owner(forPersistenceCode: ownerCode), (1...18).contains(typeCode) {
+                if let owner = Self.owner(forPersistenceCode: ownerCode),
+                   (1...18).contains(typeCode)
+                   || (Self.supportsRecoveryProtocol(schema.version)
+                       && typeCode == PrivateOwnerRecordCodec.configurationRetentionTypeCode) {
                     guard key.utf8.count == 64 else { throw StoreMigrationError.invalidSnapshot }
                     let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: codecVersion, payload: payload)
-                    guard record.owner == owner, try PrivatePersistenceKey.record(record.key) == key else {
+                    let expectedKey: String
+                    if case .configuration(let snapshot) = record,
+                       try PrivateOwnerRecordCodec.configurationSnapshot(
+                           typeCode: typeCode, version: codecVersion, payload: payload
+                       ).requestDigest != nil {
+                        expectedKey = try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope)
+                    } else {
+                        expectedKey = try PrivatePersistenceKey.record(record.key)
+                    }
+                    guard record.owner == owner, key == expectedKey else {
                         throw StoreMigrationError.invalidSnapshot
                     }
                     try record.validate(owner: owner, operation: operation, scope: scope, generations: generations)
@@ -1483,79 +2258,6 @@ public actor PrivateStore {
                     guard !overflow, ledger.operation == operation,
                           ledger.resultingRevision == recordRevision, ledger.resultingRevision == next else {
                         throw StoreMigrationError.invalidSnapshot
-                    }
-                    continue
-                }
-                if let recoveryKind = RecoveryRecordKind(rawValue: typeCode) {
-                    guard codecVersion == 1, ownerCode == Int16.min else {
-                        throw StoreMigrationError.invalidSnapshot
-                    }
-                    switch recoveryKind {
-                    case .binding:
-                        let value = try RecoveryRecordCodec.decode(
-                            RecoveryBindingPayload.self, from: payload, kind: recoveryKind, key: key
-                        )
-                        try value.validate(scope: scope, generations: generations)
-                        guard operation == value.operation, recordRevision == value.sourceRevision,
-                              key == RecoveryRecordCodec.key(
-                                kind: recoveryKind,
-                                identity: "\(value.sourceRecordDigest):\(value.identity.stableIdentity)"
-                              ) else { throw StoreMigrationError.invalidSnapshot }
-                    case .reservation:
-                        let value = try RecoveryRecordCodec.decode(
-                            RecoveryReservationPayload.self, from: payload, kind: recoveryKind, key: key
-                        )
-                        try value.validate(scope: scope, generations: generations)
-                        guard operation == value.operation,
-                              key == RecoveryRecordCodec.key(kind: recoveryKind, identity: value.identity.stableIdentity),
-                              value.expectedStoreRevision == recordRevision - 1 else {
-                            throw StoreMigrationError.invalidSnapshot
-                        }
-                    case .journalOperationBinding:
-                        let value = try RecoveryRecordCodec.decode(
-                            JournalStoredOperationBindings.self, from: payload, kind: recoveryKind, key: key
-                        )
-                        try value.validate()
-                        guard operation == value.operation, scope == value.scope,
-                              generations == value.generations,
-                              recordRevision <= value.appliedStoreRevision,
-                              value.appliedStoreRevision <= storeRevision,
-                              key == Self.operationBindingKey(operation) else {
-                            throw StoreMigrationError.invalidSnapshot
-                        }
-                    case .eventConsumerObligation:
-                        let value = try RecoveryRecordCodec.decode(
-                            JournalStoredEventObligations.self, from: payload, kind: recoveryKind, key: key
-                        )
-                        try value.validate()
-                        guard operation == value.operation, scope == value.scope,
-                              generations == value.generations,
-                              recordRevision <= value.appliedStoreRevision,
-                              value.appliedStoreRevision <= storeRevision,
-                              key == Self.eventObligationKey(operation, revision: value.eventRevision) else {
-                            throw StoreMigrationError.invalidSnapshot
-                        }
-                    case .historicalClassification:
-                        let value = try RecoveryRecordCodec.decode(
-                            HistoricalClassificationRecord.self, from: payload, kind: recoveryKind, key: key
-                        )
-                        try value.validate(
-                            expectedOperation: operation, expectedScope: scope,
-                            rowRevision: value.originalRecordRevision, maximumStoreRevision: storeRevision
-                        )
-                        guard value.subject.operationID == operation.operationID,
-                              value.generations == generations,
-                              value.appliedStoreRevision == recordRevision,
-                              value.originalRecordRevision < recordRevision,
-                              key == RecoveryRecordCodec.key(
-                                kind: .historicalClassification,
-                                identity: "\(installationID.rawValue.uuidString.lowercased()):\(value.subject.stableIdentity)"
-                              ) else {
-                            throw StoreMigrationError.invalidSnapshot
-                        }
-                        try Self.validateHistoricalClassificationSource(
-                            value, installationID: installationID, in: context
-                        )
                     }
                     continue
                 }
@@ -1678,7 +2380,8 @@ public actor PrivateStore {
         destinationVersion: UInt32,
         model: NSManagedObjectModel
     ) throws {
-        guard sourceVersion == 1, destinationVersion == Self.recoveryWriterSchemaVersion else {
+        guard Self.supportsRecoveryProtocol(destinationVersion),
+              sourceVersion == destinationVersion - 1 else {
             throw StoreMigrationError.unsupportedRoute(source: sourceVersion, destination: destinationVersion)
         }
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
@@ -1731,6 +2434,13 @@ public actor PrivateStore {
             }
             metadata.setValue(Int64(destinationVersion), forKey: "schemaVersion")
             metadata.setValue(String(nextRevision), forKey: "revisionValue")
+            if destinationVersion == Self.configurationWriterSchemaVersion {
+                let schema = try StoreSchema(id: schemaID, version: destinationVersion, minimumReadableVersion: sourceVersion)
+                try ConfigurationGenerationAdmissionStorage.write(
+                    ConfigurationGenerationAdmissionState(schema: schema, installationID: installationID, storeRevision: nextRevision),
+                    in: context
+                )
+            }
             try context.save()
         }
     }
@@ -1779,7 +2489,7 @@ public actor PrivateStore {
         request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
         let rows = try context.fetch(request)
         guard rows.count <= 100_000 else { throw PrivateStoreFailure.make(.unavailable, phase: .acquiring) }
-        guard rows.isEmpty || schema.version == Self.recoveryWriterSchemaVersion else {
+        guard rows.isEmpty || Self.supportsRecoveryProtocol(schema.version) else {
             throw PrivateStoreFailure.make(.integrityFailure, phase: .acquiring)
         }
         var keys = Set<String>()
@@ -2070,7 +2780,7 @@ public actor PrivateStore {
     /// Installation-wide V2 revision used by recovery CAS. The exact store writer instance and
     /// migration lock remain private to Infrastructure.
     func recoveryStoreRevision(schema: StoreSchema) async throws -> StoreRevision {
-        guard schema.version == Self.recoveryWriterSchemaVersion,
+        guard Self.supportsRecoveryProtocol(schema.version),
               case .ready = readiness,
               openedSchema?.id == schema.id, openedSchema?.version == schema.version,
               let context = writerContext else { throw PrivateStoreFailure.make(.unavailable, phase: .acquiring) }
@@ -2097,7 +2807,7 @@ public actor PrivateStore {
         _ subject: HistoricalRecordSubject,
         schema: StoreSchema
     ) async throws -> HistoricalClassificationRecord? {
-        guard schema.version == Self.recoveryWriterSchemaVersion,
+        guard Self.supportsRecoveryProtocol(schema.version),
               case .ready = readiness, openedSchema?.id == schema.id,
               openedSchema?.version == schema.version, let context = writerContext else {
             throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
@@ -2135,7 +2845,7 @@ public actor PrivateStore {
             attemptID: AttemptID(rawValue: request.attemptID)
         )
         let installationScope = try Scope(installationID: self.installationID)
-        guard schema.version == Self.recoveryWriterSchemaVersion,
+        guard Self.supportsRecoveryProtocol(schema.version),
               request.expectedStoreRevision.schemaID == schema.id,
               request.expectedStoreRevision.schemaVersion == schema.version,
               request.expectedStoreRevision.scope == installationScope,
@@ -2832,7 +3542,7 @@ public actor PrivateStore {
         let request = approval.request
         let resource = request.resource
         let scope = resource.key.partition.scope
-        guard schema.version == Self.recoveryWriterSchemaVersion,
+        guard Self.supportsRecoveryProtocol(schema.version),
               case .ready = readiness,
               let openedSchema,
               openedSchema.id == schema.id,
@@ -3135,7 +3845,7 @@ public actor PrivateStore {
         schema: StoreSchema,
         expectedRevision: StoreRevision
     ) async throws -> [RecoveryBindingPayload] {
-        guard schema.version == Self.recoveryWriterSchemaVersion,
+        guard Self.supportsRecoveryProtocol(schema.version),
               expectedRevision.schemaID == schema.id,
               expectedRevision.schemaVersion == schema.version,
               expectedRevision.scope == (try Scope(installationID: installationID)),
@@ -3232,7 +3942,7 @@ public actor PrivateStore {
         recoverySessionID: UUID,
         schema: StoreSchema
     ) async throws -> StoreRevision {
-        guard schema.version == Self.recoveryWriterSchemaVersion,
+        guard Self.supportsRecoveryProtocol(schema.version),
               identity.installationID == installationID,
               expectedStoreRevision.scope == (try Scope(installationID: installationID)),
               expectedStoreRevision.schemaID == schema.id,
@@ -3690,13 +4400,14 @@ public actor PrivateStore {
     /// payload checks used by normal reads, but on the transaction's private context.
     private static func readValidatedRecord(
         key: StoreRecordKey,
+        fingerprint: String? = nil,
         owner: StoreOwner,
         scopeBytes: Data,
         generationsBytes: Data,
         expectedScopeRevision: UInt64,
         in context: NSManagedObjectContext
     ) throws -> OwnerStoreRecord? {
-        let fingerprint = try PrivatePersistenceKey.record(key)
+        let fingerprint = try fingerprint ?? PrivatePersistenceKey.record(key)
         let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
         request.fetchLimit = 2
         request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
@@ -3733,6 +4444,7 @@ public actor PrivateStore {
         generationsBytes: Data,
         operationBytes: Data,
         expectedScopeRevision: UInt64,
+        requireInsert: Bool = false,
         in context: NSManagedObjectContext
     ) throws {
         let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
@@ -3747,6 +4459,7 @@ public actor PrivateStore {
         switch mutation.action {
         case .upsert(let payload):
             if let existing {
+                guard !requireInsert else { throw PrivateStoreFailure.make(.staleGeneration) }
                 let prior = try validateExistingOwnerRecord(
                     existing,
                     mutation: mutation,
@@ -4075,7 +4788,7 @@ extension PrivateStore {
         afterKey: String?,
         schema: StoreSchema
     ) async throws -> PrivateJournalRecoveryRow {
-        guard schema.version == Self.recoveryWriterSchemaVersion,
+        guard Self.supportsRecoveryProtocol(schema.version),
               case .ready = readiness, openedSchema?.id == schema.id,
               openedSchema?.version == schema.version, let context = writerContext,
               let partition = target.partition,
@@ -7066,6 +7779,415 @@ extension PrivateStore {
     }
 }
 
+private extension ConfigurationGenerationCommitWitness {
+    func matches(_ batch: OwnerMutationBatch, ledger: PrivateCommitLedger) -> Bool {
+        scope == batch.scope && generations == batch.generations
+            && batchID == ledger.batchID && scopedRevision == ledger.resultingRevision && mutationDigest == ledger.mutationDigest
+    }
+}
+
+struct ConfigurationGenerationCheckpoint: Sendable {
+    let storeRevision: StoreRevision
+    let state: ConfigurationGenerationAdmissionState
+    let committedReceipts: [ConfigurationGenerationReceipt]
+}
+
+/// Live tickets are deliberately not codable. The writer returns them only after a known save.
+struct ConfigurationGenerationPreparation: Sendable, CustomDebugStringConvertible {
+    let intent: ConfigurationGenerationIntent
+    fileprivate let registrationToken: UUID
+    fileprivate let deadline: MonotonicDeadline
+
+    var debugDescription: String { "ConfigurationGenerationPreparation(<redacted>)" }
+}
+
+struct ConfigurationGenerationDispatch: Sendable, CustomDebugStringConvertible {
+    let intent: ConfigurationGenerationIntent
+    fileprivate let registrationToken: UUID
+    fileprivate let revision: UInt64
+    fileprivate let deadline: MonotonicDeadline
+
+    var debugDescription: String { "ConfigurationGenerationDispatch(<redacted>)" }
+}
+
+private struct RegisteredConfigurationGenerationAuthority: Sendable {
+    let identity: ConfigurationGenerationRegistration
+    let token: UUID
+    let adapter: any ConfigurationGenerationOwnerAuthority
+    let storeAuthority: StoreMigrationAuthority
+
+    func readback(_ intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback {
+        guard identity.owner == intent.registration.owner,
+              identity.authorityID == intent.registration.authorityID else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.userRejected)
+        }
+        do {
+            let readback = try await adapter.readback(of: intent)
+            guard !Task.isCancelled else { throw ConfigurationGenerationAdmissionStorage.failure(.cancelled) }
+            switch readback {
+            case .unavailable, .partial:
+                throw ConfigurationGenerationAdmissionStorage.failure(.unavailable)
+            case .unknown:
+                throw ConfigurationGenerationAdmissionStorage.failure(.unknownOutcome)
+            case .notStarted, .committed:
+                return readback
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch is CancellationError {
+            throw ConfigurationGenerationAdmissionStorage.failure(.cancelled)
+        } catch {
+            throw ConfigurationGenerationAdmissionStorage.failure(.unavailable)
+        }
+    }
+}
+
+/// Core Data invokes its callback on the private queue. Carry task cancellation to that queue
+/// until the save starts. Cancellation after that boundary cannot undo an accepted save.
+private final class ConfigurationGenerationCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool { lock.withLock { cancelled } }
+
+    func cancel() { lock.withLock { cancelled = true } }
+}
+
+extension PrivateStore {
+    /// M01 supplies actual M03/M10 authority. This store never creates or infers one.
+    func registerConfigurationGenerationAuthority(_ adapter: any ConfigurationGenerationOwnerAuthority) async throws -> UUID {
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        guard case .ready = readiness,
+              openedSchema?.version == Self.configurationWriterSchemaVersion,
+              let storeAuthority, storeAuthority.isHeld, !Task.isCancelled else {
+            await gate.release()
+            throw ConfigurationGenerationAdmissionStorage.failure(Task.isCancelled ? .cancelled : .unavailable)
+        }
+        let token = await gate.registerConfigurationGenerationAuthority(
+            adapter, for: processStoreIdentity, storeAuthority: storeAuthority
+        )
+        await gate.release()
+        return token
+    }
+
+    func configurationGenerationCheckpoint() async throws -> ConfigurationGenerationCheckpoint {
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let (schema, context) = try configurationGenerationWriter()
+            let installationID = self.installationID
+            let checkpoint = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                let state = try ConfigurationGenerationAdmissionStorage.read(
+                    schema: schema, installation: installationID, storeRevision: revision, in: context
+                )
+                return try ConfigurationGenerationCheckpoint(
+                    storeRevision: StoreRevision(
+                        schemaID: schema.id, schemaVersion: schema.version, scope: Scope(installationID: installationID),
+                        generations: ContextGenerations(), value: revision
+                    ),
+                    state: state,
+                    committedReceipts: ConfigurationGenerationAdmissionStorage.committedReceipts(
+                        in: state, schema: schema, context: context
+                    )
+                )
+            }
+            await gate.release()
+            return checkpoint
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    func beginConfigurationGenerationTransition(
+        _ intent: ConfigurationGenerationIntent, registrationToken: UUID, deadline: MonotonicDeadline
+    ) async throws -> ConfigurationGenerationPreparation {
+        let (schema, _) = try configurationGenerationWriter()
+        try intent.validate(schema: schema, installation: installationID)
+        guard !deadline.isExpired(at: clock.now()) else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.deadlineExceeded)
+        }
+        let authority = try await configurationGenerationAuthority(registrationToken)
+        guard authority.identity == intent.registration else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.userRejected)
+        }
+        let evidence = try await authority.readback(intent)
+        guard case .notStarted(let digest, let previous, let observation) = evidence,
+              try digest == intent.digest(), previous == intent.previous,
+              PrivatePersistenceKey.isFingerprint(observation) else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+        }
+        try await mutateConfigurationGeneration(
+            registrationToken: registrationToken, deadline: deadline
+        ) { state, revision, context, schema in
+            guard state.pending == nil,
+                  intent.expectedStoreRevision == revision - 1,
+                  intent.expectedAdmissionRevision == state.admissionRevision,
+                  try ConfigurationGenerationAdmissionStorage.receipt(
+                      of: intent.operation.attemptID, schema: schema, installation: state.installationID,
+                      maximumRevision: revision - 1, in: context
+                  ) == nil else { throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration) }
+            let last = try ConfigurationGenerationAdmissionStorage.committedReceipts(in: state, schema: schema, context: context)
+                .first { $0.intent.registration.owner == intent.registration.owner }
+            if let last, last.intent.proposed != intent.previous {
+                throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+            }
+            state.pending = ConfigurationGenerationPending(intent: intent, phase: .pending)
+            return .write(())
+        }
+        guard !Task.isCancelled else { throw ConfigurationGenerationAdmissionStorage.failure(.cancelled) }
+        return ConfigurationGenerationPreparation(intent: intent, registrationToken: registrationToken, deadline: deadline)
+    }
+
+    func dispatchConfigurationGenerationTransition(
+        _ preparation: ConfigurationGenerationPreparation
+    ) async throws -> ConfigurationGenerationDispatch {
+        let revision = try await mutateConfigurationGeneration(
+            registrationToken: preparation.registrationToken, deadline: preparation.deadline
+        ) { state, next, _, _ in
+            guard var pending = state.pending, pending.intent == preparation.intent,
+                  pending.phase == .pending, state.recordedAtStoreRevision == next - 1 else {
+                throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+            }
+            pending.phase = .dispatched
+            pending.dispatchRevision = next
+            state.pending = pending
+            return .write(next)
+        }
+        guard !Task.isCancelled else { throw ConfigurationGenerationAdmissionStorage.failure(.unknownOutcome) }
+        return ConfigurationGenerationDispatch(
+            intent: preparation.intent, registrationToken: preparation.registrationToken,
+            revision: revision, deadline: preparation.deadline
+        )
+    }
+
+    func commitConfigurationGenerationOwner(
+        _ batch: OwnerMutationBatch, expectedRevision: StoreRevision, dispatch: ConfigurationGenerationDispatch
+    ) async throws -> CommitReceipt {
+        try await commit(batch, expectedRevision: expectedRevision, configuration: nil, generationDispatch: dispatch)
+    }
+
+    func markConfigurationGenerationUnknown(
+        _ intent: ConfigurationGenerationIntent, registrationToken: UUID
+    ) async throws {
+        let authority = try await configurationGenerationAuthority(registrationToken)
+        guard authority.identity.owner == intent.registration.owner,
+              authority.identity.authorityID == intent.registration.authorityID else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.userRejected)
+        }
+        try await mutateConfigurationGeneration(registrationToken: registrationToken) { state, _, _, _ in
+            guard var pending = state.pending, pending.intent == intent, pending.phase != .pending else {
+                throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+            }
+            if pending.phase == .unknown { return .read(()) }
+            pending.phase = .unknown
+            state.pending = pending
+            return .write(())
+        }
+    }
+
+    /// Exact recorded receipts reconcile read-only. A new completion must prove the pending
+    /// intent and owner CAS witness again, even after an unknown response or process restart.
+    func reconcileConfigurationGenerationTransition(
+        _ intent: ConfigurationGenerationIntent, registrationToken: UUID
+    ) async throws -> ConfigurationGenerationReceipt {
+        let authority = try await configurationGenerationAuthority(registrationToken)
+        guard authority.identity.owner == intent.registration.owner,
+              authority.identity.authorityID == intent.registration.authorityID else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.userRejected)
+        }
+        let checkpoint = try await configurationGenerationCheckpoint()
+        let pending = checkpoint.state.pending
+        // An exact terminal retry has no authority to mutate, even when a later attempt is active.
+        let evidence: ConfigurationGenerationReadback? = pending?.intent == intent ? try await authority.readback(intent) : nil
+        return try await mutateConfigurationGeneration(registrationToken: registrationToken) { state, revision, context, schema in
+            if let prior = try ConfigurationGenerationAdmissionStorage.receipt(
+                of: intent.operation.attemptID, schema: schema, installation: state.installationID,
+                maximumRevision: revision - 1, in: context
+            ) {
+                guard prior.intent == intent else { throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration) }
+                return .read(prior)
+            }
+
+            guard let current = state.pending, current == pending, current.intent == intent, let evidence else {
+                throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+            }
+            let digest = try intent.digest()
+            let witness: ConfigurationGenerationCommitWitness?
+            let observation: String
+            switch evidence {
+            case .notStarted(let observedIntent, let previous, let observedDigest)
+                    where current.phase == .pending && observedIntent == digest && previous == intent.previous:
+                witness = nil
+                observation = observedDigest
+            case .committed(let observedIntent, let proposed, let commit, let observedDigest)
+                    where current.phase != .pending && observedIntent == digest && proposed == intent.proposed
+                        && current.ownerCommit == commit:
+                witness = commit
+                observation = observedDigest
+            default:
+                throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+            }
+            guard PrivatePersistenceKey.isFingerprint(observation) else {
+                throw ConfigurationGenerationAdmissionStorage.failure(.integrityFailure)
+            }
+            // mutateConfigurationGeneration advances the control revision in the same save.
+            let (admissionRevision, overflow) = state.admissionRevision.addingReportingOverflow(1)
+            guard !overflow else { throw ConfigurationGenerationAdmissionStorage.failure(.invariantViolation) }
+            let receipt = ConfigurationGenerationReceipt(
+                intent: intent, ownerCommit: witness, observationDigest: observation,
+                admissionRevision: admissionRevision, recordedAtStoreRevision: revision
+            )
+            try ConfigurationGenerationAdmissionStorage.insert(receipt, in: context)
+            state.pending = nil
+            if witness != nil {
+                switch intent.registration.owner {
+                case .accounts: state.accountsReceipt = intent.operation.attemptID
+                case .devices: state.devicesReceipt = intent.operation.attemptID
+                }
+            }
+            return .write(receipt)
+        }
+    }
+
+    private func configurationGenerationAuthority(_ token: UUID) async throws -> RegisteredConfigurationGenerationAuthority {
+        guard !Task.isCancelled else { throw ConfigurationGenerationAdmissionStorage.failure(.cancelled) }
+        guard let authority = await PrivateStoreProcessGate.shared.configurationGenerationAuthority(
+            token, store: processStoreIdentity
+        ) else { throw ConfigurationGenerationAdmissionStorage.failure(.unavailable) }
+        return authority
+    }
+
+    private func prepareConfigurationGenerationAdmission(
+        at observedStoreRevision: StoreRevision, scope: Scope, generations: ContextGenerations
+    ) async throws -> [UUID] {
+        let checkpoint = try await configurationGenerationCheckpoint()
+        guard checkpoint.storeRevision == observedStoreRevision else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+        }
+        guard checkpoint.state.pending == nil else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.unavailable)
+        }
+        var registrations: [UUID] = []
+        for receipt in checkpoint.committedReceipts {
+            guard let authority = await PrivateStoreProcessGate.shared.configurationGenerationAuthority(
+                receipt.intent.registration.owner, store: processStoreIdentity
+            ) else { throw ConfigurationGenerationAdmissionStorage.failure(.unavailable) }
+            let readback = try await authority.readback(receipt.intent)
+            guard try receipt.validates(readback),
+                  receipt.intent.proposed.corroborates(generations, in: scope, owner: receipt.intent.registration.owner)
+            else {
+                throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
+            }
+            registrations.append(authority.token)
+        }
+        return registrations
+    }
+
+    private func configurationGenerationWriter() throws -> (StoreSchema, NSManagedObjectContext) {
+        guard case .ready = readiness, let schema = openedSchema,
+              schema.version == Self.configurationWriterSchemaVersion, let context = writerContext else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.unavailable)
+        }
+        return (schema, context)
+    }
+
+    private enum ConfigurationGenerationChange<Value: Sendable>: Sendable {
+        case read(Value), write(Value)
+    }
+
+    private func mutateConfigurationGeneration<Value: Sendable>(
+        registrationToken: UUID,
+        deadline: MonotonicDeadline? = nil,
+        _ change: @escaping @Sendable (
+            inout ConfigurationGenerationAdmissionState, UInt64, NSManagedObjectContext, StoreSchema
+        ) throws -> ConfigurationGenerationChange<Value>
+    ) async throws -> Value {
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquireAdmissionBarrier()
+        do {
+            let (schema, context) = try configurationGenerationWriter()
+            guard await gate.hasConfigurationGenerationAuthorities([registrationToken], store: processStoreIdentity) else {
+                throw ConfigurationGenerationAdmissionStorage.failure(.unavailable)
+            }
+            let installationID = self.installationID
+            let clock = self.clock
+            let cancellation = ConfigurationGenerationCancellation()
+            let fault = armedFault
+            switch fault {
+            case .diskFullBeforeSave, .saveFailedBeforeCommit, .unknownBeforeSave, .unknownAfterSave: armedFault = .none
+            default: break
+            }
+            try applyFileProtectionIfPresent(phase: .beforeCommit)
+            let (value, changed) = try await withTaskCancellationHandler {
+                try await context.perform {
+                    var saving = false
+                    do {
+                        guard !cancellation.isCancelled else { throw ConfigurationGenerationAdmissionStorage.failure(.cancelled) }
+                        context.refreshAllObjects()
+                        let revision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                        let (next, overflow) = revision.addingReportingOverflow(1)
+                        guard !overflow else { throw ConfigurationGenerationAdmissionStorage.failure(.invariantViolation) }
+                        var state = try ConfigurationGenerationAdmissionStorage.read(
+                            schema: schema, installation: installationID, storeRevision: revision, in: context
+                        )
+                        switch try change(&state, next, context, schema) {
+                        case .read(let value):
+                            return (value, false)
+                        case .write(let value):
+                            try state.advance(to: next)
+                            try ConfigurationGenerationAdmissionStorage.write(state, in: context)
+                            try Self.incrementStoreRevision(schema: schema, installationID: installationID, in: context)
+                            guard !cancellation.isCancelled else { throw ConfigurationGenerationAdmissionStorage.failure(.cancelled) }
+                            if let deadline, deadline.isExpired(at: clock.now()) {
+                                throw ConfigurationGenerationAdmissionStorage.failure(.deadlineExceeded)
+                            }
+                            switch fault {
+                            case .diskFullBeforeSave, .saveFailedBeforeCommit:
+                                throw ConfigurationGenerationAdmissionStorage.failure(.persistenceFailure)
+                            case .unknownBeforeSave:
+                                throw ConfigurationGenerationAdmissionStorage.failure(.unknownOutcome)
+                            default: break
+                            }
+                            saving = true
+                            try context.save()
+                            if fault == .unknownAfterSave {
+                                throw ConfigurationGenerationAdmissionStorage.failure(.unknownOutcome)
+                            }
+                            return (value, true)
+                        }
+                    } catch {
+                        context.rollback()
+                        context.refreshAllObjects()
+                        if saving { throw ConfigurationGenerationAdmissionStorage.failure(.unknownOutcome) }
+                        if let failure = error as? Failure { throw failure }
+                        throw ConfigurationGenerationAdmissionStorage.failure(.persistenceFailure)
+                    }
+                }
+            } onCancel: {
+                cancellation.cancel()
+            }
+            if changed {
+                do {
+                    try applyFileProtectionIfPresent(phase: .afterCommit)
+                } catch {
+                    readiness = .unavailable(ConfigurationGenerationAdmissionStorage.failure(.persistenceFailure))
+                    throw ConfigurationGenerationAdmissionStorage.failure(.unknownOutcome)
+                }
+            }
+            await gate.release()
+            return value
+        } catch {
+            await gate.release()
+            if let failure = error as? Failure { throw failure }
+            throw ConfigurationGenerationAdmissionStorage.failure(.persistenceFailure)
+        }
+    }
+}
+
 private struct PrivateStoreSystemClock: MonotonicClock {
     func now() -> MonotonicInstant {
         MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
@@ -7160,6 +8282,50 @@ actor PrivateStoreProcessGate {
     private var reservationStates: [InstallationID: ReservationState] = [:]
     private var currentProcessTemporalIncarnations: [String: [String: PrivateTemporalRecordIncarnation]] = [:]
     private let committedEventChanges = CommittedEventChangeSignal()
+    private var configurationGenerationAuthorities: [String: [ConfigurationGenerationOwner: RegisteredConfigurationGenerationAuthority]] = [:]
+
+    fileprivate func registerConfigurationGenerationAuthority(
+        _ adapter: any ConfigurationGenerationOwnerAuthority, for store: String, storeAuthority: StoreMigrationAuthority
+    ) -> UUID {
+        let identity = adapter.registration
+        let token = UUID()
+        // The lifecycle normally removes these when the coordinator closes. Prune deallocated
+        // coordinators too, without retaining a stale registration for a subsequent open.
+        configurationGenerationAuthorities = configurationGenerationAuthorities.compactMapValues { entries in
+            let live = entries.filter { $0.value.storeAuthority.isHeld }
+            return live.isEmpty ? nil : live
+        }
+        configurationGenerationAuthorities[store, default: [:]][identity.owner] = RegisteredConfigurationGenerationAuthority(
+            identity: identity, token: token, adapter: adapter, storeAuthority: storeAuthority
+        )
+        return token
+    }
+
+    fileprivate func removeConfigurationGenerationAuthorities(for storeAuthority: StoreMigrationAuthority) {
+        configurationGenerationAuthorities = configurationGenerationAuthorities.compactMapValues { entries in
+            let others = entries.filter { $0.value.storeAuthority !== storeAuthority && $0.value.storeAuthority.isHeld }
+            return others.isEmpty ? nil : others
+        }
+    }
+
+    fileprivate func configurationGenerationAuthority(
+        _ owner: ConfigurationGenerationOwner, store: String
+    ) -> RegisteredConfigurationGenerationAuthority? {
+        guard let registration = configurationGenerationAuthorities[store]?[owner],
+              registration.storeAuthority.isHeld else { return nil }
+        return registration
+    }
+
+    fileprivate func configurationGenerationAuthority(
+        _ token: UUID, store: String
+    ) -> RegisteredConfigurationGenerationAuthority? {
+        configurationGenerationAuthorities[store]?.values.first { $0.token == token && $0.storeAuthority.isHeld }
+    }
+
+    fileprivate func hasConfigurationGenerationAuthorities(_ tokens: [UUID], store: String) -> Bool {
+        tokens.allSatisfy { configurationGenerationAuthority($0, store: store) != nil }
+    }
+
 
 #if DEBUG
     private var queuedEntryObservers: [CheckedContinuation<Void, Never>] = []
@@ -7879,7 +9045,7 @@ private enum PrivateCommitIdentityBuilder {
 }
 
 private enum PrivateOwnerMutationCodec {
-    static func encode(_ batch: OwnerMutationBatch) throws -> PrivateEncodedBatch {
+    static func encode(_ batch: OwnerMutationBatch, configurationDigest: String? = nil) throws -> PrivateEncodedBatch {
         let mutations: [OwnerStoreMutation]
         switch batch {
         case .ownerChanges(let plan):
@@ -7913,10 +9079,15 @@ private enum PrivateOwnerMutationCodec {
         var result: [PrivateEncodedMutation] = []
         result.reserveCapacity(mutations.count)
         for mutation in mutations {
-            let fingerprint = try PrivatePersistenceKey.record(mutation.key)
+            let fingerprint: String
+            if configurationDigest != nil, case .upsert(.configuration(let snapshot)) = mutation {
+                fingerprint = try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope)
+            } else {
+                fingerprint = try PrivatePersistenceKey.record(mutation.key)
+            }
             switch mutation {
             case .upsert(let record):
-                let payload = try PrivateOwnerRecordCodec.encode(record)
+                let payload = try PrivateOwnerRecordCodec.encode(record, configurationDigest: configurationDigest)
                 totalBytes += payload.data.count
                 guard payload.data.count <= PrivateStore.maximumEncodedRecordBytes else {
                     throw PrivateStoreFailure.make(.invalidInput, operation: batch.operation, scope: batch.scope)
@@ -7945,6 +9116,7 @@ private enum PrivateOwnerRecordCodec {
     private static let version: Int64 = 1
     private static let formatIdentifier = "com.bystore.persistence.owner-record"
     private static let configurationRecordCode: Int16 = 1
+    private static let configurationRetentionRecordCode: Int16 = 19
     private static let accountRecordCode: Int16 = 2
     private static let teamMembershipRecordCode: Int16 = 3
     private static let sessionRecordCode: Int16 = 4
@@ -7963,13 +9135,26 @@ private enum PrivateOwnerRecordCodec {
     private static let notificationProjectionRecordCode: Int16 = 17
     private static let widgetProjectionRecordCode: Int16 = 18
 
-    static func encode(_ record: OwnerStoreRecord) throws -> PrivateEncodedOwnerRecord {
+    static func isConfigurationSnapshot(_ typeCode: Int16) -> Bool {
+        typeCode == configurationRecordCode
+    }
+
+    static var configurationSnapshotTypeCode: Int16 { configurationRecordCode }
+    static var configurationRetentionTypeCode: Int16 { configurationRetentionRecordCode }
+
+    static func encode(_ record: OwnerStoreRecord, configurationDigest: String? = nil) throws -> PrivateEncodedOwnerRecord {
         switch record {
         case .configuration(let value):
             return try encoded(
                 ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
                 recordTypeCode: configurationRecordCode,
-                payload: try PrivatePersistenceKey.encode(PrivateConfigSnapshotPayload(value))
+                payload: try PrivatePersistenceKey.encode(PrivateConfigSnapshotPayload(value, requestDigest: configurationDigest))
+            )
+        case .configurationRetention(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: configurationRetentionRecordCode,
+                payload: try PrivatePersistenceKey.encode(value)
             )
         case .account(let value):
             return try encoded(
@@ -8092,6 +9277,25 @@ private enum PrivateOwnerRecordCodec {
         }
     }
 
+    static func configurationSnapshot(typeCode: Int16, version: Int64, payload: Data) throws -> PrivateConfigSnapshotPayload {
+        guard isConfigurationSnapshot(typeCode),
+              payload.count <= PrivateStore.maximumEncodedRecordBytes,
+              version == Self.version else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        do {
+            let envelope = try PrivatePersistenceKey.decode(PrivateOwnerRecordEnvelope.self, from: payload)
+            guard envelope.formatIdentifier == formatIdentifier,
+                  envelope.formatVersion == version,
+                  envelope.recordTypeCode == typeCode else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return try PrivatePersistenceKey.decode(PrivateConfigSnapshotPayload.self, from: envelope.payload)
+        } catch {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+    }
+
     static func decode(typeCode: Int16, version: Int64, payload: Data) throws -> OwnerStoreRecord {
         guard payload.count <= PrivateStore.maximumEncodedRecordBytes else {
             throw PrivateStoreFailure.make(.integrityFailure)
@@ -8108,6 +9312,9 @@ private enum PrivateOwnerRecordCodec {
             }
             if typeCode == configurationRecordCode {
                 return .configuration(try PrivatePersistenceKey.decode(PrivateConfigSnapshotPayload.self, from: envelope.payload).value)
+            }
+            if typeCode == configurationRetentionRecordCode {
+                return .configurationRetention(try PrivatePersistenceKey.decode(ConfigurationRetainedReference.self, from: envelope.payload))
             }
             if typeCode == accountRecordCode {
                 return .account(try PrivatePersistenceKey.decode(PrivateAccountRecordPayload.self, from: envelope.payload).value)
@@ -11126,12 +12333,15 @@ private struct PrivateConfigSnapshotPayload: Codable, Sendable {
     let scope: SettingScope
     let settings: [PrivateConfigurationSettingPayload]
     let compatibilityEntries: [PrivateConfigurationCompatibilityPayload]
+    /// Absent on legacy rows. Those settings remain readable but cannot prove an exact retry.
+    let requestDigest: String?
 
-    init(_ snapshot: ConfigSnapshot) {
+    init(_ snapshot: ConfigSnapshot, requestDigest: String? = nil) {
         id = snapshot.id
         scope = snapshot.scope
         settings = snapshot.settings.map(PrivateConfigurationSettingPayload.init)
         compatibilityEntries = snapshot.compatibilityEntries.map(PrivateConfigurationCompatibilityPayload.init)
+        self.requestDigest = requestDigest
     }
 
     var value: ConfigSnapshot {
@@ -11151,7 +12361,19 @@ private struct PrivateConfigSnapshotPayload: Codable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
-        try Self.requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        let digestKey = PrivateStoreCodingKey("requestDigest")
+        var expected = Set(Keys.allCases.map(\.rawValue))
+        if container.contains(digestKey) {
+            let digest = try container.decode(String.self, forKey: digestKey)
+            guard PrivatePersistenceKey.isFingerprint(digest) else {
+                throw DecodingError.dataCorruptedError(forKey: digestKey, in: container, debugDescription: "Invalid configuration request digest.")
+            }
+            requestDigest = digest
+            expected.insert(digestKey.stringValue)
+        } else {
+            requestDigest = nil
+        }
+        try Self.requireExactKeys(container, expected: expected, decoder: decoder)
         id = try container.decode(ConfigSnapshotID.self, forKey: PrivateStoreCodingKey("id"))
         scope = try container.decode(SettingScope.self, forKey: PrivateStoreCodingKey("scope"))
         settings = try container.decode([PrivateConfigurationSettingPayload].self, forKey: PrivateStoreCodingKey("settings"))
@@ -11167,6 +12389,7 @@ private struct PrivateConfigSnapshotPayload: Codable, Sendable {
         try container.encode(scope, forKey: PrivateStoreCodingKey("scope"))
         try container.encode(settings, forKey: PrivateStoreCodingKey("settings"))
         try container.encode(compatibilityEntries, forKey: PrivateStoreCodingKey("compatibilityEntries"))
+        try container.encodeIfPresent(requestDigest, forKey: PrivateStoreCodingKey("requestDigest"))
     }
 
     private static func requireExactKeys(
@@ -11534,11 +12757,19 @@ enum PrivatePersistenceKey {
         return fingerprint(material)
     }
 
+    static func configurationSnapshot(id: ConfigSnapshotID, scope: SettingScope) throws -> String {
+        guard id.scope == scope.identity else { throw PrivateStoreFailure.make(.integrityFailure) }
+        guard let provider = scope.providerID else { return try record(.configuration(id)) }
+        let key = KeyMaterial(owner: ownerCode(.configuration), kind: 1, components: [try encode(id), try encode(provider)])
+        return fingerprint(try encode(key))
+    }
+
     static func record(_ key: StoreRecordKey) throws -> String {
         let kind: Int16
         let components: [Data]
         switch key {
         case .configuration(let value): kind = 1; components = [try encode(value)]
+        case .configurationRetention(let value): kind = 19; components = [try encode(value)]
         case .account(let value): kind = 2; components = [try encode(value)]
         case .teamMembership(let value): kind = 3; components = [try encode(value)]
         case .session(let value): kind = 4; components = [try encode(value)]
@@ -11583,7 +12814,11 @@ enum PrivatePersistenceKey {
         }
     }
 
-    private static func fingerprint(_ data: Data) -> String {
+    static func isFingerprint(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
+    static func fingerprint(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

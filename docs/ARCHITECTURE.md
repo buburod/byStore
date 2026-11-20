@@ -2205,6 +2205,8 @@ then invokes the composed `ResourceRecoveryCoordinatorPort`
 under [CON-M17 resource recovery](#con-m17-resource-recovery).
 M01 uses the report to gate affected work and preserves last-good state when recovery remains pending. App composition
 injects owner ports through Domain, without new feature-to-feature dependencies or a change to `AppShellPort`.
+[ADR-028](DECISIONS.md#adr-028) requires the shared M17 generation gate before admitting affected mutations.
+At startup, configuration writes remain unavailable until M01 restores the durable gate and both owner authorities.
 Scene cancellation detaches observers; explicit user cancellation goes to the operation owner.
 Background/foreground starts/stops M14 services and invalidates stale live probes. Reject malformed/expired callbacks,
 unavailable scenes and headless decisions. Persist only onboarding and nonsecret restoration refs through M02.
@@ -2248,6 +2250,42 @@ identities and deletion. Forbidden: all unlisted feature dependencies and shared
 **Tests:** T01,T14,T15; **RUNTIME_PENDING:** G01,G13. **Source
 baseline:** [EV-07](#ev-07), [EV-08](#ev-08), [EV-31](#ev-31).
 
+**Protected import allocation (BST-CFG-0003).** `importCandidate` remains an opaque `ArtifactRef` API. M02 owns the
+configuration snapshot and the retained-reference metadata it commits with that snapshot; its bounded recovery
+inventory describes those M02 records only and cannot establish the original artifact's lifecycle or authorize its
+release. M08, implemented by BST-ART-0001, owns the original artifact and must provide the bounded protected reader /
+lease and independent retention approval. BST-APP-0005 supplies an initial injection seam only. BST-APP-0057 registers
+the actual M08 authority, and BST-APP-0056 composes M02's retained-reference inventory with the M08 authority and M17
+recovery mechanics. M01 registers owners but never manufactures approval. Until those production owners are composed,
+protected import and original-owner resolution remain typed unavailable; local injected tests are synthetic evidence.
+
+Saved settings use the full `SettingScope` and configuration revision. Where the account scope carries a
+provider, include its ID in the private key and require the full scope when reading a snapshot or receipt.
+The shared `ConfigSnapshotID` signature remains unchanged. Recorded operation generations fence new work.
+A verified current generation can read saved preferences for the same logical scope across session or pairing
+renewal. It never inherits a prior generation's lease or permission. Reset resolves the accepted default in a new
+snapshot and preserves any independent artifact hold until original-owner release is authorized.
+
+The M02 retained-reference inventory reads metadata for the requested recovery `Scope` in the private store.
+The cursor binds that scope, page size, exact persistent-store identity and installation-wide `StoreRevision`.
+The store issues it after validating entries. It has no public initializer, serialization or session cache.
+Each page fetches one ordered batch of up to 129 row identities including its lookahead and validates at most
+128 payloads, reading one payload at a time. This avoids repeating a sorted search for each row while bounding
+payload materialization. Out-of-scope retained rows are validated for ownership and integrity without returning
+their values, so an empty page may continue. A committed write can conservatively invalidate a continuation even
+if it affects an unrelated scope. Reopening the same store preserves a current cursor. Invalid, cancelled, stale,
+unavailable, unknown, unsupported and corrupt observations remain explicit non-terminal outcomes.
+Terminal coverage applies to M02 metadata only. Original artifact availability, owner attestation and release
+depend on the authoritative M08 lifecycle and M17 recovery policy.
+
+[ADR-028](DECISIONS.md#adr-028) adopts the shared durable configuration and owner generation admission
+protocol. The current M02 implementation compares the installation checkpoint and scoped CAS at the
+writer. It saves request digest, settings and optional retention metadata in the same transaction. The
+durable pending-transition record and incompatible-writer rejection remain implementation requirements.
+`ConfigurationGenerationFenceCoordinator` supplies fixture evidence confined to one process. Production
+admission requires restored, registered M03/M10 owners and closed admission whenever the live authority cannot
+prove its state.
+
 <a id="m03"></a>
 <a id="con-m03"></a>
 
@@ -2282,7 +2320,9 @@ is needed. Candidate records carry scoped protected references and allowlisted m
 login/2FA per account. Fresh SRP client per attempt, server proof precedes accepted session/key use. Network cancel
 stops future requests and ignores late stale callbacks; never persist 2FA/password by default. Scope changes drain
 dependent mutations before generation increment. Logout durably revokes local leases/tokens; key/ADI retention is
-explicit and separate from account removal. Portal remote logout/revocation is never implied.
+explicit and separate from account removal. Portal remote logout/revocation is never implied. Account,
+session and team changes, including transfer promotion and restoration, enter [ADR-028](DECISIONS.md#adr-028)
+admission before the owner can publish a new generation.
 
 **Dependencies:** M04,M05,M17. **Owned state / persistence:** P02; [domain/storage rules](#domain-model-and-identity)
 refine identities and deletion. Forbidden: all unlisted feature dependencies and shared-policy violations above.
@@ -2557,7 +2597,9 @@ choices, journals, URL callbacks or diagnostic DTOs.
 live device session; no actor reentrancy around a raw handle. Target/backend/record/route generation change drains
 leases then rebuilds. Unsupported request fails before mutation, never switches backend automatically. Cancel stops
 scheduling, invokes native safe cancel only where proven, drains then destroys service→stream→session→provider. Pairing
-credentials are vault encrypted; callbacks redact PIN/records.
+credentials are vault encrypted; callbacks redact PIN/records. Changes to the durable device or pairing
+generation, including reconnects that change the generation and record replacement, use the
+[ADR-028](DECISIONS.md#adr-028) writer admission.
 
 **Dependencies:** M17. **Owned state / persistence:** P07,P11,P12; [domain/storage rules](#domain-model-and-identity)
 refine identities and deletion. Forbidden: all unlisted feature dependencies and shared-policy violations above.
@@ -2803,6 +2845,13 @@ identities and deletion. Forbidden: all unlisted feature dependencies and shared
 **CON-M17: ACCEPTED.** Own mechanics: private Core Data/SQLite, scoped Security vault, protected files, migrations,
 atomic DTO publish and journal/outbox/lock transactions. Domain owners retain policy and entity write authority.
 
+For the M02 protected-import allocation, M17 persists only the owner-issued retained-reference metadata and its
+exact recovery binding. The deterministic codec is Infrastructure-private; protected bytes and secret material never
+enter the record. Recovery discovery recognizes the retained artifact family through the existing binding snapshot,
+while the original M08 owner remains responsible for inventory, retention and release approval. Missing owner
+registration, holder evidence or the M01 generation fence is an unavailable/fail-closed condition, not an empty
+inventory or a synthetic approval.
+
 ```swift
 protocol PersistenceSecurityPort: Sendable {
     func open(_ schema: StoreSchema) async throws -> StoreReadiness
@@ -2851,7 +2900,11 @@ containers, so they cannot open the app's private store through the shipped targ
 authorized writer; the process gate serializes its Core Data writer lane and independent store actors. The role marker
 is a defense-in-depth target check, while the app sandbox and nonshared store location provide process isolation. This
 architecture does not authorize cross-process Core Data writers. Any future shared-writer topology requires a separate
-accepted design and independent-process qualification before access is added.
+accepted design and independent-process qualification before access is added. The current V2 upgrade
+inspection denies a second simultaneously attached coordinator for the same store. Local repositories
+can share the admitted writer. Reopening creates a fresh context and restores durable revisions.
+[ADR-028](DECISIONS.md#adr-028) specifies the additional writer version and exact owner transition
+evidence required before enabling generation admission in production.
 
 **Migration and staged-resource recovery:** `PrivateStore.open` acquires a protected cross-process migration lock,
 recovers durable attempt evidence, and inspects installation/schema identity before it creates a writable Core Data

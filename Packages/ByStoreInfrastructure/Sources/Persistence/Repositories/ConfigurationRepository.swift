@@ -1,0 +1,1266 @@
+import Foundation
+@_spi(PrivateStore) import ByStoreDomain
+
+/// Typed reason that an M02 retained-reference inventory cannot claim complete coverage.
+/// These results describe Configuration's metadata scan only; they are not M08 artifact outcomes.
+public enum ConfigurationRetainedReferenceInventoryIssue: String, Hashable, Sendable {
+    case invalidRequest
+    case partial
+    case unavailable
+    case stale
+    case unknown
+    case unsupported
+    case corrupt
+    case cancelled
+}
+
+/// A validated M02 metadata row. `reference` contains opaque owner references and approval
+/// metadata, never protected artifact bytes. M02 does not verify that the original M08 artifact
+/// still exists or remains authorized for retention.
+public struct ConfigurationRetainedReferenceInventoryEntry: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public enum OriginalArtifactAvailability: String, Hashable, Sendable {
+        case notVerifiedByConfiguration
+    }
+
+    public let reference: ConfigurationRetainedReference
+    public let recordOperation: OperationIdentity
+    public let recordRevision: UInt64
+    public let originalArtifactAvailability: OriginalArtifactAvailability
+
+    init(
+        reference: ConfigurationRetainedReference,
+        recordOperation: OperationIdentity,
+        recordRevision: UInt64
+    ) {
+        self.reference = reference
+        self.recordOperation = recordOperation
+        self.recordRevision = recordRevision
+        self.originalArtifactAvailability = .notVerifiedByConfiguration
+    }
+
+    public var description: String { "ConfigurationRetainedReferenceInventoryEntry(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Local terminal evidence that M02 enumerated the requested scope at one private-store
+/// revision. It is not a registered M08 owner attestation and cannot authorize resource release.
+public struct ConfigurationRetainedReferenceInventoryCoverage: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let scope: Scope
+    public let revision: StoreRevision
+    public let scannedRecordCount: UInt64
+    public let retainedReferenceCount: UInt64
+
+    init(scope: Scope, revision: StoreRevision, scannedRecordCount: UInt64, retainedReferenceCount: UInt64) {
+        self.scope = scope
+        self.revision = revision
+        self.scannedRecordCount = scannedRecordCount
+        self.retainedReferenceCount = retainedReferenceCount
+    }
+
+    public var description: String { "ConfigurationRetainedReferenceInventoryCoverage(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ConfigurationRetainedReferenceInventoryPageEnd: Hashable, Sendable {
+    case next(ConfigurationRetainedReferenceInventoryCursor)
+    case complete(ConfigurationRetainedReferenceInventoryCoverage)
+    case incomplete(ConfigurationRetainedReferenceInventoryIssue)
+}
+
+/// One bounded page of M02-owned retained-reference metadata. Empty continuation pages are
+/// permitted because the scan keyset also examines validated rows outside the requested scope;
+/// callers must continue until `complete` or stop on an explicit `incomplete` result.
+public struct ConfigurationRetainedReferenceInventoryPage: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public static let maximumPageSize = 128
+
+    public let scope: Scope
+    public let revision: StoreRevision?
+    public let pageSize: Int
+    public let entries: [ConfigurationRetainedReferenceInventoryEntry]
+    public let end: ConfigurationRetainedReferenceInventoryPageEnd
+
+    init(
+        scope: Scope,
+        revision: StoreRevision?,
+        pageSize: Int,
+        entries: [ConfigurationRetainedReferenceInventoryEntry],
+        end: ConfigurationRetainedReferenceInventoryPageEnd
+    ) {
+        self.scope = scope
+        self.revision = revision
+        self.pageSize = pageSize
+        self.entries = entries
+        self.end = end
+    }
+
+    public var description: String { "ConfigurationRetainedReferenceInventoryPage(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// M02's durable owner implementation.  The repository owns orchestration around the existing
+/// M17 private store; it does not introduce a second database, a new Domain model, or an effect
+/// executor for owner settings.
+public actor ConfigurationRepository: ConfigurationPort {
+    public typealias CurrentGenerations = @Sendable (SettingScope) async throws -> ContextGenerations
+
+    private let store: PrivateStore
+    private let storeSchema: StoreSchema
+    private let settingSchema: SettingSchema
+    private let definitions: [SettingID: SettingDefinition]
+    private let generationsProvider: CurrentGenerations
+    private let clock: any MonotonicClock
+    private let generationFence: any ConfigurationGenerationFence
+    private let artifactReader: (any ConfigurationArtifactReader)?
+    private let retentionAuthority: (any ConfigurationRetentionAuthority)?
+
+    /// Creates a repository with independently supplied current-generation evidence.  A frozen
+    /// operation context is never treated as proof that the live account/device generations are
+    /// still current.
+    public init(
+        store: PrivateStore,
+        schema: StoreSchema,
+        settingSchema: SettingSchema,
+        currentGenerations: @escaping CurrentGenerations,
+        clock: any MonotonicClock,
+        generationFence: any ConfigurationGenerationFence,
+        artifactReader: (any ConfigurationArtifactReader)? = nil,
+        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil
+    ) {
+        self.store = store
+        self.storeSchema = schema
+        self.settingSchema = settingSchema
+        self.definitions = Dictionary(uniqueKeysWithValues: settingSchema.registry.descriptors.map {
+            ($0.id, $0.definition)
+        })
+        self.generationsProvider = currentGenerations
+        self.clock = clock
+        self.generationFence = generationFence
+        self.artifactReader = artifactReader
+        self.retentionAuthority = retentionAuthority
+    }
+
+    /// Convenience initializer for deterministic fixtures whose generation source is a fixed,
+    /// explicitly supplied value.  The value is still independent from each request's context.
+    public init(
+        store: PrivateStore,
+        schema: StoreSchema,
+        settingSchema: SettingSchema,
+        currentGenerations: ContextGenerations,
+        clock: any MonotonicClock,
+        generationFence: any ConfigurationGenerationFence,
+        artifactReader: (any ConfigurationArtifactReader)? = nil,
+        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil
+    ) {
+        self.init(
+            store: store,
+            schema: schema,
+            settingSchema: settingSchema,
+            currentGenerations: { _ in currentGenerations },
+            clock: clock,
+            generationFence: generationFence,
+            artifactReader: artifactReader,
+            retentionAuthority: retentionAuthority
+        )
+    }
+
+    public init(
+        store: PrivateStore,
+        schema: StoreSchema,
+        settingSchema: SettingSchema,
+        currentGenerations: ContextGenerations,
+        generationFence: any ConfigurationGenerationFence,
+        artifactReader: (any ConfigurationArtifactReader)? = nil,
+        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil
+    ) {
+        self.init(
+            store: store,
+            schema: schema,
+            settingSchema: settingSchema,
+            currentGenerations: currentGenerations,
+            clock: ConfigurationRepositorySystemClock(),
+            generationFence: generationFence,
+            artifactReader: artifactReader,
+            retentionAuthority: retentionAuthority
+        )
+    }
+
+    /// Compatibility convenience for callers that have the accepted CFG-0001 definitions but
+    /// have not assembled a descriptor registry themselves.  Definition defaults are treated as
+    /// upstream defaults; no byStore override is invented by this initializer.
+    public init(
+        store: PrivateStore,
+        schema: StoreSchema,
+        definitions: [SettingID: SettingDefinition],
+        currentGenerations: @escaping CurrentGenerations,
+        clock: any MonotonicClock,
+        generationFence: any ConfigurationGenerationFence,
+        artifactReader: (any ConfigurationArtifactReader)? = nil,
+        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil
+    ) throws {
+        let descriptors = try definitions.values
+            .sorted { $0.id.rawValue < $1.id.rawValue }
+            .map { try SettingDescriptor(definition: $0) }
+        try self.init(
+            store: store,
+            schema: schema,
+            settingSchema: SettingSchema(descriptors: descriptors),
+            currentGenerations: currentGenerations,
+            clock: clock,
+            generationFence: generationFence,
+            artifactReader: artifactReader,
+            retentionAuthority: retentionAuthority
+        )
+    }
+
+    public init(
+        store: PrivateStore,
+        schema: StoreSchema,
+        definitions: [SettingID: SettingDefinition],
+        currentGenerations: ContextGenerations,
+        clock: any MonotonicClock,
+        generationFence: any ConfigurationGenerationFence,
+        artifactReader: (any ConfigurationArtifactReader)? = nil,
+        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil
+    ) throws {
+        try self.init(
+            store: store,
+            schema: schema,
+            definitions: definitions,
+            currentGenerations: { _ in currentGenerations },
+            clock: clock,
+            generationFence: generationFence,
+            artifactReader: artifactReader,
+            retentionAuthority: retentionAuthority
+        )
+    }
+
+    public init(
+        store: PrivateStore,
+        schema: StoreSchema,
+        definitions: [SettingID: SettingDefinition],
+        currentGenerations: ContextGenerations,
+        generationFence: any ConfigurationGenerationFence,
+        artifactReader: (any ConfigurationArtifactReader)? = nil,
+        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil
+    ) throws {
+        try self.init(
+            store: store,
+            schema: schema,
+            definitions: definitions,
+            currentGenerations: currentGenerations,
+            clock: ConfigurationRepositorySystemClock(),
+            generationFence: generationFence,
+            artifactReader: artifactReader,
+            retentionAuthority: retentionAuthority
+        )
+    }
+
+    public func snapshot(_ scope: SettingScope) async throws -> ConfigSnapshot {
+        let generations = try await currentGenerations(for: scope)
+        try await openStore(scope: scope.identity)
+        if let snapshot = try await store.readLatestConfiguration(
+            scope: scope,
+            generations: generations,
+            schema: storeSchema
+        ) {
+            try await verifyCurrentGenerations(
+                scope: scope,
+                expected: generations,
+                operation: nil
+            )
+            guard snapshot.scope == scope else {
+                throw ConfigurationRepositoryFailure.integrity(scope: scope.identity)
+            }
+            return snapshot
+        }
+        try await verifyCurrentGenerations(
+            scope: scope,
+            expected: generations,
+            operation: nil
+        )
+        return try emptySnapshot(scope: scope)
+    }
+
+    /// Enumerates M02's persisted retained-reference metadata for one exact scope. Pages are
+    /// bounded, ordered by the private store's stable key fingerprint and bound to its
+    /// installation-wide revision. A cursor can continue after the store is reopened because it
+    /// contains no process-local scan/session identifier. This read never checks or changes the
+    /// original artifact owner's lifecycle state, and it never authorizes release or deletion.
+    public func retainedReferenceInventoryPage(
+        for scope: Scope,
+        after cursor: ConfigurationRetainedReferenceInventoryCursor? = nil,
+        limit: Int = ConfigurationRetainedReferenceInventoryPage.maximumPageSize
+    ) async -> ConfigurationRetainedReferenceInventoryPage {
+        guard (1...ConfigurationRetainedReferenceInventoryPage.maximumPageSize).contains(limit) else {
+            return ConfigurationRetainedReferenceInventoryPage(
+                scope: scope,
+                revision: nil,
+                pageSize: limit,
+                entries: [],
+                end: .incomplete(.invalidRequest)
+            )
+        }
+        do {
+            try await openStore(scope: scope)
+            return await store.configurationRetainedReferenceInventoryPage(
+                scope: scope,
+                after: cursor,
+                limit: limit,
+                schema: storeSchema
+            )
+        } catch {
+            let issue: ConfigurationRetainedReferenceInventoryIssue
+            if let failure = error as? Failure {
+                switch failure.code {
+                case .cancelled: issue = .cancelled
+                case .staleGeneration: issue = .stale
+                case .integrityFailure: issue = .corrupt
+                case .invalidInput: issue = .invalidRequest
+                case .unavailable, .persistenceFailure: issue = .unavailable
+                default: issue = .unknown
+                }
+            } else {
+                issue = .unknown
+            }
+            return ConfigurationRetainedReferenceInventoryPage(
+                scope: scope,
+                revision: nil,
+                pageSize: limit,
+                entries: [],
+                end: .incomplete(issue)
+            )
+        }
+    }
+
+    public func preview(_ draft: ConfigDraft, expectedRevision: UInt64) async throws -> ChangePlan {
+        let generations = try await currentGenerations(for: draft.scope)
+        let now = Date()
+        try validateRequestDeadline(draft.context, scope: draft.scope)
+        try await openStore(scope: draft.scope.identity, operation: draft.context.operationID)
+        let current = try await currentSnapshot(
+            scope: draft.scope,
+            generations: generations,
+            operation: draft.context.operationID
+        )
+        try await verifyCurrentGenerations(
+            scope: draft.scope,
+            expected: generations,
+            operation: draft.context.operationID
+        )
+        try validateRequestDeadline(draft.context, scope: draft.scope)
+        let candidate = try ConfigurationCandidate(draft: draft)
+        let schemaValidation = try settingSchema.validate(
+            candidate,
+            against: current,
+            expectedRevision: expectedRevision,
+            currentGenerations: generations,
+            at: now
+        )
+        guard schemaValidation.isValid else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: draft.context.operationID,
+                scope: draft.scope.identity
+            )
+        }
+        let validation = try draft.validate(
+            against: current,
+            definitions: definitions,
+            expectedRevision: expectedRevision,
+            currentGenerations: generations,
+            at: now
+        )
+        guard validation.isValid else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: draft.context.operationID,
+                scope: draft.scope.identity
+            )
+        }
+        return try ChangePlan(id: UUID(), validation: validation)
+    }
+
+    public func commit(_ plan: ChangePlan) async throws -> ConfigSnapshot {
+        let context = plan.validation.context
+        let scope = plan.scope
+        try validateRequestDeadline(context, scope: scope)
+        try await openStore(scope: scope.identity, operation: context.operationID)
+        let initialStoreRevision = try await store.recoveryStoreRevision(schema: storeSchema)
+        let generations = try await currentGenerations(for: scope)
+        guard context.generations == generations else {
+            throw ConfigurationRepositoryFailure.stale(operation: context.operationID, scope: scope.identity)
+        }
+        let current = try await currentSnapshot(
+            scope: scope,
+            generations: generations,
+            operation: context.operationID
+        )
+        try await verifyCurrentGenerations(
+            scope: scope,
+            expected: generations,
+            operation: context.operationID
+        )
+        try validateRequestDeadline(context, scope: scope)
+        let operation = OperationIdentity(
+            operationID: context.operationID,
+            attemptID: AttemptID(rawValue: plan.id)
+        )
+        let requestDigest = try ConfigurationCommitRequest(plan).digest()
+
+        // An unknown-after-save retry may observe a later snapshot after another legitimate
+        // configuration commit. Reconcile against the exact immutable snapshot row and persisted
+        // operation attempt; matching only a revision or service acknowledgement is insufficient.
+        if let committed = try await store.configurationCommit(
+            snapshotID: plan.proposedSnapshotID,
+            scope: scope,
+            generations: generations,
+            schema: storeSchema
+        ) {
+            try await verifyCurrentGenerations(
+                scope: scope,
+                expected: generations,
+                operation: context.operationID
+            )
+            try validateReconciliation(
+                plan,
+                currentGenerations: generations,
+                at: Date()
+            )
+            guard committed.operation == operation, committed.requestDigest == requestDigest else {
+                throw ConfigurationRepositoryFailure.stale(
+                    operation: context.operationID,
+                    scope: scope.identity
+                )
+            }
+            if let importCandidate = plan.importCandidate {
+                guard let retained = try await store.configurationRetention(
+                    id: plan.id,
+                    scope: scope.identity,
+                    generations: generations
+                ),
+                retained.operation == operation,
+                retained.artifact == importCandidate.artifact,
+                retained.state == .retained else {
+                    // A snapshot row without its owner-issued retention receipt is not a
+                    // complete import commit. Do not reinterpret a partial or forged row as a
+                    // successful retry.
+                    throw ConfigurationRepositoryFailure.unknownAfterAuthorityChange(
+                        operation: context.operationID,
+                        scope: scope.identity
+                    )
+                }
+            }
+            return committed.snapshot
+        }
+
+        let proposed = try materialize(plan: plan, current: current)
+
+        try validatePlanAgainstSchema(
+            plan,
+            current: current,
+            generations: generations
+        )
+        try plan.validateForCommit(
+            current: current,
+            currentGenerations: generations,
+            at: Date()
+        )
+        let expectedStoreRevision = try await store.revision(
+            for: scope.identity,
+            generations: generations
+        )
+        try await verifyCurrentGenerations(
+            scope: scope,
+            expected: generations,
+            operation: context.operationID
+        )
+        try validateRequestDeadline(context, scope: scope)
+        let requestDeadline = try mutationDeadline(
+            endingAt: min(context.deadline.instant, plan.authorization?.expiresAt ?? context.deadline.instant),
+            context: context,
+            scope: scope
+        )
+        let preparedRetention = try await prepareRetention(
+            for: plan,
+            current: current,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            deadline: requestDeadline
+        )
+        var mutationSubmitted = false
+        var retentionCleanupAttempted = false
+        do {
+            let deadline: MonotonicDeadline
+            let observedStoreRevision: StoreRevision
+            if let preparedRetention {
+                // M08 may durably prepare its retention approval in the same store. Take the
+                // final checkpoint after that step and prove the original base and owner
+                // generations are still current before using it.
+                observedStoreRevision = try await store.recoveryStoreRevision(schema: storeSchema)
+                let base = try await currentSnapshot(scope: scope, generations: generations, operation: operation.operationID)
+                guard base.id == current.id,
+                      try await store.revision(for: scope.identity, generations: generations) == expectedStoreRevision else {
+                    throw ConfigurationRepositoryFailure.stale(operation: operation.operationID, scope: scope.identity)
+                }
+                try await verifyCurrentGenerations(scope: scope, expected: generations, operation: operation.operationID)
+                let approvalDeadline = try mutationDeadline(
+                    endingAt: preparedRetention.approval.expiresAt, context: context, scope: scope
+                )
+                deadline = MonotonicDeadline(instant: min(
+                    requestDeadline.instant, preparedRetention.lease.deadline.instant, approvalDeadline.instant
+                ))
+            } else {
+                deadline = requestDeadline
+                observedStoreRevision = initialStoreRevision
+            }
+            let mutation = try makeMutation(
+                plan: plan,
+                proposed: proposed,
+                operation: operation,
+                generations: generations,
+                deadline: deadline,
+                retainedReference: preparedRetention?.reference
+            )
+            mutationSubmitted = true
+            let receipt = try await generationFence.withExclusiveMutation(
+                scope: scope.identity,
+                expected: generations,
+                operation: operation,
+                deadline: deadline
+            ) {
+                try await self.store.commitConfiguration(
+                    mutation,
+                    expectedRevision: expectedStoreRevision,
+                    observedStoreRevision: observedStoreRevision,
+                    requestDigest: requestDigest
+                )
+            }
+            switch receipt.disposition {
+            case .committed:
+                do {
+                    try await verifyCurrentGenerations(
+                        scope: scope,
+                        expected: generations,
+                        operation: context.operationID
+                    )
+                } catch let failure as Failure {
+                    // The durable write has already happened. Cancellation does not roll it back
+                    // and the public port promises the committed snapshot after that boundary. Any
+                    // other failure means the authority cannot independently verify the result, so
+                    // surface an unknown effect rather than a pre-commit unavailable/stale result.
+                    if failure.code != .cancelled {
+                        throw ConfigurationRepositoryFailure.unknownAfterAuthorityChange(
+                            operation: context.operationID,
+                            scope: scope.identity
+                        )
+                    }
+                }
+                retentionCleanupAttempted = true
+                do {
+                    try await finishRetention(preparedRetention, committed: true)
+                } catch {
+                    // The store has committed. A temporary lease-cleanup failure is a recovery
+                    // obligation, never ordinary success; exact retry will read the durable row.
+                    throw ConfigurationRepositoryFailure.unknownAfterAuthorityChange(
+                        operation: context.operationID,
+                        scope: scope.identity
+                    )
+                }
+                return proposed
+            case .unknown(let failure):
+                retentionCleanupAttempted = true
+                do {
+                    try await finishRetention(preparedRetention, committed: false, outcomeUnknown: true)
+                } catch {
+                    throw ConfigurationRepositoryFailure.unknownAfterAuthorityChange(
+                        operation: context.operationID,
+                        scope: scope.identity
+                    )
+                }
+                throw failure
+            }
+        } catch {
+            if !retentionCleanupAttempted {
+                let unknown = mutationSubmitted && isUnknownOutcome(error)
+                do {
+                    try await finishRetention(
+                        preparedRetention,
+                        committed: false,
+                        outcomeUnknown: unknown
+                    )
+                } catch {
+                    // Cleanup failures are surfaced so the owner can reconcile an expiring
+                    // lease or approval instead of silently leaking a temporary resource.
+                    throw error
+                }
+            }
+            throw error
+        }
+    }
+
+    private func makeMutation(
+        plan: ChangePlan,
+        proposed: ConfigSnapshot,
+        operation: OperationIdentity,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline,
+        retainedReference: ConfigurationRetainedReference?
+    ) throws -> OwnerMutationPlan {
+        var mutations: [OwnerStoreMutation] = [.upsert(.configuration(proposed))]
+        if let retainedReference {
+            mutations.append(.upsert(.configurationRetention(retainedReference)))
+        }
+        return try OwnerMutationPlan(
+            id: plan.id,
+            owner: .configuration,
+            operation: operation,
+            scope: plan.scope.identity,
+            generations: generations,
+            deadline: deadline,
+            mutations: mutations
+        )
+    }
+
+    private struct PreparedRetention: Sendable {
+        let reader: any ConfigurationArtifactReader
+        let authority: any ConfigurationRetentionAuthority
+        let lease: ConfigurationArtifactLease
+        let approval: ConfigurationRetentionApproval
+        let reference: ConfigurationRetainedReference
+    }
+
+    /// Plans hold no borrowed lease or approval. The owner is consulted again only at commit,
+    /// after bounded content and candidate validation, then the retained reference is committed
+    /// atomically with the active configuration snapshot.
+    private func prepareRetention(
+        for plan: ChangePlan,
+        current: ConfigSnapshot,
+        operation: OperationIdentity,
+        scope: SettingScope,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline
+    ) async throws -> PreparedRetention? {
+        guard let candidateReference = plan.importCandidate else { return nil }
+        guard let reader = artifactReader, let authority = retentionAuthority else {
+            throw ConfigurationRepositoryFailure.unavailable(operation: operation.operationID, scope: scope.identity)
+        }
+        let request = try ConfigurationArtifactReadRequest(
+            artifact: candidateReference.artifact,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            deadline: deadline
+        )
+        let lease = try await reader.acquire(request)
+        var approval: ConfigurationRetentionApproval?
+        do {
+            try lease.validate(request: request, at: clock.now())
+            guard lease.protectedFile.operation == operation else {
+                throw ConfigurationRepositoryFailure.stale(operation: operation.operationID, scope: scope.identity)
+            }
+            let candidate = try await reader.readCandidate(lease)
+            try lease.validate(request: request, at: clock.now())
+            guard candidate.scope == scope,
+                  candidate.baseSnapshotID == current.id,
+                  let candidateContext = candidate.context,
+                  candidateContext.operationID == operation.operationID,
+                  candidateContext.scope == scope.identity,
+                  candidateContext.generations == generations,
+                  candidateContext.configurationRevision == current.revision else {
+                throw ConfigurationRepositoryFailure.stale(
+                    operation: operation.operationID,
+                    scope: scope.identity
+                )
+            }
+            let validation = try settingSchema.validate(
+                candidate,
+                against: current,
+                expectedRevision: current.revision.rawValue,
+                currentGenerations: generations,
+                at: Date()
+            )
+            guard validation.isValid,
+                  validation.normalizedChanges == plan.validation.changes else {
+                throw ConfigurationRepositoryFailure.stale(
+                    operation: operation.operationID,
+                    scope: scope.identity
+                )
+            }
+            let retentionRequest = try ConfigurationRetentionRequest(
+                lease: lease,
+                action: .retain,
+                operation: operation,
+                scope: scope,
+                generations: generations
+            )
+            let issuedApproval = try await authority.authorize(retentionRequest)
+            approval = issuedApproval
+            try issuedApproval.validate(for: retentionRequest, at: Date())
+            let reference = try ConfigurationRetainedReference(
+                id: plan.id,
+                artifact: candidateReference.artifact,
+                approval: issuedApproval,
+                scope: scope.identity
+            )
+            return PreparedRetention(
+                reader: reader,
+                authority: authority,
+                lease: lease,
+                approval: issuedApproval,
+                reference: reference
+            )
+        } catch let primaryError {
+            do {
+                try await cleanupUncommittedImport(
+                    reader: reader,
+                    authority: authority,
+                    lease: lease,
+                    approval: approval
+                )
+            } catch {
+                throw error
+            }
+            throw primaryError
+        }
+    }
+
+    /// Known pre-commit cleanup tries both idempotent owner operations. A failed cleanup remains
+    /// observable even if the other cleanup operation succeeds.
+    private func cleanupUncommittedImport(
+        reader: any ConfigurationArtifactReader,
+        authority: any ConfigurationRetentionAuthority,
+        lease: ConfigurationArtifactLease,
+        approval: ConfigurationRetentionApproval?
+    ) async throws {
+        var firstFailure: (any Error)?
+        do {
+            try await reader.release(lease)
+        } catch {
+            firstFailure = error
+        }
+        if let approval {
+            do {
+                try await authority.abandon(approval)
+            } catch {
+                if firstFailure == nil { firstFailure = error }
+            }
+        }
+        if let firstFailure { throw firstFailure }
+    }
+
+    private func finishRetention(
+        _ prepared: PreparedRetention?,
+        committed: Bool,
+        outcomeUnknown: Bool = false
+    ) async throws {
+        guard let prepared else { return }
+        var firstFailure: (any Error)?
+        do {
+            try await prepared.reader.release(prepared.lease)
+        } catch {
+            firstFailure = error
+        }
+        if !committed, !outcomeUnknown {
+            do {
+                try await prepared.authority.abandon(prepared.approval)
+            } catch {
+                if firstFailure == nil { firstFailure = error }
+            }
+        }
+        if let firstFailure { throw firstFailure }
+    }
+
+    private func isUnknownOutcome(_ error: any Error) -> Bool {
+        guard let failure = error as? Failure else { return true }
+        return failure.code == .unknownOutcome || failure.effectCertainty == .unknown
+    }
+
+    /// PrivateStore validates a monotonic deadline inside its transaction. Convert the frozen
+    /// wall-clock bound only at the final mutation boundary; the repository still checks the
+    /// context before every asynchronous read and before admission.
+    private func mutationDeadline(
+        endingAt expiration: Date,
+        context: FrozenContext,
+        scope: SettingScope
+    ) throws -> MonotonicDeadline {
+        let remaining = expiration.timeIntervalSinceNow
+        guard remaining > 0, remaining.isFinite else {
+            throw ConfigurationRepositoryFailure.expired(
+                operation: context.operationID,
+                scope: scope.identity
+            )
+        }
+        let nanoseconds: UInt64
+        let scaled = remaining * 1_000_000_000
+        if scaled >= Double(UInt64.max) {
+            nanoseconds = UInt64.max
+        } else {
+            nanoseconds = UInt64(max(0, scaled.rounded(.down)))
+        }
+        do {
+            return try MonotonicDeadline.after(nanoseconds: nanoseconds, using: clock)
+        } catch {
+            throw ConfigurationRepositoryFailure.integrity(
+                operation: context.operationID,
+                scope: scope.identity
+            )
+        }
+    }
+
+    private func validateReconciliation(
+        _ plan: ChangePlan,
+        currentGenerations: ContextGenerations,
+        at now: Date
+    ) throws {
+        guard plan.scope == plan.validation.scope,
+              currentGenerations == plan.validation.context.generations,
+              !plan.validation.context.isExpired(at: now) else {
+            throw ConfigurationRepositoryFailure.stale(
+                operation: plan.validation.context.operationID,
+                scope: plan.scope.identity
+            )
+        }
+        guard !Task.isCancelled else {
+            throw ConfigurationRepositoryFailure.cancelled(
+                operation: plan.validation.context.operationID,
+                scope: plan.scope.identity
+            )
+        }
+        if plan.requiresExplicitAuthorization {
+            guard let authorization = plan.authorization else {
+                throw ConfigurationRepositoryFailure.invalid(
+                    operation: plan.validation.context.operationID,
+                    scope: plan.scope.identity
+                )
+            }
+            try authorization.validate(for: plan, at: now)
+        }
+    }
+
+    /// Raw artifact bytes are intentionally not accepted at this boundary.  The approved Domain
+    /// contract supplies only an opaque ArtifactRef. M08 must provide a protected,
+    /// revision-bound holder/reader and original-owner retention authority before configuration
+    /// can stage an import candidate.
+    public func importCandidate(_ file: ArtifactRef, scope: SettingScope) async throws -> ChangePlan {
+        guard let artifactReader, retentionAuthority != nil else {
+            throw ConfigurationRepositoryFailure.unavailable(scope: scope.identity)
+        }
+        let generations = try await currentGenerations(for: scope)
+        try await openStore(scope: scope.identity)
+        let planID = UUID()
+        let operation = OperationIdentity(
+            operationID: OperationID(rawValue: UUID()),
+            attemptID: AttemptID(rawValue: planID)
+        )
+        let current = try await currentSnapshot(
+            scope: scope,
+            generations: generations,
+            operation: operation.operationID
+        )
+        let deadline = try MonotonicDeadline.after(nanoseconds: 60_000_000_000, using: clock)
+        let request = try ConfigurationArtifactReadRequest(
+            artifact: file,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            deadline: deadline
+        )
+        let lease = try await artifactReader.acquire(request)
+        var leaseReleaseAttempted = false
+        do {
+            try lease.validate(request: request, at: clock.now())
+            guard lease.protectedFile.operation == operation else {
+                throw ConfigurationRepositoryFailure.stale(operation: operation.operationID, scope: scope.identity)
+            }
+            let candidate = try await artifactReader.readCandidate(lease)
+            try lease.validate(request: request, at: clock.now())
+            try await verifyCurrentGenerations(scope: scope, expected: generations, operation: operation.operationID)
+            try lease.validate(request: request, at: clock.now())
+            guard candidate.scope == scope,
+                  candidate.baseSnapshotID == current.id,
+                  let candidateContext = candidate.context,
+                  candidateContext.operationID == operation.operationID,
+                  candidateContext.scope == scope.identity,
+                  candidateContext.generations == generations,
+                  candidateContext.configurationRevision == current.revision else {
+                throw ConfigurationRepositoryFailure.stale(
+                    operation: operation.operationID,
+                    scope: scope.identity
+                )
+            }
+            let validation = try settingSchema.validate(
+                candidate,
+                against: current,
+                expectedRevision: current.revision.rawValue,
+                currentGenerations: generations,
+                at: Date()
+            )
+            guard validation.isValid else {
+                throw ConfigurationRepositoryFailure.invalid(operation: operation.operationID, scope: scope.identity)
+            }
+            let draft = try ConfigDraft(
+                scope: scope,
+                baseSnapshotID: current.id,
+                context: candidateContext,
+                changes: validation.normalizedChanges
+            )
+            let draftValidation = try draft.validate(
+                against: current,
+                definitions: definitions,
+                expectedRevision: current.revision.rawValue,
+                currentGenerations: generations,
+                at: Date()
+            )
+            guard draftValidation.isValid else {
+                throw ConfigurationRepositoryFailure.invalid(operation: operation.operationID, scope: scope.identity)
+            }
+            let plan = try ChangePlan(
+                id: planID,
+                validation: draftValidation,
+                importCandidate: try ConfigurationImportCandidate(artifact: file, targetScope: scope)
+            )
+            // A preview retains only the opaque artifact identity. Commit reacquires and
+            // revalidates the bounded lease before obtaining fresh original-owner approval.
+            leaseReleaseAttempted = true
+            try await artifactReader.release(lease)
+            return plan
+        } catch {
+            if !leaseReleaseAttempted {
+                leaseReleaseAttempted = true
+                try await artifactReader.release(lease)
+            }
+            throw error
+        }
+    }
+
+    private func currentGenerations(for scope: SettingScope) async throws -> ContextGenerations {
+        do {
+            let externallyObserved = try await generationsProvider(scope)
+            let fenced = try await generationFence.currentGenerations(for: scope.identity)
+            guard externallyObserved == fenced else {
+                throw ConfigurationRepositoryFailure.stale(scope: scope.identity)
+            }
+            return fenced
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw ConfigurationRepositoryFailure.unavailable(scope: scope.identity)
+        }
+    }
+
+    /// A frozen context is only a claim about the generation at decision time. Every asynchronous
+    /// store boundary rechecks independently supplied authority before this repository publishes
+    /// a snapshot or mutates durable state.
+    private func verifyCurrentGenerations(
+        scope: SettingScope,
+        expected: ContextGenerations,
+        operation: OperationID?
+    ) async throws {
+        guard try await currentGenerations(for: scope) == expected else {
+            throw ConfigurationRepositoryFailure.stale(operation: operation, scope: scope.identity)
+        }
+    }
+
+    private func openStore(scope: Scope, operation: OperationID? = nil) async throws {
+        do {
+            let readiness = try await store.open(storeSchema)
+            switch readiness {
+            case .ready:
+                return
+            case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
+                throw failure
+            case .unsupportedSchema, .migrationRequired:
+                throw ConfigurationRepositoryFailure.unavailable(
+                    operation: operation,
+                    scope: scope
+                )
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw ConfigurationRepositoryFailure.unavailable(operation: operation, scope: scope)
+        }
+    }
+
+    private func currentSnapshot(
+        scope: SettingScope,
+        generations: ContextGenerations,
+        operation: OperationID
+    ) async throws -> ConfigSnapshot {
+        if let snapshot = try await store.readLatestConfiguration(
+            scope: scope,
+            generations: generations,
+            schema: storeSchema
+        ) {
+            guard snapshot.scope == scope else {
+                throw ConfigurationRepositoryFailure.integrity(
+                    operation: operation,
+                    scope: scope.identity
+                )
+            }
+            return snapshot
+        }
+        return try emptySnapshot(scope: scope)
+    }
+
+    private func emptySnapshot(scope: SettingScope) throws -> ConfigSnapshot {
+        let id = ConfigSnapshotID(
+            scope: scope.identity,
+            schemaVersion: settingSchema.version,
+            revision: ConfigurationRevision(rawValue: 0)
+        )
+        return try ConfigSnapshot(id: id, scope: scope, settings: [])
+    }
+
+    private func materialize(plan: ChangePlan, current: ConfigSnapshot) throws -> ConfigSnapshot {
+        guard current.id == plan.baseSnapshotID else {
+            throw ConfigurationRepositoryFailure.stale(
+                operation: plan.validation.context.operationID,
+                scope: plan.scope.identity
+            )
+        }
+        var settings = current.settings
+        for change in plan.validation.changes {
+            guard let descriptor = settingSchema.registry.descriptor(for: change.identity.id),
+                  descriptor.scopes.contains(plan.scope.kind),
+                  descriptor.writer == .configuration else {
+                throw ConfigurationRepositoryFailure.invalid(
+                    operation: plan.validation.context.operationID,
+                    scope: plan.scope.identity
+                )
+            }
+            switch change.action {
+            case .set(let value):
+                let setting = ConfigurationSetting(
+                    identity: SettingIdentity(id: descriptor.id, scope: plan.scope),
+                    value: value,
+                    businessOwner: descriptor.businessOwner
+                )
+                if let index = settings.firstIndex(where: { $0.identity.id == descriptor.id }) {
+                    settings[index] = setting
+                } else {
+                    settings.append(setting)
+                }
+            case .reset:
+                settings.removeAll { $0.identity.id == descriptor.id }
+                if case .value(let value) = descriptor.effectiveDefault {
+                    settings.append(ConfigurationSetting(
+                        identity: SettingIdentity(id: descriptor.id, scope: plan.scope),
+                        value: value,
+                        businessOwner: descriptor.businessOwner
+                    ))
+                }
+            }
+        }
+        for descriptor in settingSchema.registry.descriptors
+            where descriptor.scopes.contains(plan.scope.kind) && descriptor.writer == .configuration {
+            guard settings.first(where: { $0.identity.id == descriptor.id }) == nil else { continue }
+            if case .value(let value) = descriptor.effectiveDefault {
+                settings.append(ConfigurationSetting(
+                    identity: SettingIdentity(id: descriptor.id, scope: plan.scope),
+                    value: value,
+                    businessOwner: descriptor.businessOwner
+                ))
+            }
+        }
+        return try ConfigSnapshot(
+            id: plan.proposedSnapshotID,
+            scope: plan.scope,
+            settings: settings,
+            compatibilityEntries: current.compatibilityEntries
+        )
+    }
+
+    private func validatePlanAgainstSchema(
+        _ plan: ChangePlan,
+        current: ConfigSnapshot,
+        generations: ContextGenerations
+    ) throws {
+        let draft: ConfigDraft
+        do {
+            draft = try ConfigDraft(
+                scope: plan.scope,
+                baseSnapshotID: plan.baseSnapshotID,
+                context: plan.validation.context,
+                changes: plan.validation.changes
+            )
+        } catch {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: plan.validation.context.operationID,
+                scope: plan.scope.identity
+            )
+        }
+        let candidate = try ConfigurationCandidate(draft: draft)
+        let validation = try settingSchema.validate(
+            candidate,
+            against: current,
+            expectedRevision: plan.baseSnapshotID.revision.rawValue,
+            currentGenerations: generations,
+            at: Date()
+        )
+        guard validation.isValid,
+              validation.proposedSnapshotID == plan.proposedSnapshotID,
+              validation.proposedSnapshot == (try? materialize(plan: plan, current: current)) else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: plan.validation.context.operationID,
+                scope: plan.scope.identity
+            )
+        }
+    }
+
+    private func validateRequestDeadline(_ context: FrozenContext, scope: SettingScope) throws {
+        guard !Task.isCancelled else {
+            throw ConfigurationRepositoryFailure.cancelled(
+                operation: context.operationID,
+                scope: scope.identity
+            )
+        }
+        guard !context.isExpired(at: Date()) else {
+            throw ConfigurationRepositoryFailure.expired(
+                operation: context.operationID,
+                scope: scope.identity
+            )
+        }
+    }
+}
+
+/// Only the digest is saved. Include the normalized edits and exact decision and import
+/// identities so a changed request cannot reuse a receipt for the same snapshot revision.
+private struct ConfigurationCommitRequest: Encodable {
+    private struct Artifact: Encodable {
+        let id: ArtifactID
+        let byteCount: UInt64
+        let manifestID: ManifestID?
+        let storageReferenceID: UUID
+    }
+
+    private struct Authorization: Encodable {
+        let decisionID: DecisionID
+        let attemptID: AttemptID
+        let expiresAt: Date
+    }
+
+    let formatVersion = 1
+    let planID: UUID
+    let candidate: ConfigurationCandidate
+    let proposedSnapshotID: ConfigSnapshotID
+    private let artifact: Artifact?
+    private let authorization: Authorization?
+    let affectedOwners: [String]
+    let effects: [String]
+    let transitions: [String]
+    let requiresExplicitAuthorization: Bool
+
+    init(_ plan: ChangePlan) throws {
+        let validation = plan.validation
+        planID = plan.id
+        candidate = try ConfigurationCandidate(draft: ConfigDraft(
+            scope: plan.scope, baseSnapshotID: plan.baseSnapshotID, context: validation.context,
+            changes: validation.changes.sorted { $0.identity.id.rawValue < $1.identity.id.rawValue }
+        ))
+        proposedSnapshotID = plan.proposedSnapshotID
+        artifact = plan.importCandidate.map {
+            let ref = $0.artifact
+            return Artifact(id: ref.id, byteCount: ref.byteCount, manifestID: ref.manifestID, storageReferenceID: ref.storageReferenceID)
+        }
+        authorization = plan.authorization.map {
+            Authorization(decisionID: $0.decisionID, attemptID: $0.attemptID, expiresAt: $0.expiresAt)
+        }
+        affectedOwners = validation.affectedOwners.map(\.rawValue).sorted()
+        effects = validation.effects.map(\.rawValue).sorted()
+        transitions = validation.transitions.map(\.rawValue).sorted()
+        requiresExplicitAuthorization = validation.requiresExplicitAuthorization
+    }
+
+    func digest() throws -> String {
+        PrivatePersistenceKey.fingerprint(try PrivatePersistenceKey.encode(self))
+    }
+}
+
+private struct ConfigurationRepositorySystemClock: MonotonicClock {
+    func now() -> MonotonicInstant {
+        MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+    }
+}
+
+private enum ConfigurationRepositoryFailure {
+    static func make(
+        _ code: FailureCode,
+        domain: FailureDomain = .configuration,
+        phase: FailurePhase = .validating,
+        certainty: EffectCertainty = .unavailable,
+        retry: RetryDisposition = .never,
+        recovery: RecoveryAction = .none,
+        operation: OperationID? = nil,
+        scope: Scope? = nil
+    ) -> Failure {
+        Failure(
+            classification: FailureClassification(
+                domain: domain,
+                code: code,
+                phase: phase,
+                retry: retry,
+                effectCertainty: certainty,
+                recoveryAction: recovery
+            ),
+            operationID: operation,
+            scope: scope
+        )
+    }
+
+    static func invalid(operation: OperationID? = nil, scope: Scope? = nil) -> Failure {
+        make(.invalidInput, operation: operation, scope: scope)
+    }
+
+    static func stale(operation: OperationID? = nil, scope: Scope? = nil) -> Failure {
+        make(.staleGeneration, retry: .newAttempt, recovery: .repairConfiguration, operation: operation, scope: scope)
+    }
+
+    static func unavailable(operation: OperationID? = nil, scope: Scope? = nil) -> Failure {
+        make(.unavailable, retry: .safeRead, recovery: .repairConfiguration, operation: operation, scope: scope)
+    }
+
+    static func integrity(operation: OperationID? = nil, scope: Scope? = nil) -> Failure {
+        make(.integrityFailure, recovery: .repairConfiguration, operation: operation, scope: scope)
+    }
+
+    static func expired(operation: OperationID? = nil, scope: Scope? = nil) -> Failure {
+        make(
+            .deadlineExceeded,
+            domain: .cancellation,
+            retry: .newAttempt,
+            recovery: .startNewAttempt,
+            operation: operation,
+            scope: scope
+        )
+    }
+
+    static func cancelled(operation: OperationID? = nil, scope: Scope? = nil) -> Failure {
+        make(
+            .cancelled,
+            domain: .cancellation,
+            certainty: .cancelled,
+            retry: .newAttempt,
+            recovery: .startNewAttempt,
+            operation: operation,
+            scope: scope
+        )
+    }
+
+    static func unknownAfterAuthorityChange(operation: OperationID? = nil, scope: Scope? = nil) -> Failure {
+        make(
+            .unknownOutcome,
+            phase: .committing,
+            certainty: .unknown,
+            retry: .afterReconciliation,
+            recovery: .reconcileEffect,
+            operation: operation,
+            scope: scope
+        )
+    }
+}

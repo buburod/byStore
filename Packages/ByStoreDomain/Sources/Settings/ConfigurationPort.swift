@@ -891,6 +891,421 @@ public struct ConfigurationImportCandidate: Hashable, Sendable, CustomStringConv
     public var debugDescription: String { description }
 }
 
+/// A bounded request to borrow an immutable configuration artifact from its original owner.
+/// The request carries no path or bytes; the artifact owner remains responsible for proving the
+/// protected backing resource and issuing a lease.
+public struct ConfigurationArtifactReadRequest: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public static let maximumCandidateBytes: UInt64 = 1_048_576
+
+    public let artifact: ArtifactRef
+    public let operation: OperationIdentity
+    public let scope: SettingScope
+    public let generations: ContextGenerations
+    public let deadline: MonotonicDeadline
+    public let maximumBytes: UInt64
+
+    public init(
+        artifact: ArtifactRef,
+        operation: OperationIdentity,
+        scope: SettingScope,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline,
+        maximumBytes: UInt64 = Self.maximumCandidateBytes
+    ) throws {
+        guard artifact.byteCount > 0,
+              artifact.byteCount <= Self.maximumCandidateBytes,
+              maximumBytes > 0,
+              maximumBytes <= Self.maximumCandidateBytes,
+              artifact.byteCount <= maximumBytes else {
+            throw ConfigurationContractFailure.invalid(scope: scope)
+        }
+        self.artifact = artifact
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.deadline = deadline
+        self.maximumBytes = maximumBytes
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled {
+            throw ConfigurationContractFailure.cancelled(scope: scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw ConfigurationContractFailure.expired(scope: scope)
+        }
+    }
+
+    public var description: String { "ConfigurationArtifactReadRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// An owner-issued, bounded read lease. The protected file reference is the exact physical
+/// identity that M17 can fence; it is never a path and does not expose bytes.
+public struct ConfigurationArtifactLease: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public static let currentSchemaVersion: UInt32 = 1
+
+    public let id: UUID
+    public let artifact: ArtifactRef
+    public let protectedFile: ProtectedFileReference
+    public let operation: OperationIdentity
+    public let scope: SettingScope
+    public let generations: ContextGenerations
+    public let artifactRevision: UInt64
+    public let holderRevision: UInt64
+    public let schemaVersion: UInt32
+    public let deadline: MonotonicDeadline
+
+    public init(
+        id: UUID,
+        artifact: ArtifactRef,
+        protectedFile: ProtectedFileReference,
+        operation: OperationIdentity,
+        scope: SettingScope,
+        generations: ContextGenerations,
+        artifactRevision: UInt64,
+        holderRevision: UInt64,
+        schemaVersion: UInt32 = Self.currentSchemaVersion,
+        deadline: MonotonicDeadline,
+        issuedAt now: MonotonicInstant
+    ) throws {
+        guard id.uuidString != "00000000-0000-0000-0000-000000000000",
+              artifact.byteCount == protectedFile.byteCount,
+              artifact.id.digest.digest == protectedFile.digest,
+              protectedFile.owner == .artifacts,
+              protectedFile.scope == scope.identity,
+              protectedFile.generations == generations,
+              artifactRevision > 0,
+              holderRevision > 0,
+              schemaVersion == Self.currentSchemaVersion,
+              !deadline.isExpired(at: now) else {
+            throw ConfigurationContractFailure.invalid(context: nil, scope: scope)
+        }
+        self.id = id
+        self.artifact = artifact
+        self.protectedFile = protectedFile
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.artifactRevision = artifactRevision
+        self.holderRevision = holderRevision
+        self.schemaVersion = schemaVersion
+        self.deadline = deadline
+    }
+
+    public func validate(
+        request: ConfigurationArtifactReadRequest,
+        at now: MonotonicInstant
+    ) throws {
+        try request.validate(at: now)
+        guard artifact == request.artifact,
+              operation == request.operation,
+              scope == request.scope,
+              generations == request.generations,
+              artifact.byteCount <= request.maximumBytes,
+              !deadline.isExpired(at: now) else {
+            throw ConfigurationContractFailure.stale(scope: request.scope)
+        }
+    }
+
+    public var description: String { "ConfigurationArtifactLease(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The original artifact owner remains the authority for durable retention. A read lease or a
+/// successful parse is not an implicit retention grant.
+public enum ConfigurationRetentionAction: String, CaseIterable, Codable, Hashable, Sendable {
+    case retain
+    case release
+}
+
+public struct ConfigurationRetentionRequest: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let lease: ConfigurationArtifactLease
+    public let action: ConfigurationRetentionAction
+    public let operation: OperationIdentity
+    public let scope: SettingScope
+    public let generations: ContextGenerations
+
+    public init(
+        lease: ConfigurationArtifactLease,
+        action: ConfigurationRetentionAction,
+        operation: OperationIdentity,
+        scope: SettingScope,
+        generations: ContextGenerations
+    ) throws {
+        guard lease.operation == operation,
+              lease.scope == scope,
+              lease.generations == generations else {
+            throw ConfigurationContractFailure.stale(scope: scope)
+        }
+        self.lease = lease
+        self.action = action
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+    }
+
+    public var description: String { "ConfigurationRetentionRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A durable, replay-resistant decision from the original artifact owner. Registration and
+/// holder revisions make replacing an owner invalidate old decisions without deleting history.
+public struct ConfigurationRetentionApproval: Hashable, Codable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let id: UUID
+    public let action: ConfigurationRetentionAction
+    public let artifactID: ArtifactID
+    public let protectedFile: ProtectedFileReference
+    public let operation: OperationIdentity
+    public let scope: SettingScope
+    public let generations: ContextGenerations
+    public let artifactRevision: UInt64
+    public let holderRevision: UInt64
+    public let authorityRegistrationID: UUID
+    public let authorityInstanceID: UUID
+    public let authorityRevision: UInt64
+    public let expiresAt: Date
+
+    public init(
+        id: UUID,
+        request: ConfigurationRetentionRequest,
+        authorityRegistrationID: UUID,
+        authorityInstanceID: UUID,
+        authorityRevision: UInt64,
+        expiresAt: Date
+    ) throws {
+        guard id.uuidString != "00000000-0000-0000-0000-000000000000",
+              authorityRegistrationID.uuidString != "00000000-0000-0000-0000-000000000000",
+              authorityInstanceID.uuidString != "00000000-0000-0000-0000-000000000000",
+              authorityRevision > 0,
+              expiresAt.timeIntervalSinceReferenceDate.isFinite,
+              request.lease.deadline.instant.uptimeNanoseconds > 0 else {
+            throw ConfigurationContractFailure.invalid(scope: request.scope)
+        }
+        self.id = id
+        self.action = request.action
+        self.artifactID = request.lease.artifact.id
+        self.protectedFile = request.lease.protectedFile
+        self.operation = request.operation
+        self.scope = request.scope
+        self.generations = request.generations
+        self.artifactRevision = request.lease.artifactRevision
+        self.holderRevision = request.lease.holderRevision
+        self.authorityRegistrationID = authorityRegistrationID
+        self.authorityInstanceID = authorityInstanceID
+        self.authorityRevision = authorityRevision
+        self.expiresAt = expiresAt
+    }
+
+    public func validate(
+        for request: ConfigurationRetentionRequest,
+        at now: Date
+    ) throws {
+        guard now < expiresAt,
+              action == request.action,
+              artifactID == request.lease.artifact.id,
+              protectedFile == request.lease.protectedFile,
+              operation == request.operation,
+              scope == request.scope,
+              generations == request.generations,
+              artifactRevision == request.lease.artifactRevision,
+              holderRevision == request.lease.holderRevision else {
+            throw ConfigurationContractFailure.stale(scope: request.scope)
+        }
+    }
+
+    public var description: String { "ConfigurationRetentionApproval(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Durable metadata retained by Configuration after an accepted import. It is a reference and
+/// approval receipt only; protected bytes remain in the original owner's store.
+public struct ConfigurationRetainedReference: Hashable, Codable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public enum State: String, Codable, CaseIterable, Hashable, Sendable {
+        case retained
+        case released
+    }
+
+    public let id: UUID
+    public let artifact: ArtifactRef
+    public let protectedFile: ProtectedFileReference
+    public let operation: OperationIdentity
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let artifactRevision: UInt64
+    public let holderRevision: UInt64
+    public let approvalID: UUID
+    public let authorityRegistrationID: UUID
+    public let authorityInstanceID: UUID
+    public let authorityRevision: UInt64
+    public let state: State
+
+    private struct ArtifactCodingPayload: Codable {
+        let id: ArtifactID
+        let byteCount: UInt64
+        let manifestID: ManifestID?
+        let storageReferenceID: UUID
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case artifact
+        case protectedFile
+        case operation
+        case scope
+        case generations
+        case artifactRevision
+        case holderRevision
+        case approvalID
+        case authorityRegistrationID
+        case authorityInstanceID
+        case authorityRevision
+        case state
+    }
+
+    private enum ArtifactCodingKeys: String, CodingKey {
+        case id
+        case byteCount
+        case manifestID
+        case storageReferenceID
+    }
+
+    public init(
+        id: UUID,
+        artifact: ArtifactRef,
+        approval: ConfigurationRetentionApproval,
+        scope: Scope,
+        state: State = .retained
+    ) throws {
+        guard id.uuidString != "00000000-0000-0000-0000-000000000000",
+              approval.action == .retain,
+              approval.artifactID == artifact.id,
+              approval.protectedFile.scope == scope,
+              approval.scope.identity == scope,
+              approval.generations == approval.protectedFile.generations else {
+            throw ConfigurationContractFailure.make(.invalidInput)
+        }
+        self.id = id
+        self.artifact = artifact
+        self.protectedFile = approval.protectedFile
+        self.operation = approval.operation
+        self.scope = scope
+        self.generations = approval.generations
+        self.artifactRevision = approval.artifactRevision
+        self.holderRevision = approval.holderRevision
+        self.approvalID = approval.id
+        self.authorityRegistrationID = approval.authorityRegistrationID
+        self.authorityInstanceID = approval.authorityInstanceID
+        self.authorityRevision = approval.authorityRevision
+        self.state = state
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let artifactContainer = try container.nestedContainer(keyedBy: ArtifactCodingKeys.self, forKey: .artifact)
+        let artifact = try ArtifactRef(
+            id: artifactContainer.decode(ArtifactID.self, forKey: .id),
+            byteCount: artifactContainer.decode(UInt64.self, forKey: .byteCount),
+            manifestID: artifactContainer.decodeIfPresent(ManifestID.self, forKey: .manifestID),
+            storageReferenceID: artifactContainer.decode(UUID.self, forKey: .storageReferenceID)
+        )
+        let id = try container.decode(UUID.self, forKey: .id)
+        let protectedFile = try container.decode(ProtectedFileReference.self, forKey: .protectedFile)
+        let operation = try container.decode(OperationIdentity.self, forKey: .operation)
+        let scope = try container.decode(Scope.self, forKey: .scope)
+        let generations = try container.decode(ContextGenerations.self, forKey: .generations)
+        let artifactRevision = try container.decode(UInt64.self, forKey: .artifactRevision)
+        let holderRevision = try container.decode(UInt64.self, forKey: .holderRevision)
+        let approvalID = try container.decode(UUID.self, forKey: .approvalID)
+        let authorityRegistrationID = try container.decode(UUID.self, forKey: .authorityRegistrationID)
+        let authorityInstanceID = try container.decode(UUID.self, forKey: .authorityInstanceID)
+        let authorityRevision = try container.decode(UInt64.self, forKey: .authorityRevision)
+        let state = try container.decode(State.self, forKey: .state)
+        guard id.uuidString != "00000000-0000-0000-0000-000000000000",
+              approvalID.uuidString != "00000000-0000-0000-0000-000000000000",
+              authorityRegistrationID.uuidString != "00000000-0000-0000-0000-000000000000",
+              authorityInstanceID.uuidString != "00000000-0000-0000-0000-000000000000",
+              authorityRevision > 0,
+              artifactRevision > 0,
+              holderRevision > 0,
+              protectedFile.owner == .artifacts,
+              protectedFile.scope == scope,
+              protectedFile.generations == generations,
+              protectedFile.digest == artifact.id.digest.digest,
+              protectedFile.byteCount == artifact.byteCount,
+              operation == protectedFile.operation,
+              generations == protectedFile.generations else {
+            throw ConfigurationContractFailure.make(.integrityFailure)
+        }
+        self.id = id
+        self.artifact = artifact
+        self.protectedFile = protectedFile
+        self.operation = operation
+        self.scope = scope
+        self.generations = generations
+        self.artifactRevision = artifactRevision
+        self.holderRevision = holderRevision
+        self.approvalID = approvalID
+        self.authorityRegistrationID = authorityRegistrationID
+        self.authorityInstanceID = authorityInstanceID
+        self.authorityRevision = authorityRevision
+        self.state = state
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        var artifactContainer = container.nestedContainer(keyedBy: ArtifactCodingKeys.self, forKey: .artifact)
+        try artifactContainer.encode(artifact.id, forKey: .id)
+        try artifactContainer.encode(artifact.byteCount, forKey: .byteCount)
+        try artifactContainer.encodeIfPresent(artifact.manifestID, forKey: .manifestID)
+        try artifactContainer.encode(artifact.storageReferenceID, forKey: .storageReferenceID)
+        try container.encode(id, forKey: .id)
+        try container.encode(protectedFile, forKey: .protectedFile)
+        try container.encode(operation, forKey: .operation)
+        try container.encode(scope, forKey: .scope)
+        try container.encode(generations, forKey: .generations)
+        try container.encode(artifactRevision, forKey: .artifactRevision)
+        try container.encode(holderRevision, forKey: .holderRevision)
+        try container.encode(approvalID, forKey: .approvalID)
+        try container.encode(authorityRegistrationID, forKey: .authorityRegistrationID)
+        try container.encode(authorityInstanceID, forKey: .authorityInstanceID)
+        try container.encode(authorityRevision, forKey: .authorityRevision)
+        try container.encode(state, forKey: .state)
+    }
+
+    public var description: String { "ConfigurationRetainedReference(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The M08 artifact owner implements bounded protected reads. Configuration never receives a
+/// path, descriptor or raw protected-file handle through this protocol.
+public protocol ConfigurationArtifactReader: Sendable {
+    func acquire(_ request: ConfigurationArtifactReadRequest) async throws -> ConfigurationArtifactLease
+    func readCandidate(_ lease: ConfigurationArtifactLease) async throws -> ConfigurationCandidate
+    /// Releases the temporary read lease. Failures are observable so the owner can retain and
+    /// recover an expiring lease rather than silently leaking a borrow.
+    func release(_ lease: ConfigurationArtifactLease) async throws
+}
+
+/// The original owner authorizes durable retention/release independently from parsing or read
+/// acknowledgement. A missing authority is a typed unavailable result, never an approval.
+public protocol ConfigurationRetentionAuthority: Sendable {
+    func authorize(_ request: ConfigurationRetentionRequest) async throws -> ConfigurationRetentionApproval
+    /// Abandons an approval only after the consumer has established that its mutation did not
+    /// commit. Implementations must make this idempotent and report unresolved cleanup failures.
+    func abandon(_ approval: ConfigurationRetentionApproval) async throws
+}
+
 /// Explicit, expiring approval bound to one preview plan and its exact scope/revisions/generations.
 public struct ConfigurationChangeAuthorization: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let planID: UUID

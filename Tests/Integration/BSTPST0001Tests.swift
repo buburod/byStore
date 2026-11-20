@@ -62,6 +62,64 @@ final class BSTPST0001Tests: XCTestCase {
         XCTAssertEqual(reopenedRevision.value, 1)
     }
 
+    func testV3TransferUsesOnlyTheExactAdmittedOwnerAttempt() async throws {
+        let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
+        let store = fixture.makeStore()
+        let schema = try StoreSchema(
+            id: fixture.schema.id, version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1
+        )
+        guard case .ready = try await store.open(schema) else { return XCTFail("V3 writer did not open.") }
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        let revision = try await store.revision(for: fixture.scope, generations: fixture.generations)
+        let transfer = try fixture.transferPromotion(expectedStoreRevision: revision)
+        let batch = OwnerMutationBatch.transfer(transfer)
+
+        let registration = ConfigurationGenerationRegistration(
+            owner: .accounts, authorityID: StoreFixture.uuid(191), instanceID: StoreFixture.uuid(192)
+        )
+        let intent = try ConfigurationGenerationIntent(
+            schemaID: schema.id.rawValue, writerVersion: schema.version, registration: registration,
+            operation: transfer.operation,
+            previous: ConfigurationGenerationOwnerState(
+                scope: Scope(installationID: fixture.installationID), generations: ContextGenerations(), ownerRevision: 0
+            ),
+            proposed: ConfigurationGenerationOwnerState(
+                scope: fixture.scope, generations: fixture.generations, ownerRevision: transfer.account.account.reference.revision.rawValue
+            ),
+            expectedStoreRevision: checkpoint.storeRevision.value, expectedAdmissionRevision: checkpoint.state.admissionRevision
+        )
+        let authority = UnstartedTransferFixtureAuthority(registration: registration)
+        let token = try await store.registerConfigurationGenerationAuthority(authority)
+        let prepared = try await store.beginConfigurationGenerationTransition(intent, registrationToken: token, deadline: fixture.deadline)
+        do {
+            _ = try await store.commit(batch, expectedRevision: revision)
+            XCTFail("The generic transfer entry point cannot cross the generation fence.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .userRejected)
+        }
+        let dispatch = try await store.dispatchConfigurationGenerationTransition(prepared)
+        await store.armFaultForTesting(.failAfterFirstMutation)
+        do {
+            _ = try await store.commitConfigurationGenerationOwner(batch, expectedRevision: revision, dispatch: dispatch)
+            XCTFail("The injected failure must roll back the owner records and witness.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .persistenceFailure)
+        }
+        let failed = try await store.configurationGenerationCheckpoint()
+        XCTAssertNil(failed.state.pending?.ownerCommit)
+        let key = StoreRecordKey.account(transfer.account.account.reference.accountID)
+        let absent = try await store.read(owner: .accounts, key: key, scope: fixture.scope, generations: fixture.generations)
+        XCTAssertNil(absent)
+        let receipt = try await store.commitConfigurationGenerationOwner(batch, expectedRevision: revision, dispatch: dispatch)
+        XCTAssertEqual(receipt.certainty, .confirmed)
+        let written = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(written.state.pending?.ownerCommit?.batchID, transfer.transferID)
+        XCTAssertEqual(written.state.pending?.ownerCommit?.storeRevision, written.storeRevision.value)
+        let persisted = try await store.read(owner: .accounts, key: key, scope: fixture.scope, generations: fixture.generations)
+        XCTAssertEqual(persisted, .account(transfer.account.account))
+        try await store.close()
+    }
+
     func testTransferFailureAfterFirstRowRollsBackAllRowsAndStoreRevision() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
         let store = fixture.makeStore(fault: .failAfterFirstMutation)
@@ -3043,5 +3101,16 @@ private func commitCode(
         return failure.code
     } catch {
         return .invariantViolation
+    }
+}
+
+
+private struct UnstartedTransferFixtureAuthority: ConfigurationGenerationOwnerAuthority {
+    let registration: ConfigurationGenerationRegistration
+
+    func readback(of intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback {
+        try .notStarted(
+            intentDigest: intent.digest(), state: intent.previous, observationDigest: String(repeating: "c", count: 64)
+        )
     }
 }
