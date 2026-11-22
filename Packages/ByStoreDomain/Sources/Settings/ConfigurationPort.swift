@@ -595,6 +595,8 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
     public let scope: SettingScope
     public let settings: [ConfigurationSetting]
     public let compatibilityEntries: [ConfigurationCompatibilityEntry]
+    /// Installation-global typed M04 provider preference rows. A non-global snapshot exposes none.
+    public let providerRegistry: ProviderRegistrySnapshot?
 
     public var schemaVersion: UInt32 { id.schemaVersion }
     public var revision: ConfigurationRevision { id.revision }
@@ -603,7 +605,8 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
         id: ConfigSnapshotID,
         scope: SettingScope,
         settings: [ConfigurationSetting],
-        compatibilityEntries: [ConfigurationCompatibilityEntry] = []
+        compatibilityEntries: [ConfigurationCompatibilityEntry] = [],
+        providerRegistry: ProviderRegistrySnapshot? = nil
     ) throws {
         let settingIDs = settings.map(\.identity)
         let compatibilityKeys = compatibilityEntries.map { $0.legacyKey.lowercased() }
@@ -619,13 +622,15 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
               settings.allSatisfy({ $0.identity.scope == scope }),
               compatibilityEntries.count <= Self.maximumCompatibilityEntries,
               Set(compatibilityKeys).count == compatibilityKeys.count,
-              compatibilityBytes <= 65_536 else {
+              compatibilityBytes <= 65_536,
+              (scope.kind == .global || providerRegistry == nil) else {
             throw ConfigurationContractFailure.invalid(scope: scope)
         }
         self.id = id
         self.scope = scope
         self.settings = settings
         self.compatibilityEntries = compatibilityEntries
+        self.providerRegistry = scope.kind == .global ? (providerRegistry ?? .empty) : nil
     }
 
     public func setting(_ id: SettingID) -> ConfigurationSetting? {
@@ -699,6 +704,8 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
     public let proposedSnapshotID: ConfigSnapshotID?
     public let context: FrozenContext
     public let changes: [SettingChange]
+    public let providerRegistryCandidate: ProviderRegistrySnapshot?
+    public let providerRegistryDiff: ProviderRegistryDiff?
     public let affectedOwners: Set<ConfigurationModule>
     public let effects: Set<ConfigurationEffect>
     public let transitions: Set<ConfigurationTransitionRequirement>
@@ -715,6 +722,8 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
         proposedSnapshotID: ConfigSnapshotID?,
         context: FrozenContext,
         changes: [SettingChange],
+        providerRegistryCandidate: ProviderRegistrySnapshot?,
+        providerRegistryDiff: ProviderRegistryDiff?,
         affectedOwners: Set<ConfigurationModule>,
         effects: Set<ConfigurationEffect>,
         transitions: Set<ConfigurationTransitionRequirement>,
@@ -728,6 +737,8 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
         self.proposedSnapshotID = proposedSnapshotID
         self.context = context
         self.changes = changes
+        self.providerRegistryCandidate = providerRegistryCandidate
+        self.providerRegistryDiff = providerRegistryDiff
         self.affectedOwners = affectedOwners
         self.effects = effects
         self.transitions = transitions
@@ -748,28 +759,33 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
     public let baseSnapshotID: ConfigSnapshotID
     public let context: FrozenContext
     public let changes: [SettingChange]
+    /// `nil` means leave the registry unchanged; an explicit empty snapshot clears it.
+    public let providerRegistry: ProviderRegistrySnapshot?
 
     public init(
         scope: SettingScope,
         baseSnapshotID: ConfigSnapshotID,
         context: FrozenContext,
-        changes: [SettingChange]
+        changes: [SettingChange],
+        providerRegistry: ProviderRegistrySnapshot? = nil
     ) throws {
         let identities = changes.map(\.identity)
         guard baseSnapshotID.schemaVersion > 0,
               baseSnapshotID.scope == scope.identity,
               context.scope == scope.identity,
               context.configurationRevision == baseSnapshotID.revision,
-              changes.count > 0,
+              (!changes.isEmpty || providerRegistry != nil),
               changes.count <= Self.maximumChanges,
               changes.allSatisfy({ $0.identity.scope == scope }),
-              Set(identities).count == identities.count else {
+              Set(identities).count == identities.count,
+              providerRegistry == nil || scope.kind == .global else {
             throw ConfigurationContractFailure.invalid(context: context, scope: scope)
         }
         self.scope = scope
         self.baseSnapshotID = baseSnapshotID
         self.context = context
         self.changes = changes
+        self.providerRegistry = providerRegistry
     }
 
     /// Pure whole-candidate validation. No active snapshot or revision is mutated on any path.
@@ -800,6 +816,21 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
         var effects: Set<ConfigurationEffect> = []
         var transitions: Set<ConfigurationTransitionRequirement> = []
         var authorizationRequired = false
+        let registryDiff = providerRegistry.map {
+            ProviderRegistryDiff(from: current.providerRegistry ?? .empty, to: $0)
+        }
+
+        if providerRegistry != nil {
+            guard scope.kind == .global, current.scope.kind == .global,
+                  current.providerRegistry != nil else {
+                throw ConfigurationContractFailure.invalid(context: context, scope: scope)
+            }
+            if registryDiff?.entries.isEmpty == false {
+                owners.insert(.anisette)
+                effects.insert(.applyLive)
+                transitions.insert(.none)
+            }
+        }
 
         for change in changes {
             guard let definition = definitions[change.identity.id] else {
@@ -829,6 +860,8 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
                 proposedSnapshotID: nil,
                 context: context,
                 changes: changes,
+                providerRegistryCandidate: nil,
+                providerRegistryDiff: nil,
                 affectedOwners: owners,
                 effects: effects,
                 transitions: transitions,
@@ -860,6 +893,8 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
             proposedSnapshotID: proposedSnapshotID,
             context: context,
             changes: changes,
+            providerRegistryCandidate: providerRegistry,
+            providerRegistryDiff: registryDiff,
             affectedOwners: owners,
             effects: effects,
             transitions: transitions,
@@ -1394,6 +1429,14 @@ public struct ChangePlan: Hashable, Sendable, CustomStringConvertible, CustomDeb
     public let validation: ConfigurationValidation
     public let importCandidate: ConfigurationImportCandidate?
     public let authorization: ConfigurationChangeAuthorization?
+
+    public var providerRegistryCandidate: ProviderRegistrySnapshot? {
+        validation.providerRegistryCandidate
+    }
+
+    public var providerRegistryDiff: ProviderRegistryDiff? {
+        validation.providerRegistryDiff
+    }
 
     public var scope: SettingScope { validation.scope }
     public var baseSnapshotID: ConfigSnapshotID { validation.baseSnapshotID }

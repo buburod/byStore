@@ -898,7 +898,7 @@ final class BSTCFG0003Tests: XCTestCase {
         XCTAssertEqual(oldRevision.value, 1)
         try await legacy.close()
 
-        // A separate V2 process already holding the writer lock must finish before V3
+        // A separate V2 process already holding the writer lock must finish before V4
         // can promote its marker. This is independent of the post-upgrade version check.
         let holder = Process()
         let holderInput = Pipe()
@@ -916,7 +916,7 @@ final class BSTCFG0003Tests: XCTestCase {
         XCTAssertEqual(ready, Data("ready".utf8))
         let deniedWhileActive = fixture.makeStore()
         guard case .unavailable = try await deniedWhileActive.open(fixture.schema) else {
-            return XCTFail("An attached V2 writer must delay the V3 migration.")
+            return XCTFail("An attached V2 writer must delay the V4 migration.")
         }
         try holderInput.fileHandleForWriting.write(contentsOf: Data([1]))
         holder.waitUntilExit()
@@ -926,8 +926,8 @@ final class BSTCFG0003Tests: XCTestCase {
         guard case .ready(let promotedRevision) = try await store.open(fixture.schema) else {
             return XCTFail("The current writer could not upgrade the V2 store.")
         }
-        XCTAssertEqual(promotedRevision.schemaVersion, 3)
-        XCTAssertEqual(promotedRevision.value, oldRevision.value + 1)
+        XCTAssertEqual(promotedRevision.schemaVersion, 4)
+        XCTAssertEqual(promotedRevision.value, oldRevision.value + 2)
         let repository = try fixture.makeRepository(store: store)
         let before = try await repository.snapshot(fixture.settingScope)
         XCTAssertEqual(before.revision.rawValue, 1)
@@ -936,7 +936,9 @@ final class BSTCFG0003Tests: XCTestCase {
 
         XCTAssertTrue(try runV2("reject").contains("V2 open: integrityFailure; owner commit: unavailable"))
         let downgrade = fixture.makeStore()
-        guard case .corrupt = try await downgrade.open(v2) else { return XCTFail("A V3 store cannot reopen as V2.") }
+        guard case .unsupportedSchema(actualVersion: 4) = try await downgrade.open(v2) else {
+            return XCTFail("A V2 writer must reject the newer V4 marker before reading or mutating it.")
+        }
         try await downgrade.close()
 
         let reopened = fixture.makeStore()

@@ -443,6 +443,21 @@ public actor ConfigurationService: ConfigurationPort {
             effectsByOwner[owner, default: []].insert(descriptor.definition.effect)
             transitionsByOwner[owner, default: []].insert(descriptor.definition.transition)
         }
+        if validation.providerRegistryCandidate != nil {
+            guard plan.scope.kind == .global,
+                  let diff = validation.providerRegistryDiff else {
+                throw Self.failure(.invalidInput, phase: .validating, certainty: .unavailable, context: validation.context)
+            }
+            if !diff.entries.isEmpty {
+                owners.insert(.anisette)
+                effects.insert(.applyLive)
+                transitions.insert(.none)
+                effectsByOwner[.anisette, default: []].insert(.applyLive)
+                transitionsByOwner[.anisette, default: []].insert(.none)
+            }
+        } else if validation.providerRegistryDiff != nil {
+            throw Self.failure(.invariantViolation, phase: .validating, certainty: .unavailable, context: validation.context)
+        }
         guard owners == validation.affectedOwners,
               effects == validation.effects,
               transitions == validation.transitions else {
@@ -482,6 +497,10 @@ public actor ConfigurationService: ConfigurationPort {
                     targetSnapshotID: plan.proposedSnapshotID,
                     context: plan.validation.context,
                     changes: changesByOwner[owner, default: []],
+                    providerRegistryCandidate: owner == .anisette && validation.providerRegistryDiff?.entries.isEmpty == false
+                        ? validation.providerRegistryCandidate : nil,
+                    providerRegistryDiff: owner == .anisette && validation.providerRegistryDiff?.entries.isEmpty == false
+                        ? validation.providerRegistryDiff : nil,
                     effects: ownerEffects,
                     transitions: ownerTransitions
                 )
@@ -502,6 +521,10 @@ public actor ConfigurationService: ConfigurationPort {
                 targetSnapshotID: plan.proposedSnapshotID,
                 context: plan.validation.context,
                 changes: changesByOwner[owner, default: []],
+                providerRegistryCandidate: owner == .anisette && validation.providerRegistryDiff?.entries.isEmpty == false
+                    ? validation.providerRegistryCandidate : nil,
+                providerRegistryDiff: owner == .anisette && validation.providerRegistryDiff?.entries.isEmpty == false
+                    ? validation.providerRegistryDiff : nil,
                 effects: ownerEffects,
                 transitions: ownerTransitions
             )

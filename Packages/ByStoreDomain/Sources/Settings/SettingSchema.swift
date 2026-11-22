@@ -84,19 +84,77 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
     /// Trim surrounding whitespace, accept an optional `#`, and store uppercase RGB/RGBA hex
     /// without the prefix. The input must contain exactly six or eight ASCII hex digits.
     case rgbOrRgbaHex
+    /// Require an accepted M04 HTTPS/WSS endpoint and store its Foundation-normalized URL form.
+    case anisetteEndpoint
+    /// Validate one of the nine M04 typed override values using its owning contract.
+    case anisetteClientInfo
+    case anisetteUserAgent
+    case anisetteDeviceID
+    case anisetteLocalUserID
+    case anisetteLocale
+    case anisetteTimeZone
+    case anisetteXcodeVersion
+    case anisetteSerialNumber
+    case anisetteRoutingInfo
+    /// Validate provider-returned metadata against the source-derived, non-credential field allowlist.
+    case anisetteServerHeaderMetadata
 
     public func normalize(_ value: SettingValue) throws -> SettingValue {
-        guard self == .rgbOrRgbaHex else { return value }
-        guard let raw = value.stringValue else { throw SettingSchemaContractFailure.invalid() }
+        switch self {
+        case .none:
+            return value
+        case .rgbOrRgbaHex:
+            guard let raw = value.stringValue else { throw SettingSchemaContractFailure.invalid() }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let digits = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+            let bytes = Array(digits.utf8)
+            guard bytes.count == 6 || bytes.count == 8,
+                  bytes.allSatisfy(Self.isASCIIHexDigit) else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            return try SettingValue(string: digits.uppercased())
+        case .anisetteEndpoint:
+            guard let raw = value.stringValue,
+                  let url = URL(string: raw),
+                  let endpoint = try? ProviderEndpoint(url: url) else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            return try SettingValue(string: endpoint.url.absoluteString)
+        case .anisetteClientInfo:
+            return try Self.validatedAnisetteOverride(value, field: .clientInfo)
+        case .anisetteUserAgent:
+            return try Self.validatedAnisetteOverride(value, field: .userAgent)
+        case .anisetteDeviceID:
+            return try Self.validatedAnisetteOverride(value, field: .customDeviceID)
+        case .anisetteLocalUserID:
+            return try Self.validatedAnisetteOverride(value, field: .customLocalUserID)
+        case .anisetteLocale:
+            return try Self.validatedAnisetteOverride(value, field: .customLocale)
+        case .anisetteTimeZone:
+            return try Self.validatedAnisetteOverride(value, field: .customTimeZone)
+        case .anisetteXcodeVersion:
+            return try Self.validatedAnisetteOverride(value, field: .customXcodeVersion)
+        case .anisetteSerialNumber:
+            return try Self.validatedAnisetteOverride(value, field: .customSerialNumber)
+        case .anisetteRoutingInfo:
+            return try Self.validatedAnisetteOverride(value, field: .customRoutingInfo)
+        case .anisetteServerHeaderMetadata:
+            return try ProviderSettings.validatedServerHeaderMetadata(value)
+        }
+    }
 
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let digits = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
-        let bytes = Array(digits.utf8)
-        guard bytes.count == 6 || bytes.count == 8,
-              bytes.allSatisfy(Self.isASCIIHexDigit) else {
+    private static func validatedAnisetteOverride(
+        _ value: SettingValue,
+        field: ProviderOverrideField
+    ) throws -> SettingValue {
+        guard let raw = value.stringValue,
+              let headerValue = try? ProviderHeaderValue(rawValue: raw),
+              (try? ProviderHeaderOverrides(entries: [
+                  ProviderHeaderOverrides.Entry(field: field, value: headerValue)
+              ])) != nil else {
             throw SettingSchemaContractFailure.invalid()
         }
-        return try SettingValue(string: digits.uppercased())
+        return value
     }
 
     private static func isASCIIHexDigit(_ byte: UInt8) -> Bool {
@@ -1048,7 +1106,8 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
             id: proposedID,
             scope: candidate.scope,
             settings: normalized,
-            compatibilityEntries: current.compatibilityEntries
+            compatibilityEntries: current.compatibilityEntries,
+            providerRegistry: current.providerRegistry
         )
         let explicitCandidateIDs = Set(resolvedEntries.compactMap { item -> SettingID? in
             guard case .set = item.action else { return nil }

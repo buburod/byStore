@@ -131,9 +131,9 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         let oldWriter = fixture.makeStore()
         let oldReadiness = try await oldWriter.open(fixture.schemaV1)
         if case .ready = oldReadiness { XCTFail("A V1 writer must never attach after V2 intent or marker") }
-        let unknown = try StoreSchema(id: fixture.schemaID, version: 4, minimumReadableVersion: 1)
+        let unknown = try StoreSchema(id: fixture.schemaID, version: 5, minimumReadableVersion: 1)
         let unknownReadiness = try await fixture.makeStore().open(unknown)
-        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 4))
+        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 5))
     }
 
     func testV1JournalReplayAndConsumerCursorSurviveWriterProtocolUpgrade() async throws {
@@ -526,22 +526,22 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         await recovery.endRecovery(view)
         try await restarted.close()
 
-        let v3 = try StoreSchema(
+        let v4 = try StoreSchema(
             id: fixture.schemaID, version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1
         )
         let interrupted = fixture.makeStore(migrationFaults: StoreMigrationFaultPlan(point: .writerUpgradeAfterMarker))
-        guard case .migrationRequired = try await interrupted.open(v3) else {
-            return XCTFail("V3 may reopen only after reconciling the exact marker and genesis.")
+        guard case .migrationRequired = try await interrupted.open(v4) else {
+            return XCTFail("V4 may reopen only after reconciling the exact marker and genesis.")
         }
         let oldWriter = fixture.makeStore()
-        guard case .corrupt = try await oldWriter.open(fixture.schemaV2) else {
+        guard case .unsupportedSchema(actualVersion: 3) = try await oldWriter.open(fixture.schemaV2) else {
             return XCTFail("A restart after the V3 marker must not admit a V2 writer.")
         }
         let upgraded = fixture.makeStore()
-        guard case .ready(let upgradeRevision) = try await upgraded.open(v3) else {
-            return XCTFail("V3 must restore fences written in the V2 revision domain.")
+        guard case .ready(let upgradeRevision) = try await upgraded.open(v4) else {
+            return XCTFail("V4 must restore fences written in the V2 revision domain.")
         }
-        XCTAssertEqual(upgradeRevision.value, reservedRevision.value + 1)
+        XCTAssertEqual(upgradeRevision.value, reservedRevision.value + 2)
         let upgradedScopeRevision = try await upgraded.revision(for: fixture.scope, generations: fixture.generations)
         XCTAssertEqual(upgradedScopeRevision.value, currentOwnerRevision.value)
         do {
@@ -549,7 +549,7 @@ final class ResourceRecoveryStoreTests: XCTestCase {
                 fixture.batch(record: .artifact(artifact), operation: fixture.operationFor(93)),
                 expectedRevision: upgradedScopeRevision
             )
-            XCTFail("The V3 migration must preserve V2 physical reservation admission.")
+            XCTFail("The V4 migration must preserve V2 physical reservation admission.")
         } catch let failure as Failure {
             XCTAssertEqual(failure.code, .userRejected)
         }

@@ -70,7 +70,9 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
 
     func validate(schema: StoreSchema, installation: InstallationID) throws {
         guard schemaID == schema.id.rawValue,
-              writerVersion == schema.version, writerVersion == PrivateStore.configurationWriterSchemaVersion,
+              writerVersion >= PrivateStore.generationAdmissionWriterSchemaVersion,
+              writerVersion <= schema.version,
+              writerVersion <= PrivateStore.configurationWriterSchemaVersion,
               previous.fits(registration, installation: installation),
               proposed.fits(registration, installation: installation),
               proposed.ownerRevision > previous.ownerRevision,
@@ -221,9 +223,9 @@ struct ConfigurationGenerationAdmissionState: Codable, Hashable, Sendable {
 
 enum ConfigurationGenerationAdmissionStorage {
     static let stateKey = "!bystore-configuration-generation-v1"
-    private static let receiptPrefix = "!bystore-configuration-generation-receipt-v1!"
+    static let receiptKeyPrefix = "!bystore-configuration-generation-receipt-v1!"
     static let stateCode: Int16 = 117
-    private static let receiptCode: Int16 = 118
+    static let receiptCode: Int16 = 118
     private static let codecVersion: Int64 = 1
     private static let maximumBytes = 16_384
 
@@ -238,17 +240,18 @@ enum ConfigurationGenerationAdmissionStorage {
         let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
         request.fetchLimit = 1
         request.predicate = NSPredicate(
-            format: "recordTypeCode == %d OR keyFingerprint BEGINSWITH %@", receiptCode, receiptPrefix
+            format: "recordTypeCode == %d OR keyFingerprint BEGINSWITH %@", receiptCode, receiptKeyPrefix
         )
-        guard try context.count(for: request) == 0 else { throw failure(.integrityFailure) }
-        if schema.version == PrivateStore.configurationWriterSchemaVersion {
-            guard try read(schema: schema, installation: installation, storeRevision: storeRevision, in: context)
-                    == ConfigurationGenerationAdmissionState(
-                        schema: schema, installationID: installation, storeRevision: storeRevision
-                    ) else { throw failure(.integrityFailure) }
-        } else {
-            guard try findState(in: context) == nil else { throw failure(.integrityFailure) }
+        if schema.version < PrivateStore.generationAdmissionWriterSchemaVersion {
+            guard try context.count(for: request) == 0,
+                  try findState(in: context) == nil else { throw failure(.integrityFailure) }
+            return
         }
+        // V3 introduced durable generation-admission evidence. V3->V4 is a format-marker
+        // transition only: preserve and validate the existing state and receipts rather than
+        // requiring genesis or resetting unresolved attempts.
+        let state = try read(schema: schema, installation: installation, storeRevision: storeRevision, in: context)
+        _ = try committedReceipts(in: state, schema: schema, context: context)
     }
 
     static func read(
@@ -260,7 +263,11 @@ enum ConfigurationGenerationAdmissionStorage {
             installation: installation, bindOperation: nil
         )
         guard value.installationID == installation, value.schemaID == schema.id.rawValue,
-              value.writerVersion == schema.version, value.writerVersion == PrivateStore.configurationWriterSchemaVersion,
+              value.writerVersion >= PrivateStore.generationAdmissionWriterSchemaVersion,
+              value.writerVersion <= schema.version,
+              (schema.version != PrivateStore.generationAdmissionWriterSchemaVersion
+                || value.writerVersion == PrivateStore.generationAdmissionWriterSchemaVersion),
+              value.writerVersion <= PrivateStore.configurationWriterSchemaVersion,
               value.admissionRevision <= value.recordedAtStoreRevision,
               value.recordedAtStoreRevision <= storeRevision,
               row.value(forKey: "recordRevision") as? String == String(value.recordedAtStoreRevision),
@@ -337,7 +344,7 @@ enum ConfigurationGenerationAdmissionStorage {
     }
 
     private static func receiptKey(_ attempt: AttemptID) -> String {
-        receiptPrefix + attempt.rawValue.uuidString.lowercased()
+        receiptKeyPrefix + attempt.rawValue.uuidString.lowercased()
     }
 
     private static func findState(in context: NSManagedObjectContext) throws -> NSManagedObject? {

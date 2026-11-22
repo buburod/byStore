@@ -52,10 +52,13 @@ public actor PrivateStore {
     /// V2 is the first writer generation that atomically fences physical resource references.
     static let recoveryWriterSchemaVersion: UInt32 = 2
     /// V3 is the first writer that participates in durable owner generation admission.
-    static let configurationWriterSchemaVersion: UInt32 = 3
+    static let generationAdmissionWriterSchemaVersion: UInt32 = 3
+    /// V4 adds the private provider-registry companion record without changing the V1 codec.
+    static let configurationWriterSchemaVersion: UInt32 = 4
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
-        version == recoveryWriterSchemaVersion || version == configurationWriterSchemaVersion
+        version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
+            || version == configurationWriterSchemaVersion
     }
     static let maximumEncodedRecordBytes = 1_048_576
     static let maximumBatchBytes = 16_777_216
@@ -383,6 +386,7 @@ public actor PrivateStore {
               snapshots.count == 1, retained.count <= 1,
               snapshots.count + retained.count == plan.mutations.count,
               snapshots[0].revision.rawValue > 0,
+              (snapshots[0].scope.kind == .global) == (snapshots[0].providerRegistry != nil),
               plan.operation.attemptID.rawValue == plan.id,
               retained.allSatisfy({ $0.id == plan.id && $0.state == .retained }),
               PrivatePersistenceKey.isFingerprint(requestDigest) else {
@@ -395,7 +399,8 @@ public actor PrivateStore {
             .ownerChanges(plan),
             expectedRevision: expectedRevision,
             configuration: ConfigurationCommitAdmission(
-                storeRevision: observedStoreRevision, requestDigest: requestDigest, registrations: registrations
+                storeRevision: observedStoreRevision, requestDigest: requestDigest, registrations: registrations,
+                snapshotID: snapshots[0].id, providerRegistry: snapshots[0].providerRegistry
             )
         )
     }
@@ -404,6 +409,8 @@ public actor PrivateStore {
         let storeRevision: StoreRevision
         let requestDigest: String
         let registrations: [UUID]
+        let snapshotID: ConfigSnapshotID
+        let providerRegistry: ProviderRegistrySnapshot?
     }
 
     private func commit(
@@ -674,6 +681,20 @@ public actor PrivateStore {
                             scope: batch.scope
                         )
                     }
+                }
+
+                if let configuration, let providerRegistry = configuration.providerRegistry {
+                    try Self.writeProviderRegistryCompanion(
+                        snapshotID: configuration.snapshotID,
+                        registry: providerRegistry,
+                        scope: batch.scope,
+                        generations: batch.generations,
+                        operation: batch.operation,
+                        // Configuration snapshots are immutable insert-only records; OwnerRecord
+                        // revisions start at one and never advance with later scope transactions.
+                        recordRevision: 1,
+                        in: context
+                    )
                 }
 
                 try Self.writeRevision(
@@ -1163,7 +1184,25 @@ public actor PrivateStore {
                     let stored = try PrivateOwnerRecordCodec.configurationSnapshot(
                         typeCode: typeCode, version: codecVersion, payload: payload
                     )
-                    let snapshot = try stored.value
+                    let scalarSnapshot = try stored.value
+                    let registry = scalarSnapshot.scope.kind == .global
+                        ? try Self.readProviderRegistryCompanion(
+                            snapshotID: scalarSnapshot.id,
+                            settingScope: scalarSnapshot.scope,
+                            scope: scope,
+                            generations: storedGenerations,
+                            operation: operation,
+                            recordRevision: recordRevision,
+                            in: context
+                        )
+                        : nil
+                    let snapshot = try ConfigSnapshot(
+                        id: scalarSnapshot.id,
+                        scope: scalarSnapshot.scope,
+                        settings: scalarSnapshot.settings,
+                        compatibilityEntries: scalarSnapshot.compatibilityEntries,
+                        providerRegistry: registry
+                    )
                     let expectedKey = if stored.requestDigest != nil {
                         try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope)
                     } else {
@@ -1253,10 +1292,28 @@ public actor PrivateStore {
                 }
                 let storedOperation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
                 let stored = try PrivateOwnerRecordCodec.configurationSnapshot(typeCode: typeCode, version: codecVersion, payload: payload)
-                let snapshot = try stored.value
-                guard snapshot.id == snapshotID, snapshot.scope == settingScope else {
+                let scalarSnapshot = try stored.value
+                guard scalarSnapshot.id == snapshotID, scalarSnapshot.scope == settingScope else {
                     throw PrivateStoreFailure.make(.integrityFailure, operation: storedOperation, scope: scope)
                 }
+                let registry = scalarSnapshot.scope.kind == .global
+                    ? try Self.readProviderRegistryCompanion(
+                        snapshotID: scalarSnapshot.id,
+                        settingScope: scalarSnapshot.scope,
+                        scope: scope,
+                        generations: generations,
+                        operation: storedOperation,
+                        recordRevision: recordRevision,
+                        in: context
+                    )
+                    : nil
+                let snapshot = try ConfigSnapshot(
+                    id: scalarSnapshot.id,
+                    scope: scalarSnapshot.scope,
+                    settings: scalarSnapshot.settings,
+                    compatibilityEntries: scalarSnapshot.compatibilityEntries,
+                    providerRegistry: registry
+                )
                 try OwnerStoreRecord.configuration(snapshot).validate(
                     owner: .configuration,
                     operation: storedOperation,
@@ -1394,10 +1451,11 @@ public actor PrivateStore {
                     Int(PrivateOwnerRecordCodec.configurationRetentionTypeCode)
                 )
                 let unknownConfigurationPredicate = NSPredicate(
-                    format: "ownerCode == %d AND scopeData == %@ AND recordTypeCode != %d",
+                    format: "ownerCode == %d AND scopeData == %@ AND recordTypeCode != %d AND recordTypeCode != %d",
                     Int(configurationOwnerCode),
                     scopeBytes as NSData,
-                    Int(PrivateOwnerRecordCodec.configurationSnapshotTypeCode)
+                    Int(PrivateOwnerRecordCodec.configurationSnapshotTypeCode),
+                    Int(PrivateOwnerRecordCodec.providerRegistryTypeCode)
                 )
                 let basePredicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
                     retentionPredicate,
@@ -1857,6 +1915,19 @@ public actor PrivateStore {
         let supportedWriter = Self.supportsRecoveryProtocol(schema.version)
             || StoreMigrator.routeExists(from: schema.version, to: schema.version)
         do {
+            if mainExists {
+                // A V3 writer must refuse a V4 marker before invoking its migration path. Checking
+                // the exact persisted marker first keeps a newer store explicitly unsupported; it
+                // must not be mislabeled as corrupt by an upgrader that cannot understand V4 rows.
+                if case .versionMismatch(let actualVersion) = try StoreMigrator.inspect(
+                    storeURL: storeURL,
+                    schema: schema,
+                    installationID: installationID,
+                    model: managedObjectModel
+                ), actualVersion > schema.version {
+                    return .unsupportedSchema(actualVersion: actualVersion)
+                }
+            }
             if Self.supportsRecoveryProtocol(schema.version) {
                 let migrationsURL = rootURL.appendingPathComponent(StoreMigrator.snapshotDirectoryName, isDirectory: true)
                 switch try StoreMigrator.upgradeWriterProtocol(
@@ -2021,7 +2092,7 @@ public actor PrivateStore {
                 row.setValue(Int64(schema.version), forKey: "schemaVersion")
                 row.setValue(installationID.rawValue.uuidString, forKey: "installationID")
                 row.setValue("0", forKey: "revisionValue")
-                if schema.version == Self.configurationWriterSchemaVersion {
+                if schema.version >= Self.generationAdmissionWriterSchemaVersion {
                     try ConfigurationGenerationAdmissionStorage.write(
                         ConfigurationGenerationAdmissionState(schema: schema, installationID: installationID, storeRevision: 0),
                         in: context
@@ -2065,6 +2136,12 @@ public actor PrivateStore {
                 let reservations = try await context.perform {
                     let durableRevision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
                     if schema.version == Self.configurationWriterSchemaVersion {
+                        try Self.validateConfigurationRegistryRowsForOpen(
+                            schema: schema,
+                            installationID: installationID,
+                            storeRevision: durableRevision,
+                            in: context
+                        )
                         let state = try ConfigurationGenerationAdmissionStorage.read(
                             schema: schema, installation: installationID, storeRevision: durableRevision, in: context
                         )
@@ -2211,9 +2288,20 @@ public actor PrivateStore {
                       payload.count <= Self.maximumEncodedRecordBytes else {
                     throw StoreMigrationError.invalidSnapshot
                 }
-                if RecoveryRecordKind(rawValue: typeCode) != nil
-                    || (schema.version == Self.configurationWriterSchemaVersion
-                        && typeCode == ConfigurationGenerationAdmissionStorage.stateCode) { continue }
+                if RecoveryRecordKind(rawValue: typeCode) != nil { continue }
+                if typeCode == ConfigurationGenerationAdmissionStorage.stateCode
+                    || typeCode == 118 {
+                    guard schema.version >= Self.generationAdmissionWriterSchemaVersion,
+                          ownerCode == Int16.min else { throw StoreMigrationError.invalidSnapshot }
+                    continue
+                }
+                if typeCode == PrivateOwnerRecordCodec.providerRegistryTypeCode {
+                    guard schema.version == Self.configurationWriterSchemaVersion,
+                          ownerCode == PrivatePersistenceKey.ownerCode(.configuration) else {
+                        throw StoreMigrationError.invalidSnapshot
+                    }
+                    continue
+                }
 
                 let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
                 let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
@@ -2271,7 +2359,222 @@ public actor PrivateStore {
                     envelope.payload, kind: kind, key: key, scope: scope, generations: generations, operation: operation
                 )
             }
+            try Self.validateProviderRegistryCompanions(
+                ownerRows: rows,
+                schema: schema,
+                installationID: installationID
+            )
         }
+    }
+
+    /// Validates the bounded V4 configuration/type-20 pair set after Core Data opens the store.
+    /// This deliberately does not run the full writer-upgrade validator on every normal open:
+    /// that validator is migration-only and also examines unrelated legacy/journal records.
+    private static func validateConfigurationRegistryRowsForOpen(
+        schema: StoreSchema,
+        installationID: InstallationID,
+        storeRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        guard schema.version == Self.configurationWriterSchemaVersion else {
+            throw StoreMigrationError.invalidSnapshot
+        }
+
+        let configurationType = PrivateOwnerRecordCodec.configurationSnapshotTypeCode
+        let registryType = PrivateOwnerRecordCodec.providerRegistryTypeCode
+        var ownerRows: [NSManagedObject] = []
+
+        for typeCode in [configurationType, registryType] {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = Self.maximumConfigurationRows + 1
+            request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+            request.predicate = NSPredicate(format: "recordTypeCode == %d", typeCode)
+            let rows = try context.fetch(request)
+            guard rows.count <= Self.maximumConfigurationRows else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            ownerRows.append(contentsOf: rows)
+        }
+
+        var seenKeys = Set<String>()
+        for row in ownerRows {
+            guard let key = row.value(forKey: "keyFingerprint") as? String,
+                  key.utf8.count == 64,
+                  seenKeys.insert(key).inserted,
+                  row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.configuration),
+                  let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                  typeCode == configurationType || typeCode == registryType,
+                  let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let operationData = row.value(forKey: "operationData") as? Data,
+                  let rawRecordRevision = row.value(forKey: "recordRevision") as? String,
+                  let recordRevision = UInt64(rawRecordRevision),
+                  recordRevision > 0,
+                  String(recordRevision) == rawRecordRevision,
+                  recordRevision <= storeRevision,
+                  let payload = row.value(forKey: "payload") as? Data,
+                  payload.count <= Self.maximumEncodedRecordBytes else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+
+            let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+            let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+            let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+            guard scope.installationID == installationID,
+                  try PrivatePersistenceKey.encode(scope) == scopeData,
+                  try PrivatePersistenceKey.encode(generations) == generationsData,
+                  try PrivatePersistenceKey.encode(operation) == operationData,
+                  (try? StoreRevision(
+                    schemaID: schema.id,
+                    schemaVersion: schema.version,
+                    scope: scope,
+                    generations: generations,
+                    value: recordRevision
+                  )) != nil else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            let scopeKey = try PrivatePersistenceKey.scope(scope, generations: generations)
+            let scopeRevision = try Self.currentRevision(
+                for: scopeKey,
+                scopeBytes: scopeData,
+                generationsBytes: generationsData,
+                schema: schema,
+                in: context
+            )
+            guard recordRevision <= scopeRevision else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+
+            switch typeCode {
+            case configurationType:
+                let record = try PrivateOwnerRecordCodec.decode(
+                    typeCode: typeCode,
+                    version: codecVersion,
+                    payload: payload
+                )
+                guard case .configuration(let snapshot) = record,
+                      snapshot.scope.identity == scope,
+                      try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope) == key else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+                try record.validate(
+                    owner: .configuration,
+                    operation: operation,
+                    scope: scope,
+                    generations: generations
+                )
+            case registryType:
+                let snapshotID = try PrivateOwnerRecordCodec.providerRegistrySnapshotID(
+                    typeCode: typeCode,
+                    version: codecVersion,
+                    payload: payload
+                )
+                let settingScope = try SettingScope(identity: scope)
+                guard snapshotID.scope == scope,
+                      settingScope.kind == .global,
+                      try PrivatePersistenceKey.providerRegistryCompanion(snapshotID: snapshotID) == key else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+                let registry = try PrivateOwnerRecordCodec.providerRegistry(
+                    typeCode: typeCode,
+                    version: codecVersion,
+                    payload: payload,
+                    snapshotID: snapshotID
+                )
+                guard try ProviderRegistrySnapshot(entries: registry.entries) == registry else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+            default:
+                throw StoreMigrationError.invalidSnapshot
+            }
+        }
+
+        try Self.validateProviderRegistryCompanions(
+            ownerRows: ownerRows,
+            schema: schema,
+            installationID: installationID
+        )
+    }
+
+    private static func validateProviderRegistryCompanions(
+        ownerRows: [NSManagedObject],
+        schema: StoreSchema,
+        installationID: InstallationID
+    ) throws {
+        let configurationRows = ownerRows.filter {
+            $0.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.configuration)
+                && $0.value(forKey: "recordTypeCode") as? Int16 == PrivateOwnerRecordCodec.configurationSnapshotTypeCode
+        }
+        let companions = ownerRows.filter {
+            $0.value(forKey: "recordTypeCode") as? Int16 == PrivateOwnerRecordCodec.providerRegistryTypeCode
+        }
+        guard schema.version == PrivateStore.configurationWriterSchemaVersion || companions.isEmpty else {
+            throw StoreMigrationError.invalidSnapshot
+        }
+        guard schema.version == PrivateStore.configurationWriterSchemaVersion else { return }
+
+        var companionByKey: [String: NSManagedObject] = [:]
+        for row in companions {
+            guard let key = row.value(forKey: "keyFingerprint") as? String,
+                  companionByKey.updateValue(row, forKey: key) == nil else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+        }
+        var expectedKeys = Set<String>()
+        for row in configurationRows {
+            guard let key = row.value(forKey: "keyFingerprint") as? String,
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let operationData = row.value(forKey: "operationData") as? Data,
+                  let revision = row.value(forKey: "recordRevision") as? String,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            let stored = try PrivateOwnerRecordCodec.configurationSnapshot(
+                typeCode: PrivateOwnerRecordCodec.configurationSnapshotTypeCode,
+                version: version,
+                payload: payload
+            )
+            let snapshot = try stored.value
+            let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+            let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+            let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+            guard snapshot.scope.identity == scope, scope.installationID == installationID else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            guard snapshot.scope.kind == .global else { continue }
+
+            let companionKey = try PrivatePersistenceKey.providerRegistryCompanion(snapshotID: snapshot.id)
+            guard expectedKeys.insert(companionKey).inserted,
+                  let companion = companionByKey[companionKey],
+                  companion.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.configuration),
+                  companion.value(forKey: "scopeData") as? Data == scopeData,
+                  companion.value(forKey: "generationsData") as? Data == generationsData,
+                  companion.value(forKey: "operationData") as? Data == operationData,
+                  companion.value(forKey: "recordRevision") as? String == revision,
+                  let companionType = companion.value(forKey: "recordTypeCode") as? Int16,
+                  let companionVersion = companion.value(forKey: "codecVersion") as? Int64,
+                  let companionPayload = companion.value(forKey: "payload") as? Data,
+                  companionType == PrivateOwnerRecordCodec.providerRegistryTypeCode else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            let decodedID = try PrivateOwnerRecordCodec.providerRegistrySnapshotID(
+                typeCode: companionType, version: companionVersion, payload: companionPayload
+            )
+            guard decodedID == snapshot.id,
+                  try PrivateOwnerRecordCodec.providerRegistry(
+                    typeCode: companionType, version: companionVersion,
+                    payload: companionPayload, snapshotID: snapshot.id
+                  ).entries.count <= ProviderRegistrySnapshot.maximumEntries else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            _ = key
+            _ = generations
+            _ = operation
+        }
+        guard Set(companionByKey.keys) == expectedKeys else { throw StoreMigrationError.invalidSnapshot }
     }
 
     private static func validateJournalPayloadForWriterUpgrade(
@@ -2432,9 +2735,16 @@ public actor PrivateStore {
                 }
                 row.setValue(Int64(destinationVersion), forKey: "schemaVersion")
             }
+            if sourceVersion == Self.generationAdmissionWriterSchemaVersion,
+               destinationVersion == Self.configurationWriterSchemaVersion {
+                try Self.migrateLegacyProviderRegistryCompanions(
+                    installationID: installationID,
+                    in: context
+                )
+            }
             metadata.setValue(Int64(destinationVersion), forKey: "schemaVersion")
             metadata.setValue(String(nextRevision), forKey: "revisionValue")
-            if destinationVersion == Self.configurationWriterSchemaVersion {
+            if destinationVersion == Self.generationAdmissionWriterSchemaVersion {
                 let schema = try StoreSchema(id: schemaID, version: destinationVersion, minimumReadableVersion: sourceVersion)
                 try ConfigurationGenerationAdmissionStorage.write(
                     ConfigurationGenerationAdmissionState(schema: schema, installationID: installationID, storeRevision: nextRevision),
@@ -2442,6 +2752,86 @@ public actor PrivateStore {
                 )
             }
             try context.save()
+        }
+    }
+
+    /// V3 stored only the immutable scalar configuration row. V4 materializes a same-transaction,
+    /// empty type-20 row for each legacy global snapshot so "no saved providers" differs from a
+    /// missing or corrupt companion. The V1 scalar payload and every admission record remain
+    /// untouched; migration adds only the metadata required to represent the accepted V4 value.
+    private static func migrateLegacyProviderRegistryCompanions(
+        installationID: InstallationID,
+        in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 100_001
+        request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+        request.predicate = NSPredicate(
+            format: "recordTypeCode == %d OR recordTypeCode == %d",
+            Int(PrivateOwnerRecordCodec.configurationSnapshotTypeCode),
+            Int(PrivateOwnerRecordCodec.providerRegistryTypeCode)
+        )
+        let rows = try context.fetch(request)
+        guard rows.count <= 100_000,
+              !rows.contains(where: { $0.value(forKey: "recordTypeCode") as? Int16 == PrivateOwnerRecordCodec.providerRegistryTypeCode }) else {
+            throw StoreMigrationError.invalidSnapshot
+        }
+        for row in rows {
+            guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.configuration),
+                  row.value(forKey: "recordTypeCode") as? Int16 == PrivateOwnerRecordCodec.configurationSnapshotTypeCode,
+                  let fingerprint = row.value(forKey: "keyFingerprint") as? String,
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let operationData = row.value(forKey: "operationData") as? Data,
+                  let rawRevision = row.value(forKey: "recordRevision") as? String,
+                  let recordRevision = UInt64(rawRevision), recordRevision > 0,
+                  let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data,
+                  payload.count <= maximumEncodedRecordBytes else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            let stored = try PrivateOwnerRecordCodec.configurationSnapshot(
+                typeCode: PrivateOwnerRecordCodec.configurationSnapshotTypeCode,
+                version: codecVersion,
+                payload: payload
+            )
+            let snapshot = try stored.value
+            let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+            let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+            let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+            guard scope.installationID == installationID,
+                  snapshot.scope.identity == scope,
+                  try PrivatePersistenceKey.encode(scope) == scopeData,
+                  try PrivatePersistenceKey.encode(generations) == generationsData,
+                  try PrivatePersistenceKey.encode(operation) == operationData,
+                  fingerprint == (stored.requestDigest == nil
+                    ? try PrivatePersistenceKey.record(.configuration(snapshot.id))
+                    : try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope)) else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            guard snapshot.scope.kind == .global else { continue }
+            guard case .configuration(let existing) = try PrivateOwnerRecordCodec.decode(
+                typeCode: PrivateOwnerRecordCodec.configurationSnapshotTypeCode,
+                version: codecVersion,
+                payload: payload
+            ), existing.id == snapshot.id else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            let key = try PrivatePersistenceKey.providerRegistryCompanion(snapshotID: snapshot.id)
+            let encoded = try PrivateOwnerRecordCodec.encodeProviderRegistry(
+                snapshotID: snapshot.id,
+                registry: .empty
+            )
+            let companion = NSEntityDescription.insertNewObject(forEntityName: "OwnerRecord", into: context)
+            companion.setValue(key, forKey: "keyFingerprint")
+            companion.setValue(PrivatePersistenceKey.ownerCode(.configuration), forKey: "ownerCode")
+            companion.setValue(encoded.recordTypeCode, forKey: "recordTypeCode")
+            companion.setValue(encoded.version, forKey: "codecVersion")
+            companion.setValue(scopeData, forKey: "scopeData")
+            companion.setValue(generationsData, forKey: "generationsData")
+            companion.setValue(operationData, forKey: "operationData")
+            companion.setValue(rawRevision, forKey: "recordRevision")
+            companion.setValue(encoded.data, forKey: "payload")
         }
     }
 
@@ -4436,6 +4826,91 @@ public actor PrivateStore {
         }
         try record.validate(owner: owner, operation: operation, scope: scope, generations: generations)
         return record
+    }
+
+    /// V4's provider registry is a private companion row so the established CFG-v1 scalar
+    /// payload remains byte-for-byte compatible. The companion is bound to the exact immutable
+    /// configuration snapshot and the same owner transaction revision.
+    private static func writeProviderRegistryCompanion(
+        snapshotID: ConfigSnapshotID,
+        registry: ProviderRegistrySnapshot,
+        scope: Scope,
+        generations: ContextGenerations,
+        operation: OperationIdentity,
+        recordRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        guard snapshotID.scope == scope,
+              scope.accountID == nil, scope.teamID == nil, scope.deviceID == nil,
+              scope.appID == nil, scope.sourceID == nil,
+              recordRevision > 0,
+              (try? ProviderRegistrySnapshot(entries: registry.entries)) == registry else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let fingerprint = try PrivatePersistenceKey.providerRegistryCompanion(snapshotID: snapshotID)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+        guard try context.fetch(request).isEmpty else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let encoded = try PrivateOwnerRecordCodec.encodeProviderRegistry(snapshotID: snapshotID, registry: registry)
+        guard encoded.data.count <= maximumEncodedRecordBytes else {
+            throw PrivateStoreFailure.make(.invalidInput, operation: operation, scope: scope)
+        }
+        let row = NSEntityDescription.insertNewObject(forEntityName: "OwnerRecord", into: context)
+        row.setValue(fingerprint, forKey: "keyFingerprint")
+        row.setValue(encoded.ownerCode, forKey: "ownerCode")
+        row.setValue(encoded.recordTypeCode, forKey: "recordTypeCode")
+        row.setValue(encoded.version, forKey: "codecVersion")
+        row.setValue(try PrivatePersistenceKey.encode(scope), forKey: "scopeData")
+        row.setValue(try PrivatePersistenceKey.encode(generations), forKey: "generationsData")
+        row.setValue(try PrivatePersistenceKey.encode(operation), forKey: "operationData")
+        row.setValue(String(recordRevision), forKey: "recordRevision")
+        row.setValue(encoded.data, forKey: "payload")
+    }
+
+    private static func readProviderRegistryCompanion(
+        snapshotID: ConfigSnapshotID,
+        settingScope: SettingScope,
+        scope: Scope,
+        generations: ContextGenerations,
+        operation: OperationIdentity,
+        recordRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> ProviderRegistrySnapshot {
+        guard settingScope.kind == .global, snapshotID.scope == scope,
+              recordRevision > 0 else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let fingerprint = try PrivatePersistenceKey.providerRegistryCompanion(snapshotID: snapshotID)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", fingerprint)
+        let rows = try context.fetch(request)
+        guard rows.count == 1, let row = rows.first,
+              row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.configuration),
+              row.value(forKey: "recordTypeCode") as? Int16 == PrivateOwnerRecordCodec.providerRegistryTypeCode,
+              row.value(forKey: "scopeData") as? Data == (try PrivatePersistenceKey.encode(scope)),
+              row.value(forKey: "generationsData") as? Data == (try PrivatePersistenceKey.encode(generations)),
+              row.value(forKey: "operationData") as? Data == (try PrivatePersistenceKey.encode(operation)),
+              row.value(forKey: "recordRevision") as? String == String(recordRevision),
+              let version = row.value(forKey: "codecVersion") as? Int64,
+              let payload = row.value(forKey: "payload") as? Data,
+              payload.count <= maximumEncodedRecordBytes else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let registry = try PrivateOwnerRecordCodec.providerRegistry(
+            typeCode: PrivateOwnerRecordCodec.providerRegistryTypeCode,
+            version: version,
+            payload: payload,
+            snapshotID: snapshotID
+        )
+        // Reconstruct to enforce all aggregate constraints at the persistence boundary.
+        guard try ProviderRegistrySnapshot(entries: registry.entries) == registry else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        return registry
     }
 
     private static func apply(
@@ -7907,7 +8382,8 @@ extension PrivateStore {
     ) async throws -> ConfigurationGenerationPreparation {
         let (schema, _) = try configurationGenerationWriter()
         try intent.validate(schema: schema, installation: installationID)
-        guard !deadline.isExpired(at: clock.now()) else {
+        guard intent.writerVersion == schema.version,
+              !deadline.isExpired(at: clock.now()) else {
             throw ConfigurationGenerationAdmissionStorage.failure(.deadlineExceeded)
         }
         let authority = try await configurationGenerationAuthority(registrationToken)
@@ -9117,6 +9593,7 @@ private enum PrivateOwnerRecordCodec {
     private static let formatIdentifier = "com.bystore.persistence.owner-record"
     private static let configurationRecordCode: Int16 = 1
     private static let configurationRetentionRecordCode: Int16 = 19
+    private static let providerRegistryRecordCode: Int16 = 20
     private static let accountRecordCode: Int16 = 2
     private static let teamMembershipRecordCode: Int16 = 3
     private static let sessionRecordCode: Int16 = 4
@@ -9141,6 +9618,73 @@ private enum PrivateOwnerRecordCodec {
 
     static var configurationSnapshotTypeCode: Int16 { configurationRecordCode }
     static var configurationRetentionTypeCode: Int16 { configurationRetentionRecordCode }
+    static var providerRegistryTypeCode: Int16 { providerRegistryRecordCode }
+
+    static func encodeProviderRegistry(
+        snapshotID: ConfigSnapshotID,
+        registry: ProviderRegistrySnapshot
+    ) throws -> PrivateEncodedOwnerRecord {
+        guard snapshotID.scope.accountID == nil, snapshotID.scope.teamID == nil,
+              snapshotID.scope.deviceID == nil, snapshotID.scope.appID == nil,
+              snapshotID.scope.sourceID == nil,
+              (try? ProviderRegistrySnapshot(entries: registry.entries)) == registry else {
+            throw PrivateStoreFailure.make(.invalidInput, scope: snapshotID.scope)
+        }
+        let payload = PrivateProviderRegistryPayload(snapshotID: snapshotID, registry: registry)
+        return try encoded(
+            ownerCode: PrivatePersistenceKey.ownerCode(.configuration),
+            recordTypeCode: providerRegistryRecordCode,
+            payload: try PrivatePersistenceKey.encode(payload)
+        )
+    }
+
+    static func providerRegistry(
+        typeCode: Int16,
+        version: Int64,
+        payload: Data,
+        snapshotID: ConfigSnapshotID
+    ) throws -> ProviderRegistrySnapshot {
+        guard typeCode == providerRegistryRecordCode,
+              payload.count <= PrivateStore.maximumEncodedRecordBytes,
+              version == Self.version else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: snapshotID.scope)
+        }
+        do {
+            let envelope = try PrivatePersistenceKey.decode(PrivateOwnerRecordEnvelope.self, from: payload)
+            guard envelope.formatIdentifier == formatIdentifier,
+                  envelope.formatVersion == version,
+                  envelope.recordTypeCode == typeCode else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: snapshotID.scope)
+            }
+            let stored = try PrivatePersistenceKey.decode(PrivateProviderRegistryPayload.self, from: envelope.payload)
+            guard stored.schemaVersion == 1, stored.snapshotID == snapshotID else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: snapshotID.scope)
+            }
+            return try stored.value
+        } catch {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: snapshotID.scope)
+        }
+    }
+
+    static func providerRegistrySnapshotID(typeCode: Int16, version: Int64, payload: Data) throws -> ConfigSnapshotID {
+        guard typeCode == providerRegistryRecordCode,
+              payload.count <= PrivateStore.maximumEncodedRecordBytes,
+              version == Self.version else { throw PrivateStoreFailure.make(.integrityFailure) }
+        do {
+            let envelope = try PrivatePersistenceKey.decode(PrivateOwnerRecordEnvelope.self, from: payload)
+            guard envelope.formatIdentifier == formatIdentifier,
+                  envelope.formatVersion == version,
+                  envelope.recordTypeCode == typeCode else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            let stored = try PrivatePersistenceKey.decode(PrivateProviderRegistryPayload.self, from: envelope.payload)
+            guard stored.schemaVersion == 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+            _ = try stored.value
+            return stored.snapshotID
+        } catch {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+    }
 
     static func encode(_ record: OwnerStoreRecord, configurationDigest: String? = nil) throws -> PrivateEncodedOwnerRecord {
         switch record {
@@ -12328,6 +12872,82 @@ private struct PrivateAuthenticationSessionPayload: Codable, Sendable {
 
 /// Private codec projection for Settings. It uses SettingValue's typed public accessors and
 /// validated constructors; the Domain value remains non-Codable and its storage stays private.
+private struct PrivateProviderRegistryEntryPayload: Codable, Sendable {
+    let id: UUID
+    let name: String
+    let endpoint: String
+    let isHidden: Bool
+
+    init(_ entry: ProviderRegistryEntry) {
+        id = entry.id
+        name = entry.name
+        endpoint = entry.endpoint.canonicalASCII
+        isHidden = entry.isHidden
+    }
+
+    func reconstruct() throws -> ProviderRegistryEntry {
+        let endpoint = try ProviderRegistryEndpoint(endpoint)
+        guard endpoint.canonicalASCII == self.endpoint else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try ProviderRegistryEntry(id: id, name: name, endpoint: endpoint, isHidden: isHidden)
+    }
+}
+
+/// Type 20 is a separately versioned companion payload. Its envelope remains owner-codec V1;
+/// keeping the scalar snapshot codec unchanged preserves existing CFG-v1 bytes.
+private struct PrivateProviderRegistryPayload: Codable, Sendable {
+    let schemaVersion: UInt32
+    let snapshotID: ConfigSnapshotID
+    let entries: [PrivateProviderRegistryEntryPayload]
+
+    init(snapshotID: ConfigSnapshotID, registry: ProviderRegistrySnapshot) {
+        schemaVersion = 1
+        self.snapshotID = snapshotID
+        entries = registry.entries.map(PrivateProviderRegistryEntryPayload.init)
+    }
+
+    var value: ProviderRegistrySnapshot {
+        get throws {
+            guard schemaVersion == 1, snapshotID.scope.accountID == nil,
+                  snapshotID.scope.teamID == nil, snapshotID.scope.deviceID == nil,
+                  snapshotID.scope.appID == nil, snapshotID.scope.sourceID == nil,
+                  entries.count <= ProviderRegistrySnapshot.maximumEntries else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: snapshotID.scope)
+            }
+            return try ProviderRegistrySnapshot(entries: entries.map { try $0.reconstruct() })
+        }
+    }
+
+    private enum Keys: String, CaseIterable { case schemaVersion, snapshotID, entries }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        guard Set(container.allKeys.map(\.stringValue)) == Set(Keys.allCases.map(\.rawValue)) else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Invalid provider registry companion shape."
+            ))
+        }
+        schemaVersion = try container.decode(UInt32.self, forKey: PrivateStoreCodingKey("schemaVersion"))
+        snapshotID = try container.decode(ConfigSnapshotID.self, forKey: PrivateStoreCodingKey("snapshotID"))
+        entries = try container.decode([PrivateProviderRegistryEntryPayload].self, forKey: PrivateStoreCodingKey("entries"))
+        guard schemaVersion == 1, entries.count <= ProviderRegistrySnapshot.maximumEntries else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Unsupported provider registry companion version or size."
+            ))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(schemaVersion, forKey: PrivateStoreCodingKey("schemaVersion"))
+        try container.encode(snapshotID, forKey: PrivateStoreCodingKey("snapshotID"))
+        try container.encode(entries, forKey: PrivateStoreCodingKey("entries"))
+    }
+}
+
 private struct PrivateConfigSnapshotPayload: Codable, Sendable {
     let id: ConfigSnapshotID
     let scope: SettingScope
@@ -12761,6 +13381,19 @@ enum PrivatePersistenceKey {
         guard id.scope == scope.identity else { throw PrivateStoreFailure.make(.integrityFailure) }
         guard let provider = scope.providerID else { return try record(.configuration(id)) }
         let key = KeyMaterial(owner: ownerCode(.configuration), kind: 1, components: [try encode(id), try encode(provider)])
+        return fingerprint(try encode(key))
+    }
+
+    static func providerRegistryCompanion(snapshotID: ConfigSnapshotID) throws -> String {
+        guard snapshotID.scope.accountID == nil, snapshotID.scope.teamID == nil,
+              snapshotID.scope.deviceID == nil, snapshotID.scope.appID == nil,
+              snapshotID.scope.sourceID == nil else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: snapshotID.scope)
+        }
+        let key = KeyMaterial(
+            owner: ownerCode(.configuration), kind: 20,
+            components: [try encode(snapshotID), try encode(snapshotID.scope)]
+        )
         return fingerprint(try encode(key))
     }
 

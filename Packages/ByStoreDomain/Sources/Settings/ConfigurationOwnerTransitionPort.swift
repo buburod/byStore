@@ -10,6 +10,10 @@ public struct ConfigurationOwnerChangeRequest: Sendable, CustomStringConvertible
     public let targetSnapshotID: ConfigSnapshotID
     public let context: FrozenContext
     public let changes: [SettingChange]
+    /// Typed SET-111..113 candidate delivered only to M04's owner port. It does not select or
+    /// activate a provider; M04 remains responsible for endpoint consent and activation.
+    public let providerRegistryCandidate: ProviderRegistrySnapshot?
+    public let providerRegistryDiff: ProviderRegistryDiff?
     public let effects: Set<ConfigurationEffect>
     public let transitions: Set<ConfigurationTransitionRequirement>
 
@@ -21,6 +25,8 @@ public struct ConfigurationOwnerChangeRequest: Sendable, CustomStringConvertible
         targetSnapshotID: ConfigSnapshotID,
         context: FrozenContext,
         changes: [SettingChange],
+        providerRegistryCandidate: ProviderRegistrySnapshot? = nil,
+        providerRegistryDiff: ProviderRegistryDiff? = nil,
         effects: Set<ConfigurationEffect>,
         transitions: Set<ConfigurationTransitionRequirement>
     ) throws {
@@ -34,10 +40,12 @@ public struct ConfigurationOwnerChangeRequest: Sendable, CustomStringConvertible
               expectedRevision == targetSnapshotID.revision,
               context.scope == scope.identity,
               context.configurationRevision == baseSnapshotID.revision,
-              !changes.isEmpty,
+              (!changes.isEmpty || providerRegistryCandidate != nil),
               changes.count <= ConfigDraft.maximumChanges,
               changes.allSatisfy({ $0.identity.scope == scope }),
               Set(identities).count == identities.count,
+              providerRegistryCandidate == nil || (scope.kind == .global && owner == .anisette),
+              (providerRegistryCandidate == nil) == (providerRegistryDiff == nil),
               !effects.isEmpty,
               !transitions.isEmpty else {
             throw Self.failure(scope: scope)
@@ -49,6 +57,8 @@ public struct ConfigurationOwnerChangeRequest: Sendable, CustomStringConvertible
         self.targetSnapshotID = targetSnapshotID
         self.context = context
         self.changes = changes
+        self.providerRegistryCandidate = providerRegistryCandidate
+        self.providerRegistryDiff = providerRegistryDiff
         self.effects = effects
         self.transitions = transitions
     }

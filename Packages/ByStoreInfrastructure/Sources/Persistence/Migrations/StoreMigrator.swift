@@ -495,33 +495,52 @@ enum StoreMigrator {
         guard schema.canRead(version: identity.schemaVersion) else {
             return .pending(sourceVersion: identity.schemaVersion)
         }
-
-        var result: StoreWriterUpgradeResult = .notRequired
-        if schema.version == PrivateStore.configurationWriterSchemaVersion,
-           identity.schemaVersion < schema.version {
-            let previous = PrivateStore.recoveryWriterSchemaVersion
-            let attempt = try readAttempt(under: migrationDirectoryURL)
-            let previousStepInterrupted = attempt.map {
-                $0.phase != .completed && $0.sourceVersion == currentSchemaVersion
-                    && $0.destinationVersion == previous
-            } ?? false
-            if identity.schemaVersion < previous || previousStepInterrupted {
-                let intermediate = try StoreSchema(id: schema.id, version: previous, minimumReadableVersion: 1)
-                result = try upgradeAdjacentWriterProtocol(
-                    from: currentSchemaVersion, storeURL: storeURL, migrationDirectoryURL: migrationDirectoryURL,
-                    schema: intermediate, installationID: installationID, model: model, authority: authority,
-                    faults: faults
-                )
-                if case .pending = result { return result }
-            }
+        if identity.schemaVersion == schema.version {
+            return try upgradeAdjacentWriterProtocol(
+                from: schema.version - 1, storeURL: storeURL, migrationDirectoryURL: migrationDirectoryURL,
+                schema: schema, installationID: installationID, model: model, authority: authority,
+                faults: faults
+            )
         }
 
-        let finalStep = try upgradeAdjacentWriterProtocol(
-            from: schema.version - 1, storeURL: storeURL, migrationDirectoryURL: migrationDirectoryURL,
-            schema: schema, installationID: installationID, model: model, authority: authority, faults: faults
-        )
-        if case .notRequired = finalStep { return result }
-        return finalStep
+        var result: StoreWriterUpgradeResult = .notRequired
+        var version = identity.schemaVersion
+
+        // A save can durably promote the marker before the migration intent is marked complete.
+        // Finish that exact adjacent attempt before planning the next step (including a completed
+        // V3->V4 marker whose process stopped before writing its completion receipt).
+        if let attempt = try readAttempt(under: migrationDirectoryURL),
+           attempt.phase != .completed,
+           attempt.destinationVersion == version,
+           attempt.sourceVersion + 1 == attempt.destinationVersion {
+            let destination = try StoreSchema(id: schema.id, version: version, minimumReadableVersion: 1)
+            result = try upgradeAdjacentWriterProtocol(
+                from: attempt.sourceVersion, storeURL: storeURL, migrationDirectoryURL: migrationDirectoryURL,
+                schema: destination, installationID: installationID, model: model, authority: authority,
+                faults: faults
+            )
+            if case .pending = result { return result }
+        }
+
+        while version < schema.version {
+            let destinationVersion = version + 1
+            let destination = try StoreSchema(
+                id: schema.id, version: destinationVersion, minimumReadableVersion: 1
+            )
+            result = try upgradeAdjacentWriterProtocol(
+                from: version, storeURL: storeURL, migrationDirectoryURL: migrationDirectoryURL,
+                schema: destination, installationID: installationID, model: model, authority: authority,
+                faults: faults
+            )
+            if case .pending = result { return result }
+            let promoted = try privateStoreIdentity(at: storeURL, model: model)
+            guard promoted.schemaVersion == destinationVersion else {
+                return .pending(sourceVersion: version)
+            }
+            version = destinationVersion
+        }
+
+        return result
     }
 
     private static func upgradeAdjacentWriterProtocol(
@@ -588,6 +607,12 @@ enum StoreMigrator {
             guard try storeContentDigest(at: snapshot.fileURL, model: model) == sourceContent,
                   try writerTransitionContentDigest(at: snapshot.fileURL, model: model)
                     == writerTransitionContentDigest(at: storeURL, model: model) else {
+                return .pending(sourceVersion: sourceVersion)
+            }
+            if sourceVersion == PrivateStore.generationAdmissionWriterSchemaVersion,
+               destinationVersion == PrivateStore.configurationWriterSchemaVersion,
+               try configurationGenerationAdmissionDigest(at: snapshot.fileURL, model: model)
+                != configurationGenerationAdmissionDigest(at: storeURL, model: model) {
                 return .pending(sourceVersion: sourceVersion)
             }
             try PrivateStore.validatePersistentRowsForWriterUpgrade(
@@ -702,6 +727,12 @@ enum StoreMigrator {
               try storeContentDigest(at: snapshotURL, model: model) == sourceContent,
               try writerTransitionContentDigest(at: storeURL, model: model)
                 == writerTransitionContentDigest(at: snapshotURL, model: model) else {
+            return .pending(sourceVersion: sourceVersion)
+        }
+        if sourceVersion == PrivateStore.generationAdmissionWriterSchemaVersion,
+           destinationVersion == PrivateStore.configurationWriterSchemaVersion,
+           try configurationGenerationAdmissionDigest(at: snapshotURL, model: model)
+            != configurationGenerationAdmissionDigest(at: storeURL, model: model) {
             return .pending(sourceVersion: sourceVersion)
         }
         try PrivateStore.validatePersistentRowsForWriterUpgrade(
@@ -2059,9 +2090,12 @@ enum StoreMigrator {
                 let request = NSFetchRequest<NSManagedObject>(entityName: entityName)
                 request.includesSubentities = false
                 if normalizeWriterMetadata, entityName == "OwnerRecord" {
-                    // The writer upgrade validates the reserved genesis row separately, in both versions.
+                    // V3 admission state is validated separately. Type 20 is the one additive
+                    // V3->V4 companion row family and is independently pair-validated after promotion.
                     request.predicate = NSPredicate(
-                        format: "keyFingerprint != %@", ConfigurationGenerationAdmissionStorage.stateKey
+                        format: "keyFingerprint != %@ AND recordTypeCode != %d",
+                        ConfigurationGenerationAdmissionStorage.stateKey,
+                        20
                     )
                 }
                 let attributes = entity.attributesByName.values
@@ -2094,6 +2128,65 @@ enum StoreMigrator {
 
     private static func writerTransitionContentDigest(at url: URL, model: NSManagedObjectModel) throws -> String {
         try storeContentDigest(at: url, model: model, normalizeWriterMetadata: true)
+    }
+
+    /// The V3->V4 marker step must not rewrite or reset V3 owner-generation state. Compare every
+    /// persisted admission-state/receipt attribute byte-for-byte across the migration; receipts
+    /// are already part of the general transition digest, this explicit digest covers the state
+    /// row that is excluded to permit the V2->V3 genesis insertion.
+    private static func configurationGenerationAdmissionDigest(at url: URL, model: NSManagedObjectModel) throws -> String {
+        try validatePrivateRegularFile(url)
+        try verifySQLiteIntegrity(at: url)
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+        let store = try coordinator.addPersistentStore(
+            ofType: NSSQLiteStoreType,
+            configurationName: nil,
+            at: url,
+            options: [NSReadOnlyPersistentStoreOption: true,
+                      NSMigratePersistentStoresAutomaticallyOption: false,
+                      NSInferMappingModelAutomaticallyOption: false]
+        )
+        defer { try? coordinator.remove(store) }
+        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        return try context.performAndWait {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+            request.fetchLimit = 100_001
+            request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+            request.predicate = NSPredicate(
+                format: "recordTypeCode == %d OR recordTypeCode == %d OR keyFingerprint == %@ OR keyFingerprint BEGINSWITH %@",
+                ConfigurationGenerationAdmissionStorage.stateCode,
+                ConfigurationGenerationAdmissionStorage.receiptCode,
+                ConfigurationGenerationAdmissionStorage.stateKey,
+                ConfigurationGenerationAdmissionStorage.receiptKeyPrefix
+            )
+            let rows = try context.fetch(request)
+            guard rows.count <= 100_000 else { throw StoreMigrationError.invalidMigrationEvidence }
+            var keys = Set<String>()
+            var canonical = Data()
+            for row in rows {
+                guard let key = row.value(forKey: "keyFingerprint") as? String,
+                      keys.insert(key).inserted,
+                      row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+                      let code = row.value(forKey: "recordTypeCode") as? Int16,
+                      ((key == ConfigurationGenerationAdmissionStorage.stateKey
+                        && code == ConfigurationGenerationAdmissionStorage.stateCode)
+                        || (key.hasPrefix(ConfigurationGenerationAdmissionStorage.receiptKeyPrefix)
+                            && code == ConfigurationGenerationAdmissionStorage.receiptCode)) else {
+                    throw StoreMigrationError.invalidMigrationEvidence
+                }
+                var encoded = Data()
+                for attribute in model.entitiesByName["OwnerRecord"]!.attributesByName.values
+                    .filter({ !$0.isTransient }).sorted(by: { $0.name < $1.name }) {
+                    appendString(attribute.name, to: &encoded)
+                    appendString(String(attribute.attributeType.rawValue), to: &encoded)
+                    appendFrame(try canonicalAttributeValue(row.value(forKey: attribute.name), type: attribute.attributeType),
+                               to: &encoded)
+                }
+                appendFrame(encoded, to: &canonical)
+            }
+            return digest(canonical)
+        }
     }
 
     private static func canonicalAttributeValue(_ value: Any?, type: NSAttributeType) throws -> Data {

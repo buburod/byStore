@@ -1072,7 +1072,8 @@ public actor ConfigurationRepository: ConfigurationPort {
             id: plan.proposedSnapshotID,
             scope: plan.scope,
             settings: settings,
-            compatibilityEntries: current.compatibilityEntries
+            compatibilityEntries: current.compatibilityEntries,
+            providerRegistry: plan.providerRegistryCandidate ?? current.providerRegistry
         )
     }
 
@@ -1087,7 +1088,8 @@ public actor ConfigurationRepository: ConfigurationPort {
                 scope: plan.scope,
                 baseSnapshotID: plan.baseSnapshotID,
                 context: plan.validation.context,
-                changes: plan.validation.changes
+                changes: plan.validation.changes,
+                providerRegistry: plan.providerRegistryCandidate
             )
         } catch {
             throw ConfigurationRepositoryFailure.invalid(
@@ -1105,7 +1107,12 @@ public actor ConfigurationRepository: ConfigurationPort {
         )
         guard validation.isValid,
               validation.proposedSnapshotID == plan.proposedSnapshotID,
-              validation.proposedSnapshot == (try? materialize(plan: plan, current: current)) else {
+              let schemaSnapshot = validation.proposedSnapshot,
+              let planSnapshot = try? materialize(plan: plan, current: current),
+              schemaSnapshot.id == planSnapshot.id,
+              schemaSnapshot.scope == planSnapshot.scope,
+              schemaSnapshot.settings == planSnapshot.settings,
+              schemaSnapshot.compatibilityEntries == planSnapshot.compatibilityEntries else {
             throw ConfigurationRepositoryFailure.invalid(
                 operation: plan.validation.context.operationID,
                 scope: plan.scope.identity
@@ -1145,10 +1152,21 @@ private struct ConfigurationCommitRequest: Encodable {
         let expiresAt: Date
     }
 
+    private struct RegistryIdentity: Encodable {
+        struct Entry: Encodable {
+            let id: UUID
+            let name: String
+            let endpoint: String
+            let isHidden: Bool
+        }
+        let entries: [Entry]
+    }
+
     let formatVersion = 1
     let planID: UUID
     let candidate: ConfigurationCandidate
     let proposedSnapshotID: ConfigSnapshotID
+    private let providerRegistry: RegistryIdentity?
     private let artifact: Artifact?
     private let authorization: Authorization?
     let affectedOwners: [String]
@@ -1161,9 +1179,19 @@ private struct ConfigurationCommitRequest: Encodable {
         planID = plan.id
         candidate = try ConfigurationCandidate(draft: ConfigDraft(
             scope: plan.scope, baseSnapshotID: plan.baseSnapshotID, context: validation.context,
-            changes: validation.changes.sorted { $0.identity.id.rawValue < $1.identity.id.rawValue }
+            changes: validation.changes.sorted { $0.identity.id.rawValue < $1.identity.id.rawValue },
+            providerRegistry: plan.providerRegistryCandidate
         ))
         proposedSnapshotID = plan.proposedSnapshotID
+        providerRegistry = plan.providerRegistryCandidate.map { snapshot in
+            RegistryIdentity(entries: snapshot.entries.map {
+                RegistryIdentity.Entry(
+                    id: $0.id, name: $0.name,
+                    endpoint: $0.endpoint.canonicalASCII,
+                    isHidden: $0.isHidden
+                )
+            })
+        }
         artifact = plan.importCandidate.map {
             let ref = $0.artifact
             return Artifact(id: ref.id, byteCount: ref.byteCount, manifestID: ref.manifestID, storageReferenceID: ref.storageReferenceID)

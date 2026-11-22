@@ -16,8 +16,9 @@ Phase 1 counts were 10 ACCEPTED / 11 PROPOSED / 5 PENDING; Phase 1.5 reached 25 
 1.6 accepts ADR-025 as enforceable policy: **26 ACCEPTED / 0 PROPOSED / 0 PENDING**. Individual component
 integration/redistribution can remain conditional or blocked; no license grant or release PASS is created by this count.
 No other ADR body was rewritten and no decision IDs were added or renumbered in Phase 1.6.
-The BST-PST-0006 contract review added ADR-027. The BST-CFG-0003 boundary review adds ADR-028.
-The current register has **28 ACCEPTED / 0 PROPOSED / 0 PENDING**.
+The BST-PST-0006 contract review added ADR-027. The BST-CFG-0003 boundary review adds ADR-028. The
+BST-CFG-0006 identity, endpoint and persistence review adds ADR-029. The current register has
+**29 ACCEPTED / 0 PROPOSED / 0 PENDING**.
 
 Every accepted-contract change
 follows [Structure change control](STRUCTURE.md#documentation-authority-and-contract-change-control); do not silently
@@ -56,6 +57,7 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-026 — Testing, FFI and completion evidence](#adr-026)               | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
 | [ADR-027 — Owner-attested protected resource recovery](#adr-027)         | ACCEPTED | CON-M17 recovery extension and CON-M01 composition |
 | [ADR-028 — Configuration and owner generation admission](#adr-028)       | ACCEPTED | CON-M01/M02/M03/M10/M17 writer and startup allocation |
+| [ADR-029 — Typed Anisette provider registry identity](#adr-029)           | ACCEPTED | CON-M02/M04/M17 typed registry, consent and persistence |
 
 <a id="adr-001"></a>
 
@@ -1089,6 +1091,109 @@ publication boundaries, incorrect revisions/attempts and any unfenced alternate 
 exercise unstarted, committed, partial, unavailable and unknown readback. Include the real previous writer and the
 physical reservation and replay protections. Synthetic fixtures qualify M02 and M17 primitives. Production owner
 registration and restart verification have separate evidence in the later tasks.
+
+<a id="adr-029"></a>
+
+## ADR-029 — Typed Anisette provider registry identity
+
+**Status:** ACCEPTED as the owner-authorized Architecture A after the UUID, normalization and M17 compatibility reviews
+below. BST-CFG-0006 now has local M02/M17 implementation evidence, with host T01 and T15 passing. Its mandatory T14
+Simulator execution remains open; M04 integration and production runtime qualification retain their separately assigned
+owners.
+
+**Problem.** SET-111–113 describe a bounded list of Anisette servers, but the accepted CFG-v1 `SettingValue` has no
+structured row-list type. The upstream `AnisetteServerItem.id` is the raw address string, and the pinned SideSign
+decoder accepts legacy aliases and permissive defaults. Reusing that string as a byStore `ProviderID`, putting rows in
+a generic JSON/string map, or deriving a fresh random UUID during each migration would create unstable or ambiguous
+provider identity. `Foundation.URL` canonicalization is not a cross-platform identity contract. The current M17
+configuration codec has a strict CFG-v1 snapshot payload and the V3 writer admission record is coupled to the writer
+marker; changing either without an explicit compatibility rule can lose configuration or reopen an uncertain owner
+transition.
+
+**Decision.** Adopt one immutable, first-class typed provider registry as the SET-111–113 aggregate in M02's
+installation-global configuration family. The typed registry is not a fourth SettingID, a `SettingValue`, or a
+compatibility-map entry. `ConfigDraft` carries an optional whole-registry candidate; the global `ConfigSnapshot`
+returns a typed registry value (empty when no row has yet been written); `ChangePlan` retains the validated typed
+candidate and a fully redacted diff. A non-global snapshot does not expose this aggregate. Scalar edits and a registry
+edit share the existing global configuration revision, compare-and-swap and `ConfigurationPort.commit` transaction.
+An accepted no-op still follows the existing revision rules. M02 is the only registry preference writer. No second
+repository or independent provider-list revision is introduced.
+
+The exact identity, normalization, import, M04 ownership and M17 persistence rules are normative in
+[Architecture's provider registry contract](ARCHITECTURE.md#provider-registry-set-111-113). In particular:
+
+* Legacy address identity is migrated to UUIDv5 using namespace UUID
+  `8424e292-8276-52fe-9f12-d368d602b699` and UTF-8 name `v1:` plus the canonical endpoint. The independently
+  calculated vector `https://provider.example/` → `e918e86e-fae6-5982-819f-aa26e1f31033` is verified against RFC
+  9562 §5.5. UUID identity is not provider trust. A new user-created row receives one UUIDv4, retained across edits.
+* Endpoint identity uses the exact ASCII-only normalizer v1 defined in Architecture and a dedicated immutable
+  `ProviderRegistryEndpoint` whose canonical ASCII string, not M04’s Foundation-backed operational `ProviderEndpoint`,
+  is authoritative for equality and UUID derivation. It rejects userinfo, fragments, controls, backslashes, unsupported
+  host syntax and over-bound input; it preserves path and query semantics that may be server-defined. It never uses
+  Foundation URL canonicalization for identity. Hosts matching one or more dot-separated `[0-9]+` or `0[xX][0-9A-Fa-f]+` components are accepted only as strict
+  four-octet decimal IPv4; other such forms are rejected rather than exposed to platform-dependent numeric-host
+  interpretation. The entire endpoint is sensitive and always redacted. An endpoint must not embed credentials; the normalizer cannot prove arbitrary opaque path/query
+  text is credential-free. Such URL-embedded authentication is unsupported; M04 consent must bind the exact endpoint
+  digest and registry revision, and a service that needs credentials requires a separately approved protected
+  credential contract.
+* Registry import is all-or-nothing. The supported SideSign legacy `url` alias is accepted only when `address` is
+  absent or normalizes identically. Duplicate JSON member names, malformed rows, conflicting aliases, conflicting
+  duplicate endpoints, invalid identities or bounds reject the complete candidate. Identical duplicate rows may be
+  coalesced deterministically and reported. Unknown fields are inert and are never copied into the registry. The
+  original file remains an M08-owned retained artifact when its lifecycle requires preservation; `oda` remains in
+  that opaque source artifact and is never activated or imported into a provider row. Without the original-owner
+  reader/retention authority, that import path stays unavailable.
+* M04 alone owns selected provider, explicit consent, activation, acquisition and account-scoped ADI state. Registry
+  insertion, edits, import, hiding or deletion do not auto-select, switch, fall back, rekey ADI or erase retained
+  material. Hiding/removing an active provider invalidates its usability and requires explicit reselection and
+  consent. Existing provider IDs are reused only for an exact canonical endpoint mapping; an existing M04
+  `ProviderID` collision fails closed. Owner-authorized migration of existing account/provider state remains an M04
+  transition and cannot copy secrets across account or provider scope.
+* M17 adds a strict private provider-registry owner record (record type 20, outer owner codec version 1, payload
+  schema version 1), without changing the existing CFG-v1 snapshot payload or universal codec version. It commits the
+  immutable registry row atomically with the global configuration snapshot and any accepted retention marker through
+  the existing M02 transaction. A registry row carries no secret bytes, live leases or raw source artifact.
+  Recovery/open validation must recognize its exact owner, key, scope, installation, revision, bounds and generation;
+  corrupt, duplicate, unknown or unsupported rows fail closed.
+* Writer protocol V4 is required before type 20 may be written: a V3 binary rejects a newer store marker and cannot
+  safely interpret this row. Use the existing exclusive migration authority, protected snapshot/WAL recovery, exact
+  revision readback and sequential V1→V2→V3→V4 compatibility path. Keep the existing V1 codec and CFG-v1 scalar
+  records byte-compatible. Separate the V4 store-writer marker from the existing generation-admission record
+  protocol: V3 state, receipts and a pending V3 intent must be validated and preserved byte-for-byte during the
+  V3→V4 marker transition, never replaced by a fresh empty genesis state. The V3 pending intent remains fenced and
+  is reconciled only by its exact registered M03/M10 authority after startup; new intents and state writes use the
+  V4 writer while retaining the established admission protocol format. V3 processes are excluded by the held
+  migration/writer authority and subsequently refuse the V4 marker before any mutation. Downgrade, unknown writer,
+  malformed metadata or uncertain migration outcome fails closed.
+
+**Alternatives rejected.** A generic `SettingValue.stringList` or arbitrary JSON/string map loses typed validation,
+stable row identity and strict field ownership. Migrating with random UUIDs is not restart-idempotent. Deriving every
+future edit's ID from its current address changes identity when a server address is edited. Foundation URL parsing and
+IDNA tables can vary by OS release. Changing the existing snapshot payload to codec V2 is unnecessary for a new
+strictly typed record and needlessly changes legacy scalar bytes. Writing type 20 while keeping V3 is unsafe because
+older V3 writers do not have the row contract. Resetting configuration generation admission to genesis during V4
+would erase a pending fence or its receipts and is prohibited.
+
+**Evidence and qualification boundary.** Exact pinned behavioral references are SideStore
+`cd260851ae99bf1fc946b123db24e89c8cd21dc6` and SideSign
+`752d1ef602aa792a432ffa1e71646dc1ecf7363c`, including `AnisetteServersManager.swift` and
+`AnisetteDataManager.swift`. UUID construction follows [RFC 9562 §5.5](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.5);
+normalization rules use [RFC 3986 §3.2.2](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2) and
+[§6](https://www.rfc-editor.org/rfc/rfc3986.html#section-6), with IPv6 output following
+[RFC 5952](https://www.rfc-editor.org/rfc/rfc5952.html). The numeric-host restriction is a deliberate byStore subset
+of generic URI reg-name syntax. IDNA is deliberately unsupported in v1 per
+[RFC 5890 §2.3.2.1](https://www.rfc-editor.org/rfc/rfc5890.html#section-2.3.2.1). Strict import rejects duplicate
+object member names because [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259.html#section-4) warns that
+duplicate-name behavior is unpredictable.
+These references define identity and syntax; they do not establish server safety, trust, availability or licensing.
+
+**Consequences and gates.** Architecture A remains accepted. BST-CFG-0006 delivers the typed registry and M17 type-20/V4
+implementation for its local scope; T01 and T15 have current host evidence. T14 still requires an approved installed
+Simulator runtime and execution, so local validation remains blocked and the task is not DONE. This does not qualify
+M04 provider selection/consent, original M08 import authority, M01 composition, external server behavior or production
+generation authority; those retain their existing owners and qualification stages. Architecture acceptance and local
+implementation evidence do not close those downstream obligations.
+This ADR does not modify task IDs, dependency edges, source pins or external authorization.
 
 ## Revisit and exception protocol
 
