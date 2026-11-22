@@ -238,10 +238,15 @@ final class BSTPST0006Tests: XCTestCase {
 
     func testUnregisteredVersionCannotInitializePrivateStore() async throws {
         let fixture = try StoreFixture()
-        let unsupported = try StoreSchema(id: fixture.schema.id, version: 4, minimumReadableVersion: 1)
+        let unsupportedVersion = PrivateStore.configurationWriterSchemaVersion + 1
+        let unsupported = try StoreSchema(
+            id: fixture.schema.id,
+            version: unsupportedVersion,
+            minimumReadableVersion: 1
+        )
         let store = fixture.makeStore()
         let denied = try await store.open(unsupported)
-        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 4))
+        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: unsupportedVersion))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.storeURL.path))
         let recovered = try await store.open(fixture.schema)
         XCTAssertEqual(recovered.revision?.schemaVersion, 1)
@@ -254,13 +259,20 @@ final class BSTPST0006Tests: XCTestCase {
         _ = try await store.open(fixture.schema)
         try await store.close()
         try withWritableMigrationMetadata(at: fixture.storeURL, model: PrivateStore.makeModel()) { row in
-            row.setValue(Int64(3), forKey: "schemaVersion")
+            row.setValue(Int64(PrivateStore.configurationWriterSchemaVersion + 1), forKey: "schemaVersion")
         }
-        let unsupported = try StoreSchema(id: fixture.schema.id, version: 4, minimumReadableVersion: 1)
-        let denied = try await store.open(unsupported)
-        XCTAssertEqual(denied, .unsupportedSchema(actualVersion: 4))
+        let currentWriter = try StoreSchema(
+            id: fixture.schema.id,
+            version: PrivateStore.configurationWriterSchemaVersion,
+            minimumReadableVersion: 1
+        )
+        let denied = try await store.open(currentWriter)
+        XCTAssertEqual(
+            denied,
+            .unsupportedSchema(actualVersion: PrivateStore.configurationWriterSchemaVersion + 1)
+        )
         let metadata = try readMigrationMetadata(at: fixture.storeURL, model: PrivateStore.makeModel())
-        XCTAssertEqual(metadata.schemaVersion, 3)
+        XCTAssertEqual(metadata.schemaVersion, PrivateStore.configurationWriterSchemaVersion + 1)
         XCTAssertEqual(metadata.revisionValue, "0")
     }
 

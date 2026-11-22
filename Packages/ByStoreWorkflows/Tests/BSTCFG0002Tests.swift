@@ -154,6 +154,92 @@ final class BSTCFG0002Tests: XCTestCase {
         XCTAssertEqual(request.changes, fixture.plan.validation.changes)
     }
 
+    func testM13GenerationInvalidationDrainsAndAppliesWithoutRestartOrReprobe() async throws {
+        let fixture = try ConfigurationFixture(
+            effect: .invalidateGeneration,
+            transition: .drain,
+            owner: .jit,
+            settingID: "SET-005",
+            requiresExplicitAuthorization: true
+        )
+        let plan = try fixture.authorizedPlan()
+        let repository = TestConfigurationRepository(fixture: fixture, plan: plan)
+        let owner = RecordingConfigurationOwner(
+            observation: try activeObservation(for: plan, scope: fixture.scope),
+            label: "M13"
+        )
+        let service = try ConfigurationService(
+            repository: repository,
+            schema: fixture.schema,
+            ownerPorts: [.init(owner: .jit, port: owner)],
+            clock: FixedConfigurationClock(date: fixture.now)
+        )
+
+        let result = try await service.apply(plan)
+
+        XCTAssertEqual(result.status, ConfigurationPlanApplyStatus.effectsPending)
+        XCTAssertNil(result.activeRevision)
+        XCTAssertEqual(result.ownerOutcomes.first?.lastCompletedStep, .apply)
+        let events = await owner.events()
+        let optionalRequest = await owner.lastRequest()
+        let request = try XCTUnwrap(optionalRequest)
+        XCTAssertEqual(events, [.drain, .apply])
+        XCTAssertEqual(request.owner, .jit)
+        XCTAssertEqual(request.changes.map { $0.identity.id.rawValue }, ["SET-005"])
+        XCTAssertEqual(request.effects, [.invalidateGeneration])
+        XCTAssertEqual(request.transitions, [.drain])
+    }
+
+    func testRejectedM13PlanDoesNotDispatchGenerationInvalidation() async throws {
+        let fixture = try ConfigurationFixture(
+            effect: .invalidateGeneration,
+            transition: .drain,
+            owner: .jit,
+            settingID: "SET-005",
+            requiresExplicitAuthorization: true
+        )
+        let plan = try fixture.authorizedPlan()
+        let advancedID = ConfigSnapshotID(
+            scope: fixture.scope.identity,
+            schemaVersion: fixture.current.id.schemaVersion,
+            revision: ConfigurationRevision(rawValue: fixture.current.revision.rawValue + 1)
+        )
+        let advancedSnapshot = try ConfigSnapshot(
+            id: advancedID,
+            scope: fixture.scope,
+            settings: fixture.current.settings,
+            compatibilityEntries: fixture.current.compatibilityEntries
+        )
+        let repository = TestConfigurationRepository(fixture: fixture, current: advancedSnapshot, plan: plan)
+        let owner = RecordingConfigurationOwner(
+            observation: try activeObservation(for: plan, scope: fixture.scope),
+            label: "M13"
+        )
+        let service = try ConfigurationService(
+            repository: repository,
+            schema: fixture.schema,
+            ownerPorts: [.init(owner: .jit, port: owner)],
+            clock: FixedConfigurationClock(date: fixture.now)
+        )
+
+        do {
+            _ = try await service.apply(plan)
+            XCTFail("A stale M13 setting plan must not dispatch generation invalidation.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .staleGeneration)
+            XCTAssertEqual(failure.effectCertainty, .unavailable)
+        }
+
+        let ownerEvents = await owner.events()
+        let performedEffects = await owner.performedEffectCount()
+        let commitAttempts = await repository.commitCount()
+        let storedSnapshot = try await repository.snapshot(fixture.scope)
+        XCTAssertTrue(ownerEvents.isEmpty)
+        XCTAssertEqual(performedEffects, 0)
+        XCTAssertEqual(commitAttempts, 1)
+        XCTAssertEqual(storedSnapshot, advancedSnapshot)
+    }
+
     func testEveryOwnerDrainsBeforeAnyOwnerAppliesOrRestarts() async throws {
         let fixture = try ConfigurationFixture(effect: .ownerManaged, transition: .drainRestartReprobe)
         let secondaryID = try SettingID("SET-051")
@@ -837,7 +923,8 @@ private struct ConfigurationFixture {
         operationByte: UInt8 = 3,
         planByte: UInt8 = 4,
         owner: ConfigurationModule = .accounts,
-        settingID: String = "SET-050"
+        settingID: String = "SET-050",
+        requiresExplicitAuthorization: Bool = false
     ) throws {
         now = Date(timeIntervalSince1970: 1_800_000_000)
         id = try SettingID(settingID)
@@ -862,7 +949,7 @@ private struct ConfigurationFixture {
             migration: .versionedRevalidation,
             effect: effect,
             transition: transition,
-            requiresExplicitAuthorization: false
+            requiresExplicitAuthorization: requiresExplicitAuthorization
         )
         schema = try SettingSchema(descriptors: [SettingDescriptor(definition: definition)])
         let currentID = ConfigSnapshotID(
@@ -919,6 +1006,39 @@ private struct ConfigurationFixture {
             activeRevision: plan.proposedSnapshotID.revision,
             effectCertainty: .confirmed
         )
+    }
+
+    func authorizedPlan() throws -> ChangePlan {
+        let attemptID = AttemptID(rawValue: plan.id)
+        let request = try DecisionRequest(
+            id: DecisionID(rawValue: Self.uuid(12)),
+            operationID: plan.validation.context.operationID,
+            attemptID: attemptID,
+            generations: generations,
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: 10_000)),
+            choices: [.approve, .reject]
+        )
+        let answer = DecisionAnswer(
+            requestID: request.id,
+            operationID: request.operationID,
+            attemptID: attemptID,
+            generations: generations,
+            choice: .approve
+        )
+        let validationContext = DecisionValidationContext(
+            operationID: request.operationID,
+            attemptID: attemptID,
+            generations: generations
+        )
+        let authorization = try ConfigurationChangeAuthorization(
+            plan: plan,
+            request: request,
+            answer: answer,
+            validationContext: validationContext,
+            at: MonotonicInstant(uptimeNanoseconds: 100),
+            expiresAt: now.addingTimeInterval(30)
+        )
+        return try plan.authorizing(authorization, at: now)
     }
 
     static func uuid(_ byte: UInt8) -> UUID {

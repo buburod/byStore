@@ -98,6 +98,9 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
     case anisetteRoutingInfo
     /// Validate provider-returned metadata against the source-derived, non-credential field allowlist.
     case anisetteServerHeaderMetadata
+    /// Trim an M13 server-address preference and reject an empty value. This does not add a URL
+    /// scheme, choose a server, imply consent, or validate/execute a JIT request.
+    case developerToolsServerAddress
 
     public func normalize(_ value: SettingValue) throws -> SettingValue {
         switch self {
@@ -140,6 +143,11 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
             return try Self.validatedAnisetteOverride(value, field: .customRoutingInfo)
         case .anisetteServerHeaderMetadata:
             return try ProviderSettings.validatedServerHeaderMetadata(value)
+        case .developerToolsServerAddress:
+            guard let raw = value.stringValue else { throw SettingSchemaContractFailure.invalid() }
+            let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !normalized.isEmpty else { throw SettingSchemaContractFailure.invalid() }
+            return try SettingValue(string: normalized)
         }
     }
 
