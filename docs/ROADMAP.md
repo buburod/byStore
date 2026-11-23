@@ -47,7 +47,7 @@ A later qualification gate can remain open after its implementation output is av
 <!-- BEGIN ROADMAP OVERVIEW -->
 The active sequence retains committed positions 001–042 and enrolls 396 issues.
 
-The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0010](roadmap/tasks-039-079.md#bst-cfg-0010) at 060.
+The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0011](roadmap/tasks-039-079.md#bst-cfg-0011) at 061.
 
 Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 395 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
 <!-- END ROADMAP OVERVIEW -->
@@ -102,6 +102,10 @@ behavior is claimed. `python3 scripts/tools.py --check --json` reports 67/69 bec
 26B131 differs from the preserved 27.2/build 26B123 pin. CFG-0001 and CFG-0008 current-source T01/T15 receipts were
 refreshed after the shared schema change; their separate T14 obligations remain blocked. The next canonical READY task
 is position 060, [BST-CFG-0010](roadmap/tasks-039-079.md#bst-cfg-0010).
+
+### BST-CFG-0010 status at 060
+
+[BST-CFG-0010](roadmap/tasks-039-079.md#bst-cfg-0010) is **IMPLEMENTED / BLOCKED / derived_done=false**. The M11 Domain schema, typed projections, bounded owner-state migration and redaction behavior are implemented. Focused tests passed 17/17; all four Swift package suites executed 692 tests (691 passed, one existing skip, zero failures). Generic unsigned iOS and Simulator builds and app-hosted build-for-testing succeeded. T14 remains blocked because no Simulator runtime is installed; no app-hosted runtime execution is claimed. `python3 scripts/tools.py --check --json` reports 67/69 because the installed macOS 27.2.1/build 26B131 differs from the preserved 27.2/build 26B123 pin. The next canonical READY task is position 061, [BST-CFG-0011](roadmap/tasks-039-079.md#bst-cfg-0011).
 
 ## Historical foundation evidence
 

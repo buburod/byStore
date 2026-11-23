@@ -18762,6 +18762,58 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0010-20261123-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0010",
+      "result": "PASS",
+      "revision": "852cd6e373661a9f4bf47a8266514d99310b329e3aa6e7bf6ded1a010c753896",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/iOS Simulator SDK 27.2 (24B8118)"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0010",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M11Settings.swift": "9fa32a69d5379281192608ebad4cbf65ef69e139ab28408443f0634acf7e1ed6",
+        "Packages/ByStoreDomain/Tests/BSTCFG0010Tests.swift": "cc7d54998368fdb3b3e3b013bd37c6fda945ae0cd1abc5f690d8327a98415f75"
+      },
+      "evidence_id": "BST-CFG-0010-20261123-T01",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bystore-cfg0010-ByStoreDomain\" --disable-automatic-resolution --filter BSTCFG0010Tests",
+      "observation": "Focused BSTCFG0010Tests passed 17/17. The full ByStoreDomain suite passed 448/448 on this exact source/test revision.",
+      "claims": [
+        {
+          "obligation": "BST-CFG-0010/T01",
+          "scope": "41aeea104e976a472bcc0b8cd568397364a82739214086669432de32bf1761b3",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0010-20261123-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0010",
+      "result": "PASS",
+      "revision": "852cd6e373661a9f4bf47a8266514d99310b329e3aa6e7bf6ded1a010c753896",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/iOS Simulator SDK 27.2 (24B8118)"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0010",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M11Settings.swift": "9fa32a69d5379281192608ebad4cbf65ef69e139ab28408443f0634acf7e1ed6",
+        "Packages/ByStoreDomain/Tests/BSTCFG0010Tests.swift": "cc7d54998368fdb3b3e3b013bd37c6fda945ae0cd1abc5f690d8327a98415f75"
+      },
+      "evidence_id": "BST-CFG-0010-20261123-T15",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bystore-cfg0010-ByStoreDomain\" --disable-automatic-resolution --filter 'BSTCFG0010Tests/testRedactionFixtureBindsSchemaGenerationAndDeterministicReplayIdentity'",
+      "observation": "Dedicated synthetic redaction/replay fixture passed 1/1. It asserts schema v1, immutable configuration revision 91, frozen device generation 4, deterministic operation ID, redacted values and equality of repeated migration output. No private-store runtime behavior is claimed.",
+      "claims": [
+        {
+          "obligation": "BST-CFG-0010/T15",
+          "scope": "fb6c85b0c00e90c0e410e27616458b38e16ea167b01cca8f594f820436e5a257",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
