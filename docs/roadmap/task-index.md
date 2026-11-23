@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,033 staged task edges** (2543 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 325 DRAFT, 11 READY, 0 IN_PROGRESS, 57 IMPLEMENTED, 3 BLOCKED.
+Implementation totals are 306 DRAFT, 29 READY, 0 IN_PROGRESS, 58 IMPLEMENTED, 3 BLOCKED.
 
-Validation totals are 103 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 288 BLOCKED. Derived DONE is 5.
+Validation totals are 102 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 289 BLOCKED. Derived DONE is 5.
 
-42 committed historical positions. 11 tasks are READY. 13 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 29 tasks are READY. 31 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -78,31 +78,31 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 051 | [BST-CFG-0001](tasks-001-038.md#bst-cfg-0001) | [RUN-004](execution.md#run-004) | Implement typed CFG-v1 schemas and accepted default overrides | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 052 | [BST-CFG-0003](tasks-039-079.md#bst-cfg-0003) | [RUN-004](execution.md#run-004) | Implement Configuration owner repository and lifecycle | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 053 | [BST-CFG-0002](tasks-001-038.md#bst-cfg-0002) | [RUN-005](execution.md#run-005) | Apply scoped configuration change plans with drain and reprobe | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
-| 054 | [BST-CFG-0004](tasks-039-079.md#bst-cfg-0004) | [RUN-006](execution.md#run-006) | Implement m01 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 1 | BLOCKED | N/A | N/A | N/A |
-| 055 | [BST-CFG-0005](tasks-039-079.md#bst-cfg-0005) | [RUN-006](execution.md#run-006) | Implement m03 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 1 | BLOCKED | N/A | N/A | N/A |
-| 056 | [BST-CFG-0006](tasks-039-079.md#bst-cfg-0006) | [RUN-006](execution.md#run-006) | Implement provider setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 1 | BLOCKED | N/A | N/A | N/A |
-| 057 | [BST-CFG-0007](tasks-039-079.md#bst-cfg-0007) | [RUN-006](execution.md#run-006) | Implement m13 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 1 | BLOCKED | N/A | N/A | N/A |
-| 058 | [BST-CFG-0008](tasks-039-079.md#bst-cfg-0008) | [RUN-007](execution.md#run-007) | Implement m14 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 059 | [BST-CFG-0009](tasks-039-079.md#bst-cfg-0009) | [RUN-007](execution.md#run-007) | Implement m10 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 060 | [BST-CFG-0010](tasks-039-079.md#bst-cfg-0010) | [RUN-007](execution.md#run-007) | Implement m11 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 061 | [BST-CFG-0011](tasks-039-079.md#bst-cfg-0011) | [RUN-007](execution.md#run-007) | Implement m12 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 062 | [BST-CFG-0012](tasks-039-079.md#bst-cfg-0012) | [RUN-008](execution.md#run-008) | Implement m18 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 063 | [BST-CFG-0013](tasks-039-079.md#bst-cfg-0013) | [RUN-008](execution.md#run-008) | Implement m05 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
+| 054 | [BST-CFG-0004](tasks-039-079.md#bst-cfg-0004) | [RUN-006](execution.md#run-006) | Implement m01 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
+| 055 | [BST-CFG-0005](tasks-039-079.md#bst-cfg-0005) | [RUN-006](execution.md#run-006) | Implement m03 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
+| 056 | [BST-CFG-0006](tasks-039-079.md#bst-cfg-0006) | [RUN-006](execution.md#run-006) | Implement provider setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
+| 057 | [BST-CFG-0007](tasks-039-079.md#bst-cfg-0007) | [RUN-006](execution.md#run-006) | Implement m13 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
+| 058 | [BST-CFG-0008](tasks-039-079.md#bst-cfg-0008) | [RUN-007](execution.md#run-007) | Implement m14 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
+| 059 | [BST-CFG-0009](tasks-039-079.md#bst-cfg-0009) | [RUN-007](execution.md#run-007) | Implement m10 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 060 | [BST-CFG-0010](tasks-039-079.md#bst-cfg-0010) | [RUN-007](execution.md#run-007) | Implement m11 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 061 | [BST-CFG-0011](tasks-039-079.md#bst-cfg-0011) | [RUN-007](execution.md#run-007) | Implement m12 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 062 | [BST-CFG-0012](tasks-039-079.md#bst-cfg-0012) | [RUN-008](execution.md#run-008) | Implement m18 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 063 | [BST-CFG-0013](tasks-039-079.md#bst-cfg-0013) | [RUN-008](execution.md#run-008) | Implement m05 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 064 | [BST-CFG-0025](tasks-039-079.md#bst-cfg-0025) | [RUN-009](execution.md#run-009) | Unconsumed compatibility settings | M02 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 065 | [BST-CFG-0014](tasks-039-079.md#bst-cfg-0014) | [RUN-010](execution.md#run-010) | Implement m09 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 066 | [BST-CFG-0015](tasks-039-079.md#bst-cfg-0015) | [RUN-010](execution.md#run-010) | Implement m08 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 067 | [BST-CFG-0016](tasks-039-079.md#bst-cfg-0016) | [RUN-011](execution.md#run-011) | Implement m07 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 068 | [BST-CFG-0017](tasks-039-079.md#bst-cfg-0017) | [RUN-011](execution.md#run-011) | Implement m06 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 069 | [BST-CFG-0018](tasks-039-079.md#bst-cfg-0018) | [RUN-011](execution.md#run-011) | Implement m17 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 070 | [BST-CFG-0019](tasks-039-079.md#bst-cfg-0019) | [RUN-011](execution.md#run-011) | Implement m15 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 071 | [BST-CFG-0020](tasks-039-079.md#bst-cfg-0020) | [RUN-012](execution.md#run-012) | Implement appleheaders setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 072 | [BST-CFG-0021](tasks-039-079.md#bst-cfg-0021) | [RUN-012](execution.md#run-012) | Implement m16 setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 073 | [BST-CFG-0022](tasks-039-079.md#bst-cfg-0022) | [RUN-012](execution.md#run-012) | Implement logging setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 074 | [BST-CFG-0023](tasks-039-079.md#bst-cfg-0023) | [RUN-012](execution.md#run-012) | Implement session setting schema, migration and owner delivery | M02 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 075 | [BST-CFG-0026](tasks-039-079.md#bst-cfg-0026) | [RUN-013](execution.md#run-013) | Configuration editor presentation modes | M02 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 065 | [BST-CFG-0014](tasks-039-079.md#bst-cfg-0014) | [RUN-010](execution.md#run-010) | Implement m09 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 066 | [BST-CFG-0015](tasks-039-079.md#bst-cfg-0015) | [RUN-010](execution.md#run-010) | Implement m08 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 067 | [BST-CFG-0016](tasks-039-079.md#bst-cfg-0016) | [RUN-011](execution.md#run-011) | Implement m07 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 068 | [BST-CFG-0017](tasks-039-079.md#bst-cfg-0017) | [RUN-011](execution.md#run-011) | Implement m06 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 069 | [BST-CFG-0018](tasks-039-079.md#bst-cfg-0018) | [RUN-011](execution.md#run-011) | Implement m17 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 070 | [BST-CFG-0019](tasks-039-079.md#bst-cfg-0019) | [RUN-011](execution.md#run-011) | Implement m15 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 071 | [BST-CFG-0020](tasks-039-079.md#bst-cfg-0020) | [RUN-012](execution.md#run-012) | Implement appleheaders setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 072 | [BST-CFG-0021](tasks-039-079.md#bst-cfg-0021) | [RUN-012](execution.md#run-012) | Implement m16 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 073 | [BST-CFG-0022](tasks-039-079.md#bst-cfg-0022) | [RUN-012](execution.md#run-012) | Implement logging setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 074 | [BST-CFG-0023](tasks-039-079.md#bst-cfg-0023) | [RUN-012](execution.md#run-012) | Implement session setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 075 | [BST-CFG-0026](tasks-039-079.md#bst-cfg-0026) | [RUN-013](execution.md#run-013) | Configuration editor presentation modes | M02 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 076 | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | [RUN-014](execution.md#run-014) | Establish the scoped app-composition seam | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 077 | [BST-APP-0038](tasks-001-038.md#bst-app-0038) | [RUN-015](execution.md#run-015) | Deliver first-party resources and unsigned product variant inputs | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 078 | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [RUN-016](execution.md#run-016) | Implement scoped AppShell lifecycle over Configuration | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
+| 078 | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [RUN-016](execution.md#run-016) | Implement scoped AppShell lifecycle over Configuration | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 079 | [BST-PST-0017](tasks-274-313.md#bst-pst-0017) | [RUN-017](execution.md#run-017) | Coordinate the preservation-only recovery flow through Domain | M17 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
 | 080 | [BST-PST-0018](tasks-274-313.md#bst-pst-0018) | [RUN-017](execution.md#run-017) | Implement recovery dispatch receipts and uncertain-outcome reconciliation | M17 | DRAFT | BLOCKED | false | 5 | NOT_RUN | N/A | WAITING | N/A |
 | 081 | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [RUN-018](execution.md#run-018) | Build independent navigation and decision presentation | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
@@ -133,34 +133,34 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 106 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [RUN-028](execution.md#run-028) | Implement localization and accessibility foundations for independent UI | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 107 | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [RUN-029](execution.md#run-029) | Keychain maintenance | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 108 | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [RUN-029](execution.md#run-029) | Persistent migrations and shared state | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
-| 109 | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [RUN-030](execution.md#run-030) | Pure domain and operation invariants | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 109 | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [RUN-030](execution.md#run-030) | Pure domain and operation invariants | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 110 | [BST-VAL-0026](tasks-314-351.md#bst-val-0026) | [RUN-030](execution.md#run-030) | Build, target and release compliance regressions | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 111 | [BST-ACC-0001](tasks-039-079.md#bst-acc-0001) | [RUN-031](execution.md#run-031) | Implement Accounts owner repository and lifecycle | M03 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 112 | [BST-ACC-0008](tasks-039-079.md#bst-acc-0008) | [RUN-032](execution.md#run-032) | Account switching | M03 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 113 | [BST-ACC-0009](tasks-039-079.md#bst-acc-0009) | [RUN-032](execution.md#run-032) | Logout retention | M03 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 114 | [BST-ACC-0010](tasks-039-079.md#bst-acc-0010) | [RUN-032](execution.md#run-032) | Apple client header customization | M03 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 112 | [BST-ACC-0008](tasks-039-079.md#bst-acc-0008) | [RUN-032](execution.md#run-032) | Account switching | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 113 | [BST-ACC-0009](tasks-039-079.md#bst-acc-0009) | [RUN-032](execution.md#run-032) | Logout retention | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 114 | [BST-ACC-0010](tasks-039-079.md#bst-acc-0010) | [RUN-032](execution.md#run-032) | Apple client header customization | M03 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 115 | [BST-ANI-0001](tasks-039-079.md#bst-ani-0001) | [RUN-033](execution.md#run-033) | Implement Anisette owner repository and lifecycle | M04 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 116 | [BST-ANI-0009](tasks-080-119.md#bst-ani-0009) | [RUN-034](execution.md#run-034) | Anisette registry and offline list | M04 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 117 | [BST-ANI-0010](tasks-080-119.md#bst-ani-0010) | [RUN-034](execution.md#run-034) | Anisette header customization | M04 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 116 | [BST-ANI-0009](tasks-080-119.md#bst-ani-0009) | [RUN-034](execution.md#run-034) | Anisette registry and offline list | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 117 | [BST-ANI-0010](tasks-080-119.md#bst-ani-0010) | [RUN-034](execution.md#run-034) | Anisette header customization | M04 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 118 | [BST-ANI-0011](tasks-080-119.md#bst-ani-0011) | [RUN-034](execution.md#run-034) | ADI reset and retention | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 119 | [BST-ANI-0002](tasks-039-079.md#bst-ani-0002) | [RUN-035](execution.md#run-035) | Separate remote Anisette models/client from unconditional native products | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 120 | [BST-ANI-0004](tasks-080-119.md#bst-ani-0004) | [RUN-035](execution.md#run-035) | Build and qualify the legally selected iOS15 emulator path | M04 | BLOCKED | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 121 | [BST-DEV-0001](tasks-158-196.md#bst-dev-0001) | [RUN-036](execution.md#run-036) | Implement Device connectivity owner repository and lifecycle | M10 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 122 | [BST-DEV-0011](tasks-158-196.md#bst-dev-0011) | [RUN-037](execution.md#run-037) | Pairing file import | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 123 | [BST-DEV-0012](tasks-158-196.md#bst-dev-0012) | [RUN-037](execution.md#run-037) | Pairing protocol selection | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 123 | [BST-DEV-0012](tasks-158-196.md#bst-dev-0012) | [RUN-037](execution.md#run-037) | Pairing protocol selection | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 124 | [BST-DEV-0014](tasks-158-196.md#bst-dev-0014) | [RUN-037](execution.md#run-037) | Wireless pairing client | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 125 | [BST-DEV-0015](tasks-158-196.md#bst-dev-0015) | [RUN-037](execution.md#run-037) | Wireless pairing server | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 126 | [BST-DEV-0013](tasks-158-196.md#bst-dev-0013) | [RUN-038](execution.md#run-038) | Pairing inspection, edit and removal | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 127 | [BST-DEV-0016](tasks-158-196.md#bst-dev-0016) | [RUN-038](execution.md#run-038) | Bonjour service discovery | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 128 | [BST-DEV-0018](tasks-158-196.md#bst-dev-0018) | [RUN-038](execution.md#run-038) | Device readiness | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 129 | [BST-DEV-0020](tasks-158-196.md#bst-dev-0020) | [RUN-038](execution.md#run-038) | Local route override | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 129 | [BST-DEV-0020](tasks-158-196.md#bst-dev-0020) | [RUN-038](execution.md#run-038) | Local route override | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 130 | [BST-DEV-0004](tasks-158-196.md#bst-dev-0004) | [RUN-039](execution.md#run-039) | Complete residual native pairing scope and generation policy | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 131 | [BST-DEV-0005](tasks-158-196.md#bst-dev-0005) | [RUN-039](execution.md#run-039) | Expose installed-app and profile readback through exact FFI | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | N/A | WAITING |
 | 132 | [BST-DEV-0008](tasks-158-196.md#bst-dev-0008) | [RUN-039](execution.md#run-039) | Repair and qualify RemotePairingKit native path | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 133 | [BST-DEV-0009](tasks-158-196.md#bst-dev-0009) | [RUN-039](execution.md#run-039) | Repair and qualify optional EMProxy product | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 134 | [BST-DEV-0017](tasks-158-196.md#bst-dev-0017) | [RUN-040](execution.md#run-040) | Device identity lookup | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 135 | [BST-DEV-0019](tasks-158-196.md#bst-dev-0019) | [RUN-040](execution.md#run-040) | External LocalDevVPN setup | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 136 | [BST-DEV-0021](tasks-158-196.md#bst-dev-0021) | [RUN-040](execution.md#run-040) | Remote-server mode | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 136 | [BST-DEV-0021](tasks-158-196.md#bst-dev-0021) | [RUN-040](execution.md#run-040) | Remote-server mode | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 137 | [BST-DEV-0022](tasks-158-196.md#bst-dev-0022) | [RUN-040](execution.md#run-040) | RP port override and retry | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 138 | [BST-DEV-0024](tasks-158-196.md#bst-dev-0024) | [RUN-041](execution.md#run-041) | EMProxy WireGuard compatibility | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 139 | [BST-DEV-0025](tasks-158-196.md#bst-dev-0025) | [RUN-041](execution.md#run-041) | Readiness recovery and reconnect | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -243,7 +243,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 216 | [BST-JIT-0004](tasks-234-273.md#bst-jit-0004) | [RUN-074](execution.md#run-074) | SideJITServer integration | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 217 | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [RUN-074](execution.md#run-074) | Implement trusted developer image acquisition and staging | M13 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 218 | [BST-JIT-0007](tasks-234-273.md#bst-jit-0007) | [RUN-075](execution.md#run-075) | SideJIT diagnostics and response inspector | M13 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 219 | [BST-BGD-0001](tasks-234-273.md#bst-bgd-0001) | [RUN-076](execution.md#run-076) | Persist background trigger references through their owning contracts | M14 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
+| 219 | [BST-BGD-0001](tasks-234-273.md#bst-bgd-0001) | [RUN-076](execution.md#run-076) | Persist background trigger references through their owning contracts | M14 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 220 | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [RUN-077](execution.md#run-077) | Suspension and termination | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 221 | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [RUN-077](execution.md#run-077) | Background eligible-app selection | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 222 | [BST-BGD-0008](tasks-234-273.md#bst-bgd-0008) | [RUN-077](execution.md#run-077) | Idle-timer management | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
@@ -288,7 +288,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 261 | [BST-WGT-0006](tasks-274-313.md#bst-wgt-0006) | [RUN-098](execution.md#run-098) | Widget timelines and reload | M16 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 262 | [BST-WGT-0007](tasks-274-313.md#bst-wgt-0007) | [RUN-099](execution.md#run-099) | Widget selection and pagination intents | M16 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 263 | [BST-WGT-0008](tasks-274-313.md#bst-wgt-0008) | [RUN-099](execution.md#run-099) | tvOS Top Shelf | M16 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 264 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | DRAFT | BLOCKED | false | 21 | NOT_RUN | N/A | WAITING | N/A |
+| 264 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | DRAFT | BLOCKED | false | 16 | NOT_RUN | N/A | WAITING | N/A |
 | 265 | [BST-DEV-0027](tasks-158-196.md#bst-dev-0027) | [RUN-101](execution.md#run-101) | tvOS file transfer | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 266 | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [RUN-102](execution.md#run-102) | Conditional source flavor validation | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 267 | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [RUN-103](execution.md#run-103) | Provider trust, state and mode regressions | M04 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |

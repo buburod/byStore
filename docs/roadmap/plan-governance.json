@@ -12777,7 +12777,7 @@
       "result": "PASS",
       "revision": "dc9f520cedb18b337cf4d68a4bae88714eccc42433db4de460cff7271a66934a",
       "method": "python3 scripts/test_pst0006_host.py --output \"${BYSTORE_TASK_TMP_ROOT%/}/byStore-pst0012-hardening-20261118/host\"; focused P12 and ResourceRecoveryStore tests; all four Swift package suites; generic unsigned iOS, generic Simulator and app-hosted Simulator build-for-testing; tools.py and Simulator runtime checks.",
-      "observation": "P06 migration fixtures passed 33/33. The combined P01–P06 host persistence runner passed 211 tests with two environment-specific skips and zero failures; the descriptor-pressure test passed separately. All four package suites passed 419/419. Generic unsigned iOS, generic Simulator and app-hosted Simulator build-for-testing passed. No Simulator runtime is installed. The toolchain checker passed 67/69; only the preserved macOS 27.2/build 26B123 pin differs from installed 27.2.1/build 26B131.",
+      "observation": "P06 migration fixtures passed 33/33. The combined P01\u2013P06 host persistence runner passed 211 tests with two environment-specific skips and zero failures; the descriptor-pressure test passed separately. All four package suites passed 419/419. Generic unsigned iOS, generic Simulator and app-hosted Simulator build-for-testing passed. No Simulator runtime is installed. The toolchain checker passed 67/69; only the preserved macOS 27.2/build 26B123 pin differs from installed 27.2.1/build 26B131.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0006",
       "environment": {
         "kind": "host",
@@ -12817,7 +12817,7 @@
       "result": "PASS",
       "revision": "cadb191378a6526841138f5514c4e20dc08c89d46d2ae60e1f9c319f77570378",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter ResourceRecoveryStoreTests, repeated five times; all four Swift package suites; P12 focused tests; P06 host regression and descriptor-pressure check; generic unsigned iOS, generic Simulator and app-hosted Simulator build-for-testing.",
-      "observation": "ResourceRecoveryStore tests passed 26/26 in each of five runs (130/130). All four package suites passed 419/419. P12 focused tests passed 20/20 in each of five runs (100/100). The combined P01–P06 host persistence runner passed 211 tests with two environment-specific skips and zero failures; P06 migration fixtures passed 33/33 and descriptor-pressure recovery passed. All three generic build checks passed. No Simulator runtime is installed; no runtime tests were run.",
+      "observation": "ResourceRecoveryStore tests passed 26/26 in each of five runs (130/130). All four package suites passed 419/419. P12 focused tests passed 20/20 in each of five runs (100/100). The combined P01\u2013P06 host persistence runner passed 211 tests with two environment-specific skips and zero failures; P06 migration fixtures passed 33/33 and descriptor-pressure recovery passed. All three generic build checks passed. No Simulator runtime is installed; no runtime tests were run.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0011",
       "environment": {
         "kind": "host",
@@ -12869,7 +12869,7 @@
       "result": "PASS",
       "revision": "134f4856e5b98b64ab1824d2e4bd191b637d216c6bbc730f528e171ad4f9d45f",
       "method": "BSTPST0012Tests focused suite (five independent runs); all four Swift package suites; ResourceRecoveryStoreTests (five runs); scripts/test_pst0006_host.py; descriptor-pressure xctest under 64 descriptor limits; generic unsigned iOS build, generic iOS Simulator build and app-hosted Simulator build-for-testing; scripts/tools.py --check --json; xcrun simctl list runtimes; roadmap integrity and diff checks.",
-      "observation": "BST-PST-0012 focused tests passed 20/20 in each of five runs (100/100). All four package suites passed: Domain 330/330, Workflows 1/1, Infrastructure 87/87, WidgetShared 1/1 (419/419). ResourceRecoveryStore tests passed 26/26 in each of five runs (130/130). The P01–P06 host persistence runner passed 211 tests with two environment-specific skips and zero failures; P06 migration fixtures passed 33/33; descriptor-pressure recovery passed at a 64-file-descriptor limit. Generic unsigned iOS, generic iOS Simulator and app-hosted Simulator build-for-testing passed; the hosted linker emitted four XCTest 17.0 versus iOS 15.0 deployment-target warnings. `tools.py --check --json` returned 67/69: only pinned macOS 27.2/build 26B123 versus installed 27.2.1/build 26B131 failed. No Simulator runtime is installed, so Simulator runtime tests were not executed. A physical 100,000-row Core Data dataset was not materialized; deterministic tests used a smaller internal row budget to exercise the same continuation and boundary logic.",
+      "observation": "BST-PST-0012 focused tests passed 20/20 in each of five runs (100/100). All four package suites passed: Domain 330/330, Workflows 1/1, Infrastructure 87/87, WidgetShared 1/1 (419/419). ResourceRecoveryStore tests passed 26/26 in each of five runs (130/130). The P01\u2013P06 host persistence runner passed 211 tests with two environment-specific skips and zero failures; P06 migration fixtures passed 33/33; descriptor-pressure recovery passed at a 64-file-descriptor limit. Generic unsigned iOS, generic iOS Simulator and app-hosted Simulator build-for-testing passed; the hosted linker emitted four XCTest 17.0 versus iOS 15.0 deployment-target warnings. `tools.py --check --json` returned 67/69: only pinned macOS 27.2/build 26B123 versus installed 27.2.1/build 26B131 failed. No Simulator runtime is installed, so Simulator runtime tests were not executed. A physical 100,000-row Core Data dataset was not materialized; deterministic tests used a smaller internal row budget to exercise the same continuation and boundary logic.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0012",
       "environment": {
         "kind": "host",
@@ -12912,7 +12912,7 @@
       "result": "PASS",
       "revision": "5a4574188d0e303038b2767110249bab1838f737e70efd4e2630f53dd4342444",
       "method": "python3 scripts/test_pst0006_host.py --output <external-temporary-directory>; swift test --package-path Packages/ByStoreInfrastructure",
-      "observation": "P06 migration fixtures passed 33/33; combined P01–P06 host runner passed 211 tests, zero failures and two entitlement skips. The complete Infrastructure suite passed 102/102, including the current P13 changes. Current P06 T15 is revalidated against the exact listed source hashes; no Simulator/device behavior or destructive cleanup is claimed.",
+      "observation": "P06 migration fixtures passed 33/33; combined P01\u2013P06 host runner passed 211 tests, zero failures and two entitlement skips. The complete Infrastructure suite passed 102/102, including the current P13 changes. Current P06 T15 is revalidated against the exact listed source hashes; no Simulator/device behavior or destructive cleanup is claimed.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0006",
       "environment": {
         "kind": "host",
@@ -13031,7 +13031,7 @@
       "result": "PASS",
       "revision": "81c9c84f74d2efcea8260cf9d8157362ceeeda730a97761eae47442e933d9425",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter BSTPST0013Tests; swift test --package-path Packages/ByStoreInfrastructure; all four Swift package test suites; generic iOS, Simulator and app-hosted build-for-testing.",
-      "observation": "BSTPST0013Tests passed 15/15. Full Infrastructure passed 102/102. All four packages passed 434/434. Host P01–P06 regressions passed 211 with two entitlement skips. All three generic Xcode builds succeeded. Inventory sentinels observed attributes-only requests and zero secret reads/adds/deletes. No Simulator runtime was installed; no runtime tests were executed. tools.py was 67/69 solely due to the preserved host macOS pin mismatch.",
+      "observation": "BSTPST0013Tests passed 15/15. Full Infrastructure passed 102/102. All four packages passed 434/434. Host P01\u2013P06 regressions passed 211 with two entitlement skips. All three generic Xcode builds succeeded. Inventory sentinels observed attributes-only requests and zero secret reads/adds/deletes. No Simulator runtime was installed; no runtime tests were executed. tools.py was 67/69 solely due to the preserved host macOS pin mismatch.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0013",
       "environment": {
         "kind": "host",
@@ -13222,7 +13222,7 @@
       "result": "PASS",
       "revision": "bd74896132f722442628ef34e0bc6275e7a83a2f5ecf229aa3730466940241ca",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter BSTPST0014Tests; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreWidgetShared; focused P13/P12/ResourceRecoveryStore regressions; python3 scripts/test_pst0006_host.py --output <fresh external temporary directory>/pst0006-host; generic iOS and Simulator builds; app-hosted Simulator build-for-testing; scripts/tools.py --check --json; git diff --check.",
-      "observation": "P06 migration fixtures passed 33/33; combined P01–P06 host persistence runner passed 212 tests with zero failures and two Keychain entitlement skips; current Infrastructure suite 122/122 and four packages 454/454 passed. Generic app-hosted build-for-testing passed. No Simulator runtime is installed; runtime/device execution is not claimed.",
+      "observation": "P06 migration fixtures passed 33/33; combined P01\u2013P06 host persistence runner passed 212 tests with zero failures and two Keychain entitlement skips; current Infrastructure suite 122/122 and four packages 454/454 passed. Generic app-hosted build-for-testing passed. No Simulator runtime is installed; runtime/device execution is not claimed.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0006",
       "environment": {
         "kind": "host",
@@ -13462,7 +13462,7 @@
       "result": "PASS",
       "revision": "b609ea9209c59331ce8566e73c62241c3e17a0df6a9f245d7824bc4771b96a7e",
       "method": "python3 scripts/test_pst0006_host.py --output $BYSTORE_HARDENING_SNAPSHOT/host-regression; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreWidgetShared; xcodebuild generic iOS build; xcodebuild generic iOS Simulator build; xcodebuild app-hosted Simulator build-for-testing",
-      "observation": "PST-0006 migration host suite passed 33/33; P01–P06 host persistence runner passed 212 with zero failures and two Keychain entitlement skips; current Infrastructure passed 125/125 and all four packages passed 457/457. Generic iOS, generic Simulator and app-hosted Simulator build-for-testing passed. No Simulator runtime tests executed.",
+      "observation": "PST-0006 migration host suite passed 33/33; P01\u2013P06 host persistence runner passed 212 with zero failures and two Keychain entitlement skips; current Infrastructure passed 125/125 and all four packages passed 457/457. Generic iOS, generic Simulator and app-hosted Simulator build-for-testing passed. No Simulator runtime tests executed.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0006",
       "environment": {
         "kind": "host",
@@ -13915,7 +13915,7 @@
       "result": "PASS",
       "revision": "9387382d714eb31d83611ab37b3169cd63ab0c90a1050f334aa8436f15da305d",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter BSTPST0015Tests; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreWidgetShared; python3 scripts/test_pst0006_host.py --output ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-host-20261118; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" CODE_SIGNING_ALLOWED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build-for-testing; python3 -m unittest discover -s scripts/tests; python3 scripts/tools.py --check --json; git diff --check.",
-      "observation": "Against the current P15 source: P15 focused tests passed 10/10; full Infrastructure passed 135/135; Domain 330/330, Workflows 1/1, WidgetShared 1/1 (467 total across four packages). P01–P06 host persistence runner passed 212 with zero failures and two Keychain-entitlement skips; P06 migration fixtures passed 33/33 and descriptor-pressure recovery completed with final descriptor count restored. Generic unsigned iOS, generic Simulator and app-hosted Simulator build-for-testing passed. No Simulator runtime is installed, so Simulator tests were not executed. The roadmap Python regression suite passed 59/59. tools.py reported 67/69: the only failures are the pinned macOS 27.2/build 26B123 versus installed 27.2.1/build 26B131; Xcode 27.2, Swift 6.4.2, SDK, Swift 6 complete concurrency and iOS 15 settings passed. The exact P15 owner hold approval is consumed in the same Core Data CAS transaction as its individual resolution; P11 reservation remains its own durable fenced transaction. The separate ADR-027 cleanup grant plus reservation transaction belongs to later cleanup admission and is not claimed or enabled here. Production owner adapters are not installed, so authority remains unavailable in app composition. No cleanup or effect dispatch is enabled. The persisted physical reservation records the exact admitting ResourceRecoveryView ID; reusing the committed or ended view fails without a second store revision.",
+      "observation": "Against the current P15 source: P15 focused tests passed 10/10; full Infrastructure passed 135/135; Domain 330/330, Workflows 1/1, WidgetShared 1/1 (467 total across four packages). P01\u2013P06 host persistence runner passed 212 with zero failures and two Keychain-entitlement skips; P06 migration fixtures passed 33/33 and descriptor-pressure recovery completed with final descriptor count restored. Generic unsigned iOS, generic Simulator and app-hosted Simulator build-for-testing passed. No Simulator runtime is installed, so Simulator tests were not executed. The roadmap Python regression suite passed 59/59. tools.py reported 67/69: the only failures are the pinned macOS 27.2/build 26B123 versus installed 27.2.1/build 26B131; Xcode 27.2, Swift 6.4.2, SDK, Swift 6 complete concurrency and iOS 15 settings passed. The exact P15 owner hold approval is consumed in the same Core Data CAS transaction as its individual resolution; P11 reservation remains its own durable fenced transaction. The separate ADR-027 cleanup grant plus reservation transaction belongs to later cleanup admission and is not claimed or enabled here. Production owner adapters are not installed, so authority remains unavailable in app composition. No cleanup or effect dispatch is enabled. The persisted physical reservation records the exact admitting ResourceRecoveryView ID; reusing the committed or ended view fails without a second store revision.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0015",
       "environment": {
         "kind": "host",
@@ -14006,7 +14006,7 @@
       "result": "PASS",
       "revision": "5c602b0fad3123dc66812351b76be435de1d2d77f0280cc2e149c04882bc9168",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter ResourceRecoveryStoreTests; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreWidgetShared; python3 scripts/test_pst0006_host.py --output ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119-host-rerun; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build-for-testing; python3 -m unittest discover -s scripts/tests; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check",
-      "observation": "Current-source P11 recovery regressions passed: ResourceRecoveryStoreTests 26/26; P11–P15 shared persistence and domain regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; production owner registration remains separately owned.",
+      "observation": "Current-source P11 recovery regressions passed: ResourceRecoveryStoreTests 26/26; P11\u2013P15 shared persistence and domain regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; production owner registration remains separately owned.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0011",
       "environment": {
         "kind": "host",
@@ -14061,7 +14061,7 @@
       "result": "PASS",
       "revision": "5c602b0fad3123dc66812351b76be435de1d2d77f0280cc2e149c04882bc9168",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter BSTPST0012Tests; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreWidgetShared; python3 scripts/test_pst0006_host.py --output ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119-host-rerun; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build-for-testing; python3 -m unittest discover -s scripts/tests; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check",
-      "observation": "Current-source P12 discovery regressions passed 20/20; P11–P15 shared recovery regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; owner integrations remain separately owned.",
+      "observation": "Current-source P12 discovery regressions passed 20/20; P11\u2013P15 shared recovery regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; owner integrations remain separately owned.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0012",
       "environment": {
         "kind": "host",
@@ -14116,7 +14116,7 @@
       "result": "PASS",
       "revision": "5c602b0fad3123dc66812351b76be435de1d2d77f0280cc2e149c04882bc9168",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter BSTPST0013Tests; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreWidgetShared; python3 scripts/test_pst0006_host.py --output ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119-host-rerun; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build-for-testing; python3 -m unittest discover -s scripts/tests; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check",
-      "observation": "Current-source P13 Vault inventory regressions passed 17/17; P11–P15 shared recovery regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; physical-device/storage qualification remains separate.",
+      "observation": "Current-source P13 Vault inventory regressions passed 17/17; P11\u2013P15 shared recovery regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; physical-device/storage qualification remains separate.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0013",
       "environment": {
         "kind": "host",
@@ -14171,7 +14171,7 @@
       "result": "PASS",
       "revision": "5c602b0fad3123dc66812351b76be435de1d2d77f0280cc2e149c04882bc9168",
       "method": "swift test --package-path Packages/ByStoreInfrastructure --filter BSTPST0014Tests; swift test --package-path Packages/ByStoreInfrastructure; swift test --package-path Packages/ByStoreDomain; swift test --package-path Packages/ByStoreWorkflows; swift test --package-path Packages/ByStoreWidgetShared; python3 scripts/test_pst0006_host.py --output ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119-host-rerun; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath ${BYSTORE_TASK_TMP_ROOT%/}/bystore-pst0015-final-hardening-20261119/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build-for-testing; python3 -m unittest discover -s scripts/tests; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check",
-      "observation": "Current-source P14 protected-file inventory regressions passed 21/21; P11–P15 shared recovery regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; device and external-root qualification remains separate.",
+      "observation": "Current-source P14 protected-file inventory regressions passed 21/21; P11\u2013P15 shared recovery regressions passed, all package suites 470/470, host persistence 212 with two Keychain-entitlement skips, P06 migration 33/33, and all three generic Xcode builds passed. No Simulator runtime is installed; device and external-root qualification remains separate.",
       "record": "docs/roadmap/tasks-274-313.md#bst-pst-0014",
       "environment": {
         "kind": "host",
@@ -17502,7 +17502,7 @@
       "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
       "evidence_id": "BST-CFG-0003-20261120-FINAL-REVIEW",
       "method": "swift test --package-path Packages/ByStoreInfrastructure; BYSTORE_CFG0003_V2_WRITER=/var/tmp/bystore-cfg0004-host-cfg3-20261120/runner/writer-v2/.build/out/Products/Debug/LegacyWriter BYSTORE_PST0006_LEGACY_WRITER=/var/tmp/bystore-cfg0004-host-cfg3-20261120/runner/writer-v1/.build/out/Products/Debug/LegacyWriter swift test --package-path /var/tmp/bystore-cfg0004-host-cfg3-20261120/runner/host --filter BSTCFG0003Tests; python3 scripts/test_pst0006_host.py --output /var/tmp/bystore-cfg0004-host-regression-20261120/runner --configuration-writer",
-      "observation": "Current-source Infrastructure suite completed: 197 tests, 0 failures, 1 explicit archived-writer skip. The dedicated persisted CFG-0003 host suite passed 43/43 including the archived V2 writer behavior. Host persistence regressions PST-0001 through PST-0006 completed 213 tests with 0 failures and 2 explicit conditional skips. The isolated cross-process lock test passed 1/1 in 0.167 seconds. An additional combined host invocation completed the CFG-0003 suite and PST-0001/PST-0002, then timed out while the PST-0003 cross-process lock test waited in Process.waitUntilExit; diagnostics show the test-harness wait, and the same lock test passed alone and in the completed PST-0001–0006 run. The combined invocation is recorded as incomplete, not as passing evidence. No Simulator runtime execution occurred; T14 remains blocked.",
+      "observation": "Current-source Infrastructure suite completed: 197 tests, 0 failures, 1 explicit archived-writer skip. The dedicated persisted CFG-0003 host suite passed 43/43 including the archived V2 writer behavior. Host persistence regressions PST-0001 through PST-0006 completed 213 tests with 0 failures and 2 explicit conditional skips. The isolated cross-process lock test passed 1/1 in 0.167 seconds. An additional combined host invocation completed the CFG-0003 suite and PST-0001/PST-0002, then timed out while the PST-0003 cross-process lock test waited in Process.waitUntilExit; diagnostics show the test-harness wait, and the same lock test passed alone and in the completed PST-0001\u20130006 run. The combined invocation is recorded as incomplete, not as passing evidence. No Simulator runtime execution occurred; T14 remains blocked.",
       "sha256": {
         "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "cc87f6a3115fd7e19297d3a9b6cd36435c4dc4416bd1559b1c5cbd8dd29673ca",
         "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "3c0489fa62bfc004d67dd6c63591edcf27b036140f8aabb8e862346ef1c7ca89",
@@ -17825,7 +17825,7 @@
       "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0006",
       "evidence_id": "BST-CFG-0006-20261122-CORRECTIVE-REVIEW",
       "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0006-corrective-domain --filter BSTCFG0006Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0006-corrective-infra --filter BSTCFG0006PersistenceTests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0006-corrective-domain-full; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0006-corrective-workflows-full; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0006-corrective-infra-full; swift test --package-path Packages/ByStoreWidgetShared --scratch-path /var/tmp/bystore-cfg0006-corrective-widget-full; python3 scripts/test_pst0006_host.py --output /var/tmp/bystore-cfg0006-corrective-host --configuration-writer --filter BSTCFG0003Tests; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination generic/platform=iOS -derivedDataPath /var/tmp/bystore-cfg0006-corrective-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination generic/platform=iOS Simulator -derivedDataPath /var/tmp/bystore-cfg0006-corrective-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination generic/platform=iOS Simulator -derivedDataPath /var/tmp/bystore-cfg0006-corrective-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; xcrun simctl list runtimes; python3 -m unittest discover -s scripts/tests -p test_*.py; python3 scripts/check_task_index.py --write --json; python3 scripts/check_task_index.py --json; python3 scripts/tools.py --check --json; git diff --check",
-      "observation": "Corrective review passed: focused BSTCFG0006 Domain 20/20 and persistence 5/5; full packages Domain 393/393, Workflows 23/23, Infrastructure 202 executed with 1 explicit skip and 0 failures, WidgetShared 1/1; archived-writer host regression 43/43; V3→V4 interruption/recovery passed before and after marker promotion with V3 admission rows, pending intent and receipt preserved. Generic iOS, generic Simulator and app-hosted build-for-testing exited 0. Roadmap regression tests 68/68. T01/T15 are supported by current source hashes. T14 remains BLOCKED because no Simulator runtime is installed. tools.py reports 67/69 only for the immutable macOS 27.2/build 26B123 pin versus observed 27.2.1/build 26B131; no pin was changed.",
+      "observation": "Corrective review passed: focused BSTCFG0006 Domain 20/20 and persistence 5/5; full packages Domain 393/393, Workflows 23/23, Infrastructure 202 executed with 1 explicit skip and 0 failures, WidgetShared 1/1; archived-writer host regression 43/43; V3\u2192V4 interruption/recovery passed before and after marker promotion with V3 admission rows, pending intent and receipt preserved. Generic iOS, generic Simulator and app-hosted build-for-testing exited 0. Roadmap regression tests 68/68. T01/T15 are supported by current source hashes. T14 remains BLOCKED because no Simulator runtime is installed. tools.py reports 67/69 only for the immutable macOS 27.2/build 26B123 pin versus observed 27.2.1/build 26B131; no pin was changed.",
       "sha256": {
         "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "ea8bbd2f3431ef1a99a85f74d12dfc6aca575d9acbedaefcd6d1f93c75228c1c",
         "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
@@ -18309,6 +18309,240 @@
           "obligation": "BST-CFG-0007/T15",
           "scope": "d5f743d96c5fe520fa52b81571f0beefd82c7c247ff322a1bd48c1516cf9be66",
           "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0001-20261122-cfg-0008-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0001",
+      "result": "PASS",
+      "revision": "11d23253c64cc04f5b2478cad6c3d7feb984dca53e8ee6d76929cdbf1a3d7d30",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0001",
+      "evidence_id": "BST-CFG-0001-20261122-CFG-0008-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-domain --disable-automatic-resolution --filter BSTCFG0008Tests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-domain --disable-automatic-resolution --filter BSTCFG0001Tests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-domain-full --disable-automatic-resolution",
+      "observation": "Shared CFG-v1 regression after the additive M14 validators: BSTCFG0001Tests 19/19 and full ByStoreDomain 419/419 passed. T14 remains independently blocked by the absent Simulator runtime.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9cbcb7567c5a31489e19eff65e24e52ddd16d5d58a9e1dccc14bbaaa8135cc9f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "3e90d3f7f1f657dc870bc7052b66cd73fe54a93376981e304b6be13e58a1315c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0001/T01",
+          "scope": "2754e87f218c43352c76af4a57df25e078d1cdf3ab5b233eadbc545019b562fd",
+          "generation": 8,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0001/T15",
+          "scope": "1bc48e838c4b3083869881c11c300bc1922daa0a81efcd2d188017f5d51cf578",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0003-20261122-cfg-0008-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0003",
+      "result": "PASS",
+      "revision": "d60bac991c72d301b678365fc273c56161377d12921769b8ff7e518444139659",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
+      "evidence_id": "BST-CFG-0003-20261122-CFG-0008-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-infra-full --disable-automatic-resolution; python3 scripts/test_pst0006_host.py --output /var/tmp/bystore-cfg0008-host-chain --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests'",
+      "observation": "Current-source M02 persistence regressions: BSTCFG0003Tests 43 tests, 0 failures, 1 existing package-level archived-writer skip; all four Swift packages passed (Domain 419, Workflows 26, Infrastructure 206 with 1 existing skip, WidgetShared 1). The host persistence chain passed 256 tests, 0 failures, 2 environment-specific skips and verified the archived writer path. No simulator runtime execution is claimed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55a2e91f31f8924d169c6b7147b54e1c3dad03deab53daa1620da64f6bf10179",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationGenerationFenceCoordinator.swift": "4e40650ded8a3c117774c8389031b62e49c4c45dcb6b234dbe34608c9ef336a6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "52ce1bced9e4e04caa40fa6a4b07d581703ffeb00083fded287c10abde864f3e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "b70ab0449f53a32558b901b865df4e4fa81066cfde6f414f314617193382d992",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0003/T01",
+          "scope": "1dff6d57f421de89c88811fc8b19a57a01cee00fbb9ffae8e41158b2827a11df",
+          "generation": 6,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0003/T15",
+          "scope": "f4820c587d80986433680dfbcfb9c4af37ba8a5ce031d7ca07924828cc5c5c51",
+          "generation": 6,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0006-20261122-cfg-0008-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0006",
+      "result": "PASS",
+      "revision": "cfb7c2659d3ccf434d631d7d9ebf5198e8fc6dc3b30e82facbe4575b9cded76b",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0006",
+      "evidence_id": "BST-CFG-0006-20261122-CFG-0008-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-domain-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-cfg6-refresh --disable-automatic-resolution --filter BSTCFG0006PersistenceTests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-infra-full --disable-automatic-resolution; python3 scripts/test_pst0006_host.py --output /var/tmp/bystore-cfg0008-host-chain --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests'",
+      "observation": "Current-source M02/M17 regression: full Domain 419/419; focused BSTCFG0006PersistenceTests 6/6; full Infrastructure 206 total, 1 existing skip, 0 failures; host persistence chain 256 total, 2 environment-specific skips, 0 failures. No simulator runtime execution is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "ea8bbd2f3431ef1a99a85f74d12dfc6aca575d9acbedaefcd6d1f93c75228c1c",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "343dd3164b317758728eed9c965088036899617f038f3b4d7cd7dbe59a1395c0",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9cbcb7567c5a31489e19eff65e24e52ddd16d5d58a9e1dccc14bbaaa8135cc9f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55a2e91f31f8924d169c6b7147b54e1c3dad03deab53daa1620da64f6bf10179",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "52ce1bced9e4e04caa40fa6a4b07d581703ffeb00083fded287c10abde864f3e",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0006PersistenceTests.swift": "a08f4d4da3059698e4409163c75b38990acb0c51cc3bc2cb93cefc5ba5ad1215",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0006/T01",
+          "scope": "1ab3f34c675fd89c77ea0d0b28d9a587fe83d57cf10c4cbe1a4a83eb927923ad",
+          "generation": 5,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0006/T15",
+          "scope": "a4c69d4c1f3708ed85cc71cd9a62b86b4c0d11251f317e4eeba37e72392881b4",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0007-20261122-cfg-0008-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0007",
+      "result": "PASS",
+      "revision": "875e52d5c32e49336a7c7d2bd3d8172cccb31bedeb5ffc4882bb70cffdc5537a",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0007",
+      "evidence_id": "BST-CFG-0007-20261122-CFG-0008-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-cfg7-domain-refresh --disable-automatic-resolution --filter BSTCFG0007Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-cfg7-infra-refresh --disable-automatic-resolution --filter BSTCFG0007PersistenceTests; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-cfg7-workflow-refresh --disable-automatic-resolution --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-domain-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-workflows-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-infra-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreWidgetShared --scratch-path /var/tmp/bystore-cfg0008-widget-full --disable-automatic-resolution",
+      "observation": "Current-source M13 regression: focused Domain 13/13, persistence 2/2, ConfigurationService 24/24; full packages Domain 419, Workflows 26, Infrastructure 206 (1 existing skip), WidgetShared 1, with 0 failures. No simulator runtime execution is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M13Settings.swift": "cbd958f634ec55c8981496ad4df783ab0cc3eef9d49418d828ad3bd0130fa005",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9cbcb7567c5a31489e19eff65e24e52ddd16d5d58a9e1dccc14bbaaa8135cc9f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0007Tests.swift": "b57d50b2c2e89c2e815089542ad512ade7c752930bf7cd7ebac707c4be66def7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0007/T01",
+          "scope": "2a2692facecee5fc2be81db3bed6cf4742fc7afa5c05a435ece6b45eb5322d95",
+          "generation": 4,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0007/T15",
+          "scope": "d5f743d96c5fe520fa52b81571f0beefd82c7c247ff322a1bd48c1516cf9be66",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0008-20261122-local": {
+      "kind": "execution",
+      "owner": "BST-CFG-0008",
+      "result": "PASS",
+      "revision": "c1ba2c693e9a35b2832b656c403441b0990893b2bfe25188b42a3ed8d2808544",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0008",
+      "evidence_id": "BST-CFG-0008-20261122-LOCAL",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-domain --disable-automatic-resolution --filter BSTCFG0008Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-infra --disable-automatic-resolution --filter BSTCFG0008PersistenceTests; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-workflows --disable-automatic-resolution --filter BSTCFG0008WorkflowTests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-domain-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-workflows-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-infra-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreWidgetShared --scratch-path /var/tmp/bystore-cfg0008-widget-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-cfg1-refresh --disable-automatic-resolution --filter BSTCFG0001Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-cfg3-refresh --disable-automatic-resolution --filter BSTCFG0003Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-cfg6-refresh --disable-automatic-resolution --filter BSTCFG0006PersistenceTests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-cfg7-domain-refresh --disable-automatic-resolution --filter BSTCFG0007Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-cfg7-infra-refresh --disable-automatic-resolution --filter BSTCFG0007PersistenceTests; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-cfg7-workflow-refresh --disable-automatic-resolution --filter BSTCFG0002Tests; python3 scripts/test_pst0006_host.py --output /var/tmp/bystore-cfg0008-host-chain --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests'; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath /var/tmp/bystore-cfg0008-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /var/tmp/bystore-cfg0008-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination 'generic/platform=iOS Simulator' -derivedDataPath /var/tmp/bystore-cfg0008-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; xcrun simctl list runtimes; python3 -m unittest discover -s scripts/tests; python3 scripts/check_task_index.py --json; python3 scripts/tools.py --check --json; git diff --check; python3 scripts/check_task_index.py --write --json",
+      "observation": "BSTCFG0008 focused Domain, Infrastructure and Workflow tests passed 12/12, 1/1 and 1/1. Full packages passed: Domain 419/419, Workflows 26/26, Infrastructure 206 tests with one existing skip and zero failures, WidgetShared 1/1. Focused CFG-0001/0003/0006/0007 current-source regressions passed. The host persistence chain passed 256 tests with two environment-specific Keychain skips. Generic iOS, generic Simulator and app-hosted build-for-testing exited 0; app-hosted link emitted the existing XCTest 17.0/iOS 15 warning. T14 remains blocked because no Simulator runtime is installed; no Simulator tests executed. tools.py reports only the pre-existing pinned macOS 27.2/26B123 versus observed 27.2.1/26B131 mismatch.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9cbcb7567c5a31489e19eff65e24e52ddd16d5d58a9e1dccc14bbaaa8135cc9f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "be9f41f23a59f5ad685c243e9745bc990dcf9b5f41168442b96ebfa84d6c9c9c",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0008PersistenceTests.swift": "1bb76b924a8ef9f5dd3724795c99158f693aeb63652d887cd35b15ed53f26023",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0008WorkflowTests.swift": "8fb0dc071602b906b53ac025d89c7d13cd273b91d5aa1b79cc41ff2a7926b67e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0008/T01",
+          "scope": "0875ba4d4e18f8e34bcde6cd23214169c29da3fa4ac6285ff6230620d9b951f7",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0008/T15",
+          "scope": "dd54a09db33d6218a726a659a40bf67090e27ea3f3a2aa2c2722687aa4ffcb53",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0008-20261122-review-2": {
+      "kind": "execution",
+      "owner": "BST-CFG-0008",
+      "result": "PASS",
+      "revision": "9a922b8035a91b1054697c1d8cd0b2eb806407cb3b8cb7ab3209a79dbdc95da1",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0008",
+      "evidence_id": "BST-CFG-0008-20261122-REVIEW-2",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-review-focus-domain --disable-automatic-resolution --filter BSTCFG0008Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-review-focus-infrastructure --disable-automatic-resolution --filter BSTCFG0008PersistenceTests; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-review-focus-workflows --disable-automatic-resolution --filter BSTCFG0008WorkflowTests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-review-domain-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-review-workflows-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-review-infrastructure-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreWidgetShared --scratch-path /var/tmp/bystore-cfg0008-review-widget-full --disable-automatic-resolution; swift test --package-path Packages/ByStoreWorkflows --scratch-path /var/tmp/bystore-cfg0008-regression-cfg2 --disable-automatic-resolution --filter BSTCFG0002Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-regression-cfg3 --disable-automatic-resolution --filter BSTCFG0003Tests; swift test --package-path Packages/ByStoreDomain --scratch-path /var/tmp/bystore-cfg0008-regression-cfg7-domain --disable-automatic-resolution --filter BSTCFG0007Tests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-regression-cfg7-infra --disable-automatic-resolution --filter BSTCFG0007PersistenceTests; python3 scripts/test_pst0006_host.py --output /var/tmp/bystore-cfg0008-persistence-host-chain --filter BSTCFG0003Tests --configuration-writer; python3 -m unittest discover -s scripts/tests; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath /var/tmp/bystore-cfg0008-review-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /var/tmp/bystore-cfg0008-review-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination 'generic/platform=iOS Simulator' -derivedDataPath /var/tmp/bystore-cfg0008-review-xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; xcrun simctl list runtimes; python3 scripts/check_task_index.py --write --json; python3 scripts/check_task_index.py --json; python3 scripts/tools.py --check --json; git diff --check; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-review-focus-infrastructure-final --disable-automatic-resolution --filter BSTCFG0008PersistenceTests; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-review-infrastructure-final --disable-automatic-resolution; CODE_SIGNING_ALLOWED=NO swift test --package-path Packages/ByStoreInfrastructure --scratch-path /var/tmp/bystore-cfg0008-review-infrastructure-nosign --disable-automatic-resolution",
+      "observation": "Current-source focused CFG8 Domain 12/12, Infrastructure 2/2 and Workflows 5/5 passed. The added real-store corrupt persisted M14 snapshot regression returns integrityFailure before and after reopen without advancing the recovery revision. Full Domain 419/419, Workflows 30/30 and WidgetShared 1/1 passed. The previous full Infrastructure package run (before this test was added) passed 206 tests with one existing skip; a final-source full Infrastructure rerun did not complete because fresh-scratch CodeSign failed, the no-sign retry ran out of host disk space, and a cached rerun stalled after 1:15 at 100% host capacity. CFG2/CFG3/CFG7 regressions, the host persistence chain (43/43), and roadmap Python tests (68/68) passed. Generic Xcode builds and app-hosted build-for-testing previously exited 0; they were not rerun because only a package test file changed. No Simulator runtime is installed, so T14 remains blocked and no Simulator test ran. tools.py reports the known pinned macOS mismatch (27.2/26B123 expected; 27.2.1/26B131 observed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9cbcb7567c5a31489e19eff65e24e52ddd16d5d58a9e1dccc14bbaaa8135cc9f",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "343dd3164b317758728eed9c965088036899617f038f3b4d7cd7dbe59a1395c0",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "52ce1bced9e4e04caa40fa6a4b07d581703ffeb00083fded287c10abde864f3e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55a2e91f31f8924d169c6b7147b54e1c3dad03deab53daa1620da64f6bf10179",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "94344c09d4cb6e6e0c670c74cfa863b819ce4915de26133aa12bb29f5a42988c",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0008PersistenceTests.swift": "809ad2a5428e0175df3198b8b977a5e4106c01897e71619d66961aac1289473f",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0008WorkflowTests.swift": "aa050822f81062aef8f234a2d73f404e321209ea2af0de23cad41b0fb07f8231",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "ec18f7fecb7233fdfcfd6703a4126881fc7d70f6e4bf47a122c99cfaf58c62c2",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreDomain/Tests/BSTCFG0007Tests.swift": "b57d50b2c2e89c2e815089542ad512ade7c752930bf7cd7ebac707c4be66def7",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0007PersistenceTests.swift": "7b4d82e38c0c1cdbdebbd4f8f168fb1a83e80e38d60a04a1953d187f69cffae3",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c",
+        "ByStore.xcodeproj/project.pbxproj": "32f6ad68b2d78519cbb174dc9fbd706d23073508f8f5fcce24e8ff8ba502e2f0",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0008/T01",
+          "scope": "0875ba4d4e18f8e34bcde6cd23214169c29da3fa4ac6285ff6230620d9b951f7",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0008/T15",
+          "scope": "dd54a09db33d6218a726a659a40bf67090e27ea3f3a2aa2c2722687aa4ffcb53",
+          "generation": 2,
           "requires": {}
         }
       ]
@@ -19196,7 +19430,7 @@
         },
         {
           "id": "AC2",
-          "original": "AC2: Missing/mismatched digest refuses load; ID lengths0…17 validate exactly16; stale/corrupt blob quarantined; stopped guest cannot leak buffers; separate new/reused-state local/ODA acceptance.",
+          "original": "AC2: Missing/mismatched digest refuses load; ID lengths0\u202617 validate exactly16; stale/corrupt blob quarantined; stopped guest cannot leak buffers; separate new/reused-state local/ODA acceptance.",
           "evidence": "Reject bad digest and all non-16-byte cases, quarantine stale/corrupt blobs and verify buffer lifecycle across mode/state cases.",
           "implementation": [
             "BST-ANI-0006",
@@ -19482,7 +19716,7 @@
       "criteria": [
         {
           "id": "AC1",
-          "original": "AC1: Isolate private launcher behind authorized platform adapter and explicit foreground fallback; verify actual helper→original replacement identity/data/group/keychain continuity before destructive backup/deactivation use.",
+          "original": "AC1: Isolate private launcher behind authorized platform adapter and explicit foreground fallback; verify actual helper\u2192original replacement identity/data/group/keychain continuity before destructive backup/deactivation use.",
           "evidence": "Controlled explicit launch or foreground fallback. Before destructive use, require real matching helper/original identity, group, data and allowed Keychain continuity.",
           "implementation": [
             "BST-BAK-0004"
@@ -19776,7 +20010,7 @@
         },
         {
           "id": "AC2",
-          "original": "AC2: Old→new identity/config/journal fixtures preserve keys; interrupt migration before/after promotion and missing vault item never fabricate authority; retain original snapshot.",
+          "original": "AC2: Old\u2192new identity/config/journal fixtures preserve keys; interrupt migration before/after promotion and missing vault item never fabricate authority; retain original snapshot.",
           "evidence": "Verify stable IDs, journal/event/cursors and interruption recovery. Missing Vault data cannot confer authority.",
           "implementation": [
             "BST-PST-0006",
@@ -20045,7 +20279,7 @@
       "criteria": [
         {
           "id": "PROPOSAL-AC",
-          "original": "Real injected session/team authority with no Portal→Accounts implementation dependency. Keys/cert binding and resource tools operate on exact frozen generation and prior revision. Restricted mutation requires separate consent and readback.",
+          "original": "Real injected session/team authority with no Portal\u2192Accounts implementation dependency. Keys/cert binding and resource tools operate on exact frozen generation and prior revision. Restricted mutation requires separate consent and readback.",
           "evidence": "Verify live scoped Portal/Identity/Provisioning composition, no reverse owner import, frozen generation and consent/readback for a restricted mutation.",
           "implementation": [
             "BST-APP-0039",
@@ -20155,7 +20389,7 @@
       "criteria": [
         {
           "id": "PROPOSAL-AC",
-          "original": "Demonstrate at least one full owner→journal/outbox→storage/partition→approval→CAS→restart chain with remaining holds still protected. Exercise every required family negative and production registration path. No destructive effect.",
+          "original": "Demonstrate at least one full owner\u2192journal/outbox\u2192storage/partition\u2192approval\u2192CAS\u2192restart chain with remaining holds still protected. Exercise every required family negative and production registration path. No destructive effect.",
           "evidence": "Use actual production owner/store chain, narrow first fixture and later full family matrix. Prove one exact CAS release and retained other holds after restart.",
           "implementation": [
             "BST-VAL-0045",

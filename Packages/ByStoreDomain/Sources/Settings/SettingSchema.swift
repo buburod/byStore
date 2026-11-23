@@ -101,6 +101,14 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
     /// Trim an M13 server-address preference and reject an empty value. This does not add a URL
     /// scheme, choose a server, imply consent, or validate/execute a JIT request.
     case developerToolsServerAddress
+    /// Match M14's pinned shortcut-name behavior: remove URL path separators, trim whitespace,
+    /// cap to 100 extended grapheme clusters, and let the descriptor resolve an empty result to
+    /// its declared default. This is a preference normalization only; it never launches a shortcut.
+    case backgroundShortcutName
+    /// M14's optional cellular shortcut delay. Negative values follow the source setter's
+    /// max(0, value) normalization; the upper bound keeps conversion to nanoseconds in UInt64
+    /// range for the pinned source's sleep implementation.
+    case cellularShortcutDelaySeconds
 
     public func normalize(_ value: SettingValue) throws -> SettingValue {
         switch self {
@@ -148,8 +156,31 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
             let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !normalized.isEmpty else { throw SettingSchemaContractFailure.invalid() }
             return try SettingValue(string: normalized)
+        case .backgroundShortcutName:
+            guard let raw = value.stringValue else { throw SettingSchemaContractFailure.invalid() }
+            var normalized = raw
+                .components(separatedBy: CharacterSet.controlCharacters)
+                .joined()
+                .replacingOccurrences(of: "/", with: "")
+                .replacingOccurrences(of: ":", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if normalized.count > 100 {
+                normalized = String(normalized.prefix(100)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return try SettingValue(string: normalized)
+        case .cellularShortcutDelaySeconds:
+            guard let raw = value.decimalValue,
+                  raw <= Self.maximumCellularShortcutDelaySeconds else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            return try SettingValue(decimal: max(0, raw))
         }
     }
+
+    /// The upstream implementation converts seconds to UInt64 nanoseconds before sleeping.
+    /// Keep the accepted input below that exact representational limit, with integer division
+    /// leaving room for Double rounding at the conversion boundary.
+    static let maximumCellularShortcutDelaySeconds = Double(UInt64.max / 1_000_000_000)
 
     private static func validatedAnisetteOverride(
         _ value: SettingValue,
@@ -298,7 +329,18 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
 
     public func normalizedValue(_ value: SettingValue) throws -> SettingValue {
         guard value.kind == valueKind else { throw SettingSchemaContractFailure.invalid() }
-        return try valueConstraint.normalize(value)
+        let normalized = try valueConstraint.normalize(value)
+        if valueConstraint == .backgroundShortcutName,
+           normalized.stringValue?.isEmpty == true {
+            guard case .value(let defaultValue) = effectiveDefault,
+                  defaultValue.kind == .string,
+                  let fallback = defaultValue.stringValue,
+                  !fallback.isEmpty else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            return defaultValue
+        }
+        return normalized
     }
 
     private static func validateDefault(
