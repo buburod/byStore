@@ -47,7 +47,7 @@ A later qualification gate can remain open after its implementation output is av
 <!-- BEGIN ROADMAP OVERVIEW -->
 The active sequence retains committed positions 001–042 and enrolls 396 issues.
 
-The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0009](roadmap/tasks-039-079.md#bst-cfg-0009) at 059.
+The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0010](roadmap/tasks-039-079.md#bst-cfg-0010) at 060.
 
 Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 395 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
 <!-- END ROADMAP OVERVIEW -->
@@ -89,6 +89,19 @@ ACC-0001 and DEV-0001 supply production owner state. APP-0037/0049/0050/0056 sup
 ART-0001 and APP-0057 supply the original M08 reader and retention authority. VAL-0046 and VAL-0053 qualify the
 deployed writer and production owner chain. The [task record](roadmap/tasks-039-079.md#bst-cfg-0003) lists the exact
 evidence and [the index](roadmap/task-index.md#canonical-execution-sequence) reflects current readiness.
+
+### BST-CFG-0009 status at 059
+
+[BST-CFG-0009](roadmap/tasks-039-079.md#bst-cfg-0009) is **IMPLEMENTED / BLOCKED / derived_done=false**. It delivers
+typed M10 configuration for all 20 assigned settings, including scoped defaults, aliases, migration, redacted owner
+projections and exact ConfigurationService change effects. Focused tests passed: Domain 12/12, Infrastructure 3/3,
+Workflows 2/2, and the shared CFG-0001 regression 19/19. The four package suites executed 674 tests: 673 passed,
+one existing test was skipped, and zero failed. Generic unsigned iOS and Simulator builds and app-hosted Simulator
+build-for-testing succeeded. No Simulator runtime is installed, so T14 remains blocked and no runtime or live-device
+behavior is claimed. `python3 scripts/tools.py --check --json` reports 67/69 because installed macOS 27.2.1/build
+26B131 differs from the preserved 27.2/build 26B123 pin. CFG-0001 and CFG-0008 current-source T01/T15 receipts were
+refreshed after the shared schema change; their separate T14 obligations remain blocked. The next canonical READY task
+is position 060, [BST-CFG-0010](roadmap/tasks-039-079.md#bst-cfg-0010).
 
 ## Historical foundation evidence
 

@@ -287,8 +287,10 @@ public struct SettingMapEntry: Hashable, Sendable, CustomStringConvertible, Cust
 
 /// A bounded typed string map used by settings whose accepted schema is map-shaped.
 public struct SettingStringMap: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    public static let maximumEntries = 128
-    public static let maximumUTF8Bytes = 65_536
+    /// The storage envelope supports the largest accepted settings map. Individual descriptors
+    /// retain their narrower contracts (for example M04's 128-entry/64-KiB header allowlist).
+    public static let maximumEntries = 4_096
+    public static let maximumUTF8Bytes = 512_000
 
     public let entries: [SettingMapEntry]
 

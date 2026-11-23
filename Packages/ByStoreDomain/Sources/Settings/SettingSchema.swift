@@ -109,6 +109,20 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
     /// max(0, value) normalization; the upper bound keeps conversion to nanoseconds in UInt64
     /// range for the pinned source's sleep implementation.
     case cellularShortcutDelaySeconds
+    /// M10's legacy remote-pairing port: zero means automatic; other values are valid ports.
+    case m10RemotePairingPort
+    /// Optional EMProxy UDP port. Unlike the remote-pairing legacy sentinel, zero is invalid.
+    case m10WireGuardPort
+    /// M10's bounded TCP probe timeout in milliseconds.
+    case m10DeviceProbeTimeoutMilliseconds
+    /// A canonical IPv4 or IPv6 literal; hostnames, zones and CIDR suffixes are not accepted.
+    case m10IPAddress
+    /// A canonical IPv4/IPv6 route literal with an optional, family-bounded CIDR prefix.
+    case m10RouteAddress
+    /// A loopback-only IPv4/IPv6 bind address. Broader binds need separately qualified policy.
+    case m10LoopbackBindAddress
+    /// A bounded map from SHA-256 content digests to exact lowercase boolean strings.
+    case m10PairingFileSuppressionMap
 
     public func normalize(_ value: SettingValue) throws -> SettingValue {
         switch self {
@@ -174,6 +188,64 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
                 throw SettingSchemaContractFailure.invalid()
             }
             return try SettingValue(decimal: max(0, raw))
+        case .m10RemotePairingPort:
+            guard let port = value.integerValue, (0...65_535).contains(port) else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            return value
+        case .m10WireGuardPort:
+            guard let port = value.integerValue, (1...65_535).contains(port) else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            return value
+        case .m10DeviceProbeTimeoutMilliseconds:
+            guard let timeout = value.integerValue, (50...10_000).contains(timeout) else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            return value
+        case .m10IPAddress, .m10RouteAddress, .m10LoopbackBindAddress:
+            guard let raw = value.stringValue else { throw SettingSchemaContractFailure.invalid() }
+            if self == .m10RouteAddress, raw.isEmpty {
+                // The source contract explicitly uses an empty route override as automatic.
+                return value
+            }
+            let normalized: String?
+            switch self {
+            case .m10IPAddress:
+                normalized = M10AddressLiteral.normalized(raw, allowCIDR: false, loopbackOnly: false)
+            case .m10RouteAddress:
+                normalized = M10AddressLiteral.normalized(raw, allowCIDR: true, loopbackOnly: false)
+            case .m10LoopbackBindAddress:
+                normalized = M10AddressLiteral.normalized(raw, allowCIDR: false, loopbackOnly: true)
+            default:
+                normalized = nil
+            }
+            guard let normalized else { throw SettingSchemaContractFailure.invalid() }
+            return try SettingValue(string: normalized)
+        case .m10PairingFileSuppressionMap:
+            guard let map = value.stringMapValue,
+                  map.entries.count <= M10Settings.maximumPairingFileSuppressionEntries else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            var normalizedEntries: [SettingMapEntry] = []
+            normalizedEntries.reserveCapacity(map.entries.count)
+            for entry in map.entries {
+                let bytes = Array(entry.key.utf8)
+                guard bytes.count == M10Settings.sha256HexadecimalByteCount,
+                      bytes.allSatisfy(Self.isASCIIHexDigit),
+                      entry.value == "true" || entry.value == "false" else {
+                    throw SettingSchemaContractFailure.invalid()
+                }
+                normalizedEntries.append(try SettingMapEntry(
+                    key: entry.key.lowercased(),
+                    value: entry.value
+                ))
+            }
+            do {
+                return SettingValue(stringMap: try SettingStringMap(entries: normalizedEntries))
+            } catch {
+                throw SettingSchemaContractFailure.invalid()
+            }
         }
     }
 
@@ -199,6 +271,36 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
     private static func isASCIIHexDigit(_ byte: UInt8) -> Bool {
         (48...57).contains(byte) || (65...70).contains(byte) || (97...102).contains(byte)
     }
+
+    fileprivate var supportsIPv6AddressValues: Bool {
+        switch self {
+        case .m10IPAddress, .m10RouteAddress, .m10LoopbackBindAddress:
+            true
+        default:
+            false
+        }
+    }
+
+    fileprivate func containsIPv6Address(_ value: SettingValue) -> Bool {
+        guard supportsIPv6AddressValues,
+              let raw = value.stringValue,
+              !(self == .m10RouteAddress && raw.isEmpty),
+              let parsed = M10AddressLiteral.parse(
+                  raw,
+                  allowCIDR: self == .m10RouteAddress,
+                  loopbackOnly: self == .m10LoopbackBindAddress
+              ) else {
+            return false
+        }
+        return parsed.family == .ipv6
+    }
+}
+
+/// A relationship between settings that must hold for the complete normalized candidate.
+/// Descriptor-level rules travel with their owner settings when M02 assembles the combined schema.
+public enum SettingCrossFieldConstraint: Hashable, Sendable {
+    /// An IPv6 address value is accepted only while the referenced Boolean setting is true.
+    case ipv6AddressRequiresEnabledSetting(SettingID)
 }
 
 /// A descriptor is the M02-owned schema wrapper around the existing SettingDefinition contract.
@@ -214,6 +316,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
     public let acceptedOverride: ConfigurationDefault
     public let isSensitive: Bool
     public let valueConstraint: SettingValueConstraint
+    public let crossFieldConstraints: [SettingCrossFieldConstraint]
 
     public var id: SettingID { definition.id }
     public var valueKind: SettingValueKind { definition.valueKind }
@@ -251,12 +354,19 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         upstreamDefault: ConfigurationDefault? = nil,
         acceptedOverride: ConfigurationDefault = .absent,
         isSensitive: Bool = false,
-        valueConstraint: SettingValueConstraint = .none
+        valueConstraint: SettingValueConstraint = .none,
+        crossFieldConstraints: [SettingCrossFieldConstraint] = []
     ) throws {
         let sourceDefault = upstreamDefault ?? definition.defaultValue
         try Self.validateDefault(sourceDefault, for: definition, constraint: valueConstraint)
         try Self.validateDefault(acceptedOverride, for: definition, constraint: valueConstraint)
         try Self.validateAliases(aliases, canonicalID: definition.id)
+        try Self.validateCrossFieldConstraints(
+            crossFieldConstraints,
+            settingID: definition.id,
+            valueKind: definition.valueKind,
+            valueConstraint: valueConstraint
+        )
 
         self.definition = definition
         self.aliases = Array(Set(aliases)).sorted()
@@ -264,6 +374,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         self.acceptedOverride = acceptedOverride
         self.isSensitive = isSensitive
         self.valueConstraint = valueConstraint
+        self.crossFieldConstraints = crossFieldConstraints
     }
 
     public init(
@@ -281,7 +392,8 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         transition: ConfigurationTransitionRequirement,
         requiresExplicitAuthorization: Bool = true,
         isSensitive: Bool = false,
-        valueConstraint: SettingValueConstraint = .none
+        valueConstraint: SettingValueConstraint = .none,
+        crossFieldConstraints: [SettingCrossFieldConstraint] = []
     ) throws {
         let effectiveDefault: ConfigurationDefault
         switch acceptedOverride {
@@ -309,7 +421,8 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
             upstreamDefault: upstreamDefault,
             acceptedOverride: acceptedOverride,
             isSensitive: isSensitive,
-            valueConstraint: valueConstraint
+            valueConstraint: valueConstraint,
+            crossFieldConstraints: crossFieldConstraints
         )
     }
 
@@ -372,6 +485,27 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         }
     }
 
+    private static func validateCrossFieldConstraints(
+        _ constraints: [SettingCrossFieldConstraint],
+        settingID: SettingID,
+        valueKind: SettingValueKind,
+        valueConstraint: SettingValueConstraint
+    ) throws {
+        guard constraints.count <= 8, Set(constraints).count == constraints.count else {
+            throw SettingSchemaContractFailure.invalid()
+        }
+        for constraint in constraints {
+            switch constraint {
+            case .ipv6AddressRequiresEnabledSetting(let enabledSettingID):
+                guard enabledSettingID != settingID,
+                      valueKind == .string,
+                      valueConstraint.supportsIPv6AddressValues else {
+                    throw SettingSchemaContractFailure.invalid()
+                }
+            }
+        }
+    }
+
     public var description: String { "SettingDescriptor(<redacted>)" }
     public var debugDescription: String { description }
 }
@@ -399,10 +533,12 @@ public struct SettingDescriptorRegistry: Hashable, Sendable, CustomStringConvert
         }
         var identifiers = Set<SettingID>()
         var aliases = Set<String>()
+        var descriptorsByID: [SettingID: SettingDescriptor] = [:]
         for descriptor in descriptors {
             guard identifiers.insert(descriptor.id).inserted else {
                 throw SettingSchemaContractFailure.invalid()
             }
+            descriptorsByID[descriptor.id] = descriptor
             let canonical = descriptor.id.rawValue.lowercased()
             guard aliases.insert(canonical).inserted else {
                 throw SettingSchemaContractFailure.invalid()
@@ -411,6 +547,20 @@ public struct SettingDescriptorRegistry: Hashable, Sendable, CustomStringConvert
                 let normalized = alias.lowercased()
                 guard aliases.insert(normalized).inserted else {
                     throw SettingSchemaContractFailure.invalid()
+                }
+            }
+        }
+        for descriptor in descriptors {
+            for constraint in descriptor.crossFieldConstraints {
+                switch constraint {
+                case .ipv6AddressRequiresEnabledSetting(let enabledSettingID):
+                    guard let enabledSetting = descriptorsByID[enabledSettingID],
+                          enabledSetting.valueKind == .boolean,
+                          enabledSetting.businessOwner == descriptor.businessOwner,
+                          enabledSetting.writer == descriptor.writer,
+                          enabledSetting.scopes == descriptor.scopes else {
+                        throw SettingSchemaContractFailure.invalid()
+                    }
                 }
             }
         }
@@ -1126,6 +1276,27 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
             if case .value(let value) = descriptor.effectiveDefault {
                 let identity = SettingIdentity(id: descriptor.id, scope: candidate.scope)
                 normalized.append(ConfigurationSetting(identity: identity, value: value, businessOwner: descriptor.businessOwner))
+            }
+        }
+
+        // Owner-declared relationships validate the fully merged snapshot, including inherited
+        // values and defaults, before M02 can form a commit plan. Projection-side checks remain a
+        // defense in depth for corrupted or legacy snapshots that bypassed CFG-v1 validation.
+        for descriptor in registry.descriptors where descriptor.scopes.contains(candidate.scope.kind) {
+            guard let setting = normalized.first(where: { $0.identity.id == descriptor.id }) else { continue }
+            for constraint in descriptor.crossFieldConstraints {
+                switch constraint {
+                case .ipv6AddressRequiresEnabledSetting(let enabledSettingID):
+                    guard descriptor.valueConstraint.containsIPv6Address(setting.value),
+                          normalized.first(where: { $0.identity.id == enabledSettingID })?.value.booleanValue != true else {
+                        continue
+                    }
+                    issues.append(SettingSchemaIssue(
+                        code: .valueNotAllowed,
+                        identifier: descriptor.id.rawValue,
+                        settingID: descriptor.id
+                    ))
+                }
             }
         }
 
