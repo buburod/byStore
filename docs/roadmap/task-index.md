@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,033 staged task edges** (2543 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 306 DRAFT, 27 READY, 0 IN_PROGRESS, 60 IMPLEMENTED, 3 BLOCKED.
+Implementation totals are 306 DRAFT, 26 READY, 0 IN_PROGRESS, 61 IMPLEMENTED, 3 BLOCKED.
 
-Validation totals are 100 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 291 BLOCKED. Derived DONE is 5.
+Validation totals are 99 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 292 BLOCKED. Derived DONE is 5.
 
-42 committed historical positions. 27 tasks are READY. 29 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 26 tasks are READY. 28 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -85,7 +85,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 058 | [BST-CFG-0008](tasks-039-079.md#bst-cfg-0008) | [RUN-007](execution.md#run-007) | Implement m14 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 059 | [BST-CFG-0009](tasks-039-079.md#bst-cfg-0009) | [RUN-007](execution.md#run-007) | Implement m10 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 060 | [BST-CFG-0010](tasks-039-079.md#bst-cfg-0010) | [RUN-007](execution.md#run-007) | Implement m11 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
-| 061 | [BST-CFG-0011](tasks-039-079.md#bst-cfg-0011) | [RUN-007](execution.md#run-007) | Implement m12 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 061 | [BST-CFG-0011](tasks-039-079.md#bst-cfg-0011) | [RUN-007](execution.md#run-007) | Implement m12 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 062 | [BST-CFG-0012](tasks-039-079.md#bst-cfg-0012) | [RUN-008](execution.md#run-008) | Implement m18 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 063 | [BST-CFG-0013](tasks-039-079.md#bst-cfg-0013) | [RUN-008](execution.md#run-008) | Implement m05 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 064 | [BST-CFG-0025](tasks-039-079.md#bst-cfg-0025) | [RUN-009](execution.md#run-009) | Unconsumed compatibility settings | M02 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
@@ -288,7 +288,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 261 | [BST-WGT-0006](tasks-274-313.md#bst-wgt-0006) | [RUN-098](execution.md#run-098) | Widget timelines and reload | M16 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 262 | [BST-WGT-0007](tasks-274-313.md#bst-wgt-0007) | [RUN-099](execution.md#run-099) | Widget selection and pagination intents | M16 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 263 | [BST-WGT-0008](tasks-274-313.md#bst-wgt-0008) | [RUN-099](execution.md#run-099) | tvOS Top Shelf | M16 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 264 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | DRAFT | BLOCKED | false | 15 | NOT_RUN | N/A | WAITING | N/A |
+| 264 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | DRAFT | BLOCKED | false | 14 | NOT_RUN | N/A | WAITING | N/A |
 | 265 | [BST-DEV-0027](tasks-158-196.md#bst-dev-0027) | [RUN-101](execution.md#run-101) | tvOS file transfer | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 266 | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [RUN-102](execution.md#run-102) | Conditional source flavor validation | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 267 | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [RUN-103](execution.md#run-103) | Provider trust, state and mode regressions | M04 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |

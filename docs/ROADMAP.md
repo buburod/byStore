@@ -47,7 +47,7 @@ A later qualification gate can remain open after its implementation output is av
 <!-- BEGIN ROADMAP OVERVIEW -->
 The active sequence retains committed positions 001–042 and enrolls 396 issues.
 
-The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0011](roadmap/tasks-039-079.md#bst-cfg-0011) at 061.
+The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-CFG-0012](roadmap/tasks-039-079.md#bst-cfg-0012) at 062.
 
 Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 395 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
 <!-- END ROADMAP OVERVIEW -->
@@ -106,6 +106,10 @@ is position 060, [BST-CFG-0010](roadmap/tasks-039-079.md#bst-cfg-0010).
 ### BST-CFG-0010 status at 060
 
 [BST-CFG-0010](roadmap/tasks-039-079.md#bst-cfg-0010) is **IMPLEMENTED / BLOCKED / derived_done=false**. The M11 Domain schema, typed projections, bounded owner-state migration and redaction behavior are implemented. Focused tests passed 17/17; all four Swift package suites executed 692 tests (691 passed, one existing skip, zero failures). Generic unsigned iOS and Simulator builds and app-hosted build-for-testing succeeded. T14 remains blocked because no Simulator runtime is installed; no app-hosted runtime execution is claimed. `python3 scripts/tools.py --check --json` reports 67/69 because the installed macOS 27.2.1/build 26B131 differs from the preserved 27.2/build 26B123 pin. The next canonical READY task is position 061, [BST-CFG-0011](roadmap/tasks-039-079.md#bst-cfg-0011).
+
+### BST-CFG-0011 status at 061
+
+[BST-CFG-0011](roadmap/tasks-039-079.md#bst-cfg-0011) is **IMPLEMENTED / BLOCKED / derived_done=false**. It delivers the M02-owned CFG-v1 descriptor and M12 read projection for SET-033, plus M12-owned device-scoped SET-074 reconstruction from the current OS version. The legacy value is never trusted; unknown fields remain inert and diagnostics are redacted. Focused tests passed 10/10; all four package suites executed 702 tests (701 passed, one existing conditional skip, zero failures). Generic iOS and Simulator builds passed for the app, backup helper and widgets; app-hosted `build-for-testing` compiled. T01 and T15 have current host receipts. T14 remains blocked because no Simulator runtime is installed; no app-hosted runtime execution is claimed. `python3 scripts/tools.py --check --json` reports only the existing macOS 27.2.1/build 26B131 versus pinned 27.2/build 26B123 mismatch. The next canonical READY task is position 062, [BST-CFG-0012](roadmap/tasks-039-079.md#bst-cfg-0012).
 
 ## Historical foundation evidence
 

@@ -410,7 +410,7 @@ public struct SettingValue: Hashable, Sendable, CustomStringConvertible, CustomD
         return value
     }
 
-    fileprivate var boundedUTF8ByteCount: Int {
+    var boundedUTF8ByteCount: Int {
         switch storage {
         case .boolean:
             1
@@ -592,6 +592,9 @@ public struct ConfigurationCompatibilityEntry: Hashable, Sendable, CustomStringC
 public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public static let maximumSettings = 512
     public static let maximumCompatibilityEntries = 256
+    /// Aggregate byte budget for inert legacy compatibility data retained with a snapshot or
+    /// reconstructed by an owner migration.
+    static let maximumCompatibilityBytes = 65_536
 
     public let id: ConfigSnapshotID
     public let scope: SettingScope
@@ -624,7 +627,7 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
               settings.allSatisfy({ $0.identity.scope == scope }),
               compatibilityEntries.count <= Self.maximumCompatibilityEntries,
               Set(compatibilityKeys).count == compatibilityKeys.count,
-              compatibilityBytes <= 65_536,
+              compatibilityBytes <= Self.maximumCompatibilityBytes,
               (scope.kind == .global || providerRegistry == nil) else {
             throw ConfigurationContractFailure.invalid(scope: scope)
         }
