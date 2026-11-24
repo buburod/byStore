@@ -1067,6 +1067,29 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
         try Self(registry: registry.adding(descriptor))
     }
 
+    /// Returns value-free issues found when validating a persisted snapshot against this complete
+    /// schema. ConfigurationSnapshot enforces generic shape only; M02 calls this at its read
+    /// boundary before exposing persisted values to setting owners.
+    public func validateSnapshot(_ snapshot: ConfigSnapshot) -> [SettingSchemaIssue] {
+        var issues = snapshotSettingIssues(snapshot)
+        if snapshot.schemaVersion != version {
+            issues.append(SettingSchemaIssue(code: .unsupportedSchemaVersion, identifier: "current"))
+        }
+
+        var normalized = snapshot.settings
+        for descriptor in registry.descriptors where descriptor.scopes.contains(snapshot.scope.kind) {
+            guard normalized.first(where: { $0.identity.id == descriptor.id }) == nil,
+                  case .value(let value) = descriptor.effectiveDefault else { continue }
+            normalized.append(ConfigurationSetting(
+                identity: SettingIdentity(id: descriptor.id, scope: snapshot.scope),
+                value: value,
+                businessOwner: descriptor.businessOwner
+            ))
+        }
+        issues.append(contentsOf: crossFieldIssues(in: normalized))
+        return sorted(issues)
+    }
+
     public func validate(
         _ candidate: ConfigurationCandidate,
         against current: ConfigSnapshot,
@@ -1115,66 +1138,9 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
             ))
         }
 
-        // ConfigSnapshot validates only generic shape.  Before normalizing a candidate, validate
-        // every already-materialized setting against the complete registered schema so an empty
-        // or unrelated candidate cannot carry malformed active state into a new accepted snapshot.
-        for existing in current.settings {
-            guard let descriptor = registry.descriptor(for: existing.identity.id) else {
-                issues.append(SettingSchemaIssue(
-                    code: .existingUnknownIdentifier,
-                    identifier: existing.identity.id.rawValue,
-                    settingID: existing.identity.id
-                ))
-                continue
-            }
-            guard descriptor.scopes.contains(current.scope.kind) else {
-                issues.append(SettingSchemaIssue(
-                    code: .existingWrongScope,
-                    identifier: existing.identity.id.rawValue,
-                    settingID: existing.identity.id
-                ))
-                continue
-            }
-            guard descriptor.writer == .configuration else {
-                issues.append(SettingSchemaIssue(
-                    code: .existingWrongWriter,
-                    identifier: existing.identity.id.rawValue,
-                    settingID: existing.identity.id
-                ))
-                continue
-            }
-            guard existing.businessOwner == descriptor.businessOwner else {
-                issues.append(SettingSchemaIssue(
-                    code: .existingOwnerMismatch,
-                    identifier: existing.identity.id.rawValue,
-                    settingID: existing.identity.id
-                ))
-                continue
-            }
-            guard existing.value.kind == descriptor.valueKind else {
-                issues.append(SettingSchemaIssue(
-                    code: .existingValueTypeMismatch,
-                    identifier: existing.identity.id.rawValue,
-                    settingID: existing.identity.id
-                ))
-                continue
-            }
-            if let allowed = descriptor.definition.allowedValues, !allowed.contains(existing.value) {
-                issues.append(SettingSchemaIssue(
-                    code: .existingValueNotAllowed,
-                    identifier: existing.identity.id.rawValue,
-                    settingID: existing.identity.id
-                ))
-                continue
-            }
-            if (try? descriptor.normalizedValue(existing.value)) != existing.value {
-                issues.append(SettingSchemaIssue(
-                    code: .existingValueNotAllowed,
-                    identifier: existing.identity.id.rawValue,
-                    settingID: existing.identity.id
-                ))
-            }
-        }
+        // ConfigSnapshot validates only generic shape. Validate every materialized row against
+        // the complete schema before accepting even an unrelated candidate.
+        issues.append(contentsOf: snapshotSettingIssues(current))
 
         var resolvedEntries: [(index: Int, raw: String, resolution: SettingIdentifierResolution, action: SettingCandidateAction)] = []
         var seenIDs: [SettingID: (index: Int, raw: String, usedAlias: Bool)] = [:]
@@ -1282,27 +1248,9 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
         // Owner-declared relationships validate the fully merged snapshot, including inherited
         // values and defaults, before M02 can form a commit plan. Projection-side checks remain a
         // defense in depth for corrupted or legacy snapshots that bypassed CFG-v1 validation.
-        for descriptor in registry.descriptors where descriptor.scopes.contains(candidate.scope.kind) {
-            guard let setting = normalized.first(where: { $0.identity.id == descriptor.id }) else { continue }
-            for constraint in descriptor.crossFieldConstraints {
-                switch constraint {
-                case .ipv6AddressRequiresEnabledSetting(let enabledSettingID):
-                    guard descriptor.valueConstraint.containsIPv6Address(setting.value),
-                          normalized.first(where: { $0.identity.id == enabledSettingID })?.value.booleanValue != true else {
-                        continue
-                    }
-                    issues.append(SettingSchemaIssue(
-                        code: .valueNotAllowed,
-                        identifier: descriptor.id.rawValue,
-                        settingID: descriptor.id
-                    ))
-                }
-            }
-        }
+        issues.append(contentsOf: crossFieldIssues(in: normalized))
 
-        let sortedIssues = issues.sorted {
-            ($0.identifier, $0.code.rawValue) < ($1.identifier, $1.code.rawValue)
-        }
+        let sortedIssues = sorted(issues)
         guard sortedIssues.isEmpty else {
             return SettingSchemaValidation(
                 status: .invalid,
@@ -1348,6 +1296,94 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
                 explicitCandidateIDs: explicitCandidateIDs
             )
         )
+    }
+
+    private func snapshotSettingIssues(_ snapshot: ConfigSnapshot) -> [SettingSchemaIssue] {
+        var issues: [SettingSchemaIssue] = []
+        for existing in snapshot.settings {
+            guard let descriptor = registry.descriptor(for: existing.identity.id) else {
+                issues.append(SettingSchemaIssue(
+                    code: .existingUnknownIdentifier,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
+                continue
+            }
+            guard descriptor.scopes.contains(snapshot.scope.kind) else {
+                issues.append(SettingSchemaIssue(
+                    code: .existingWrongScope,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
+                continue
+            }
+            guard descriptor.writer == .configuration else {
+                issues.append(SettingSchemaIssue(
+                    code: .existingWrongWriter,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
+                continue
+            }
+            guard existing.businessOwner == descriptor.businessOwner else {
+                issues.append(SettingSchemaIssue(
+                    code: .existingOwnerMismatch,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
+                continue
+            }
+            guard existing.value.kind == descriptor.valueKind else {
+                issues.append(SettingSchemaIssue(
+                    code: .existingValueTypeMismatch,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
+                continue
+            }
+            if let allowed = descriptor.definition.allowedValues, !allowed.contains(existing.value) {
+                issues.append(SettingSchemaIssue(
+                    code: .existingValueNotAllowed,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
+                continue
+            }
+            if (try? descriptor.normalizedValue(existing.value)) != existing.value {
+                issues.append(SettingSchemaIssue(
+                    code: .existingValueNotAllowed,
+                    identifier: existing.identity.id.rawValue,
+                    settingID: existing.identity.id
+                ))
+            }
+        }
+        return issues
+    }
+
+    private func crossFieldIssues(in settings: [ConfigurationSetting]) -> [SettingSchemaIssue] {
+        var issues: [SettingSchemaIssue] = []
+        for descriptor in registry.descriptors {
+            guard let setting = settings.first(where: { $0.identity.id == descriptor.id }) else { continue }
+            for constraint in descriptor.crossFieldConstraints {
+                switch constraint {
+                case .ipv6AddressRequiresEnabledSetting(let enabledSettingID):
+                    guard descriptor.valueConstraint.containsIPv6Address(setting.value),
+                          settings.first(where: { $0.identity.id == enabledSettingID })?.value.booleanValue != true else {
+                        continue
+                    }
+                    issues.append(SettingSchemaIssue(
+                        code: .valueNotAllowed,
+                        identifier: descriptor.id.rawValue,
+                        settingID: descriptor.id
+                    ))
+                }
+            }
+        }
+        return issues
+    }
+
+    private func sorted(_ issues: [SettingSchemaIssue]) -> [SettingSchemaIssue] {
+        issues.sorted { ($0.identifier, $0.code.rawValue) < ($1.identifier, $1.code.rawValue) }
     }
 
     public func validate(

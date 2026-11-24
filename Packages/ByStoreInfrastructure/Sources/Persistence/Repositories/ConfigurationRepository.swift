@@ -277,6 +277,7 @@ public actor ConfigurationRepository: ConfigurationPort {
             guard snapshot.scope == scope else {
                 throw ConfigurationRepositoryFailure.integrity(scope: scope.identity)
             }
+            try validateSnapshotIntegrity(snapshot, operation: nil)
             return snapshot
         }
         try await verifyCurrentGenerations(
@@ -284,7 +285,9 @@ public actor ConfigurationRepository: ConfigurationPort {
             expected: generations,
             operation: nil
         )
-        return try emptySnapshot(scope: scope)
+        let snapshot = try emptySnapshot(scope: scope)
+        try validateSnapshotIntegrity(snapshot, operation: nil)
+        return snapshot
     }
 
     /// Enumerates M02's persisted retained-reference metadata for one exact scope. Pages are
@@ -436,6 +439,7 @@ public actor ConfigurationRepository: ConfigurationPort {
                     scope: scope.identity
                 )
             }
+            try validateSnapshotIntegrity(committed.snapshot, operation: context.operationID)
             if let importCandidate = plan.importCandidate {
                 guard let retained = try await store.configurationRetention(
                     id: plan.id,
@@ -1003,9 +1007,21 @@ public actor ConfigurationRepository: ConfigurationPort {
                     scope: scope.identity
                 )
             }
+            try validateSnapshotIntegrity(snapshot, operation: operation)
             return snapshot
         }
-        return try emptySnapshot(scope: scope)
+        let snapshot = try emptySnapshot(scope: scope)
+        try validateSnapshotIntegrity(snapshot, operation: operation)
+        return snapshot
+    }
+
+    /// The private store checks persisted record integrity and generic snapshot shape. M02 also
+    /// owns the complete setting registry, so validate every persisted family value before a
+    /// snapshot can be returned to a consumer or used as a commit base.
+    private func validateSnapshotIntegrity(_ snapshot: ConfigSnapshot, operation: OperationID?) throws {
+        guard settingSchema.validateSnapshot(snapshot).isEmpty else {
+            throw ConfigurationRepositoryFailure.integrity(operation: operation, scope: snapshot.scope.identity)
+        }
     }
 
     private func emptySnapshot(scope: SettingScope) throws -> ConfigSnapshot {

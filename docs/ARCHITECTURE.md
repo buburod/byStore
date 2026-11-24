@@ -2245,7 +2245,7 @@ options and internal domain state use their own writers in the registry. Secrets
 
 **Concurrency, cancellation, errors, lifecycle and security:** One Configuration actor serializes durable preference
 commits and outbox invalidations; validate whole candidate before commit. Cancellation before commit changes nothing;
-after commit return committed revision even if observer cancelled. Services drain affected leases and restart according
+after commit return committed revision even if observer cancelled. M02 also validates every persisted snapshot against the complete active setting registry before returning it or using it as a commit base. That read validation covers each materialized row, schema version and full cross-field candidate with defaults; an invalid persisted snapshot yields an integrity failure and remains unchanged. M18 validates only its owner-specific projection; complete snapshot integrity belongs to M02. Services drain affected leases and restart according
 to each SET rule. Unknown keys retained only in an inert bounded compatibility map.
 
 **Dependencies:** M17. **Owned state / persistence:** P01,P17; [domain/storage rules](#domain-model-and-identity) refine
