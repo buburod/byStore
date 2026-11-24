@@ -19395,6 +19395,78 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0014-20261124-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0014",
+      "result": "PASS",
+      "revision": "1a35f6f44a553456242a62206e2fd8974361306ef1246f2732de750475786c9b",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2; iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0014",
+      "evidence_id": "BST-CFG-0014-20261124-POSITION-065",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0014-domain --disable-automatic-resolution --filter BSTCFG0014Tests (16/16); full ByStoreDomain suite (509/509); applicable M09 security/redaction, scope/revision and cancellation assertions; separate package and build results are recorded in the task evidence ledger.",
+      "observation": "T01 host validation and applicable T15 security/redaction validation passed. T14 remains pending because the host has no installed compatible Simulator runtime; compile-only build-for-testing is not runtime evidence.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "c066e34c80666c5ca708da838bb992246f9c7f6adc1b44536b85e545e6a3b5a1",
+        "Packages/ByStoreDomain/Tests/BSTCFG0014Tests.swift": "fd0af4432b87e82dd8954e3a9a8b40ee81aaa017e1d4551cb5bf1c667a665787",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "fe8333f030fc635ecbed7393245b8cf77645fed7906dad33f6c84a921faac0da",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "c3651c6763e00aba4cc140e59141e4a2344eb0728aab6c336030eb8105d9d731",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0014/T01",
+          "scope": "fa04ba1d5110189d47e7c41a22593fc88ce30901e8dafc415cec1b8f5cdda621",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0014/T15",
+          "scope": "834dedec83e065393abe4a4b6bdc34e364a5f517cdcd1ed19e6fff1b81f4702b",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0014-20261124-corrective-review-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0014",
+      "result": "PASS",
+      "revision": "ae9511b04a7ab7d5125f7e9af357a0fac108454e00e4a2cead857afd1a59f0f1",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2; iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0014",
+      "evidence_id": "BST-CFG-0014-20261124-CORRECTIVE-REVIEW-POSITION-065",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0014-corrective-build --disable-automatic-resolution --filter BSTCFG0014Tests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0014-domain --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0014-workflows --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0014-infrastructure --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bstcfg0014-widgetshared --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0014-persistence-integration --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination generic/platform=iOS -derivedDataPath /Volumes/BuWork/tmp/bstcfg0014-corrective-deriveddata CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination generic/platform=iOS Simulator -derivedDataPath /Volumes/BuWork/tmp/bstcfg0014-corrective-deriveddata CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -testPlan ByStoreLocal -configuration Debug -destination generic/platform=iOS Simulator -derivedDataPath /Volumes/BuWork/tmp/bstcfg0014-corrective-deriveddata CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; python3 -m unittest discover -s scripts/tests -v; python3 scripts/check_task_index.py --json; python3 scripts/check_task_index.py --obligations BST-CFG-0014; BYSTORE_EVIDENCE_ROOT=/Volumes/BuWork/codex/byStore/licensing-history/evidence-root python3 scripts/check_task_index.py --check-external-evidence --external-evidence-root /Volumes/BuWork/codex/byStore/licensing-history/evidence-root; BYSTORE_SHELF_ROOT=/Volumes/BuWork/codex/byStore/issue-shelves python3 scripts/check_task_index.py --check-shelf-archives --shelf-root /Volumes/BuWork/codex/byStore/issue-shelves; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check; Python trailing-whitespace validation for both untracked Swift files",
+      "observation": "T01 host validation and applicable T15 security/redaction validation passed on current M09/test sources. Regressions reproduced six pre-fix failures and now pass 28/28. T14 remains blocked because no compatible Simulator runtime is installed; build-for-testing is compile-only.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "5faaf58b19a8140504e31ddc6eb8fd30c89d96b53d3313417b88d3c8a3a6beaf",
+        "Packages/ByStoreDomain/Tests/BSTCFG0014Tests.swift": "602f128326bafd5e06742d4f98f454e87912d07a71369777cc0a5643dba4af97",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "fe8333f030fc635ecbed7393245b8cf77645fed7906dad33f6c84a921faac0da",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "c3651c6763e00aba4cc140e59141e4a2344eb0728aab6c336030eb8105d9d731",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0014/T01",
+          "scope": "fa04ba1d5110189d47e7c41a22593fc88ce30901e8dafc415cec1b8f5cdda621",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0014/T15",
+          "scope": "834dedec83e065393abe4a4b6bdc34e364a5f517cdcd1ed19e6fff1b81f4702b",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
