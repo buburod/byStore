@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,033 staged task edges** (2543 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 306 DRAFT, 25 READY, 0 IN_PROGRESS, 62 IMPLEMENTED, 3 BLOCKED.
+Implementation totals are 306 DRAFT, 24 READY, 0 IN_PROGRESS, 63 IMPLEMENTED, 3 BLOCKED.
 
-Validation totals are 98 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 293 BLOCKED. Derived DONE is 5.
+Validation totals are 97 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 5.
 
-42 committed historical positions. 25 tasks are READY. 27 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 24 tasks are READY. 26 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -87,8 +87,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 060 | [BST-CFG-0010](tasks-039-079.md#bst-cfg-0010) | [RUN-007](execution.md#run-007) | Implement m11 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 061 | [BST-CFG-0011](tasks-039-079.md#bst-cfg-0011) | [RUN-007](execution.md#run-007) | Implement m12 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 062 | [BST-CFG-0012](tasks-039-079.md#bst-cfg-0012) | [RUN-008](execution.md#run-008) | Implement m18 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
-| 063 | [BST-CFG-0013](tasks-039-079.md#bst-cfg-0013) | [RUN-008](execution.md#run-008) | Implement m05 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 064 | [BST-CFG-0025](tasks-039-079.md#bst-cfg-0025) | [RUN-009](execution.md#run-009) | Unconsumed compatibility settings | M02 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 063 | [BST-CFG-0013](tasks-039-079.md#bst-cfg-0013) | [RUN-008](execution.md#run-008) | Implement m05 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
+| 064 | [BST-CFG-0025](tasks-039-079.md#bst-cfg-0025) | [RUN-009](execution.md#run-009) | Unconsumed compatibility settings | M02 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 065 | [BST-CFG-0014](tasks-039-079.md#bst-cfg-0014) | [RUN-010](execution.md#run-010) | Implement m09 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 066 | [BST-CFG-0015](tasks-039-079.md#bst-cfg-0015) | [RUN-010](execution.md#run-010) | Implement m08 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 067 | [BST-CFG-0016](tasks-039-079.md#bst-cfg-0016) | [RUN-011](execution.md#run-011) | Implement m07 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -401,7 +401,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 374 | [BST-APP-0047](tasks-001-038.md#bst-app-0047) | [RUN-172](execution.md#run-172) | Bind the optional EMProxy route without replacing peer proof | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 375 | [BST-APP-0049](tasks-001-038.md#bst-app-0049) | [RUN-172](execution.md#run-172) | Compose credential and provisioning recovery registrations | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
 | 376 | [BST-APP-0050](tasks-001-038.md#bst-app-0050) | [RUN-172](execution.md#run-172) | Compose device and application recovery registrations | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
-| 377 | [BST-APP-0056](tasks-001-038.md#bst-app-0056) | [RUN-172](execution.md#run-172) | Compose transfer and event-consumer recovery registrations | M01 | DRAFT | NOT_RUN | false | 18 | NOT_RUN | N/A | N/A | N/A |
+| 377 | [BST-APP-0056](tasks-001-038.md#bst-app-0056) | [RUN-172](execution.md#run-172) | Compose transfer and event-consumer recovery registrations | M01 | DRAFT | NOT_RUN | false | 17 | NOT_RUN | N/A | N/A | N/A |
 | 378 | [BST-VAL-0053](tasks-314-351.md#bst-val-0053) | [RUN-173](execution.md#run-173) | Qualify all required recovery authorities and partition coverage | M01 | DRAFT | BLOCKED | false | 9 | NOT_RUN | WAITING | WAITING | N/A |
 | 379 | [BST-VAL-0010](tasks-314-351.md#bst-val-0010) | [RUN-174](execution.md#run-174) | Assemble exact pre-sign notices, SBOM and corresponding source | M17 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
 | 380 | [BST-VAL-0052](tasks-314-351.md#bst-val-0052) | [RUN-175](execution.md#run-175) | Assemble exact signed release candidate identities and evidence | M01 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | N/A | WAITING |

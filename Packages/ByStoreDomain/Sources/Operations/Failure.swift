@@ -101,7 +101,9 @@ public struct FailureClassification: Hashable, Codable, Sendable {
 
 /// Redacted failure envelope. It stores stable codes and an optional numeric backend code only;
 /// raw Error values, NSError domains, descriptions, and userInfo are deliberately not retained.
-public struct Failure: Error, Hashable, Codable, Sendable {
+public struct Failure: Error, Hashable, Codable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
     public let classification: FailureClassification
     public let operationID: OperationID?
     public let attemptID: AttemptID?
@@ -114,6 +116,14 @@ public struct Failure: Error, Hashable, Codable, Sendable {
     public var retry: RetryDisposition { classification.retry }
     public var effectCertainty: EffectCertainty { classification.effectCertainty }
     public var recoveryAction: RecoveryAction { classification.recoveryAction }
+
+    /// A diagnostic-safe representation. Identity-bearing scope and operation fields remain
+    /// available to typed consumers but are excluded from ordinary string and debug rendering.
+    public var description: String {
+        "Failure(domain: \(domain.rawValue), code: \(code.rawValue), phase: \(phase.rawValue), retry: \(retry.rawValue), effectCertainty: \(effectCertainty.rawValue), recoveryAction: \(recoveryAction.rawValue))"
+    }
+
+    public var debugDescription: String { description }
 
     public init(
         classification: FailureClassification,
