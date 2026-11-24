@@ -5,7 +5,7 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,033 staged task edges** (2543 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 306 DRAFT, 24 READY, 0 IN_PROGRESS, 63 IMPLEMENTED, 3 BLOCKED.
+Implementation totals are 305 DRAFT, 24 READY, 0 IN_PROGRESS, 64 IMPLEMENTED, 3 BLOCKED.
 
 Validation totals are 97 NOT_RUN, 0 IN_PROGRESS, 5 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 5.
 
@@ -23,6 +23,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 ## Canonical execution sequence
 
 <!-- BEGIN ROADMAP SEQUENCE -->
+
+
 | P. | Task | Group | Title | Owner | Implementation | Validation | DONE | Pending implementation outputs | Local tests | Integration qualification | Real use | Distribution |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 001 | [BST-APP-0001](tasks-001-038.md#bst-app-0001) | [BATCH-001](execution.md#batch-001) | Create the independent app and four-package testable workspace | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | N/A |
@@ -88,7 +90,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 061 | [BST-CFG-0011](tasks-039-079.md#bst-cfg-0011) | [RUN-007](execution.md#run-007) | Implement m12 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 062 | [BST-CFG-0012](tasks-039-079.md#bst-cfg-0012) | [RUN-008](execution.md#run-008) | Implement m18 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 063 | [BST-CFG-0013](tasks-039-079.md#bst-cfg-0013) | [RUN-008](execution.md#run-008) | Implement m05 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
-| 064 | [BST-CFG-0025](tasks-039-079.md#bst-cfg-0025) | [RUN-009](execution.md#run-009) | Unconsumed compatibility settings | M02 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 064 | [BST-CFG-0025](tasks-039-079.md#bst-cfg-0025) | [RUN-009](execution.md#run-009) | Unconsumed compatibility settings | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | WAITING | N/A |
 | 065 | [BST-CFG-0014](tasks-039-079.md#bst-cfg-0014) | [RUN-010](execution.md#run-010) | Implement m09 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 066 | [BST-CFG-0015](tasks-039-079.md#bst-cfg-0015) | [RUN-010](execution.md#run-010) | Implement m08 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 067 | [BST-CFG-0016](tasks-039-079.md#bst-cfg-0016) | [RUN-011](execution.md#run-011) | Implement m07 setting schema, migration and owner delivery | M02 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -421,4 +423,5 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 394 | [BST-VAL-0051](tasks-314-351.md#bst-val-0051) | [RUN-185](execution.md#run-185) | Qualify integrated workload performance and storage bounds | M01 | DRAFT | BLOCKED | false | 13 | NOT_RUN | WAITING | WAITING | N/A |
 | 395 | [BST-VAL-0042](tasks-314-351.md#bst-val-0042) | [RUN-186](execution.md#run-186) | Inspect exact candidate IPA and verify clean-install/update continuity | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 396 | [BST-VAL-0043](tasks-314-351.md#bst-val-0043) | [RUN-187](execution.md#run-187) | Demonstrate complete retained functionality and qualified distribution | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | PENDING_CODE | N/A | WAITING |
+
 <!-- END ROADMAP SEQUENCE -->

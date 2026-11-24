@@ -19226,6 +19226,175 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0025-20261124-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0025",
+      "result": "PASS",
+      "revision": "147626a70c407299cdad6497bf38e2d16e54d2662e85637b2e319cc2b02b7650",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118)"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0025",
+      "evidence_id": "BST-CFG-0025-20261124-POSITION-064",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-focused --disable-automatic-resolution --filter BSTCFG0025Tests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-domain --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-focused --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-infrastructure --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-widgetshared --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0025-host-config --configuration-writer --filter BSTCFG0003Tests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build -disableAutomaticPackageResolution -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build -quiet; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build -disableAutomaticPackageResolution -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build -quiet; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -testPlan ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build -disableAutomaticPackageResolution -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing -quiet; python3 -m unittest discover -s scripts/tests; python3 scripts/check_task_index.py --json; python3 scripts/check_task_index.py --check-external-evidence; python3 scripts/check_task_index.py --check-shelf-archives; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check",
+      "observation": "BSTCFG0025Tests passed 12/12; ByStoreWorkflows 45/45; ByStoreDomain 493/493; ByStoreInfrastructure 211 executed (210 passed, one existing conditional skip); ByStoreWidgetShared 1/1; aggregate 750 executed, 749 passed, one skip, zero failures. M02 host persistence/configuration-writer BSTCFG0003Tests passed 43/43. Generic unsigned iOS and Simulator builds and app-hosted build-for-testing exited 0. No Simulator runtime execution occurred: xcrun simctl reports none. Roadmap Python tests passed 68/68. Current external evidence artifacts 248/248 and all eight shelf archives verified by direct canonical helpers. The task-index wrappers stop on unrelated BST-APP-0003/local stale PASS (expected BLOCKED). tools.py is 67/69 only for pinned macOS 27.2/build 26B123 versus observed 27.2.1/build 26B131. The read-only workflow preserves source snapshots and never emits projections or effects; T14, G01 and G13 remain unqualified.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "fe8333f030fc635ecbed7393245b8cf77645fed7906dad33f6c84a921faac0da",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55a2e91f31f8924d169c6b7147b54e1c3dad03deab53daa1620da64f6bf10179",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "c3651c6763e00aba4cc140e59141e4a2344eb0728aab6c336030eb8105d9d731",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea",
+        "Packages/ByStoreWorkflows/Sources/Configuration/UnconsumedCompatibilitySettings.swift": "4b6bbea8da397db6f6bd46b9bd01a798548cb663eea1b2f25105ee6e28804459",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0025Tests.swift": "212fd7400a5fa6d62097621f1e3314ad114b9629f28cfa976350ff3fd0a3646b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0025/T01",
+          "scope": "ef5ee6b9fd5ceae963b2f0b12fa7ad578f9232e281ed95dccdce65f99dce85fc",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0025/T15",
+          "scope": "9eced0868706636dcc164af325fcf595d1ba61ecef4144e208b0190697740310",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0025-20261124-corrective-review": {
+      "kind": "execution",
+      "owner": "BST-CFG-0025",
+      "result": "PASS",
+      "revision": "0da7c2bbe7a884b8149be3a82fc3ddbb66a07cf1e7b12a62f8228a3353ed12dc",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2; iOS/Simulator SDK 27.2; no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0025",
+      "evidence_id": "BST-CFG-0025-CORRECTIVE-REVIEW-20261124",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-focused --disable-automatic-resolution --filter BSTCFG0025Tests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-persistence-integration --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-domain --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-focused --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-infrastructure --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-widgetshared --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0025-host-final --configuration-writer --filter BSTCFG0003Tests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; python3 -m unittest discover -s scripts/tests; python3 scripts/check_task_index.py --json; python3 scripts/tools.py --check --json; xcrun simctl list runtimes; git diff --check",
+      "observation": "Current-source Workflows inspection and persistent M02 round trips passed: BSTCFG0025Tests 13/13; dedicated persistence harness 3/3, including two setting-specific persist/reopen/recommit/reopen sequences and complete-snapshot rejection for an invalid unrelated typed value. All four package suites: Domain 493/493, Workflows 46/46, Infrastructure 211 executed (210 passed, one existing conditional skip), WidgetShared 1/1; 751 executed, 750 passed, one skip, zero failures. M02 host configuration writer 43/43 and Xcode compile checks passed. T14 has no installed Simulator runtime; G01/G13 remain real-use obligations. No setting effect or active consumer was introduced.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "fe8333f030fc635ecbed7393245b8cf77645fed7906dad33f6c84a921faac0da",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "c3651c6763e00aba4cc140e59141e4a2344eb0728aab6c336030eb8105d9d731",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStorePersistenceIntegrationTests/Package.swift": "dfed208237eee055c63484caf39424ead1d9a492d44f5b33f15cf82474741983",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0025PersistenceTests.swift": "310f4b6b3aa109684fba609bf878e8952e77f1bf769b096bb065467a29b7eb92",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea",
+        "Packages/ByStoreWorkflows/Sources/Configuration/UnconsumedCompatibilitySettings.swift": "324de99253496151df22f553ffe0a687cc6c58c0b41d2ab7cb79d8afe3a517a0",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0025Tests.swift": "7993a7a1d654de05171efdf04d865246974260844788287add4cb0d4ff352680"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0025/T01",
+          "scope": "ef5ee6b9fd5ceae963b2f0b12fa7ad578f9232e281ed95dccdce65f99dce85fc",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0025/T15",
+          "scope": "9eced0868706636dcc164af325fcf595d1ba61ecef4144e208b0190697740310",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0003-20261124-cfg-0025-shared-persistence": {
+      "kind": "execution",
+      "owner": "BST-CFG-0003",
+      "result": "PASS",
+      "revision": "3a25f6472e349515a665e91c9ca395743352e50875f8ffaee16018194836e941",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2; iOS/Simulator SDK 27.2; no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
+      "evidence_id": "BST-CFG-0003-CFG-0025-PERSISTENCE-20261124",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0025-host-final --configuration-writer --filter BSTCFG0003Tests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0025-host-recovery-final --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests'; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-domain --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-focused --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-infrastructure --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-widgetshared --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; python3 -m unittest discover -s scripts/tests; git diff --check",
+      "observation": "Current-source M02 persistence validation passed: focused host BSTCFG0003Tests 43/43; broader persistence host suite 256 executed (254 passed, two existing skips, zero failures); Infrastructure package 211 executed (210 passed, one existing conditional skip); all four packages 751 executed (750 passed, one skip, zero failures). Generic iOS, Simulator and app-hosted build-for-testing compile checks passed. No Simulator runtime execution is claimed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationGenerationFenceCoordinator.swift": "4e40650ded8a3c117774c8389031b62e49c4c45dcb6b234dbe34608c9ef336a6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "c3651c6763e00aba4cc140e59141e4a2344eb0728aab6c336030eb8105d9d731",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "b70ab0449f53a32558b901b865df4e4fa81066cfde6f414f314617193382d992",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0003/T01",
+          "scope": "1dff6d57f421de89c88811fc8b19a57a01cee00fbb9ffae8e41158b2827a11df",
+          "generation": 8,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0003/T15",
+          "scope": "f4820c587d80986433680dfbcfb9c4af37ba8a5ce031d7ca07924828cc5c5c51",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0006-20261124-cfg-0025-shared-persistence": {
+      "kind": "execution",
+      "owner": "BST-CFG-0006",
+      "result": "PASS",
+      "revision": "49d83d3ab863570012c7ad5d532b689c749f9d1d3b4be488ca88f0b6d92761ce",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2; iOS/Simulator SDK 27.2; no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0006",
+      "evidence_id": "BST-CFG-0006-CFG-0025-PERSISTENCE-20261124",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-domain-final --disable-automatic-resolution --filter BSTCFG0006Tests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-infrastructure-final --disable-automatic-resolution --filter BSTCFG0006PersistenceTests; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0025-host-recovery-final --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests'; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-domain --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-focused --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-infrastructure --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0025-widgetshared --disable-automatic-resolution; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build; BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/bystore-cfg0025-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing; python3 -m unittest discover -s scripts/tests; git diff --check",
+      "observation": "Current-source CFG-0006 domain regressions passed 21/21 and CFG-0006 persistence regressions 6/6. Full packages passed: Domain 493/493, Workflows 46/46, Infrastructure 211 executed (210 passed, one existing conditional skip), WidgetShared 1/1. Shared host persistence suite passed 256 tests with two existing skips and zero failures. Generic iOS, Simulator and app-hosted build-for-testing compile checks passed. T14 remains blocked because no Simulator runtime is installed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "ea8bbd2f3431ef1a99a85f74d12dfc6aca575d9acbedaefcd6d1f93c75228c1c",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "fe8333f030fc635ecbed7393245b8cf77645fed7906dad33f6c84a921faac0da",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "c3651c6763e00aba4cc140e59141e4a2344eb0728aab6c336030eb8105d9d731",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0006PersistenceTests.swift": "a08f4d4da3059698e4409163c75b38990acb0c51cc3bc2cb93cefc5ba5ad1215",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0006/T01",
+          "scope": "1ab3f34c675fd89c77ea0d0b28d9a587fe83d57cf10c4cbe1a4a83eb927923ad",
+          "generation": 6,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0006/T15",
+          "scope": "a4c69d4c1f3708ed85cc71cd9a62b86b4c0d11251f317e4eeba37e72392881b4",
+          "generation": 6,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {

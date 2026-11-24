@@ -2453,9 +2453,21 @@ public actor PrivateStore {
                     version: codecVersion,
                     payload: payload
                 )
-                guard case .configuration(let snapshot) = record,
-                      snapshot.scope.identity == scope,
-                      try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope) == key else {
+                let storedConfiguration = try PrivateOwnerRecordCodec.configurationSnapshot(
+                    typeCode: typeCode,
+                    version: codecVersion,
+                    payload: payload
+                )
+                guard case .configuration(let snapshot) = record else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+                let expectedKey: String
+                if storedConfiguration.requestDigest != nil {
+                    expectedKey = try PrivatePersistenceKey.configurationSnapshot(id: snapshot.id, scope: snapshot.scope)
+                } else {
+                    expectedKey = try PrivatePersistenceKey.record(.configuration(snapshot.id))
+                }
+                guard snapshot.scope.identity == scope, expectedKey == key else {
                     throw StoreMigrationError.invalidSnapshot
                 }
                 try record.validate(
