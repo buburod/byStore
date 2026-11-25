@@ -188,6 +188,7 @@ public enum StoreOwner: String, CaseIterable, Hashable, Sendable {
     case notifications
     case widgets
     case accountTransfer
+    case persistenceSecurity
 }
 
 /// Closed record-key vocabulary. It cannot carry arbitrary field names or serialized objects.
@@ -211,6 +212,7 @@ public enum StoreRecordKey: Hashable, Sendable {
     case operation(OperationID)
     case notification(RequestID)
     case widget(WidgetProjectionIdentity)
+    case m17DatabaseMaintenance(InstallationID)
 
     public var owner: StoreOwner {
         switch self {
@@ -228,6 +230,7 @@ public enum StoreRecordKey: Hashable, Sendable {
         case .operation: .operations
         case .notification: .notifications
         case .widget: .widgets
+        case .m17DatabaseMaintenance: .persistenceSecurity
         }
     }
 }
@@ -254,6 +257,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     case operation(OperationSnapshot)
     case notificationProjection(NotificationProjection)
     case widgetProjection(WidgetProjection)
+    case m17DatabaseMaintenance(M17DatabaseMaintenanceState)
 
     public var owner: StoreOwner {
         switch self {
@@ -271,6 +275,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .operation: .operations
         case .notificationProjection: .notifications
         case .widgetProjection: .widgets
+        case .m17DatabaseMaintenance: .persistenceSecurity
         }
     }
 
@@ -295,6 +300,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .operation(let value): .operation(value.operationID)
         case .notificationProjection(let value): .notification(value.idempotencyKey)
         case .widgetProjection(let value): .widget(value.identity)
+        case .m17DatabaseMaintenance(let value): .m17DatabaseMaintenance(value.scope.installationID)
         }
     }
 
@@ -387,6 +393,12 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
             }
         case .widgetProjection(let value):
             guard value.context.scope == scope, value.context.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .m17DatabaseMaintenance(let value):
+            guard value.scope == scope,
+                  M17DatabaseMaintenanceState.isInstallationScope(scope),
+                  generations == ContextGenerations() else {
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
         }

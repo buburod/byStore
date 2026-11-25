@@ -424,6 +424,9 @@ public actor PrivateStore {
               let context = writerContext else {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
+        guard batch.scope.installationID == installationID else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+        }
         try expectedRevision.validate(schema: schema, scope: batch.scope, generations: batch.generations)
         if let configuration {
             guard schema.version == Self.configurationWriterSchemaVersion else {
@@ -1054,6 +1057,11 @@ public actor PrivateStore {
                     version: codecVersion,
                     payload: payload
                 )
+                try PrivateOwnerRecordCodec.validateRecordRevision(
+                    record,
+                    recordRevision: recordRevision,
+                    scope: scope
+                )
                 guard record.owner == owner, record.key == key else {
                     throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
                 }
@@ -1092,7 +1100,11 @@ public actor PrivateStore {
                 freshness = .notProcessBound
             }
             await PrivateStoreProcessGate.shared.release()
-            return PrivateOwnerRecordRead(historicalRecord: readSnapshot.record, freshness: freshness)
+            return PrivateOwnerRecordRead(
+                historicalRecord: readSnapshot.record,
+                freshness: freshness,
+                recordRevision: readSnapshot.temporalIncarnation.recordRevision
+            )
         } catch {
             await PrivateStoreProcessGate.shared.release()
             throw error
@@ -4956,12 +4968,22 @@ public actor PrivateStore {
                 )
                 let (next, overflow) = prior.addingReportingOverflow(1)
                 guard !overflow else { throw PrivateStoreFailure.make(.invariantViolation) }
+                try PrivateOwnerRecordCodec.validateEncodedRecordRevision(
+                    payload,
+                    recordRevision: next,
+                    scope: try PrivatePersistenceKey.decode(Scope.self, from: scopeBytes)
+                )
                 existing.setValue(String(next), forKey: "recordRevision")
                 existing.setValue(payload.recordTypeCode, forKey: "recordTypeCode")
                 existing.setValue(payload.version, forKey: "codecVersion")
                 existing.setValue(payload.data, forKey: "payload")
                 existing.setValue(operationBytes, forKey: "operationData")
             } else {
+                try PrivateOwnerRecordCodec.validateEncodedRecordRevision(
+                    payload,
+                    recordRevision: 1,
+                    scope: try PrivatePersistenceKey.decode(Scope.self, from: scopeBytes)
+                )
                 let row = NSManagedObject(
                     entity: try entity(named: "OwnerRecord", in: context),
                     insertInto: context
@@ -9096,6 +9118,7 @@ enum PrivateOwnerRecordFreshness: Equatable, Sendable {
 struct PrivateOwnerRecordRead: Sendable {
     let historicalRecord: OwnerStoreRecord
     let freshness: PrivateOwnerRecordFreshness
+    let recordRevision: UInt64
 
     func valueForCurrentWork() throws -> OwnerStoreRecord {
         guard freshness != .requiresRevalidation else {
@@ -9623,6 +9646,7 @@ private enum PrivateOwnerRecordCodec {
     private static let operationRecordCode: Int16 = 16
     private static let notificationProjectionRecordCode: Int16 = 17
     private static let widgetProjectionRecordCode: Int16 = 18
+    private static let m17DatabaseMaintenanceRecordCode: Int16 = 21
 
     static func isConfigurationSnapshot(_ typeCode: Int16) -> Bool {
         typeCode == configurationRecordCode
@@ -9631,6 +9655,28 @@ private enum PrivateOwnerRecordCodec {
     static var configurationSnapshotTypeCode: Int16 { configurationRecordCode }
     static var configurationRetentionTypeCode: Int16 { configurationRetentionRecordCode }
     static var providerRegistryTypeCode: Int16 { providerRegistryRecordCode }
+    static var m17DatabaseMaintenanceTypeCode: Int16 { m17DatabaseMaintenanceRecordCode }
+
+    static func validateRecordRevision(
+        _ record: OwnerStoreRecord,
+        recordRevision: UInt64,
+        scope: Scope
+    ) throws {
+        guard case .m17DatabaseMaintenance(let state) = record else { return }
+        guard state.ownerRevision.rawValue == recordRevision else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+    }
+
+    static func validateEncodedRecordRevision(
+        _ encoded: PrivateEncodedOwnerRecord,
+        recordRevision: UInt64,
+        scope: Scope
+    ) throws {
+        guard encoded.recordTypeCode == m17DatabaseMaintenanceRecordCode else { return }
+        let record = try decode(typeCode: encoded.recordTypeCode, version: encoded.version, payload: encoded.data)
+        try validateRecordRevision(record, recordRevision: recordRevision, scope: scope)
+    }
 
     static func encodeProviderRegistry(
         snapshotID: ConfigSnapshotID,
@@ -9830,6 +9876,12 @@ private enum PrivateOwnerRecordCodec {
                 recordTypeCode: widgetProjectionRecordCode,
                 payload: try PrivatePersistenceKey.encode(PrivateWidgetProjectionPayload(value))
             )
+        case .m17DatabaseMaintenance(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: m17DatabaseMaintenanceRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateM17DatabaseMaintenancePayload(value))
+            )
         }
     }
 
@@ -9929,6 +9981,10 @@ private enum PrivateOwnerRecordCodec {
             if typeCode == widgetProjectionRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateWidgetProjectionPayload.self, from: envelope.payload)
                 return .widgetProjection(try value.reconstruct())
+            }
+            if typeCode == m17DatabaseMaintenanceRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateM17DatabaseMaintenancePayload.self, from: envelope.payload)
+                return .m17DatabaseMaintenance(try value.reconstruct())
             }
             if typeCode == artifactRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateArtifactRecordPayload.self, from: envelope.payload)
@@ -12960,6 +13016,67 @@ private struct PrivateProviderRegistryPayload: Codable, Sendable {
     }
 }
 
+private struct PrivateM17DatabaseMaintenancePayload: Codable, Sendable {
+    let installationID: InstallationID
+    let schemaVersion: UInt32
+    let ownerRevision: UInt64
+    let recreateDatabaseOnNextStart: Bool?
+
+    init(_ state: M17DatabaseMaintenanceState) {
+        installationID = state.scope.installationID
+        schemaVersion = state.schemaVersion
+        ownerRevision = state.ownerRevision.rawValue
+        recreateDatabaseOnNextStart = state.recreateDatabaseOnNextStart
+    }
+
+    func reconstruct() throws -> M17DatabaseMaintenanceState {
+        guard schemaVersion == M17DatabaseMaintenanceState.schemaVersion else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try M17DatabaseMaintenanceState(
+            scope: Scope(installationID: installationID),
+            schemaVersion: schemaVersion,
+            ownerRevision: M17OwnerStateRevision(rawValue: ownerRevision),
+            recreateDatabaseOnNextStart: recreateDatabaseOnNextStart
+        )
+    }
+
+    private enum Keys: String, CaseIterable { case installationID, schemaVersion, ownerRevision, recreateDatabaseOnNextStart }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        let requestKey = PrivateStoreCodingKey("recreateDatabaseOnNextStart")
+        var expected = Set(Keys.allCases.map(\.rawValue))
+        if !container.contains(requestKey) {
+            expected.remove(requestKey.stringValue)
+        }
+        guard Set(container.allKeys.map(\.stringValue)) == expected else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Invalid M17 maintenance payload shape."
+            ))
+        }
+        installationID = try container.decode(InstallationID.self, forKey: PrivateStoreCodingKey("installationID"))
+        schemaVersion = try container.decode(UInt32.self, forKey: PrivateStoreCodingKey("schemaVersion"))
+        ownerRevision = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("ownerRevision"))
+        recreateDatabaseOnNextStart = try container.decodeIfPresent(Bool.self, forKey: requestKey)
+        guard schemaVersion == M17DatabaseMaintenanceState.schemaVersion, ownerRevision > 0 else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Unsupported M17 owner state version or revision."
+            ))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(installationID, forKey: PrivateStoreCodingKey("installationID"))
+        try container.encode(schemaVersion, forKey: PrivateStoreCodingKey("schemaVersion"))
+        try container.encode(ownerRevision, forKey: PrivateStoreCodingKey("ownerRevision"))
+        try container.encodeIfPresent(recreateDatabaseOnNextStart, forKey: PrivateStoreCodingKey("recreateDatabaseOnNextStart"))
+    }
+}
+
 private struct PrivateConfigSnapshotPayload: Codable, Sendable {
     let id: ConfigSnapshotID
     let scope: SettingScope
@@ -13434,6 +13551,7 @@ enum PrivatePersistenceKey {
         case .operation(let value): kind = 16; components = [try encode(value)]
         case .notification(let value): kind = 17; components = [try encode(value)]
         case .widget(let value): kind = 18; components = [try encode(value)]
+        case .m17DatabaseMaintenance(let value): kind = 21; components = [try encode(value)]
         }
         let material = try encode(KeyMaterial(owner: ownerCode(key.owner), kind: kind, components: components))
         return fingerprint(material)
@@ -13456,6 +13574,7 @@ enum PrivatePersistenceKey {
         case .notifications: 13
         case .widgets: 14
         case .accountTransfer: 15
+        case .persistenceSecurity: 16
         }
     }
 

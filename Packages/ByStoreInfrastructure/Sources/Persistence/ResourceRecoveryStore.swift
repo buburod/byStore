@@ -737,7 +737,8 @@ extension OwnerStoreRecord {
         case .identity: index.uncertainFamilies.insert(.signingKeys)
         case .profileSet: index.uncertainFamilies.insert(.provisioningFiles)
         case .configuration, .teamMembership, .portalSnapshot, .device, .installedApplication,
-             .catalogApplication, .operation, .notificationProjection, .widgetProjection:
+             .catalogApplication, .operation, .notificationProjection, .widgetProjection,
+             .m17DatabaseMaintenance:
             break
         }
         return index

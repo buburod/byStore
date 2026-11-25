@@ -20340,6 +20340,1110 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0018-20261125-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0018",
+      "result": "PASS",
+      "revision": "a65167c2f71e83c65bcad69e6f8b81cc8a2e0e836b90ccd57149c6f69b793cf3",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0018",
+      "evidence_id": "BST-CFG-0018-20261125-POSITION-069-IMPLEMENTATION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-focused-receipt --filter BSTCFG0018Tests (12/12); swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611).",
+      "observation": "PASS: 12 focused SET-069 tests and 611 Domain package tests, zero failures.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "0c8fa00a24dde59896a5d310b16fac8aec4dbd89dc5a266d861467428fb0718c",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "d2e7f84138d54473efbe04f4c8fc9baea066555ff2ab12a57e9be9d014699cb4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0018/T01",
+          "scope": "f9154e76df2a84fad342fae63ef13c247d3cac6ab19d7bc29b6fd35d4714e79d",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0018-20261125-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0018",
+      "result": "PASS",
+      "revision": "2ade7aa44bafde561a3c3a0d4fe7d2c5d4f9339123d116250a39b7542ff30055",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0018",
+      "evidence_id": "BST-CFG-0018-20261125-POSITION-069-IMPLEMENTATION",
+      "method": "swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (3/3 BSTCFG0018PersistenceTests; 8/8 package); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures).",
+      "observation": "PASS: actual persisted SET-069 read/write, close/reopen, row/owner revision binding, exact operation/attempt unknown-outcome reconciliation and last-good failure assertions passed; no destructive effect.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "0c8fa00a24dde59896a5d310b16fac8aec4dbd89dc5a266d861467428fb0718c",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "d2e7f84138d54473efbe04f4c8fc9baea066555ff2ab12a57e9be9d014699cb4",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0018PersistenceTests.swift": "a3cdb8fe836d1fc4c1a5cd864741caaf54cb36a16dec0c00d8d46609166bc663"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0018/T15",
+          "scope": "aae114387de5111e4919707f32fd9868e52a66fba6280b5551e38c5891211b04",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-cfg-0003-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0003",
+      "result": "PASS",
+      "revision": "ad483ea38cac5a30af5c3d31b7c3a0bfefeedbeff93cd37ccfd468f3e971ba09",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
+      "evidence_id": "BST-CFG-0003-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationGenerationFenceCoordinator.swift": "4e40650ded8a3c117774c8389031b62e49c4c45dcb6b234dbe34608c9ef336a6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0003/T01",
+          "scope": "1dff6d57f421de89c88811fc8b19a57a01cee00fbb9ffae8e41158b2827a11df",
+          "generation": 10,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0003/T15",
+          "scope": "f4820c587d80986433680dfbcfb9c4af37ba8a5ce031d7ca07924828cc5c5c51",
+          "generation": 10,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-cfg-0006-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0006",
+      "result": "PASS",
+      "revision": "c07957585cf033bb5e9e31fc0ea084385c95f3eb4c059308757e59a15bf77062",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0006",
+      "evidence_id": "BST-CFG-0006-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0006PersistenceTests.swift": "a08f4d4da3059698e4409163c75b38990acb0c51cc3bc2cb93cefc5ba5ad1215",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0006/T01",
+          "scope": "1ab3f34c675fd89c77ea0d0b28d9a587fe83d57cf10c4cbe1a4a83eb927923ad",
+          "generation": 8,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0006/T15",
+          "scope": "a4c69d4c1f3708ed85cc71cd9a62b86b4c0d11251f317e4eeba37e72392881b4",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-cfg-0008-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0008",
+      "result": "PASS",
+      "revision": "0d3afec1930ce25e539c187c3ffec6d185f258f93b5d3f931b54be8fa83e1a19",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0008",
+      "evidence_id": "BST-CFG-0008-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "94344c09d4cb6e6e0c670c74cfa863b819ce4915de26133aa12bb29f5a42988c",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0008/T01",
+          "scope": "0875ba4d4e18f8e34bcde6cd23214169c29da3fa4ac6285ff6230620d9b951f7",
+          "generation": 7,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0008/T15",
+          "scope": "dd54a09db33d6218a726a659a40bf67090e27ea3f3a2aa2c2722687aa4ffcb53",
+          "generation": 7,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-cfg-0009-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0009",
+      "result": "PASS",
+      "revision": "486c9a7c759682ebf13b699152ddd5b01ae54ace892224333810d0069ee09ec7",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0009",
+      "evidence_id": "BST-CFG-0009-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Tests/BSTCFG0009Tests.swift": "66ba9888a26a93ef1dbf56c397a950e980bf01cb1186027d6f879bda0444b3a7",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0009/T01",
+          "scope": "681159f42fc3484d27d393401e3c8c3deace1c706b6a61e2bfc548585b1bc2c5",
+          "generation": 4,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0009/T15",
+          "scope": "0546a19a91274b0f323317559e63b9b278b6b0b3a4e3871402e43ad481f0c52f",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-cfg-0025-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0025",
+      "result": "PASS",
+      "revision": "8343a4ad7fa9caa6968912a592594b7b8971ab46f767e3d0c47062592e5131c5",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0025",
+      "evidence_id": "BST-CFG-0025-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreWorkflows/Sources/Configuration/UnconsumedCompatibilitySettings.swift": "324de99253496151df22f553ffe0a687cc6c58c0b41d2ab7cb79d8afe3a517a0",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0025Tests.swift": "7993a7a1d654de05171efdf04d865246974260844788287add4cb0d4ff352680"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0025/T01",
+          "scope": "ef5ee6b9fd5ceae963b2f0b12fa7ad578f9232e281ed95dccdce65f99dce85fc",
+          "generation": 4,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0025/T15",
+          "scope": "9eced0868706636dcc164af325fcf595d1ba61ecef4144e208b0190697740310",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-pst-0001-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-PST-0001",
+      "result": "PASS",
+      "revision": "be82f86d49a0195c76bf32be1ad4c175518b54c8f91d1e86b7ab69f9f28a8456",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0001",
+      "evidence_id": "BST-PST-0001-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Tests/BSTPST0001ReconstructionTests.swift": "e992d44d013fb91fff53ea44d0e3ef353053b99be429f22460e0c16b97a8eca9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0001/LOCAL-SCOPED",
+          "scope": "16a9c5b17c12fd863d5de97bfc9f4b4c4fc5a93e70d4ab275817702d6396385d",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-pst-0006-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-PST-0006",
+      "result": "PASS",
+      "revision": "87fa59d3e9e9dc09f901deea96ef9408338f2307ceee9a086ba9fe5dc18ff24c",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0006",
+      "evidence_id": "BST-PST-0006-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "32f6ad68b2d78519cbb174dc9fbd706d23073508f8f5fcce24e8ff8ba502e2f0",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0006/T15",
+          "scope": "42db649ca09d70d34e9fb71e9e4d40133bd94c54bbcf4adb822059195f953fd0",
+          "generation": 17,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-pst-0009-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-PST-0009",
+      "result": "PASS",
+      "revision": "9009264a3d0fbbbb3e91f26e8bc933cb090559dee106537ce09d9294174585dc",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0009",
+      "evidence_id": "BST-PST-0009-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "c3de76f308fd65e73e467b3e49a90a52df32634bd2963442c68ae6613d98a162",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0009/LOCAL-SCOPED",
+          "scope": "8d5149feebc4dc53104213428b1fd2cd7f1c43892acdb18665e579c5efc44e0a",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-pst-0011-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-PST-0011",
+      "result": "PASS",
+      "revision": "6fa66aa6c0fc7a3457c47152b147a79530d33cd8fd196e0b4f320bde6c395df2",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0011",
+      "evidence_id": "BST-PST-0011-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "41c51f4296cd2131dffec67060612adcd42274b4c3e98a68bdc50c43a3899f7b",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "536732ff4bc59c1d1b430fba72ab7ab2fcc2c202f14fac01823c536d84f1eead",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": "75b9178a06f66c8695b5ef30499391ba54612b68add001e07aca088d4ce158a3",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "f58b787196639be31fb2a741673586995846553f962e595496db295e8d78d82e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "c789800abb7aa425e55d1b4d56e27275c2b84669bb565acda8016a4650de34f4",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0011/T01",
+          "scope": "ae2dccf3ed2f5e0c6c3e314995456b3be9349c781428d9d798cfa5a7543e6174",
+          "generation": 17,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0011/T15",
+          "scope": "9f147083819dcbd4566d563e5f815e3688fd5340a2fae628f540150b1207d5d5",
+          "generation": 17,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-pst-0012-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-PST-0012",
+      "result": "PASS",
+      "revision": "540ebb96371ef15f29a6ee397f5cc5fc1eddb9974565163d9170f225cf54feb9",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0012",
+      "evidence_id": "BST-PST-0012-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "bca539945422a3a68b0005c1056caec0aae4545e1cf72a84cb368671beb86580",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "232fd2bc92f5eb812cf99351a3b85d6dbc906ef68c16447088d816c56091ef90",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0012Tests.swift": "27fe98e289a2bffbdd454bf22bfb61345ff323723229412f9de8247ebee46ee5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0012/T01",
+          "scope": "200f2e838d6893516579e9a1f0d9044d5610795cca235426465a43d6d10415b4",
+          "generation": 16,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0012/T15",
+          "scope": "f2bb77daccbb974d1847fcfd2190c855778781ab483dff814b7ecbb06759f02c",
+          "generation": 16,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-pst-0014-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-PST-0014",
+      "result": "PASS",
+      "revision": "1f133d3fb118f256c2052e2370bdb4393af2e8589d7a01d2f1ed49018d75c7dd",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0014",
+      "evidence_id": "BST-PST-0014-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0014Tests.swift": "0a1e0e9c5bfe943d0c25f27e184483d58751c979a194fc1ad69f24d229920fcb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0014/T05",
+          "scope": "aa1f650cd144658e7509ece0eadd91ef3b14b3dd1e5101573e7b459507c47a40",
+          "generation": 8,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0014/T15",
+          "scope": "4798b9ade862593e1df627c810e14a72013d27de8ea465f0505f1e5cafc0cac1",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-bst-pst-0016-20261125-cfg0018-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-PST-0016",
+      "result": "PASS",
+      "revision": "19764f40903e354143a8b24d8ef2a43d7eddd489f2d283e19ba3b9b0d43e104b",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0016",
+      "evidence_id": "BST-PST-0016-20261125-CFG0018-SHARED-REGRESSION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all (611/611); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-workflows-all (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-all (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-widgetshared-all (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-persistence-receipt (8/8); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-persistence --filter \"BSTPST000[1-6]Tests\" --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-host-cfg0003 --configuration-writer --filter BSTCFG0003Tests (43/43).",
+      "observation": "Current-source shared-source regressions passed. Infrastructure first had one unrelated session-capacity retry equality failure; the isolated test rerun and the complete infrastructure rerun passed (211 executed, 1 skip, 0 failures). No unrelated test was changed. Simulator-only gates remain separately blocked where applicable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0016Tests.swift": "50273fe898f1dde61cea270926411e089e7d3763b9899db751f4a1ac255e8c48"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0016/T15",
+          "scope": "78db7c5dea33bb6c7f48d0fdf6da23c7454c0280f157fd31159d6834bbfcde3e",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0013-cfg0018-shared-current-source-20261125": {
+      "kind": "execution",
+      "owner": "BST-PST-0013",
+      "result": "PASS",
+      "revision": "fbfcfc04e9a573397372e8687f2e1df98fee9a0ddcaf0aaa2cddfab05ea92c35",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0013",
+      "evidence_id": "BST-PST-0013-CURRENT-SOURCE-CFG0018-20261125",
+      "method": "swift test -q --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-final --disable-automatic-resolution --filter BSTPST0013Tests (17/17)",
+      "observation": "PASS: 17/17 registered Vault inventory and recovery-store tests passed on current source, including metadata-only access, exact binding/generation, bounded continuation, incomplete corruption handling and preservation of private payloads.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "536732ff4bc59c1d1b430fba72ab7ab2fcc2c202f14fac01823c536d84f1eead",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": "75b9178a06f66c8695b5ef30499391ba54612b68add001e07aca088d4ce158a3",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "c789800abb7aa425e55d1b4d56e27275c2b84669bb565acda8016a4650de34f4",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0013Tests.swift": "013dc9b4ffe416d55f50f3fa8155a267627767897ab08bb4d0a87c01e0e6e1a4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0013/T01",
+          "scope": "c1c9ae1c4712e8e3a308a08299ccf7b95514e4cbea62be0d22fbb164a577093f",
+          "generation": 10,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0013/T15",
+          "scope": "e24efe3c65a817269db4936268ef15740c781471b656b2b47727c54d485a54cd",
+          "generation": 10,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0015-cfg0018-shared-current-source-20261125": {
+      "kind": "execution",
+      "owner": "BST-PST-0015",
+      "result": "PASS",
+      "revision": "910ae148fecec728f87daffe3a10845dcf4bb98b59d1171bb846121f579fd30c",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0015",
+      "evidence_id": "BST-PST-0015-CURRENT-SOURCE-CFG0018-20261125",
+      "method": "swift test -q --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-infrastructure-final --disable-automatic-resolution --filter BSTPST0015Tests (15/15); swift test -q --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-domain-all --disable-automatic-resolution --filter BSTPST0006ContractTests (16/16)",
+      "observation": "PASS: 15/15 persisted owner approval/reservation/replay tests and 16/16 recovery contract tests passed on current source, including exact CAS/reconciliation, restart restoration, replay obligations and last-good state.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "536732ff4bc59c1d1b430fba72ab7ab2fcc2c202f14fac01823c536d84f1eead",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "41c51f4296cd2131dffec67060612adcd42274b4c3e98a68bdc50c43a3899f7b",
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": "75b9178a06f66c8695b5ef30499391ba54612b68add001e07aca088d4ce158a3",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "bca539945422a3a68b0005c1056caec0aae4545e1cf72a84cb368671beb86580",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "232fd2bc92f5eb812cf99351a3b85d6dbc906ef68c16447088d816c56091ef90",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "5592e244ac173595e8d599d7ee145707d47a689eab1ed481969146bd8a053b84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "c789800abb7aa425e55d1b4d56e27275c2b84669bb565acda8016a4650de34f4",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0015Tests.swift": "52141cfafa5c9e9e005bae320d98b548c40373332af298c084d33d8f88f5a17d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0015/T01",
+          "scope": "46106877032f46ab6704b5e4c1270fdb22cbcb25b80a2f0f4a96345e75cf12fa",
+          "generation": 6,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0015/T15",
+          "scope": "08d2e7f92fed24b8ba9f77c4ee45f2ab292b12869aefa73c3a153809ac19f775",
+          "generation": 6,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-cfg-0003-current-source-248": {
+      "kind": "execution",
+      "owner": "BST-CFG-0003",
+      "result": "PASS",
+      "revision": "25eab54093ad8336d48e6a4af6e58132848cdc19eedf1f96f8a5b3c68994126f",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
+      "evidence_id": "BST-CFG-0003-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationGenerationFenceCoordinator.swift": "4e40650ded8a3c117774c8389031b62e49c4c45dcb6b234dbe34608c9ef336a6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0003/T01",
+          "scope": "1dff6d57f421de89c88811fc8b19a57a01cee00fbb9ffae8e41158b2827a11df",
+          "generation": 11,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0003/T15",
+          "scope": "f4820c587d80986433680dfbcfb9c4af37ba8a5ce031d7ca07924828cc5c5c51",
+          "generation": 11,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-cfg-0006-current-source-249": {
+      "kind": "execution",
+      "owner": "BST-CFG-0006",
+      "result": "PASS",
+      "revision": "a76af09d96133a0594f98a94fc3cb41230558714395a7082cc79611fbe7d14ff",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0006",
+      "evidence_id": "BST-CFG-0006-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0006PersistenceTests.swift": "a08f4d4da3059698e4409163c75b38990acb0c51cc3bc2cb93cefc5ba5ad1215",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0006/T01",
+          "scope": "1ab3f34c675fd89c77ea0d0b28d9a587fe83d57cf10c4cbe1a4a83eb927923ad",
+          "generation": 9,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0006/T15",
+          "scope": "a4c69d4c1f3708ed85cc71cd9a62b86b4c0d11251f317e4eeba37e72392881b4",
+          "generation": 9,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-cfg-0008-current-source-250": {
+      "kind": "execution",
+      "owner": "BST-CFG-0008",
+      "result": "PASS",
+      "revision": "6c9db7dcc5020b16948de5eaf05eaa9b10ba86065e593d5a642563e5f601c67f",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0008",
+      "evidence_id": "BST-CFG-0008-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "94344c09d4cb6e6e0c670c74cfa863b819ce4915de26133aa12bb29f5a42988c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0008/T01",
+          "scope": "0875ba4d4e18f8e34bcde6cd23214169c29da3fa4ac6285ff6230620d9b951f7",
+          "generation": 8,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0008/T15",
+          "scope": "dd54a09db33d6218a726a659a40bf67090e27ea3f3a2aa2c2722687aa4ffcb53",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-cfg-0009-current-source-251": {
+      "kind": "execution",
+      "owner": "BST-CFG-0009",
+      "result": "PASS",
+      "revision": "9ea96a852fc4b5209f891d6157a7b76af3cb17eddd1b9a11f274f5830a0a3017",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0009",
+      "evidence_id": "BST-CFG-0009-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Tests/BSTCFG0009Tests.swift": "66ba9888a26a93ef1dbf56c397a950e980bf01cb1186027d6f879bda0444b3a7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0009/T01",
+          "scope": "681159f42fc3484d27d393401e3c8c3deace1c706b6a61e2bfc548585b1bc2c5",
+          "generation": 5,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0009/T15",
+          "scope": "0546a19a91274b0f323317559e63b9b278b6b0b3a4e3871402e43ad481f0c52f",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-cfg-0018-current-source-252": {
+      "kind": "execution",
+      "owner": "BST-CFG-0018",
+      "result": "PASS",
+      "revision": "fca85b5c13c7fb90c1c58e2680a67f06e74250ef41f939e839ec6042036a3a69",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0018",
+      "evidence_id": "BST-CFG-0018-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source T01/T15 host and persisted regressions passed: Domain 614/614, Workflows 46/46, Infrastructure 211 executed with one skip and zero failures, WidgetShared 1/1, persistence integration 11/11, host persistence 213 executed with two skips and zero failures. The app-hosted bundle compiled, but no Simulator runtime test executed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "b9ff35740e71c4dba51894b9331671a68cdadc5280348836fc59cdc62f2093cf",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "fdcdb89fbcf3276f71d2ad0e5a4bc0f4fad440a8f892a976028b7bf2056e1ea3",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0018PersistenceTests.swift": "db1cfa921b644419f9f1cc08992353699ce212e1e8dee7e8495de4e9c3b3a54e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0018/T01",
+          "scope": "f9154e76df2a84fad342fae63ef13c247d3cac6ab19d7bc29b6fd35d4714e79d",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0018/T15",
+          "scope": "aae114387de5111e4919707f32fd9868e52a66fba6280b5551e38c5891211b04",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-cfg-0025-current-source-253": {
+      "kind": "execution",
+      "owner": "BST-CFG-0025",
+      "result": "PASS",
+      "revision": "455ea470956774123866283f8ade45b5b055bafc0e846a6f35d322e121914478",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0025",
+      "evidence_id": "BST-CFG-0025-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Configuration/UnconsumedCompatibilitySettings.swift": "324de99253496151df22f553ffe0a687cc6c58c0b41d2ab7cb79d8afe3a517a0",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0025Tests.swift": "7993a7a1d654de05171efdf04d865246974260844788287add4cb0d4ff352680"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0025/T01",
+          "scope": "ef5ee6b9fd5ceae963b2f0b12fa7ad578f9232e281ed95dccdce65f99dce85fc",
+          "generation": 5,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0025/T15",
+          "scope": "9eced0868706636dcc164af325fcf595d1ba61ecef4144e208b0190697740310",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0001-current-source-254": {
+      "kind": "execution",
+      "owner": "BST-PST-0001",
+      "result": "PASS",
+      "revision": "ef9500f2f8646332d72e6490efa7dc2ee7837d519c04ea18c645ee496ad02df0",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0001",
+      "evidence_id": "BST-PST-0001-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Tests/BSTPST0001ReconstructionTests.swift": "e992d44d013fb91fff53ea44d0e3ef353053b99be429f22460e0c16b97a8eca9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0001/LOCAL-SCOPED",
+          "scope": "16a9c5b17c12fd863d5de97bfc9f4b4c4fc5a93e70d4ab275817702d6396385d",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0006-current-source-255": {
+      "kind": "execution",
+      "owner": "BST-PST-0006",
+      "result": "PASS",
+      "revision": "fae81c1226ad121be9433cdd168febb2f20b46d3ff1fcad3f2c150451afff0ae",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0006",
+      "evidence_id": "BST-PST-0006-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "32f6ad68b2d78519cbb174dc9fbd706d23073508f8f5fcce24e8ff8ba502e2f0",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0006/T15",
+          "scope": "42db649ca09d70d34e9fb71e9e4d40133bd94c54bbcf4adb822059195f953fd0",
+          "generation": 18,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0009-current-source-256": {
+      "kind": "execution",
+      "owner": "BST-PST-0009",
+      "result": "PASS",
+      "revision": "8494fe6e1d3327bf2da5030b97eaf084c4b96a3210400fa23886e841a27e095c",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0009",
+      "evidence_id": "BST-PST-0009-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "c3de76f308fd65e73e467b3e49a90a52df32634bd2963442c68ae6613d98a162"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0009/LOCAL-SCOPED",
+          "scope": "8d5149feebc4dc53104213428b1fd2cd7f1c43892acdb18665e579c5efc44e0a",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0011-current-source-257": {
+      "kind": "execution",
+      "owner": "BST-PST-0011",
+      "result": "PASS",
+      "revision": "7ede54096ee1044391ee2cbf995ff640ade85c13606b03fb8ed374d17dbbe283",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0011",
+      "evidence_id": "BST-PST-0011-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "41c51f4296cd2131dffec67060612adcd42274b4c3e98a68bdc50c43a3899f7b",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "536732ff4bc59c1d1b430fba72ab7ab2fcc2c202f14fac01823c536d84f1eead",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": "75b9178a06f66c8695b5ef30499391ba54612b68add001e07aca088d4ce158a3",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "f58b787196639be31fb2a741673586995846553f962e595496db295e8d78d82e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "c789800abb7aa425e55d1b4d56e27275c2b84669bb565acda8016a4650de34f4",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0011/T01",
+          "scope": "ae2dccf3ed2f5e0c6c3e314995456b3be9349c781428d9d798cfa5a7543e6174",
+          "generation": 18,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0011/T15",
+          "scope": "9f147083819dcbd4566d563e5f815e3688fd5340a2fae628f540150b1207d5d5",
+          "generation": 18,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0012-current-source-258": {
+      "kind": "execution",
+      "owner": "BST-PST-0012",
+      "result": "PASS",
+      "revision": "008c5e7396ed00a99e89ab99bb0f1bde173a361cb7f485d9fb5ea164adcd335b",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0012",
+      "evidence_id": "BST-PST-0012-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "bca539945422a3a68b0005c1056caec0aae4545e1cf72a84cb368671beb86580",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "232fd2bc92f5eb812cf99351a3b85d6dbc906ef68c16447088d816c56091ef90",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0012Tests.swift": "27fe98e289a2bffbdd454bf22bfb61345ff323723229412f9de8247ebee46ee5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0012/T01",
+          "scope": "200f2e838d6893516579e9a1f0d9044d5610795cca235426465a43d6d10415b4",
+          "generation": 17,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0012/T15",
+          "scope": "f2bb77daccbb974d1847fcfd2190c855778781ab483dff814b7ecbb06759f02c",
+          "generation": 17,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0013-current-source-259": {
+      "kind": "execution",
+      "owner": "BST-PST-0013",
+      "result": "PASS",
+      "revision": "de2600975704b61938a27371a08ad22f7d3664965577099e0453011fc1654679",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0013",
+      "evidence_id": "BST-PST-0013-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0013Tests.swift": "013dc9b4ffe416d55f50f3fa8155a267627767897ab08bb4d0a87c01e0e6e1a4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0013/T01",
+          "scope": "c1c9ae1c4712e8e3a308a08299ccf7b95514e4cbea62be0d22fbb164a577093f",
+          "generation": 11,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0013/T15",
+          "scope": "e24efe3c65a817269db4936268ef15740c781471b656b2b47727c54d485a54cd",
+          "generation": 11,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0014-current-source-260": {
+      "kind": "execution",
+      "owner": "BST-PST-0014",
+      "result": "PASS",
+      "revision": "e2060b2a4af10717706c65c87c412b80275610209d96e0c77ea1b94a74ce5631",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0014",
+      "evidence_id": "BST-PST-0014-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0014Tests.swift": "0a1e0e9c5bfe943d0c25f27e184483d58751c979a194fc1ad69f24d229920fcb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0014/T05",
+          "scope": "aa1f650cd144658e7509ece0eadd91ef3b14b3dd1e5101573e7b459507c47a40",
+          "generation": 9,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0014/T15",
+          "scope": "4798b9ade862593e1df627c810e14a72013d27de8ea465f0505f1e5cafc0cac1",
+          "generation": 9,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0015-current-source-261": {
+      "kind": "execution",
+      "owner": "BST-PST-0015",
+      "result": "PASS",
+      "revision": "6f290852822db6120a177f6e17b93b0e1cd4eaed10fe35540780c2bae516b2f4",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0015",
+      "evidence_id": "BST-PST-0015-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "536732ff4bc59c1d1b430fba72ab7ab2fcc2c202f14fac01823c536d84f1eead",
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": "75b9178a06f66c8695b5ef30499391ba54612b68add001e07aca088d4ce158a3",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0015Tests.swift": "52141cfafa5c9e9e005bae320d98b548c40373332af298c084d33d8f88f5a17d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0015/T01",
+          "scope": "46106877032f46ab6704b5e4c1270fdb22cbcb25b80a2f0f4a96345e75cf12fa",
+          "generation": 7,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0015/T15",
+          "scope": "08d2e7f92fed24b8ba9f77c4ee45f2ab292b12869aefa73c3a153809ac19f775",
+          "generation": 7,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-pst-0016-current-source-262": {
+      "kind": "execution",
+      "owner": "BST-PST-0016",
+      "result": "PASS",
+      "revision": "9488726e6480253a2b4cfc15d1647d5555c34a50c5f14cce648dfed29b219cda",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0016",
+      "evidence_id": "BST-PST-0016-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-domain --disable-automatic-resolution (614/614); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-workflows --disable-automatic-resolution (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-infrastructure --disable-automatic-resolution (211 executed, 1 skipped, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-widgetshared --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-persistence --disable-automatic-resolution (11/11); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-reconcile-host-persistence --filter 'BSTPST000[1-6]Tests' --configuration-writer (213 executed, 2 skipped, 0 failures); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bystore-cfg0018-final-host-cfg0003-logged --configuration-writer --filter BSTCFG0003Tests (43/43); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -destination generic/platform=iOS Simulator build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0018-corrective-build/DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO -testPlan ByStoreLocal -destination generic/platform=iOS Simulator build-for-testing (PASS; compile-only)",
+      "observation": "Current-source local/persisted contract regressions passed in the recorded package and host suites. Simulator runtime, physical-device and external-service effects are not claimed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0016Tests.swift": "50273fe898f1dde61cea270926411e089e7d3763b9899db751f4a1ac255e8c48"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0016/T15",
+          "scope": "78db7c5dea33bb6c7f48d0fdf6da23c7454c0280f157fd31159d6834bbfcde3e",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg0018-cfg-0018-current-source-253": {
+      "kind": "execution",
+      "owner": "BST-CFG-0018",
+      "result": "PASS",
+      "revision": "4d63e36c2ff701d8f9e5bd8ce6c0f16ed476c846505ae2005c4c993a8aa014d2",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0018",
+      "evidence_id": "BST-CFG-0018-20261125-CFG0018-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-receipted-domain --disable-automatic-resolution --filter BSTCFG0018Tests (15/15); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-receipted-persistence-focused --disable-automatic-resolution --filter BSTCFG0018PersistenceTests (7/7); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0018-receipted-persistence-all --disable-automatic-resolution (12/12); full Domain 614/614; Workflows 46/46; Infrastructure 211 executed, 1 skipped; WidgetShared 1/1; host persistence 213 executed, 2 skipped; configuration writer 43/43; generic iOS and Simulator builds PASS; app-hosted build-for-testing PASS (compile-only)",
+      "observation": "Current-source validation passed: BSTCFG0018 Domain tests 15/15, SET-069 persisted integration tests 7/7, complete persistence integration package 12/12. The absent-record previous-state CAS regression confirms typed rejection and unchanged store revision/record absence. Existing full package and host regressions remain current for unchanged source files; T14 runtime remains blocked because no compatible Simulator runtime is installed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "b9ff35740e71c4dba51894b9331671a68cdadc5280348836fc59cdc62f2093cf",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "fdcdb89fbcf3276f71d2ad0e5a4bc0f4fad440a8f892a976028b7bf2056e1ea3",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0018PersistenceTests.swift": "b018a49e6f02ca1134476319a2007bb1afd5bde0881e0162e4abc46ad1538524"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0018/T01",
+          "scope": "f9154e76df2a84fad342fae63ef13c247d3cac6ab19d7bc29b6fd35d4714e79d",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0018/T15",
+          "scope": "aae114387de5111e4919707f32fd9868e52a66fba6280b5551e38c5891211b04",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
