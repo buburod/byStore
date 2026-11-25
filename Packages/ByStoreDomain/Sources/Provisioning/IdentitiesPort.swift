@@ -69,7 +69,7 @@ private enum IdentityContractFailure {
     }
 }
 
-private func isSafeIdentityTeam(_ value: AppleTeamID) -> Bool {
+func isSafeIdentityTeam(_ value: AppleTeamID) -> Bool {
     let bytes = value.rawValue.utf8
     return (1...128).contains(bytes.count) && bytes.allSatisfy {
         (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
