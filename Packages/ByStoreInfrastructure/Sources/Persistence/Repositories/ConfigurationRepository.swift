@@ -1064,7 +1064,8 @@ public actor ConfigurationRepository: ConfigurationPort {
                 }
             case .reset:
                 settings.removeAll { $0.identity.id == descriptor.id }
-                if case .value(let value) = descriptor.effectiveDefault {
+                if descriptor.materializeDefaultInSnapshot,
+                   case .value(let value) = descriptor.effectiveDefault {
                     settings.append(ConfigurationSetting(
                         identity: SettingIdentity(id: descriptor.id, scope: plan.scope),
                         value: value,
@@ -1074,7 +1075,9 @@ public actor ConfigurationRepository: ConfigurationPort {
             }
         }
         for descriptor in settingSchema.registry.descriptors
-            where descriptor.scopes.contains(plan.scope.kind) && descriptor.writer == .configuration {
+            where descriptor.scopes.contains(plan.scope.kind)
+                && descriptor.writer == .configuration
+                && descriptor.materializeDefaultInSnapshot {
             guard settings.first(where: { $0.identity.id == descriptor.id }) == nil else { continue }
             if case .value(let value) = descriptor.effectiveDefault {
                 settings.append(ConfigurationSetting(

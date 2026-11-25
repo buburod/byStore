@@ -19467,6 +19467,479 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0015-20261124-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0015",
+      "result": "PASS",
+      "revision": "6b29449cb4472d309ecc20e7d29bc1718e205cd1941b04fd449a55cfdd89c7cc",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0015",
+      "evidence_id": "BST-CFG-0015-20261124-POSITION-066-T01",
+      "method": "BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp TMPDIR=/Volumes/BuWork/tmp swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-swiftpm --disable-automatic-resolution --filter BSTCFG0015Tests (17/17); full ByStoreDomain suite (538/538).",
+      "observation": "T01 host validation passed for all 14 assigned setting contracts, exact M02/M08 writer and scope boundaries, deterministic migration, immutable projections, frozen-job behavior, mandatory structural safety, typed failures, resource bounds and redaction. The full Domain package suite passed 538/538. No production persistence or live M08 effects are claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "0ae69ca78ebf12b00b756f9a6fedd47a10cac9d0c849cc89a2c10e546f672724",
+        "Packages/ByStoreDomain/Tests/BSTCFG0015Tests.swift": "e90c289d1f62d4f6dd505d1ab1ded0a32d16e8985d6446fe748f31b863700a62"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0015/T01",
+          "scope": "70988659ccbcb13a358f4187992a9f73e6134086595f281039df5f79ce6cb333",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0001-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0001",
+      "evidence_id": "BST-CFG-0001-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-001-038.md#bst-cfg-0001",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0001 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "9fbe6ec32b2c085f66255d4fd72ee0a3918861c62e50f65b8ab6fe59b64c746a",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "3e90d3f7f1f657dc870bc7052b66cd73fe54a93376981e304b6be13e58a1315c",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0001/T01",
+          "scope": "2754e87f218c43352c76af4a57df25e078d1cdf3ab5b233eadbc545019b562fd",
+          "generation": 12,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0001/T15",
+          "scope": "1bc48e838c4b3083869881c11c300bc1922daa0a81efcd2d188017f5d51cf578",
+          "generation": 12,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0003-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0003",
+      "evidence_id": "BST-CFG-0003-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0003 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "a2a2797ac967c0915f581722b809bf4fb548a953f13cc669a364c4c15b9c0366",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationGenerationFenceCoordinator.swift": "4e40650ded8a3c117774c8389031b62e49c4c45dcb6b234dbe34608c9ef336a6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "b70ab0449f53a32558b901b865df4e4fa81066cfde6f414f314617193382d992",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0003/T01",
+          "scope": "1dff6d57f421de89c88811fc8b19a57a01cee00fbb9ffae8e41158b2827a11df",
+          "generation": 9,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0003/T15",
+          "scope": "f4820c587d80986433680dfbcfb9c4af37ba8a5ce031d7ca07924828cc5c5c51",
+          "generation": 9,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0006-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0006",
+      "evidence_id": "BST-CFG-0006-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0006",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0006 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "7b311ecf65e86e72456c6f07786d14b8d6bb0d439549837a88e5844deee933e3",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "ea8bbd2f3431ef1a99a85f74d12dfc6aca575d9acbedaefcd6d1f93c75228c1c",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0006PersistenceTests.swift": "a08f4d4da3059698e4409163c75b38990acb0c51cc3bc2cb93cefc5ba5ad1215",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0006/T01",
+          "scope": "1ab3f34c675fd89c77ea0d0b28d9a587fe83d57cf10c4cbe1a4a83eb927923ad",
+          "generation": 7,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0006/T15",
+          "scope": "a4c69d4c1f3708ed85cc71cd9a62b86b4c0d11251f317e4eeba37e72392881b4",
+          "generation": 7,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0007-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0007",
+      "evidence_id": "BST-CFG-0007-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0007",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0007 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "2cdd58f922efbcb1169470b5d7aef4aa91f0e1a929a37f2dc9ab4897f8823fc2",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M13Settings.swift": "cbd958f634ec55c8981496ad4df783ab0cc3eef9d49418d828ad3bd0130fa005",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0007Tests.swift": "b57d50b2c2e89c2e815089542ad512ade7c752930bf7cd7ebac707c4be66def7",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0007/T01",
+          "scope": "2a2692facecee5fc2be81db3bed6cf4742fc7afa5c05a435ece6b45eb5322d95",
+          "generation": 5,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0007/T15",
+          "scope": "d5f743d96c5fe520fa52b81571f0beefd82c7c247ff322a1bd48c1516cf9be66",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0008-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0008",
+      "evidence_id": "BST-CFG-0008-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0008",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0008 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "e890f8580e01896c9b460b2dc077b44482a61f7cf84471d909340798fc4eaeb5",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "94344c09d4cb6e6e0c670c74cfa863b819ce4915de26133aa12bb29f5a42988c",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0008PersistenceTests.swift": "809ad2a5428e0175df3198b8b977a5e4106c01897e71619d66961aac1289473f",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0012SnapshotIntegrityTests.swift": "da9358b344a6a17ebc92d2b58514cf371cede99e44da60c83fed0c1ec3afdf73",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0008WorkflowTests.swift": "aa050822f81062aef8f234a2d73f404e321209ea2af0de23cad41b0fb07f8231"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0008/T01",
+          "scope": "0875ba4d4e18f8e34bcde6cd23214169c29da3fa4ac6285ff6230620d9b951f7",
+          "generation": 6,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0008/T15",
+          "scope": "dd54a09db33d6218a726a659a40bf67090e27ea3f3a2aa2c2722687aa4ffcb53",
+          "generation": 6,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0009-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0009",
+      "evidence_id": "BST-CFG-0009-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0009",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0009 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "80d62c635675ac01d947b5aa1167f23c380e21e572e300e2e8960929f1305c9e",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0009Tests.swift": "66ba9888a26a93ef1dbf56c397a950e980bf01cb1186027d6f879bda0444b3a7",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0009PersistenceTests.swift": "b79d666d827fe48953ccfe37d387507a274170f12007e10c4a354a71f233f9bb",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0009WorkflowTests.swift": "c090b1f65f474e2b97cd86ad02d2d85862addba061339f32ad8f35d6765954af"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0009/T01",
+          "scope": "681159f42fc3484d27d393401e3c8c3deace1c706b6a61e2bfc548585b1bc2c5",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0009/T15",
+          "scope": "0546a19a91274b0f323317559e63b9b278b6b0b3a4e3871402e43ad481f0c52f",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0012-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0012",
+      "evidence_id": "BST-CFG-0012-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0012",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0012 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "781f31fd2399d9e420d25e04294a10a22c139cdc8556bab304568b2976cfd30f",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M18Settings.swift": "fefd01a84dcb161028fb810340aa7e440fab27170257569cc819af60cc090afb",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0012Tests.swift": "4b6865c1c58ff3063cfa269a3950fe4c002bbadafbd27d423c6934c2c18bcc2e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0012SnapshotIntegrityTests.swift": "da9358b344a6a17ebc92d2b58514cf371cede99e44da60c83fed0c1ec3afdf73"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0012/T01",
+          "scope": "18c08f3bad5e6a5ea47ec6bb5a29946df2f1e9703c8ac68601a0bb62107de103",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0012/T15",
+          "scope": "2c364ad6df397504f54c8d5703a03327da9ff5349be65828bc610adeafdbb477",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0013-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0013",
+      "evidence_id": "BST-CFG-0013-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0013",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0013 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "8c73f604807123aba7e6209eaddfa8b95a6587d6b3c31148ab3a241022e7be87",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Identity/ScopedIdentifiers.swift": "ecf079915c84620012dcf1a1baf573e3c91e2e4b981237391ec68f7f441cbf32",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "14ca663e1d6e67e0f58c0864d648fdaf0fa4d8f24fdb15437c179840b2047017",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0013Tests.swift": "cad08080e5f3b1b6161b4e1defaafa777e3f2256419e2d2c92bd9a935010819f",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0012SnapshotIntegrityTests.swift": "da9358b344a6a17ebc92d2b58514cf371cede99e44da60c83fed0c1ec3afdf73",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "ec18f7fecb7233fdfcfd6703a4126881fc7d70f6e4bf47a122c99cfaf58c62c2",
+        "docs/ARCHITECTURE.md": "4373e0fda35a88f8c00b1a26225a3fc7547b3ff514faaacb1107a570ab0b6328",
+        "docs/DECISIONS.md": "a15bb2393fba7b2171b1d216ea423a2ba6394d15554b7a2de503f2b2debd48a6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0013/T01",
+          "scope": "7c8c50f994534f3b4d514e4dd5d56587b9d68ab84733a104739b46ff1cfb892f",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0013/T15",
+          "scope": "78234ef1715e26855f3ce6df413f7bd8b2866cb4c178b4c294753b002483b5ec",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0014-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0014",
+      "evidence_id": "BST-CFG-0014-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0014",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0014 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "daad7dec871f0e595ea1f91c1a40c717f821a7bef7c2704f33e62ceb03381230",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "5faaf58b19a8140504e31ddc6eb8fd30c89d96b53d3313417b88d3c8a3a6beaf",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0014Tests.swift": "602f128326bafd5e06742d4f98f454e87912d07a71369777cc0a5643dba4af97",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0014/T01",
+          "scope": "fa04ba1d5110189d47e7c41a22593fc88ce30901e8dafc415cec1b8f5cdda621",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0014/T15",
+          "scope": "834dedec83e065393abe4a4b6bdc34e364a5f517cdcd1ed19e6fff1b81f4702b",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0025-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0025",
+      "evidence_id": "BST-CFG-0025-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0025",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0025 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "eb6ad99fc1ce83f10446114c3c0c4802e0623ad5488eb9ee8e075bda0f27e2f0",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "8adabcd5468a7b9080ee622b9bd9ee79bee52966a4bcd48da20ac2384b84fc6b",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "90f1a07ff13bf14c395899dde7aba6c60de6946d519b7f1c838080a865ab4685",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStorePersistenceIntegrationTests/Package.swift": "dfed208237eee055c63484caf39424ead1d9a492d44f5b33f15cf82474741983",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0025PersistenceTests.swift": "a5fd89cf5de4388f82629351119bb35e2440aa9f976f946828326f89e4c6dff5",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea",
+        "Packages/ByStoreWorkflows/Sources/Configuration/UnconsumedCompatibilitySettings.swift": "324de99253496151df22f553ffe0a687cc6c58c0b41d2ab7cb79d8afe3a517a0",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0025Tests.swift": "7993a7a1d654de05171efdf04d865246974260844788287add4cb0d4ff352680"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0025/T01",
+          "scope": "ef5ee6b9fd5ceae963b2f0b12fa7ad578f9232e281ed95dccdce65f99dce85fc",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0025/T15",
+          "scope": "9eced0868706636dcc164af325fcf595d1ba61ecef4144e208b0190697740310",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0015-20261124-shared-source-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0015",
+      "evidence_id": "BST-CFG-0015-20261124-SHARED-SOURCE-REGRESSION",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0015",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-domain --disable-automatic-resolution --filter 'BSTCFG0001Tests|BSTCFG0006Tests|BSTCFG0007Tests|BSTCFG0008Tests|BSTCFG0009Tests|BSTCFG0012Tests|BSTCFG0013Tests|BSTCFG0014Tests|BSTCFG0015Tests' (160/160); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (544/544); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-infrastructure --disable-automatic-resolution --filter 'BSTCFG0003Tests|BSTCFG0006PersistenceTests|BSTCFG0009PersistenceTests|BSTCFG0012SnapshotIntegrityTests|ResourceRecoveryStoreTests' (79 executed; 78 passed, 1 skipped); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bstcfg0015-affected-workflows --disable-automatic-resolution --filter 'BSTCFG0002Tests|BSTCFG0009WorkflowTests|BSTCFG0025Tests' (40/40); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-persistence --disable-automatic-resolution -Xswiftc -enable-testing --filter BSTCFG0025PersistenceTests (4/4); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/bstcfg0015-corrective-host --configuration-writer --filter 'BSTPST000[1-6]Tests|BSTCFG0003Tests' (256 executed; 254 passed, 2 skipped)",
+      "observation": "Current-source regression refresh for BST-CFG-0015 passed. Domain affected CFG tests: 160/160; full Domain: 544/544; Infrastructure affected configuration/recovery tests: 79 executed, 78 passed and one existing conditional skip; Workflows affected configuration tests: 40/40; M02 persistence integration: 4/4; host persistence/writer regression: 256 executed, 254 passed and two existing conditional skips. Current four-package baseline totals 802 executed, 801 passed, one existing skip, zero failures. This receipt does not claim Simulator runtime, physical-device behavior or external owner effects.",
+      "revision": "bad740bf706fcb05ecc18c097f1010e2ffaf09897cb9d26dd280ec8e50fbabe1",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "ec78e8cf95b6b76597c21563ba523de2272d32669d0be5da6aa34f80e1545110",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0015Tests.swift": "412db703b65dd4dff39e5f25aa1545a7d44493aba3afd1a30c9efc1ad453ff47",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0025PersistenceTests.swift": "a5fd89cf5de4388f82629351119bb35e2440aa9f976f946828326f89e4c6dff5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0015/T01",
+          "scope": "1853ffcb20d0ddf74d4fed477293407b0af53d402fde7c5799fb7f3cd10c3266",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0015-20261124-frozen-config-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0015",
+      "evidence_id": "BST-CFG-0015-20261124-CORRECTIVE-HARDENING-T01",
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0015",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2 (swiftlang 6.4.2.1.9, clang 2100.4.1.1); iOS/iOS Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution --filter BSTCFG0015Tests (24/24); swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bstcfg0015-corrective-domain --disable-automatic-resolution (545/545)",
+      "observation": "Focused current-source BSTCFG0015Tests passed 24/24, including the test that freezes revision 40, loads changed preferences at revision 41, and verifies the original frozen policy and mandatory structural safety remain unchanged. The full Domain package passed 545/545. T14 and T15 remain blocked independently.",
+      "revision": "a94010ad7d5eb92317b56daa60c8049c43a923d298c2b30f109d993f43cbdac1",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "ec78e8cf95b6b76597c21563ba523de2272d32669d0be5da6aa34f80e1545110",
+        "Packages/ByStoreDomain/Tests/BSTCFG0015Tests.swift": "ca8b909b049642cb819788cbdfa74eaa4b259f21bbf11534a5a229a7fc7159b4",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0025PersistenceTests.swift": "a5fd89cf5de4388f82629351119bb35e2440aa9f976f946828326f89e4c6dff5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0015/T01",
+          "scope": "1853ffcb20d0ddf74d4fed477293407b0af53d402fde7c5799fb7f3cd10c3266",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {

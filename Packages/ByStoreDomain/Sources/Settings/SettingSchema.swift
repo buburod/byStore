@@ -314,6 +314,11 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
     public let aliases: [String]
     public let upstreamDefault: ConfigurationDefault
     public let acceptedOverride: ConfigurationDefault
+    /// Whether M02 stores the effective default as a row when an explicit value is absent.
+    /// Most settings retain the established materialized-default behavior. A setting whose
+    /// consumer distinguishes absence from an explicit value may keep upstream-default
+    /// resolution virtual while preserving an explicitly saved value.
+    public let materializeDefaultInSnapshot: Bool
     public let isSensitive: Bool
     public let valueConstraint: SettingValueConstraint
     public let crossFieldConstraints: [SettingCrossFieldConstraint]
@@ -353,6 +358,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         aliases: [String] = [],
         upstreamDefault: ConfigurationDefault? = nil,
         acceptedOverride: ConfigurationDefault = .absent,
+        materializeDefaultInSnapshot: Bool = true,
         isSensitive: Bool = false,
         valueConstraint: SettingValueConstraint = .none,
         crossFieldConstraints: [SettingCrossFieldConstraint] = []
@@ -372,6 +378,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         self.aliases = Array(Set(aliases)).sorted()
         self.upstreamDefault = sourceDefault
         self.acceptedOverride = acceptedOverride
+        self.materializeDefaultInSnapshot = materializeDefaultInSnapshot
         self.isSensitive = isSensitive
         self.valueConstraint = valueConstraint
         self.crossFieldConstraints = crossFieldConstraints
@@ -382,6 +389,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         valueKind: SettingValueKind,
         upstreamDefault: ConfigurationDefault = .absent,
         acceptedOverride: ConfigurationDefault = .absent,
+        materializeDefaultInSnapshot: Bool = true,
         allowedValues: [SettingValue]? = nil,
         aliases: [String] = [],
         businessOwner: ConfigurationModule,
@@ -420,6 +428,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
             aliases: aliases,
             upstreamDefault: upstreamDefault,
             acceptedOverride: acceptedOverride,
+            materializeDefaultInSnapshot: materializeDefaultInSnapshot,
             isSensitive: isSensitive,
             valueConstraint: valueConstraint,
             crossFieldConstraints: crossFieldConstraints
@@ -1225,21 +1234,29 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
                 case .absent:
                     normalized.removeAll { $0.identity.id == descriptor.id }
                 case .value(let value):
-                    let setting = ConfigurationSetting(identity: identity, value: value, businessOwner: descriptor.businessOwner)
-                    if let index = normalized.firstIndex(where: { $0.identity.id == descriptor.id }) {
-                        normalized[index] = setting
+                    if descriptor.materializeDefaultInSnapshot {
+                        let setting = ConfigurationSetting(identity: identity, value: value, businessOwner: descriptor.businessOwner)
+                        if let index = normalized.firstIndex(where: { $0.identity.id == descriptor.id }) {
+                            normalized[index] = setting
+                        } else {
+                            normalized.append(setting)
+                        }
                     } else {
-                        normalized.append(setting)
+                        normalized.removeAll { $0.identity.id == descriptor.id }
                     }
                 }
             }
         }
 
-        // Materialize defaults for registered settings that are absent. This is normalization, not
-        // a write: the caller still has to submit the resulting plan through the owning port.
+        // Materialize defaults for registered settings configured to store them when absent.
+        // Non-materialized defaults still participate in cross-field validation below; leaving
+        // their row absent preserves the distinction between a source default and explicit intent.
+        // This is normalization, not a write: the caller still submits any resulting plan through
+        // the owning port.
         for descriptor in registry.descriptors where descriptor.scopes.contains(candidate.scope.kind) {
             guard normalized.first(where: { $0.identity.id == descriptor.id }) == nil else { continue }
-            if case .value(let value) = descriptor.effectiveDefault {
+            if descriptor.materializeDefaultInSnapshot,
+               case .value(let value) = descriptor.effectiveDefault {
                 let identity = SettingIdentity(id: descriptor.id, scope: candidate.scope)
                 normalized.append(ConfigurationSetting(identity: identity, value: value, businessOwner: descriptor.businessOwner))
             }
@@ -1248,7 +1265,17 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
         // Owner-declared relationships validate the fully merged snapshot, including inherited
         // values and defaults, before M02 can form a commit plan. Projection-side checks remain a
         // defense in depth for corrupted or legacy snapshots that bypassed CFG-v1 validation.
-        issues.append(contentsOf: crossFieldIssues(in: normalized))
+        var normalizedForConstraints = normalized
+        for descriptor in registry.descriptors where descriptor.scopes.contains(candidate.scope.kind) {
+            guard normalizedForConstraints.first(where: { $0.identity.id == descriptor.id }) == nil,
+                  case .value(let value) = descriptor.effectiveDefault else { continue }
+            normalizedForConstraints.append(ConfigurationSetting(
+                identity: SettingIdentity(id: descriptor.id, scope: candidate.scope),
+                value: value,
+                businessOwner: descriptor.businessOwner
+            ))
+        }
+        issues.append(contentsOf: crossFieldIssues(in: normalizedForConstraints))
 
         let sortedIssues = sorted(issues)
         guard sortedIssues.isEmpty else {

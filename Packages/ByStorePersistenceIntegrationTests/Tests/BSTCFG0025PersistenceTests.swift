@@ -100,6 +100,158 @@ final class BSTCFG0025PersistenceTests: XCTestCase {
         try await readerStore.close()
     }
 
+    func testSET086AbsenceAndExplicitFalseSurviveM02CommitAndPersistentReopen() async throws {
+        let scope = try SettingScope(installationID: InstallationID(Self.uuid(83)))
+        let generations = ContextGenerations()
+        let unrelatedID = try SettingID("SET-996")
+        var descriptors = try M08Settings.configurationDescriptors()
+        descriptors.append(try SettingDescriptor(
+            id: unrelatedID,
+            valueKind: .string,
+            upstreamDefault: .absent,
+            businessOwner: .application,
+            writer: .configuration,
+            scopes: [.global],
+            migration: .versionedRevalidation,
+            effect: .none,
+            transition: .none,
+            requiresExplicitAuthorization: false
+        ))
+        let fixture = try PersistenceFixture(scope: scope, generations: generations, descriptors: descriptors)
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let fileSizeID = try SettingID("SET-086")
+
+        let firstStore = fixture.makeStore()
+        let firstRepository = fixture.makeRepository(store: firstStore)
+        let initial = try await firstRepository.snapshot(scope)
+        XCTAssertNil(initial.setting(fileSizeID), "M02 must not materialize the upstream false default as explicit intent.")
+        let initialProjection = try await M08Settings.loadGlobalConfiguration(
+            from: firstRepository,
+            expectedScope: scope,
+            expectedRevision: initial.revision
+        )
+        XCTAssertFalse(initialProjection.isFileSizeVerificationEnabled)
+        XCTAssertTrue(initialProjection.shouldVerifyFileSize(expectedSizeAvailable: true))
+
+        let unrelatedPlan = try await firstRepository.preview(
+            fixture.draft(
+                base: initial,
+                settingID: unrelatedID.rawValue,
+                value: try SettingValue(string: "unrelated-update"),
+                ordinal: 84
+            ),
+            expectedRevision: initial.revision.rawValue
+        )
+        let afterUnrelated = try await firstRepository.commit(unrelatedPlan)
+        XCTAssertNil(afterUnrelated.setting(fileSizeID))
+        try await firstStore.close()
+
+        let reopenedStore = fixture.makeStore()
+        let reopenedRepository = fixture.makeRepository(store: reopenedStore)
+        let reopened = try await reopenedRepository.snapshot(scope)
+        XCTAssertNil(reopened.setting(fileSizeID))
+        let reopenedProjection = try await M08Settings.loadGlobalConfiguration(
+            from: reopenedRepository,
+            expectedScope: scope,
+            expectedRevision: reopened.revision
+        )
+        XCTAssertTrue(reopenedProjection.shouldVerifyFileSize(expectedSizeAvailable: true))
+
+        let falsePlan = try await reopenedRepository.preview(
+            fixture.draft(
+                base: reopened,
+                settingID: fileSizeID.rawValue,
+                value: SettingValue(boolean: false),
+                ordinal: 85
+            ),
+            expectedRevision: reopened.revision.rawValue
+        )
+        let falseCommit = try await reopenedRepository.commit(try fixture.authorize(falsePlan, ordinal: 86))
+        XCTAssertEqual(falseCommit.setting(fileSizeID)?.value, SettingValue(boolean: false))
+        try await reopenedStore.close()
+
+        let falseReopenStore = fixture.makeStore()
+        let falseReopenRepository = fixture.makeRepository(store: falseReopenStore)
+        let explicitFalse = try await falseReopenRepository.snapshot(scope)
+        XCTAssertEqual(explicitFalse.setting(fileSizeID)?.value, SettingValue(boolean: false))
+        let explicitFalseProjection = try await M08Settings.loadGlobalConfiguration(
+            from: falseReopenRepository,
+            expectedScope: scope,
+            expectedRevision: explicitFalse.revision
+        )
+        XCTAssertFalse(explicitFalseProjection.shouldVerifyFileSize(expectedSizeAvailable: true))
+
+        let nextUnrelatedPlan = try await falseReopenRepository.preview(
+            fixture.draft(
+                base: explicitFalse,
+                settingID: unrelatedID.rawValue,
+                value: try SettingValue(string: "second-unrelated-update"),
+                ordinal: 87
+            ),
+            expectedRevision: explicitFalse.revision.rawValue
+        )
+        let secondUnrelatedCommit = try await falseReopenRepository.commit(nextUnrelatedPlan)
+        XCTAssertEqual(secondUnrelatedCommit.setting(fileSizeID)?.value, SettingValue(boolean: false))
+        try await falseReopenStore.close()
+
+        let finalStore = fixture.makeStore()
+        let finalRepository = fixture.makeRepository(store: finalStore)
+        let finalRead = try await finalRepository.snapshot(scope)
+        XCTAssertEqual(finalRead.setting(fileSizeID)?.value, SettingValue(boolean: false))
+        let finalProjection = try await M08Settings.loadGlobalConfiguration(
+            from: finalRepository,
+            expectedScope: scope,
+            expectedRevision: finalRead.revision
+        )
+        XCTAssertFalse(finalProjection.shouldVerifyFileSize(expectedSizeAvailable: true))
+
+        let truePlan = try await finalRepository.preview(
+            fixture.draft(
+                base: finalRead,
+                settingID: fileSizeID.rawValue,
+                value: SettingValue(boolean: true),
+                ordinal: 88
+            ),
+            expectedRevision: finalRead.revision.rawValue
+        )
+        let trueCommit = try await finalRepository.commit(try fixture.authorize(truePlan, ordinal: 89))
+        XCTAssertEqual(trueCommit.setting(fileSizeID)?.value, SettingValue(boolean: true))
+        try await finalStore.close()
+
+        let trueReopenStore = fixture.makeStore()
+        let trueReopenRepository = fixture.makeRepository(store: trueReopenStore)
+        let explicitTrue = try await trueReopenRepository.snapshot(scope)
+        let explicitTrueProjection = try await M08Settings.loadGlobalConfiguration(
+            from: trueReopenRepository,
+            expectedScope: scope,
+            expectedRevision: explicitTrue.revision
+        )
+        XCTAssertEqual(explicitTrue.setting(fileSizeID)?.value, SettingValue(boolean: true))
+        XCTAssertTrue(explicitTrueProjection.shouldVerifyFileSize(expectedSizeAvailable: true))
+
+        let resetPlan = try await trueReopenRepository.preview(
+            fixture.resetDraft(base: explicitTrue, settingID: fileSizeID.rawValue, ordinal: 90),
+            expectedRevision: explicitTrue.revision.rawValue
+        )
+        let resetCommit = try await trueReopenRepository.commit(try fixture.authorize(resetPlan, ordinal: 91))
+        XCTAssertNil(resetCommit.setting(fileSizeID), "Reset must restore absence, not materialize the source default.")
+        try await trueReopenStore.close()
+
+        let resetReopenStore = fixture.makeStore()
+        let resetReopenRepository = fixture.makeRepository(store: resetReopenStore)
+        let resetReopened = try await resetReopenRepository.snapshot(scope)
+        XCTAssertEqual(resetReopened.revision, resetCommit.revision)
+        XCTAssertNil(resetReopened.setting(fileSizeID))
+        let resetProjection = try await M08Settings.loadGlobalConfiguration(
+            from: resetReopenRepository,
+            expectedScope: scope,
+            expectedRevision: resetReopened.revision
+        )
+        XCTAssertFalse(resetProjection.isFileSizeVerificationEnabled)
+        XCTAssertTrue(resetProjection.shouldVerifyFileSize(expectedSizeAvailable: true))
+        try await resetReopenStore.close()
+    }
+
     private static func integrationRoot() throws -> URL {
         let base = ProcessInfo.processInfo.environment["BYSTORE_TASK_TMP_ROOT"]
             .map { URL(fileURLWithPath: $0, isDirectory: true) }
@@ -416,6 +568,57 @@ private struct PersistenceFixture: Sendable {
             context: context,
             changes: [SettingChange.set(value, for: SettingIdentity(id: SettingID(rawID), scope: scope))]
         )
+    }
+
+    func resetDraft(base: ConfigSnapshot, settingID rawID: String, ordinal: UInt8) throws -> ConfigDraft {
+        let operation = Self.uuid(ordinal)
+        let context = try FrozenContext(
+            operationID: OperationID(rawValue: operation),
+            scope: scope.identity,
+            configurationRevision: base.revision,
+            generations: generations,
+            deadline: OperationDeadline(instant: Date(timeIntervalSinceNow: 60)),
+            interactionPolicy: .foreground
+        )
+        return try ConfigDraft(
+            scope: scope,
+            baseSnapshotID: base.id,
+            context: context,
+            changes: [SettingChange.reset(SettingIdentity(id: SettingID(rawID), scope: scope))]
+        )
+    }
+
+    func authorize(_ plan: ChangePlan, ordinal: UInt8) throws -> ChangePlan {
+        let attempt = AttemptID(rawValue: plan.id)
+        let now = clock.now()
+        let request = try DecisionRequest(
+            id: DecisionID(rawValue: Self.uuid(ordinal)),
+            operationID: plan.validation.context.operationID,
+            attemptID: attempt,
+            generations: generations,
+            deadline: MonotonicDeadline(instant: try now.advanced(byNanoseconds: 10_000_000_000)),
+            choices: [.approve, .reject]
+        )
+        let answer = DecisionAnswer(
+            requestID: request.id,
+            operationID: request.operationID,
+            attemptID: attempt,
+            generations: generations,
+            choice: .approve
+        )
+        let authorization = try ConfigurationChangeAuthorization(
+            plan: plan,
+            request: request,
+            answer: answer,
+            validationContext: DecisionValidationContext(
+                operationID: request.operationID,
+                attemptID: attempt,
+                generations: generations
+            ),
+            at: now,
+            expiresAt: Date().addingTimeInterval(30)
+        )
+        return try plan.authorizing(authorization, at: Date())
     }
 
     func seedLegacySnapshot(_ snapshot: ConfigSnapshot) async throws {
