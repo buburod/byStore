@@ -19940,6 +19940,86 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0016-20261125-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0016",
+      "result": "PASS",
+      "revision": "f749bb80764e2cb637eb06be676be1ba05b22e7c90202c2c961ef5d02787d1dd",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64, Xcode 27.2 (27B52), Swift 6.4.2, iOS and Simulator SDK 27.2 (24B8118); no Simulator runtime installed"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0016",
+      "evidence_id": "BST-CFG-0016-20261125-POSITION-067-T01",
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-domain --filter BSTCFG0016Tests (16/16)",
+      "observation": "Focused host T01 schema, migration, owner-delivery, safety and redaction suite passed 16/16. Full Domain suite passed 561/561. The deterministic unknown-typed-payload regression reproduced before the correction and passes after rejecting unknown non-opaque migration payloads. This receipt claims T01 only; T14/T15 remain BLOCKED.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M07Settings.swift": "164a1987d5eec38f4ccc2bc06d4dd738a2583fa3ed0ac78255cacab27e665be2",
+        "Packages/ByStoreDomain/Tests/BSTCFG0016Tests.swift": "b36b38feace89e87af43e9f00304295470ea0295d2fdaa8aae1b7ec791941b61"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0016/T01",
+          "scope": "75e8cd63c3982a5d2acde9e55f58c3e23f57e52d33eac3043af712ee14353ee5",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0016-20261125-t01-hardening": {
+      "kind": "execution",
+      "owner": "BST-CFG-0016",
+      "result": "PASS",
+      "revision": "18201438b91d4323c6dedbfb042eaf3ffa2e7ebe9f9c57b48908ea5cf47e00a3",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64, Xcode 27.2 (27B52), Swift 6.4.2, iOS and Simulator SDK 27.2 (24B8118); no Simulator runtime installed"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0016",
+      "evidence_id": "BST-CFG-0016-20261125-POSITION-067-T01-HARDENING",
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-domain --filter BSTCFG0016Tests (31/31); swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-domain (576/576); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-workflows (46/46); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-infrastructure (211 total; 210 passed, 1 existing skip, 0 failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-widget (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-persistence -Xswiftc -enable-testing (4/4 BST-CFG-0025 persistence tests; not M07 persistence evidence); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-xcode/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build (PASS); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-xcode/DerivedData CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build (PASS); BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -testPlan ByStoreLocal -destination 'generic/platform=iOS Simulator' -derivedDataPath /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-xcode/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing (PASS; compile-only); python3 -m unittest discover -s scripts/tests (68/68); python3 scripts/check_task_index.py --json; python3 scripts/check_task_index.py --obligations BST-CFG-0016 --json (both blocked by unrelated BST-APP-0003/local stale recorded PASS vs derived BLOCKED); python3 scripts/check_task_index.py --check-external-evidence; python3 scripts/check_task_index.py --check-shelf-archives (both blocked by the same unrelated BST-APP-0003/local lifecycle inconsistency); Direct canonical verify_external_task_artifacts: 290 artifacts verified, 0 failures; direct issue_shelves.inspect_set: 8/8 archives verified (16 paths, 285 fragments); python3 scripts/tools.py --check --json (67 PASS, 2 FAIL: macOS 27.2.1/26B131 observed vs immutable 27.2/26B123 pin); xcrun simctl list runtimes (empty runtime list); git diff --check and trailing-whitespace scan of M07Settings.swift and BSTCFG0016Tests.swift (PASS)",
+      "observation": "Current-source T01 passed: BSTCFG0016Tests 31/31; Domain 576/576; Workflows 46/46; Infrastructure 210 passed, 1 existing skip; WidgetShared 1/1. Separate BST-CFG-0025 persistence tests passed 4/4 but do not qualify M07 persistence. Three defects were reproduced before correction and now pass: frozen operation-context identity conflict, SET-126 application/profile-set evidence binding, and SET-128 entitlement resource bounds. SET-129 ArtifactRef/M07 metadata limits were already enforced and have boundary tests. T14 and T15 remain BLOCKED.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M07Settings.swift": "a2bf22c6415c5f1688c0bcc09a198cebbbab43b758e0335e55ee752a2ea4e8d6",
+        "Packages/ByStoreDomain/Tests/BSTCFG0016Tests.swift": "af644488dc29c1455ac84e496a875807651fcd8d7b8222f2a8484f29aae34401",
+        "Packages/ByStoreDomain/Sources/Provisioning/ProvisioningPort.swift": "bf26c25aa17f4f0c9758c09ff123d7245d10185fcbe92573693cf2e62131e2b5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0016/T01",
+          "scope": "75e8cd63c3982a5d2acde9e55f58c3e23f57e52d33eac3043af712ee14353ee5",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-prv-0010-current-source-20261125": {
+      "kind": "execution",
+      "owner": "BST-PRV-0010",
+      "result": "PASS",
+      "revision": "5707ba7c83bb53efb313935ec2b7b4d504e4f5eea3b964fec4396921e1dd3102",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64, Xcode 27.2 (27B52), Swift 6.4.2, iOS and Simulator SDK 27.2 (24B8118); no Simulator runtime installed"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-prv-0010",
+      "evidence_id": "BST-PRV-0010-CURRENT-SOURCE-20261125",
+      "method": "BYSTORE_EVIDENCE_ROOT='/Volumes/BuWork/codex/byStore/licensing-history/evidence-root' BYSTORE_SHELF_ROOT='/Volumes/BuWork/codex/byStore/issue-shelves' BYSTORE_TASK_TMP_ROOT='/Volumes/BuWork/tmp' TMPDIR='/Volumes/BuWork/tmp' swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/byStore-cfg0016-hardening-final-domain --filter BSTPRV0010Tests (13/13)",
+      "observation": "Current-source BSTPRV0010Tests passed 13/13 against ProvisioningPort.swift after the bounded entitlement representation change. T04 certificate/profile/CMS trust, T06 signing interoperability and T09 device refresh/readback remain separate BLOCKED qualifications.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Provisioning/ProvisioningPort.swift": "bf26c25aa17f4f0c9758c09ff123d7245d10185fcbe92573693cf2e62131e2b5",
+        "Packages/ByStoreDomain/Tests/BSTPRV0010Tests.swift": "5d08c64018a33c8fddb79b7f333f964208d476ef6cf8f8e51b123071ee58fc57"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0010/LOCAL-SCOPED",
+          "scope": "a7a67e9a3f2d9bd897ddbfa4f06d63083ba29a0876285a2edd0b7fc27d10a525",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {

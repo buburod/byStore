@@ -218,15 +218,6 @@ public enum ProvisioningEntitlementValue: Hashable, Sendable, CustomStringConver
     case integer(Int64)
     case strings([String])
 
-    fileprivate var byteCount: Int {
-        switch self {
-        case .string(let value): value.utf8.count
-        case .boolean: 1
-        case .integer: MemoryLayout<Int64>.size
-        case .strings(let values): values.reduce(0) { $0 + $1.utf8.count }
-        }
-    }
-
     fileprivate var hasValidBounds: Bool {
         switch self {
         case .string(let value): isProvisioningText(value, maximumUTF8Count: 4_096)
@@ -238,6 +229,11 @@ public enum ProvisioningEntitlementValue: Hashable, Sendable, CustomStringConver
 
     public var description: String { "ProvisioningEntitlementValue(<redacted>)" }
     public var debugDescription: String { description }
+}
+
+struct ProvisioningEntitlementsResourceUsage: Hashable, Sendable {
+    let semanticBytes: UInt64
+    let encodedBytes: UInt64
 }
 
 public struct ProvisioningEntitlement: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -268,16 +264,90 @@ public struct ProvisioningEntitlements: Hashable, Sendable, CustomStringConverti
     public static let maximumEncodedBytes = 65_536
 
     public let entries: [ProvisioningEntitlement]
+    public let semanticByteCount: UInt64
+    public let encodedByteCount: UInt64
 
     public init(entries: [ProvisioningEntitlement]) throws {
-        let keys = entries.map(\.key)
-        let byteCount = entries.reduce(0) { $0 + $1.key.utf8.count + $1.value.byteCount }
-        guard entries.count <= Self.maximumEntries,
-              Set(keys).count == keys.count,
-              byteCount <= Self.maximumEncodedBytes else {
+        let usage = try Self.measureResourceUsage(entries: entries)
+        guard usage.encodedBytes <= UInt64(Self.maximumEncodedBytes) else {
             throw ProvisioningContractFailure.invalid()
         }
         self.entries = entries.sorted { $0.key < $1.key }
+        semanticByteCount = usage.semanticBytes
+        encodedByteCount = usage.encodedBytes
+    }
+
+    /// Measures the canonical binary-plist dictionary after rejecting over-count input and
+    /// checking semantic totals with overflow-safe arithmetic. The constructor applies the
+    /// encoded-size ceiling to this result before publishing the immutable value.
+    static func measureResourceUsage(
+        entries: [ProvisioningEntitlement]
+    ) throws -> ProvisioningEntitlementsResourceUsage {
+        guard entries.count <= Self.maximumEntries else {
+            throw ProvisioningContractFailure.invalid()
+        }
+
+        var keys = Set<String>()
+        keys.reserveCapacity(entries.count)
+        var semanticBytes: UInt64 = 0
+        for entry in entries {
+            guard keys.insert(entry.key).inserted else {
+                throw ProvisioningContractFailure.invalid()
+            }
+            let valueBytes: UInt64
+            switch entry.value {
+            case .string(let value):
+                valueBytes = UInt64(value.utf8.count)
+            case .boolean:
+                valueBytes = 1
+            case .integer:
+                valueBytes = UInt64(MemoryLayout<Int64>.size)
+            case .strings(let values):
+                var collectionBytes: UInt64 = 0
+                for value in values {
+                    let (next, overflow) = collectionBytes.addingReportingOverflow(UInt64(value.utf8.count))
+                    guard !overflow, next <= UInt64(Self.maximumEncodedBytes) else {
+                        throw ProvisioningContractFailure.invalid()
+                    }
+                    collectionBytes = next
+                }
+                valueBytes = collectionBytes
+            }
+            let (entryBytes, entryOverflow) = UInt64(entry.key.utf8.count).addingReportingOverflow(valueBytes)
+            let (next, totalOverflow) = semanticBytes.addingReportingOverflow(entryBytes)
+            guard !entryOverflow, !totalOverflow,
+                  next <= UInt64(Self.maximumEncodedBytes) else {
+                throw ProvisioningContractFailure.invalid()
+            }
+            semanticBytes = next
+        }
+
+        var propertyList: [String: Any] = [:]
+        propertyList.reserveCapacity(entries.count)
+        for entry in entries {
+            let value: Any
+            switch entry.value {
+            case .string(let string): value = string
+            case .boolean(let boolean): value = NSNumber(value: boolean)
+            case .integer(let integer): value = NSNumber(value: integer)
+            case .strings(let strings): value = strings
+            }
+            propertyList[entry.key] = value
+        }
+
+        guard PropertyListSerialization.propertyList(propertyList, isValidFor: .binary) else {
+            throw ProvisioningContractFailure.invalid()
+        }
+        let encoded: Data
+        do {
+            encoded = try PropertyListSerialization.data(fromPropertyList: propertyList, format: .binary, options: 0)
+        } catch {
+            throw ProvisioningContractFailure.invalid()
+        }
+        return ProvisioningEntitlementsResourceUsage(
+            semanticBytes: semanticBytes,
+            encodedBytes: UInt64(encoded.count)
+        )
     }
 
     public func value(for key: String) -> ProvisioningEntitlementValue? {
