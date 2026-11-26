@@ -295,10 +295,13 @@ public struct SettingStringMap: Hashable, Sendable, CustomStringConvertible, Cus
     public let entries: [SettingMapEntry]
 
     public init(entries: [SettingMapEntry]) throws {
+        // Reject oversized input before deriving case-folded keys or other auxiliary data.
+        guard entries.count <= Self.maximumEntries else {
+            throw ConfigurationContractFailure.invalid()
+        }
         let canonicalKeys = entries.map { $0.key.lowercased() }
         let byteCount = entries.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
-        guard entries.count <= Self.maximumEntries,
-              Set(canonicalKeys).count == entries.count,
+        guard Set(canonicalKeys).count == entries.count,
               byteCount <= Self.maximumUTF8Bytes else {
             throw ConfigurationContractFailure.invalid()
         }
@@ -613,6 +616,11 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
         compatibilityEntries: [ConfigurationCompatibilityEntry] = [],
         providerRegistry: ProviderRegistrySnapshot? = nil
     ) throws {
+        // Collection limits precede maps, sets and aggregate reductions over caller-provided rows.
+        guard settings.count <= Self.maximumSettings,
+              compatibilityEntries.count <= Self.maximumCompatibilityEntries else {
+            throw ConfigurationContractFailure.invalid(scope: scope)
+        }
         let settingIDs = settings.map(\.identity)
         let compatibilityKeys = compatibilityEntries.map { $0.legacyKey.lowercased() }
         let compatibilityBytes = compatibilityEntries.reduce(0) {
@@ -621,11 +629,9 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
         let settingBytes = settings.reduce(0) { $0 + $1.value.boundedUTF8ByteCount }
         guard id.schemaVersion > 0,
               id.scope == scope.identity,
-              settings.count <= Self.maximumSettings,
               settingBytes <= 1_048_576,
               Set(settingIDs).count == settingIDs.count,
               settings.allSatisfy({ $0.identity.scope == scope }),
-              compatibilityEntries.count <= Self.maximumCompatibilityEntries,
               Set(compatibilityKeys).count == compatibilityKeys.count,
               compatibilityBytes <= Self.maximumCompatibilityBytes,
               (scope.kind == .global || providerRegistry == nil) else {

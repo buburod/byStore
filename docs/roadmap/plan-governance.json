@@ -21444,6 +21444,228 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0019-20261125-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0019",
+      "result": "PASS",
+      "revision": "aad2a05bc5379e2e61a304b56c0fc00c01e7245519e3665fe5337aad43f75804",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131, arm64; Swift 6.4.2; Xcode 27.2 build 27B52"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0019",
+      "evidence_id": "BST-CFG-0019-20261125-POSITION-070",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0019-focused-final-20261125 --disable-automatic-resolution --filter BSTCFG0019Tests (11/11); swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0019-validation-20261125 --disable-automatic-resolution (625/625).",
+      "observation": "PASS: exact T01 host assertions executed against current M15Settings.swift and BSTCFG0019Tests.swift. T14 remains blocked by no installed Simulator runtime; T15 remains blocked by the absent authorized M15 SET-072 owner-store persistence boundary.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M15Settings.swift": "fb291db570dfa057627a0af8e10557945a3b103979571659c1d0bf9816fe1ac7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0019Tests.swift": "f6c04a94e62067943da5c28269284065c9f050a93d9067c5508fb1d9e3cfa12c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0019/T01",
+          "scope": "e05f33a79d9618fe1a7d056e34454d5579af3ab2f0c7446baa335e4fbf64ac17",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0006-20261126-configport-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0006",
+      "result": "PASS",
+      "revision": "cc5e3d98fbdb077cadea948b6d184e428042090847ddee47a724762a27edee3d",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131 arm64, Xcode 27.2 build 27B52, Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0006",
+      "evidence_id": "BST-CFG-0006-20261126-CONFIGPORT-SHARED-REGRESSION",
+      "method": "Full ByStoreDomain and ByStoreInfrastructure suites; targeted BSTCFG0006Tests/BSTCFG0006PersistenceTests/BSTCFG0003Tests and BSTCFG0012SnapshotIntegrityTests; host PST0001–0006 persistence harness and BSTCFG0003 configuration-writer harness with actual pinned writers; full separate persistence integration suite.",
+      "observation": "Current-source M06 registry, migration, persistence, redaction and writer regression scope passed after the shared ConfigurationPort early-count guard. Domain 632/632; Infrastructure 211 executed, 1 existing writer-harness skip, 0 failures; focused M06 Domain 21/21 and M06 persistence 6/6; host PST 213 executed, 2 skipped, 0 failures; host configuration writer 43/43.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "1ee3d23ac3029b9b4c2c461b4be67332456d01b1682177a2481a90425d43a997",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "01b0cf4b1813f985d261854853f9a7ea66bc704e5fc92ff6b92a60792901a493",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "186e8ef85994a156abcf7fe9ab0167b8f1b448ef25d373aab57db7870480b1e5",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e60911b97dac22676fe0c3bd7968025cec3bd7a0ee2752d0f1df3648eb1246cd",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0006PersistenceTests.swift": "a08f4d4da3059698e4409163c75b38990acb0c51cc3bc2cb93cefc5ba5ad1215",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "20be22cf9760b99fb41d12af69eb22cb82a1b313ab4f539a789ac62293c912ea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0006/T01",
+          "scope": "1ab3f34c675fd89c77ea0d0b28d9a587fe83d57cf10c4cbe1a4a83eb927923ad",
+          "generation": 10,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0006/T15",
+          "scope": "a4c69d4c1f3708ed85cc71cd9a62b86b4c0d11251f317e4eeba37e72392881b4",
+          "generation": 10,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0011-20261126-configport-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0011",
+      "result": "PASS",
+      "revision": "718673f98734f03ee09c1eed9dd52cbf22ff0b54b583b88e8f190486336e9cb8",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131 arm64, Xcode 27.2 build 27B52, Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0011",
+      "evidence_id": "BST-CFG-0011-20261126-CONFIGPORT-SHARED-REGRESSION",
+      "method": "Full ByStoreDomain suite and targeted current-source shared domain regressions: BSTCFG0011Tests plus public configuration construction tests; all 4 original packages and separate persistence integration suite.",
+      "observation": "Current-source BST-CFG-0011 T01/T15 Domain assertions passed: BSTCFG0011Tests 13/13; full Domain 632/632; all original packages 890 executed, 1 skipped, 0 failures. No new M12 owner integration is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "1ee3d23ac3029b9b4c2c461b4be67332456d01b1682177a2481a90425d43a997",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreDomain/Tests/BSTCFG0011Tests.swift": "1c828b155469f5fee00e1427bda466ef8daf4c30de6721eaf8c1096c6d6d630e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0011/T01",
+          "scope": "8da4b2c066f1a51c8e7baa93f40e394d009416edc551d8af66e37473c6fa3480",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0011/T15",
+          "scope": "64272299a2737d702e8887e519001a191fca3e8421c9ef4207f569ad7c4c04c2",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0013-20261126-configport-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0013",
+      "result": "PASS",
+      "revision": "da4868484ba848495f1a49346d8fa71cb84973604323ec52fecaf75734a64456",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131 arm64, Xcode 27.2 build 27B52, Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0013",
+      "evidence_id": "BST-CFG-0013-20261126-CONFIGPORT-SHARED-REGRESSION",
+      "method": "Full ByStoreDomain suite and targeted current-source shared domain regressions: BSTCFG0013Tests plus public configuration construction tests; all 4 original packages and separate persistence integration suite.",
+      "observation": "Current-source BST-CFG-0013 T01/T15 migration, provenance, resource and redaction assertions passed: BSTCFG0013Tests 19/19; full Domain 632/632; all original packages 890 executed, 1 skipped, 0 failures. External production owner qualification remains separate.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "1ee3d23ac3029b9b4c2c461b4be67332456d01b1682177a2481a90425d43a997",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0013Tests.swift": "cad08080e5f3b1b6161b4e1defaafa777e3f2256419e2d2c92bd9a935010819f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0013/T01",
+          "scope": "7c8c50f994534f3b4d514e4dd5d56587b9d68ab84733a104739b46ff1cfb892f",
+          "generation": 4,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0013/T15",
+          "scope": "78234ef1715e26855f3ce6df413f7bd8b2866cb4c178b4c294753b002483b5ec",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0014-20261126-configport-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0014",
+      "result": "PASS",
+      "revision": "f6410f5b6837bd497d0a7d06297e3100bd7b3a32834051d012bb17b71867121c",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131 arm64, Xcode 27.2 build 27B52, Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0014",
+      "evidence_id": "BST-CFG-0014-20261126-CONFIGPORT-SHARED-REGRESSION",
+      "method": "Full ByStoreDomain suite and targeted current-source shared domain regressions: BSTCFG0014Tests plus public configuration construction tests; all 4 original packages and separate persistence integration suite.",
+      "observation": "Current-source BST-CFG-0014 T01/T15 M09 migration, provenance, resource, scope and redaction assertions passed: BSTCFG0014Tests 28/28; full Domain 632/632; all original packages 890 executed, 1 skipped, 0 failures. T14 remains separate.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "1ee3d23ac3029b9b4c2c461b4be67332456d01b1682177a2481a90425d43a997",
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "5faaf58b19a8140504e31ddc6eb8fd30c89d96b53d3313417b88d3c8a3a6beaf",
+        "Packages/ByStoreDomain/Tests/BSTCFG0014Tests.swift": "602f128326bafd5e06742d4f98f454e87912d07a71369777cc0a5643dba4af97"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0014/T01",
+          "scope": "fa04ba1d5110189d47e7c41a22593fc88ce30901e8dafc415cec1b8f5cdda621",
+          "generation": 4,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0014/T15",
+          "scope": "834dedec83e065393abe4a4b6bdc34e364a5f517cdcd1ed19e6fff1b81f4702b",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0027-20261126-configport-shared-regression": {
+      "kind": "execution",
+      "owner": "BST-CFG-0027",
+      "result": "PASS",
+      "revision": "9fff5f09258621b23f2f9a0e27d48c3b44de453337cb9ecc1a99052248b7bca7",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131 arm64, Xcode 27.2 build 27B52, Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0027",
+      "evidence_id": "BST-CFG-0027-20261126-CONFIGPORT-SHARED-REGRESSION",
+      "method": "Full ByStoreDomain, Workflows, Infrastructure and WidgetShared package suites; focused BSTCFG0027Tests; generic unsigned iOS and Simulator builds plus app-hosted Simulator build-for-testing.",
+      "observation": "Current-source Configuration public values and ports host assertions passed: BSTCFG0027Tests 28/28; full Domain 632/632; all original packages 890 executed, 1 skipped, 0 failures; generic iOS, generic Simulator and app-hosted build-for-testing exited 0. No Simulator runtime execution is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "1ee3d23ac3029b9b4c2c461b4be67332456d01b1682177a2481a90425d43a997",
+        "Packages/ByStoreDomain/Tests/BSTCFG0027Tests.swift": "64369e59fdd34fb250c70d031b630c71cc219bb08397c8526fc7e2ad5c284648"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0027/T01",
+          "scope": "50088c6a421aefc0a200ae2bed761a9aaa545b2d72db53d069c8b83572aca3e2",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0019-20261126-corrective-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0019",
+      "result": "PASS",
+      "revision": "b112b755eab869a6b574d6fcebe488e64020c4797c0e3c6e4d3f7bac5adf5309",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 build 26B131 arm64, Xcode 27.2 build 27B52, Swift 6.4.2"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0019",
+      "evidence_id": "BST-CFG-0019-20261126-CORRECTIVE-T01",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0019-final-domain --disable-automatic-resolution --filter BSTCFG0019Tests (18/18); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bystore-cfg0019-final-persistence --disable-automatic-resolution --filter BSTCFG0019M02WriterBoundaryTests (1/1); full four original package suites and separate persistence integration suite passed.",
+      "observation": "PASS — current-source BSTCFG0019Tests 18/18 and actual M02 writer exclusion integration 1/1. Full original package total 890 executed, 1 existing skip, 0 failures; separate persistence integration 13/13. T14 remains blocked by no Simulator runtime; T15 remains blocked by the missing authorized M15 owner-store persistence boundary.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "1ee3d23ac3029b9b4c2c461b4be67332456d01b1682177a2481a90425d43a997",
+        "Packages/ByStoreDomain/Sources/Settings/M15Settings.swift": "fdadfd53e23758ccdf4b1bfc07cbd252771fd8d24c14a941f9bae1e4785b475a",
+        "Packages/ByStoreDomain/Tests/BSTCFG0019Tests.swift": "38c7471a86f67bd816ca63fe10622d8b8881b6d4f559635d425ab82843eb1489"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0019/T01",
+          "scope": "e05f33a79d9618fe1a7d056e34454d5579af3ab2f0c7446baa335e4fbf64ac17",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
