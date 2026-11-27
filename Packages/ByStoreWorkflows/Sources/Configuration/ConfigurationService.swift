@@ -430,11 +430,16 @@ public actor ConfigurationService: ConfigurationPort {
         guard validation.changes.count <= ConfigDraft.maximumChanges else {
             throw Self.failure(.invalidInput, phase: .validating, certainty: .unavailable, context: validation.context)
         }
+        let submittedIDs = Set(validation.changes.map(\.identity.id))
+        guard validation.effectiveChangeIDs.isSubset(of: submittedIDs) else {
+            throw Self.failure(.invariantViolation, phase: .validating, certainty: .unavailable, context: validation.context)
+        }
         for change in validation.changes {
             guard let descriptor = schema.registry.descriptor(for: change.identity.id),
                   descriptor.accepts(change.identity, action: change.action) == nil else {
                 throw Self.failure(.invalidInput, phase: .validating, certainty: .unavailable, context: validation.context)
             }
+            guard validation.effectiveChangeIDs.contains(change.identity.id) else { continue }
             let owner = descriptor.businessOwner
             owners.insert(owner)
             effects.insert(descriptor.definition.effect)

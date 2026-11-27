@@ -5,7 +5,10 @@ import XCTest
 final class BSTCFG0005Tests: XCTestCase {
     func testDescriptorsKeepSET065InAccountConfigurationAndSET003InOwnerState() throws {
         let configuration = try M03Settings.configurationDescriptors()
-        XCTAssertEqual(configuration.map(\.id.rawValue), ["SET-065"])
+        XCTAssertEqual(
+            Set(configuration.map(\.id.rawValue)),
+            Set(["SET-065"] + (115...124).map { "SET-\($0)" })
+        )
 
         let keepHeaders = try XCTUnwrap(configuration.first)
         XCTAssertEqual(keepHeaders.aliases, ["keepSideSignHeadersAfterLogout"])
@@ -53,7 +56,12 @@ final class BSTCFG0005Tests: XCTestCase {
         XCTAssertTrue(defaultResult.isValid)
         XCTAssertEqual(defaultResult.proposedSnapshot?.setting(try SettingID("SET-065"))?.value.booleanValue, true)
         XCTAssertEqual(defaultResult.proposedSnapshotID?.revision.rawValue, 8)
-        XCTAssertEqual(defaultResult.diff.entries.map(\.newOrigin), [.upstreamDefault])
+        XCTAssertEqual(
+            defaultResult.diff.entries
+                .filter { $0.settingID.rawValue == "SET-065" }
+                .map(\.newOrigin),
+            [.upstreamDefault]
+        )
         XCTAssertEqual(fixture.current.settings, [])
         XCTAssertEqual(fixture.current.revision.rawValue, 7)
 

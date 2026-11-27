@@ -1064,7 +1064,7 @@ public actor ConfigurationRepository: ConfigurationPort {
                 }
             case .reset:
                 settings.removeAll { $0.identity.id == descriptor.id }
-                if descriptor.materializeDefaultInSnapshot,
+                if descriptor.materializesDefault(in: plan.scope.kind),
                    case .value(let value) = descriptor.effectiveDefault {
                     settings.append(ConfigurationSetting(
                         identity: SettingIdentity(id: descriptor.id, scope: plan.scope),
@@ -1077,7 +1077,7 @@ public actor ConfigurationRepository: ConfigurationPort {
         for descriptor in settingSchema.registry.descriptors
             where descriptor.scopes.contains(plan.scope.kind)
                 && descriptor.writer == .configuration
-                && descriptor.materializeDefaultInSnapshot {
+                && descriptor.materializesDefault(in: plan.scope.kind) {
             guard settings.first(where: { $0.identity.id == descriptor.id }) == nil else { continue }
             if case .value(let value) = descriptor.effectiveDefault {
                 settings.append(ConfigurationSetting(
@@ -1117,16 +1117,29 @@ public actor ConfigurationRepository: ConfigurationPort {
             )
         }
         let candidate = try ConfigurationCandidate(draft: draft)
-        let validation = try settingSchema.validate(
+        let schemaValidation = try settingSchema.validate(
             candidate,
             against: current,
             expectedRevision: plan.baseSnapshotID.revision.rawValue,
             currentGenerations: generations,
             at: Date()
         )
-        guard validation.isValid,
-              validation.proposedSnapshotID == plan.proposedSnapshotID,
-              let schemaSnapshot = validation.proposedSnapshot,
+        let planValidation = try draft.validate(
+            against: current,
+            definitions: definitions,
+            expectedRevision: plan.baseSnapshotID.revision.rawValue,
+            currentGenerations: generations,
+            at: Date()
+        )
+        guard schemaValidation.isValid,
+              planValidation.isValid,
+              planValidation.proposedSnapshotID == plan.proposedSnapshotID,
+              planValidation.effectiveChangeIDs == plan.validation.effectiveChangeIDs,
+              planValidation.affectedOwners == plan.validation.affectedOwners,
+              planValidation.effects == plan.validation.effects,
+              planValidation.transitions == plan.validation.transitions,
+              planValidation.requiresExplicitAuthorization == plan.validation.requiresExplicitAuthorization,
+              let schemaSnapshot = schemaValidation.proposedSnapshot,
               let planSnapshot = try? materialize(plan: plan, current: current),
               schemaSnapshot.id == planSnapshot.id,
               schemaSnapshot.scope == planSnapshot.scope,

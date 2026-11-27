@@ -35,7 +35,15 @@ final class BSTCFG0013Tests: XCTestCase {
         let descriptor = try XCTUnwrap(M05Settings.configurationDescriptors().first)
 
         for value in [false, true] {
-            let current = try fixture.snapshot(revision: value ? 11 : 10)
+            let currentValue = !value
+            let current = try fixture.snapshot(
+                revision: value ? 11 : 10,
+                settings: [ConfigurationSetting(
+                    identity: SettingIdentity(id: descriptor.id, scope: fixture.teamScope),
+                    value: SettingValue(boolean: currentValue),
+                    businessOwner: .developerPortal
+                )]
+            )
             let candidate = try fixture.candidate(
                 against: current,
                 entries: [SettingCandidateEntry(
@@ -58,7 +66,7 @@ final class BSTCFG0013Tests: XCTestCase {
                 SettingValue(boolean: value)
             )
             XCTAssertEqual(proposed.setting(descriptor.id)?.businessOwner, .developerPortal)
-            XCTAssertEqual(current.settings, [])
+            XCTAssertEqual(current.setting(descriptor.id)?.value, SettingValue(boolean: currentValue))
 
             let draft = try fixture.draft(
                 against: current,

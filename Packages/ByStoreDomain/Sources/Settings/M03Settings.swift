@@ -106,7 +106,8 @@ public struct M03AccountImportMigration: Hashable, Sendable,
 }
 
 /// M03's SET contribution to M02's CFG-v1 configuration plus separately owned account metadata.
-/// Only SET-065 is in M02's registry. SET-003 is reconstructed by M03 in its private owner store.
+/// SET-065 and SET-115...SET-124 are account configuration written only by M02. SET-003 is
+/// reconstructed by M03 in its private owner store.
 public enum M03Settings {
     public static let configurationSchemaVersion: UInt32 = SettingSchema.v1Version
     public static let accountImportSchemaVersion: UInt32 = M03AccountImportMigration.currentSchemaVersion
@@ -119,8 +120,7 @@ public enum M03Settings {
     /// logout behavior; a change is delivered live and requires no service restart.
     public static func configurationDescriptors() throws -> [SettingDescriptor] {
         let booleanValues = [SettingValue(boolean: false), SettingValue(boolean: true)]
-        return [
-            try descriptor(
+        let keepHeadersDescriptor = try descriptor(
                 id: "SET-065",
                 alias: "keepSideSignHeadersAfterLogout",
                 kind: .boolean,
@@ -133,7 +133,7 @@ public enum M03Settings {
                 owner: .accounts,
                 writer: .configuration
             )
-        ]
+        return [keepHeadersDescriptor] + (try AppleheadersSettings.configurationDescriptors())
     }
 
     /// SET-003 is M03-owned internal metadata, not a global M02 preference or a user-facing

@@ -362,7 +362,13 @@ final class BSTCFG0008Tests: XCTestCase {
         let current = try fixture.snapshot(revision: 20)
 
         for descriptor in descriptors {
-            let value = try fixture.validValue(for: descriptor.id.rawValue)
+            let value: SettingValue
+            switch descriptor.id.rawValue {
+            case "SET-046": value = try SettingValue(string: "TurnOffDataCustom")
+            case "SET-047": value = try SettingValue(string: "TurnOnDataCustom")
+            case "SET-093": value = SettingValue(boolean: true)
+            default: value = try fixture.validValue(for: descriptor.id.rawValue)
+            }
             let identity = SettingIdentity(id: descriptor.id, scope: fixture.globalScope)
             let draft = try ConfigDraft(
                 scope: fixture.globalScope,
@@ -379,10 +385,39 @@ final class BSTCFG0008Tests: XCTestCase {
             )
 
             XCTAssertTrue(validation.isValid, descriptor.id.rawValue)
+            XCTAssertEqual(validation.effectiveChangeIDs, [descriptor.id], descriptor.id.rawValue)
             XCTAssertEqual(validation.affectedOwners, [.background], descriptor.id.rawValue)
             XCTAssertEqual(validation.effects, [descriptor.definition.effect], descriptor.id.rawValue)
             XCTAssertEqual(validation.transitions, [.none], descriptor.id.rawValue)
             XCTAssertTrue(validation.requiresExplicitAuthorization, descriptor.id.rawValue)
+        }
+
+        for identifier in ["SET-046", "SET-047", "SET-093"] {
+            let descriptor = try XCTUnwrap(descriptors.first { $0.id.rawValue == identifier })
+            guard case .value(let defaultValue) = descriptor.definition.defaultValue else {
+                XCTFail("Expected a source default for \(identifier).")
+                continue
+            }
+            let identity = SettingIdentity(id: descriptor.id, scope: fixture.globalScope)
+            let noOp = try ConfigDraft(
+                scope: fixture.globalScope,
+                baseSnapshotID: current.id,
+                context: fixture.context(scope: fixture.globalScope, revision: current.revision, generations: fixture.generations),
+                changes: [.set(defaultValue, for: identity)]
+            )
+            let noOpValidation = try noOp.validate(
+                against: current,
+                definitions: definitions,
+                expectedRevision: current.revision.rawValue,
+                currentGenerations: fixture.generations,
+                at: fixture.now
+            )
+            XCTAssertTrue(noOpValidation.isValid, identifier)
+            XCTAssertTrue(noOpValidation.effectiveChangeIDs.isEmpty, identifier)
+            XCTAssertTrue(noOpValidation.affectedOwners.isEmpty, identifier)
+            XCTAssertTrue(noOpValidation.effects.isEmpty, identifier)
+            XCTAssertTrue(noOpValidation.transitions.isEmpty, identifier)
+            XCTAssertEqual(noOpValidation.proposedSnapshotID?.revision.rawValue, current.revision.rawValue + 1, identifier)
         }
 
         let cellular = try XCTUnwrap(descriptors.first { $0.id.rawValue == "SET-093" })

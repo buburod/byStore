@@ -31,6 +31,15 @@ final class BSTCFG0014Tests: XCTestCase {
             XCTAssertEqual(descriptor.definition.effect, .applyLive)
             XCTAssertEqual(descriptor.definition.transition, .none)
             XCTAssertEqual(descriptor.isSensitive, sensitive)
+            if id == M09Settings.set091 {
+                XCTAssertTrue(descriptor.materializesDefault(in: .global))
+                XCTAssertFalse(descriptor.materializesDefault(in: .source))
+                XCTAssertTrue(descriptor.definition.presenceSensitiveScopes.isEmpty)
+            } else {
+                XCTAssertTrue(descriptor.materializesDefault(in: .global))
+                XCTAssertFalse(descriptor.materializesDefault(in: .source))
+                XCTAssertEqual(descriptor.definition.presenceSensitiveScopes, [.source])
+            }
         }
 
         let track = try XCTUnwrap(registry.descriptor(for: SettingID(M09Settings.set079)))
@@ -87,6 +96,211 @@ final class BSTCFG0014Tests: XCTestCase {
         XCTAssertEqual(projected.betaUpdatesTrack, "nightly")
         XCTAssertFalse(projected.responseCachingDisabled)
         XCTAssertEqual(projected.preferredAppSorting, .default)
+    }
+
+    func testSourceOverridesRemainAbsentAcrossUnrelatedNormalizationAndResetToInheritance() throws {
+        let fixture = try M09Fixture()
+        let schema = try M09Settings.configurationSchema()
+        let global = try M09GlobalConfiguration(
+            snapshot: fixture.snapshot(
+                scope: fixture.globalScope,
+                revision: 3,
+                settings: [fixture.setting(M09Settings.set038, SettingValue(boolean: true), scope: fixture.globalScope)]
+            ),
+            expectedScope: fixture.globalScope,
+            expectedRevision: ConfigurationRevision(rawValue: 3)
+        )
+        let initialSource = try fixture.snapshot(scope: fixture.sourceScope, revision: 7)
+        let now = Date()
+
+        func context(for snapshot: ConfigSnapshot, operation: UInt8) throws -> FrozenContext {
+            try FrozenContext(
+                operationID: OperationID(rawValue: M09Fixture.uuid(operation)),
+                scope: snapshot.scope.identity,
+                configurationRevision: snapshot.revision,
+                generations: ContextGenerations(),
+                deadline: OperationDeadline(instant: now.addingTimeInterval(300)),
+                interactionPolicy: .foreground
+            )
+        }
+
+        let unrelatedCandidate = try ConfigurationCandidate(
+            scope: fixture.sourceScope,
+            baseSnapshotID: initialSource.id,
+            context: context(for: initialSource, operation: 1),
+            entries: [SettingCandidateEntry(identifier: M09Settings.set088, value: .boolean(true))]
+        )
+        let unrelatedResult = try schema.validate(
+            unrelatedCandidate,
+            against: initialSource,
+            expectedRevision: initialSource.revision.rawValue,
+            currentGenerations: ContextGenerations(),
+            at: now
+        )
+        XCTAssertTrue(unrelatedResult.isValid)
+        let normalizedUnrelated = try XCTUnwrap(unrelatedResult.proposedSnapshot)
+        XCTAssertEqual(normalizedUnrelated.setting(try SettingID(M09Settings.set088))?.value, SettingValue(boolean: true))
+        XCTAssertNil(normalizedUnrelated.setting(try SettingID(M09Settings.set038)))
+        XCTAssertNil(normalizedUnrelated.setting(try SettingID(M09Settings.set079)))
+        let inheritedAfterUnrelatedChange = try M09ResolvedSourceConfiguration(
+            global: global,
+            source: M09SourceOverrides(
+                snapshot: normalizedUnrelated,
+                expectedScope: fixture.sourceScope,
+                expectedRevision: normalizedUnrelated.revision
+            )
+        )
+        XCTAssertTrue(inheritedAfterUnrelatedChange.isBetaUpdatesEnabled)
+
+        let defaultGlobal = try M09GlobalConfiguration(
+            snapshot: fixture.snapshot(scope: fixture.globalScope, revision: 4),
+            expectedScope: fixture.globalScope,
+            expectedRevision: ConfigurationRevision(rawValue: 4)
+        )
+        XCTAssertFalse(defaultGlobal.isBetaUpdatesEnabled)
+        let equalInheritedCandidate = try ConfigurationCandidate(
+            scope: fixture.sourceScope,
+            baseSnapshotID: initialSource.id,
+            context: context(for: initialSource, operation: 5),
+            entries: [SettingCandidateEntry(identifier: M09Settings.set038, value: .boolean(false))]
+        )
+        let equalInheritedResult = try schema.validate(
+            equalInheritedCandidate,
+            against: initialSource,
+            expectedRevision: initialSource.revision.rawValue,
+            currentGenerations: ContextGenerations(),
+            at: now
+        )
+        let equalInheritedSnapshot = try XCTUnwrap(equalInheritedResult.proposedSnapshot)
+        let equalInheritedOverrides = try M09SourceOverrides(
+            snapshot: equalInheritedSnapshot,
+            expectedScope: fixture.sourceScope,
+            expectedRevision: equalInheritedSnapshot.revision
+        )
+        XCTAssertFalse(try M09ResolvedSourceConfiguration(
+            global: defaultGlobal,
+            source: equalInheritedOverrides
+        ).isBetaUpdatesEnabled, "An explicit value equal to its inherited value remains explicit.")
+        XCTAssertFalse(try M09ResolvedSourceConfiguration(
+            global: global,
+            source: equalInheritedOverrides
+        ).isBetaUpdatesEnabled, "A later parent change does not overwrite the explicit source choice.")
+        XCTAssertTrue(try M09ResolvedSourceConfiguration(
+            global: global,
+            source: M09SourceOverrides(
+                snapshot: initialSource,
+                expectedScope: fixture.sourceScope,
+                expectedRevision: initialSource.revision
+            )
+        ).isBetaUpdatesEnabled, "Without the explicit override, the later parent value is inherited.")
+
+        let definitions = Dictionary(uniqueKeysWithValues: schema.registry.descriptors.map { ($0.id, $0.definition) })
+        let betaID = try SettingID(M09Settings.set038)
+        let betaIdentity = SettingIdentity(id: betaID, scope: fixture.sourceScope)
+        let matchingParentDraft = try ConfigDraft(
+            scope: fixture.sourceScope,
+            baseSnapshotID: initialSource.id,
+            context: context(for: initialSource, operation: 6),
+            changes: [.set(SettingValue(boolean: false), for: betaIdentity)]
+        )
+        let matchingParentValidation = try matchingParentDraft.validate(
+            against: initialSource,
+            definitions: definitions,
+            expectedRevision: initialSource.revision.rawValue,
+            currentGenerations: ContextGenerations(),
+            at: now
+        )
+        XCTAssertEqual(matchingParentValidation.effectiveChangeIDs, [betaID])
+        XCTAssertEqual(matchingParentValidation.effects, [.applyLive])
+
+        let equalToDefaultContext = try context(for: initialSource, operation: 2)
+        let equalToDefaultDraft = try ConfigDraft(
+            scope: fixture.sourceScope,
+            baseSnapshotID: initialSource.id,
+            context: equalToDefaultContext,
+            changes: [.set(SettingValue(boolean: false), for: betaIdentity)]
+        )
+        let equalToDefaultValidation = try equalToDefaultDraft.validate(
+            against: initialSource,
+            definitions: definitions,
+            expectedRevision: initialSource.revision.rawValue,
+            currentGenerations: ContextGenerations(),
+            at: now
+        )
+        XCTAssertTrue(equalToDefaultValidation.isValid)
+        XCTAssertEqual(equalToDefaultValidation.effectiveChangeIDs, [betaID])
+        XCTAssertEqual(equalToDefaultValidation.affectedOwners, [.sourcesAndCatalog])
+        XCTAssertEqual(equalToDefaultValidation.effects, [.applyLive])
+
+        let explicitFalseCandidate = try ConfigurationCandidate(
+            scope: fixture.sourceScope,
+            baseSnapshotID: initialSource.id,
+            context: context(for: initialSource, operation: 3),
+            entries: [SettingCandidateEntry(identifier: M09Settings.set038, value: .boolean(false))]
+        )
+        let explicitFalseResult = try schema.validate(
+            explicitFalseCandidate,
+            against: initialSource,
+            expectedRevision: initialSource.revision.rawValue,
+            currentGenerations: ContextGenerations(),
+            at: now
+        )
+        let explicitFalseSnapshot = try XCTUnwrap(explicitFalseResult.proposedSnapshot)
+        XCTAssertFalse(try M09ResolvedSourceConfiguration(
+            global: global,
+            source: M09SourceOverrides(
+                snapshot: explicitFalseSnapshot,
+                expectedScope: fixture.sourceScope,
+                expectedRevision: explicitFalseSnapshot.revision
+            )
+        ).isBetaUpdatesEnabled)
+
+        let explicitFalse = try fixture.snapshot(
+            scope: fixture.sourceScope,
+            revision: 8,
+            settings: [fixture.setting(M09Settings.set038, SettingValue(boolean: false), scope: fixture.sourceScope)]
+        )
+        let resetContext = try context(for: explicitFalse, operation: 4)
+        let resetDraft = try ConfigDraft(
+            scope: fixture.sourceScope,
+            baseSnapshotID: explicitFalse.id,
+            context: resetContext,
+            changes: [.reset(betaIdentity)]
+        )
+        let resetValidation = try resetDraft.validate(
+            against: explicitFalse,
+            definitions: definitions,
+            expectedRevision: explicitFalse.revision.rawValue,
+            currentGenerations: ContextGenerations(),
+            at: now
+        )
+        XCTAssertTrue(resetValidation.isValid)
+        XCTAssertEqual(resetValidation.effectiveChangeIDs, [betaID])
+        XCTAssertEqual(resetValidation.effects, [.applyLive])
+
+        let resetCandidate = try ConfigurationCandidate(
+            scope: fixture.sourceScope,
+            baseSnapshotID: explicitFalse.id,
+            context: resetContext,
+            entries: [SettingCandidateEntry.reset(M09Settings.set038)]
+        )
+        let resetResult = try schema.validate(
+            resetCandidate,
+            against: explicitFalse,
+            expectedRevision: explicitFalse.revision.rawValue,
+            currentGenerations: ContextGenerations(),
+            at: now
+        )
+        let resetSnapshot = try XCTUnwrap(resetResult.proposedSnapshot)
+        XCTAssertNil(resetSnapshot.setting(betaID))
+        XCTAssertTrue(try M09ResolvedSourceConfiguration(
+            global: global,
+            source: M09SourceOverrides(
+                snapshot: resetSnapshot,
+                expectedScope: fixture.sourceScope,
+                expectedRevision: resetSnapshot.revision
+            )
+        ).isBetaUpdatesEnabled)
     }
 
     func testTypedGlobalAndSourceOverridesRoundTripIntoAnImmutableOwnerProjection() throws {

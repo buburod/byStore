@@ -479,6 +479,9 @@ public struct SettingDefinition: Hashable, Sendable, CustomStringConvertible, Cu
     public let effect: ConfigurationEffect
     public let transition: ConfigurationTransitionRequirement
     public let requiresExplicitAuthorization: Bool
+    /// Scopes where adding or removing an explicit row changes consumer semantics even when its
+    /// value equals the descriptor default (for example an override that otherwise inherits).
+    public let presenceSensitiveScopes: Set<SettingScopeKind>
 
     public init(
         id: SettingID,
@@ -491,7 +494,8 @@ public struct SettingDefinition: Hashable, Sendable, CustomStringConvertible, Cu
         migration: ConfigurationMigrationPolicy,
         effect: ConfigurationEffect,
         transition: ConfigurationTransitionRequirement,
-        requiresExplicitAuthorization: Bool = true
+        requiresExplicitAuthorization: Bool = true,
+        presenceSensitiveScopes: Set<SettingScopeKind> = []
     ) throws {
         let defaultMatches: Bool
         switch defaultValue {
@@ -510,6 +514,7 @@ public struct SettingDefinition: Hashable, Sendable, CustomStringConvertible, Cu
 
         guard !scopes.isEmpty,
               scopes.count <= SettingScopeKind.allCases.count,
+              presenceSensitiveScopes.isSubset(of: scopes),
               defaultMatches,
               allowedValuesMatch else {
             throw ConfigurationContractFailure.invalid()
@@ -525,6 +530,7 @@ public struct SettingDefinition: Hashable, Sendable, CustomStringConvertible, Cu
         self.effect = effect
         self.transition = transition
         self.requiresExplicitAuthorization = requiresExplicitAuthorization
+        self.presenceSensitiveScopes = presenceSensitiveScopes
     }
 
     public func accepts(_ change: SettingChange) -> ConfigurationValidationIssueCode? {
@@ -715,6 +721,9 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
     public let proposedSnapshotID: ConfigSnapshotID?
     public let context: FrozenContext
     public let changes: [SettingChange]
+    /// Candidate setting IDs whose validated effective value differs from the base snapshot.
+    /// No-op edits may still advance the transaction revision without requiring an owner effect.
+    public let effectiveChangeIDs: Set<SettingID>
     public let providerRegistryCandidate: ProviderRegistrySnapshot?
     public let providerRegistryDiff: ProviderRegistryDiff?
     public let affectedOwners: Set<ConfigurationModule>
@@ -733,6 +742,7 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
         proposedSnapshotID: ConfigSnapshotID?,
         context: FrozenContext,
         changes: [SettingChange],
+        effectiveChangeIDs: Set<SettingID>,
         providerRegistryCandidate: ProviderRegistrySnapshot?,
         providerRegistryDiff: ProviderRegistryDiff?,
         affectedOwners: Set<ConfigurationModule>,
@@ -748,6 +758,7 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
         self.proposedSnapshotID = proposedSnapshotID
         self.context = context
         self.changes = changes
+        self.effectiveChangeIDs = effectiveChangeIDs
         self.providerRegistryCandidate = providerRegistryCandidate
         self.providerRegistryDiff = providerRegistryDiff
         self.affectedOwners = affectedOwners
@@ -824,6 +835,7 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
 
         var issues: [ConfigurationValidationIssue] = []
         var owners: Set<ConfigurationModule> = []
+        var effectiveChangeIDs: Set<SettingID> = []
         var effects: Set<ConfigurationEffect> = []
         var transitions: Set<ConfigurationTransitionRequirement> = []
         var authorizationRequired = false
@@ -857,9 +869,32 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
                 issues.append(ConfigurationValidationIssue(code: .wrongOwner, settingID: change.identity.id))
                 continue
             }
-            owners.insert(definition.businessOwner)
-            effects.insert(definition.effect)
-            transitions.insert(definition.transition)
+            let defaultValue: SettingValue?
+            if case .value(let value) = definition.defaultValue {
+                defaultValue = value
+            } else {
+                defaultValue = nil
+            }
+            let currentSetting = current.setting(change.identity.id)
+            let currentValue = currentSetting?.value ?? defaultValue
+            let requestedValue: SettingValue?
+            let requestedIsExplicit: Bool
+            switch change.action {
+            case .set(let value):
+                requestedValue = value
+                requestedIsExplicit = true
+            case .reset:
+                requestedValue = defaultValue
+                requestedIsExplicit = false
+            }
+            let presenceChanged = definition.presenceSensitiveScopes.contains(scope.kind)
+                && (currentSetting != nil) != requestedIsExplicit
+            if currentValue != requestedValue || presenceChanged {
+                effectiveChangeIDs.insert(change.identity.id)
+                owners.insert(definition.businessOwner)
+                effects.insert(definition.effect)
+                transitions.insert(definition.transition)
+            }
             authorizationRequired = authorizationRequired || definition.requiresExplicitAuthorization
         }
 
@@ -871,6 +906,7 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
                 proposedSnapshotID: nil,
                 context: context,
                 changes: changes,
+                effectiveChangeIDs: effectiveChangeIDs,
                 providerRegistryCandidate: nil,
                 providerRegistryDiff: nil,
                 affectedOwners: owners,
@@ -904,6 +940,7 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
             proposedSnapshotID: proposedSnapshotID,
             context: context,
             changes: changes,
+            effectiveChangeIDs: effectiveChangeIDs,
             providerRegistryCandidate: providerRegistry,
             providerRegistryDiff: registryDiff,
             affectedOwners: owners,

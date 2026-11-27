@@ -342,26 +342,29 @@ public enum M09Settings {
             try SettingDescriptor(
                 id: SettingID(set038), valueKind: .boolean,
                 upstreamDefault: .value(SettingValue(boolean: false)), acceptedOverride: .absent,
+                nonMaterializedDefaultScopes: [.source],
                 allowedValues: booleans, aliases: [betaUpdatesLegacyAlias],
                 businessOwner: .sourcesAndCatalog, writer: .configuration,
                 scopes: [.global, .source], migration: .explicitAliasMapping,
-                effect: .applyLive, transition: .none, isSensitive: true
+                effect: .applyLive, transition: .none, presenceSensitiveScopes: [.source], isSensitive: true
             ),
             try SettingDescriptor(
                 id: SettingID(set079), valueKind: .string,
                 upstreamDefault: .value(try SettingValue(string: "nightly")), acceptedOverride: .absent,
+                nonMaterializedDefaultScopes: [.source],
                 aliases: [betaUpdatesTrackLegacyAlias],
                 businessOwner: .sourcesAndCatalog, writer: .configuration,
                 scopes: [.global, .source], migration: .explicitAliasMapping,
-                effect: .applyLive, transition: .none, isSensitive: true
+                effect: .applyLive, transition: .none, presenceSensitiveScopes: [.source], isSensitive: true
             ),
             try SettingDescriptor(
                 id: SettingID(set088), valueKind: .boolean,
                 upstreamDefault: .value(SettingValue(boolean: false)), acceptedOverride: .absent,
+                nonMaterializedDefaultScopes: [.source],
                 allowedValues: booleans, aliases: [responseCachingDisabledLegacyAlias],
                 businessOwner: .sourcesAndCatalog, writer: .configuration,
                 scopes: [.global, .source], migration: .explicitAliasMapping,
-                effect: .applyLive, transition: .none, isSensitive: true
+                effect: .applyLive, transition: .none, presenceSensitiveScopes: [.source], isSensitive: true
             ),
             try SettingDescriptor(
                 id: SettingID(set091), valueKind: .string,

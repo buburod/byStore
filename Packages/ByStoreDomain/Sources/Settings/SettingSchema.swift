@@ -123,6 +123,11 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
     case m10LoopbackBindAddress
     /// A bounded map from SHA-256 content digests to exact lowercase boolean strings.
     case m10PairingFileSuppressionMap
+    /// A non-empty, bounded Apple client metadata value. Field names are fixed by the
+    /// descriptor registry; this validates only the value and never constructs a request.
+    case appleClientHeaderValue
+    /// A 64-character ASCII hexadecimal Apple App ID key. It is metadata, not a credential.
+    case appleAppIDKey
 
     public func normalize(_ value: SettingValue) throws -> SettingValue {
         switch self {
@@ -246,6 +251,26 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
             } catch {
                 throw SettingSchemaContractFailure.invalid()
             }
+        case .appleClientHeaderValue:
+            guard let raw = value.stringValue,
+                  !raw.isEmpty,
+                  !raw.contains("\r"),
+                  !raw.contains("\n") else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            // SettingValue already enforces the shared UTF-8 size and control-character
+            // bounds. Preserve whitespace and all other accepted bytes without normalization.
+            return value
+        case .appleAppIDKey:
+            guard let raw = value.stringValue else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            let bytes = Array(raw.utf8)
+            guard bytes.count == 64, bytes.allSatisfy(Self.isASCIIHexDigit) else {
+                throw SettingSchemaContractFailure.invalid()
+            }
+            // Hexadecimal casing is accepted and preserved exactly as entered.
+            return value
         }
     }
 
@@ -319,6 +344,8 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
     /// consumer distinguishes absence from an explicit value may keep upstream-default
     /// resolution virtual while preserving an explicitly saved value.
     public let materializeDefaultInSnapshot: Bool
+    /// Scopes which retain absence for inheritance while materializing defaults in other scopes.
+    public let nonMaterializedDefaultScopes: Set<SettingScopeKind>
     public let isSensitive: Bool
     public let valueConstraint: SettingValueConstraint
     public let crossFieldConstraints: [SettingCrossFieldConstraint]
@@ -328,6 +355,12 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
     public var businessOwner: ConfigurationModule { definition.businessOwner }
     public var writer: ConfigurationModule { definition.writer }
     public var scopes: Set<SettingScopeKind> { definition.scopes }
+
+    public func materializesDefault(in scope: SettingScopeKind) -> Bool {
+        materializeDefaultInSnapshot
+            && scopes.contains(scope)
+            && !nonMaterializedDefaultScopes.contains(scope)
+    }
 
     /// The effective default is the only default a reset or absent candidate may apply.
     public var effectiveDefault: ConfigurationDefault {
@@ -359,6 +392,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         upstreamDefault: ConfigurationDefault? = nil,
         acceptedOverride: ConfigurationDefault = .absent,
         materializeDefaultInSnapshot: Bool = true,
+        nonMaterializedDefaultScopes: Set<SettingScopeKind> = [],
         isSensitive: Bool = false,
         valueConstraint: SettingValueConstraint = .none,
         crossFieldConstraints: [SettingCrossFieldConstraint] = []
@@ -367,6 +401,11 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         try Self.validateDefault(sourceDefault, for: definition, constraint: valueConstraint)
         try Self.validateDefault(acceptedOverride, for: definition, constraint: valueConstraint)
         try Self.validateAliases(aliases, canonicalID: definition.id)
+        let virtualScopes = materializeDefaultInSnapshot ? nonMaterializedDefaultScopes : definition.scopes
+        guard virtualScopes.isSubset(of: definition.scopes),
+              definition.presenceSensitiveScopes.isSubset(of: virtualScopes) else {
+            throw SettingSchemaContractFailure.invalid()
+        }
         try Self.validateCrossFieldConstraints(
             crossFieldConstraints,
             settingID: definition.id,
@@ -379,6 +418,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         self.upstreamDefault = sourceDefault
         self.acceptedOverride = acceptedOverride
         self.materializeDefaultInSnapshot = materializeDefaultInSnapshot
+        self.nonMaterializedDefaultScopes = nonMaterializedDefaultScopes
         self.isSensitive = isSensitive
         self.valueConstraint = valueConstraint
         self.crossFieldConstraints = crossFieldConstraints
@@ -390,6 +430,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         upstreamDefault: ConfigurationDefault = .absent,
         acceptedOverride: ConfigurationDefault = .absent,
         materializeDefaultInSnapshot: Bool = true,
+        nonMaterializedDefaultScopes: Set<SettingScopeKind> = [],
         allowedValues: [SettingValue]? = nil,
         aliases: [String] = [],
         businessOwner: ConfigurationModule,
@@ -399,6 +440,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         effect: ConfigurationEffect,
         transition: ConfigurationTransitionRequirement,
         requiresExplicitAuthorization: Bool = true,
+        presenceSensitiveScopes: Set<SettingScopeKind> = [],
         isSensitive: Bool = false,
         valueConstraint: SettingValueConstraint = .none,
         crossFieldConstraints: [SettingCrossFieldConstraint] = []
@@ -421,7 +463,8 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
             migration: migration,
             effect: effect,
             transition: transition,
-            requiresExplicitAuthorization: requiresExplicitAuthorization
+            requiresExplicitAuthorization: requiresExplicitAuthorization,
+            presenceSensitiveScopes: presenceSensitiveScopes
         )
         try self.init(
             definition: definition,
@@ -429,6 +472,7 @@ public struct SettingDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
             upstreamDefault: upstreamDefault,
             acceptedOverride: acceptedOverride,
             materializeDefaultInSnapshot: materializeDefaultInSnapshot,
+            nonMaterializedDefaultScopes: nonMaterializedDefaultScopes,
             isSensitive: isSensitive,
             valueConstraint: valueConstraint,
             crossFieldConstraints: crossFieldConstraints
@@ -1234,7 +1278,7 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
                 case .absent:
                     normalized.removeAll { $0.identity.id == descriptor.id }
                 case .value(let value):
-                    if descriptor.materializeDefaultInSnapshot {
+                    if descriptor.materializesDefault(in: candidate.scope.kind) {
                         let setting = ConfigurationSetting(identity: identity, value: value, businessOwner: descriptor.businessOwner)
                         if let index = normalized.firstIndex(where: { $0.identity.id == descriptor.id }) {
                             normalized[index] = setting
@@ -1255,7 +1299,7 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
         // the owning port.
         for descriptor in registry.descriptors where descriptor.scopes.contains(candidate.scope.kind) {
             guard normalized.first(where: { $0.identity.id == descriptor.id }) == nil else { continue }
-            if descriptor.materializeDefaultInSnapshot,
+            if descriptor.materializesDefault(in: candidate.scope.kind),
                case .value(let value) = descriptor.effectiveDefault {
                 let identity = SettingIdentity(id: descriptor.id, scope: candidate.scope)
                 normalized.append(ConfigurationSetting(identity: identity, value: value, businessOwner: descriptor.businessOwner))

@@ -811,7 +811,8 @@ public enum M08Settings {
             try descriptor("SET-085", alias: checksumVerificationLegacyAlias, defaultValue: true, values: booleans),
             try descriptor(
                 "SET-086", alias: fileSizeVerificationLegacyAlias, defaultValue: false, values: booleans,
-                materializeDefaultInSnapshot: false
+                materializeDefaultInSnapshot: false,
+                presenceSensitiveScopes: [.global]
             ),
             try descriptor("SET-087", alias: appVerificationDisabledLegacyAlias, defaultValue: false, values: booleans)
         ]
@@ -998,7 +999,8 @@ public enum M08Settings {
         alias: String,
         defaultValue: Bool,
         values: [SettingValue],
-        materializeDefaultInSnapshot: Bool = true
+        materializeDefaultInSnapshot: Bool = true,
+        presenceSensitiveScopes: Set<SettingScopeKind> = []
     ) throws -> SettingDescriptor {
         try SettingDescriptor(
             id: SettingID(id), valueKind: .boolean,
@@ -1006,7 +1008,8 @@ public enum M08Settings {
             materializeDefaultInSnapshot: materializeDefaultInSnapshot,
             allowedValues: values, aliases: [alias], businessOwner: .artifacts,
             writer: .configuration, scopes: [.global], migration: .explicitAliasMapping,
-            effect: .nextOperation, transition: .none, requiresExplicitAuthorization: true
+            effect: .nextOperation, transition: .none, requiresExplicitAuthorization: true,
+            presenceSensitiveScopes: presenceSensitiveScopes
         )
     }
 

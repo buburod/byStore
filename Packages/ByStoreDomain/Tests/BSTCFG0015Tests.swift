@@ -483,6 +483,143 @@ final class BSTCFG0015Tests: XCTestCase {
         XCTAssertFalse(permissiveChecks.shouldVerifyFileSize(expectedSizeAvailable: true))
     }
 
+    func testSET086PresenceChangesAffectNextOperationEvenWhenResolvedValueIsEqual() throws {
+        let fixture = try M08Fixture()
+        let schema = try M08Settings.configurationSchema()
+        let definitions = Dictionary(uniqueKeysWithValues: schema.registry.descriptors.map { ($0.id, $0.definition) })
+        let id = try SettingID("SET-086")
+        let identity = SettingIdentity(id: id, scope: fixture.globalScope)
+        let now = Date()
+        let transitions: [(String, Bool?, Bool?)] = [
+            ("A absent to explicit false", nil, false),
+            ("B explicit false to absent", false, nil),
+            ("C absent to explicit true", nil, true),
+            ("D explicit true to absent", true, nil),
+            ("E explicit false to explicit false", false, false),
+            ("F explicit true to explicit true", true, true),
+            ("G explicit false to explicit true", false, true),
+            ("H explicit true to explicit false", true, false),
+            ("I reset while already absent", nil, nil)
+        ]
+
+        for (index, transition) in transitions.enumerated() {
+            for appVerificationDisabled in [false, true] {
+                let revision = UInt64(100 + (index * 2) + (appVerificationDisabled ? 1 : 0))
+                var rows = schema.registry.descriptors.compactMap { descriptor -> ConfigurationSetting? in
+                    guard descriptor.id != id,
+                          descriptor.materializesDefault(in: .global),
+                          case .value(let value) = descriptor.effectiveDefault else { return nil }
+                    return ConfigurationSetting(
+                        identity: SettingIdentity(id: descriptor.id, scope: fixture.globalScope),
+                        value: value,
+                        businessOwner: descriptor.businessOwner
+                    )
+                }
+                if let currentValue = transition.1 {
+                    rows.append(try fixture.setting("SET-086", SettingValue(boolean: currentValue)))
+                }
+                if appVerificationDisabled {
+                    let disabledRow = try fixture.setting("SET-087", SettingValue(boolean: true))
+                    if let index = rows.firstIndex(where: { $0.identity.id.rawValue == "SET-087" }) {
+                        rows[index] = disabledRow
+                    } else {
+                        rows.append(disabledRow)
+                    }
+                }
+                let current = try fixture.snapshot(revision: revision, settings: rows)
+                let context = try FrozenContext(
+                    operationID: OperationID(rawValue: M08Fixture.uuid(UInt8(index * 2 + (appVerificationDisabled ? 2 : 1)))),
+                    scope: fixture.globalScope.identity,
+                    configurationRevision: current.revision,
+                    generations: ContextGenerations(),
+                    deadline: OperationDeadline(instant: now.addingTimeInterval(300)),
+                    interactionPolicy: .foreground
+                )
+                let action: SettingChangeAction = transition.2.map {
+                    .set(SettingValue(boolean: $0))
+                } ?? .reset
+                let draft = try ConfigDraft(
+                    scope: fixture.globalScope,
+                    baseSnapshotID: current.id,
+                    context: context,
+                    changes: [SettingChange(identity: identity, action: action)]
+                )
+                let validation = try draft.validate(
+                    against: current,
+                    definitions: definitions,
+                    expectedRevision: current.revision.rawValue,
+                    currentGenerations: ContextGenerations(),
+                    at: now
+                )
+                let candidateEntry: SettingCandidateEntry
+                if let target = transition.2 {
+                    candidateEntry = try SettingCandidateEntry(identifier: "SET-086", value: .boolean(target))
+                } else {
+                    candidateEntry = try SettingCandidateEntry.reset("SET-086")
+                }
+                let candidate = try ConfigurationCandidate(
+                    scope: fixture.globalScope,
+                    baseSnapshotID: current.id,
+                    context: context,
+                    entries: [candidateEntry]
+                )
+                let schemaValidation = try schema.validate(
+                    candidate,
+                    against: current,
+                    expectedRevision: current.revision.rawValue,
+                    currentGenerations: ContextGenerations(),
+                    at: now
+                )
+                let proposed = try XCTUnwrap(schemaValidation.proposedSnapshot, transition.0)
+                let changed = transition.1 != transition.2
+                let expectedIDs: Set<SettingID> = changed ? [id] : []
+                XCTAssertTrue(validation.isValid, transition.0)
+                XCTAssertTrue(schemaValidation.isValid, transition.0)
+                XCTAssertEqual(validation.effectiveChangeIDs, expectedIDs, transition.0)
+                XCTAssertEqual(
+                    validation.affectedOwners,
+                    changed ? Set([ConfigurationModule.artifacts]) : Set<ConfigurationModule>(),
+                    transition.0
+                )
+                XCTAssertEqual(
+                    validation.effects,
+                    changed ? Set([ConfigurationEffect.nextOperation]) : Set<ConfigurationEffect>(),
+                    transition.0
+                )
+                XCTAssertEqual(
+                    validation.transitions,
+                    changed ? Set([ConfigurationTransitionRequirement.none]) : Set<ConfigurationTransitionRequirement>(),
+                    transition.0
+                )
+                XCTAssertEqual(validation.proposedSnapshotID?.revision.rawValue, revision + 1, transition.0)
+                XCTAssertEqual(proposed.revision.rawValue, revision + 1, transition.0)
+                XCTAssertEqual(proposed.setting(id)?.value.booleanValue, transition.2, transition.0)
+                XCTAssertEqual(schemaValidation.diff.entries.map(\.settingID), changed ? [id] : [], transition.0)
+
+                let before = try M08GlobalConfiguration(
+                    snapshot: current,
+                    expectedScope: fixture.globalScope,
+                    expectedRevision: current.revision
+                )
+                let after = try M08GlobalConfiguration(
+                    snapshot: proposed,
+                    expectedScope: fixture.globalScope,
+                    expectedRevision: proposed.revision
+                )
+                let expectedBefore = !appVerificationDisabled && (transition.1 ?? true)
+                let expectedAfter = !appVerificationDisabled && (transition.2 ?? true)
+                XCTAssertEqual(before.isFileSizeVerificationEnabled, transition.1 ?? false, transition.0)
+                XCTAssertEqual(after.isFileSizeVerificationEnabled, transition.2 ?? false, transition.0)
+                XCTAssertEqual(before.shouldVerifyFileSize(expectedSizeAvailable: true), expectedBefore, transition.0)
+                XCTAssertEqual(after.shouldVerifyFileSize(expectedSizeAvailable: true), expectedAfter, transition.0)
+                XCTAssertFalse(after.shouldVerifyFileSize(expectedSizeAvailable: false), transition.0)
+                XCTAssertTrue(after.verificationPolicy.mandatoryStructuralSafetyEnabled, transition.0)
+                XCTAssertEqual(before.revision.rawValue, revision, "A historical projection retains its revision.")
+                XCTAssertEqual(current.revision.rawValue, revision, "Candidate validation never mutates the base snapshot.")
+            }
+        }
+    }
+
     func testArtifactPolicyCannotRemoveMandatoryLocalVerificationDimensions() throws {
         let policy = try VerificationPolicy(revision: 1)
         XCTAssertEqual(policy.requiredDimensions, VerificationDimension.mandatoryLocal)
