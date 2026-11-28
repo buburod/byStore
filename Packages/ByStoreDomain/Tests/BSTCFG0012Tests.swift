@@ -3,12 +3,15 @@ import XCTest
 @testable import ByStoreDomain
 
 final class BSTCFG0012Tests: XCTestCase {
-    func testSevenDescriptorsMatchTheAcceptedM18OwnershipAndEffects() throws {
+    func testM18DescriptorsMatchTheAcceptedOwnershipAndEffects() throws {
         let descriptors = try M18Settings.configurationDescriptors()
         let registry = try M18Settings.configurationRegistry()
-        XCTAssertEqual(descriptors.map { $0.id.rawValue }, [
+        let existingIDs = [
             "SET-036", "SET-053", "SET-054", "SET-055", "SET-056", "SET-071", "SET-099"
-        ])
+        ]
+        let loggingNumbers = LoggingSettings.firstSettingNumber..<(LoggingSettings.firstSettingNumber + LoggingSettings.settingCount)
+        let loggingIDs = loggingNumbers.map { "SET-\($0)" }
+        XCTAssertEqual(descriptors.map { $0.id.rawValue }, existingIDs + loggingIDs)
         XCTAssertEqual(registry.descriptors, descriptors)
 
         let expected: [(String, String, Bool, Bool?)] = [
@@ -20,7 +23,7 @@ final class BSTCFG0012Tests: XCTestCase {
             ("SET-071", "isDebugModeEnabled", true, false),
             ("SET-099", "isAltWidgetVerboseLoggingEnabled", true, false)
         ]
-        for (descriptor, tuple) in zip(descriptors, expected) {
+        for (descriptor, tuple) in zip(descriptors.prefix(expected.count), expected) {
             XCTAssertEqual(descriptor.id.rawValue, tuple.0)
             XCTAssertEqual(descriptor.aliases, [tuple.1])
             XCTAssertEqual(descriptor.valueKind, .boolean)
@@ -62,6 +65,9 @@ final class BSTCFG0012Tests: XCTestCase {
         XCTAssertFalse(projection.isAltWidgetVerboseLoggingEnabled, "byStore explicitly overrides the source's true default.")
         XCTAssertEqual(projection.scope, fixture.globalScope)
         XCTAssertEqual(projection.revision, ConfigurationRevision(rawValue: 5))
+        XCTAssertFalse(projection.operationLogging.masterSwitchEnabled)
+        XCTAssertFalse(projection.operationLogging.isOperationLoggingEnabled(for: .installApp))
+        XCTAssertTrue(projection.operationLogging.enabledSteps.isEmpty)
 
         let changed = try fixture.snapshot(revision: 6, settings: [
             fixture.setting(M18Settings.verboseOperationsLoggingSettingID, SettingValue(boolean: true))
@@ -286,10 +292,12 @@ final class BSTCFG0012Tests: XCTestCase {
 
         XCTAssertEqual(migrated, replayed)
         XCTAssertEqual(migrated.schemaVersion, SettingSchema.v1Version)
-        XCTAssertEqual(migrated.settings.count, 7)
-        XCTAssertEqual(migrated.migratedSettingIDs.map(\.rawValue), [
+        XCTAssertEqual(migrated.settings.count, 47)
+        let expectedMigratedIDs = [
             "SET-036", "SET-053", "SET-054", "SET-055", "SET-056", "SET-071", "SET-099"
-        ])
+        ] + (LoggingSettings.firstSettingNumber..<(LoggingSettings.firstSettingNumber + LoggingSettings.settingCount))
+            .map { "SET-\($0)" }
+        XCTAssertEqual(migrated.migratedSettingIDs.map(\.rawValue), expectedMigratedIDs)
         XCTAssertTrue(migrated.settings.allSatisfy {
             $0.identity.scope == fixture.globalScope && $0.businessOwner == .diagnostics
         })

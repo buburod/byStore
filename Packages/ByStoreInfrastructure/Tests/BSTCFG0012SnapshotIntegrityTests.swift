@@ -67,7 +67,7 @@ final class BSTCFG0012SnapshotIntegrityTests: XCTestCase {
         )
         let plan = try await writerRepository.preview(draft, expectedRevision: initial.revision.rawValue)
         let committed = try await writerRepository.commit(plan)
-        XCTAssertEqual(committed.settings.count, 8)
+        XCTAssertEqual(committed.settings.count, m18Descriptors.count + 1)
         XCTAssertNoThrow(try M18GlobalConfiguration(
             snapshot: committed,
             expectedScope: scope,
@@ -112,7 +112,7 @@ final class BSTCFG0012SnapshotIntegrityTests: XCTestCase {
             schema: storeSchema
         )
         let rawPersisted = try XCTUnwrap(rawPersistedOptional)
-        XCTAssertEqual(rawPersisted.settings.count, 8)
+        XCTAssertEqual(rawPersisted.settings.count, m18Descriptors.count + 1)
         XCTAssertNoThrow(try M18GlobalConfiguration(
             snapshot: rawPersisted,
             expectedScope: scope,

@@ -96,6 +96,7 @@ public struct M18GlobalConfiguration: Hashable, Sendable,
     public let isMinimuxerVerboseLoggingEnabled: Bool
     public let isDebugModeEnabled: Bool
     public let isAltWidgetVerboseLoggingEnabled: Bool
+    public let operationLogging: M18OperationLoggingConfiguration
 
     public init(
         snapshot: ConfigSnapshot,
@@ -138,12 +139,23 @@ public struct M18GlobalConfiguration: Hashable, Sendable,
         scope = expectedScope
         revision = snapshot.revision
         isRotateLogsOnStartupEnabled = try boolean(M18Settings.rotateLogsOnStartupSettingID)
-        isVerboseOperationsLoggingEnabled = try boolean(M18Settings.verboseOperationsLoggingSettingID)
+        let operationLoggingMaster = try boolean(M18Settings.verboseOperationsLoggingSettingID)
+        isVerboseOperationsLoggingEnabled = operationLoggingMaster
         isAltSignVerboseLoggingEnabled = try boolean(M18Settings.altSignVerboseLoggingSettingID)
         isSideStoreVerboseLoggingEnabled = try boolean(M18Settings.sideStoreVerboseLoggingSettingID)
         isMinimuxerVerboseLoggingEnabled = try boolean(M18Settings.minimuxerVerboseLoggingSettingID)
         isDebugModeEnabled = try boolean(M18Settings.debugModeSettingID)
         isAltWidgetVerboseLoggingEnabled = try boolean(M18Settings.altWidgetVerboseLoggingSettingID)
+        var enabledSteps = Set<M18OperationLoggingStep>()
+        for (step, settingNumber) in LoggingSettings.stepSettingPairs {
+            if try boolean("SET-\(settingNumber)") {
+                enabledSteps.insert(step)
+            }
+        }
+        operationLogging = M18OperationLoggingConfiguration(
+            masterSwitchEnabled: operationLoggingMaster,
+            enabledSteps: enabledSteps
+        )
     }
 
     public var description: String { "M18GlobalConfiguration(<redacted>)" }
@@ -172,10 +184,10 @@ public enum M18Settings {
         try SettingSchema(registry: configurationRegistry())
     }
 
-    /// The returned descriptors preserve the source default and the accepted byStore override
-    /// separately. SET-071 and SET-099 use the explicit safe defaults recorded in the registry.
+    /// The returned descriptors preserve source defaults and accepted byStore overrides
+    /// separately, and include M18's per-operation diagnostic preferences.
     public static func configurationDescriptors() throws -> [SettingDescriptor] {
-        [
+        let existing = [
             try descriptor(
                 id: rotateLogsOnStartupSettingID,
                 alias: "isRotateLogsOnStartupEnabled",
@@ -214,6 +226,7 @@ public enum M18Settings {
                 acceptedOverride: false
             )
         ]
+        return existing + (try LoggingSettings.configurationDescriptors())
     }
 
     /// Maps only the exact SET identifiers and source aliases. The caller receives typed rows

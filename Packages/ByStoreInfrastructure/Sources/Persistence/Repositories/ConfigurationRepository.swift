@@ -1063,14 +1063,22 @@ public actor ConfigurationRepository: ConfigurationPort {
                     settings.append(setting)
                 }
             case .reset:
-                settings.removeAll { $0.identity.id == descriptor.id }
-                if descriptor.materializesDefault(in: plan.scope.kind),
-                   case .value(let value) = descriptor.effectiveDefault {
-                    settings.append(ConfigurationSetting(
+                switch descriptor.effectiveDefault {
+                case .absent:
+                    settings.removeAll { $0.identity.id == descriptor.id }
+                case .value(let value) where descriptor.materializesDefault(in: plan.scope.kind):
+                    let setting = ConfigurationSetting(
                         identity: SettingIdentity(id: descriptor.id, scope: plan.scope),
                         value: value,
                         businessOwner: descriptor.businessOwner
-                    ))
+                    )
+                    if let index = settings.firstIndex(where: { $0.identity.id == descriptor.id }) {
+                        settings[index] = setting
+                    } else {
+                        settings.append(setting)
+                    }
+                case .value:
+                    settings.removeAll { $0.identity.id == descriptor.id }
                 }
             }
         }
