@@ -22559,6 +22559,185 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0021-20261127-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0021",
+      "result": "PASS",
+      "revision": "efb0c6b4697e03ac33aabd3a864a47534851b77130425b0cf2ebb4b80392c3db",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0021",
+      "evidence_id": "BST-CFG-0021-20261127-POSITION-072",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0021-domain --disable-automatic-resolution --filter BSTCFG0021Tests (14/14); full Domain 666/666; Workflows 46/46; Infrastructure 211 executed, 1 skipped, 0 failures; WidgetShared 1/1; separate PersistenceIntegration 19/19 (existing M02 only). Generic iOS, generic iOS Simulator, app-hosted Simulator build-for-testing, and widget iOS/Simulator generic builds exited 0.",
+      "observation": "Focused M16 tests 14/14 and all original package suites pass on exact current M16 source/test hashes; generic iOS/Simulator and compile-only app-hosted build-for-testing pass.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M16Settings.swift": "973321a708cfd74299e63583f73a79089e1080d8c65be63befce216818863f7b",
+        "Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift": "33a87e2b61fc45e0ff401fb0657d7d874d04692651073a4d39c24d2852bf68ae"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0021/T01",
+          "scope": "5e180b0fe5646ee27b5277c136b8bfa037aca31f3b2dd73f22238d715d90983a",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0021-20261127-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0021",
+      "result": "PASS",
+      "revision": "efb0c6b4697e03ac33aabd3a864a47534851b77130425b0cf2ebb4b80392c3db",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0021",
+      "evidence_id": "BST-CFG-0021-20261127-POSITION-072",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bystore-cfg0021-domain --disable-automatic-resolution --filter BSTCFG0021Tests (14/14)",
+      "observation": "Applicable in-memory widget identity and redaction assertions pass. No private-store/replay M16 behavior is claimed; M16 adds no durable state.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/M16Settings.swift": "973321a708cfd74299e63583f73a79089e1080d8c65be63befce216818863f7b",
+        "Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift": "33a87e2b61fc45e0ff401fb0657d7d874d04692651073a4d39c24d2852bf68ae"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0021/T15",
+          "scope": "7e10b0d8421f06599b942f22f24849f19c04bf937edc9cd7d28c7151d0aa47fb",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-wgt-0010-20261127-current-local": {
+      "kind": "execution",
+      "owner": "BST-WGT-0010",
+      "result": "PASS",
+      "revision": "70a817b7cc1e3564702ca4a77a53891efdd8bb84fa88023bf1906ec612905b33",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0010",
+      "evidence_id": "BST-WGT-0010-20261127-CFG-0021-REQUALIFICATION",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bystore-cfg0021-corrective-domain\" --disable-automatic-resolution --filter BSTWGT0010Tests (16/16); full Domain suite (671/671)",
+      "observation": "Current-source WidgetProjection temporal regression passed; future-dated sources are rejected, while expired stale display remains allowed. Full Domain regressions passed. No WidgetKit runtime or App Group integration is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Operations/WidgetBridgePort.swift": "36b3419ff91aaf1161cfda3f392fbb26cba9857b2ac7d710bfe0f84305b3ef32",
+        "Packages/ByStoreDomain/Tests/BSTWGT0010Tests.swift": "0b403548b77d93d704fa92c66c4f04b12dad917728068e786677a93c5e014800"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0010/LOCAL-SCOPED",
+          "scope": "8c4cf32c44795ae4138ee4dcc3f7d0e2f210cfe4df0b4427759ffc215649dda2",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0021-20261127-corrective-t01": {
+      "kind": "execution",
+      "owner": "BST-CFG-0021",
+      "result": "PASS",
+      "revision": "a08aaee2e415ad999012ed44ac4c4ebc4eb07ad2899020ac51d9ede5ae4b503e",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0021",
+      "evidence_id": "BST-CFG-0021-20261127-CORRECTIVE-HARDENING",
+      "method": "BSTCFG0021Tests (19/19); BSTWGT0010Tests (16/16); Domain (671/671); Workflows (46/46); Infrastructure (211 executed, one skip, zero failures); WidgetShared (1/1); PersistenceIntegration (21/21); generic unsigned iOS/Simulator and Widget iOS/Simulator builds; app-hosted build-for-testing compile.",
+      "observation": "Current-source host contract assertions and regression coverage pass for all four findings; actual M02 writer exclusion and persisted state/revision preservation pass. Build-for-testing is compile-only.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Settings/M16Settings.swift": "17bd3797f2a8cd3cf299a70f7721f47f31bfc967e1b5afd5fe9452a6859dfa15",
+        "Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift": "35c8c6bd2480c400efe3cb813ab44fa382b8b334c186008947076b2e0d306937",
+        "Packages/ByStoreDomain/Sources/Operations/WidgetBridgePort.swift": "36b3419ff91aaf1161cfda3f392fbb26cba9857b2ac7d710bfe0f84305b3ef32",
+        "Packages/ByStoreDomain/Tests/BSTWGT0010Tests.swift": "0b403548b77d93d704fa92c66c4f04b12dad917728068e786677a93c5e014800",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9b4ab0c56b7d321e45e6b8301db0ce0cb522a123eb98940bda21fad5d987432d",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "645343e34b8311dfb66c0e9eb54034bd4ad59ab12e3dbf1d31e57df0d6efc70f",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "606e3ee59046a1c087c71da109ccc00361251f37734e7a5fc82431211eda3eb1",
+        "Packages/ByStoreDomain/Sources/Settings/M03Settings.swift": "d032ca817356f52637f1c400e53ed75b79856fe9c813d5cb78d6b4c0163b6ecd",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/M06Settings.swift": "9c52d5f38ca11c0e4b0d8167b5f6e49d6b0bef7bd209160b84f15a5e0d5c2e8f",
+        "Packages/ByStoreDomain/Sources/Settings/M07Settings.swift": "a2bf22c6415c5f1688c0bcc09a198cebbbab43b758e0335e55ee752a2ea4e8d6",
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "28bc8404b1418dc7a4279cf1b281b52ab2272c29f5dea10365b0b1b09fa60b1d",
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "aaf414bb5bd7e3cf38eea0f9c5295598160a8baa8bc40b719a72439733d9ade7",
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Sources/Settings/M11Settings.swift": "9fa32a69d5379281192608ebad4cbf65ef69e139ab28408443f0634acf7e1ed6",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreDomain/Sources/Settings/M13Settings.swift": "cbd958f634ec55c8981496ad4df783ab0cc3eef9d49418d828ad3bd0130fa005",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/M18Settings.swift": "fefd01a84dcb161028fb810340aa7e440fab27170257569cc819af60cc090afb",
+        "Packages/ByStorePersistenceIntegrationTests/Package.swift": "dfed208237eee055c63484caf39424ead1d9a492d44f5b33f15cf82474741983",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0021M02WriterBoundaryTests.swift": "e7e1dec5f5840c44a3c80c8beaeac364df37d566f922f3c0ef81cea3259fa1bf",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "763582154576c09c7d214f460176a9c16a66e86710f146315d6e120971183658"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0021/T01",
+          "scope": "0ca7d42dfb614a7c23b9580c0dc5c1c846e87c3206baf4570e6cd1a1cef66855",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0021-20261127-corrective-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0021",
+      "result": "PASS",
+      "revision": "a08aaee2e415ad999012ed44ac4c4ebc4eb07ad2899020ac51d9ede5ae4b503e",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0021",
+      "evidence_id": "BST-CFG-0021-20261127-CORRECTIVE-HARDENING",
+      "method": "BSTCFG0021Tests (19/19) redaction/identity assertions; BSTCFG0021M02WriterBoundaryTests (2/2); full PersistenceIntegration (21/21).",
+      "observation": "M16 diagnostic sentinels remain redacted; actual M02 writer rejects SET-132/133/134 and aliases across current supported scopes; mixed drafts leave rows/revisions unchanged and store close/reopen preserves accepted state. M16 itself has no persisted state.",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Settings/M16Settings.swift": "17bd3797f2a8cd3cf299a70f7721f47f31bfc967e1b5afd5fe9452a6859dfa15",
+        "Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift": "35c8c6bd2480c400efe3cb813ab44fa382b8b334c186008947076b2e0d306937",
+        "Packages/ByStoreDomain/Sources/Operations/WidgetBridgePort.swift": "36b3419ff91aaf1161cfda3f392fbb26cba9857b2ac7d710bfe0f84305b3ef32",
+        "Packages/ByStoreDomain/Tests/BSTWGT0010Tests.swift": "0b403548b77d93d704fa92c66c4f04b12dad917728068e786677a93c5e014800",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "9b4ab0c56b7d321e45e6b8301db0ce0cb522a123eb98940bda21fad5d987432d",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "645343e34b8311dfb66c0e9eb54034bd4ad59ab12e3dbf1d31e57df0d6efc70f",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "606e3ee59046a1c087c71da109ccc00361251f37734e7a5fc82431211eda3eb1",
+        "Packages/ByStoreDomain/Sources/Settings/M03Settings.swift": "d032ca817356f52637f1c400e53ed75b79856fe9c813d5cb78d6b4c0163b6ecd",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "1721a40d058c01dc522f29d2f47586cade16a83cd8c6b381094042fd478b0b10",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/M06Settings.swift": "9c52d5f38ca11c0e4b0d8167b5f6e49d6b0bef7bd209160b84f15a5e0d5c2e8f",
+        "Packages/ByStoreDomain/Sources/Settings/M07Settings.swift": "a2bf22c6415c5f1688c0bcc09a198cebbbab43b758e0335e55ee752a2ea4e8d6",
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "28bc8404b1418dc7a4279cf1b281b52ab2272c29f5dea10365b0b1b09fa60b1d",
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "aaf414bb5bd7e3cf38eea0f9c5295598160a8baa8bc40b719a72439733d9ade7",
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Sources/Settings/M11Settings.swift": "9fa32a69d5379281192608ebad4cbf65ef69e139ab28408443f0634acf7e1ed6",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreDomain/Sources/Settings/M13Settings.swift": "cbd958f634ec55c8981496ad4df783ab0cc3eef9d49418d828ad3bd0130fa005",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/M18Settings.swift": "fefd01a84dcb161028fb810340aa7e440fab27170257569cc819af60cc090afb",
+        "Packages/ByStorePersistenceIntegrationTests/Package.swift": "dfed208237eee055c63484caf39424ead1d9a492d44f5b33f15cf82474741983",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0021M02WriterBoundaryTests.swift": "e7e1dec5f5840c44a3c80c8beaeac364df37d566f922f3c0ef81cea3259fa1bf",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c66772b9aa187887b9a7cd19be5589c7b48ece4e285f388704fab94bab39c040",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "763582154576c09c7d214f460176a9c16a66e86710f146315d6e120971183658"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0021/T15",
+          "scope": "d7d48a0734c311d0945471d3020bb9a89208c41143b9016a9ce8148843b6531a",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {

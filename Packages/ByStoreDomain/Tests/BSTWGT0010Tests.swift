@@ -191,6 +191,17 @@ final class BSTWGT0010Tests: XCTestCase {
             )
         }
 
+        let future = try fixture.projection(generatedAt: fixture.now.addingTimeInterval(1))
+        let staleDisplayQuery = try fixture.query(freshness: .allowStaleDisplay)
+        XCTAssertEqual(future.freshness(at: fixture.now), .futureDated)
+        wgtAssertFailure(.staleGeneration) {
+            _ = try future.validate(
+                for: staleDisplayQuery,
+                at: fixture.now,
+                monotonicNow: fixture.monotonicNow
+            )
+        }
+
         wgtAssertFailure(.invalidInput) {
             _ = try fixture.projection(expiresAt: fixture.generatedAt)
         }

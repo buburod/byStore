@@ -653,15 +653,17 @@ public struct WidgetProjection: Hashable, Sendable, CustomStringConvertible, Cus
         }
 
         let result = freshness(at: now)
-        if query.freshnessRequirement == .currentOnly {
-            switch result {
-            case .current:
-                break
-            case .stale:
-                throw WidgetBridgeFailure.expired(context.scope)
-            case .futureDated:
-                throw WidgetBridgeFailure.stale(context.scope)
-            }
+        switch result {
+        case .current:
+            break
+        case .stale where query.freshnessRequirement == .allowStaleDisplay:
+            break
+        case .stale:
+            throw WidgetBridgeFailure.expired(context.scope)
+        case .futureDated:
+            // A stale display may preserve last-good data, but a generation from the future is
+            // never an accepted historical snapshot.
+            throw WidgetBridgeFailure.stale(context.scope)
         }
         return result
     }

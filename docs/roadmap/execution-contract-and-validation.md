@@ -8,8 +8,14 @@ A scoped implementation request names exact BST task IDs. Follow this repeatable
 2. Read its architecture/structure/decision contracts and verify exact named implementation outputs.
 3. Check `issue-shelves.json`; when relevant, verify and restore only the needed preserved fragments in a disposable
    checkout, in prerequisite order.
-4. Recheck working state and pins; implement only the task's concrete paths and behavior. Establish fixtures/oracles
-   before specialized adaptation and repair unsafe paths before real use.
+4. Recheck branch, HEAD, references, staged and unstaged changes, non-ignored untracked files, linked worktrees and
+   pins. Before the first production or governance edit, create an external recovery snapshot with
+   `scripts/recovery_snapshot.py create`, independently run `verify`, then run `verify-current` against the active
+   repository immediately before accepting the baseline. Require artifact verification, the isolated recovery
+   rehearsal performed by `create`, and current-state verification to pass. Avoid concurrent writers throughout this
+   protected baseline-acceptance interval. Stop if relevant state is excluded, unsupported, incomplete or stale. Then
+   implement only the task's concrete paths and behavior. Establish fixtures/oracles before specialized adaptation
+   and repair unsafe paths before real use.
 5. Run authorized applicable checks. Record exact inputs, commands, results, environment and concise acceptance
    evidence in the task's `implementation_and_validation_evidence` section under a stable evidence ID. Keep raw logs
    outside Git as external artifacts with relative paths and SHA-256 values; resolve their local parent through
@@ -27,6 +33,122 @@ Use `BYSTORE_TASK_TMP_ROOT` for temporary build/test paths in recorded commands.
 checkout, temporary, archive or evidence-root paths. No task authorizes changing references, discovering real secrets,
 contacting holders, Apple/device effects, signing/installing, commits, pushes or distribution unless that later request
 provides the required authorization and gates.
+
+### Verified pre-change recovery snapshots
+
+Before changing tracked files, task records, governance data or generated planning views, preserve the current state
+outside the checkout. Review the exact branch, HEAD, staged and unstaged changes, and non-ignored untracked paths.
+Do not stage, stash, reset, clean or overwrite existing work to prepare a snapshot. Review untracked names for
+credentials or signing material; the recovery tool rejects common credential and key filenames without inspecting
+file contents. Ignored files are excluded and only their count is recorded. Keep credentials, signing keys, caches and
+external data outside the accepted snapshot scope. If excluded state is needed to recover the task, stop and resolve
+the scope before modifying the checkout.
+
+Set the external roots for the current shell, then use a new destination that does not already exist:
+
+```sh
+: "${BYSTORE_RECOVERY_SNAPSHOT_ROOT:?Set this to the approved external recovery-snapshot directory}"
+: "${BYSTORE_TASK_TMP_ROOT:?Set this to the approved external task temporary directory}"
+snapshot="$BYSTORE_RECOVERY_SNAPSHOT_ROOT/<task-id>-<unique-snapshot-id>"
+python3 scripts/recovery_snapshot.py create \
+  --repository "$PWD" \
+  --destination "$snapshot" \
+  --rehearsal-parent "$BYSTORE_TASK_TMP_ROOT"
+python3 scripts/recovery_snapshot.py verify --snapshot "$snapshot"
+python3 scripts/recovery_snapshot.py verify-current \
+  --snapshot "$snapshot" \
+  --repository "$PWD"
+```
+
+`create` writes manifest format 2. It records the exact original Git reference names, object IDs and symbolic targets;
+captures the repository bundle and every linked worktree; preserves each raw index, index entries and supported index
+flags; captures separate staged and unstaged binary patches; and inventories actual tracked file bytes, type, mode
+and symlink target as well as actual non-ignored untracked regular files and symlinks. Existing Git objects are used
+when they reproduce the recorded physical state; otherwise the differing tracked bytes or symlink target are stored
+as referenced payload artifacts. Safe replay configuration is recorded for supported checkout semantics. Null-
+delimited Git output and encoded manifest paths preserve spaces, tabs, newlines, Unicode and leading hyphens. The
+isolated rehearsal verifies exact reference fidelity, required object availability, index state, tracked and
+untracked physical contents, staged and unstaged state, and Git status.
+
+`verify` checks the manifest, checksum, permissions and every referenced artifact. `verify-current` additionally
+compares a format-2 snapshot with the active repository identity, references, linked-worktree inventory, indexes,
+patches, tracked physical contents and untracked state. A successful historical artifact verification does not prove
+that the snapshot still describes the active repository. Format-1 snapshots remain readable as historical artifacts
+and can be replayed under their recorded compatibility contract, but cannot pass `verify-current` because they have no
+current-source fingerprint. Source fingerprint version 2 binds the captured Git directory path, approved replay
+configuration, source index mode and shared-index filename as well as the existing repository state. Earlier format-2
+snapshots without a fingerprint-version field retain their version-1 digest; `verify-current` checks their saved
+replay configuration, index mode and shared-index filename directly instead of reinterpreting that digest. Do not
+rewrite historical snapshots to make them current.
+
+Recovery Git subprocesses remove Git directory, worktree, index and object-database redirectors, injected
+configuration (`GIT_CONFIG`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and numbered key/value variables),
+template selection, external attribute-source overrides and `GIT_DIFF_OPTS`, so patch rendering is stable across
+caller environments. Replay ignores host global and system Git configuration,
+replacement objects and system attributes. Clone explicitly uses the null device as an empty template, preventing
+environment or default template hooks from entering the recovered repository. Source discovery still observes the
+repository's effective local, global and system configuration for read-only inspection; only the explicit replay
+configuration allowlist is persisted. External filter attributes remain a fail-closed source condition, evaluated
+without an environment-selected attribute tree.
+
+The tool detects state changes during capture, rehearsal and immediately before publication. It does not claim an
+atomic filesystem snapshot, and no CLI sequence can prevent a concurrent writer from changing the repository after
+the final current-state check. Avoid concurrent writers until the protected operation has crossed its own recovery
+boundary; rerun `verify-current` immediately before baseline acceptance if time has elapsed or any writer may have
+run. Unmerged indexes, intent-to-add entries, sparse checkout/index states, active external filter attributes,
+Git-reported unsupported file types, credential-like paths, missing source files, unavailable descriptor-relative or
+exclusive-publication primitives, or inconsistent state fail closed.
+Supported assume-unchanged and skip-worktree states retain both their index flags and physical bytes. Git does not
+enumerate every OS filesystem object (for example, a FIFO may be omitted); such objects are outside this Git-state
+contract. If any such object carries task state, the baseline is incomplete and implementation must stop.
+
+A final snapshot is published only after the manifest references every artifact, all content digests and sizes verify,
+the Git bundle validates, and an isolated clone reconstructs each worktree's HEAD, branch, index entries, staged and
+unstaged diffs, untracked contents, modes, symlinks and Git status. A private staging directory is published with an
+exclusive descriptor-relative directory rename, so a destination created after preflight is rejected and left
+untouched. The raw index digest is checked immediately after
+restoration; later Git reads may refresh stat-cache bytes, so their semantic index, diffs and status are checked
+independently. Failed and interrupted captures remain in a distinctly named `.incomplete-*` directory and cannot
+pass `verify`. Never use hashes, status text, a diff summary or an unreferenced payload as a substitute for the actual
+contents. A failed create, verify or rehearsal blocks implementation until a valid baseline is established.
+
+The recoverable scope is Git state plus the listed untracked content and modes. It does not preserve ownership, ACLs,
+extended attributes, timestamps, ignored files, credentials, signing keys or external data. A snapshot must remain
+outside the active repository and use owner-only directory and artifact permissions. Keep snapshots under the
+approved local recovery root; do not upload repository contents. Rehearsal must use a new isolated destination and
+must never write over an active worktree.
+
+#### BST-CFG-0021 recovery integrity correction
+
+The prior procedure was an assistant-generated manual sequence, not a reusable repository utility. Its manifest
+recorded SHA-256 values for the two untracked M16 files but did not bind those records to verified payload artifacts
+or an actual recovery rehearsal. An isolated fixture reproduces the consequence: the hash-only check passes while
+replay omits both untracked paths. The raw pre-fix reproduction is retained under
+`BYSTORE_EVIDENCE_ROOT/BST-CFG-0021-recovery-snapshot/pre-fix-hash-only-reproduction-safe-20261127T170824Z`.
+The original command transcript was not retained, so the fixture reproduces the identified manifest/rehearsal
+omission rather than claiming to replay an unavailable command log.
+
+The original corrective report said the pre-correction contents were absent. A bounded review found that the original
+snapshot also held both exact files under its nested `worktree/` directory, although neither payload was referenced by
+the manifest. Exact contents were recovered from that location and linked to the original manifest in the separate
+artifact `BYSTORE_RECOVERY_SNAPSHOT_ROOT/BST-CFG-0021-historical-pre-correction-20261127T165443Z`:
+
+| Original relative path | SHA-256 | Result |
+| --- | --- | --- |
+| `Packages/ByStoreDomain/Sources/Settings/M16Settings.swift` | `973321a708cfd74299e63583f73a79089e1080d8c65be63befce216818863f7b` | Exact digest match |
+| `Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift` | `33a87e2b61fc45e0ff401fb0657d7d874d04692651073a4d39c24d2852bf68ae` | Exact digest match |
+
+The original snapshot remains unchanged and was not retroactively marked complete. The all-worktree emergency
+baseline created before changing this procedure is identified in
+`BYSTORE_EVIDENCE_ROOT/BST-CFG-0021-recovery-snapshot/emergency-baseline.json`. The final current-source baseline
+and its independent all-worktree rehearsal are recorded in
+`BYSTORE_EVIDENCE_ROOT/BST-CFG-0021-recovery-snapshot/current-state-baseline.json`.
+
+The snapshot tool's regressions live in `scripts/tests/test_recovery_snapshot.py`; run them with
+`python3 -m unittest scripts.tests.test_recovery_snapshot` and the full tooling suite with
+`python3 -m unittest discover -s scripts/tests`. This is documented workflow enforcement, not an automatic hook on
+every possible file writer. `create`, `verify` and `verify-current` are explicit commands; they do not lock the
+repository or block later writers.
 
 Keep this roadmap as the only task authority. New evidence can refine private paths, add bounded remediation or
 supersede a task with retained ID/replacement; it cannot delete parity, recycle IDs, silently alter contracts or create
