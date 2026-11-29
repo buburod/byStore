@@ -34,6 +34,150 @@ checkout, temporary, archive or evidence-root paths. No task authorizes changing
 contacting holders, Apple/device effects, signing/installing, commits, pushes or distribution unless that later request
 provides the required authorization and gates.
 
+### Immutable external evidence publication
+
+Write validation output to a fresh working file under `BYSTORE_TASK_TMP_ROOT`; do not redirect a command into a
+receipt-referenced path. After the process has exited and closed that output, publish it with
+`python3 scripts/publish_evidence.py`. Generate a run identity with a UUID rather than relying on a timestamp alone,
+and include it in the relative destination. Pass the observed command exit code and `--validation-complete`. The tool
+streams and verifies the finalized candidate, uses descriptor-relative no-follow traversal, stages in the destination
+directory, and uses Darwin's `renameatx_np(RENAME_EXCL)` to promote the staged file without replacing an existing
+name or retaining a staging hard-link alias. It synchronizes the staging directory entry, staged file, and parent
+directory after promotion, then verifies the final inode, digest, and single-link state. An existing artifact is
+reusable only when it is a regular single-link file with identical bytes and its state can be reverified; a conflicting
+path, symlink, or unaccounted hard-link alias is rejected without changing existing bytes. If promotion occurred but
+a required durability or final-identity check fails, publication is reported as uncertain and requires an exact retry
+or operator reconciliation. Only the publisher's still-identical staging file may be removed automatically; residual
+or ambiguous staging entries are left for inspection, never deleted by filename pattern. The result includes the
+relative path, size, digest, publication disposition, and validation exit code. On hosts without the supported
+descriptor-relative exclusive rename, the publisher fails closed.
+
+For example, after setting the configured roots in the current shell:
+
+```sh
+run_id="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+candidate="$BYSTORE_TASK_TMP_ROOT/$run_id-domain-tests.log"
+validation_exit_code=0
+swift test --package-path Packages/ByStoreDomain >"$candidate" 2>&1 || validation_exit_code=$?
+python3 scripts/publish_evidence.py \
+  --candidate "$candidate" \
+  --path "BST-CFG-XXXX/$run_id/domain-tests.log" \
+  --validation-exit-code "$validation_exit_code" \
+  --validation-complete
+```
+
+Record a nonzero validation exit as a failed result, never as PASS; the publisher reports `validation_result` as
+`failed` and retains the command exit code. Publish artifacts before writing the canonical task record or structured
+governance receipt; verify the returned digest and then run the external evidence checker. If
+receipt creation fails, the immutable artifact may remain unreferenced and can be safely reused or referenced by a
+later canonical update. This procedure prevents replacement through the repository publisher, not modification by
+arbitrary external processes with write access to the evidence volume; the checker remains the tamper detector.
+
+### Historical evidence compromise dispositions
+
+An integrity exception is a separate, exact disposition record; it never edits or removes the original validation
+receipt, artifact reference, or expected digest. The canonical checker accepts a disposition only when the exact
+task, receipt generation, artifact ID, normalized relative path, expected digest, observed digest, incident, preserved
+artifact and manifest, recovery investigation, approval scope, and replacement qualification all match. The active
+allowlist is incident-specific and bounded in checker code as well as governance data. An approval record is evidence
+of the supplied explicit authorization, not a cryptographic signature unless one is actually present. Any other
+mismatch, missing artifact, invalid or broadened disposition, or compromised artifact used as active qualification
+fails closed.
+
+`VERIFIED` means the observed bytes match the original expected digest. `HISTORICALLY_COMPROMISED` means they do not
+match, but a valid exact disposition accounts for the historical incident; it is never counted as verified and cannot
+satisfy an active gate or named-output receipt. Current qualification must come from an independent current receipt
+whose exact current-source tests and obligations verify. A disposition may preserve the incident and its uncertainty
+without establishing byte recovery; the integrity report must expose both the accepted historical exception count and
+the separate recovery-completeness state. No new mismatch inherits a prior approval.
+
+#### BST-CFG-0023 evidence-integrity correction, 2026-11-29
+
+The only authorized historical dispositions are for generation 2 of receipt
+`BST-CFG-0023-20261129-CORRECTIVE-T01-T15`, incident
+`BST-CFG-0023-evidence-integrity-20261129T115504Z-e4c52f0b`, under approval
+`BST-CFG-0023-EXPLICIT-HISTORICAL-EVIDENCE-AUTH-20261129`:
+
+| Artifact | Relative path | Original expected SHA-256 | Observed SHA-256 | Disposition |
+| --- | --- | --- | --- | --- |
+| `focused-domain` | `BST-CFG-0023/20261129-corrective/focused-domain.log` | `070ef3e109a8c310a3b43ae3008fdab9ec8218468debdfec3d1e63d013ec2e4b` | `f497dc39c523cc54728fccb5439bfb0607d9f117697d2fd217b10c24627d25af` | `BST-CFG-0023-G2-FOCUSED-DOMAIN-HISTORICALLY-COMPROMISED` |
+| `domain-suite` | `BST-CFG-0023/20261129-corrective/domain-suite.log` | `5f82c3aae873a66965cb8e49796b3f97ca21fec255aa1ccbea2f6a95a94b94ad` | `bc5971d867af1a4adda611b4aa3e6db8132b8e45f97df06076acfff199595917` | `BST-CFG-0023-G2-DOMAIN-SUITE-HISTORICALLY-COMPROMISED` |
+
+The original generation-2 receipt and its expected digests remain intact. The preserved incident bundle is
+`BST-CFG-0023-evidence-integrity-20261129T115504Z-e4c52f0b` (manifest SHA-256
+`5330d74217f18881ec4ec4c082ad8f7a72f781f27dc69f0bc697d8c54309fd1c1`); the analysis bundle is
+`BST-CFG-0023-evidence-analysis-20261129T120321Z-e2a207ff` (manifest SHA-256
+`3b7e7a7e7c9f45f2ce90aaf7c9a92635debdfa61ea591ae5ae1b39ebc431208a`); and the corrective preservation bundle is
+`BST-CFG-0023-evidence-resolution-preservation-20261129T142558Z` (manifest SHA-256
+`a84317201d583c17f8cb41d8c6656d5e92024ae811e59c97a255b14c8ed6814b`). The supplied authorization attachment SHA-256
+is `febab78b8c1c25bec7709f6e370fd0bf83922c316bc5624c5f12423048bff51d`. The two original bytes were not recovered;
+the cause remains unknown and historical byte recovery remains `INCOMPLETE`. The generation-2 Python artifact is not
+dispositioned.
+
+The prior publisher defect was reproduced only in an isolated disposable fixture using preserved publisher source
+SHA-256 `b0d743ef4d72164599cc7b09c14513e1233568b5965c6c9ce1f2d160442940ec`. A destination with a fabricated
+staging-looking alias and another outside hard link had link count 3; the old publisher incorrectly returned
+`reused-identical` instead of raising `UnsafeEvidencePath`. Destination bytes before and after were the same
+(`ffffa81bdd7c79b99ffd928cf9f62a518f344988e20a477c0584df5b60ac2d23`). The complete raw failing reproduction is
+published at `BST-CFG-0023/evidence-integrity/1c799294-22d3-445c-be77-d960ff3b7e35/pre-fix-hardlink-regression.log`
+(SHA-256 `d3a24cfa50409a5cec56487ba4dffb295a2fcea9e8c9e91af824b1507757662c`, expected reproducer exit 1).
+
+The correction rejects any unaccounted multi-link destination, drops filename-pattern trust, and promotes a staged
+file using Darwin descriptor-relative `renameatx_np(RENAME_EXCL)`. It syncs the stage directory entry, staged file,
+and parent directory after promotion, then verifies destination inode, digest, and `nlink == 1`. Rename removes the
+staging name atomically, so there is no persistent hard-link alias or post-removal sync gap. Pre-promotion cleanup
+only removes the still-identical file created by that invocation and syncs the directory; ambiguous residual entries
+are left for inspection. If post-promotion durability or identity is uncertain, the operation reports uncertainty;
+an exact retry rechecks and syncs an identical destination. The implementation supports this no-replace operation on
+Darwin and fails closed when unavailable. It does not prevent arbitrary external writers with volume access from
+modifying files; the checker remains the detector.
+
+The post-fix run's exact source identities were:
+
+| Source | SHA-256 |
+| --- | --- |
+| `scripts/publish_evidence.py` | `7e42c107e46cf42c426238b70d9a16317201dd67c44653a01e4da66c58a349f5` |
+| `scripts/tests/test_publish_evidence.py` | `b8f91e74fcd88663e3392d9f136c711dfc4b3a2ea6758f02ee054c930ced788e` |
+| `scripts/evidence_integrity.py` | `29f6f41056ac2de448dd279bcd01046a2afb5bbfcc448da898ec05f04c0df3f0` |
+| `scripts/tests/test_evidence_integrity.py` | `a575d505fae7f0a43f3a35395435161ae1450cc6b89f69eff4af58cbdc09236a` |
+| `scripts/check_task_index.py` | `5d8ae24e5282e76ca7acd0c53ce8368f8f0ab9b18ebe544f168c85b418d98b95` |
+| `scripts/tests/test_check_task_index.py` | `76592145f85f78e16009fef4872476b055b5beff858227955dd32a17a42582bd` |
+
+The post-fix combined publisher and disposition regression command was
+`python3 -m unittest -v scripts.tests.test_publish_evidence scripts.tests.test_evidence_integrity`: 40/40 passed.
+Its raw log is `BST-CFG-0023/evidence-integrity/8cde2343-4cda-4d65-b1c0-007ef9c539e1/publisher-integrity-regressions.log`
+(SHA-256 `61958556a75171f1ce183e3048e8241f719930a9a6a99921784a927dbd8f19ee`). The complete Python tooling suite
+`python3 -m unittest discover -s scripts/tests -v` passed 189/189 when `BYSTORE_TASK_TMP_ROOT` was set to the approved
+external task-temp root; its raw log is
+`BST-CFG-0023/evidence-integrity/c0fa8944-cf0a-440a-a1bf-7230b048bab8/python-tooling-suite.log` (SHA-256
+`3f719d1d2ae3030c0880ddccf2167062ca356d699c988171931374897b894625`). An earlier unconfigured attempt fell back to
+the host temporary path and the recovery tests correctly rejected its symlinked path components; rerunning with the
+supported external root passed without weakening no-follow checks.
+
+The final `python3 scripts/check_task_index.py --write --check-external-evidence --json` audit exited 0 and verified
+939 artifact references across 379 unique paths: 937 digest-verified and exactly two `HISTORICALLY_COMPROMISED`,
+with zero missing artifacts, unresolved mismatches, invalid dispositions, invalid approvals, or compromised active
+qualification artifacts. Integrity policy is `PASS`; historical byte recovery is `INCOMPLETE`. Independent current
+receipt `BST-CFG-0023-20261129-CORRECTIVE-FINAL-T01-T15` verified all 19 artifacts and current-source bindings for
+T01/T15. T14 remains blocked because `xcrun simctl list -j runtimes` returned zero runtimes. The final audit log is
+`BST-CFG-0023/evidence-integrity/b44a22be-a841-4318-b4dd-5b5513a21436/final-audit.log` (SHA-256
+`e60e0671a191c6ff9344ecce4b0a9c525c60bb0fea9ce30092e4e36ca2bc186f`). The 8/8 shelf check log is
+`BST-CFG-0023/evidence-integrity/3682690d-7067-4278-ba53-6d560c28c0a1/shelf-archives.log` (SHA-256
+`db42a3e1738c3e28c733dc1e57fb85586311f28a96d5de57f6245a3e8ea1f6b2`).
+
+The tooling check remains 67/69 only for the established host mismatch (pinned macOS 27.2/build 26B123; observed
+27.2.1/build 26B131); its raw JSON is
+`BST-CFG-0023/evidence-integrity/2278ffb5-1956-4b83-a3ad-ff9ef1e66c0e/tool-check.json` (SHA-256
+`ff5317438d9f23b000721a6e26406c05d09947c1154aa05d49430fac2040b9b7`). The runtime inventory is
+`BST-CFG-0023/evidence-integrity/0959682b-a6cb-48bf-a963-af475de8bcf8/simulator-runtimes.json` (SHA-256
+`aca2767cbe4904c2172e617846a8f94138acd1ed5ac91866ecbe3ef5ecfeca90`).
+
+An intermediate audit correctly failed closed after a temporary attempt placed tooling evidence inside the preserved
+BST-CFG-0023 task evidence array; that changed the historical evidence identity. The temporary record was removed,
+the original three task evidence records remain intact, and the final audit above returned to `PASS`. The rejected
+audit output remains preserved at `BST-CFG-0023/evidence-integrity/6ce85d19-577c-410d-8963-dc2c751f8210/final-audit.log`
+(SHA-256 `f5ac9368d6acb65cea7239ec9f90461cf233e3c6ee7ad52d14b3196aa446c92e`, publisher recorded exit 1).
+
 ### Verified pre-change recovery snapshots
 
 Before changing tracked files, task records, governance data or generated planning views, preserve the current state

@@ -23151,6 +23151,105 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0023-20261128-local": {
+      "kind": "execution",
+      "owner": "BST-CFG-0023",
+      "result": "PASS",
+      "revision": "2d3bbe58972bd1bf7887d23778893556e00d042776d1fd2b912ca1853811f01a",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS and Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0023",
+      "evidence_id": "BST-CFG-0023-20261128-T01-T15",
+      "method": "BYSTORE_TASK_TMP_ROOT at the configured external scratch root; swift test --package-path Packages/ByStoreDomain --filter BSTCFG0023Tests (8/8); swift test --package-path Packages/ByStoreDomain (690/690); swift test --package-path Packages/ByStoreWorkflows (46/46); swift test --package-path Packages/ByStoreInfrastructure (211 executed, one existing skip); swift test --package-path Packages/ByStoreWidgetShared (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --filter BSTCFG0023SessionWriterBoundaryTests (1/1); full PersistenceIntegration (25/25).",
+      "observation": "T01 and T15 PASS on current source for the exact session-only settings output. T14 remains blocked: the app-hosted test bundle compiled but no compatible Simulator runtime was installed. No live M18 UI/watcher or OS security-scope behavior is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SessionSettings.swift": "e3bcb1103fdbda6d06f6f9c89d0c801f72193bc9b3f528ebf75bff324f233e3e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0023Tests.swift": "70a3e1e2b7de4fe70eac87f010ae17c323535083f2b4298980f2765443a27890",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0023SessionWriterBoundaryTests.swift": "992a4cd13d36c7892ca9d0a0c79f050a68b3e7011d50a5939098324674f7403c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0023/T01",
+          "scope": "905630793c3890f298c8b70fdea9c6d4ea96fe5498ff3bb84e21a8dad7c9e676",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0023/T15",
+          "scope": "23f3458a530db012a60891df129d0af9a3b89a56c6480bbc7b93319288bdcdfc",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0023-20261129-corrective": {
+      "kind": "execution",
+      "owner": "BST-CFG-0023",
+      "result": "PASS",
+      "revision": "ff710f5c92d8c1e4b702fc87cfb50a35b45ba2343fc82884d2a773f9f1481ec1",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0023",
+      "evidence_id": "BST-CFG-0023-20261129-CORRECTIVE-T01-T15",
+      "method": "Focused Domain 8/8; focused PersistenceIntegration 2/2; full Domain 690/690; Workflows 46/46; Infrastructure 211 executed (210 pass, one existing skip); WidgetShared 1/1; PersistenceIntegration 26/26; configured Python roadmap suite 146/146; generic iOS/Simulator builds and app-hosted build-for-testing.",
+      "observation": "Current-source T01 and T15 PASS for the exact memory-only session boundary. SET-179…187 absent from the actual M02 registry; typed valid probes cover eight representable settings, SET-183 has no SettingValue equivalent. M18 returns session identities unconsumed and no shared migration-to-session or persistence bridge exists. Independent inert compatibility metadata remains opaque through PrivateStore reopen and an unrelated M02 write. No production changes. T14 remains BLOCKED because no Simulator runtime is installed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SessionSettings.swift": "e3bcb1103fdbda6d06f6f9c89d0c801f72193bc9b3f528ebf75bff324f233e3e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0023Tests.swift": "339f7be190fd52a9bb4e75ce2fb4dfe655be29f158fb6413a554989e6d018791",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0023SessionWriterBoundaryTests.swift": "4d991750f475703f66dbe1050b81c63d9d655c221b1d239c2df92c47a2777a26"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0023/T01",
+          "scope": "82ba3003d8bb17df3cdaf2a2c2fefa19eeb277f31495d7b1e8ddd786a38f0f6f",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0023/T15",
+          "scope": "c0fbb5388d727a687495863491445285a5920741da0393e8cbb19d6f73771eec",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0023-20261129-corrective-final": {
+      "kind": "execution",
+      "owner": "BST-CFG-0023",
+      "result": "PASS",
+      "revision": "64ae5bdcb0f8933951b530ff5b8eb74af95381b9fa5f746dcbf5d80369c764c2",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0023",
+      "evidence_id": "BST-CFG-0023-20261129-CORRECTIVE-FINAL-T01-T15",
+      "method": "Focused Domain 8/8 and focused PersistenceIntegration 2/2 after the final test correction; full Domain 690/690, Workflows 46/46, Infrastructure 211 executed (210 passed, one existing skip), WidgetShared 1/1, full PersistenceIntegration 26/26, configured Python roadmap tests 146/146; generic unsigned iOS/Simulator builds and app-hosted build-for-testing.",
+      "observation": "Final-source T01 and T15 pass for the exact memory-only session boundary. The session-specific migration test now compares complete results across three input permutations alongside active SET-071 and rejects conflicting duplicate values. All nine session identities remain absent from M02 durable descriptors; SET-183 is not representable as a SettingValue. M18 returns them unconsumed; no shared migration-to-session or persistence bridge exists. Separately seeded inert metadata remains opaque through store reopen and unrelated writes; no handoff is claimed. No production code changed. T14 remains blocked because no Simulator runtime is installed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Settings/SessionSettings.swift": "e3bcb1103fdbda6d06f6f9c89d0c801f72193bc9b3f528ebf75bff324f233e3e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0023Tests.swift": "abf86c13b71e02491ec17e1c04589d0d0ba4e87f95dee249e08f257c2614fa90",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0023SessionWriterBoundaryTests.swift": "4d991750f475703f66dbe1050b81c63d9d655c221b1d239c2df92c47a2777a26"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0023/T01",
+          "scope": "82ba3003d8bb17df3cdaf2a2c2fefa19eeb277f31495d7b1e8ddd786a38f0f6f",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0023/T15",
+          "scope": "c0fbb5388d727a687495863491445285a5920741da0393e8cbb19d6f73771eec",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
@@ -25033,5 +25132,121 @@
         }
       ]
     }
+  },
+  "historical_evidence_integrity": {
+    "version": 1,
+    "approvals": [
+      {
+        "id": "BST-CFG-0023-EXPLICIT-HISTORICAL-EVIDENCE-AUTH-20261129",
+        "kind": "explicit-user-authorization",
+        "approver": "Requesting user (recorded in supplied task attachment; identity not cryptographically authenticated)",
+        "statement": "Explicit authorization applies only to the two listed BST-CFG-0023 generation-2 artifacts; original receipts and expected digests remain unchanged; no other artifact or future mismatch is authorized.",
+        "cryptographic_signature": null,
+        "authorization_source": {
+          "path": "approval/source-request.txt",
+          "sha256": "febab78b8c1c25bec7709f6e370fd0bf83922c316bc5624c5f12423048bff51d",
+          "identity": "Supplied task attachment; no cryptographic signer identity claimed."
+        },
+        "preservation_manifest": {
+          "bundle_id": "BST-CFG-0023-evidence-resolution-preservation-20261129T142558Z",
+          "path": "BST-CFG-0023-evidence-resolution-preservation-20261129T142558Z/preservation-manifest.json",
+          "sha256": "a84317201d583c17f8cb41d8c6656d5e92024ae811e59c97a255b14c8ed6814b"
+        },
+        "scope": [
+          {
+            "task_id": "BST-CFG-0023",
+            "receipt_id": "BST-CFG-0023-20261129-CORRECTIVE-T01-T15",
+            "receipt_generation": 2,
+            "artifact_id": "focused-domain",
+            "artifact_path": "BST-CFG-0023/20261129-corrective/focused-domain.log",
+            "original_expected_sha256": "070ef3e109a8c310a3b43ae3008fdab9ec8218468debdfec3d1e63d013ec2e4b",
+            "observed_sha256": "f497dc39c523cc54728fccb5439bfb0607d9f117697d2fd217b10c24627d25af",
+            "disposition_id": "BST-CFG-0023-G2-FOCUSED-DOMAIN-HISTORICALLY-COMPROMISED"
+          },
+          {
+            "task_id": "BST-CFG-0023",
+            "receipt_id": "BST-CFG-0023-20261129-CORRECTIVE-T01-T15",
+            "receipt_generation": 2,
+            "artifact_id": "domain-suite",
+            "artifact_path": "BST-CFG-0023/20261129-corrective/domain-suite.log",
+            "original_expected_sha256": "5f82c3aae873a66965cb8e49796b3f97ca21fec255aa1ccbea2f6a95a94b94ad",
+            "observed_sha256": "bc5971d867af1a4adda611b4aa3e6db8132b8e45f97df06076acfff199595917",
+            "disposition_id": "BST-CFG-0023-G2-DOMAIN-SUITE-HISTORICALLY-COMPROMISED"
+          }
+        ]
+      }
+    ],
+    "dispositions": [
+      {
+        "id": "BST-CFG-0023-G2-FOCUSED-DOMAIN-HISTORICALLY-COMPROMISED",
+        "status": "ACTIVE",
+        "incident_id": "BST-CFG-0023-evidence-integrity-20261129T115504Z-e4c52f0b",
+        "task_id": "BST-CFG-0023",
+        "receipt_id": "BST-CFG-0023-20261129-CORRECTIVE-T01-T15",
+        "receipt_generation": 2,
+        "artifact_id": "focused-domain",
+        "artifact_path": "BST-CFG-0023/20261129-corrective/focused-domain.log",
+        "original_expected_sha256": "070ef3e109a8c310a3b43ae3008fdab9ec8218468debdfec3d1e63d013ec2e4b",
+        "observed_sha256": "f497dc39c523cc54728fccb5439bfb0607d9f117697d2fd217b10c24627d25af",
+        "approval_id": "BST-CFG-0023-EXPLICIT-HISTORICAL-EVIDENCE-AUTH-20261129",
+        "preservation": {
+          "bundle_id": "BST-CFG-0023-evidence-resolution-preservation-20261129T142558Z",
+          "manifest_path": "BST-CFG-0023-evidence-resolution-preservation-20261129T142558Z/preservation-manifest.json",
+          "manifest_sha256": "a84317201d583c17f8cb41d8c6656d5e92024ae811e59c97a255b14c8ed6814b",
+          "artifact_path": "receipt-artifacts/generation-2/BST-CFG-0023/20261129-corrective/focused-domain.log",
+          "artifact_sha256": "f497dc39c523cc54728fccb5439bfb0607d9f117697d2fd217b10c24627d25af",
+          "authorization_sha256": "febab78b8c1c25bec7709f6e370fd0bf83922c316bc5624c5f12423048bff51d"
+        },
+        "recovery": {
+          "evidence_path": "prior-analysis/historical-recovery-results-final.json",
+          "evidence_sha256": "d2f39d84e186ceab8f559538977cf9aac000744f8597c885f067a5fa7b9ab578",
+          "outcome": "original-bytes-not-recovered",
+          "cause": "unknown"
+        },
+        "replacement_qualification": {
+          "receipt_id": "BST-CFG-0023-20261129-CORRECTIVE-FINAL-T01-T15",
+          "receipt_generation": 3,
+          "obligations": [
+            "BST-CFG-0023/T01",
+            "BST-CFG-0023/T15"
+          ]
+        }
+      },
+      {
+        "id": "BST-CFG-0023-G2-DOMAIN-SUITE-HISTORICALLY-COMPROMISED",
+        "status": "ACTIVE",
+        "incident_id": "BST-CFG-0023-evidence-integrity-20261129T115504Z-e4c52f0b",
+        "task_id": "BST-CFG-0023",
+        "receipt_id": "BST-CFG-0023-20261129-CORRECTIVE-T01-T15",
+        "receipt_generation": 2,
+        "artifact_id": "domain-suite",
+        "artifact_path": "BST-CFG-0023/20261129-corrective/domain-suite.log",
+        "original_expected_sha256": "5f82c3aae873a66965cb8e49796b3f97ca21fec255aa1ccbea2f6a95a94b94ad",
+        "observed_sha256": "bc5971d867af1a4adda611b4aa3e6db8132b8e45f97df06076acfff199595917",
+        "approval_id": "BST-CFG-0023-EXPLICIT-HISTORICAL-EVIDENCE-AUTH-20261129",
+        "preservation": {
+          "bundle_id": "BST-CFG-0023-evidence-resolution-preservation-20261129T142558Z",
+          "manifest_path": "BST-CFG-0023-evidence-resolution-preservation-20261129T142558Z/preservation-manifest.json",
+          "manifest_sha256": "a84317201d583c17f8cb41d8c6656d5e92024ae811e59c97a255b14c8ed6814b",
+          "artifact_path": "receipt-artifacts/generation-2/BST-CFG-0023/20261129-corrective/domain-suite.log",
+          "artifact_sha256": "bc5971d867af1a4adda611b4aa3e6db8132b8e45f97df06076acfff199595917",
+          "authorization_sha256": "febab78b8c1c25bec7709f6e370fd0bf83922c316bc5624c5f12423048bff51d"
+        },
+        "recovery": {
+          "evidence_path": "prior-analysis/historical-recovery-results-final.json",
+          "evidence_sha256": "d2f39d84e186ceab8f559538977cf9aac000744f8597c885f067a5fa7b9ab578",
+          "outcome": "original-bytes-not-recovered",
+          "cause": "unknown"
+        },
+        "replacement_qualification": {
+          "receipt_id": "BST-CFG-0023-20261129-CORRECTIVE-FINAL-T01-T15",
+          "receipt_generation": 3,
+          "obligations": [
+            "BST-CFG-0023/T01",
+            "BST-CFG-0023/T15"
+          ]
+        }
+      }
+    ]
   }
 }

@@ -15,6 +15,7 @@ import tarfile
 
 import issue_shelves
 import roadmap_lifecycle as lifecycle
+import evidence_integrity
 from roadmap_lifecycle import PlanError, require
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,35 +122,17 @@ def validate_task_evidence_metadata(cards):
                 paths.add(path)
 
 
-def verify_external_task_artifacts(cards, explicit_root=None, environ=None):
+def verify_external_task_artifacts(cards, explicit_root=None, environ=None, policy=None, *, return_report=False):
     """Check external task artifact hashes and return failures by stable evidence ID."""
-    environment = os.environ if environ is None else environ
-    records = [record for card in cards.values()
-               for record in card.row.get("implementation_and_validation_evidence", [])
-               if record.get("external_artifacts")]
-    if not records:
-        return 0, {}
-    root_variables = {record["external_artifact_root_environment"] for record in records}
-    require(len(root_variables) == 1, "External task artifacts require one configured root per check")
-    variable = next(iter(root_variables))
-    configured = explicit_root or environment.get(variable)
-    require(isinstance(configured, (str, Path)) and str(configured).strip(),
-            f"Set {variable} or pass --external-evidence-root to verify external task artifacts")
-    external_root = Path(configured).expanduser().resolve()
-    verified = 0
-    failures = {}
-    for record in records:
-        for artifact in record["external_artifacts"]:
-            path = (external_root / PurePosixPath(artifact["path"])).resolve()
-            if not path.is_relative_to(external_root) or not path.is_file():
-                failures[record["evidence_id"]] = f"Missing external evidence artifact {artifact['id']}"
-                continue
-            actual = hashlib.sha256(path.read_bytes()).hexdigest()
-            if actual != artifact["sha256"]:
-                failures[record["evidence_id"]] = f"External evidence digest drift for {artifact['id']}"
-            else:
-                verified += 1
-    return verified, failures
+    try:
+        report = evidence_integrity.audit_external_evidence(
+            cards, policy or {}, explicit_root, environ)
+    except evidence_integrity.IntegrityError as error:
+        raise PlanError(str(error)) from error
+    failures = dict(report.failures_by_evidence)
+    if return_report:
+        return report.digest_verified, failures, report
+    return report.digest_verified, failures
 
 
 @dataclass(frozen=True)
@@ -731,7 +714,7 @@ def check_transfers(cards, policy, release_scope):
 
 
 def validate(root, cards, policy, old, positions, sources, decisions, *, refresh=False, shelves=None,
-             external_evidence_failures=None):
+             external_evidence_failures=None, external_evidence_audit=None):
     validate_portable_documentation(root)
     validate_task_evidence_metadata(cards)
     require(policy["version"] == 2, "Unsupported roadmap governance schema")
@@ -759,12 +742,35 @@ def validate(root, cards, policy, old, positions, sources, decisions, *, refresh
     check_requirements(cards, policy["requirements"], sources)
     ancestors = check_terminal(cards, graph, order, policy)
     obligations = lifecycle.definitions(cards)
+    integrity_registry = evidence_integrity.validate_registry(cards, policy)
+    require(not integrity_registry.errors and not integrity_registry.disposition_errors
+            and not integrity_registry.approvals_errors,
+            "Invalid historical evidence integrity registry: "
+            + "; ".join(integrity_registry.errors + list(integrity_registry.disposition_errors.values())
+                         + integrity_registry.approvals_errors))
     subjects = ancestors | {order[-1]}
     check_transfers(cards, policy, subjects)
     for obligation in obligations.values():
         require(obligation.owner in subjects, f"{obligation.key}: qualification owner is outside release coverage")
+    lifecycle_evidence_failures = dict(integrity_registry.lifecycle_invalidations)
+    lifecycle_evidence_failures.update(external_evidence_failures or {})
     results = lifecycle.evaluate(root, cards, old, obligations, policy["validation_evidence"],
-                                external_evidence_failures)
+                                lifecycle_evidence_failures)
+    if external_evidence_audit is not None:
+        evidence_integrity._finalize_current_qualification(
+            external_evidence_audit, cards, policy, integrity_registry,
+            external_evidence_audit.artifact_results, results)
+        external_evidence_audit.integrity_policy_result = (
+            "PASS"
+            if external_evidence_audit.current_qualification_valid
+            and external_evidence_audit.compromised_active_qualification == 0
+            and external_evidence_audit.invalid_dispositions == 0
+            and external_evidence_audit.invalid_approvals == 0
+            and external_evidence_audit.missing_artifacts == 0
+            and external_evidence_audit.unresolved_digest_mismatches == 0
+            and not external_evidence_audit.errors
+            else "FAIL"
+        )
     readiness, missing = check_states(root, cards, order, outputs, obligations, results, decisions, order[-1], refresh)
     return order, graph, missing, readiness, ancestors
 
@@ -951,11 +957,13 @@ def main():
         cards = read_cards({str(p.relative_to(root)): p.read_text() for p in (root / ROADMAP).glob("tasks-*.md")})
         validate_task_evidence_metadata(cards)
         if args.check_external_evidence:
-            external_artifact_count, external_evidence_failures = verify_external_task_artifacts(
-                cards, args.external_evidence_root)
+            policy = decode((root / GOVERNANCE).read_text())
+            external_artifact_count, external_evidence_failures, external_evidence_audit = \
+                verify_external_task_artifacts(cards, args.external_evidence_root, policy=policy,
+                                               return_report=True)
         else:
-            external_artifact_count, external_evidence_failures = None, None
-        policy = decode((root / GOVERNANCE).read_text())
+            external_artifact_count, external_evidence_failures, external_evidence_audit = None, None, None
+            policy = decode((root / GOVERNANCE).read_text())
         shelf_registry = root / issue_shelves.REGISTRY
         if "issue_shelf_registry" in policy:
             require(policy["issue_shelf_registry"] == issue_shelves.REGISTRY and shelf_registry.is_file(),
@@ -964,7 +972,8 @@ def main():
         old, positions = baseline(root)
         order, graph, missing, readiness, ancestors = validate(
             root, cards, policy, old, positions, required_sources(root), accepted_decisions(root),
-            refresh=args.write, shelves=shelves, external_evidence_failures=external_evidence_failures)
+            refresh=args.write, shelves=shelves, external_evidence_failures=external_evidence_failures,
+            external_evidence_audit=external_evidence_audit)
         if args.write:
             write_cards(root, cards)
         check_views(root, render(cards, policy, order, graph, missing, readiness, ancestors), args.write)
@@ -985,6 +994,7 @@ def main():
             results["registered_shelves"] = len(shelves["shelves"])
         if external_artifact_count is not None:
             results["verified_external_evidence_artifacts"] = external_artifact_count
+            results["external_evidence_integrity"] = external_evidence_audit.as_json()
         if inspect_shelves:
             require(shelves is not None, "Missing canonical issue shelf registry")
             shelf_root = issue_shelves.configured_root(shelves, args.shelf_root)
@@ -1011,6 +1021,9 @@ def main():
                   f"{results['historical']} frozen positions, {impl['READY']} READY, {len(ancestors)} terminal ancestors.")
         if external_evidence_failures:
             print(f"External evidence invalidated: {external_evidence_failures}", file=sys.stderr)
+        if external_evidence_audit is not None and \
+                external_evidence_audit.integrity_policy_result != "PASS":
+            print("External evidence integrity policy failed", file=sys.stderr)
             return 1
         return 0
     except (PlanError, KeyError, TypeError, AttributeError, OSError, subprocess.CalledProcessError,

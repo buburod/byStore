@@ -252,6 +252,75 @@ class RoadmapValidatorTests(unittest.TestCase):
         self.assertEqual(results[BASE + "/T01"].status, "STALE")
         self.assertEqual(results[REPAIR + "/T01"].status, "PENDING")
 
+    def test_external_task_evidence_reports_every_mismatch_in_a_receipt(self):
+        evidence = self.row(BASE)["implementation_and_validation_evidence"][0]
+        evidence["external_artifact_root_environment"] = "BYSTORE_EVIDENCE_ROOT"
+        artifact_root = self.root / "external"
+        artifact_root.mkdir()
+        artifacts = []
+        for artifact_id, relative, content, expected in (
+            ("first-log", "logs/first.log", b"changed first", "0" * 64),
+            ("second-log", "logs/second.log", b"changed second", "1" * 64),
+            ("third-log", "logs/third.log", b"verified third", hashlib.sha256(b"verified third").hexdigest()),
+            ("missing-log", "logs/missing.log", None, "2" * 64),
+        ):
+            artifact = artifact_root / relative
+            if content is not None:
+                artifact.parent.mkdir(parents=True, exist_ok=True)
+                artifact.write_bytes(content)
+            artifacts.append({"id": artifact_id, "path": relative, "sha256": expected})
+        evidence["external_artifacts"] = artifacts
+
+        verified, failures = roadmap.verify_external_task_artifacts(
+            self.entries, environ={"BYSTORE_EVIDENCE_ROOT": str(artifact_root)})
+
+        self.assertEqual(verified, 1)
+        diagnostic = failures[BASE + "-T01"]
+        self.assertIn("first-log", diagnostic)
+        self.assertIn("logs/first.log", diagnostic)
+        self.assertIn("second-log", diagnostic)
+        self.assertIn("logs/second.log", diagnostic)
+        self.assertIn("missing-log", diagnostic)
+        self.assertIn("logs/missing.log", diagnostic)
+        self.assertNotIn("third-log", diagnostic)
+
+    def test_shared_immutable_artifact_can_be_referenced_by_multiple_receipts(self):
+        artifact = self.root / "external/shared/run.log"
+        artifact.parent.mkdir(parents=True)
+        artifact.write_bytes(b"shared immutable fixture")
+        expected = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        for task in (BASE, REPAIR):
+            evidence = self.row(task)["implementation_and_validation_evidence"][0]
+            evidence["external_artifact_root_environment"] = "BYSTORE_EVIDENCE_ROOT"
+            evidence["external_artifacts"] = [{
+                "id": "SHARED-RUN-LOG", "path": "shared/run.log", "sha256": expected,
+            }]
+
+        verified, failures = roadmap.verify_external_task_artifacts(
+            self.entries, environ={"BYSTORE_EVIDENCE_ROOT": str(artifact.parents[1])})
+
+        self.assertEqual(verified, 2)
+        self.assertEqual(failures, {})
+
+    def test_conflicting_shared_path_reports_each_receipt(self):
+        artifact = self.root / "external/shared/run.log"
+        artifact.parent.mkdir(parents=True)
+        artifact.write_bytes(b"shared immutable fixture")
+        actual = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        for task, expected in ((BASE, actual), (REPAIR, "f" * 64)):
+            evidence = self.row(task)["implementation_and_validation_evidence"][0]
+            evidence["external_artifact_root_environment"] = "BYSTORE_EVIDENCE_ROOT"
+            evidence["external_artifacts"] = [{
+                "id": "SHARED-RUN-LOG", "path": "shared/run.log", "sha256": expected,
+            }]
+
+        verified, failures = roadmap.verify_external_task_artifacts(
+            self.entries, environ={"BYSTORE_EVIDENCE_ROOT": str(artifact.parents[1])})
+
+        self.assertEqual(verified, 1)
+        self.assertEqual(set(failures), {REPAIR + "-T01"})
+        self.assertIn("shared/run.log", failures[REPAIR + "-T01"])
+
     def cases(self):
         cases = lifecycle.definitions(self.entries)
         return lifecycle.evaluate(self.root, self.entries, self.original, cases, self.policy["validation_evidence"])
