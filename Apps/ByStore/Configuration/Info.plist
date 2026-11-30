@@ -22,6 +22,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ByStoreBuildVariant</key>
+	<string>$(BYSTORE_VARIANT)</string>
+	<key>ByStoreProductRole</key>
+	<string>application</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchScreen</key>

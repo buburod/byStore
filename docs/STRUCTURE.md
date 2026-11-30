@@ -181,6 +181,30 @@ remove
 alternate-backend/tvOS/optional transport requirements from the inventory. Existing `ref/` remains immutable reference
 material; it is never an application source target or automatically modified/patched during feature work.
 
+
+## Application interface parity and deferred redesign
+
+This is the binding implementation policy for application UI work during the current roadmap. The pinned SideStore
+reference at `ref/SideStore` revision `cd260851ae99bf1fc946b123db24e89c8cd21dc6` is the initial visual, structural and
+functional reference. byStore uses its own official branding and approved palette, and independently implements the
+maximum applicable SideStore parity within accepted byStore architecture, security and licensing constraints. This
+policy does not authorize copying SideStore source, artwork, binaries or restricted resources. Accepted byStore
+requirements take precedence when they differ from the reference.
+
+Before implementing a page or navigation flow, inspect the corresponding pinned SideStore behavior: layout, navigation,
+content organization, visible controls, interactions, loading/empty/error/success states and accessibility behavior.
+Identify accepted byStore-specific differences, implement the equivalent presentation within byStore's boundaries, and
+document material differences with their authoritative basis. Do not invent a replacement layout when a corresponding
+reference exists. Ask the product owner when a material visual decision is unresolved by the reference and accepted
+requirements.
+
+The product owner's custom byStore redesign is deferred until the current roadmap is complete, the application is
+functionally integrated, required workflows have been tested, material functional/integration defects are resolved, and
+the product owner gives explicit authorization. Until then, do not implement or anticipate alternate navigation,
+Settings simplification, alternative application discovery, catalog aggregation, or other custom interface changes.
+Do not create roadmap tasks for these deferred ideas. This policy does not alter priorities, dependencies, module
+ownership, licensing or security requirements.
+
 ## Directory responsibilities and dependency direction
 
 | Unit           | Allowed knowledge                                                                   | Forbidden coupling / reason                                                                                     |

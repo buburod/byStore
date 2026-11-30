@@ -3,3 +3,4 @@
 PRODUCT_BUNDLE_IDENTIFIER = com.example.bystore.local.widgets
 INFOPLIST_FILE = Extensions/ByStoreWidgets/Resources/Info.plist
 GENERATE_INFOPLIST_FILE = NO
+CODE_SIGN_ENTITLEMENTS = $(SRCROOT)/Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements

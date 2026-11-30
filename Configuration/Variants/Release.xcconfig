@@ -1,0 +1,4 @@
+#include "Channels.xcconfig"
+#include "../Base.xcconfig"
+
+BYSTORE_VARIANT = release

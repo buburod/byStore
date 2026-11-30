@@ -37,6 +37,9 @@
 		BE34F693D23EEB99B3E0EF90 /* BackupHelperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33FD8F47CCBB3364A430BB3 /* BackupHelperApp.swift */; };
 		EA3071DE5ED32CF0553A6219 /* ByStoreInfrastructure in Frameworks */ = {isa = PBXBuildFile; productRef = 2D8DFDD7E5E233391A6E39D7 /* ByStoreInfrastructure */; };
 		F40B28E6F07379E6DF57DBCD /* ByStoreWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = C0E6156C58E32D12055CC40E /* ByStoreWidgetShared */; };
+		A03800000000000000000201 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000001 /* Assets.xcassets */; };
+		A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */; };
+		A03800000000000000000203 /* BSTAPP0038Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000008 /* BSTAPP0038Tests.swift */; };
 		FAB087365DB286D4BAE3F599 /* ByStoreInfrastructure in Frameworks */ = {isa = PBXBuildFile; productRef = A249829E4AEADB765BFBB1DB /* ByStoreInfrastructure */; };
 /* End PBXBuildFile section */
 
@@ -88,7 +91,6 @@
 		F60000000000000000000002 /* BSTPST0006Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0006Tests.swift; sourceTree = "<group>"; };
 		97DAB6EE69F9F926574FA99D /* BSTVAL0009Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0009Tests.swift; sourceTree = "<group>"; };
 		13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStoreBackupHelper.xcconfig; sourceTree = "<group>"; };
-		1AF48CBE4E374621AA85B787 /* ByStoreInfo.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = ByStoreInfo.plist; sourceTree = "<group>"; };
 		1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ByStoreIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ByStore.xcconfig; sourceTree = "<group>"; };
 		4D9D1D3BE4CBD888FFDC7325 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -100,6 +102,16 @@
 		DC089D6F5F6CA96172896259 /* Base.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		EDDA657BD370586D7101EFF2 /* ByStoreWidgetBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ByStoreWidgetBundle.swift; sourceTree = "<group>"; };
 		F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ByStoreWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A03800000000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A03800000000000000000002 /* ByStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ByStore.entitlements; sourceTree = "<group>"; };
+		A03800000000000000000003 /* ByStoreWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ByStoreWidgets.entitlements; sourceTree = "<group>"; };
+		A03800000000000000000004 /* Debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		A03800000000000000000005 /* Release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		A03800000000000000000006 /* Channels.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Channels.xcconfig; sourceTree = "<group>"; };
+		A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BuildVariantsAndEntitlements.swift; sourceTree = "<group>"; };
+		A03800000000000000000008 /* BSTAPP0038Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0038Tests.swift; sourceTree = "<group>"; };
+		A03800000000000000000009 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A03800000000000000000010 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -153,6 +165,7 @@
 			children = (
 				DC089D6F5F6CA96172896259 /* Base.xcconfig */,
 				CC103D592D58A02F3BA615A3 /* Targets */,
+				A03800000000000000000101 /* Variants */,
 			);
 			name = Configuration;
 			path = Configuration;
@@ -193,6 +206,7 @@
 			isa = PBXGroup;
 			children = (
 				4D9D1D3BE4CBD888FFDC7325 /* Info.plist */,
+				A03800000000000000000003 /* ByStoreWidgets.entitlements */,
 			);
 			name = Resources;
 			path = Resources;
@@ -222,6 +236,7 @@
 				0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */,
 				B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */,
 				A05C00000000000000000016 /* BSTAPP0005Tests.swift */,
+				A03800000000000000000008 /* BSTAPP0038Tests.swift */,
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
 				CF6000300000000000000002 /* BSTCFG0003Tests.swift */,
 				B1B1A0000000000000000009 /* BSTPST0001Tests.swift */,
@@ -240,7 +255,6 @@
 			isa = PBXGroup;
 			children = (
 				259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */,
-				1AF48CBE4E374621AA85B787 /* ByStoreInfo.plist */,
 				13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */,
 				A8C621D6F152067427531268 /* ByStoreWidgets.xcconfig */,
 			);
@@ -262,6 +276,7 @@
 			children = (
 				0AD1789D6953DAE1A8B5CEBA /* ByStoreApp.swift */,
 				A05C00000000000000000015 /* AppComposition.swift */,
+				A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */,
 			);
 			name = App;
 			path = App;
@@ -281,9 +296,28 @@
 			isa = PBXGroup;
 			children = (
 				DEB31A108B205E3A9062E7B5 /* App */,
+				A03800000000000000000102 /* Configuration */,
+				A03800000000000000000103 /* Resources */,
 			);
 			name = ByStore;
 			path = ByStore;
+			sourceTree = "<group>";
+		};
+		A03800000000000000000102 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				A03800000000000000000009 /* Info.plist */,
+				A03800000000000000000002 /* ByStore.entitlements */,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
+		A03800000000000000000103 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A03800000000000000000001 /* Assets.xcassets */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		E9D7A5A4E3A1D87D3E0901AE /* iOS */ = {
@@ -298,9 +332,18 @@
 			isa = PBXGroup;
 			children = (
 				B33FD8F47CCBB3364A430BB3 /* BackupHelperApp.swift */,
+				A03800000000000000000104 /* Configuration */,
 			);
 			name = ByStoreBackupHelper;
 			path = ByStoreBackupHelper;
+			sourceTree = "<group>";
+		};
+		A03800000000000000000104 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				A03800000000000000000010 /* Info.plist */,
+			);
+			path = Configuration;
 			sourceTree = "<group>";
 		};
 		F7257265382CC68D1D106D87 /* Products */ = {
@@ -443,6 +486,16 @@
 				32730B1978D7166E3C0F554E /* ByStoreIntegrationTests */,
 			);
 		};
+		A03800000000000000000101 /* Variants */ = {
+			isa = PBXGroup;
+			children = (
+				A03800000000000000000004 /* Debug.xcconfig */,
+				A03800000000000000000005 /* Release.xcconfig */,
+				A03800000000000000000006 /* Channels.xcconfig */,
+			);
+			path = Variants;
+			sourceTree = "<group>";
+		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -450,6 +503,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A03800000000000000000201 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -501,6 +555,7 @@
 				E50000000000000000000001 /* BSTPST0005Tests.swift in Sources */,
 				F60000000000000000000001 /* BSTPST0006Tests.swift in Sources */,
 				7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */,
+				A03800000000000000000203 /* BSTAPP0038Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -518,6 +573,7 @@
 			files = (
 				6F2528527544DAA1101502D8 /* ByStoreApp.swift in Sources */,
 				A05C00000000000000000005 /* AppComposition.swift in Sources */,
+				A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -540,7 +596,7 @@
 /* Begin XCBuildConfiguration section */
 		1660190AA2D7554B005C5C38 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = DC089D6F5F6CA96172896259 /* Base.xcconfig */;
+			baseConfigurationReference = A03800000000000000000004 /* Debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -607,8 +663,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -643,8 +697,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 13D8482F5C3186C61182C66C /* ByStoreBackupHelper.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -661,8 +713,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -678,7 +728,7 @@
 		};
 		61632B358CA8A0121C170FF8 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = DC089D6F5F6CA96172896259 /* Base.xcconfig */;
+			baseConfigurationReference = A03800000000000000000005 /* Release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -757,8 +807,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 259B9FF3258634C81C54CAF7 /* ByStore.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
