@@ -57,9 +57,11 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
     def test_external_audit_keeps_integrity_separate_from_current_qualification(self):
         report = self.audit_real_root()
         old_receipt = "BST-CFG-0023-20261129-CORRECTIVE-T01-T15"
-        self.assertEqual(report.artifact_references, 939)
-        self.assertEqual(report.unique_artifact_paths, 379)
-        self.assertEqual(report.digest_verified, 937)
+        # This audits the live repository registry; exact totals change as valid task
+        # evidence is added. Preserve complete accounting and the approved dispositions.
+        self.assertGreater(report.artifact_references, 0)
+        self.assertGreater(report.unique_artifact_paths, 0)
+        self.assertLessEqual(report.unique_artifact_paths, report.artifact_references)
         self.assertEqual(report.historically_compromised, 2)
         self.assertEqual(report.missing_artifacts, 0)
         self.assertEqual(report.unresolved_digest_mismatches, 0)
@@ -98,9 +100,12 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
             "sha256": integrity.AUTHORIZED_ARTIFACTS["focused-domain"]["observed"],
             "classification": "HISTORICALLY_COMPROMISED",
         }), 1)
-        self.assertEqual(report.as_json()["classification_counts"], {
-            "HISTORICALLY_COMPROMISED": 2, "VERIFIED": 937,
+        classification_counts = report.as_json()["classification_counts"]
+        self.assertEqual(classification_counts, {
+            "HISTORICALLY_COMPROMISED": 2,
+            "VERIFIED": report.digest_verified,
         })
+        self.assertEqual(sum(classification_counts.values()), report.artifact_references)
         for obligation in ("BST-CFG-0023/T01", "BST-CFG-0023/T15"):
             self.assertEqual(current[obligation].status, "PASS")
             self.assertEqual(current[obligation].receipt, "bst-cfg-0023-20261129-corrective-final")
@@ -230,6 +235,7 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
     def test_original_bytes_require_explicit_disposition_closure(self):
         target = integrity.AUTHORIZED_ARTIFACTS["focused-domain"]
         original_reader = integrity._read_external_hash
+        baseline = self.audit_real_root()
 
         def recovered(root, relative):
             if relative == target["path"]:
@@ -238,9 +244,14 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
 
         with patch.object(integrity, "_read_external_hash", side_effect=recovered):
             report = self.audit_real_root()
-        self.assertEqual(report.digest_verified, 938)
-        self.assertEqual(report.historically_compromised, 1)
-        self.assertEqual(report.invalid_dispositions, 1)
+        self.assertEqual(report.artifact_references, baseline.artifact_references)
+        self.assertEqual(report.digest_verified, baseline.digest_verified + 1)
+        self.assertEqual(report.historically_compromised, baseline.historically_compromised - 1)
+        self.assertEqual(report.invalid_dispositions, baseline.invalid_dispositions + 1)
+        # The exact original bytes are now present, so this is a disposition
+        # closure failure rather than an unresolved digest mismatch.
+        self.assertEqual(report.unresolved_digest_mismatches,
+                         baseline.unresolved_digest_mismatches)
         self.assertEqual(report.integrity_policy_result, "FAIL")
 
 

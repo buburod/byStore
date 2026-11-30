@@ -23250,6 +23250,108 @@
           "requires": {}
         }
       ]
+    },
+    "bst-cfg-0026-20261129-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0026",
+      "result": "PASS",
+      "revision": "785e559fcc6d3dbee2c32f3f8a46ecbd7cdd4df95e7d36f65d42569576c888db",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS and Simulator SDK 27.2; no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0026",
+      "evidence_id": "BST-CFG-0026-20261129-T01-T15",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-tests-second\" --disable-automatic-resolution --filter BSTCFG0026Tests (8/8); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-integration-build\" --disable-automatic-resolution --filter BSTCFG0026EditorPersistenceTests (2/2); swift test --package-path Packages/ByStoreDomain --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-domain-tests\" --disable-automatic-resolution (690/690); swift test --package-path Packages/ByStoreWorkflows --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-workflows-tests\" --disable-automatic-resolution (54/54); swift test --package-path Packages/ByStoreInfrastructure --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-infrastructure-tests\" --disable-automatic-resolution (211 executed; 210 passed, one explicit skip, zero failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-widgetshared-tests\" --disable-automatic-resolution (1/1); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-integration-build\" --disable-automatic-resolution (28/28); python3 -m unittest discover -s scripts/tests -p \"test_*.py\" (189/189); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS\" -derivedDataPath \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-ios-derived\" CODE_SIGNING_ALLOWED=NO build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-simulator-derived\" CODE_SIGNING_ALLOWED=NO build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -testPlan ByStoreLocal -destination \"generic/platform=iOS Simulator\" -derivedDataPath \"${BYSTORE_TASK_TMP_ROOT%/}/bst-cfg-0026-simulator-derived\" -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO build-for-testing (PASS, compile only); xcrun simctl list runtimes (no runtime installed; T14 BLOCKED); python3 scripts/tools.py --check --json (67 PASS, 2 FAIL: pinned macOS mismatch); git diff --check and untracked-file whitespace validation (PASS)",
+      "observation": "T01 passed: BSTCFG0026Tests 8/8 and the full Workflows suite 54/54. T15 passed: persisted Anisette and SideSign editor commits survived PrivateStore close/reopen; focused integration 2/2 and full separate persistence integration suite 28/28. The four original packages ran 956 tests: 955 passed, one existing conditional skip, zero failures; the separate integration package ran 28/28. Roadmap Python regressions passed 189/189 after updating the live evidence-count assertions for this single registered task artifact. Generic unsigned iOS and Simulator builds and app-hosted build-for-testing passed (compile only). No Simulator runtime is installed, so T14 remains blocked. tools.py reported 67/69: only the pre-existing macOS version/build pin mismatch; pins unchanged. No release, external service or device behavior is claimed.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationEditorPresentationModes.swift": "e2ad0d1ffa99ba97c374c4c88b50c59cb218be827b56a40ac4eeadd567c369f2",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0026Tests.swift": "4aea2af68ae225443f0b34cfb730a923e4699ab335736a32b5888b18f95ce9cd",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0026EditorPersistenceTests.swift": "199e34c6c440ac07e94166b06ab2de176f22ad5b7691e1e8c818ef02a953478c",
+        "scripts/tests/test_evidence_integrity.py": "0af70bb043043260730b75123a94facadd0f2f4fce7e3f9296d1f4c471caf8ef"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0026/T01",
+          "scope": "5f2a5dc1c85d32b550c45adabe44053a252db18ccc1dc7dcf234844cb1843c1b",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0026/T15",
+          "scope": "580a77ccaa3124520a0f28a1faac45adc23374f6bec1bff6272353d404ce7658",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0026-20261129-corrective-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0026",
+      "result": "PASS",
+      "revision": "1cb7acc1aad35cef423a9bcd7f25cfd4df3eb57e2f1c89ab49164e4f94b52134",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS and Simulator SDK 27.2; no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0026",
+      "evidence_id": "BST-CFG-0026-CORRECTIVE-HARDENING-20261129",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-cfg-0026-corrective-build --disable-automatic-resolution --filter BSTCFG0026Tests (21/21); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-cfg-0026-workflows-tests --disable-automatic-resolution (67/67); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bst-cfg-0026-integration-build --disable-automatic-resolution --filter BSTCFG0026EditorPersistenceTests (8/8); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bst-cfg-0026-integration-build --disable-automatic-resolution (34/34); swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bst-cfg-0026-domain-tests --disable-automatic-resolution (690/690); swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bst-cfg-0026-infrastructure-tests --disable-automatic-resolution (211 executed; 210 passed; one existing conditional skip; zero failures); swift test --package-path Packages/ByStoreWidgetShared --scratch-path /Volumes/BuWork/tmp/bst-cfg-0026-widgetshared-tests --disable-automatic-resolution (1/1); python3 scripts/test_pst0006_host.py --output /Volumes/BuWork/tmp/BST-CFG-0026-host-writer --configuration-writer (213 executed; 211 passed; two existing conditional skips; zero failures); python3 -m unittest discover -s scripts/tests -p test_*.py (189/189); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS -derivedDataPath /Volumes/BuWork/tmp/bst-cfg-0026-ios-derived CODE_SIGNING_ALLOWED=NO build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -destination generic/platform=iOS Simulator -derivedDataPath /Volumes/BuWork/tmp/bst-cfg-0026-simulator-derived CODE_SIGNING_ALLOWED=NO build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreLocal -testPlan ByStoreLocal -destination generic/platform=iOS Simulator -derivedDataPath /Volumes/BuWork/tmp/bst-cfg-0026-simulator-derived -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_DEBUG_DYLIB=NO build-for-testing (PASS, compile only); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreBackupHelper -destination generic/platform=iOS -derivedDataPath /Volumes/BuWork/tmp/bst-cfg-0026-helper-derived CODE_SIGNING_ALLOWED=NO build (PASS); xcodebuild -quiet -project ByStore.xcodeproj -scheme ByStoreWidgets -destination generic/platform=iOS -derivedDataPath /Volumes/BuWork/tmp/bst-cfg-0026-widgets-derived CODE_SIGNING_ALLOWED=NO build (PASS); xcrun simctl list runtimes (no runtime installed; no app-hosted runtime execution); python3 scripts/tools.py --check --json (67 PASS; two FAIL for pinned macOS version/build mismatch only); git diff --check and explicit trailing-whitespace scan of four task source/test files (PASS)",
+      "observation": "T01 passed against current code: 21/21 BSTCFG0026Tests and 67/67 Workflows tests. T15 passed against the actual PrivateStore/Core Data boundary: 8/8 focused editor persistence tests and 34/34 separate persistence integration tests; the host configuration-writer harness ran 213 tests, 211 passed, two conditional skips, zero failures. The pre-fix 13-test fixture reproduced eight assertion failures; complete raw logs and post-fix logs are in the immutable external artifact. The four original Swift packages ran 969 tests: 968 passed, one existing conditional skip, zero failures; the separate persistence package ran 34/34. The Python suite passed 189/189. Generic iOS, Simulator, helper and widget builds and app-hosted build-for-testing passed; the latter was compile-only. No Simulator runtime is installed, so T14 remains BLOCKED. tools.py reports 67 passing checks and two failures for the preserved macOS 27.2/26B123 pin versus observed 27.2.1/26B131. No real service, authentication, account, device, publication, or protected file export behavior is claimed. The published erratum BST-CFG-0026/2026-11-29/corrective-hardening-validation-erratum.txt corrects the prior artifact summary count; raw logs are unchanged.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationEditorPresentationModes.swift": "194abf5c8b3f6142d1325a18d7300f3d45b5c9de4aa94cf96c48c36eabdef9fc",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0026Tests.swift": "540e901e1803247f13d2418f3ea9efbbd7c1e2797535e4111af38c930dd700e6",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0026EditorPersistenceTests.swift": "b3520b385886f4ee135e12d0b273d38df5c87ec431035207ea86876e3e9c4eac",
+        "scripts/tests/test_evidence_integrity.py": "820a5ed0c65a169a14c59c871c3692dedd500f2d776bfc2500445bf7ee695f6c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0026/T01",
+          "scope": "5f2a5dc1c85d32b550c45adabe44053a252db18ccc1dc7dcf234844cb1843c1b",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0026/T15",
+          "scope": "580a77ccaa3124520a0f28a1faac45adc23374f6bec1bff6272353d404ce7658",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0026-20261129-corrective-final-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0026",
+      "result": "PASS",
+      "revision": "b05e0d65f0fdc853b5baa18f84bf118c1e437b2f9352b5feb72e23653bb82f48",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS and Simulator SDK 27.2; no installed Simulator runtime"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0026",
+      "evidence_id": "BST-CFG-0026-CORRECTIVE-FINAL-20261129",
+      "method": "BYSTORE_EVIDENCE_ROOT=/Volumes/BuWork/codex/byStore/licensing-history/evidence-root BYSTORE_SHELF_ROOT=/Volumes/BuWork/codex/byStore/issue-shelves BYSTORE_TASK_TMP_ROOT=/Volumes/BuWork/tmp python3 -m unittest discover -s scripts/tests -p test_evidence_integrity.py (11/11); same configured environment python3 -m unittest discover -s scripts/tests (189/189, 220.691s); current Swift and persistence suite logs and exact build/check commands are retained in BST-CFG-0026-CORRECTIVE-HARDENING-20261129 and its erratum; xcrun simctl list runtimes (none installed; T14 blocked); python3 scripts/tools.py --check --json (67 PASS, 2 pinned macOS mismatch failures).",
+      "observation": "Final T01/T15 source receipts refreshed at generation 3. The full roadmap Python suite passed 189/189 with the correct external evidence, shelf and task-temp roots; focused evidence-integrity tests passed 11/11. A registry-relative assertion replaces hard-coded artifact totals and verifies exact-original-bytes disposition closure. Earlier current-source test results remain valid for unchanged Swift implementation and fixtures: Workflow focused 21/21 and package 67/67; persistence focused 8/8 and separate persistence package 34/34; Domain 690/690; Infrastructure 211 executed, 210 passed, one existing conditional skip; WidgetShared 1/1; host writer 213 executed, 211 passed, two conditional skips. Four original packages: 969 executed, 968 passed, one existing conditional skip. Generic iOS, Simulator, helper and widget builds and app-hosted build-for-testing passed; build-for-testing is compile-only. No Simulator runtime is installed, so T14 remains BLOCKED. tools.py reports 67/69 solely for the unchanged pinned-versus-observed macOS mismatch. Full test output and correction are in the final immutable evidence artifact; the earlier count erratum remains preserved. Full Python log: /Volumes/BuWork/tmp/BST-CFG-0026-corrective-20261129T1939/python-corrected-full-correct-roots.log. Immutable final artifact: BST-CFG-0026/2026-11-29/corrective-hardening-final-regressions.txt.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationEditorPresentationModes.swift": "194abf5c8b3f6142d1325a18d7300f3d45b5c9de4aa94cf96c48c36eabdef9fc",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0026Tests.swift": "540e901e1803247f13d2418f3ea9efbbd7c1e2797535e4111af38c930dd700e6",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0026EditorPersistenceTests.swift": "b3520b385886f4ee135e12d0b273d38df5c87ec431035207ea86876e3e9c4eac",
+        "scripts/tests/test_evidence_integrity.py": "8b1d415f5d8419cca175983c1c9dc42ca22a1930a0bd3299c006017248d03d35"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0026/T01",
+          "scope": "5f2a5dc1c85d32b550c45adabe44053a252db18ccc1dc7dcf234844cb1843c1b",
+          "generation": 3,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0026/T15",
+          "scope": "580a77ccaa3124520a0f28a1faac45adc23374f6bec1bff6272353d404ce7658",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {

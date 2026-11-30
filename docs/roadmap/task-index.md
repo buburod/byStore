@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,033 staged task edges** (2543 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 295 DRAFT, 24 READY, 0 IN_PROGRESS, 74 IMPLEMENTED, 3 BLOCKED.
+Implementation totals are 295 DRAFT, 23 READY, 0 IN_PROGRESS, 75 IMPLEMENTED, 3 BLOCKED.
 
 Validation totals are 87 NOT_RUN, 0 IN_PROGRESS, 9 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 9.
 
-42 committed historical positions. 24 tasks are READY. 26 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 23 tasks are READY. 25 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -99,7 +99,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 072 | [BST-CFG-0021](tasks-039-079.md#bst-cfg-0021) | [RUN-012](execution.md#run-012) | Implement m16 setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 073 | [BST-CFG-0022](tasks-039-079.md#bst-cfg-0022) | [RUN-012](execution.md#run-012) | Implement logging setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 074 | [BST-CFG-0023](tasks-039-079.md#bst-cfg-0023) | [RUN-012](execution.md#run-012) | Implement session setting schema, migration and owner delivery | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
-| 075 | [BST-CFG-0026](tasks-039-079.md#bst-cfg-0026) | [RUN-013](execution.md#run-013) | Configuration editor presentation modes | M02 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 075 | [BST-CFG-0026](tasks-039-079.md#bst-cfg-0026) | [RUN-013](execution.md#run-013) | Configuration editor presentation modes | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | WAITING | N/A |
 | 076 | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | [RUN-014](execution.md#run-014) | Establish the scoped app-composition seam | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 077 | [BST-APP-0038](tasks-001-038.md#bst-app-0038) | [RUN-015](execution.md#run-015) | Deliver first-party resources and unsigned product variant inputs | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 078 | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [RUN-016](execution.md#run-016) | Implement scoped AppShell lifecycle over Configuration | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -387,7 +387,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 360 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 361 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 17 | NOT_RUN | N/A | N/A | N/A |
-| 363 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
+| 363 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 18 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
 | 366 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | WAITING | N/A |
