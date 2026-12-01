@@ -898,6 +898,18 @@ final class BSTCFG0003Tests: XCTestCase {
         XCTAssertEqual(oldRevision.value, 1)
         try await legacy.close()
 
+        do {
+            try PrivateStore.validatePersistentRowsForWriterUpgrade(
+                at: fixture.rootURL.appendingPathComponent(StoreMigrator.storeFileName),
+                installationID: fixture.installationID,
+                schema: v2,
+                model: PrivateStore.makeModel()
+            )
+        } catch {
+            XCTFail("Current V2 row validator rejected the archived writer store: \(String(reflecting: error))")
+            return
+        }
+
         // A separate V2 process already holding the writer lock must finish before V4
         // can promote its marker. This is independent of the post-upgrade version check.
         let holder = Process()
@@ -923,8 +935,20 @@ final class BSTCFG0003Tests: XCTestCase {
         XCTAssertEqual(holder.terminationStatus, 0)
 
         let store = fixture.makeStore()
-        guard case .ready(let promotedRevision) = try await store.open(fixture.schema) else {
-            return XCTFail("The current writer could not upgrade the V2 store.")
+        let upgraded = try await store.open(fixture.schema)
+        guard case .ready(let promotedRevision) = upgraded else {
+            let classification: String
+            switch upgraded {
+            case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
+                classification = failure.code.rawValue
+            case .unsupportedSchema(let version):
+                classification = "unsupported-schema-\(version)"
+            case .migrationRequired(let version):
+                classification = "migration-required-\(version)"
+            case .ready:
+                classification = "ready"
+            }
+            return XCTFail("The current writer could not upgrade the V2 store: \(classification).")
         }
         XCTAssertEqual(promotedRevision.schemaVersion, 4)
         XCTAssertEqual(promotedRevision.value, oldRevision.value + 2)

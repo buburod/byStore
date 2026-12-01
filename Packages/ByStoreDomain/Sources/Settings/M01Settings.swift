@@ -51,27 +51,102 @@ public struct M01LegacySettingEntry: Hashable, Sendable, CustomStringConvertible
     public var debugDescription: String { description }
 }
 
+/// A durable reference to one exact configuration snapshot previously accepted as a last-good
+/// restoration target. It is identity/revision metadata only; it does not prove current scope
+/// availability or authority.
+public struct M01LastGoodScope: Hashable, Codable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let settingScope: SettingScope
+    public let schemaVersion: UInt32
+    public let revision: ConfigurationRevision
+
+    public init(settingScope: SettingScope, schemaVersion: UInt32, revision: ConfigurationRevision) throws {
+        // The installation-global snapshot stores this reference. Pointing it back at that same
+        // snapshot would make the reference stale as soon as the metadata write advances its
+        // revision, so last-good restoration targets a narrower logical scope.
+        guard settingScope.kind != .global, schemaVersion > 0, revision.rawValue > 0 else {
+            throw M01SettingsContractFailure.invalid()
+        }
+        self.settingScope = settingScope
+        self.schemaVersion = schemaVersion
+        self.revision = revision
+    }
+
+    private enum CodingKeys: String, CodingKey { case settingScope, schemaVersion, revision }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        do {
+            try self.init(
+                settingScope: container.decode(SettingScope.self, forKey: .settingScope),
+                schemaVersion: container.decode(UInt32.self, forKey: .schemaVersion),
+                revision: container.decode(ConfigurationRevision.self, forKey: .revision)
+            )
+        } catch {
+            throw DecodingError.dataCorruptedError(
+                forKey: .settingScope,
+                in: container,
+                debugDescription: "Invalid M01 last-good scope reference."
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(settingScope, forKey: .settingScope)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(revision, forKey: .revision)
+    }
+
+    public var snapshotID: ConfigSnapshotID {
+        ConfigSnapshotID(scope: settingScope.identity, schemaVersion: schemaVersion, revision: revision)
+    }
+
+    public var description: String { "M01LastGoodScope(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Narrow M01 owner operation implemented by the existing M02 configuration repository.
+/// Implementations must commit the typed state in the installation-global snapshot using the
+/// supplied exact snapshot identity and frozen context; this port does not create another store.
+public protocol M01LaunchStatePersistencePort: Sendable {
+    func persistApplicationLaunchState(
+        _ state: M01LaunchState,
+        installationScope: SettingScope,
+        expectedSnapshotID: ConfigSnapshotID,
+        context: FrozenContext
+    ) async throws -> ConfigSnapshot
+}
+
 /// Immutable M01-owned first-run state. Onboarding completion is not a readiness assertion.
+/// M02 persists this value only as private metadata on an installation-global configuration
+/// snapshot; the M01 fields remain outside the preference descriptor registry.
 public struct M01LaunchState: Hashable, Sendable, Codable, CustomStringConvertible, CustomDebugStringConvertible {
     public let firstLaunch: Date?
     public let hasCompletedOnboarding: Bool
+    public let lastGoodScope: M01LastGoodScope?
 
-    public init(firstLaunch: Date?, hasCompletedOnboarding: Bool) throws {
+    public init(
+        firstLaunch: Date?,
+        hasCompletedOnboarding: Bool,
+        lastGoodScope: M01LastGoodScope? = nil
+    ) throws {
         guard firstLaunch?.timeIntervalSinceReferenceDate.isFinite ?? true else {
             throw M01SettingsContractFailure.invalid()
         }
         self.firstLaunch = firstLaunch
         self.hasCompletedOnboarding = hasCompletedOnboarding
+        self.lastGoodScope = lastGoodScope
     }
 
-    private enum CodingKeys: String, CodingKey { case firstLaunch, hasCompletedOnboarding }
+    private enum CodingKeys: String, CodingKey { case firstLaunch, hasCompletedOnboarding, lastGoodScope }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         do {
             try self.init(
                 firstLaunch: container.decodeIfPresent(Date.self, forKey: .firstLaunch),
-                hasCompletedOnboarding: container.decode(Bool.self, forKey: .hasCompletedOnboarding)
+                hasCompletedOnboarding: container.decode(Bool.self, forKey: .hasCompletedOnboarding),
+                lastGoodScope: container.decodeIfPresent(M01LastGoodScope.self, forKey: .lastGoodScope)
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -86,6 +161,7 @@ public struct M01LaunchState: Hashable, Sendable, Codable, CustomStringConvertib
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(firstLaunch, forKey: .firstLaunch)
         try container.encode(hasCompletedOnboarding, forKey: .hasCompletedOnboarding)
+        try container.encodeIfPresent(lastGoodScope, forKey: .lastGoodScope)
     }
 
     public var description: String { "M01LaunchState(<redacted>)" }
@@ -180,9 +256,9 @@ public enum M01Settings {
         ]
     }
 
-    /// SET-001 and SET-002 are M01-owned launch state, not M02 durable preferences. These
-    /// descriptors document their type/default/owner allocation but must not be merged into the
-    /// M02 configuration registry.
+    /// SET-001 and SET-002 are M01-owned launch state, not M02 user preferences. Their durable
+    /// values are carried in the M02 installation-global snapshot metadata slot, outside the
+    /// preference registry, so normal preference writers cannot edit them as settings.
     public static func ownerStateDescriptors() throws -> [SettingDescriptor] {
         [
             try descriptor(
@@ -233,7 +309,7 @@ public enum M01Settings {
         guard entries.count <= ConfigSnapshot.maximumCompatibilityEntries else {
             throw M01SettingsContractFailure.invalid()
         }
-        if case .version(let version) = sourceSchema, version != launchStateSchemaVersion {
+        if case .version(let version) = sourceSchema, version == 0 || version > launchStateSchemaVersion {
             throw M01SettingsContractFailure.invalid()
         }
 
@@ -264,7 +340,11 @@ public enum M01Settings {
         }
 
         return M01LaunchStateMigration(
-            state: try M01LaunchState(firstLaunch: firstLaunch, hasCompletedOnboarding: hasCompletedOnboarding),
+            state: try M01LaunchState(
+                firstLaunch: firstLaunch,
+                hasCompletedOnboarding: hasCompletedOnboarding,
+                lastGoodScope: nil
+            ),
             unconsumedLegacyKeys: unknownKeys.sorted { $0.lowercased() < $1.lowercased() }
         )
     }

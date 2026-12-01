@@ -1213,6 +1213,7 @@ public actor PrivateStore {
                         scope: scalarSnapshot.scope,
                         settings: scalarSnapshot.settings,
                         compatibilityEntries: scalarSnapshot.compatibilityEntries,
+                        applicationLaunchState: scalarSnapshot.applicationLaunchState,
                         providerRegistry: registry
                     )
                     let expectedKey = if stored.requestDigest != nil {
@@ -1324,6 +1325,7 @@ public actor PrivateStore {
                     scope: scalarSnapshot.scope,
                     settings: scalarSnapshot.settings,
                     compatibilityEntries: scalarSnapshot.compatibilityEntries,
+                    applicationLaunchState: scalarSnapshot.applicationLaunchState,
                     providerRegistry: registry
                 )
                 try OwnerStoreRecord.configuration(snapshot).validate(
@@ -13078,18 +13080,23 @@ private struct PrivateM17DatabaseMaintenancePayload: Codable, Sendable {
 }
 
 private struct PrivateConfigSnapshotPayload: Codable, Sendable {
+    private static let currentPayloadVersion: UInt32 = 2
+    let payloadVersion: UInt32
     let id: ConfigSnapshotID
     let scope: SettingScope
     let settings: [PrivateConfigurationSettingPayload]
     let compatibilityEntries: [PrivateConfigurationCompatibilityPayload]
+    let applicationLaunchState: M01LaunchState?
     /// Absent on legacy rows. Those settings remain readable but cannot prove an exact retry.
     let requestDigest: String?
 
     init(_ snapshot: ConfigSnapshot, requestDigest: String? = nil) {
+        payloadVersion = Self.currentPayloadVersion
         id = snapshot.id
         scope = snapshot.scope
         settings = snapshot.settings.map(PrivateConfigurationSettingPayload.init)
         compatibilityEntries = snapshot.compatibilityEntries.map(PrivateConfigurationCompatibilityPayload.init)
+        applicationLaunchState = snapshot.applicationLaunchState
         self.requestDigest = requestDigest
     }
 
@@ -13101,7 +13108,8 @@ private struct PrivateConfigSnapshotPayload: Codable, Sendable {
                 id: ConfigSnapshotID(scope: id.scope, schemaVersion: id.schemaVersion, revision: id.revision),
                 scope: scope,
                 settings: decodedSettings,
-                compatibilityEntries: decodedCompatibility
+                compatibilityEntries: decodedCompatibility,
+                applicationLaunchState: applicationLaunchState
             )
         }
     }
@@ -13110,8 +13118,30 @@ private struct PrivateConfigSnapshotPayload: Codable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        let payloadVersionKey = PrivateStoreCodingKey("payloadVersion")
+        let launchStateKey = PrivateStoreCodingKey("applicationLaunchState")
+        let version: UInt32 = container.contains(payloadVersionKey)
+            ? try container.decode(UInt32.self, forKey: payloadVersionKey)
+            : 1
+        guard version == 1 || version == Self.currentPayloadVersion else {
+            throw DecodingError.dataCorruptedError(
+                forKey: payloadVersionKey,
+                in: container,
+                debugDescription: "Unsupported configuration snapshot payload version."
+            )
+        }
+        if version == Self.currentPayloadVersion, !container.contains(launchStateKey) {
+            throw DecodingError.keyNotFound(
+                launchStateKey,
+                .init(codingPath: decoder.codingPath, debugDescription: "Missing launch-state payload.")
+            )
+        }
         let digestKey = PrivateStoreCodingKey("requestDigest")
         var expected = Set(Keys.allCases.map(\.rawValue))
+        if version == Self.currentPayloadVersion {
+            expected.insert(payloadVersionKey.stringValue)
+            expected.insert(launchStateKey.stringValue)
+        }
         if container.contains(digestKey) {
             let digest = try container.decode(String.self, forKey: digestKey)
             guard PrivatePersistenceKey.isFingerprint(digest) else {
@@ -13123,6 +13153,7 @@ private struct PrivateConfigSnapshotPayload: Codable, Sendable {
             requestDigest = nil
         }
         try Self.requireExactKeys(container, expected: expected, decoder: decoder)
+        payloadVersion = version
         id = try container.decode(ConfigSnapshotID.self, forKey: PrivateStoreCodingKey("id"))
         scope = try container.decode(SettingScope.self, forKey: PrivateStoreCodingKey("scope"))
         settings = try container.decode([PrivateConfigurationSettingPayload].self, forKey: PrivateStoreCodingKey("settings"))
@@ -13130,14 +13161,23 @@ private struct PrivateConfigSnapshotPayload: Codable, Sendable {
             [PrivateConfigurationCompatibilityPayload].self,
             forKey: PrivateStoreCodingKey("compatibilityEntries")
         )
+        applicationLaunchState = version == Self.currentPayloadVersion
+            ? try container.decodeIfPresent(M01LaunchState.self, forKey: launchStateKey)
+            : nil
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        if payloadVersion == Self.currentPayloadVersion {
+            try container.encode(payloadVersion, forKey: PrivateStoreCodingKey("payloadVersion"))
+        }
         try container.encode(id, forKey: PrivateStoreCodingKey("id"))
         try container.encode(scope, forKey: PrivateStoreCodingKey("scope"))
         try container.encode(settings, forKey: PrivateStoreCodingKey("settings"))
         try container.encode(compatibilityEntries, forKey: PrivateStoreCodingKey("compatibilityEntries"))
+        if payloadVersion == Self.currentPayloadVersion {
+            try container.encode(applicationLaunchState, forKey: PrivateStoreCodingKey("applicationLaunchState"))
+        }
         try container.encodeIfPresent(requestDigest, forKey: PrivateStoreCodingKey("requestDigest"))
     }
 

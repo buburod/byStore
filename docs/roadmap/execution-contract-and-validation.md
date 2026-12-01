@@ -25,9 +25,38 @@ A scoped implementation request names exact BST task IDs. Follow this repeatable
    linked receipt and reopens only its claimed obligations; include the same flag when applying `--write` to
    materialize the recalculated state.
 7. Update only the structured lifecycle receipt in `plan-governance.json`, pointing to the canonical task anchor and
-   matching evidence ID. Recalculate task states, regenerate the task index/roadmap views, then run the integrity and
-   regression checks.
+   matching evidence ID. Before accepting closure, compare changed source and build inputs with previously delivered
+   outputs and their receipts. Revalidate only receipts whose bound inputs changed, register current evidence for
+   legitimate invalidations, and recalculate named-output availability and dependent implementation inputs. Inspect
+   the first canonical READY task and report any unavailable provider/output with its exact cause. A passing checker
+   or a completed task does not by itself establish downstream readiness; this check does not require unrelated tasks
+   or future qualification gates to pass. Regenerate the task index/roadmap views, then run the integrity and regression
+   checks.
 8. Inspect the full diff and `git diff --check`. Never derive DONE from code delivery or a prose PASS claim alone.
+
+### Active file-relocation reconciliation
+
+When a current implementation legitimately moves a file named by an older delivery or active validation scope,
+first establish the file's actual responsibility and confirm that the new location matches the product/owner structure.
+Inventory every active reference, including expected-file declarations, named outputs, validation inputs, build
+settings, tests, and source manifests. Preserve frozen historical task identity, expected files, delivery receipts,
+digests, artifact paths, and historical outcomes. Update only authorized active contracts; do not create an alias or
+placeholder at the old path.
+
+If the canonical checker cannot represent the relationship, use an explicit, narrow reconciliation record that binds
+the exact historical task/output/commit/path and immutable delivery-identity digest to the exact later task/output/path.
+Verify the historical bytes from the recorded commit, require the old path to be absent, and verify the current file
+against its current named-output receipt and current-source digest. Require fresh passing evidence for both the original
+producer's local scope and the current file owner's target/responsibility scope, each covering the new path. Reject
+missing or stale receipts, missing/unrelated destination files, ambiguous mappings, and any change to the historical
+identity. The reconciliation may restore only derived implementation-output availability; it cannot change task
+qualification, completion, or authorization.
+
+After updating the active references, requalify every causally affected producer whose receipt inputs changed, then
+regenerate canonical views. Re-evaluate the exact downstream dependency graph and named-output availability, including
+the expected next implementation task and its pending inputs. Preserve unrelated qualification blockers and verify
+the regenerated task index against the canonical evaluator. Do not reopen unrelated historical tasks or revalidate
+unaffected producers.
 
 Use `BYSTORE_TASK_TMP_ROOT` for temporary build/test paths in recorded commands. Do not record machine-specific
 checkout, temporary, archive or evidence-root paths. No task authorizes changing references, discovering real secrets,

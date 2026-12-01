@@ -609,6 +609,9 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
     public let scope: SettingScope
     public let settings: [ConfigurationSetting]
     public let compatibilityEntries: [ConfigurationCompatibilityEntry]
+    /// M01-owned P01 launch/restoration metadata. It is carried only by the installation-global
+    /// snapshot and is never part of preference lookup, CFG import/export, or setting effects.
+    public let applicationLaunchState: M01LaunchState?
     /// Installation-global typed M04 provider preference rows. A non-global snapshot exposes none.
     public let providerRegistry: ProviderRegistrySnapshot?
 
@@ -620,6 +623,7 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
         scope: SettingScope,
         settings: [ConfigurationSetting],
         compatibilityEntries: [ConfigurationCompatibilityEntry] = [],
+        applicationLaunchState: M01LaunchState? = nil,
         providerRegistry: ProviderRegistrySnapshot? = nil
     ) throws {
         // Collection limits precede maps, sets and aggregate reductions over caller-provided rows.
@@ -633,6 +637,11 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
             $0 + $1.legacyKey.utf8.count + $1.value.boundedUTF8ByteCount
         }
         let settingBytes = settings.reduce(0) { $0 + $1.value.boundedUTF8ByteCount }
+        let launchStateFitsScope = applicationLaunchState.map { state in
+            scope.kind == .global
+                && (state.lastGoodScope == nil
+                    || state.lastGoodScope?.settingScope.identity.installationID == scope.identity.installationID)
+        } ?? true
         guard id.schemaVersion > 0,
               id.scope == scope.identity,
               settingBytes <= 1_048_576,
@@ -640,6 +649,7 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
               settings.allSatisfy({ $0.identity.scope == scope }),
               Set(compatibilityKeys).count == compatibilityKeys.count,
               compatibilityBytes <= Self.maximumCompatibilityBytes,
+              launchStateFitsScope,
               (scope.kind == .global || providerRegistry == nil) else {
             throw ConfigurationContractFailure.invalid(scope: scope)
         }
@@ -647,6 +657,7 @@ public struct ConfigSnapshot: Hashable, Sendable, CustomStringConvertible, Custo
         self.scope = scope
         self.settings = settings
         self.compatibilityEntries = compatibilityEntries
+        self.applicationLaunchState = applicationLaunchState
         self.providerRegistry = scope.kind == .global ? (providerRegistry ?? .empty) : nil
     }
 
@@ -725,6 +736,9 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
     /// No-op edits may still advance the transaction revision without requiring an owner effect.
     public let effectiveChangeIDs: Set<SettingID>
     public let providerRegistryCandidate: ProviderRegistrySnapshot?
+    /// A separately typed M01 P01 state candidate. It carries no setting effect and is committed
+    /// atomically with the same installation-global immutable configuration revision.
+    public let applicationLaunchStateCandidate: M01LaunchState?
     public let providerRegistryDiff: ProviderRegistryDiff?
     public let affectedOwners: Set<ConfigurationModule>
     public let effects: Set<ConfigurationEffect>
@@ -744,6 +758,7 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
         changes: [SettingChange],
         effectiveChangeIDs: Set<SettingID>,
         providerRegistryCandidate: ProviderRegistrySnapshot?,
+        applicationLaunchStateCandidate: M01LaunchState?,
         providerRegistryDiff: ProviderRegistryDiff?,
         affectedOwners: Set<ConfigurationModule>,
         effects: Set<ConfigurationEffect>,
@@ -760,6 +775,7 @@ public struct ConfigurationValidation: Hashable, Sendable, CustomStringConvertib
         self.changes = changes
         self.effectiveChangeIDs = effectiveChangeIDs
         self.providerRegistryCandidate = providerRegistryCandidate
+        self.applicationLaunchStateCandidate = applicationLaunchStateCandidate
         self.providerRegistryDiff = providerRegistryDiff
         self.affectedOwners = affectedOwners
         self.effects = effects
@@ -783,24 +799,34 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
     public let changes: [SettingChange]
     /// `nil` means leave the registry unchanged; an explicit empty snapshot clears it.
     public let providerRegistry: ProviderRegistrySnapshot?
+    /// `nil` means leave M01's private P01 launch state unchanged. This value is separate from
+    /// SET-ID preferences and can be changed only in the installation-global configuration CAS.
+    public let applicationLaunchState: M01LaunchState?
 
     public init(
         scope: SettingScope,
         baseSnapshotID: ConfigSnapshotID,
         context: FrozenContext,
         changes: [SettingChange],
-        providerRegistry: ProviderRegistrySnapshot? = nil
+        providerRegistry: ProviderRegistrySnapshot? = nil,
+        applicationLaunchState: M01LaunchState? = nil
     ) throws {
         let identities = changes.map(\.identity)
+        let launchStateFitsScope = applicationLaunchState.map { state in
+            scope.kind == .global
+                && (state.lastGoodScope == nil
+                    || state.lastGoodScope?.settingScope.identity.installationID == scope.identity.installationID)
+        } ?? true
         guard baseSnapshotID.schemaVersion > 0,
               baseSnapshotID.scope == scope.identity,
               context.scope == scope.identity,
               context.configurationRevision == baseSnapshotID.revision,
-              (!changes.isEmpty || providerRegistry != nil),
+              (!changes.isEmpty || providerRegistry != nil || applicationLaunchState != nil),
               changes.count <= Self.maximumChanges,
               changes.allSatisfy({ $0.identity.scope == scope }),
               Set(identities).count == identities.count,
-              providerRegistry == nil || scope.kind == .global else {
+              providerRegistry == nil || scope.kind == .global,
+              launchStateFitsScope else {
             throw ConfigurationContractFailure.invalid(context: context, scope: scope)
         }
         self.scope = scope
@@ -808,6 +834,7 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
         self.context = context
         self.changes = changes
         self.providerRegistry = providerRegistry
+        self.applicationLaunchState = applicationLaunchState
     }
 
     /// Pure whole-candidate validation. No active snapshot or revision is mutated on any path.
@@ -831,6 +858,10 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
               context.configurationRevision == current.id.revision,
               context.hasCurrentGenerations(currentGenerations) else {
             throw ConfigurationContractFailure.stale(context: context, scope: scope)
+        }
+        guard applicationLaunchState == nil
+                || (scope.kind == .global && current.scope.kind == .global) else {
+            throw ConfigurationContractFailure.invalid(context: context, scope: scope)
         }
 
         var issues: [ConfigurationValidationIssue] = []
@@ -908,6 +939,7 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
                 changes: changes,
                 effectiveChangeIDs: effectiveChangeIDs,
                 providerRegistryCandidate: nil,
+                applicationLaunchStateCandidate: nil,
                 providerRegistryDiff: nil,
                 affectedOwners: owners,
                 effects: effects,
@@ -942,6 +974,7 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
             changes: changes,
             effectiveChangeIDs: effectiveChangeIDs,
             providerRegistryCandidate: providerRegistry,
+            applicationLaunchStateCandidate: applicationLaunchState,
             providerRegistryDiff: registryDiff,
             affectedOwners: owners,
             effects: effects,

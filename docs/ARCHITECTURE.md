@@ -2292,7 +2292,17 @@ protocol ConfigurationPort: Sendable {
 
 **Inputs/outputs and resource ownership:** ConfigDraft is a typed set of SET-ID/value/scope edits, not arbitrary JSON;
 ConfigSnapshot has schemaVersion, revision and validated family values. Return conflict on stale revision. Session
-options and internal domain state use their own writers in the registry. Secrets cannot be imported here.
+options and internal domain state remain outside the preference descriptor registry. The M01-owned SET-001/SET-002
+launch state is the P01 metadata exception: M01 represents it as a typed value attached privately to the
+installation-global immutable ConfigSnapshot and persists it through a specialized M01 operation implemented by
+M02's ConfigurationRepository and the same expected-snapshot CAS / PrivateStore transaction. It is not a setting row,
+generic ConfigDraft edit, import/export field or configuration effect; ordinary M02 preview/commit cannot set or clear
+it. Existing V1 snapshots without this metadata remain readable as absent, and are not rewritten during read. M01
+reconstructs absent first-launch/onboarding state at bootstrap. `lastGoodScope` binds the existing SettingScope,
+configuration schema version and exact ConfigurationRevision; it may reference only a non-global scope in the same
+installation. M01 validates the exact target revision when recording and rechecks availability when resuming. A stale
+or unavailable reference remains recorded but never becomes restored session state or current authority. No secret,
+credential or session is stored in this metadata. Secrets cannot be imported here.
 
 **Concurrency, cancellation, errors, lifecycle and security:** One Configuration actor serializes durable preference
 commits and outbox invalidations; validate whole candidate before commit. Cancellation before commit changes nothing;

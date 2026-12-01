@@ -1347,6 +1347,7 @@ public struct SettingSchema: Hashable, Sendable, CustomStringConvertible, Custom
             scope: candidate.scope,
             settings: normalized,
             compatibilityEntries: current.compatibilityEntries,
+            applicationLaunchState: current.applicationLaunchState,
             providerRegistry: current.providerRegistry
         )
         let explicitCandidateIDs = Set(resolvedEntries.compactMap { item -> SettingID? in

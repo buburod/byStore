@@ -191,6 +191,7 @@ final class BSTCFG0006PersistenceTests: XCTestCase {
         let restored = try await v4Repository.snapshot(fixture.scope)
         XCTAssertEqual(restored.setting(fixture.settingID)?.value, try SettingValue(string: "v1-preserved"))
         XCTAssertEqual(restored.providerRegistry, .empty)
+        XCTAssertNil(restored.applicationLaunchState, "Legacy V1 snapshots have no M01 launch metadata and remain readable.")
         let checkpoint = try await v4Store.configurationGenerationCheckpoint()
         XCTAssertEqual(checkpoint.state.writerVersion, 3)
         XCTAssertEqual(checkpoint.state.admissionRevision, 1)

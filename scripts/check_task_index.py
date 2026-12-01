@@ -282,6 +282,177 @@ def verify_historical_receipt(root, card, output, cache):
         raise EvidenceDrift(f"{label}: historic delivery file missing from checkout")
 
 
+def historical_delivery_identity(card, output):
+    """Bind a current path reconciliation to immutable historical delivery facts."""
+    identity = {
+        "task_id": card.id,
+        "position": card.schedule["position"],
+        "title": card.row["title"],
+        "objective": card.row["objective"],
+        "acceptance_criteria": card.row["acceptance_criteria"],
+        "expected_files": card.row["expected_files"],
+        "output": {key: output[key] for key in (
+            "id", "stage", "description", "files", "exclusive", "receipt"
+        )},
+    }
+    return lifecycle.canonical_digest(identity)
+
+
+def git_blob_bytes(root, commit, path):
+    """Read exact historical bytes without materializing or changing a checkout."""
+    return subprocess.check_output(
+        ["git", "-C", str(root), "show", f"{commit}:{path}"], stderr=subprocess.PIPE
+    )
+
+
+def reconcile_historical_file_deliveries(root, cards, outputs, policy, results):
+    """Restore availability only for a proven historical-to-current named-output relocation.
+
+    This is deliberately narrower than a path-alias facility: the historical path must be
+    absent, its exact committed bytes and delivery identity must match, the destination
+    must belong to a verified current implementation output, and fresh local validation
+    for both the original producer and current product owner must bind that destination.
+    """
+    mappings = policy.get("historical_file_reconciliations", [])
+    require(isinstance(mappings, list), "Historical file reconciliations must be a list")
+    ids, sources, destinations = set(), set(), set()
+    validated = defaultdict(list)
+    unavailable = {}
+    expected_keys = {
+        "id", "historical_task", "historical_output", "historical_commit",
+        "historical_path", "historical_sha256", "historical_delivery_identity_sha256",
+        "current_task", "current_output", "current_path", "current_sha256",
+        "validation_receipts",
+    }
+    for mapping in mappings:
+        require(isinstance(mapping, dict) and set(mapping) == expected_keys,
+                "Historical file reconciliation has an invalid shape")
+        mid = mapping["id"]
+        require(isinstance(mid, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", mid)
+                and mid not in ids, "Historical file reconciliation has a duplicate or invalid ID")
+        ids.add(mid)
+        historical_task, historical_output_id = mapping["historical_task"], mapping["historical_output"]
+        current_task, current_output_id = mapping["current_task"], mapping["current_output"]
+        require(historical_task in cards and current_task in cards,
+                f"{mid}: missing historical or current task")
+        historical_card, current_card = cards[historical_task], cards[current_task]
+        require(historical_card.schedule["historical"] and not current_card.schedule["historical"]
+                and current_card.schedule["position"] > historical_card.schedule["position"],
+                f"{mid}: reconciliation must connect historical output to a later current owner")
+        historical_matches = [o for o in historical_card.row["delivery"] if o["id"] == historical_output_id]
+        current_matches = [o for o in current_card.row["delivery"] if o["id"] == current_output_id]
+        require(len(historical_matches) == len(current_matches) == 1,
+                f"{mid}: missing or ambiguous named output")
+        historical_output, current_output = historical_matches[0], current_matches[0]
+        require(historical_output["stage"] == "implementation"
+                and historical_output["receipt"].get("type") == "historical"
+                and historical_output["receipt"].get("commit") == mapping["historical_commit"],
+                f"{mid}: historical receipt identity differs")
+        require(mapping["historical_path"] in historical_output["files"]
+                and mapping["historical_path"] != mapping["current_path"],
+                f"{mid}: source path is outside the historical output or aliases the destination")
+        require(mapping["historical_delivery_identity_sha256"] ==
+                historical_delivery_identity(historical_card, historical_output),
+                f"{mid}: historical delivery identity digest differs")
+        for field in ("historical_sha256", "current_sha256"):
+            require(SHA256.fullmatch(mapping[field] or ""), f"{mid}: invalid {field}")
+        source = mapping["historical_path"]
+        destination = mapping["current_path"]
+        require(relative_path(source) and relative_path(destination),
+                f"{mid}: reconciliation paths must be repository-relative")
+        require(source not in sources and destination not in destinations,
+                f"{mid}: ambiguous historical source or current destination")
+        sources.add(source)
+        destinations.add(destination)
+        source_path = root / PurePosixPath(source)
+        require(not os.path.lexists(source_path),
+                f"{mid}: historical path still exists; reconciliation cannot create an alias")
+        try:
+            historical_bytes = git_blob_bytes(root, mapping["historical_commit"], source)
+        except subprocess.CalledProcessError as exc:
+            raise PlanError(f"{mid}: historical source cannot be read from its committed revision") from exc
+        require(hashlib.sha256(historical_bytes).hexdigest() == mapping["historical_sha256"],
+                f"{mid}: historical source digest differs")
+
+        declared_current_paths = set(current_card.row["expected_files"]["create"] +
+                                     current_card.row["expected_files"]["modify"])
+        require(destination in declared_current_paths and destination in current_output["files"]
+                and current_output["stage"] == "implementation",
+                f"{mid}: destination is not owned by the declared current named output")
+        # A current output must be independently verified; its receipt is not a renamed
+        # copy of the historical receipt.
+        require(current_output["status"] == "VERIFIED"
+                and not (isinstance(current_output.get("receipt"), dict)
+                         and current_output["receipt"].get("type") == "historical"),
+                f"{mid}: current owner output is not independently verified")
+        label = f"{current_task}/{current_output_id}"
+        try:
+            verify_live_receipt(root, current_output.get("receipt"), current_output["stage"],
+                                label, current_output["files"])
+        except EvidenceDrift as exc:
+            unavailable[(historical_task, historical_output_id)] = f"{mid}: {exc}"
+            continue
+        destination_path = root / PurePosixPath(destination)
+        if destination_path.is_symlink() or not destination_path.is_file():
+            unavailable[(historical_task, historical_output_id)] = f"{mid}: current required file is missing or not a regular file"
+            continue
+        if not destination_path.resolve().is_relative_to(root.resolve()):
+            unavailable[(historical_task, historical_output_id)] = f"{mid}: current required file escapes the repository"
+            continue
+        destination_digest = hashlib.sha256(destination_path.read_bytes()).hexdigest()
+        if destination_digest != mapping["current_sha256"]:
+            unavailable[(historical_task, historical_output_id)] = f"{mid}: current required file digest differs"
+            continue
+        if current_output["receipt"].get("sha256", {}).get(destination) != destination_digest:
+            unavailable[(historical_task, historical_output_id)] = f"{mid}: current output receipt does not bind the destination"
+            continue
+
+        required_validation_keys = {
+            f"{historical_task}/LOCAL-SCOPED", f"{current_task}/T16"
+        }
+        validations = mapping["validation_receipts"]
+        require(isinstance(validations, list) and all(
+            isinstance(v, dict) and set(v) == {"obligation", "receipt"} for v in validations
+        ), f"{mid}: invalid current validation receipt references")
+        by_obligation = {v["obligation"]: v["receipt"] for v in validations}
+        require(len(by_obligation) == len(validations) and set(by_obligation) == required_validation_keys,
+                f"{mid}: current producer and product-owner validations are both required")
+        obligations = lifecycle.definitions(cards)
+        for obligation_key, receipt_id in by_obligation.items():
+            require(obligation_key in obligations and destination in obligations[obligation_key].files,
+                    f"{mid}: validation obligation does not cover the current destination")
+            outcome = results.get(obligation_key)
+            if outcome is None or outcome.status != "PASS" or outcome.receipt != receipt_id:
+                unavailable[(historical_task, historical_output_id)] = (
+                    f"{mid}: current validation is not the selected passing receipt for {obligation_key}"
+                )
+                break
+            receipt = policy["validation_evidence"].get(receipt_id)
+            if not isinstance(receipt, dict) or receipt.get("sha256", {}).get(destination) != destination_digest:
+                unavailable[(historical_task, historical_output_id)] = (
+                    f"{mid}: current validation receipt does not bind the destination"
+                )
+                break
+        if (historical_task, historical_output_id) in unavailable:
+            continue
+        validated[(historical_task, historical_output_id)].append(mid)
+
+    # Apply reconciliations only after all mappings have passed structural and provenance
+    # checks. A partially mapped multi-file delivery remains unavailable.
+    for (task, output_id), reason in unavailable.items():
+        outputs[task][output_id]["stale"] = reason
+    for (task, output_id), mapping_ids in validated.items():
+        original = next(o for o in cards[task].row["delivery"] if o["id"] == output_id)
+        state = outputs[task][output_id]
+        missing_paths = {path for path in original["files"] if not (root / path).is_file()}
+        mapped_paths = {m["historical_path"] for m in mappings
+                        if m["id"] in mapping_ids}
+        if state["status"] == "PENDING" and missing_paths and missing_paths <= mapped_paths:
+            state["status"] = "VERIFIED"
+            state.pop("stale", None)
+            state["current_file_reconciliations"] = sorted(mapping_ids)
+
+
 def check_card(root, card, file_owners, output_owners, receipts, decisions):
     row = card.row
     key = card.id
@@ -756,6 +927,7 @@ def validate(root, cards, policy, old, positions, sources, decisions, *, refresh
     lifecycle_evidence_failures.update(external_evidence_failures or {})
     results = lifecycle.evaluate(root, cards, old, obligations, policy["validation_evidence"],
                                 lifecycle_evidence_failures)
+    reconcile_historical_file_deliveries(root, cards, outputs, policy, results)
     if external_evidence_audit is not None:
         evidence_integrity._finalize_current_qualification(
             external_evidence_audit, cards, policy, integrity_registry,
@@ -771,6 +943,10 @@ def validate(root, cards, policy, old, positions, sources, decisions, *, refresh
             and not external_evidence_audit.errors
             else "FAIL"
         )
+    # Reconciliation affects named-output availability only. Re-evaluate the exact
+    # implementation edges after the current-source proofs have been checked.
+    graph, missing = check_inputs(cards, outputs)
+    check_order(cards, graph, order)
     readiness, missing = check_states(root, cards, order, outputs, obligations, results, decisions, order[-1], refresh)
     return order, graph, missing, readiness, ancestors
 

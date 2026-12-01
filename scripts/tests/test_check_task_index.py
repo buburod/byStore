@@ -3,9 +3,11 @@
 from copy import deepcopy
 import hashlib
 from pathlib import Path
+import plistlib
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_task_index as roadmap
@@ -489,6 +491,14 @@ class RoadmapValidatorTests(unittest.TestCase):
         self.row(BASE)["acceptance_criteria"].append("Changed contract")
         self.fails("committed task scope changed")
 
+    def test_committed_expected_file_relocation_cannot_rewrite_history(self):
+        path = "Sources/base-relocated.swift"
+        (self.root / path).write_text("replacement fixture file\n")
+        self.row(BASE)["expected_files"] = {"create": [path], "modify": []}
+        self.row(BASE)["delivery"][0]["files"] = [path]
+        self.row(BASE)["delivery"][0]["receipt"] = self.receipt(path, BASE + "/scoped-result")
+        self.fails(r"committed task scope changed \(expected_files\)")
+
     def test_committed_prefix_reordering_fails(self):
         self.row(BASE)["schedule"]["position"] = 2
         self.row(REPAIR)["schedule"]["position"] = 1
@@ -780,6 +790,305 @@ class TargetReleasePolicyTests(unittest.TestCase):
         self.profile["publication_authorized"] = True
         with self.assertRaisesRegex(roadmap.PlanError, "claims publication authority"):
             self.check()
+
+
+class HistoricalFileReconciliationTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source = "Configuration/Targets/ByStoreInfo.plist"
+        self.destination = "Apps/ByStore/Configuration/Info.plist"
+        self.old_bytes = b"historical application plist\n"
+        self.current_bytes = b"current application plist with approved role metadata\n"
+        destination = self.root / self.destination
+        destination.parent.mkdir(parents=True)
+        destination.write_bytes(self.current_bytes)
+        evidence_record = self.root / CATALOG
+        evidence_record.parent.mkdir(parents=True, exist_ok=True)
+        evidence_record.write_text("Canonical fixture task records\n")
+        self.old_digest = hashlib.sha256(self.old_bytes).hexdigest()
+        self.current_digest = hashlib.sha256(self.current_bytes).hexdigest()
+        self.commit = "a" * 40
+        self.historical_output = {
+            "id": "operation-journal-cas-and-receipts",
+            "stage": "implementation",
+            "description": "The original journal delivery includes the app writer role plist.",
+            "files": [self.source],
+            "exclusive": "bst-pst-0004-delivery",
+            "status": "VERIFIED",
+            "receipt": {"type": "historical", "commit": self.commit,
+                        "record": f"{CATALOG}#bst-pst-0004"},
+        }
+        historical_row = {
+            "task_id": "BST-PST-0004",
+            "title": "Persist deduplication, locks and write-ahead effect receipts",
+            "schedule": {"position": 41, "historical": True},
+            "objective": "Persist the operation journal and app writer boundary.",
+            "acceptance_criteria": ["Keep the app writer marker explicit and fail closed."],
+            "expected_files": {"create": [self.source], "modify": []},
+            "delivery": [self.historical_output],
+            "validation_gates": [self.gate("LOCAL-SCOPED", "BST-PST-0004", "host")],
+            "scheduling_dependencies": {
+                "implementation": [], "qualification": [], "real_use": [], "distribution": []
+            },
+            "conditions": [],
+        }
+        self.historical_card = roadmap.Card(CATALOG, historical_row, 1)
+        current_receipt = {
+            "type": "inspection",
+            "subject": "BST-APP-0038/unsigned-variant-and-original-resource-inputs",
+            "result": "PASS",
+            "scope": "Current product-owned Info.plist and target identity fixture",
+            "observation": "Destination content is current and owned by the APP-0038 output.",
+            "method": "Inspect target plist and verify its current source digest",
+            "record": f"{CATALOG}#bst-app-0038",
+            "sha256": {self.destination: self.current_digest},
+        }
+        self.current_output = {
+            "id": "unsigned-variant-and-original-resource-inputs",
+            "stage": "implementation",
+            "description": "The current app target owns its product-local plist.",
+            "files": [self.destination],
+            "exclusive": "bst-app-0038-delivery",
+            "status": "VERIFIED",
+            "receipt": current_receipt,
+        }
+        current_row = {
+            "task_id": "BST-APP-0038",
+            "title": "Deliver first-party resources and unsigned product variant inputs",
+            "schedule": {"position": 77, "historical": False},
+            "objective": "Deliver app-owned product configuration and resources.",
+            "acceptance_criteria": ["Bind product-specific files to the correct target."],
+            "expected_files": {"create": [self.destination], "modify": []},
+            "delivery": [self.current_output],
+            "validation_gates": [self.gate("T16", "BST-APP-0038", "build")],
+            "dependencies": {
+                "implementation": [], "qualification": [], "real_use": [], "distribution": []
+            },
+            "conditions": [],
+        }
+        self.current_card = roadmap.Card(CATALOG, current_row, 2)
+        self.cards = {
+            self.historical_card.id: self.historical_card,
+            self.current_card.id: self.current_card,
+        }
+        self.p4_receipt_id = "p4-current-plist-revalidation"
+        self.app38_receipt_id = "app38-current-plist-validation"
+        self.policy = {
+            "validation_evidence": {
+                self.p4_receipt_id: {"sha256": {self.destination: self.current_digest}},
+                self.app38_receipt_id: {"sha256": {self.destination: self.current_digest}},
+            },
+            "historical_file_reconciliations": [self.mapping()],
+        }
+        self.results = {
+            "BST-PST-0004/LOCAL-SCOPED": lifecycle.Result("PASS", self.p4_receipt_id),
+            "BST-APP-0038/T16": lifecycle.Result("PASS", self.app38_receipt_id),
+        }
+        self.outputs = {
+            "BST-PST-0004": {self.historical_output["id"]: {
+                **self.historical_output, "status": "PENDING",
+                "stale": "BST-PST-0004/operation-journal-cas-and-receipts: historic delivery file missing from checkout",
+            }},
+            "BST-APP-0038": {self.current_output["id"]: dict(self.current_output)},
+        }
+
+    def gate(self, identifier, owner, environment):
+        return {
+            "id": identifier,
+            "applicable": True,
+            "mandatory": True,
+            "artifact_matrix_revision": "bounded current-source relocation fixture",
+            "obligation": {
+                "owner": owner,
+                "lane": "local_validation",
+                "environment": environment,
+                "acceptance": "Bind the exact current app plist and target responsibility.",
+                "files": [self.destination],
+            },
+        }
+
+    def mapping(self):
+        card = getattr(self, "historical_card", None)
+        delivery_identity = (roadmap.historical_delivery_identity(card, self.historical_output)
+                             if card else "")
+        return {
+            "id": "p4-app38-infoplist-relocation",
+            "historical_task": "BST-PST-0004",
+            "historical_output": "operation-journal-cas-and-receipts",
+            "historical_commit": self.commit,
+            "historical_path": self.source,
+            "historical_sha256": self.old_digest,
+            "historical_delivery_identity_sha256": delivery_identity,
+            "current_task": "BST-APP-0038",
+            "current_output": "unsigned-variant-and-original-resource-inputs",
+            "current_path": self.destination,
+            "current_sha256": self.current_digest,
+            "validation_receipts": [
+                {"obligation": "BST-PST-0004/LOCAL-SCOPED", "receipt": self.p4_receipt_id},
+                {"obligation": "BST-APP-0038/T16", "receipt": self.app38_receipt_id},
+            ],
+        }
+
+    def test_exact_current_named_output_reconciles_without_rewriting_history(self):
+        original_receipt = deepcopy(self.historical_output["receipt"])
+        original_files = list(self.historical_output["files"])
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            roadmap.reconcile_historical_file_deliveries(
+                self.root, self.cards, self.outputs, self.policy, self.results
+            )
+        effective = self.outputs["BST-PST-0004"][self.historical_output["id"]]
+        self.assertEqual(effective["status"], "VERIFIED")
+        self.assertEqual(effective["current_file_reconciliations"], ["p4-app38-infoplist-relocation"])
+        self.assertEqual(self.historical_output["receipt"], original_receipt)
+        self.assertEqual(self.historical_output["files"], original_files)
+        self.assertFalse((self.root / self.source).exists())
+
+    def test_missing_current_file_keeps_historical_output_unavailable(self):
+        (self.root / self.destination).unlink()
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            roadmap.reconcile_historical_file_deliveries(
+                self.root, self.cards, self.outputs, self.policy, self.results
+            )
+        effective = self.outputs["BST-PST-0004"][self.historical_output["id"]]
+        self.assertEqual(effective["status"], "PENDING")
+        self.assertIn("digest drift", effective["stale"])
+
+    def test_stale_current_source_validation_keeps_output_unavailable(self):
+        self.results["BST-PST-0004/LOCAL-SCOPED"] = lifecycle.Result("STALE", self.p4_receipt_id)
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            roadmap.reconcile_historical_file_deliveries(
+                self.root, self.cards, self.outputs, self.policy, self.results
+            )
+        self.assertEqual(self.outputs["BST-PST-0004"][self.historical_output["id"]]["status"], "PENDING")
+
+    def test_current_digest_mismatch_keeps_output_unavailable(self):
+        self.policy["historical_file_reconciliations"][0]["current_sha256"] = "0" * 64
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            roadmap.reconcile_historical_file_deliveries(
+                self.root, self.cards, self.outputs, self.policy, self.results
+            )
+        self.assertEqual(self.outputs["BST-PST-0004"][self.historical_output["id"]]["status"], "PENDING")
+
+    def test_unrelated_destination_is_not_an_authorized_owner_output(self):
+        self.policy["historical_file_reconciliations"][0]["current_output"] = "unrelated-output"
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            with self.assertRaisesRegex(roadmap.PlanError, "missing or ambiguous named output"):
+                roadmap.reconcile_historical_file_deliveries(
+                    self.root, self.cards, self.outputs, self.policy, self.results
+                )
+        self.assertEqual(self.outputs["BST-PST-0004"][self.historical_output["id"]]["status"], "PENDING")
+
+    def test_ambiguous_mapping_is_rejected(self):
+        self.policy["historical_file_reconciliations"].append(deepcopy(
+            self.policy["historical_file_reconciliations"][0]
+        ))
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            with self.assertRaisesRegex(roadmap.PlanError, "duplicate or invalid ID"):
+                roadmap.reconcile_historical_file_deliveries(
+                    self.root, self.cards, self.outputs, self.policy, self.results
+                )
+
+    def test_two_current_destinations_for_one_source_are_rejected(self):
+        duplicate = deepcopy(self.policy["historical_file_reconciliations"][0])
+        duplicate["id"] = "p4-app38-infoplist-relocation-second"
+        self.policy["historical_file_reconciliations"].append(duplicate)
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            with self.assertRaisesRegex(roadmap.PlanError, "ambiguous historical source or current destination"):
+                roadmap.reconcile_historical_file_deliveries(
+                    self.root, self.cards, self.outputs, self.policy, self.results
+                )
+
+    def test_historical_delivery_identity_mismatch_is_rejected(self):
+        self.policy["historical_file_reconciliations"][0]["historical_delivery_identity_sha256"] = "0" * 64
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            with self.assertRaisesRegex(roadmap.PlanError, "historical delivery identity digest differs"):
+                roadmap.reconcile_historical_file_deliveries(
+                    self.root, self.cards, self.outputs, self.policy, self.results
+                )
+
+    def test_existing_historical_path_is_not_accepted_as_a_relocation_alias(self):
+        source = self.root / self.source
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(self.old_bytes)
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            with self.assertRaisesRegex(roadmap.PlanError, "cannot create an alias"):
+                roadmap.reconcile_historical_file_deliveries(
+                    self.root, self.cards, self.outputs, self.policy, self.results
+                )
+
+    def test_verified_relocation_reduces_only_its_dependency_edge(self):
+        pending_output = {
+            "id": "scoped-app-0031", "stage": "implementation",
+            "description": "A deliberately unavailable independent fixture output.",
+            "files": ["Sources/Unavailable.swift"], "exclusive": "fixture-app31",
+            "status": "PENDING", "receipt": None,
+        }
+        app31 = roadmap.Card(CATALOG, {
+            "task_id": "BST-APP-0031", "title": "Fixture app output provider",
+            "schedule": {"position": 76, "historical": False},
+            "delivery": [pending_output], "expected_files": {"create": ["Sources/Unavailable.swift"], "modify": []},
+            "validation_gates": [], "conditions": [],
+            "dependencies": {"implementation": [], "qualification": [], "real_use": [], "distribution": []},
+        }, 3)
+        consumer = roadmap.Card(CATALOG, {
+            "task_id": "BST-APP-0006", "title": "Fixture consumer",
+            "schedule": {"position": 78, "historical": False},
+            "delivery": [], "expected_files": {"create": [], "modify": []},
+            "validation_gates": [], "conditions": [],
+            "dependencies": {"implementation": [
+                {"provider": "BST-PST-0004", "output": "operation-journal-cas-and-receipts",
+                 "required_output": "Original journal writer and role contract."},
+                {"provider": "BST-APP-0031", "output": "scoped-app-0031",
+                 "required_output": "Scoped app composition seam."},
+            ], "qualification": [], "real_use": [], "distribution": []},
+        }, 4)
+        cards = {**self.cards, app31.id: app31, consumer.id: consumer}
+        outputs = {**self.outputs, app31.id: {pending_output["id"]: dict(pending_output)}}
+        _, before = roadmap.check_inputs(cards, outputs)
+        self.assertEqual(before[consumer.id]["implementation"], 2)
+
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            roadmap.reconcile_historical_file_deliveries(
+                self.root, cards, outputs, self.policy, self.results
+            )
+        _, after = roadmap.check_inputs(cards, outputs)
+        self.assertEqual(after[consumer.id]["implementation"], 1)
+        self.assertEqual(outputs["BST-PST-0004"][self.historical_output["id"]]["status"], "VERIFIED")
+        self.assertEqual(outputs["BST-APP-0031"][pending_output["id"]]["status"], "PENDING")
+
+
+class InfoPlistRelocationContractTests(unittest.TestCase):
+    def test_current_product_plist_preserves_historical_writer_contract(self):
+        root = roadmap.ROOT
+        cards = roadmap.read_cards({
+            str(path.relative_to(root)): path.read_text()
+            for path in (root / "docs/roadmap").glob("tasks-*.md")
+        })
+        policy = roadmap.decode((root / roadmap.GOVERNANCE).read_text())
+        mappings = policy.get("historical_file_reconciliations", [])
+        mapping = next(item for item in mappings if item["id"] == "p4-app38-infoplist-relocation")
+        self.assertEqual(mapping["historical_task"], "BST-PST-0004")
+        self.assertEqual(mapping["historical_path"], "Configuration/Targets/ByStoreInfo.plist")
+        self.assertEqual(mapping["current_task"], "BST-APP-0038")
+        self.assertEqual(mapping["current_path"], "Apps/ByStore/Configuration/Info.plist")
+        historical = cards[mapping["historical_task"]]
+        output = next(o for o in historical.row["delivery"] if o["id"] == mapping["historical_output"])
+        old_bytes = roadmap.git_blob_bytes(root, mapping["historical_commit"], mapping["historical_path"])
+        new_bytes = (root / mapping["current_path"]).read_bytes()
+        self.assertEqual(hashlib.sha256(old_bytes).hexdigest(), mapping["historical_sha256"])
+        self.assertEqual(hashlib.sha256(new_bytes).hexdigest(), mapping["current_sha256"])
+        self.assertEqual(mapping["historical_delivery_identity_sha256"],
+                         roadmap.historical_delivery_identity(historical, output))
+        old, new = plistlib.loads(old_bytes), plistlib.loads(new_bytes)
+        self.assertEqual(set(old) - set(new), set())
+        self.assertEqual({key: new[key] for key in old}, old)
+        self.assertEqual(set(new) - set(old), {"ByStoreBuildVariant", "ByStoreProductRole"})
+        self.assertIs(new["ByStorePrivateStoreWriter"], True)
+        config = (root / "Configuration/Targets/ByStore.xcconfig").read_text()
+        self.assertIn("INFOPLIST_FILE = $(SRCROOT)/Apps/ByStore/Configuration/Info.plist", config)
+        self.assertFalse((root / mapping["historical_path"]).exists())
 
 
 if __name__ == "__main__":

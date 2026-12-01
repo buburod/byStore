@@ -106,7 +106,7 @@ public struct ConfigurationRetainedReferenceInventoryPage: Hashable, Sendable,
 /// M02's durable owner implementation.  The repository owns orchestration around the existing
 /// M17 private store; it does not introduce a second database, a new Domain model, or an effect
 /// executor for owner settings.
-public actor ConfigurationRepository: ConfigurationPort {
+public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersistencePort {
     public typealias CurrentGenerations = @Sendable (SettingScope) async throws -> ContextGenerations
 
     private let store: PrivateStore
@@ -342,6 +342,97 @@ public actor ConfigurationRepository: ConfigurationPort {
     }
 
     public func preview(_ draft: ConfigDraft, expectedRevision: UInt64) async throws -> ChangePlan {
+        guard draft.applicationLaunchState == nil else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: draft.context.operationID,
+                scope: draft.scope.identity
+            )
+        }
+        return try await previewInternal(
+            draft,
+            expectedRevision: expectedRevision,
+            allowsM01LaunchState: false
+        )
+    }
+
+    /// M01-owned P01 metadata is persisted through the same M02 snapshot CAS and private-store
+    /// transaction, but it is not an ordinary preference edit and cannot be submitted through
+    /// ConfigurationPort.preview/commit. A changed last-good reference is checked against the
+    /// exact current target revision before this installation-global transaction is prepared.
+    public func persistApplicationLaunchState(
+        _ state: M01LaunchState,
+        installationScope: SettingScope,
+        expectedSnapshotID: ConfigSnapshotID,
+        context: FrozenContext
+    ) async throws -> ConfigSnapshot {
+        guard installationScope.kind == .global,
+              expectedSnapshotID.scope == installationScope.identity,
+              expectedSnapshotID.schemaVersion == settingSchema.version,
+              context.scope == installationScope.identity,
+              context.configurationRevision == expectedSnapshotID.revision,
+              state.lastGoodScope == nil
+                || state.lastGoodScope?.settingScope.identity.installationID == installationScope.identity.installationID else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: context.operationID,
+                scope: installationScope.identity
+            )
+        }
+
+        let current = try await snapshot(installationScope)
+        guard current.id == expectedSnapshotID else {
+            throw ConfigurationRepositoryFailure.stale(
+                operation: context.operationID,
+                scope: installationScope.identity
+            )
+        }
+
+        if let reference = state.lastGoodScope,
+           reference != current.applicationLaunchState?.lastGoodScope {
+            let target = try await snapshot(reference.settingScope)
+            guard target.scope.identity.installationID == installationScope.identity.installationID,
+                  target.scope.kind != .global,
+                  target.id == reference.snapshotID else {
+                throw ConfigurationRepositoryFailure.stale(
+                    operation: context.operationID,
+                    scope: reference.settingScope.identity
+                )
+            }
+        }
+
+        let draft: ConfigDraft
+        do {
+            draft = try ConfigDraft(
+                scope: installationScope,
+                baseSnapshotID: expectedSnapshotID,
+                context: context,
+                changes: [],
+                applicationLaunchState: state
+            )
+        } catch {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: context.operationID,
+                scope: installationScope.identity
+            )
+        }
+        let plan = try await previewInternal(
+            draft,
+            expectedRevision: expectedSnapshotID.revision.rawValue,
+            allowsM01LaunchState: true
+        )
+        return try await commitInternal(plan, allowsM01LaunchState: true)
+    }
+
+    private func previewInternal(
+        _ draft: ConfigDraft,
+        expectedRevision: UInt64,
+        allowsM01LaunchState: Bool
+    ) async throws -> ChangePlan {
+        guard allowsM01LaunchState || draft.applicationLaunchState == nil else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: draft.context.operationID,
+                scope: draft.scope.identity
+            )
+        }
         let generations = try await currentGenerations(for: draft.scope)
         let now = Date()
         try validateRequestDeadline(draft.context, scope: draft.scope)
@@ -388,6 +479,25 @@ public actor ConfigurationRepository: ConfigurationPort {
     }
 
     public func commit(_ plan: ChangePlan) async throws -> ConfigSnapshot {
+        guard plan.validation.applicationLaunchStateCandidate == nil else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: plan.validation.context.operationID,
+                scope: plan.scope.identity
+            )
+        }
+        return try await commitInternal(plan, allowsM01LaunchState: false)
+    }
+
+    private func commitInternal(
+        _ plan: ChangePlan,
+        allowsM01LaunchState: Bool
+    ) async throws -> ConfigSnapshot {
+        guard allowsM01LaunchState || plan.validation.applicationLaunchStateCandidate == nil else {
+            throw ConfigurationRepositoryFailure.invalid(
+                operation: plan.validation.context.operationID,
+                scope: plan.scope.identity
+            )
+        }
         let context = plan.validation.context
         let scope = plan.scope
         try validateRequestDeadline(context, scope: scope)
@@ -1100,6 +1210,7 @@ public actor ConfigurationRepository: ConfigurationPort {
             scope: plan.scope,
             settings: settings,
             compatibilityEntries: current.compatibilityEntries,
+            applicationLaunchState: plan.validation.applicationLaunchStateCandidate ?? current.applicationLaunchState,
             providerRegistry: plan.providerRegistryCandidate ?? current.providerRegistry
         )
     }
@@ -1116,7 +1227,8 @@ public actor ConfigurationRepository: ConfigurationPort {
                 baseSnapshotID: plan.baseSnapshotID,
                 context: plan.validation.context,
                 changes: plan.validation.changes,
-                providerRegistry: plan.providerRegistryCandidate
+                providerRegistry: plan.providerRegistryCandidate,
+                applicationLaunchState: plan.validation.applicationLaunchStateCandidate
             )
         } catch {
             throw ConfigurationRepositoryFailure.invalid(
@@ -1152,7 +1264,10 @@ public actor ConfigurationRepository: ConfigurationPort {
               schemaSnapshot.id == planSnapshot.id,
               schemaSnapshot.scope == planSnapshot.scope,
               schemaSnapshot.settings == planSnapshot.settings,
-              schemaSnapshot.compatibilityEntries == planSnapshot.compatibilityEntries else {
+              schemaSnapshot.compatibilityEntries == planSnapshot.compatibilityEntries,
+              schemaSnapshot.applicationLaunchState == current.applicationLaunchState,
+              planSnapshot.applicationLaunchState
+                == (plan.validation.applicationLaunchStateCandidate ?? current.applicationLaunchState) else {
             throw ConfigurationRepositoryFailure.invalid(
                 operation: plan.validation.context.operationID,
                 scope: plan.scope.identity
@@ -1205,6 +1320,7 @@ private struct ConfigurationCommitRequest: Encodable {
     let formatVersion = 1
     let planID: UUID
     let candidate: ConfigurationCandidate
+    let applicationLaunchState: M01LaunchState?
     let proposedSnapshotID: ConfigSnapshotID
     private let providerRegistry: RegistryIdentity?
     private let artifact: Artifact?
@@ -1220,8 +1336,10 @@ private struct ConfigurationCommitRequest: Encodable {
         candidate = try ConfigurationCandidate(draft: ConfigDraft(
             scope: plan.scope, baseSnapshotID: plan.baseSnapshotID, context: validation.context,
             changes: validation.changes.sorted { $0.identity.id.rawValue < $1.identity.id.rawValue },
-            providerRegistry: plan.providerRegistryCandidate
+            providerRegistry: plan.providerRegistryCandidate,
+            applicationLaunchState: validation.applicationLaunchStateCandidate
         ))
+        applicationLaunchState = validation.applicationLaunchStateCandidate
         proposedSnapshotID = plan.proposedSnapshotID
         providerRegistry = plan.providerRegistryCandidate.map { snapshot in
             RegistryIdentity(entries: snapshot.entries.map {
