@@ -278,9 +278,11 @@ final class BSTPST0013Tests: XCTestCase {
         let view = try await recovery.beginRecovery(fixture.recoveryRequest)
         let query = try RecoveryInventoryQuery(view: view, target: .storage(fixture.partition))
         let first = try await recovery.storageInventory(RecoveryInventoryRequest(query: query))
-        guard case .complete = first.end else { return XCTFail("Empty inventory should complete") }
+        guard case .complete(let attestation) = first.end else { return XCTFail("Empty inventory should complete") }
 
-        let forged = try RecoveryInventoryCursor(id: UUID(), query: query, scannedCount: 1)
+        let forged = try RecoveryInventoryCursor(
+            id: UUID(), query: query, scannedCount: 1, inventoryRevision: attestation.inventoryRevision
+        )
         do {
             _ = try await recovery.storageInventory(RecoveryInventoryRequest(query: query, after: forged))
             XCTFail("Unknown cursor must be rejected")

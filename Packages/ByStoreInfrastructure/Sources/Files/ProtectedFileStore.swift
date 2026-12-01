@@ -474,7 +474,8 @@ public actor ProtectedFileStore {
 
         if let cursor = request.after {
             guard let scanID = updated.cursorToScan[cursor.id],
-                  var scan = updated.scans[scanID], scan.query == request.query else {
+                  var scan = updated.scans[scanID], scan.query == request.query,
+                  scan.inventoryRevision > 0, cursor.inventoryRevision == scan.inventoryRevision else {
                 throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
             }
             if scan.cachedInputCursorID == cursor.id,
@@ -563,7 +564,10 @@ public actor ProtectedFileStore {
                 scannedCount: nextCount
             ))
         } else {
-            let cursor = try RecoveryInventoryCursor(id: UUID(), query: scan.query, scannedCount: nextCount)
+            let cursor = try RecoveryInventoryCursor(
+                id: UUID(), query: scan.query, scannedCount: nextCount,
+                inventoryRevision: scan.inventoryRevision
+            )
             scan.currentCursorID = cursor.id
             registry.cursorToScan[cursor.id] = scanID
             pageEnd = .next(cursor)

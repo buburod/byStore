@@ -5,9 +5,9 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **396 tasks** and **3,033 staged task edges** (2543 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 271 DRAFT, 44 READY, 0 IN_PROGRESS, 78 IMPLEMENTED, 3 BLOCKED.
+Implementation totals are 270 DRAFT, 44 READY, 0 IN_PROGRESS, 79 IMPLEMENTED, 3 BLOCKED.
 
-Validation totals are 84 NOT_RUN, 0 IN_PROGRESS, 10 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 10.
+Validation totals are 83 NOT_RUN, 0 IN_PROGRESS, 11 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 11.
 
 42 committed historical positions. 44 tasks are READY. 46 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
@@ -103,8 +103,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 076 | [BST-APP-0005](tasks-001-038.md#bst-app-0005) | [RUN-014](execution.md#run-014) | Establish the scoped app-composition seam | M01 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 077 | [BST-APP-0038](tasks-001-038.md#bst-app-0038) | [RUN-015](execution.md#run-015) | Deliver first-party resources and unsigned product variant inputs | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 078 | [BST-APP-0006](tasks-001-038.md#bst-app-0006) | [RUN-016](execution.md#run-016) | Implement scoped AppShell lifecycle over Configuration | M01 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
-| 079 | [BST-PST-0017](tasks-274-313.md#bst-pst-0017) | [RUN-017](execution.md#run-017) | Coordinate the preservation-only recovery flow through Domain | M17 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 080 | [BST-PST-0018](tasks-274-313.md#bst-pst-0018) | [RUN-017](execution.md#run-017) | Implement recovery dispatch receipts and uncertain-outcome reconciliation | M17 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 079 | [BST-PST-0017](tasks-274-313.md#bst-pst-0017) | [RUN-017](execution.md#run-017) | Coordinate the preservation-only recovery flow through Domain | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
+| 080 | [BST-PST-0018](tasks-274-313.md#bst-pst-0018) | [RUN-017](execution.md#run-017) | Implement recovery dispatch receipts and uncertain-outcome reconciliation | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 081 | [BST-APP-0015](tasks-001-038.md#bst-app-0015) | [RUN-018](execution.md#run-018) | Build independent navigation and decision presentation | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 082 | [BST-APP-0016](tasks-001-038.md#bst-app-0016) | [RUN-018](execution.md#run-018) | Present account, challenge, repair and team workflows | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 083 | [BST-APP-0017](tasks-001-038.md#bst-app-0017) | [RUN-018](execution.md#run-018) | Present provider consent, registry and configuration editors | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -115,7 +115,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 088 | [BST-APP-0022](tasks-001-038.md#bst-app-0022) | [RUN-019](execution.md#run-019) | Present installed slots, updates and operation outcomes | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 089 | [BST-APP-0007](tasks-001-038.md#bst-app-0007) | [RUN-020](execution.md#run-020) | First-launch identity hygiene | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 090 | [BST-APP-0008](tasks-001-038.md#bst-app-0008) | [RUN-020](execution.md#run-020) | Implement ordered startup dependencies and bounded recovery seam | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
-| 091 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
+| 091 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 092 | [BST-APP-0009](tasks-001-038.md#bst-app-0009) | [RUN-022](execution.md#run-022) | Onboarding pages and replay | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 093 | [BST-APP-0010](tasks-001-038.md#bst-app-0010) | [RUN-022](execution.md#run-022) | Deep-link installation | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 094 | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [RUN-023](execution.md#run-023) | Present per-bundle customization and profile editors | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |

@@ -1508,8 +1508,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
                       entry.committedRevision.schemaID == view.revision.schemaID,
                       entry.committedRevision.schemaVersion == view.revision.schemaVersion,
                       entry.committedRevision.scope.installationID == view.revision.scope.installationID,
-                      entry.committedRevision.value > 0,
-                      entry.committedRevision.value <= view.revision.value else {
+                      entry.committedRevision.value > 0 else {
                     throw ResourceRecoveryStoreFailure.make(.userRejected, scope: partition.scope)
                 }
                 let sourceKind: String
@@ -2024,7 +2023,9 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         var scan: VaultStorageDiscoveryScan
         if let cursor = request.after {
             guard let found = updated.cursorToScan[cursor.id],
-                  let foundScan = updated.scans[found], foundScan.query == request.query else {
+                  let foundScan = updated.scans[found], foundScan.query == request.query,
+                  let inventoryRevision = foundScan.inventoryRevision,
+                  cursor.inventoryRevision == inventoryRevision else {
                 throw ResourceRecoveryStoreFailure.make(.staleGeneration, scope: partition.scope)
             }
             scanID = found
@@ -2217,7 +2218,14 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
             scan.issue = .partial
             end = .incomplete(.partial)
         } else {
-            end = .next(try RecoveryInventoryCursor(id: UUID(), query: request.query, scannedCount: total))
+            guard let inventoryRevision = scan.inventoryRevision else {
+                scan.issue = .unavailable
+                end = .incomplete(.unavailable)
+                return (try RecoveryInventoryPage(request: request, entries: entries, end: end), scan)
+            }
+            end = .next(try RecoveryInventoryCursor(
+                id: UUID(), query: request.query, scannedCount: total, inventoryRevision: inventoryRevision
+            ))
         }
         return (try RecoveryInventoryPage(request: request, entries: entries, end: end), scan)
     }

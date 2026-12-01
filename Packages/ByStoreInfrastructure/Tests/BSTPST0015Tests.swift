@@ -9,7 +9,7 @@ final class BSTPST0015Tests: XCTestCase {
     func testRegisteredOwnerResolvesOnlyOnePersistedOperationHold() async throws {
         let fixture = try P15Fixture()
         defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
-        let prepared = try await fixture.prepare(operationCount: 2, ownerInventory: .paged)
+        let prepared = try await fixture.prepare(operationCount: 2, ownerInventory: .paged, ownerRevisionOffset: 1_000)
         let (firstView, firstQuery, firstPage) = try await prepared.journalPage()
         XCTAssertEqual(firstPage.entries.count, 2)
         guard case .complete = firstPage.end else { return XCTFail("Expected complete journal discovery") }
@@ -880,7 +880,8 @@ struct P15Fixture: Sendable {
         operationCount: Int,
         registerOwner: Bool = true,
         ownerInventory: P15OwnerInventoryMode = .complete,
-        forgeApproval: Bool = false
+        forgeApproval: Bool = false,
+        ownerRevisionOffset: UInt64 = 0
     ) async throws -> P15Prepared {
         let store = makeStore()
         guard case .ready = try await store.open(schema) else { throw P15TestError.storeUnavailable }
@@ -912,9 +913,18 @@ struct P15Fixture: Sendable {
                                               mutations: [.upsert(.account(accountRecord))])
         _ = try await store.commit(.ownerChanges(ownerPlan), expectedRevision: initialOwnerRevision)
         let ownerRevision = try await store.revision(for: accountScope, generations: generations)
+        let (ownerRevisionValue, ownerRevisionOverflow) = ownerRevision.value.addingReportingOverflow(ownerRevisionOffset)
+        guard !ownerRevisionOverflow else { throw P15TestError.storeUnavailable }
+        let attestedOwnerRevision = try StoreRevision(
+            schemaID: ownerRevision.schemaID,
+            schemaVersion: ownerRevision.schemaVersion,
+            scope: ownerRevision.scope,
+            generations: ownerRevision.generations,
+            value: ownerRevisionValue
+        )
         let ownerReference = try RecoveryOwnerReference(resource: resource, holder: .accounts,
                                                         source: .committed(.account(accountID)),
-                                                        committedRevision: ownerRevision)
+                                                        committedRevision: attestedOwnerRevision)
         let ownerAuthority = P15OwnerAuthority(reference: ownerReference, mode: ownerInventory,
                                                forgeApproval: forgeApproval, fixture: self)
         let recovery = try ResourceRecoveryStore(store: store, schema: schema, clock: clock, vault: vault)

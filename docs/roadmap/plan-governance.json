@@ -25751,6 +25751,581 @@
           "requires": {}
         }
       ]
+    },
+    "bst-pst-0017-t01-20261201-current-source": {
+      "owner": "BST-PST-0017",
+      "kind": "execution",
+      "result": "PASS",
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-20261201-T01-CURRENT-SOURCE",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-pst0017-validation/workflows --filter BSTPST0017Tests (26/26); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-pst0017-validation/workflows (93/93).",
+      "observation": "T01 passed: bounded deterministic async recovery tests include pages, revisions, partial unavailable participants, invalid attestations, shared partitions, deadline, cancellation, and absence of cleanup/effect calls.",
+      "revision": "735f3ad2139e1975199c9bd059acc07bf1fa7ff038ef8f67f51d199e5b34c986",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2; iOS deployment target 15.0."
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T01",
+          "scope": "5a7cbde789a5f66957c9ff65df8ad9357c4c969f1bef4227d113df897d92dc71",
+          "generation": 1,
+          "requires": {}
+        }
+      ],
+      "sha256": {
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "9d1e58123a5843f98e8229d289dbba5807ef7d30c433907f5c3c6a76f22f9498",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "db795976824c8c2fbb0bdf7d1d4c13e6118746002d03df077be7676d84303bcb",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "536732ff4bc59c1d1b430fba72ab7ab2fcc2c202f14fac01823c536d84f1eead"
+      }
+    },
+    "bst-pst-0017-t15-20261201-current-source": {
+      "owner": "BST-PST-0017",
+      "kind": "execution",
+      "result": "PASS",
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-20261201-T15-CURRENT-SOURCE",
+      "method": "P17 focused suite 26/26; swift test --package-path Packages/ByStoreInfrastructure --scratch-path /Volumes/BuWork/tmp/bst-pst0017-validation/infrastructure (216 executed, 215 passed, 1 skip; ResourceRecoveryStoreTests 26/26); swift test --package-path Packages/ByStorePersistenceIntegrationTests --scratch-path /Volumes/BuWork/tmp/bst-pst0017-validation/persistence-integration (34/34, general regression only).",
+      "observation": "T15 passed: P17 exact identity/generation/replay/redaction/no-mutation assertions and actual persisted ResourceRecoveryStore fixtures passed. The separate PersistenceIntegration suite is reported as general regression only. No production application composition or effects are claimed.",
+      "revision": "1e477e8ac5088e4af233fce426c75952f2c6433493d76e54f299099238703727",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Apple Swift 6.4.2; iOS deployment target 15.0."
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T15",
+          "scope": "e340eb413420baa468ad8b6e4de91d6ec1ace18a12ffd94e6bc59d2dae2229e5",
+          "generation": 1,
+          "requires": {}
+        }
+      ],
+      "sha256": {
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "9d1e58123a5843f98e8229d289dbba5807ef7d30c433907f5c3c6a76f22f9498",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "db795976824c8c2fbb0bdf7d1d4c13e6118746002d03df077be7676d84303bcb",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "536732ff4bc59c1d1b430fba72ab7ab2fcc2c202f14fac01823c536d84f1eead",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "faedfca1571bc810dd6df1e3538608bff6187b6928b1b7effe165d35b4c629a8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "98c9ce4a25b81b4afba6a3dcacf5a3bee7768ea957f7725805cc100ebdd5c7f8",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23"
+      }
+    },
+    "bst-app-0001-20261201-pst0017-requal-t01": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "c57346b49083882e93376246866c37f91e2b6587ac4f70e85c703350b8d0b305",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261201-PST0017-REQUAL-T01",
+      "method": "Four local Swift package suites: Domain 690/690; Workflows 102/102; Infrastructure 216 executed, 1 skipped, 0 failures; WidgetShared 1/1.",
+      "observation": "Current-source package regressions passed, including the complete P17 workflow suite. No Simulator runtime was installed or executed.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "88290efb9bc3420a0bfc9ad863c0e5899627853054035bf231a86417ba836351",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Apps/ByStore/App/ByStoreApp.swift": "cf238d4a45cd5253adaacb0f8c048f5e0d1c3ea66bb97cee8fdc907ac2e43f66",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T01",
+          "scope": "f78a5de600e8b6a3b1309a4123177b4105fceb094e2f45ba320e3aaa0dd5a28b",
+          "generation": 7,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0001-20261201-pst0017-requal-t16": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "c57346b49083882e93376246866c37f91e2b6587ac4f70e85c703350b8d0b305",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; unsigned generic iOS and Simulator builds."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261201-PST0017-REQUAL-T16",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets (Debug/Release), plus ByStoreLocal app-hosted Simulator build-for-testing.",
+      "observation": "All generic builds and build-for-testing passed. build-for-testing is compile/link evidence only; no Simulator runtime execution occurred.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "88290efb9bc3420a0bfc9ad863c0e5899627853054035bf231a86417ba836351",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Apps/ByStore/App/ByStoreApp.swift": "cf238d4a45cd5253adaacb0f8c048f5e0d1c3ea66bb97cee8fdc907ac2e43f66",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T16",
+          "scope": "541baa953b2908f2ee4292aac690ca80eea54c2c28b352d190057f6d33092f9f",
+          "generation": 7,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0003-20261201-pst0017-requal-t01": {
+      "kind": "execution",
+      "owner": "BST-APP-0003",
+      "result": "PASS",
+      "revision": "aec8dbf2cd901471407612f1510922bd98bc9326107e0026c1b0a0e8f6d54f29",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0003",
+      "evidence_id": "BST-APP-0003-20261201-PST0017-REQUAL-T01",
+      "method": "Four local Swift package suites: Domain 690/690 (includes BSTAPP0003Tests); Workflows 102/102; Infrastructure 216 executed, 1 skipped, 0 failures; WidgetShared 1/1.",
+      "observation": "Current-source Domain failure/deadline/interaction tests and all four package suites passed. No runtime qualification is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "14ca663e1d6e67e0f58c0864d648fdaf0fa4d8f24fdb15437c179840b2047017",
+        "Packages/ByStoreDomain/Tests/BSTAPP0003Tests.swift": "15b32160a2226a0079f178012d3c846ccf987069ed05153cde4f72dd527517ca"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0003/T01",
+          "scope": "ab28f9c0a2c890f273afa1c2485c96dc1ca37bdaccf630dd49b555f677ea6289",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0011-20261201-pst0017-requal-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0011",
+      "result": "PASS",
+      "revision": "0f227cbbe456e7fdce74860667dd463d9d23fe0170659eeb66124bd827f6197c",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0011",
+      "evidence_id": "BST-PST-0011-20261201-PST0017-REQUAL-T01-T15",
+      "method": "Full Domain 690/690 including BSTPST0006ContractTests; full Infrastructure 216 executed, 1 skipped, 0 failures including ResourceRecoveryStoreTests 26/26; PersistenceIntegration package 34/34 separately; host persistence 213 executed, 2 skipped, 0 failures.",
+      "observation": "Current source revalidated resource binding, physical alias, reservation, restart, and persistence assertions. The one Infrastructure test skip and two host skips are environment-specific and are not counted as passes.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "67c4a4f1c8f0d92b5a91de7d7b5753342a021baab4edb0f8d55e0bb05478e47c",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "3fc2c9f2959a9ef8a35a028ade7aaf4db1f5c94ff95598a6600da8977807d552",
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": "75b9178a06f66c8695b5ef30499391ba54612b68add001e07aca088d4ce158a3",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "41c51f4296cd2131dffec67060612adcd42274b4c3e98a68bdc50c43a3899f7b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "faedfca1571bc810dd6df1e3538608bff6187b6928b1b7effe165d35b4c629a8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "c789800abb7aa425e55d1b4d56e27275c2b84669bb565acda8016a4650de34f4",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "316a4ce4324f4c2c76a5fa7072251a2b65671315fd1a78d1f54f253ac1607b7c",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0011/T01",
+          "scope": "ae2dccf3ed2f5e0c6c3e314995456b3be9349c781428d9d798cfa5a7543e6174",
+          "generation": 20,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0011/T15",
+          "scope": "9f147083819dcbd4566d563e5f815e3688fd5340a2fae628f540150b1207d5d5",
+          "generation": 20,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0012-20261201-pst0017-requal-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0012",
+      "result": "PASS",
+      "revision": "464492d43b8bb8b9a6c37772615fe189953fbb252d6359d905ea4f5a5b26be93",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0012",
+      "evidence_id": "BST-PST-0012-20261201-PST0017-REQUAL-T01-T15",
+      "method": "Focused BSTPST0012Tests 20/20; full Infrastructure 216 executed, 1 skipped, 0 failures; persisted ResourceRecoveryStoreTests 26/26; separate PersistenceIntegration 34/34.",
+      "observation": "Journal/outbox hold, cursor, replay, rollback, persistence and recovery regressions passed against current source. Separate PersistenceIntegration is general regression evidence.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "bca539945422a3a68b0005c1056caec0aae4545e1cf72a84cb368671beb86580",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "232fd2bc92f5eb812cf99351a3b85d6dbc906ef68c16447088d816c56091ef90",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "faedfca1571bc810dd6df1e3538608bff6187b6928b1b7effe165d35b4c629a8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "3fc2c9f2959a9ef8a35a028ade7aaf4db1f5c94ff95598a6600da8977807d552",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0012Tests.swift": "27fe98e289a2bffbdd454bf22bfb61345ff323723229412f9de8247ebee46ee5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0012/T01",
+          "scope": "200f2e838d6893516579e9a1f0d9044d5610795cca235426465a43d6d10415b4",
+          "generation": 19,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0012/T15",
+          "scope": "f2bb77daccbb974d1847fcfd2190c855778781ab483dff814b7ecbb06759f02c",
+          "generation": 19,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0013-20261201-pst0017-requal-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0013",
+      "result": "PASS",
+      "revision": "c4ede1638c825d877a7bd119647aaa1e0da48277b7b787b2a86338540bbb57f9",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0013",
+      "evidence_id": "BST-PST-0013-20261201-PST0017-REQUAL-T01-T15",
+      "method": "Full Infrastructure 216 executed, 1 skipped, 0 failures; BSTPST0013Tests 17/17; actual ResourceRecoveryStore fixtures 26/26.",
+      "observation": "Vault metadata inventory and protection/lease cursor regressions passed against current source, including the corrected current-revision cursor fixture.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0013Tests.swift": "e054bcde9a83c3aa51ee1037cbffa49fd5d930eb8c14679fc6baa802c3d14ebd"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0013/T01",
+          "scope": "c1c9ae1c4712e8e3a308a08299ccf7b95514e4cbea62be0d22fbb164a577093f",
+          "generation": 12,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0013/T15",
+          "scope": "e24efe3c65a817269db4936268ef15740c781471b656b2b47727c54d485a54cd",
+          "generation": 12,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0015-20261201-pst0017-requal-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0015",
+      "result": "PASS",
+      "revision": "169cbf6690e48061f2128bbf094088eadb6ff12160704af4471b19dc70211726",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0015",
+      "evidence_id": "BST-PST-0015-20261201-PST0017-REQUAL-T01-T15",
+      "method": "Full Infrastructure 216 executed, 1 skipped, 0 failures; BSTPST0015Tests 15/15 including registered-owner hold transaction; full Domain 690/690 including recovery contract tests.",
+      "observation": "Current source revalidated registered-owner approval, exact hold transaction, recovery binding and reservation contracts. No new approval or destructive effect was exercised.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0015Tests.swift": "96494460eff2b1feb61dca04108fd9bb269b6a83c90c939f3274d1c768fbf404",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "67c4a4f1c8f0d92b5a91de7d7b5753342a021baab4edb0f8d55e0bb05478e47c",
+        "Packages/ByStoreDomain/Tests/BSTPST0006ContractTests.swift": "75b9178a06f66c8695b5ef30499391ba54612b68add001e07aca088d4ce158a3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0015/T01",
+          "scope": "46106877032f46ab6704b5e4c1270fdb22cbcb25b80a2f0f4a96345e75cf12fa",
+          "generation": 8,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-PST-0015/T15",
+          "scope": "08d2e7f92fed24b8ba9f77c4ee45f2ab292b12869aefa73c3a153809ac19f775",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0017-20261201-corrective-t01": {
+      "kind": "execution",
+      "owner": "BST-PST-0017",
+      "result": "PASS",
+      "revision": "febf9c35c54682e891b9d80665b73bcdc496fadd44f802785733a2625bfdf789",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-20261201-CORRECTIVE-T01",
+      "method": "BSTPST0017Tests focused 35/35; full ByStoreWorkflows package 102/102.",
+      "observation": "T01 passed on current sources: bounded revision-laned pages, continuation and terminal revision binding, partial inventory fail-closed behavior, cancellation/deadline publication checks, and no prohibited mutation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "e92a740af950fdadab1d48997b2afb84d9179c948aad1b6523d4c80ef75ed8f8",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "65b14cae50cd74f9ac269b823046c7bd089ef85db65eac27d86cd4f4f5c875d8",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "67c4a4f1c8f0d92b5a91de7d7b5753342a021baab4edb0f8d55e0bb05478e47c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T01",
+          "scope": "5a7cbde789a5f66957c9ff65df8ad9357c4c969f1bef4227d113df897d92dc71",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0017-20261201-corrective-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0017",
+      "result": "PASS",
+      "revision": "f78f1aff84c37bf916ee33558e09b327f874c2466c52c8824e1da8ce2fe04e1d",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-20261201-CORRECTIVE-T15",
+      "method": "BSTPST0017Tests focused 35/35; Infrastructure 216 executed, 1 skipped, 0 failures including ResourceRecoveryStoreTests 26/26; PersistenceIntegration package 34/34 separately.",
+      "observation": "T15 passed on current sources with persisted ResourceRecoveryStore fixtures, exact recovery identities and revisions, replay protection, redaction and no-mutation assertions. The separate PersistenceIntegration suite is general regression only.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "e92a740af950fdadab1d48997b2afb84d9179c948aad1b6523d4c80ef75ed8f8",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "65b14cae50cd74f9ac269b823046c7bd089ef85db65eac27d86cd4f4f5c875d8",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "67c4a4f1c8f0d92b5a91de7d7b5753342a021baab4edb0f8d55e0bb05478e47c",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "faedfca1571bc810dd6df1e3538608bff6187b6928b1b7effe165d35b4c629a8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "3fc2c9f2959a9ef8a35a028ade7aaf4db1f5c94ff95598a6600da8977807d552",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T15",
+          "scope": "e340eb413420baa468ad8b6e4de91d6ec1ace18a12ffd94e6bc59d2dae2229e5",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0003-20261201-pst0017-requal-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0003",
+      "result": "PASS",
+      "revision": "61e8c53b60883bbabfdaabc51194eed00209228c25ca216910b8d08b1c62245c",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0003",
+      "evidence_id": "BST-CFG-0003-20261201-PST0017-REQUAL-T01-T15",
+      "method": "python3 scripts/test_pst0006_host.py --configuration-writer --filter BSTCFG0003Tests (43/43); swift test --package-path Packages/ByStoreInfrastructure including ResourceRecoveryStoreTests (216 executed, 1 skipped); swift test --package-path Packages/ByStorePersistenceIntegrationTests (34/34); host persistence regression (213 executed, 2 skipped).",
+      "observation": "Current-source configuration writer, exact revision/CAS, retained-reference inventory, persistence and recovery regressions passed. Skips are explicit environment-gated fixtures; T14 Simulator execution was not performed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "42189bb2c518ce8da301a941e8ba1f5d605f56e2991334f4a05baadbe5eb5c25",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "ec9d6b1f62d044cdbac3d419be3e5f5b58be20b3cf48fe567356370d007d7175",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "faedfca1571bc810dd6df1e3538608bff6187b6928b1b7effe165d35b4c629a8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationGenerationFenceCoordinator.swift": "4e40650ded8a3c117774c8389031b62e49c4c45dcb6b234dbe34608c9ef336a6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "d935ce24bb2cc420f77cf4b63ea8d6d9f0c29be731873ef46e83805d4ad40984",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "3fc2c9f2959a9ef8a35a028ade7aaf4db1f5c94ff95598a6600da8977807d552",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "e2a86c3dae8232c32820a1b731c6e2ca1b0beb0cb0a505a4b095d891da693168",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23",
+        "Tests/Fixtures/Persistence/BSTCFG0003V2WriterProbe.swift": "8122bbaa0c7de61ba2d5133e38161417d9a4bb3d0649ddf63a16b811bfe7233c",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0001Tests.swift": "a9c71225e99c30bbf457c480ada9701de17aee334390a03fdcd06207f77de256",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0003/T01",
+          "scope": "ddcf12abdbbab1721112663088528f2eb9a30a7472e4c8a1f39ae6f1d9e20a88",
+          "generation": 18,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0003/T15",
+          "scope": "bc1b45da3b11fc23e161a2bc9230b38ae783edef1bcfd35e06ab327e77fda69e",
+          "generation": 18,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-cfg-0018-20261201-pst0017-requal-t01-t15": {
+      "kind": "execution",
+      "owner": "BST-CFG-0018",
+      "result": "PASS",
+      "revision": "4b248bf59f3414533d1c7a676f325c7c7226dc4620b1e8be6cbfc49153d0e5dd",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0018",
+      "evidence_id": "BST-CFG-0018-20261201-PST0017-REQUAL-T01-T15",
+      "method": "swift test --package-path Packages/ByStoreDomain --filter BSTCFG0018Tests (15/15); swift test --package-path Packages/ByStorePersistenceIntegrationTests --filter BSTCFG0018PersistenceTests (7/7); current full Infrastructure 216 executed, 1 skipped; PersistenceIntegration 34/34; host persistence 213 executed, 2 skipped.",
+      "observation": "Current SET-069 owner-v1 projection, migration, persistence close/reopen and exact retry assertions passed. No destructive operation or Simulator runtime is claimed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "9d378b11525e30d040e178a673038f6db898e1fda0cf79b0f99ea225f34e5df8",
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "b9ff35740e71c4dba51894b9331671a68cdadc5280348836fc59cdc62f2093cf",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "fdcdb89fbcf3276f71d2ad0e5a4bc0f4fad440a8f892a976028b7bf2056e1ea3",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "faedfca1571bc810dd6df1e3538608bff6187b6928b1b7effe165d35b4c629a8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "3fc2c9f2959a9ef8a35a028ade7aaf4db1f5c94ff95598a6600da8977807d552",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0018PersistenceTests.swift": "b018a49e6f02ca1134476319a2007bb1afd5bde0881e0162e4abc46ad1538524"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0018/T01",
+          "scope": "f9154e76df2a84fad342fae63ef13c247d3cac6ab19d7bc29b6fd35d4714e79d",
+          "generation": 5,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-CFG-0018/T15",
+          "scope": "aae114387de5111e4919707f32fd9868e52a66fba6280b5551e38c5891211b04",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0003-20261201-pst0017-requal-local-scoped": {
+      "kind": "execution",
+      "owner": "BST-PST-0003",
+      "result": "PASS",
+      "revision": "aea65f8211a9d0b8e53fd7b1178cbdca725055a174c3d1309664795646151752",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0003",
+      "evidence_id": "BST-PST-0003-20261201-PST0017-REQUAL-LOCAL-SCOPED",
+      "method": "python3 scripts/test_pst0006_host.py (BSTPST0003Tests: 47 executed, 1 skipped, 0 failures); with soft/hard RLIMIT_NOFILE=64, xcrun xctest -XCTest PersistenceIntegration.BSTPST0003Tests/testRecoveryFailsSafelyUnderDescriptorPressureAndRetries (1/1).",
+      "observation": "Current ProtectedFileStore local regression passed; the explicit descriptor-pressure retry case passed under the 64-descriptor limit. Device protection and other qualification obligations remain separate.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "316a4ce4324f4c2c76a5fa7072251a2b65671315fd1a78d1f54f253ac1607b7c",
+        "Tests/Integration/BSTPST0003Tests.swift": "02063524fbe33cf3c6c1edad8cc66ad6d18001a240f26499ac75887cbfbb2f9a",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0003/LOCAL-SCOPED",
+          "scope": "20e4f711df4f8ae48f0f161c6ba11e9b930ae635762f30f40b175e6eee6b9bb8",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0017-final-correction-t01-g3": {
+      "owner": "BST-PST-0017",
+      "kind": "execution",
+      "result": "PASS",
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-20261201-FINAL-CORRECTION-T01",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-pst0017-workflows-final --filter BSTPST0017Tests (39/39); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-pst0017-workflows-final (106/106); Domain 690/690; Infrastructure 216 executed (1 skipped); WidgetShared 1/1; host persistence 213 executed (2 skipped).",
+      "observation": "T01 current-source host validation passed. Unknown legacy journal and outbox references now prevent unsupported candidate classification only in the affected partition; independently complete partition classification remains available. Locked protected data remains typed and protective. No mutation/effect calls were observed.",
+      "revision": "57a59626b00e5b3cb8ea2ba3307fcac91a43bb84286a79029be9402e12df4fe9",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T01",
+          "scope": "5a7cbde789a5f66957c9ff65df8ad9357c4c969f1bef4227d113df897d92dc71",
+          "generation": 3,
+          "requires": {}
+        }
+      ],
+      "sha256": {
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "6b9cbf2b653b22268c8c2ca975936b707302cd17e2e3fbc77cfbc4c15e24fde4",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "75295b73586098df630242eeb5a4725d1049c0b43310c5a60890152dc21a0aa0",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "67c4a4f1c8f0d92b5a91de7d7b5753342a021baab4edb0f8d55e0bb05478e47c"
+      },
+      "external_artifacts": [
+        {
+          "id": "bst-pst-0017-final-correction-t01-g3-bundle",
+          "path": "BST-PST-0017/20261201-preservation-workflow/final-targeted-correction-bundle.tar.gz",
+          "sha256": "4969c5dd614f9366731900e69f652c0ece3d81f5d120cc47da3fa74b1eecb5cf"
+        }
+      ]
+    },
+    "bst-pst-0017-final-correction-t15-g3": {
+      "owner": "BST-PST-0017",
+      "kind": "execution",
+      "result": "PASS",
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-20261201-FINAL-CORRECTION-T15",
+      "method": "BSTPST0017Tests 39/39; full Infrastructure package 216 executed (1 skipped), including ResourceRecoveryStoreTests 26/26; host persistence/configuration writer 213 executed (2 skipped); separate ByStorePersistenceIntegrationTests 34/34 as general regression only.",
+      "observation": "T15 current-source recovery preservation and Infrastructure private-store fixture regressions passed. The separate persistence-integration package is not represented as P17-specific persistence evidence. No APP-0037 production composition, replay dispatch, cleanup, or effects are claimed.",
+      "revision": "684db69b2f581e637866f46483d2fc6d1653a013ffb98e2519efa87d9f05cf2a",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2; iOS deployment target 15.0."
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T15",
+          "scope": "e340eb413420baa468ad8b6e4de91d6ec1ace18a12ffd94e6bc59d2dae2229e5",
+          "generation": 3,
+          "requires": {}
+        }
+      ],
+      "sha256": {
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "6b9cbf2b653b22268c8c2ca975936b707302cd17e2e3fbc77cfbc4c15e24fde4",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "75295b73586098df630242eeb5a4725d1049c0b43310c5a60890152dc21a0aa0",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "ad513217d44fe41638852dbe3f0e3fa8e08a81067edd7344c8f1636039c87a8e",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "67c4a4f1c8f0d92b5a91de7d7b5753342a021baab4edb0f8d55e0bb05478e47c",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "faedfca1571bc810dd6df1e3538608bff6187b6928b1b7effe165d35b4c629a8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "3fc2c9f2959a9ef8a35a028ade7aaf4db1f5c94ff95598a6600da8977807d552",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "69cf95b5451ad1256817a01fb6d6bf81edcd4713a840113f6a37f93f7ff0fd23"
+      },
+      "external_artifacts": [
+        {
+          "id": "bst-pst-0017-final-correction-t15-g3-bundle",
+          "path": "BST-PST-0017/20261201-preservation-workflow/final-targeted-correction-bundle.tar.gz",
+          "sha256": "4969c5dd614f9366731900e69f652c0ece3d81f5d120cc47da3fa74b1eecb5cf"
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {

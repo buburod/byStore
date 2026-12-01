@@ -20,7 +20,10 @@ let package = Package(
         ),
         .testTarget(
             name: "ByStoreWorkflowsTests",
-            dependencies: ["ByStoreWorkflows"],
+            dependencies: [
+                "ByStoreWorkflows",
+                .product(name: "ByStoreDomain", package: "ByStoreDomain")
+            ],
             path: "Tests"
         )
     ],

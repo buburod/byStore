@@ -211,12 +211,36 @@ public struct RecoveryInventoryQuery: Hashable, Sendable {
         self.view = view
         self.target = target
     }
+
+    /// Owner and physical-storage producers have independent inventory revision lanes.
+    /// Partition, journal and outbox scans are pinned directly to the installation view.
+    public var usesIndependentInventoryRevision: Bool {
+        switch target {
+        case .owner, .storage: true
+        case .partitions, .journal, .outbox: false
+        }
+    }
+
+    public func acceptsCursorInventoryRevision(_ revision: UInt64?) -> Bool {
+        if usesIndependentInventoryRevision {
+            guard let revision else { return false }
+            return revision > 0
+        }
+        return revision == nil || revision == view.revision.value
+    }
+
+    public func acceptsTerminalInventoryRevision(_ revision: UInt64) -> Bool {
+        if usesIndependentInventoryRevision {
+            return revision > 0
+        }
+        return revision == view.revision.value
+    }
 }
 
 /// Cursor token resolves to a source-owned position in this view. It is only valid for the
-/// producer that issued it, for the next page (or an exact retry of that page). Owner-inventory
-/// cursors also carry the nonzero authoritative inventory revision pinned by the producer; it
-/// must remain unchanged through continuation and match terminal attestation evidence.
+/// producer that issued it, for the next page (or an exact retry of that page). Owner and
+/// physical-storage cursors carry the nonzero producer revision pinned across the scan. Other
+/// cursors are bound to the installation view by their exact query.
 public struct RecoveryInventoryCursor: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let id: UUID
     public let query: RecoveryInventoryQuery
@@ -242,7 +266,7 @@ public struct RecoveryInventoryRequest: Hashable, Sendable {
     public let after: RecoveryInventoryCursor?
 
     public init(query: RecoveryInventoryQuery, after: RecoveryInventoryCursor? = nil) throws {
-        guard after.map({ $0.query == query }) ?? true else {
+        guard after.map({ $0.query == query && query.acceptsCursorInventoryRevision($0.inventoryRevision) }) ?? true else {
             throw RecoveryContractFailure.make(.staleGeneration, scope: query.view.revision.scope)
         }
         self.query = query
@@ -311,25 +335,20 @@ public struct RecoveryInventoryPage<Entry: Hashable & Sendable>: Hashable, Senda
         switch end {
         case .next(let cursor):
             guard !entries.isEmpty, cursor.query == request.query, cursor.scannedCount == total,
-                  cursor.id != request.after?.id else {
+                  cursor.id != request.after?.id,
+                  request.query.acceptsCursorInventoryRevision(cursor.inventoryRevision),
+                  request.after.map({ $0.inventoryRevision == cursor.inventoryRevision }) ?? true else {
                 throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
-            }
-            if case .owner = request.query.target {
-                guard let revision = cursor.inventoryRevision, revision > 0,
-                      request.after.map({ $0.inventoryRevision == revision }) ?? true else {
-                    throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
-                }
             }
         case .complete(let attestation):
-            guard attestation.query == request.query, attestation.scannedCount == total else {
+            guard attestation.query == request.query, attestation.scannedCount == total,
+                  attestation.id != Self.zeroUUID,
+                  request.query.acceptsTerminalInventoryRevision(attestation.inventoryRevision),
+                  request.after.map({
+                      !request.query.usesIndependentInventoryRevision
+                          || $0.inventoryRevision == attestation.inventoryRevision
+                  }) ?? true else {
                 throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
-            }
-            if case .owner = request.query.target {
-                guard attestation.id != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!,
-                      attestation.inventoryRevision > 0,
-                      request.after.map({ $0.inventoryRevision == attestation.inventoryRevision }) ?? true else {
-                    throw RecoveryContractFailure.make(.staleGeneration, scope: scope)
-                }
             }
         case .incomplete:
             break
@@ -341,6 +360,10 @@ public struct RecoveryInventoryPage<Entry: Hashable & Sendable>: Hashable, Senda
 
     public var description: String { "RecoveryInventoryPage(<redacted>)" }
     public var debugDescription: String { description }
+
+    private static var zeroUUID: UUID {
+        UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    }
 }
 
 /// A durable link created by an owner transaction. A narrower holder scope may protect a
@@ -363,7 +386,9 @@ public struct RecoveryOwnerReference: Hashable, Sendable, CustomStringConvertibl
 
     public init(resource: RecoveryResource, holder: StoreOwner, source: Source, committedRevision: StoreRevision) throws {
         guard committedRevision.scope.installationID == resource.key.partition.scope.installationID,
-              committedRevision.value > 0 else {
+              committedRevision.value > 0,
+              StoreRevision.generationsFit(committedRevision.generations, scope: committedRevision.scope),
+              Self.holderScope(committedRevision.scope, protects: resource.key.partition.scope) else {
             throw RecoveryContractFailure.make(.invalidInput, scope: resource.key.partition.scope)
         }
         switch source {
@@ -382,6 +407,18 @@ public struct RecoveryOwnerReference: Hashable, Sendable, CustomStringConvertibl
 
     public var description: String { "RecoveryOwnerReference(<redacted>)" }
     public var debugDescription: String { description }
+
+    /// The holder's revision may be narrower than a shared resource partition, but any identity
+    /// already fixed by the partition must agree. Additional holder identities remain bound to
+    /// the holder's own revision lane.
+    private static func holderScope(_ holder: Scope, protects resourceScope: Scope) -> Bool {
+        holder.installationID == resourceScope.installationID
+            && (resourceScope.accountID == nil || holder.accountID == resourceScope.accountID)
+            && (resourceScope.teamID == nil || holder.teamID == resourceScope.teamID)
+            && (resourceScope.deviceID == nil || holder.deviceID == resourceScope.deviceID)
+            && (resourceScope.appID == nil || holder.appID == resourceScope.appID)
+            && (resourceScope.sourceID == nil || holder.sourceID == resourceScope.sourceID)
+    }
 }
 
 /// Metadata from an exact protected record, with independently checked generation and lease
