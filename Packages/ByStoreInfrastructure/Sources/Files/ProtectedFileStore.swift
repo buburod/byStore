@@ -168,6 +168,22 @@ private struct ProtectedFileInventorySnapshot {
     let protectionEpoch: UInt64
 }
 
+private struct ProtectedFileCleanupReadbackMaterial: Codable, Sendable {
+    let version: Int
+    let file: ProtectedFileReference
+    let attempt: OperationIdentity
+    let receiptID: UUID
+    let markerDigest: String
+    let state: String
+}
+
+struct ProtectedFileCleanupEpochs: Equatable, Sendable {
+    let storage: UInt64
+    let readLease: UInt64
+    let exportLease: UInt64
+    let protection: UInt64
+}
+
 private struct ProtectedFileInventoryScan {
     let query: RecoveryInventoryQuery
     var entries: [RecoveryStorageEntry]
@@ -395,6 +411,10 @@ public actor ProtectedFileStore {
                     return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: false)
                 case .cleanupStage(let file, let expectedRevision):
                     return try remove(file, expectedRevision: expectedRevision, command: command, authorization: authorization, root: root, cleanup: true)
+                case .cleanup:
+                    // Cleanup attempts require the PrivateStore-issued reservation exception.
+                    // The public command entry point never grants that exception.
+                    throw ProtectedFileFailure.make(.userRejected, operation: command.operation, scope: command.scope)
                 }
             }
         } catch let failure as Failure {
@@ -404,6 +424,163 @@ public actor ProtectedFileStore {
         } catch {
             throw ProtectedFileFailure.make(.unavailable, operation: command.operation, scope: command.scope)
         }
+    }
+
+    /// Performs an exact P18 cleanup only while the matching durable executing receipt has
+    /// been admitted by PrivateStore. Ordinary callers cannot obtain this admission token.
+    func dispatchReservedCleanup(
+        _ identity: ResourceCleanupIdentity,
+        expectedRevision: UInt64,
+        deadline: MonotonicDeadline,
+        expectedEpochs: ProtectedFileCleanupEpochs,
+        admission: PrivateStoreResourceAdmission
+    ) throws -> ResourceCleanupBackendObservation {
+        guard case .file(let file) = identity.resource.reference else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: identity.operation,
+                                            scope: identity.resource.key.partition.scope)
+        }
+        let attempt = identity.operation
+        let command = ProtectedFileCommand.cleanup(file, attempt: attempt, expectedRevision: expectedRevision)
+        let authorization = try FileScope(
+            rootID: file.rootID,
+            owner: file.owner,
+            operation: attempt,
+            scope: file.scope,
+            generations: file.generations,
+            allowedActions: [.delete],
+            deadline: deadline
+        )
+        guard cleanupEpochs() == expectedEpochs else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: attempt, scope: file.scope)
+        }
+        storageEpoch &+= 1
+        try command.validate(authorization: authorization, at: clock.now())
+        guard !Task.isCancelled else {
+            throw ProtectedFileFailure.make(.cancelled, operation: attempt, scope: file.scope,
+                                            domain: .cancellation, certainty: .cancelled)
+        }
+        try admission.validate(
+            RecoveryPhysicalResourceIdentity.from(file), scope: file.scope, storage: .files
+        )
+        let root = try rootContext(for: authorization, admission: admission)
+        let backendReceiptID = UUID()
+        var terminalReceiptObserved = false
+        do {
+            let receipt = try remove(
+                file, expectedRevision: expectedRevision, command: command,
+                authorization: authorization, root: root, cleanup: true
+            )
+            if case .cleaned(let cleaned) = receipt.outcome, cleaned == file {
+                terminalReceiptObserved = true
+            }
+        } catch {
+            // Readback below, not the thrown error, determines whether the target is intact.
+        }
+        return try cleanupReadback(
+            file, identity: identity, attempt: attempt, receiptID: backendReceiptID,
+            terminalReceiptObserved: terminalReceiptObserved,
+            allowPersistedTerminalMarker: false,
+            authorization: authorization, root: root
+        )
+    }
+
+    /// Performs read-only reconciliation of one unresolved cleanup attempt. A durable
+    /// attempt-specific terminal tombstone is the only file evidence accepted for absence.
+    func observeReservedCleanup(
+        _ identity: ResourceCleanupIdentity,
+        deadline: MonotonicDeadline,
+        admission: PrivateStoreResourceAdmission
+    ) throws -> ResourceCleanupBackendObservation {
+        guard case .file(let file) = identity.resource.reference else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: identity.operation,
+                                            scope: identity.resource.key.partition.scope)
+        }
+        let attempt = identity.operation
+        let command = ProtectedFileCommand.cleanup(file, attempt: attempt, expectedRevision: file.revision)
+        let authorization = try FileScope(
+            rootID: file.rootID,
+            owner: file.owner,
+            operation: attempt,
+            scope: file.scope,
+            generations: file.generations,
+            allowedActions: [.delete],
+            deadline: deadline
+        )
+        try command.validate(authorization: authorization, at: clock.now())
+        try admission.validate(
+            RecoveryPhysicalResourceIdentity.from(file), scope: file.scope, storage: .files
+        )
+        let root = try observationalRootContext(for: authorization, requiringStaging: file.revision == 1)
+        defer { root.releaseObservationLock() }
+        return try cleanupReadback(
+            file, identity: identity, attempt: attempt, receiptID: UUID(),
+            terminalReceiptObserved: false, allowPersistedTerminalMarker: true,
+            authorization: authorization, root: root
+        )
+    }
+
+    private func cleanupReadback(
+        _ file: ProtectedFileReference,
+        identity: ResourceCleanupIdentity,
+        attempt: OperationIdentity,
+        receiptID: UUID,
+        terminalReceiptObserved: Bool,
+        allowPersistedTerminalMarker: Bool,
+        authorization: FileScope,
+        root: ProtectedFileRootContext
+    ) throws -> ResourceCleanupBackendObservation {
+        // Keep the existing readback fault boundary usable for the P18 terminal-marker
+        // interruption case. This runs before any marker or resource observation.
+        if let code = fault?(.readback) { throw ProtectedFilePOSIXError(code) }
+        let markerName = try tombstoneName(file, action: "cleaned", attempt: attempt, terminal: false)
+        let marker = try readFileIfPresent(root.tombstonesFD, name: markerName, maximumBytes: 4_096)
+        let expectedMarker = try tombstoneData(file, action: "cleaned", attempt: attempt)
+        let terminalName = try tombstoneName(file, action: "cleaned", attempt: attempt, terminal: true)
+        let terminalMarker = try readFileIfPresent(root.tombstonesFD, name: terminalName, maximumBytes: 4_096)
+        let trashName = markerName + ".trash"
+        let trash = try openDirectoryIfPresent(root.tombstonesFD, name: trashName)
+        if let trash { Darwin.close(trash) }
+        let target = try locateIfPresent(file, root: root)
+        var state: ResourceCleanupBackendObservation.TargetState = .indeterminate
+        var noPartialRetirement = false
+        let intentIsConsistent = marker == nil || marker == expectedMarker
+        let terminalIsConsistent = terminalMarker == nil || terminalMarker == expectedMarker
+        if let target {
+            defer { target.close() }
+            try withVerifiedMapping(file, location: target, until: authorization.deadline) { _ in }
+            if trash == nil, intentIsConsistent, terminalMarker == nil, terminalIsConsistent {
+                state = .present
+                noPartialRetirement = true
+            }
+        } else if trash == nil,
+                  (terminalReceiptObserved || (allowPersistedTerminalMarker && terminalMarker == expectedMarker)),
+                  marker == expectedMarker, terminalMarker == expectedMarker {
+            state = .absent
+            noPartialRetirement = true
+        }
+        let material = ProtectedFileCleanupReadbackMaterial(
+            version: 1,
+            file: file,
+            attempt: attempt,
+            receiptID: receiptID,
+            markerDigest: marker.map { Self.digest($0) } ?? "",
+            state: state.rawValue
+        )
+        let digest = Self.digest(try RecoveryRecordCodec.canonicalEncode(material))
+        return ResourceCleanupBackendObservation(
+            identity: identity,
+            backendOperation: attempt,
+            generation: file.generations,
+            receiptID: receiptID,
+            backend: .protectedFileDescriptor,
+            readbackDigest: digest,
+            targetState: state,
+            noPartialRetirement: noPartialRetirement
+        )
+    }
+
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Read-only storage discovery for M17. This deliberately does not use `rootContext`,
@@ -426,6 +603,15 @@ public actor ProtectedFileStore {
                                               registeredBindings: registeredBindings,
                                               admission: admission)
         }
+    }
+
+    func cleanupEpochs() -> ProtectedFileCleanupEpochs {
+        ProtectedFileCleanupEpochs(
+            storage: storageEpoch,
+            readLease: readLeaseEpoch,
+            exportLease: exportLeases.recoverySnapshot(at: clock.now()).epoch,
+            protection: protectionEpoch
+        )
     }
 
     func endRecoveryInventory(_ view: ResourceRecoveryView) {
@@ -1202,17 +1388,23 @@ public actor ProtectedFileStore {
 
     private func validTombstoneName(_ name: String) -> Bool {
         let parts = name.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 3,
+        guard (parts.count == 3 || parts.count == 5),
               let id = UUID(uuidString: parts[0]), id.uuidString.lowercased() == parts[0],
               parts[1].first == "r", UInt64(parts[1].dropFirst()) != nil,
               parts[2] == "removed" || parts[2] == "cleaned" else { return false }
+        if parts.count == 5 {
+            guard parts[2] == "cleaned", Self.validDigest(parts[3]),
+                  parts[4] == "intent" || parts[4] == "done" else { return false }
+        }
         return true
     }
 
     private func validTombstone(_ data: Data, filename: String) -> Bool {
         guard let value = String(data: data, encoding: .utf8) else { return false }
         let fields = value.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        guard fields.count == 8, fields[0] == "bystore-protected-file-v1",
+        let nameFields = filename.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        let expectedFieldCount = nameFields.count == 5 ? 9 : 8
+        guard fields.count == expectedFieldCount, fields[0] == "bystore-protected-file-v1",
               validTombstoneName(filename), fields[1] == "removed" || fields[1] == "cleaned",
               let id = UUID(uuidString: fields[2]), id.uuidString.lowercased() == fields[2],
               UInt64(fields[3]) != nil,
@@ -1221,7 +1413,11 @@ public actor ProtectedFileStore {
               fields[6].count == 64,
               fields[6].utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
               UInt64(fields[7]) != nil else { return false }
-        let nameFields = filename.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        if nameFields.count == 5 {
+            return nameFields[0] == fields[2] && nameFields[1].dropFirst() == fields[3]
+                && nameFields[2] == fields[1] && nameFields[3] == fields[8]
+                && Self.validDigest(fields[8])
+        }
         return nameFields.count == 3 && nameFields[0] == fields[2]
             && nameFields[1].dropFirst() == fields[3] && nameFields[2] == fields[1]
     }
@@ -1312,7 +1508,8 @@ public actor ProtectedFileStore {
                 break // The caller checks both storage families for this opaque input.
             }
             return identities
-        case .promote(let file, _), .read(let file, _), .remove(let file, _), .cleanupStage(let file, _):
+        case .promote(let file, _), .read(let file, _), .remove(let file, _), .cleanupStage(let file, _),
+             .cleanup(let file, _, _):
             return [RecoveryPhysicalResourceIdentity.from(file)]
         }
     }
@@ -1668,30 +1865,43 @@ public actor ProtectedFileStore {
         root: ProtectedFileRootContext,
         cleanup: Bool
     ) throws -> FileReceipt {
-        try lock(root.operationLockFD, mode: LOCK_EX, until: authorization.deadline, operation: file.operation, scope: file.scope)
+        let operation = command.operation
+        try lock(root.operationLockFD, mode: LOCK_EX, until: authorization.deadline, operation: operation, scope: file.scope)
         defer { _ = flock(root.operationLockFD, LOCK_UN) }
         try validateAgain(command, authorization: authorization)
-        guard expectedRevision == file.revision, !cleanup || file.revision == 1 else {
-            throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+        let cleanupRevisionIsSupported: Bool
+        switch command {
+        case .cleanupStage(_, _):
+            cleanupRevisionIsSupported = file.revision == 1
+        case .cleanup(_, _, _):
+            cleanupRevisionIsSupported = true
+        default:
+            cleanupRevisionIsSupported = false
+        }
+        guard expectedRevision == file.revision, !cleanup || cleanupRevisionIsSupported else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: operation, scope: file.scope)
         }
         let action = cleanup ? "cleaned" : "removed"
-        let markerName = tombstoneName(file, action: action)
+        let cleanupAttempt: OperationIdentity?
+        if case .cleanup(_, let attempt, _) = command { cleanupAttempt = attempt }
+        else { cleanupAttempt = nil }
+        let markerName = try tombstoneName(file, action: action, attempt: cleanupAttempt, terminal: false)
         let trashName = markerName + ".trash"
-        let markerData = tombstoneData(file, action: action)
+        let markerData = try tombstoneData(file, action: action, attempt: cleanupAttempt)
         let existingMarker = try readFileIfPresent(root.tombstonesFD, name: markerName, maximumBytes: 4_096)
         if let existingMarker, existingMarker != markerData {
-            throw ProtectedFileFailure.make(.integrityFailure, operation: file.operation, scope: file.scope)
+            throw ProtectedFileFailure.make(.integrityFailure, operation: operation, scope: file.scope)
         }
         if existingMarker == nil {
             guard let location = try locateIfPresent(file, root: root) else {
-                throw ProtectedFileFailure.make(.staleGeneration, operation: file.operation, scope: file.scope)
+                throw ProtectedFileFailure.make(.staleGeneration, operation: operation, scope: file.scope)
             }
             defer { location.close() }
             guard try readBinding(location.directoryFD).reference == file else {
-                throw ProtectedFileFailure.make(.integrityFailure, operation: file.operation, scope: file.scope)
+                throw ProtectedFileFailure.make(.integrityFailure, operation: operation, scope: file.scope)
             }
             guard try directoryNames(root.tombstonesFD).filter({ $0 != "." && $0 != ".." }).count < Self.maximumTombstones else {
-                throw ProtectedFileFailure.make(.unavailable, operation: file.operation, scope: file.scope)
+                throw ProtectedFileFailure.make(.unavailable, operation: operation, scope: file.scope)
             }
             try writeExclusiveFile(root.tombstonesFD, name: markerName, data: markerData)
             guard fsync(root.tombstonesFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
@@ -1700,12 +1910,12 @@ public actor ProtectedFileStore {
                 throw ProtectedFilePOSIXError(errno)
             }
             guard fsync(location.parentFD) == 0, fsync(root.tombstonesFD) == 0 else {
-                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, errno)))
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(operation, file.scope, errno)))
             }
         } else if let trash = try openDirectoryIfPresent(root.tombstonesFD, name: trashName) {
             defer { Darwin.close(trash) }
             guard try readBinding(trash).reference == file else {
-                throw ProtectedFileFailure.make(.integrityFailure, operation: file.operation, scope: file.scope)
+                throw ProtectedFileFailure.make(.integrityFailure, operation: operation, scope: file.scope)
             }
         } else if let location = try locateIfPresent(file, root: root) {
             // The original effect did not finish; a still-present target may be retired by this retry.
@@ -1715,7 +1925,7 @@ public actor ProtectedFileStore {
                 throw ProtectedFilePOSIXError(errno == 0 ? EBADMSG : errno)
             }
             guard fsync(location.parentFD) == 0, fsync(root.tombstonesFD) == 0 else {
-                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, errno)))
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(operation, file.scope, errno)))
             }
         }
         if let trash = try openDirectoryIfPresent(root.tombstonesFD, name: trashName) {
@@ -1723,10 +1933,28 @@ public actor ProtectedFileStore {
             do {
                 try destroyRecordDirectory(trash, parentFD: root.tombstonesFD, name: trashName)
             } catch {
-                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope)))
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(operation, file.scope)))
             }
             guard fsync(root.tombstonesFD) == 0 else {
-                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(file.operation, file.scope, errno)))
+                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(operation, file.scope, errno)))
+            }
+        }
+        if let cleanupAttempt {
+            let terminalName = try tombstoneName(file, action: action, attempt: cleanupAttempt, terminal: true)
+            let terminalMarker = try readFileIfPresent(root.tombstonesFD, name: terminalName, maximumBytes: 4_096)
+            guard terminalMarker == nil || terminalMarker == markerData else {
+                throw ProtectedFileFailure.make(.integrityFailure, operation: operation, scope: file.scope)
+            }
+            if terminalMarker == nil {
+                guard try directoryNames(root.tombstonesFD).filter({ $0 != "." && $0 != ".." }).count < Self.maximumTombstones else {
+                    return try makeReceipt(command, authorization: authorization,
+                                           .unknown(unknownFailure(operation, file.scope)))
+                }
+                try writeExclusiveFile(root.tombstonesFD, name: terminalName, data: markerData)
+                guard fsync(root.tombstonesFD) == 0 else {
+                    return try makeReceipt(command, authorization: authorization,
+                                           .unknown(unknownFailure(operation, file.scope, errno)))
+                }
             }
         }
         if cleanup {
@@ -1893,6 +2121,94 @@ public actor ProtectedFileStore {
             throw error
         }
     }
+
+    /// Opens an already initialized root exclusively for reconciliation. Unlike rootContext(),
+    /// this path never creates, repairs, chmods, or caches filesystem state. The shared lock
+    /// fences the bounded marker and target readback against an in-process or cross-process
+    /// removal while the returned context is alive.
+    private func observationalRootContext(
+        for authorization: FileScope,
+        requiringStaging: Bool
+    ) throws -> ProtectedFileRootContext {
+        guard authorization.scope.installationID == installationID else {
+            throw ProtectedFileFailure.make(.userRejected, operation: authorization.operation, scope: authorization.scope)
+        }
+        let encodedBinding = try rootBinding(authorization)
+        let bindingDigest = Data(SHA256.hash(data: encodedBinding))
+        let rootName = bindingDigest.map { String(format: "%02x", $0) }.joined()
+        let path = baseURL
+            .appendingPathComponent("i-" + installationID.rawValue.uuidString.lowercased(), isDirectory: true)
+            .appendingPathComponent(authorization.owner.rawValue, isDirectory: true)
+            .appendingPathComponent(rootName, isDirectory: true).path
+        guard let rootFD = try openDirectoryTreeIfPresent(path) else {
+            throw ProtectedFilePOSIXError(ENOENT)
+        }
+
+        var opened: [Int32] = [rootFD]
+        var operationLockHeld = false
+        do {
+            try validatePrivateDirectory(rootFD)
+            let operationLockFD = openat(rootFD, "operation.lock", O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+            guard operationLockFD >= 0 else { throw ProtectedFilePOSIXError(errno) }
+            opened.append(operationLockFD)
+            try validatePrivateFileDescriptor(operationLockFD)
+            try lock(
+                operationLockFD, mode: LOCK_SH, until: authorization.deadline,
+                operation: authorization.operation, scope: authorization.scope
+            )
+            operationLockHeld = true
+            guard try readPrivateMetadataFile(rootFD, name: "root.binding", maximumBytes: 64) == bindingDigest else {
+                throw ProtectedFilePOSIXError(EBADMSG)
+            }
+
+            let objectsFD = try openExistingPrivateDirectory(rootFD, name: "objects")
+            opened.append(objectsFD)
+            let tombstonesFD = try openExistingPrivateDirectory(rootFD, name: "tombstones")
+            opened.append(tombstonesFD)
+            let stagingFD: Int32
+            if requiringStaging {
+                stagingFD = try openExistingPrivateDirectory(rootFD, name: "staging")
+                opened.append(stagingFD)
+            } else {
+                stagingFD = -1
+            }
+
+            let context = ProtectedFileRootContext(
+                key: rootName, path: path, rootFD: rootFD, stagingFD: stagingFD, objectsFD: objectsFD,
+                sessionsFD: -1, tombstonesFD: tombstonesFD, operationLockFD: operationLockFD,
+                sessionLockFD: -1, currentSessionFD: -1, stagingPath: path + "/staging",
+                objectsPath: path + "/objects", sessionsPath: path + "/sessions",
+                tombstonesPath: path + "/tombstones", currentSession: "",
+                bindingRootID: authorization.rootID, bindingOwner: authorization.owner,
+                bindingScope: authorization.scope, bindingGenerations: authorization.generations,
+                isObservational: true, observationLockHeld: true
+            )
+            operationLockHeld = false
+            opened.removeAll()
+            return context
+        } catch {
+            if operationLockHeld, let operationLockFD = opened.dropFirst().first {
+                _ = flock(operationLockFD, LOCK_UN)
+            }
+            opened.reversed().forEach { _ = Darwin.close($0) }
+            throw error
+        }
+    }
+
+    private func openExistingPrivateDirectory(_ parentFD: Int32, name: String) throws -> Int32 {
+        guard let fd = try openDirectoryIfPresent(parentFD, name: name) else {
+            throw ProtectedFilePOSIXError(ENOENT)
+        }
+        do {
+            try validateDirectoryEntry(fd, parentFD: parentFD, name: name)
+            try validatePrivateDirectory(fd)
+            return fd
+        } catch {
+            _ = Darwin.close(fd)
+            throw error
+        }
+    }
+
 
     private func recoverAbandonedStages(stagingFD: Int32, sessionsFD: Int32, currentSession: String) throws {
         let staleSessions = try directoryNames(stagingFD).filter { UUID(uuidString: $0) != nil && $0 != currentSession }
@@ -2071,21 +2387,52 @@ public actor ProtectedFileStore {
         if reference.revision >= 2 {
             let name = reference.id.uuidString.lowercased() + ".r" + String(reference.revision)
             guard let fd = try openDirectoryIfPresent(root.objectsFD, name: name) else { return nil }
-            let location = ProtectedFileLocation(directoryFD: fd, parentFD: root.objectsFD, name: name, path: root.objectsPath + "/" + name, ownsParent: false)
-            guard try readBinding(fd).reference == reference else { location.close(); throw ProtectedFilePOSIXError(EBADMSG) }
-            return location
+            do {
+                guard try readBinding(fd).reference == reference else { throw ProtectedFilePOSIXError(EBADMSG) }
+            } catch {
+                _ = Darwin.close(fd)
+                throw error
+            }
+            return ProtectedFileLocation(
+                directoryFD: fd, parentFD: root.objectsFD, name: name,
+                path: root.objectsPath + "/" + name, ownsParent: false
+            )
         }
         guard reference.revision == 1 else { return nil }
         let name = reference.id.uuidString.lowercased() + ".candidate"
-        let preferred = stageSessionByID[reference.id]?.uuidString.lowercased() ?? root.currentSession
-        let sessions = [preferred] + (try directoryNames(root.stagingFD).filter { $0 != preferred && UUID(uuidString: $0) != nil })
+        let preferred = root.isObservational
+            ? nil
+            : (stageSessionByID[reference.id]?.uuidString.lowercased() ?? root.currentSession)
+        let discovered = try directoryNames(root.stagingFD)
+            .filter { $0 != "." && $0 != ".." && UUID(uuidString: $0) != nil }
+            .sorted()
+        var sessions = preferred.map { [$0] } ?? []
+        sessions.append(contentsOf: discovered.filter { !sessions.contains($0) })
         for session in sessions {
             guard let sessionFD = try openDirectoryIfPresent(root.stagingFD, name: session) else { continue }
-            guard let fd = try openDirectoryIfPresent(sessionFD, name: name) else { Darwin.close(sessionFD); continue }
-            let location = ProtectedFileLocation(directoryFD: fd, parentFD: sessionFD, name: name, path: root.stagingPath + "/" + session + "/" + name, ownsParent: true)
-            guard try readBinding(fd).reference == reference else { location.close(); throw ProtectedFilePOSIXError(EBADMSG) }
-            if let uuid = UUID(uuidString: session) { stageSessionByID[reference.id] = uuid }
-            return location
+            let candidateFD: Int32?
+            do {
+                candidateFD = try openDirectoryIfPresent(sessionFD, name: name)
+            } catch {
+                _ = Darwin.close(sessionFD)
+                throw error
+            }
+            guard let fd = candidateFD else {
+                _ = Darwin.close(sessionFD)
+                continue
+            }
+            do {
+                guard try readBinding(fd).reference == reference else { throw ProtectedFilePOSIXError(EBADMSG) }
+            } catch {
+                _ = Darwin.close(fd)
+                _ = Darwin.close(sessionFD)
+                throw error
+            }
+            if !root.isObservational, let uuid = UUID(uuidString: session) { stageSessionByID[reference.id] = uuid }
+            return ProtectedFileLocation(
+                directoryFD: fd, parentFD: sessionFD, name: name,
+                path: root.stagingPath + "/" + session + "/" + name, ownsParent: true
+            )
         }
         return nil
     }
@@ -2484,6 +2831,9 @@ public actor ProtectedFileStore {
     }
 
     private func writeExclusiveFile(_ parentFD: Int32, name: String, data: Data) throws {
+        // The same injected write failure used by streamed payload writes also covers durable
+        // intent and terminal marker creation, before an empty marker can be left behind.
+        if let code = fault?(.write) { throw ProtectedFilePOSIXError(code) }
         let fd = openat(parentFD, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard fd >= 0 else { throw ProtectedFilePOSIXError(errno) }
         defer { Darwin.close(fd) }
@@ -2624,12 +2974,33 @@ public actor ProtectedFileStore {
         try ProtectedFileReference(id: file.id, rootID: file.rootID, owner: file.owner, operation: file.operation, scope: file.scope, generations: file.generations, digest: file.digest, byteCount: file.byteCount, revision: revision)
     }
 
-    private func tombstoneName(_ file: ProtectedFileReference, action: String) -> String {
-        file.id.uuidString.lowercased() + ".r" + String(file.revision) + "." + action
+    private func tombstoneName(
+        _ file: ProtectedFileReference,
+        action: String,
+        attempt: OperationIdentity? = nil,
+        terminal: Bool = false
+    ) throws -> String {
+        let base = file.id.uuidString.lowercased() + ".r" + String(file.revision) + "." + action
+        guard let attempt else { return base }
+        let attemptDigest = Self.digest(try RecoveryRecordCodec.canonicalEncode(attempt))
+        return base + "." + attemptDigest + "." + (terminal ? "done" : "intent")
     }
 
-    private func tombstoneData(_ file: ProtectedFileReference, action: String) -> Data {
-        Data("bystore-protected-file-v1\n\(action)\n\(file.id.uuidString.lowercased())\n\(file.revision)\n\(file.operation.operationID.rawValue.uuidString.lowercased())\n\(file.operation.attemptID.rawValue.uuidString.lowercased())\n\(file.digest.hex)\n\(file.byteCount)".utf8)
+    private func tombstoneData(
+        _ file: ProtectedFileReference,
+        action: String,
+        attempt: OperationIdentity? = nil
+    ) throws -> Data {
+        let base = "bystore-protected-file-v1\n\(action)\n\(file.id.uuidString.lowercased())\n\(file.revision)\n\(file.operation.operationID.rawValue.uuidString.lowercased())\n\(file.operation.attemptID.rawValue.uuidString.lowercased())\n\(file.digest.hex)\n\(file.byteCount)"
+        guard let attempt else { return Data(base.utf8) }
+        let attemptDigest = Self.digest(try RecoveryRecordCodec.canonicalEncode(attempt))
+        return Data((base + "\n" + attemptDigest).utf8)
+    }
+
+    private static func validDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
     }
 
     private func unknownFailure(_ operation: OperationIdentity, _ scope: Scope, _ backendCode: Int32? = nil) -> Failure {
@@ -2761,19 +3132,31 @@ private final class ProtectedFileRootContext {
     let bindingOwner: ProtectedValueOwner
     let bindingScope: Scope
     let bindingGenerations: ContextGenerations
+    let isObservational: Bool
+    private var observationLockHeld: Bool
     var stagedReferences: [UUID: ProtectedFileReference] = [:]
 
-    init(key: String, path: String, rootFD: Int32, stagingFD: Int32, objectsFD: Int32, sessionsFD: Int32, tombstonesFD: Int32, operationLockFD: Int32, sessionLockFD: Int32, currentSessionFD: Int32, stagingPath: String, objectsPath: String, sessionsPath: String, tombstonesPath: String, currentSession: String, bindingRootID: UUID, bindingOwner: ProtectedValueOwner, bindingScope: Scope, bindingGenerations: ContextGenerations) {
+    init(key: String, path: String, rootFD: Int32, stagingFD: Int32, objectsFD: Int32, sessionsFD: Int32, tombstonesFD: Int32, operationLockFD: Int32, sessionLockFD: Int32, currentSessionFD: Int32, stagingPath: String, objectsPath: String, sessionsPath: String, tombstonesPath: String, currentSession: String, bindingRootID: UUID, bindingOwner: ProtectedValueOwner, bindingScope: Scope, bindingGenerations: ContextGenerations, isObservational: Bool = false, observationLockHeld: Bool = false) {
         self.key = key; self.path = path; self.rootFD = rootFD; self.stagingFD = stagingFD; self.objectsFD = objectsFD
         self.sessionsFD = sessionsFD; self.tombstonesFD = tombstonesFD; self.operationLockFD = operationLockFD
         self.sessionLockFD = sessionLockFD; self.currentSessionFD = currentSessionFD; self.stagingPath = stagingPath
         self.objectsPath = objectsPath; self.sessionsPath = sessionsPath; self.tombstonesPath = tombstonesPath
         self.currentSession = currentSession; self.bindingRootID = bindingRootID; self.bindingOwner = bindingOwner
         self.bindingScope = bindingScope; self.bindingGenerations = bindingGenerations
+        self.isObservational = isObservational; self.observationLockHeld = observationLockHeld
+    }
+
+    func releaseObservationLock() {
+        guard observationLockHeld else { return }
+        _ = flock(operationLockFD, LOCK_UN)
+        observationLockHeld = false
     }
 
     deinit {
-        [rootFD, stagingFD, objectsFD, sessionsFD, tombstonesFD, operationLockFD, sessionLockFD, currentSessionFD].forEach { _ = Darwin.close($0) }
+        releaseObservationLock()
+        [rootFD, stagingFD, objectsFD, sessionsFD, tombstonesFD, operationLockFD, sessionLockFD, currentSessionFD]
+            .filter { $0 >= 0 }
+            .forEach { _ = Darwin.close($0) }
     }
 }
 

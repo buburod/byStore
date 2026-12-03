@@ -1102,11 +1102,11 @@ private actor P15OwnerAuthority: ResourceOwnerRecoveryPort {
         return try RecoveryInventoryPage(request: request, entries: [reference], end: .complete(attestation))
     }
 
-    func authorizeCleanup(
+    func approveCleanup(
         _ proposal: ResourceCleanupProposal,
         proposed: ResourceCleanupReceipt,
         deadline: MonotonicDeadline
-    ) async throws -> ResourceCleanupAuthorizationResult { throw P15TestError.unexpectedCleanup }
+    ) async throws -> ResourceCleanupOwnerApprovalResult { throw P15TestError.unexpectedCleanup }
 
     func revokeCleanup(_ expected: ResourceCleanupReceipt) async throws -> ResourceCleanupReceipt {
         throw P15TestError.unexpectedCleanup

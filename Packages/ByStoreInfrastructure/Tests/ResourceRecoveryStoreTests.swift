@@ -131,9 +131,9 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         let oldWriter = fixture.makeStore()
         let oldReadiness = try await oldWriter.open(fixture.schemaV1)
         if case .ready = oldReadiness { XCTFail("A V1 writer must never attach after V2 intent or marker") }
-        let unknown = try StoreSchema(id: fixture.schemaID, version: 5, minimumReadableVersion: 1)
+        let unknown = try StoreSchema(id: fixture.schemaID, version: 6, minimumReadableVersion: 1)
         let unknownReadiness = try await fixture.makeStore().open(unknown)
-        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 5))
+        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 6))
     }
 
     func testV1JournalReplayAndConsumerCursorSurviveWriterProtocolUpgrade() async throws {
@@ -224,7 +224,7 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         try await v2Store.close()
 
         let v3 = try StoreSchema(
-            id: fixture.schemaID, version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1
+            id: fixture.schemaID, version: PrivateStore.generationAdmissionWriterSchemaVersion, minimumReadableVersion: 1
         )
         let v3Store = fixture.makeStore()
         guard case .ready = try await v3Store.open(v3) else {
@@ -527,7 +527,7 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         try await restarted.close()
 
         let v4 = try StoreSchema(
-            id: fixture.schemaID, version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1
+            id: fixture.schemaID, version: PrivateStore.configurationRegistryWriterSchemaVersion, minimumReadableVersion: 1
         )
         let interrupted = fixture.makeStore(migrationFaults: StoreMigrationFaultPlan(point: .writerUpgradeAfterMarker))
         guard case .migrationRequired = try await interrupted.open(v4) else {

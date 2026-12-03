@@ -1342,6 +1342,13 @@ private struct PersistencePortStub: PersistenceResourceRecoveryPort {
     func proposeCleanup(_ proposal: ResourceCleanupProposal) async throws -> ResourceCleanupReceipt {
         await probe.record("persistence.proposeCleanup"); throw failure
     }
+    func authorizeCleanup(
+        _ proposal: ResourceCleanupProposal,
+        proposed: ResourceCleanupReceipt,
+        deadline: MonotonicDeadline
+    ) async throws -> ResourceCleanupAuthorization {
+        await probe.record("persistence.authorizeCleanup"); throw failure
+    }
     func executeCleanup(_ authorization: ResourceCleanupAuthorization) async throws -> ResourceCleanupReceipt {
         await probe.record("persistence.executeCleanup"); throw failure
     }
@@ -1379,11 +1386,11 @@ private struct OwnerPortStub: ResourceOwnerRecoveryPort {
         return try script.page(for: request)
     }
 
-    func authorizeCleanup(
+    func approveCleanup(
         _ proposal: ResourceCleanupProposal,
         proposed: ResourceCleanupReceipt,
         deadline: MonotonicDeadline
-    ) async throws -> ResourceCleanupAuthorizationResult {
+    ) async throws -> ResourceCleanupOwnerApprovalResult {
         await probe.record("owner.authorizeCleanup"); throw failure
     }
 

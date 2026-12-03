@@ -498,6 +498,217 @@ public actor ScopedVault {
         ScopedVaultRecoveryEpochs(lease: leaseEpoch, protection: keychain.protectionEpoch, metadata: metadataEpoch)
     }
 
+    /// Performs an exact, reservation-admitted P18 Vault removal and metadata-only readback.
+    /// Completion requires both a successful exact remove result and an independent post-call
+    /// observation that the same namespaced item is absent. Absence after an error is uncertain.
+    func dispatchReservedCleanup(
+        _ identity: ResourceCleanupIdentity,
+        deadline: MonotonicDeadline,
+        expectedEpochs: ScopedVaultRecoveryEpochs,
+        admission: PrivateStoreResourceAdmission
+    ) throws -> ResourceCleanupBackendObservation {
+        guard case .vault(let reference, _) = identity.resource.reference else {
+            throw failure(.invalidInput, operation: identity.operation,
+                          scope: identity.resource.key.partition.scope)
+        }
+        let authorization = try VaultScope(
+            owner: reference.owner,
+            operation: identity.operation,
+            scope: reference.scope,
+            generations: reference.generations,
+            allowedActions: [.remove],
+            allowedPurposes: [reference.purpose],
+            deadline: deadline
+        )
+        let command = VaultCommand.remove(reference, operation: identity.operation)
+        try validate(command, authorization: authorization, at: clock.now())
+        guard recoveryMetadataEpochs() == expectedEpochs else {
+            throw failure(.staleGeneration, operation: identity.operation, scope: reference.scope)
+        }
+        // The reservation identity includes the namespace digest. Reconstruct it from the
+        // complete RecoveryResource so this exact reserved-cleanup exception matches the
+        // durable fence; a SecretRef alone cannot represent the physical namespace.
+        let physical = try RecoveryPhysicalResourceIdentity.from(identity.resource)
+        try admission.validate(physical, scope: reference.scope, storage: .vault)
+        let namespace = try expectedNamespace(for: reference, authorization: authorization)
+        let account = try lookupAccount(for: reference, namespace: namespace)
+        let receiptID = UUID()
+        let protectionAtRead = keychain.protectionEpoch
+        let beforeRecord: ScopedVaultKeychainRecord
+        switch keychain.copy(account: account, includeSecret: false) {
+        case .failure:
+            return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                          beforeDigest: "", afterDigest: "", state: .indeterminate,
+                                          noPartialRetirement: false)
+        case .success(let item):
+            guard try metadata(item, account: account, matches: reference, namespace: namespace) else {
+                return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                              beforeDigest: Self.hexDigest(item.metadata), afterDigest: "",
+                                              state: .indeterminate, noPartialRetirement: false)
+            }
+            beforeRecord = item
+        }
+        let beforeDigest = Self.hexDigest(beforeRecord.metadata)
+        guard keychain.protectionEpoch == protectionAtRead else {
+            return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                          beforeDigest: beforeDigest, afterDigest: "", state: .indeterminate,
+                                          noPartialRetirement: false)
+        }
+        guard leaseByReference[reference.id] == nil else {
+            return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                          beforeDigest: beforeDigest, afterDigest: beforeDigest, state: .present,
+                                          noPartialRetirement: true)
+        }
+        guard !Task.isCancelled, !deadline.isExpired(at: clock.now()) else {
+            return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                          beforeDigest: beforeDigest, afterDigest: beforeDigest, state: .present,
+                                          noPartialRetirement: true)
+        }
+
+        var exactRemoveReturned = false
+        do {
+            let receipt = try remove(reference, command: command, authorization: authorization)
+            if case .removed(let removed) = receipt.outcome, removed == reference {
+                exactRemoveReturned = true
+            }
+        } catch {
+            // Independent metadata readback below decides whether the target remains intact.
+        }
+
+        let afterDigest: String
+        let state: ResourceCleanupBackendObservation.TargetState
+        let noPartialRetirement: Bool
+        if keychain.protectionEpoch != protectionAtRead {
+            afterDigest = ""
+            state = .indeterminate
+            noPartialRetirement = false
+        } else {
+            switch keychain.copy(account: account, includeSecret: false) {
+            case .failure(let status) where status == errSecItemNotFound:
+                afterDigest = ""
+                if exactRemoveReturned {
+                    state = .absent
+                    noPartialRetirement = true
+                } else {
+                    state = .indeterminate
+                    noPartialRetirement = false
+                }
+            case .success(let item):
+                afterDigest = Self.hexDigest(item.metadata)
+                if try metadata(item, account: account, matches: reference, namespace: namespace) {
+                    state = .present
+                    noPartialRetirement = true
+                } else {
+                    state = .indeterminate
+                    noPartialRetirement = false
+                }
+            case .failure:
+                afterDigest = ""
+                state = .indeterminate
+                noPartialRetirement = false
+            }
+        }
+        return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                      beforeDigest: beforeDigest, afterDigest: afterDigest, state: state,
+                                      noPartialRetirement: noPartialRetirement)
+    }
+
+    /// Reconciles an unresolved attempt without issuing a Keychain mutation. Absence is
+    /// deliberately indeterminate because Keychain has no attempt-bound durable tombstone.
+    func observeReservedCleanup(
+        _ identity: ResourceCleanupIdentity,
+        deadline: MonotonicDeadline,
+        admission: PrivateStoreResourceAdmission
+    ) throws -> ResourceCleanupBackendObservation {
+        guard case .vault(let reference, _) = identity.resource.reference else {
+            throw failure(.invalidInput, operation: identity.operation,
+                          scope: identity.resource.key.partition.scope)
+        }
+        let authorization = try VaultScope(
+            owner: reference.owner,
+            operation: identity.operation,
+            scope: reference.scope,
+            generations: reference.generations,
+            allowedActions: [.remove],
+            allowedPurposes: [reference.purpose],
+            deadline: deadline
+        )
+        let command = VaultCommand.remove(reference, operation: identity.operation)
+        try validate(command, authorization: authorization, at: clock.now())
+        let physical = try RecoveryPhysicalResourceIdentity.from(identity.resource)
+        try admission.validate(physical, scope: reference.scope, storage: .vault)
+        let namespace = try expectedNamespace(for: reference, authorization: authorization)
+        let account = try lookupAccount(for: reference, namespace: namespace)
+        let receiptID = UUID()
+        let protectionAtRead = keychain.protectionEpoch
+        let beforeDigest: String
+        let afterDigest: String
+        let state: ResourceCleanupBackendObservation.TargetState
+        let noPartialRetirement: Bool
+        switch keychain.copy(account: account, includeSecret: false) {
+        case .success(let item):
+            beforeDigest = Self.hexDigest(item.metadata)
+            afterDigest = beforeDigest
+            if try metadata(item, account: account, matches: reference, namespace: namespace),
+               leaseByReference[reference.id] == nil,
+               keychain.protectionEpoch == protectionAtRead {
+                state = .present
+                noPartialRetirement = true
+            } else {
+                state = .indeterminate
+                noPartialRetirement = false
+            }
+        case .failure:
+            beforeDigest = ""
+            afterDigest = ""
+            state = .indeterminate
+            noPartialRetirement = false
+        }
+        guard keychain.protectionEpoch == protectionAtRead else {
+            return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                          beforeDigest: beforeDigest, afterDigest: "",
+                                          state: .indeterminate, noPartialRetirement: false)
+        }
+        return try cleanupObservation(reference: reference, identity: identity, receiptID: receiptID,
+                                      beforeDigest: beforeDigest, afterDigest: afterDigest,
+                                      state: state, noPartialRetirement: noPartialRetirement)
+    }
+
+    private func cleanupObservation(
+        reference: SecretRef,
+        identity: ResourceCleanupIdentity,
+        receiptID: UUID,
+        beforeDigest: String,
+        afterDigest: String,
+        state: ResourceCleanupBackendObservation.TargetState,
+        noPartialRetirement: Bool
+    ) throws -> ResourceCleanupBackendObservation {
+        let material = ScopedVaultCleanupReadbackMaterial(
+            version: 1,
+            reference: reference,
+            attempt: identity.operation,
+            receiptID: receiptID,
+            beforeMetadataDigest: beforeDigest,
+            afterMetadataDigest: afterDigest,
+            targetState: state.rawValue
+        )
+        let digest = Self.hexDigest(try Self.encode(material))
+        return ResourceCleanupBackendObservation(
+            identity: identity,
+            backendOperation: identity.operation,
+            generation: reference.generations,
+            receiptID: receiptID,
+            backend: .vaultMetadata,
+            readbackDigest: digest,
+            targetState: state,
+            noPartialRetirement: noPartialRetirement
+        )
+    }
+
+    private static func hexDigest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     private func lend(
         _ lease: VaultBorrowLease,
         authorization: VaultScope,
@@ -1564,6 +1775,16 @@ struct ScopedVaultRecoveryEpochs: Equatable, Sendable {
     let lease: UInt64
     let protection: UInt64
     let metadata: UInt64
+}
+
+private struct ScopedVaultCleanupReadbackMaterial: Codable, Sendable {
+    let version: Int
+    let reference: SecretRef
+    let attempt: OperationIdentity
+    let receiptID: UUID
+    let beforeMetadataDigest: String
+    let afterMetadataDigest: String
+    let targetState: String
 }
 
 enum ScopedVaultKeychainResult: Sendable {

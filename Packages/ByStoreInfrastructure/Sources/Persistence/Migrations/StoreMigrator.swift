@@ -605,12 +605,17 @@ enum StoreMigrator {
             )
             try verifySnapshot(snapshot, schema: sourceSchema, installationID: installationID, model: model)
             guard try storeContentDigest(at: snapshot.fileURL, model: model) == sourceContent,
-                  try writerTransitionContentDigest(at: snapshot.fileURL, model: model)
-                    == writerTransitionContentDigest(at: storeURL, model: model) else {
+                  try writerTransitionContentDigest(
+                    at: snapshot.fileURL, model: model,
+                    sourceVersion: sourceVersion
+                  ) == writerTransitionContentDigest(
+                    at: storeURL, model: model,
+                    sourceVersion: sourceVersion
+                  ) else {
                 return .pending(sourceVersion: sourceVersion)
             }
             if sourceVersion == PrivateStore.generationAdmissionWriterSchemaVersion,
-               destinationVersion == PrivateStore.configurationWriterSchemaVersion,
+               destinationVersion == PrivateStore.configurationRegistryWriterSchemaVersion,
                try configurationGenerationAdmissionDigest(at: snapshot.fileURL, model: model)
                 != configurationGenerationAdmissionDigest(at: storeURL, model: model) {
                 return .pending(sourceVersion: sourceVersion)
@@ -725,12 +730,15 @@ enum StoreMigrator {
               live.schemaID == schema.id.rawValue,
               UInt64(live.revisionValue) == expectedRevision,
               try storeContentDigest(at: snapshotURL, model: model) == sourceContent,
-              try writerTransitionContentDigest(at: storeURL, model: model)
-                == writerTransitionContentDigest(at: snapshotURL, model: model) else {
+              try writerTransitionContentDigest(
+                at: storeURL, model: model, sourceVersion: sourceVersion
+              ) == writerTransitionContentDigest(
+                at: snapshotURL, model: model, sourceVersion: sourceVersion
+              ) else {
             return .pending(sourceVersion: sourceVersion)
         }
         if sourceVersion == PrivateStore.generationAdmissionWriterSchemaVersion,
-           destinationVersion == PrivateStore.configurationWriterSchemaVersion,
+           destinationVersion == PrivateStore.configurationRegistryWriterSchemaVersion,
            try configurationGenerationAdmissionDigest(at: snapshotURL, model: model)
             != configurationGenerationAdmissionDigest(at: storeURL, model: model) {
             return .pending(sourceVersion: sourceVersion)
@@ -2057,7 +2065,8 @@ enum StoreMigrator {
     private static func storeContentDigest(
         at url: URL,
         model: NSManagedObjectModel,
-        normalizeWriterMetadata: Bool = false
+        normalizeWriterMetadata: Bool = false,
+        includeProviderRegistryRows: Bool = false
     ) throws -> String {
         try validatePrivateRegularFile(url)
         try verifySQLiteIntegrity(at: url)
@@ -2090,13 +2099,12 @@ enum StoreMigrator {
                 let request = NSFetchRequest<NSManagedObject>(entityName: entityName)
                 request.includesSubentities = false
                 if normalizeWriterMetadata, entityName == "OwnerRecord" {
-                    // V3 admission state is validated separately. Type 20 is the one additive
-                    // V3->V4 companion row family and is independently pair-validated after promotion.
-                    request.predicate = NSPredicate(
-                        format: "keyFingerprint != %@ AND recordTypeCode != %d",
-                        ConfigurationGenerationAdmissionStorage.stateKey,
-                        20
-                    )
+                    // V3 admission state is validated separately. Type 20 is additive on V3→V4,
+                    // so it is excluded there and checked as exact preserved content on V4→V5.
+                    request.predicate = includeProviderRegistryRows
+                        ? NSPredicate(format: "keyFingerprint != %@", ConfigurationGenerationAdmissionStorage.stateKey)
+                        : NSPredicate(format: "keyFingerprint != %@ AND recordTypeCode != %d",
+                                      ConfigurationGenerationAdmissionStorage.stateKey, 20)
                 }
                 let attributes = entity.attributesByName.values
                     .filter({ !$0.isTransient })
@@ -2126,8 +2134,17 @@ enum StoreMigrator {
         }
     }
 
-    private static func writerTransitionContentDigest(at url: URL, model: NSManagedObjectModel) throws -> String {
-        try storeContentDigest(at: url, model: model, normalizeWriterMetadata: true)
+    private static func writerTransitionContentDigest(
+        at url: URL,
+        model: NSManagedObjectModel,
+        sourceVersion: UInt32
+    ) throws -> String {
+        try storeContentDigest(
+            at: url,
+            model: model,
+            normalizeWriterMetadata: true,
+            includeProviderRegistryRows: sourceVersion >= PrivateStore.configurationRegistryWriterSchemaVersion
+        )
     }
 
     /// The V3->V4 marker step must not rewrite or reset V3 owner-generation state. Compare every

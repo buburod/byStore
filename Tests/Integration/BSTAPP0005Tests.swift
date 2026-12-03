@@ -1317,11 +1317,19 @@ private struct CompositionRecoveryFake: ResourceOwnerRecoveryPort,
         throw unavailable
     }
 
+    func approveCleanup(
+        _ proposal: ResourceCleanupProposal,
+        proposed: ResourceCleanupReceipt,
+        deadline: MonotonicDeadline
+    ) async throws -> ResourceCleanupOwnerApprovalResult {
+        .declined
+    }
+
     func authorizeCleanup(
         _ proposal: ResourceCleanupProposal,
         proposed: ResourceCleanupReceipt,
         deadline: MonotonicDeadline
-    ) async throws -> ResourceCleanupAuthorizationResult {
+    ) async throws -> ResourceCleanupAuthorization {
         throw unavailable
     }
 

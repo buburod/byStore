@@ -237,8 +237,14 @@ final class BSTPST0006ContractTests: XCTestCase {
                                                            evidence: .vaultDeletion(receiptID: fixture.id(24))))
         XCTAssertThrowsError(try fixture.receipt(.failed(fixture.failure(.unknown), evidence: .targetIntact(receiptID: fixture.id(26))),
                                                   journal: 5, store: 15))
-        XCTAssertThrowsError(try fixture.receipt(.failed(fixture.failure(.unavailable), evidence: .beforeDispatch),
-                                                  journal: 5, store: 15))
+        // A live dispatcher can durably report a known failure after the write-ahead
+        // executing receipt commits but before the backend call is entered. A process
+        // interruption at that boundary is instead reconciled conservatively as unknown.
+        let failedBeforeBackendCall = try fixture.receipt(
+            .failed(fixture.failure(.unavailable), evidence: .beforeDispatch), journal: 5, store: 15
+        )
+        XCTAssertEqual(failedBeforeBackendCall.journalRevision, 5)
+        XCTAssertEqual(failedBeforeBackendCall.state, .failed(fixture.failure(.unavailable), evidence: .beforeDispatch))
         XCTAssertThrowsError(try fixture.receipt(.outcomeUnknown(fixture.failure(.unavailable)), journal: 5, store: 15))
         let other = try ResourceCleanupIdentity(resource: fixture.resource,
             operation: OperationIdentity(operationID: OperationID(fixture.id(41)), attemptID: AttemptID(fixture.id(42)),
@@ -394,7 +400,8 @@ private struct RecoveryFixture {
 
     func authorization(proposal: ResourceCleanupProposal, receipt: ResourceCleanupReceipt, proofSize: Int = 32) throws -> ResourceCleanupAuthorization {
         try ResourceCleanupAuthorization(proof: Data(repeating: 0x5a, count: proofSize), proposal: proposal,
-                                        receipt: receipt, deadline: deadline, issuedAt: now)
+                                        receipt: receipt, ownerApprovalDigest: String(repeating: "a", count: 64),
+                                        deadline: deadline, issuedAt: now)
     }
 
     func failure(_ certainty: EffectCertainty) -> Failure {
@@ -411,8 +418,8 @@ private struct UnavailableRecoveryPorts: ResourceOwnerRecoveryPort, RecoveryJour
     let owner: ProtectedValueOwner = .artifacts
 
     func inventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryOwnerReference> { throw unavailable }
-    func authorizeCleanup(_ proposal: ResourceCleanupProposal, proposed: ResourceCleanupReceipt, deadline: MonotonicDeadline)
-        async throws -> ResourceCleanupAuthorizationResult { throw unavailable }
+    func approveCleanup(_ proposal: ResourceCleanupProposal, proposed: ResourceCleanupReceipt, deadline: MonotonicDeadline)
+        async throws -> ResourceCleanupOwnerApprovalResult { throw unavailable }
     func revokeCleanup(_ expected: ResourceCleanupReceipt) async throws -> ResourceCleanupReceipt { throw unavailable }
     func journalInventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryJournalEntry> { throw unavailable }
     func outboxInventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryOutboxHold> { throw unavailable }
@@ -420,6 +427,8 @@ private struct UnavailableRecoveryPorts: ResourceOwnerRecoveryPort, RecoveryJour
     func partitions(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryPartition> { throw unavailable }
     func storageInventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryStorageEntry> { throw unavailable }
     func proposeCleanup(_ proposal: ResourceCleanupProposal) async throws -> ResourceCleanupReceipt { throw unavailable }
+    func authorizeCleanup(_ proposal: ResourceCleanupProposal, proposed: ResourceCleanupReceipt, deadline: MonotonicDeadline)
+        async throws -> ResourceCleanupAuthorization { throw unavailable }
     func executeCleanup(_ authorization: ResourceCleanupAuthorization) async throws -> ResourceCleanupReceipt { throw unavailable }
     func readCleanup(_ identity: ResourceCleanupIdentity, in view: ResourceRecoveryView) async throws -> ResourceCleanupReceipt? { throw unavailable }
     func reconcileCleanup(_ identity: ResourceCleanupIdentity, in view: ResourceRecoveryView) async throws -> ResourceCleanupReceipt { throw unavailable }

@@ -398,7 +398,7 @@ public struct ResourceCleanupReceipt: Hashable, Sendable, CustomStringConvertibl
         case .completed(let completion):
             valid = completion.identity == identity && (journalRevision == 5 || journalRevision == 7)
         case .failed(let failure, .beforeDispatch):
-            valid = (2...4).contains(journalRevision) && [.unavailable, .cancelled].contains(failure.effectCertainty)
+            valid = (2...5).contains(journalRevision) && [.unavailable, .cancelled].contains(failure.effectCertainty)
                 && Self.failure(failure, matches: identity)
         case .failed(let failure, .targetIntact):
             valid = (journalRevision == 5 || journalRevision == 7) && failure.effectCertainty == .unavailable
@@ -454,6 +454,9 @@ public struct ResourceCleanupAuthorization: Hashable, Sendable, CustomStringConv
     public let viewID: UUID
     public let ownerAttestation: RecoveryInventoryAttestation
     public let receipt: ResourceCleanupReceipt
+    /// Digest of the exact registered-owner decision that M17 accepted before issuing this
+    /// process-local dispatch proof. The owner decision itself is never persisted as raw data.
+    public let ownerApprovalDigest: String
     public let deadline: MonotonicDeadline
 
     @_spi(PrivateStore)
@@ -461,12 +464,14 @@ public struct ResourceCleanupAuthorization: Hashable, Sendable, CustomStringConv
         proof: Data,
         proposal: ResourceCleanupProposal,
         receipt: ResourceCleanupReceipt,
+        ownerApprovalDigest: String,
         deadline: MonotonicDeadline,
         issuedAt now: MonotonicInstant
     ) throws {
         let scope = proposal.identity.resource.key.partition.scope
         try RecoveryContractFailure.checkDeadline(deadline, at: now, scope: scope)
-        guard proof.count == 32, receipt.identity == proposal.identity, receipt.state == .authorized,
+        guard proof.count == 32, Self.validDigest(ownerApprovalDigest),
+              receipt.identity == proposal.identity, receipt.state == .authorized,
               receipt.storeRevision.hasSameInstallationAndSchema(as: proposal.view.revision),
               receipt.storeRevision.value > proposal.view.revision.value,
               receipt.storeRevision.value - proposal.view.revision.value == 2,
@@ -477,6 +482,7 @@ public struct ResourceCleanupAuthorization: Hashable, Sendable, CustomStringConv
         viewID = proposal.view.id
         ownerAttestation = proposal.ownerAttestation
         self.receipt = receipt
+        self.ownerApprovalDigest = ownerApprovalDigest
         self.deadline = deadline
     }
 
@@ -494,11 +500,80 @@ public struct ResourceCleanupAuthorization: Hashable, Sendable, CustomStringConv
 
     public var description: String { "ResourceCleanupAuthorization(<redacted>)" }
     public var debugDescription: String { description }
+
+    private static func validDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
+    }
 }
 
 public enum ResourceCleanupAuthorizationResult: Hashable, Sendable {
     case issued(ResourceCleanupAuthorization)
     case alreadyRecorded(ResourceCleanupReceipt)
+}
+
+/// A decision returned only by the registered original owner after it rechecks the exact
+/// proposed orphan and its current retention policy. Infrastructure consumes this evidence in
+/// the same installation transaction that records M17 authorization; it is not itself a
+/// dispatch capability.
+public struct ResourceCleanupOwnerApproval: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let approvalID: UUID
+    public let identity: ResourceCleanupIdentity
+    public let proposedReceipt: ResourceCleanupReceipt
+    public let ownerAttestation: RecoveryInventoryAttestation
+    public let ownerAuthorityRevision: UInt64
+    public let evidenceDigest: String
+    public let deadline: MonotonicDeadline
+
+    @_spi(PrivateStore)
+    public init(
+        approvalID: UUID,
+        proposal: ResourceCleanupProposal,
+        proposedReceipt: ResourceCleanupReceipt,
+        ownerAuthorityRevision: UInt64,
+        evidenceDigest: String,
+        deadline: MonotonicDeadline,
+        issuedAt now: MonotonicInstant
+    ) throws {
+        let scope = proposal.identity.resource.key.partition.scope
+        try RecoveryContractFailure.checkDeadline(deadline, at: now, scope: scope)
+        guard approvalID != Self.zeroUUID,
+              proposedReceipt.identity == proposal.identity,
+              proposedReceipt.state == .proposed,
+              proposedReceipt.storeRevision.hasSameInstallationAndSchema(as: proposal.view.revision),
+              proposedReceipt.storeRevision.value == proposal.view.revision.value + 1,
+              deadline.instant <= proposal.view.deadline.instant,
+              ownerAuthorityRevision > 0,
+              Self.validDigest(evidenceDigest) else {
+            throw RecoveryContractFailure.make(.invalidInput, scope: scope)
+        }
+        self.approvalID = approvalID
+        identity = proposal.identity
+        self.proposedReceipt = proposedReceipt
+        ownerAttestation = proposal.ownerAttestation
+        self.ownerAuthorityRevision = ownerAuthorityRevision
+        self.evidenceDigest = evidenceDigest
+        self.deadline = deadline
+    }
+
+    public var description: String { "ResourceCleanupOwnerApproval(<redacted>)" }
+    public var debugDescription: String { description }
+
+    private static func validDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
+    }
+
+    private static var zeroUUID: UUID {
+        UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    }
+}
+
+public enum ResourceCleanupOwnerApprovalResult: Hashable, Sendable {
+    case approved(ResourceCleanupOwnerApproval)
+    case declined
 }
 
 public struct ResourceRecoveryRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -685,11 +760,11 @@ public struct RecoveryHoldResolutionReceipt: Hashable, Sendable, CustomStringCon
 public protocol ResourceOwnerRecoveryPort: Sendable {
     var owner: ProtectedValueOwner { get }
     func inventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryOwnerReference>
-    func authorizeCleanup(
+    func approveCleanup(
         _ proposal: ResourceCleanupProposal,
         proposed: ResourceCleanupReceipt,
         deadline: MonotonicDeadline
-    ) async throws -> ResourceCleanupAuthorizationResult
+    ) async throws -> ResourceCleanupOwnerApprovalResult
     /// Decline a proposal or revoke the exact recorded approval before dispatch. If dispatch
     /// already won the race, report the current durable phase for reconciliation.
     func revokeCleanup(_ expected: ResourceCleanupReceipt) async throws -> ResourceCleanupReceipt
@@ -731,6 +806,13 @@ public protocol PersistenceResourceRecoveryPort: Sendable {
     func partitions(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryPartition>
     func storageInventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryStorageEntry>
     func proposeCleanup(_ proposal: ResourceCleanupProposal) async throws -> ResourceCleanupReceipt
+    /// M17 calls the registered original owner, persists its exact approval and mints the
+    /// single-use process-local authorization only after the durable authorized CAS succeeds.
+    func authorizeCleanup(
+        _ proposal: ResourceCleanupProposal,
+        proposed: ResourceCleanupReceipt,
+        deadline: MonotonicDeadline
+    ) async throws -> ResourceCleanupAuthorization
     func executeCleanup(_ authorization: ResourceCleanupAuthorization) async throws -> ResourceCleanupReceipt
     func readCleanup(_ identity: ResourceCleanupIdentity, in view: ResourceRecoveryView) async throws -> ResourceCleanupReceipt?
     func reconcileCleanup(_ identity: ResourceCleanupIdentity, in view: ResourceRecoveryView) async throws -> ResourceCleanupReceipt

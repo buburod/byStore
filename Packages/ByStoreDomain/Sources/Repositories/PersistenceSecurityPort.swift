@@ -1273,11 +1273,16 @@ public enum ProtectedFileCommand: Hashable, Sendable, CustomStringConvertible, C
     case read(ProtectedFileReference, leaseDeadline: MonotonicDeadline)
     case remove(ProtectedFileReference, expectedRevision: UInt64)
     case cleanupStage(ProtectedFileReference, expectedRevision: UInt64)
+    /// P18 cleanup is a new operation attempt against an immutable file identity. The
+    /// reference keeps its creation operation; `attempt` binds the destructive dispatch to
+    /// the independently approved cleanup attempt.
+    case cleanup(ProtectedFileReference, attempt: OperationIdentity, expectedRevision: UInt64)
 
     public var operation: OperationIdentity {
         switch self {
         case .stage(let value): value.operation
         case .promote(let value, _), .read(let value, _), .remove(let value, _), .cleanupStage(let value, _): value.operation
+        case .cleanup(_, let attempt, _): attempt
         }
     }
 
@@ -1285,6 +1290,7 @@ public enum ProtectedFileCommand: Hashable, Sendable, CustomStringConvertible, C
         switch self {
         case .stage(let value): value.scope
         case .promote(let value, _), .read(let value, _), .remove(let value, _), .cleanupStage(let value, _): value.scope
+        case .cleanup(let value, _, _): value.scope
         }
     }
 
@@ -1292,6 +1298,7 @@ public enum ProtectedFileCommand: Hashable, Sendable, CustomStringConvertible, C
         switch self {
         case .stage(let value): value.generations
         case .promote(let value, _), .read(let value, _), .remove(let value, _), .cleanupStage(let value, _): value.generations
+        case .cleanup(let value, _, _): value.generations
         }
     }
 
@@ -1335,6 +1342,15 @@ public enum ProtectedFileCommand: Hashable, Sendable, CustomStringConvertible, C
             action = .delete; owner = file.owner; rootID = file.rootID; revision = expected
             guard file.revision == expected else {
                 throw PersistenceContractFailure.stale(file.operation, scope: file.scope)
+            }
+        case .cleanup(let file, let attempt, let expected):
+            action = .delete; owner = file.owner; rootID = file.rootID; revision = expected
+            guard file.revision == expected,
+                  attempt != file.operation,
+                  attempt.operationID != file.operation.operationID,
+                  attempt.parentOperationID == nil,
+                  attempt.requestID != nil else {
+                throw PersistenceContractFailure.invalid(attempt, scope: file.scope)
             }
         }
         try authorization.validate(
@@ -1380,6 +1396,7 @@ public struct FileReceipt: Hashable, Sendable, CustomStringConvertible, CustomDe
         let outcomeMatchesCommand: Bool
         switch (command, outcome) {
         case (.stage, .staged), (.promote, .promoted), (.read, .readLease), (.remove, .removed), (.cleanupStage, .cleaned),
+             (.cleanup, .removed), (.cleanup, .cleaned),
              (_, .partial), (_, .unknown):
             outcomeMatchesCommand = true
         default:
@@ -1412,7 +1429,7 @@ public struct FileReceipt: Hashable, Sendable, CustomStringConvertible, CustomDe
         case .removed(let file), .cleaned(let file):
             let requestedFile: ProtectedFileReference
             switch command {
-            case .remove(let requested, _), .cleanupStage(let requested, _): requestedFile = requested
+            case .remove(let requested, _), .cleanupStage(let requested, _), .cleanup(let requested, _, _): requestedFile = requested
             default: throw PersistenceContractFailure.make(.invariantViolation, operation: command.operation, scope: command.scope, phase: .committing)
             }
             guard file == requestedFile else {
@@ -1456,8 +1473,16 @@ public struct FileReceipt: Hashable, Sendable, CustomStringConvertible, CustomDe
         authorization: FileScope,
         command: ProtectedFileCommand
     ) throws {
+        // A P18 cleanup receipt is bound to the cleanup attempt, while the immutable file
+        // reference must continue to carry its original creation operation.
+        let expectedFileOperation: OperationIdentity
+        if case .cleanup(let requested, _, _) = command {
+            expectedFileOperation = requested.operation
+        } else {
+            expectedFileOperation = command.operation
+        }
         guard file.rootID == authorization.rootID, file.owner == authorization.owner,
-              file.operation == command.operation, file.scope == command.scope,
+              file.operation == expectedFileOperation, file.scope == command.scope,
               file.generations == command.generations else {
             throw PersistenceContractFailure.stale(command.operation, scope: command.scope)
         }
