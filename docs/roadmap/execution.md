@@ -425,7 +425,13 @@ command lines, effective settings, discovered/ran test counts and pass/fail diag
 per execution. The package tests use the host macOS SDK and never substitute for iOS builds or simulator execution.
 
 ```sh
-batch_scratch=$(mktemp -d) || exit 1
+export BYSTORE_RECOVERY_SNAPSHOT_ROOT="${BYSTORE_RECOVERY_SNAPSHOT_ROOT:?Set the canonical recovery snapshot root}"
+export BYSTORE_EVIDENCE_ROOT="${BYSTORE_EVIDENCE_ROOT:?Set the canonical evidence root}"
+export BYSTORE_SHELF_ROOT="${BYSTORE_SHELF_ROOT:?Set the canonical issue shelf root}"
+export BYSTORE_TASK_TMP_ROOT="${BYSTORE_TASK_TMP_ROOT:?Set the approved external task temporary root}"
+export TMPDIR="$BYSTORE_TASK_TMP_ROOT"
+workspace_record=$(python3 scripts/task_workspace.py create --task-id "${TASK_ID:?Set the current BST task id}") || exit 1
+batch_scratch=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["workspace"])' <<<"$workspace_record")
 for package in ByStoreDomain ByStoreWorkflows ByStoreInfrastructure ByStoreWidgetShared; do
   swift test --package-path "Packages/$package" \
     --scratch-path "$batch_scratch/$package" --disable-automatic-resolution || exit 1
@@ -454,6 +460,27 @@ simulator-only signing, with no team or provisioning profile.
 xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -testPlan ByStoreLocal \
   -configuration Debug -destination "platform=iOS Simulator,id=$bystore_simulator_id" \
   -derivedDataPath "$batch_scratch/xcode" -disableAutomaticPackageResolution test
+```
+
+After the test command has exited, collect its logs, publish and verify the required evidence, regenerate the roadmap,
+and confirm affected receipts and qualification artifacts are current or explicitly preserved. Then seal and audit the
+workspace. The following is the successful-task example; for a failed or cancelled run, record the corresponding
+`--outcome` and retain any diagnostics that are not yet preserved elsewhere. A blocked runtime gate must remain
+recorded as blocked even though the validation attempt is complete.
+
+```sh
+python3 scripts/task_workspace.py seal --workspace "$batch_scratch" --outcome completed \
+  --validation-complete --logs-collected --evidence-published --evidence-verified \
+  --roadmap-regenerated --receipts-current --required-artifacts-preserved \
+  --reference-audit-complete --no-active-processes
+# If the manifest retains diagnostics, run this only after external preservation and verification:
+python3 scripts/task_workspace.py release-retained --workspace "$batch_scratch" \
+  --validation-complete --logs-collected --evidence-published --evidence-verified \
+  --roadmap-regenerated --receipts-current --required-artifacts-preserved \
+  --reference-audit-complete --no-active-processes
+# Audit first; inspect the report and use --apply only after every check passes.
+python3 scripts/task_workspace.py cleanup --workspace "$batch_scratch"
+python3 scripts/task_workspace.py cleanup --workspace "$batch_scratch" --apply
 ```
 
 Before workspace implementation, Phase 2.5 observed Xcode 27.2, Apple Swift 6.4.2, iOS and simulator SDK 27.2

@@ -63,6 +63,49 @@ checkout, temporary, archive or evidence-root paths. No task authorizes changing
 contacting holders, Apple/device effects, signing/installing, commits, pushes or distribution unless that later request
 provides the required authorization and gates.
 
+#### Task-owned temporary workspaces and post-task cleanup
+
+Before a task creates build, test, extraction or fixture output, configure the approved task temporary root and the
+canonical protection roots in the current shell. Set `TMPDIR` for child processes, but also pass an explicit output
+path to tools such as Xcode and SwiftPM because they do not move all of their output when `TMPDIR` changes.
+
+```sh
+export BYSTORE_RECOVERY_SNAPSHOT_ROOT="${BYSTORE_RECOVERY_SNAPSHOT_ROOT:?Set the canonical recovery snapshot root}"
+export BYSTORE_EVIDENCE_ROOT="${BYSTORE_EVIDENCE_ROOT:?Set the canonical evidence root}"
+export BYSTORE_SHELF_ROOT="${BYSTORE_SHELF_ROOT:?Set the canonical issue shelf root}"
+export BYSTORE_TASK_TMP_ROOT="${BYSTORE_TASK_TMP_ROOT:?Set the approved external task temporary root}"
+export TMPDIR="$BYSTORE_TASK_TMP_ROOT"
+workspace_record=$(python3 scripts/task_workspace.py create --task-id "${TASK_ID:?Set the current BST task id}") || exit 1
+task_workspace=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["workspace"])' <<<"$workspace_record")
+```
+
+Keep all disposable task outputs below that unique workspace. Use `--scratch-path "$task_workspace/swiftpm"` for
+SwiftPM and `-derivedDataPath "$task_workspace/DerivedData"` plus a task-owned `-resultBundlePath` for Xcode. Do not
+put temporary output in the checkout, a linked worktree, canonical support storage or a shared build directory.
+
+After validation finishes, collect required diagnostics, publish and verify immutable evidence, regenerate the roadmap,
+check current-source receipts, audit active evidence/recovery/shelf references, and identify artifacts needed for any
+open qualification. Then run `scripts/task_workspace.py seal` with the matching closure flags and the observed task
+outcome (`completed`, `failed` or `cancelled`). Run `cleanup` first without `--apply`; inspect its allocated-byte
+estimate and safety result. Add `--apply` only when the dry run is correct. If a log or other required artifact remains
+in the workspace, pass it with `--retain`; the tool then refuses to remove that workspace. Keep it until the artifact
+has been separately preserved and the workspace can be reviewed again. If cleanup is interrupted, use the exact
+`.bystore-task-cleanup-<uuid>.json` journal printed by the tool with `resume`, first in dry-run mode.
+When retained diagnostics have subsequently been published and independently verified, record that revalidation with
+`scripts/task_workspace.py release-retained --workspace "$task_workspace"` and the complete closure flags before
+retrying cleanup. This records the released path list in the ownership manifest; it does not publish or verify the
+external copy itself. Do not release a retained path until the canonical artifact, receipt and reference checks have
+actually passed.
+
+The tool only retires direct-child workspaces it created and marked with its versioned ownership manifest. It fails
+closed for missing/malformed metadata, non-current ownership, externally hard-linked or mounted content, active/open
+files, symlink traversal, protected roots (including the canonical support directory), incomplete closure checks,
+retained artifacts, and uncertain deletion outcomes. Internal hard links are counted once and removed only when every
+link is inside that same owned workspace.
+It never cleans `/private/var/tmp`, arbitrary historical task directories, Xcode/Simulator storage, or the task root.
+Classify legacy workspaces separately from their receipts and qualification state; absence of a process or an old mtime
+does not establish that an artifact is disposable.
+
 ### Immutable external evidence publication
 
 Write validation output to a fresh working file under `BYSTORE_TASK_TMP_ROOT`; do not redirect a command into a

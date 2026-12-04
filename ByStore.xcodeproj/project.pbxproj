@@ -39,6 +39,8 @@
 		BE34F693D23EEB99B3E0EF90 /* BackupHelperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33FD8F47CCBB3364A430BB3 /* BackupHelperApp.swift */; };
 		EA3071DE5ED32CF0553A6219 /* ByStoreInfrastructure in Frameworks */ = {isa = PBXBuildFile; productRef = 2D8DFDD7E5E233391A6E39D7 /* ByStoreInfrastructure */; };
 		F40B28E6F07379E6DF57DBCD /* ByStoreWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = C0E6156C58E32D12055CC40E /* ByStoreWidgetShared */; };
+		F015AA010000000000000001 /* SceneRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F015AA020000000000000002 /* SceneRouter.swift */; };
+		F015AA030000000000000003 /* BSTAPP0015Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F015AA040000000000000004 /* BSTAPP0015Tests.swift */; };
 		A03800000000000000000201 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000001 /* Assets.xcassets */; };
 		A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */; };
 		A03800000000000000000203 /* BSTAPP0038Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000008 /* BSTAPP0038Tests.swift */; };
@@ -116,6 +118,8 @@
 		A03800000000000000000008 /* BSTAPP0038Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0038Tests.swift; sourceTree = "<group>"; };
 		A03800000000000000000009 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A03800000000000000000010 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F015AA020000000000000002 /* SceneRouter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneRouter.swift; sourceTree = "<group>"; };
+		F015AA040000000000000004 /* BSTAPP0015Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0015Tests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -280,6 +284,7 @@
 			isa = PBXGroup;
 			children = (
 				0AD1789D6953DAE1A8B5CEBA /* ByStoreApp.swift */,
+				F015AA020000000000000002 /* SceneRouter.swift */,
 				A05C00000000000000000015 /* AppComposition.swift */,
 				A06C00000000000000000003 /* AppShellLifecycle.swift */,
 				A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */,
@@ -292,10 +297,20 @@
 			isa = PBXGroup;
 			children = (
 				C6DCA8D49F1EEBD746ABE030 /* Integration */,
+				F015AA050000000000000005 /* UI */,
 				91C6EF47006D9FCDDF5C4B33 /* TestPlans */,
 			);
 			name = Tests;
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		F015AA050000000000000005 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				F015AA040000000000000004 /* BSTAPP0015Tests.swift */,
+			);
+			name = UI;
+			path = UI;
 			sourceTree = "<group>";
 		};
 		E79A2D97A4FAA46097E4A7BF /* ByStore */ = {
@@ -563,6 +578,7 @@
 				F60000000000000000000001 /* BSTPST0006Tests.swift in Sources */,
 				7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */,
 				A03800000000000000000203 /* BSTAPP0038Tests.swift in Sources */,
+				F015AA030000000000000003 /* BSTAPP0015Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -579,6 +595,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6F2528527544DAA1101502D8 /* ByStoreApp.swift in Sources */,
+				F015AA010000000000000001 /* SceneRouter.swift in Sources */,
 				A05C00000000000000000005 /* AppComposition.swift in Sources */,
 				A06C00000000000000000001 /* AppShellLifecycle.swift in Sources */,
 				A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */,

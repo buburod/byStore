@@ -1,0 +1,1355 @@
+import Foundation
+import Dispatch
+import SwiftUI
+import ByStoreDomain
+
+/// A transient identity for one SwiftUI scene. It is not persisted or shared with domain state.
+struct ScenePresentationID: Hashable, Sendable {
+    let rawValue: UUID
+
+    init(_ rawValue: UUID = UUID()) {
+        self.rawValue = rawValue
+    }
+}
+
+/// A lifecycle token fences all broker mutations to the registration that created them.
+struct SceneRegistrationIdentity: Hashable, Sendable {
+    let generation: UInt64
+    let nonce: UUID
+
+    init(generation: UInt64, nonce: UUID = UUID()) {
+        self.generation = generation
+        self.nonce = nonce
+    }
+}
+
+/// A fresh token is minted for every assignment, including reassignment to the same scene.
+struct DecisionPresentationIdentity: Hashable, Sendable {
+    let rawValue: UUID
+
+    init(_ rawValue: UUID = UUID()) {
+        self.rawValue = rawValue
+    }
+}
+
+struct SceneDecisionAssignment: Hashable, Sendable {
+    let request: DecisionRequest
+    let sceneID: ScenePresentationID
+    let registration: SceneRegistrationIdentity
+    let presentationID: DecisionPresentationIdentity
+}
+
+private struct SceneActivityTransition: Sendable {
+    let id: UUID
+    let lifecycleID: UUID
+    let registration: SceneRegistrationIdentity
+    let sequence: UInt64
+    let phase: AppScenePhase
+}
+
+enum SceneDecisionEvent: Sendable {
+    /// State snapshots may safely coalesce in the bounded stream buffer.
+    case assignment(SceneDecisionAssignment?)
+}
+
+/// The router depends only on the app-shell broker boundary so lifecycle and dismissal handoffs
+/// can be exercised with deterministic suspended calls in host tests.
+protocol SceneDecisionBrokerPort: Sendable {
+    func registerScene(
+        _ sceneID: ScenePresentationID,
+        identity: SceneRegistrationIdentity
+    ) async -> AsyncStream<SceneDecisionEvent>?
+    func setScene(
+        _ sceneID: ScenePresentationID,
+        identity: SceneRegistrationIdentity,
+        transitionSequence: UInt64,
+        active: Bool
+    ) async
+    func unregisterScene(_ sceneID: ScenePresentationID, stoppedAt generation: UInt64) async
+    func submitAnswer(_ assignment: SceneDecisionAssignment, answer: DecisionAnswer) async throws
+    func dismiss(_ assignment: SceneDecisionAssignment) async -> Bool
+}
+
+/// Bridges the one DecisionPort to currently active scenes. Requests stay in memory, are bound to
+/// one foreground scene at a time, and are resumed exactly once. An answer is still validated and
+/// consumed by its requesting owner after this rendezvous returns.
+actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
+    private struct SceneRegistration {
+        let identity: SceneRegistrationIdentity
+        let updates: AsyncStream<SceneDecisionEvent>.Continuation
+        var isActive = false
+        var latestActivityTransitionSequence: UInt64 = 0
+        var activationOrder: UInt64 = 0
+        var assignedDecisionID: DecisionID?
+        var assignedPresentationID: DecisionPresentationIdentity?
+    }
+
+    private struct PendingDecision {
+        let request: DecisionRequest
+        let token: UUID
+        let order: UInt64
+        let continuation: CheckedContinuation<DecisionAnswer, any Error>
+        var assignment: SceneDecisionAssignment?
+    }
+
+    private let clock: any MonotonicClock
+    private let waitForDeadline: @Sendable (UInt64) async throws -> Void
+    private var scenes: [ScenePresentationID: SceneRegistration] = [:]
+    private var latestLifecycleGeneration: [ScenePresentationID: UInt64] = [:]
+    private var pending: [DecisionID: PendingDecision] = [:]
+    private var timeoutTasks: [DecisionID: Task<Void, Never>] = [:]
+    private var nextOrder: UInt64 = 0
+
+    init(
+        clock: any MonotonicClock = SceneRouterMonotonicClock(),
+        waitForDeadline: @escaping @Sendable (UInt64) async throws -> Void = SceneDecisionBroker.sleep
+    ) {
+        self.clock = clock
+        self.waitForDeadline = waitForDeadline
+    }
+
+    func registerScene(
+        _ sceneID: ScenePresentationID,
+        identity: SceneRegistrationIdentity
+    ) async -> AsyncStream<SceneDecisionEvent>? {
+        guard identity.generation > latestLifecycleGeneration[sceneID, default: 0] else { return nil }
+        latestLifecycleGeneration[sceneID] = identity.generation
+        if let old = scenes.removeValue(forKey: sceneID) {
+            detachAssignment(from: sceneID, registration: old)
+            old.updates.finish()
+        }
+        let pair = AsyncStream<SceneDecisionEvent>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let registration = SceneRegistration(identity: identity, updates: pair.continuation)
+        pair.continuation.onTermination = { @Sendable [weak self] _ in
+            Task { await self?.unregisterScene(sceneID, identity: identity) }
+        }
+        scenes[sceneID] = registration
+        return pair.stream
+    }
+
+    func setScene(
+        _ sceneID: ScenePresentationID,
+        identity: SceneRegistrationIdentity,
+        transitionSequence: UInt64,
+        active: Bool
+    ) async {
+        guard var scene = scenes[sceneID],
+              scene.identity == identity,
+              transitionSequence > scene.latestActivityTransitionSequence else { return }
+        let activityTransitionWasSkipped = transitionSequence - scene.latestActivityTransitionSequence > 1
+        scene.latestActivityTransitionSequence = transitionSequence
+        guard scene.isActive != active else {
+            if active, activityTransitionWasSkipped {
+                scene.activationOrder = nextActivationOrder()
+                let detached = detachAssignment(from: sceneID, registration: scene)
+                scene.assignedDecisionID = nil
+                scene.assignedPresentationID = nil
+                scenes[sceneID] = scene
+                if detached != nil { scene.updates.yield(.assignment(nil)) }
+                assignWaitingDecisions()
+                return
+            }
+            scenes[sceneID] = scene
+            return
+        }
+        if active {
+            scene.activationOrder = nextActivationOrder()
+            scene.isActive = true
+            scenes[sceneID] = scene
+        } else {
+            scene.isActive = false
+            let detached = detachAssignment(from: sceneID, registration: scene)
+            scene.assignedDecisionID = nil
+            scene.assignedPresentationID = nil
+            scenes[sceneID] = scene
+            if detached != nil { scene.updates.yield(.assignment(nil)) }
+        }
+        assignWaitingDecisions()
+    }
+
+    func unregisterScene(_ sceneID: ScenePresentationID, stoppedAt generation: UInt64) async {
+        guard generation > latestLifecycleGeneration[sceneID, default: 0] else { return }
+        latestLifecycleGeneration[sceneID] = generation
+        guard let scene = scenes[sceneID], scene.identity.generation < generation else { return }
+        scenes.removeValue(forKey: sceneID)
+        detachAssignment(from: sceneID, registration: scene)
+        scene.updates.finish()
+        assignWaitingDecisions()
+    }
+
+    private func unregisterScene(_ sceneID: ScenePresentationID, identity: SceneRegistrationIdentity) {
+        guard let scene = scenes[sceneID], scene.identity == identity else { return }
+        scenes.removeValue(forKey: sceneID)
+        detachAssignment(from: sceneID, registration: scene)
+        scene.updates.finish()
+        assignWaitingDecisions()
+    }
+
+    @discardableResult
+    private func detachAssignment(
+        from sceneID: ScenePresentationID,
+        registration scene: SceneRegistration
+    ) -> SceneDecisionAssignment? {
+        guard let decisionID = scene.assignedDecisionID,
+              var waiter = pending[decisionID],
+              let assignment = waiter.assignment,
+              assignment.sceneID == sceneID,
+              assignment.registration == scene.identity else { return nil }
+        waiter.assignment = nil
+        pending[decisionID] = waiter
+        return assignment
+    }
+
+    func request(
+        _ request: DecisionRequest,
+        interaction: InteractionPolicy
+    ) async throws -> DecisionAnswer {
+        guard interaction == .foreground, activeSceneAvailable else {
+            throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        guard !Task.isCancelled else {
+            throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        let firstRead = clock.now()
+        guard !request.deadline.isExpired(at: firstRead) else {
+            throw SceneRouterFailure.deadline(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        guard pending[request.id] == nil else {
+            throw SceneRouterFailure.invalidInput(operationID: request.operationID, attemptID: request.attemptID)
+        }
+
+        let token = UUID()
+        let answer = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<DecisionAnswer, any Error>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: SceneRouterFailure.cancelled(
+                        operationID: request.operationID,
+                        attemptID: request.attemptID
+                    ))
+                    return
+                }
+                let now = clock.now()
+                guard !request.deadline.isExpired(at: now) else {
+                    continuation.resume(throwing: SceneRouterFailure.deadline(
+                        operationID: request.operationID,
+                        attemptID: request.attemptID
+                    ))
+                    return
+                }
+                guard activeSceneAvailable, pending[request.id] == nil else {
+                    continuation.resume(throwing: SceneRouterFailure.unavailable(
+                        operationID: request.operationID,
+                        attemptID: request.attemptID
+                    ))
+                    return
+                }
+
+                let order = nextRequestOrder()
+                pending[request.id] = PendingDecision(
+                    request: request,
+                    token: token,
+                    order: order,
+                    continuation: continuation,
+                    assignment: nil
+                )
+                scheduleDeadline(for: request, token: token, now: now)
+                assignWaitingDecisions()
+            }
+        } onCancel: {
+            Task { await self.cancel(request.id, token: token) }
+        }
+        guard !Task.isCancelled else {
+            throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        return answer
+    }
+
+    func submitAnswer(_ assignment: SceneDecisionAssignment, answer: DecisionAnswer) async throws {
+        guard let waiter = currentWaiter(for: assignment) else {
+            throw SceneRouterFailure.stale(operationID: answer.operationID, attemptID: answer.attemptID)
+        }
+
+        do {
+            _ = try waiter.request.validate(
+                answer,
+                in: DecisionValidationContext(
+                    operationID: waiter.request.operationID,
+                    attemptID: waiter.request.attemptID,
+                    generations: waiter.request.generations
+                ),
+                at: clock.now()
+            )
+        } catch DecisionValidationError.expired {
+            finish(
+                assignment.request.id,
+                token: waiter.token,
+                with: .failure(SceneRouterFailure.deadline(
+                    operationID: waiter.request.operationID,
+                    attemptID: waiter.request.attemptID
+                ))
+            )
+            throw SceneRouterFailure.deadline(
+                operationID: waiter.request.operationID,
+                attemptID: waiter.request.attemptID
+            )
+        } catch {
+            throw SceneRouterFailure.stale(operationID: answer.operationID, attemptID: answer.attemptID)
+        }
+
+        finish(assignment.request.id, token: waiter.token, with: .success(answer))
+    }
+
+    func dismiss(_ assignment: SceneDecisionAssignment) async -> Bool {
+        guard let waiter = currentWaiter(for: assignment) else { return false }
+        finish(
+            assignment.request.id,
+            token: waiter.token,
+            with: .failure(SceneRouterFailure.cancelled(
+                operationID: waiter.request.operationID,
+                attemptID: waiter.request.attemptID
+            ))
+        )
+        return true
+    }
+
+    private func currentWaiter(for assignment: SceneDecisionAssignment) -> PendingDecision? {
+        guard let waiter = pending[assignment.request.id],
+              waiter.request.id == assignment.request.id,
+              waiter.assignment == assignment,
+              let scene = scenes[assignment.sceneID],
+              scene.identity == assignment.registration,
+              scene.isActive,
+              scene.assignedDecisionID == assignment.request.id,
+              scene.assignedPresentationID == assignment.presentationID else { return nil }
+        return waiter
+    }
+
+    private var activeSceneAvailable: Bool {
+        scenes.values.contains { $0.isActive }
+    }
+
+    private func nextActivationOrder() -> UInt64 {
+        if nextOrder == UInt64.max {
+            for sceneID in Array(scenes.keys) {
+                guard var scene = scenes[sceneID] else { continue }
+                scene.activationOrder = 0
+                scenes[sceneID] = scene
+            }
+            nextOrder = 0
+        }
+        nextOrder += 1
+        return nextOrder
+    }
+
+    private func nextRequestOrder() -> UInt64 {
+        if nextOrder == UInt64.max { nextOrder = 0 }
+        nextOrder += 1
+        return nextOrder
+    }
+
+    private func scheduleDeadline(for request: DecisionRequest, token: UUID, now: MonotonicInstant) {
+        let duration = request.deadline.instant.uptimeNanoseconds - now.uptimeNanoseconds
+        let wait = waitForDeadline
+        timeoutTasks[request.id] = Task { [weak self] in
+            do {
+                try await wait(duration)
+                await self?.expire(request.id, token: token)
+            } catch {
+                // Cancellation is expected when the waiter completes or its scene/request ends.
+            }
+        }
+    }
+
+    private func expire(_ requestID: DecisionID, token: UUID) {
+        guard let waiter = pending[requestID], waiter.token == token else { return }
+        finish(
+            requestID,
+            token: token,
+            with: .failure(SceneRouterFailure.deadline(
+                operationID: waiter.request.operationID,
+                attemptID: waiter.request.attemptID
+            ))
+        )
+    }
+
+    private func cancel(_ requestID: DecisionID, token: UUID) {
+        guard let waiter = pending[requestID], waiter.token == token else { return }
+        finish(
+            requestID,
+            token: token,
+            with: .failure(SceneRouterFailure.cancelled(
+                operationID: waiter.request.operationID,
+                attemptID: waiter.request.attemptID
+            ))
+        )
+    }
+
+    private func finish(
+        _ requestID: DecisionID,
+        token: UUID,
+        with result: Result<DecisionAnswer, any Error>
+    ) {
+        guard let waiter = pending[requestID], waiter.token == token else { return }
+        pending.removeValue(forKey: requestID)
+        timeoutTasks.removeValue(forKey: requestID)?.cancel()
+        if let assignment = waiter.assignment,
+           var scene = scenes[assignment.sceneID],
+           scene.identity == assignment.registration,
+           scene.assignedDecisionID == requestID,
+           scene.assignedPresentationID == assignment.presentationID {
+            scene.assignedDecisionID = nil
+            scene.assignedPresentationID = nil
+            scenes[assignment.sceneID] = scene
+            scene.updates.yield(.assignment(nil))
+        }
+        waiter.continuation.resume(with: result)
+        assignWaitingDecisions()
+    }
+
+    private func assignWaitingDecisions() {
+        let waiting = pending.values
+            .filter { $0.assignment == nil }
+            .sorted {
+                if $0.order == $1.order {
+                    return $0.request.id.rawValue.uuidString < $1.request.id.rawValue.uuidString
+                }
+                return $0.order < $1.order
+            }
+
+        for waiter in waiting {
+            let eligibleScene = scenes
+                .filter { $0.value.isActive && $0.value.assignedDecisionID == nil }
+                .sorted {
+                    if $0.value.activationOrder == $1.value.activationOrder {
+                        return $0.key.rawValue.uuidString > $1.key.rawValue.uuidString
+                    }
+                    return $0.value.activationOrder > $1.value.activationOrder
+                }
+                .first?.key
+            guard let eligibleScene,
+                  var scene = scenes[eligibleScene],
+                  var current = pending[waiter.request.id], current.assignment == nil else { continue }
+            let assignment = SceneDecisionAssignment(
+                request: current.request,
+                sceneID: eligibleScene,
+                registration: scene.identity,
+                presentationID: DecisionPresentationIdentity()
+            )
+            current.assignment = assignment
+            scene.assignedDecisionID = waiter.request.id
+            scene.assignedPresentationID = assignment.presentationID
+            pending[waiter.request.id] = current
+            scenes[eligibleScene] = scene
+            scene.updates.yield(.assignment(assignment))
+        }
+    }
+
+    private static func sleep(_ nanoseconds: UInt64) async throws {
+        try await Task.sleep(nanoseconds: nanoseconds)
+    }
+}
+
+/// AppShellPort adapter for one scene. UI answers must use the exact broker-issued presentation;
+/// the protocol's request-only overload fails closed because it cannot prove presentation identity.
+struct SceneBoundAppShell: AppShellPort {
+    private let base: any AppShellPort
+    private let broker: any SceneDecisionBrokerPort
+    private let sceneID: ScenePresentationID
+
+    init(base: any AppShellPort, broker: any SceneDecisionBrokerPort, sceneID: ScenePresentationID) {
+        self.base = base
+        self.broker = broker
+        self.sceneID = sceneID
+    }
+
+    func bootstrap(_ launch: LaunchInput) async throws -> LaunchSnapshot {
+        try await base.bootstrap(launch)
+    }
+
+    func route(_ input: UntrustedRoute, interaction: InteractionPolicy) async throws -> RouteDecision {
+        try await base.route(input, interaction: interaction)
+    }
+
+    func answer(_ request: DecisionID, with answer: DecisionAnswer) async throws {
+        throw SceneRouterFailure.stale(operationID: answer.operationID, attemptID: answer.attemptID)
+    }
+
+    func answer(_ assignment: SceneDecisionAssignment, with answer: DecisionAnswer) async throws {
+        guard assignment.sceneID == sceneID else {
+            throw SceneRouterFailure.stale(operationID: answer.operationID, attemptID: answer.attemptID)
+        }
+        try await broker.submitAnswer(assignment, answer: answer)
+    }
+
+    func transition(_ phase: AppScenePhase) async {
+        await base.transition(phase)
+    }
+}
+
+enum SceneRouterScreen: Equatable {
+    case loading
+    case onboarding
+    case empty
+    case ready
+    case unavailable
+    case recovery
+    case failure(FailureCode)
+}
+
+enum SceneRouteDestination: Hashable {
+    case preview(PendingActionReference)
+    case confirmation(PendingActionReference)
+    case operation(OperationID)
+}
+
+struct SceneRouteInstance: Hashable, Identifiable {
+    let id: UUID
+    let destination: SceneRouteDestination
+
+    init(destination: SceneRouteDestination) {
+        id = UUID()
+        self.destination = destination
+    }
+}
+
+enum SceneStatusSheet: Hashable, Sendable {
+    case loading
+    case empty
+    case onboarding
+    case unavailable
+    case recovery
+    case failure(FailureCode)
+
+    var title: String {
+        switch self {
+        case .loading: "Loading"
+        case .empty: "Nothing to review"
+        case .onboarding: "Setup required"
+        case .unavailable: "Unavailable"
+        case .recovery: "Recovery required"
+        case .failure: "Unable to continue"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .loading: "Loading the current application state."
+        case .empty: "There is no staged action to open."
+        case .onboarding: "Setup must be completed before this destination is available."
+        case .unavailable: "The required application service is unavailable. No action was started."
+        case .recovery: "An interrupted operation needs review by its owning workflow. No recovery action was started."
+        case .failure: "The request could not be completed. The current view remains available."
+        }
+    }
+}
+
+enum SceneRouterModal: Identifiable, Hashable {
+    case status(SceneStatusPresentation)
+    case decision(SceneDecisionAssignment)
+
+    var id: String {
+        switch self {
+        case .status(let presentation): "status-\(presentation.id.uuidString)"
+        case .decision(let assignment): "decision-\(assignment.presentationID.rawValue.uuidString)"
+        }
+    }
+
+    var statusValue: SceneStatusSheet? {
+        guard case .status(let presentation) = self else { return nil }
+        return presentation.status
+    }
+}
+
+struct SceneStatusPresentation: Hashable, Sendable {
+    let id: UUID
+    let status: SceneStatusSheet
+
+    init(status: SceneStatusSheet, id: UUID = UUID()) {
+        self.id = id
+        self.status = status
+    }
+}
+
+/// Per-scene presentation state. It owns navigation presentation only; routes, readiness,
+/// operation state, authorization, configuration and effects remain with injected owners.
+@MainActor
+final class SceneRouter: ObservableObject {
+    @Published private(set) var screen: SceneRouterScreen = .loading
+    @Published private(set) var activeRoute: SceneRouteInstance?
+    @Published private(set) var pendingDecision: SceneDecisionAssignment?
+    @Published private(set) var modal: SceneRouterModal?
+    @Published private(set) var isRouting = false
+
+    let sceneID: ScenePresentationID
+    private let shell: SceneBoundAppShell
+    private let broker: any SceneDecisionBrokerPort
+    private var eventTask: Task<Void, Never>?
+    private var latestBootstrapID: UUID?
+    private var latestRouteID: UUID?
+    private var lifecycleID = UUID()
+    private var lifecycleGeneration: UInt64 = 0
+    private var registrationIdentity: SceneRegistrationIdentity?
+    private var statusPresentation: SceneStatusPresentation?
+    private var latestTransitionID: UUID?
+    private var activityTransitionSequence: UInt64 = 0
+    /// A fast UI-side rejection fence for an observed scene loss while its broker update is queued.
+    /// The broker remains authoritative for assignment and response admission.
+    private var observedScenePhase: AppScenePhase = .inactive
+    private var answerInFlight: DecisionPresentationIdentity?
+    private var isStarted = false
+    private var hasAcceptedLaunchSnapshot = false
+
+    init(sceneID: ScenePresentationID, appShell: any AppShellPort, broker: any SceneDecisionBrokerPort) {
+        self.sceneID = sceneID
+        self.broker = broker
+        shell = SceneBoundAppShell(base: appShell, broker: broker, sceneID: sceneID)
+    }
+
+    func start(
+        phase: AppScenePhase,
+        launchReason: LaunchReason = .sceneConnection
+    ) async {
+        guard !isStarted,
+              lifecycleGeneration < UInt64.max - 1,
+              let generation = nextLifecycleGeneration() else { return }
+        isStarted = true
+        let expectedLifecycleID = UUID()
+        lifecycleID = expectedLifecycleID
+        observedScenePhase = phase
+        let registration = SceneRegistrationIdentity(generation: generation)
+        let updates = await broker.registerScene(sceneID, identity: registration)
+        guard let updates else {
+            if isStarted, lifecycleID == expectedLifecycleID {
+                isStarted = false
+                lifecycleID = UUID()
+            }
+            return
+        }
+        guard isStarted, lifecycleID == expectedLifecycleID else { return }
+        registrationIdentity = registration
+        activityTransitionSequence = 0
+        let observer = Task { @MainActor [weak self] in
+            for await event in updates {
+                guard !Task.isCancelled else { return }
+                self?.receive(event, lifecycleID: expectedLifecycleID, registration: registration)
+            }
+        }
+        guard isStarted, lifecycleID == expectedLifecycleID else {
+            observer.cancel()
+            return
+        }
+        eventTask = observer
+        // Scene observations may reenter the MainActor while registration is suspended. Publish
+        // the latest phase observed by this lifecycle, never the stale start() argument.
+        await transitionScene(to: observedScenePhase)
+        guard isStarted, lifecycleID == expectedLifecycleID else { return }
+        await bootstrap(LaunchInput(sceneReason: launchReason))
+    }
+
+    func stop() async {
+        guard isStarted || registrationIdentity != nil else { return }
+        let stopGeneration = nextLifecycleGeneration() ?? lifecycleGeneration
+        isStarted = false
+        lifecycleID = UUID()
+        latestTransitionID = nil
+        latestBootstrapID = nil
+        latestRouteID = UUID()
+        isRouting = false
+        observedScenePhase = .inactive
+        // A route is scene-local presentation state, not one of M02's persisted restoration refs.
+        activeRoute = nil
+        screen = .loading
+        hasAcceptedLaunchSnapshot = false
+        answerInFlight = nil
+        registrationIdentity = nil
+        eventTask?.cancel()
+        eventTask = nil
+        pendingDecision = nil
+        statusPresentation = nil
+        refreshModal()
+        await broker.unregisterScene(sceneID, stoppedAt: stopGeneration)
+    }
+
+    func transitionScene(to phase: AppScenePhase) async {
+        guard let transition = beginSceneTransition(to: phase) else { return }
+        await applySceneActivityTransition(transition)
+    }
+
+    /// SwiftUI calls this synchronously for each scenePhase observation, so sequence assignment
+    /// follows observation order even if the resulting broker calls are scheduled out of order.
+    func observeScenePhase(_ phase: AppScenePhase) {
+        guard let transition = beginSceneTransition(to: phase) else { return }
+        Task { @MainActor [weak self] in
+            await self?.applySceneActivityTransition(transition)
+        }
+    }
+
+    private func beginSceneTransition(to phase: AppScenePhase) -> SceneActivityTransition? {
+        guard isStarted,
+              activityTransitionSequence < UInt64.max else { return nil }
+        observedScenePhase = phase
+        if phase != .active {
+            pendingDecision = nil
+            answerInFlight = nil
+            refreshModal()
+        }
+        // The broker creates new registrations inactive. Until this lifecycle receives its exact
+        // registration identity, retain phase locally and keep broker admission closed.
+        guard let registration = registrationIdentity else { return nil }
+        activityTransitionSequence += 1
+        let transition = SceneActivityTransition(
+            id: UUID(),
+            lifecycleID: lifecycleID,
+            registration: registration,
+            sequence: activityTransitionSequence,
+            phase: phase
+        )
+        latestTransitionID = transition.id
+        return transition
+    }
+
+    private func applySceneActivityTransition(_ transition: SceneActivityTransition) async {
+        let active = transition.phase == .active
+        if !active {
+            await broker.setScene(
+                sceneID,
+                identity: transition.registration,
+                transitionSequence: transition.sequence,
+                active: false
+            )
+        }
+        guard isCurrentTransition(transition.id, lifecycleID: transition.lifecycleID) else { return }
+        await shell.transition(transition.phase)
+        guard isCurrentTransition(transition.id, lifecycleID: transition.lifecycleID) else { return }
+        if active {
+            await broker.setScene(
+                sceneID,
+                identity: transition.registration,
+                transitionSequence: transition.sequence,
+                active: true
+            )
+        }
+    }
+
+    func bootstrap(_ launch: LaunchInput) async {
+        guard isStarted else { return }
+        let requestID = UUID()
+        let expectedLifecycleID = lifecycleID
+        latestBootstrapID = requestID
+        if !hasAcceptedLaunchSnapshot { screen = .loading }
+        let loadingPresentation = setStatus(.loading)
+        do {
+            let snapshot = try await shell.bootstrap(launch)
+            guard !Task.isCancelled,
+                  isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestBootstrapID == requestID else { return }
+            hasAcceptedLaunchSnapshot = true
+            if !snapshot.interruptedOperationIDs.isEmpty {
+                screen = .recovery
+                replaceStatus(loadingPresentation, with: .recovery)
+            } else if snapshot.schemaReadiness != .ready || snapshot.configurationReadiness != .ready {
+                screen = .unavailable
+                replaceStatus(loadingPresentation, with: .unavailable)
+            } else if !snapshot.onboardingSteps.isEmpty {
+                screen = .onboarding
+                replaceStatus(loadingPresentation, with: .onboarding)
+            } else {
+                screen = .empty
+                replaceStatus(loadingPresentation, with: .empty)
+            }
+        } catch is CancellationError {
+            guard isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestBootstrapID == requestID else { return }
+            if hasAcceptedLaunchSnapshot {
+                replaceStatus(loadingPresentation, with: nil)
+            } else {
+                screen = .failure(.cancelled)
+                replaceStatus(loadingPresentation, with: .failure(.cancelled))
+            }
+        } catch let failure as Failure {
+            guard !Task.isCancelled,
+                  isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestBootstrapID == requestID else { return }
+            apply(failure, replaceScreen: !hasAcceptedLaunchSnapshot, expectedStatus: loadingPresentation)
+        } catch {
+            guard !Task.isCancelled,
+                  isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestBootstrapID == requestID else { return }
+            apply(SceneRouterFailure.generic, replaceScreen: !hasAcceptedLaunchSnapshot, expectedStatus: loadingPresentation)
+        }
+    }
+
+    @discardableResult
+    func route(_ input: UntrustedRoute, interaction: InteractionPolicy = .foreground) async -> RouteDecision? {
+        guard isStarted else { return nil }
+        let requestID = UUID()
+        let expectedLifecycleID = lifecycleID
+        latestRouteID = requestID
+        isRouting = true
+        let loadingPresentation = setStatus(.loading)
+        defer {
+            if latestRouteID == requestID { isRouting = false }
+        }
+        do {
+            let decision = try await shell.route(input, interaction: interaction)
+            guard !Task.isCancelled,
+                  isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestRouteID == requestID else { return nil }
+            let destination: SceneRouteDestination
+            switch decision {
+            case .preview(let reference): destination = .preview(reference)
+            case .confirmation(let reference): destination = .confirmation(reference)
+            case .operationNavigation(let operationID): destination = .operation(operationID)
+            }
+            activeRoute = SceneRouteInstance(destination: destination)
+            replaceStatus(loadingPresentation, with: nil)
+            return decision
+        } catch is CancellationError {
+            guard isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestRouteID == requestID else { return nil }
+            replaceStatus(loadingPresentation, with: nil)
+            return nil
+        } catch let failure as Failure {
+            guard !Task.isCancelled,
+                  isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestRouteID == requestID else { return nil }
+            apply(failure, expectedStatus: loadingPresentation)
+            return nil
+        } catch {
+            guard !Task.isCancelled,
+                  isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  latestRouteID == requestID else { return nil }
+            apply(SceneRouterFailure.generic, expectedStatus: loadingPresentation)
+            return nil
+        }
+    }
+
+    func navigateBack() {
+        latestRouteID = UUID()
+        activeRoute = nil
+        isRouting = false
+    }
+
+    func answerHandler(for assignment: SceneDecisionAssignment) -> (DecisionChoice) async -> Void {
+        { [weak self] choice in
+            await self?.answer(choice, from: assignment)
+        }
+    }
+
+    func answer(_ choice: DecisionChoice, from assignment: SceneDecisionAssignment) async {
+        guard isStarted,
+              observedScenePhase == .active,
+              assignment.sceneID == sceneID,
+              registrationIdentity == assignment.registration,
+              pendingDecision == assignment,
+              assignment.request.choices.contains(choice),
+              answerInFlight == nil else { return }
+        let expectedLifecycleID = lifecycleID
+        answerInFlight = assignment.presentationID
+        let answer = DecisionAnswer(
+            requestID: assignment.request.id,
+            operationID: assignment.request.operationID,
+            attemptID: assignment.request.attemptID,
+            generations: assignment.request.generations,
+            choice: choice
+        )
+        do {
+            try await shell.answer(assignment, with: answer)
+        } catch let failure as Failure {
+            guard isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  pendingDecision == assignment else { return }
+            if answerInFlight == assignment.presentationID { answerInFlight = nil }
+            apply(failure)
+        } catch {
+            guard isStarted,
+                  lifecycleID == expectedLifecycleID,
+                  pendingDecision == assignment else { return }
+            if answerInFlight == assignment.presentationID { answerInFlight = nil }
+            apply(SceneRouterFailure.generic)
+        }
+    }
+
+    func dismissModal(_ expected: SceneRouterModal? = nil) async {
+        guard let presented = expected ?? modal, modal == (expected ?? modal) else { return }
+        switch presented {
+        case .decision(let assignment):
+            _ = await broker.dismiss(assignment)
+            guard pendingDecision == assignment else { return }
+            pendingDecision = nil
+            if answerInFlight == assignment.presentationID { answerInFlight = nil }
+            refreshModal()
+        case .status(let status):
+            guard statusPresentation == status else { return }
+            statusPresentation = nil
+            refreshModal()
+        }
+    }
+
+    private func receive(
+        _ event: SceneDecisionEvent,
+        lifecycleID expectedLifecycleID: UUID,
+        registration: SceneRegistrationIdentity
+    ) {
+        guard isStarted,
+              lifecycleID == expectedLifecycleID,
+              registrationIdentity == registration else { return }
+        switch event {
+        case .assignment(let assignment):
+            if let assignment {
+                guard observedScenePhase == .active,
+                      assignment.sceneID == sceneID,
+                      assignment.registration == registration else { return }
+                pendingDecision = assignment
+                answerInFlight = nil
+            } else if pendingDecision?.registration == registration {
+                pendingDecision = nil
+                answerInFlight = nil
+            }
+            refreshModal()
+        }
+    }
+
+    @discardableResult
+    private func nextLifecycleGeneration() -> UInt64? {
+        guard lifecycleGeneration < UInt64.max else { return nil }
+        lifecycleGeneration += 1
+        return lifecycleGeneration
+    }
+
+    @discardableResult
+    private func setStatus(_ status: SceneStatusSheet) -> SceneStatusPresentation {
+        let presentation = SceneStatusPresentation(status: status)
+        statusPresentation = presentation
+        refreshModal()
+        return presentation
+    }
+
+    private func replaceStatus(_ expected: SceneStatusPresentation, with status: SceneStatusSheet?) {
+        guard statusPresentation == expected else { return }
+        statusPresentation = status.map { SceneStatusPresentation(status: $0) }
+        refreshModal()
+    }
+
+    private func refreshModal() {
+        if let pendingDecision {
+            modal = .decision(pendingDecision)
+        } else if let statusPresentation {
+            modal = .status(statusPresentation)
+        } else {
+            modal = nil
+        }
+    }
+
+    private func apply(
+        _ failure: Failure,
+        replaceScreen: Bool = false,
+        expectedStatus: SceneStatusPresentation? = nil
+    ) {
+        let status: SceneStatusSheet
+        switch failure.code {
+        case .unavailable:
+            if replaceScreen { screen = .unavailable }
+            status = .unavailable
+        case .partialEffect, .unknownOutcome:
+            if replaceScreen { screen = .recovery }
+            status = .recovery
+        default:
+            if replaceScreen { screen = .failure(failure.code) }
+            status = .failure(failure.code)
+        }
+        if let expectedStatus {
+            replaceStatus(expectedStatus, with: status)
+        } else {
+            _ = setStatus(status)
+        }
+    }
+
+    private func isCurrentTransition(_ transitionID: UUID, lifecycleID: UUID) -> Bool {
+        isStarted && registrationIdentity != nil && self.lifecycleID == lifecycleID && latestTransitionID == transitionID
+    }
+}
+
+/// MainActor UI maps only fixed Domain choice values to text. No private operation payload or
+/// decision explanation is carried by DecisionRequest, so no user-controlled text is rendered.
+struct SceneRouterView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @AccessibilityFocusState private var originFocused: Bool
+    @StateObject private var router: SceneRouter
+    @State private var displayedModal: SceneRouterModal?
+    private let launchReason: LaunchReason
+
+    init(
+        appShell: any AppShellPort,
+        decisionBroker: any SceneDecisionBrokerPort,
+        sceneID: ScenePresentationID = ScenePresentationID(),
+        launchReason: LaunchReason = .processStart
+    ) {
+        _router = StateObject(wrappedValue: SceneRouter(
+            sceneID: sceneID,
+            appShell: appShell,
+            broker: decisionBroker
+        ))
+        self.launchReason = launchReason
+    }
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                rootContent
+                NavigationLink(
+                    destination: router.activeRoute.map { SceneDestinationView(route: $0.destination) },
+                    isActive: Binding(
+                        get: { router.activeRoute != nil },
+                        set: { if !$0 { router.navigateBack() } }
+                    ),
+                    label: { EmptyView() }
+                )
+                .hidden()
+                .accessibilityHidden(true)
+            }
+            .navigationTitle("byStore")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
+        .tint(Color("AccentColor"))
+        .sheet(
+            item: Binding(
+                get: { router.modal },
+                set: { newValue in
+                    guard newValue == nil, let displayedModal else { return }
+                    self.displayedModal = nil
+                    Task { await router.dismissModal(displayedModal) }
+                }
+            ),
+            onDismiss: { originFocused = true }
+        ) { modal in
+            switch modal {
+            case .status(let presentation):
+                SceneStatusView(status: presentation.status, onClose: { Task { await router.dismissModal(modal) } }, onRetry: {
+                    Task { await router.bootstrap(LaunchInput(sceneReason: .sceneConnection)) }
+                })
+                .onAppear { displayedModal = modal }
+            case .decision(let assignment):
+                SceneDecisionView(
+                    request: assignment.request,
+                    onAnswer: { choice in
+                        Task { await router.answerHandler(for: assignment)(choice) }
+                    },
+                    onDismiss: { Task { await router.dismissModal(modal) } }
+                )
+                .onAppear { displayedModal = modal }
+            }
+        }
+        .onAppear {
+            Task { await router.start(phase: Self.map(scenePhase), launchReason: launchReason) }
+        }
+        .onChange(of: scenePhase) { phase in
+            router.observeScenePhase(Self.map(phase))
+        }
+        .onDisappear {
+            Task { await router.stop() }
+        }
+        .accessibilityIdentifier("scene-router-root")
+    }
+
+    @ViewBuilder
+    private var rootContent: some View {
+        VStack(spacing: 18) {
+            Text("byStore")
+                .font(.largeTitle.weight(.semibold))
+                .foregroundColor(Color("BrandDarkBlue"))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($originFocused)
+
+            switch router.screen {
+            case .loading:
+                ProgressView("Loading")
+                    .accessibilityIdentifier("scene-router-loading")
+            case .onboarding:
+                Label("Setup is required", systemImage: "info.circle")
+            case .empty:
+                Text("No staged action is open.")
+                    .foregroundColor(.secondary)
+            case .ready:
+                Text("Ready")
+            case .unavailable:
+                Label("Application services are unavailable", systemImage: "exclamationmark.triangle")
+                    .accessibilityIdentifier("scene-router-unavailable")
+            case .recovery:
+                Label("Recovery requires owner review", systemImage: "arrow.clockwise.circle")
+            case .failure:
+                Label("The request could not be completed", systemImage: "xmark.circle")
+            }
+
+            if router.screen == .unavailable || isFailure(router.screen) {
+                Button("Retry") {
+                    Task { await router.bootstrap(LaunchInput(sceneReason: .sceneConnection)) }
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityHint("Reads the current application state again.")
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
+        .background(Color(uiColor: .systemGroupedBackground))
+    }
+
+    private static func map(_ phase: ScenePhase) -> AppScenePhase {
+        switch phase {
+        case .active: .active
+        case .inactive: .inactive
+        case .background: .background
+        @unknown default: .inactive
+        }
+    }
+
+    private func isFailure(_ screen: SceneRouterScreen) -> Bool {
+        if case .failure = screen { return true }
+        return false
+    }
+}
+
+private struct SceneDestinationView: View {
+    let route: SceneRouteDestination
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(title)
+                .font(.title2.weight(.semibold))
+                .foregroundColor(Color("BrandDarkBlue"))
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            Spacer(minLength: 0)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var title: String {
+        switch route {
+        case .preview: "Action preview"
+        case .confirmation: "Confirmation required"
+        case .operation: "Operation"
+        }
+    }
+
+    private var message: String {
+        switch route {
+        case .preview:
+            "This staged action was opened for review. Navigation did not start an operation."
+        case .confirmation:
+            "The owning workflow must validate and authorize this action before it can continue."
+        case .operation:
+            "Operation state remains with its owning workflow. This route does not dispatch work."
+        }
+    }
+}
+
+private struct SceneStatusView: View {
+    let status: SceneStatusSheet
+    let onClose: () -> Void
+    let onRetry: () -> Void
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 20) {
+                Image(systemName: icon)
+                    .font(.system(size: 34, weight: .medium))
+                    .foregroundColor(Color("BrandBlue"))
+                    .accessibilityHidden(true)
+                Text(status.title)
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(status.message)
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(.secondary)
+                if status == .loading {
+                    ProgressView()
+                        .accessibilityLabel("Loading application state")
+                }
+                if status == .unavailable || isFailure(status) {
+                    Button("Retry", action: onRetry)
+                        .buttonStyle(.borderedProminent)
+                }
+                Button("Close", action: onClose)
+                    .foregroundColor(Color("BrandBlue"))
+            }
+            .padding(28)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(status.title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
+        .accessibilityIdentifier("scene-router-status-sheet")
+    }
+
+    private var icon: String {
+        switch status {
+        case .loading: "hourglass"
+        case .empty: "tray"
+        case .onboarding: "info.circle"
+        case .unavailable: "exclamationmark.triangle"
+        case .recovery: "arrow.clockwise.circle"
+        case .failure: "xmark.circle"
+        }
+    }
+
+    private func isFailure(_ status: SceneStatusSheet) -> Bool {
+        if case .failure = status { return true }
+        return false
+    }
+}
+
+private struct SceneDecisionView: View {
+    let request: DecisionRequest
+    let onAnswer: (DecisionChoice) -> Void
+    let onDismiss: () -> Void
+    @AccessibilityFocusState private var focusedChoice: DecisionChoice?
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 18) {
+                    Image(systemName: "questionmark.circle.fill")
+                        .font(.system(size: 34, weight: .medium))
+                        .foregroundColor(Color("BrandBlue"))
+                        .accessibilityHidden(true)
+                    Text("A decision is required")
+                        .font(.title2.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Choose one of the actions offered by the requesting workflow. It will validate your answer before acting.")
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.secondary)
+                    ForEach(request.choices, id: \.self) { choice in
+                        Button(choice.sceneLabel) { onAnswer(choice) }
+                            .buttonStyle(.borderedProminent)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel(choice.sceneLabel)
+                            .accessibilityHint("Returns this choice to the requesting workflow for validation.")
+                            .accessibilityFocused($focusedChoice, equals: choice)
+                    }
+                    Button("Close without choosing", action: onDismiss)
+                        .foregroundColor(Color("BrandBlue"))
+                        .accessibilityHint("Dismisses this prompt without returning an answer.")
+                }
+                .padding(28)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle("Decision")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
+        .onAppear { focusedChoice = request.choices.first }
+        .accessibilityIdentifier("scene-router-decision-sheet")
+    }
+}
+
+private extension DecisionChoice {
+    var sceneLabel: String {
+        switch self {
+        case .approve: "Approve"
+        case .reject: "Reject"
+        case .continueOperation: "Continue"
+        case .cancelOperation: "Cancel operation"
+        case .retry: "Retry"
+        case .skip: "Skip"
+        case .deferOperation: "Not now"
+        case .chooseSupportedAlternative: "Choose another option"
+        }
+    }
+}
+
+private struct SceneRouterMonotonicClock: MonotonicClock {
+    func now() -> MonotonicInstant {
+        MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+    }
+}
+
+private enum SceneRouterFailure {
+    private static let unavailableClassification = FailureClassification(
+        domain: .userInteraction,
+        code: .unavailable,
+        phase: .awaitingDecision,
+        retry: .userAction,
+        effectCertainty: .unavailable,
+        recoveryAction: .chooseSupportedCapability
+    )
+    private static let staleClassification = FailureClassification(
+        domain: .authorization,
+        code: .staleGeneration,
+        phase: .awaitingDecision,
+        retry: .newAttempt,
+        effectCertainty: .unavailable,
+        recoveryAction: .startNewAttempt
+    )
+    private static let cancelledClassification = FailureClassification(
+        domain: .cancellation,
+        code: .cancelled,
+        phase: .awaitingDecision,
+        retry: .newAttempt,
+        effectCertainty: .cancelled,
+        recoveryAction: .startNewAttempt
+    )
+    private static let deadlineClassification = FailureClassification(
+        domain: .userInteraction,
+        code: .deadlineExceeded,
+        phase: .awaitingDecision,
+        retry: .newAttempt,
+        effectCertainty: .unavailable,
+        recoveryAction: .startNewAttempt
+    )
+    private static let invalidClassification = FailureClassification(
+        domain: .application,
+        code: .invalidInput,
+        phase: .validating,
+        retry: .never,
+        effectCertainty: .unavailable,
+        recoveryAction: .none
+    )
+    private static let genericClassification = FailureClassification(
+        domain: .application,
+        code: .backendFailure,
+        phase: .observing,
+        retry: .safeRead,
+        effectCertainty: .unavailable,
+        recoveryAction: .retrySafeRead
+    )
+
+    static var generic: Failure { Failure(classification: genericClassification) }
+
+    static func unavailable(operationID: OperationID? = nil, attemptID: AttemptID? = nil) -> Failure {
+        Failure(classification: unavailableClassification, operationID: operationID, attemptID: attemptID)
+    }
+
+    static func stale(operationID: OperationID? = nil, attemptID: AttemptID? = nil) -> Failure {
+        Failure(classification: staleClassification, operationID: operationID, attemptID: attemptID)
+    }
+
+    static func cancelled(operationID: OperationID? = nil, attemptID: AttemptID? = nil) -> Failure {
+        Failure(classification: cancelledClassification, operationID: operationID, attemptID: attemptID)
+    }
+
+    static func deadline(operationID: OperationID? = nil, attemptID: AttemptID? = nil) -> Failure {
+        Failure(classification: deadlineClassification, operationID: operationID, attemptID: attemptID)
+    }
+
+    static func invalidInput(operationID: OperationID? = nil, attemptID: AttemptID? = nil) -> Failure {
+        Failure(classification: invalidClassification, operationID: operationID, attemptID: attemptID)
+    }
+}
+

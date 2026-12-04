@@ -6,9 +6,46 @@ import ByStoreWidgetShared
 
 @main
 struct ByStoreApp: App {
+    private let decisionBroker = SceneDecisionBroker()
+    private let appShell = UnavailableBootstrapShell()
+
     var body: some Scene {
         WindowGroup {
-            Text("byStore")
+            SceneRouterView(appShell: appShell, decisionBroker: decisionBroker)
         }
+    }
+}
+
+/// No route or workflow authorities are registered in the current app target. Keep the scene
+/// shell explicit and unavailable until real owner composition is supplied; never imply readiness.
+private struct UnavailableBootstrapShell: AppShellPort {
+    func bootstrap(_ launch: LaunchInput) async throws -> LaunchSnapshot {
+        LaunchSnapshot(
+            schemaReadiness: .notReady,
+            configurationReadiness: .notReady,
+            interruptedOperationIDs: [],
+            onboardingSteps: []
+        )
+    }
+
+    func route(_ input: UntrustedRoute, interaction: InteractionPolicy) async throws -> RouteDecision {
+        throw unavailableFailure
+    }
+
+    func answer(_ request: DecisionID, with answer: DecisionAnswer) async throws {
+        throw unavailableFailure
+    }
+
+    func transition(_ phase: AppScenePhase) async {}
+
+    private var unavailableFailure: Failure {
+        Failure(classification: FailureClassification(
+            domain: .application,
+            code: .unavailable,
+            phase: .validating,
+            retry: .never,
+            effectCertainty: .unavailable,
+            recoveryAction: .none
+        ))
     }
 }

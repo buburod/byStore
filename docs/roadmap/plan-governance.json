@@ -28028,6 +28028,1501 @@
           "sha256": "c6913c4bfc6eae52e701fd545197e916a566017e12dffa2eaa3c107db37ba739"
         }
       ]
+    },
+    "bst-app-0015-20261203-t01-host": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "ff22ed774f0129c4b579dc77042d7515c0ac80a45e479fa2052fd74438386fea",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; SwiftPM host macOS 14 target."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-T01-HOST",
+      "method": "swift test --package-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-<workspace>/host-harness\" --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-<workspace>/swiftpm-APP0015Host\" --disable-automatic-resolution (9/9).",
+      "observation": "9/9 deterministic tests passed. Host probe compiles the current SceneDecisionBroker, SceneBoundAppShell and SceneRouter model extracted between documented source markers, plus exact test/fixture symlinks. It excludes only SwiftUI presentation view types; T14 runs the complete app-hosted file.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Operations/AppShellPort.swift": "d65e8044bf9cb3178c638335ca219df7adb3494a9dfc480bed3601e36295c7b8",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T01",
+          "scope": "f8722a366660bde32700e6e14f38e74834cb31d6a482486de6916ea4c027d59b",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0015-20261203-t14-simulator": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "48c22aacf2f96a537aa671c6dd44d0c2734947020540889988c2757d68f91aa6",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "iPhone 18 Pro Simulator UDID 6C6D8CFA-D967-41D0-B051-7803E4D1BAEF; iOS 27.2 build 24B8117; Xcode 27.2 (27B52); macOS 27.2.1 (26B131)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-T14-SIMULATOR",
+      "method": "xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination \"platform=iOS Simulator,id=6C6D8CFA-D967-41D0-B051-7803E4D1BAEF\" -derivedDataPath \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-<workspace>/DerivedData-ByStoreLocal-Debug-simulator\" -resultBundlePath \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-<workspace>/BSTAPP0015-Focused-Final.xcresult\" -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test -only-testing:ByStoreIntegrationTests/BSTAPP0015Tests (9/9).",
+      "observation": "Actual app-hosted Simulator runtime test passed 9/9; 0 failures, 0 skips. Simulator runtime was installed and executed, not inferred from build-for-testing.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T14",
+          "scope": "2b00e3e695fbe8fd0151a536c299bfd8415f5903bf230ea51927f9ae31b9d9a6",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0015-20261203-t16-build": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "e8a67d6819fe58e51382f840a11b5fc054100eca98adec30cd2804f9a950c3c1",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS and Simulator SDK 27.2 (24B8118); iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-T16-BUILD",
+      "method": "12 xcodebuild unsigned generic iOS and Simulator builds: ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release; plus ByStoreLocal generic Simulator build-for-testing (exit 0).",
+      "observation": "All 12 generic builds passed; app-hosted build-for-testing passed. Project target membership and Swift 6 complete concurrency/iOS 15 settings were inspected. No signed distribution or physical-device qualification is claimed. scripts/tools.py --check --json reported 67 PASS and 2 FAIL solely for the pre-existing macOS pin mismatch (27.2/26B123 expected; 27.2.1/26B131 observed).",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T16",
+          "scope": "a7bdb3fd57eba64360139eecc495505be03f215c75909cb8cecb9543d8c69681",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0001-20261203-app0015-t01": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "adacfc410f5507aa8228f52e56971a6c7646db20ce2cad63d331467877a014bf",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261203-APP0015-T01",
+      "method": "Current Swift package regression suites; app-hosted selected predecessor scope; and current P06 host persistence/writer regression as recorded in the validation bundle.",
+      "observation": "Four Swift package suites: Domain 690/690; Workflows 106/106; Infrastructure 250 executed, 1 skipped, 0 failed; WidgetShared 1/1; APP0001 app-host smoke 1/1. Current-source requalification is recorded in BST-APP-0015 validation bundle; no predecessor qualification state is promoted beyond its independently satisfied gate.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T01",
+          "scope": "f78a5de600e8b6a3b1309a4123177b4105fceb094e2f45ba320e3aaa0dd5a28b",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0001-20261203-app0015-t16": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "adacfc410f5507aa8228f52e56971a6c7646db20ce2cad63d331467877a014bf",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261203-APP0015-T16",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets in Debug/Release; ByStoreLocal app-hosted Simulator build-for-testing; current app-hosted predecessor/runtime regressions.",
+      "observation": "12 unsigned generic iOS/Simulator builds across three schemes and Debug/Release plus app-hosted build-for-testing all passed; current app-hosted APP-0015 runtime and predecessor app regressions executed. Current-source requalification is recorded in BST-APP-0015 validation bundle; no predecessor qualification state is promoted beyond its independently satisfied gate.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T16",
+          "scope": "541baa953b2908f2ee4292aac690ca80eea54c2c28b352d190057f6d33092f9f",
+          "generation": 8,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0006-20261203-app0015-t01": {
+      "kind": "execution",
+      "owner": "BST-APP-0006",
+      "result": "PASS",
+      "revision": "359602780658d465063dd030e05114335e68557c3fa3c54557dd18fc887ff539",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0006",
+      "evidence_id": "BST-APP-0006-20261203-APP0015-T01",
+      "method": "Current Swift package regression suites; app-hosted selected predecessor scope; and current P06 host persistence/writer regression as recorded in the validation bundle.",
+      "observation": "BSTAPP0006Tests included in app-hosted predecessor selection (20/20); Infrastructure included BSTAPP0006PersistenceTests 5/5; PST-0006 host writer 33/33; all four package suites passed with one existing Infrastructure skip. Current-source requalification is recorded in BST-APP-0015 validation bundle; no predecessor qualification state is promoted beyond its independently satisfied gate.",
+      "sha256": {
+        "Apps/ByStore/App/AppShellLifecycle.swift": "2aefcc8e28fe68658fcc5853f5c9d54c75a99cb3ee494598d6bd27b3f9c0a21a",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "4652e8aaaad4db45b2121a03a19d336fcd01b61d8823cbdf5e07c793d1f8da76",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "42e593c280273b216c211208b2b7ab4ae26243b9da514da1b0a8b0fa010f4f7c",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "61d88bafd71dec35c4eecd00d88213d274ea9c1a1be82e1ff6f92b96e32cae0c",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c0652d3024b1569156223c708aa391622917e55b8fd3000e4d60aec2d8c4b158",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "d935ce24bb2cc420f77cf4b63ea8d6d9f0c29be731873ef46e83805d4ad40984",
+        "Packages/ByStoreInfrastructure/Tests/BSTAPP0006PersistenceTests.swift": "83ca11c7a11d7e1a4542708465240386c70046f3df2235f11044db29569bbd74",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift": "ebb2092ea1d7fac1e444f5e39405ef9dcf040267e36d29999e21c3bcd149502f",
+        "Packages/ByStoreInfrastructure/Tests/BSTCFG0006PersistenceTests.swift": "869441bf0c3de960850d6f602c2d71785601c107fbcedbe21eac6f0f58695d26",
+        "Tests/Integration/BSTAPP0006Tests.swift": "adaf64fd3a2bb157e788e7746f97645d9e1457b01b302f2e7fea559fc486fe69",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0006/T01",
+          "scope": "3c0d26e61351eae059770319ec9c2b6d779a8d9c58f353124edddc9fdd86f52d",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0006-20261203-app0015-t16": {
+      "kind": "execution",
+      "owner": "BST-APP-0006",
+      "result": "PASS",
+      "revision": "d6a4b0f8cc8469ec15ba5644f8052f042d283bc5766529e3dd712cb080cda1fd",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0006",
+      "evidence_id": "BST-APP-0006-20261203-APP0015-T16",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets in Debug/Release; ByStoreLocal app-hosted Simulator build-for-testing; current app-hosted predecessor/runtime regressions.",
+      "observation": "All 12 unsigned generic iOS/Simulator builds and app-hosted build-for-testing passed against the current project; app-hosted BSTAPP0006Tests ran in the predecessor selection. Current-source requalification is recorded in BST-APP-0015 validation bundle; no predecessor qualification state is promoted beyond its independently satisfied gate.",
+      "sha256": {
+        "Apps/ByStore/App/AppShellLifecycle.swift": "2aefcc8e28fe68658fcc5853f5c9d54c75a99cb3ee494598d6bd27b3f9c0a21a",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Tests/Integration/BSTAPP0006Tests.swift": "adaf64fd3a2bb157e788e7746f97645d9e1457b01b302f2e7fea559fc486fe69",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0006/T16",
+          "scope": "d82ac5ac0e9ca32818618cb9a50db6254f238685c16f5e5a0eb7e3caa62bef72",
+          "generation": 4,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0038-20261203-app0015-t16": {
+      "kind": "execution",
+      "owner": "BST-APP-0038",
+      "result": "PASS",
+      "revision": "8970ab47caf619655c8a06f19d909d9591e8297f098f0882167dd6e319ef9e6c",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0038",
+      "evidence_id": "BST-APP-0038-20261203-APP0015-T16",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets in Debug/Release; ByStoreLocal app-hosted Simulator build-for-testing; current app-hosted predecessor/runtime regressions.",
+      "observation": "BSTAPP0038Tests included in the app-hosted predecessor selection; all 12 generic unsigned builds and build-for-testing passed against current project membership. Current-source requalification is recorded in BST-APP-0015 validation bundle; no predecessor qualification state is promoted beyond its independently satisfied gate.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Configuration/Info.plist": "a9febd2796ba0e181d24fde2479a61c034287753d2df6376c3d7e3d1c972482e",
+        "Apps/ByStore/Resources/ArtworkSource/byStore-official-icon.png": "4942c807a442eafaf80583a8596e1acd9ffbcf8e2e03dd807145e0de02d8b49e",
+        "Apps/ByStore/Resources/Assets.xcassets/AccentColor.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json": "06ee965e6152844e44305b265d1fbda647dd9b7809e0351f544d04b123e8ee74",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/byStore-app-icon-1024.png": "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandBlue.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandCyan.colorset/Contents.json": "e7ebca1304fa71b0cfb68b2b8782dbf25cfd2d8bc1c5f5a5480bbfa85cf84641",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandDarkBlue.colorset/Contents.json": "3bab98974989cf757afa364e8c9b306c7748d5852442f0ba27e7e67d547bc6e8",
+        "Apps/ByStore/Resources/Assets.xcassets/Contents.json": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b",
+        "Apps/ByStore/Resources/Assets.xcassets/DarkGray.colorset/Contents.json": "518be76cb201c57fc32350ac136a81e2989c8bf4fcc2eca524befb5e2cefbca8",
+        "Apps/ByStore/Resources/Assets.xcassets/Gray.colorset/Contents.json": "b8c0739eec651db7e5e16b763229ab66aa746aeb4ed21aaa3b9eac9af7cd13f5",
+        "Apps/ByStore/Resources/Assets.xcassets/LightGray.colorset/Contents.json": "167dbc7037a8c0cf73fe43c756ae165a1e273b65aac6785552d29d8f939907a7",
+        "Apps/ByStore/Resources/Assets.xcassets/VeryLightGray.colorset/Contents.json": "3b3bfedba9e46478e16cdda9d3090af71046862207a1a538fc6ada7618e9eca9",
+        "Apps/ByStoreBackupHelper/Configuration/Info.plist": "b34fbbe65c679a93961d6c321785ca10273f1e387238e953d6c61481045b8c10",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Configuration/Variants/Channels.xcconfig": "0f68f322039c279a50553e5af82f3ee1fe454fbd57b96f0ee55a59df0b85b077",
+        "Configuration/Variants/Debug.xcconfig": "93c3adb061bad061a13b0bc72d89192d4ef015ed0f7c23d53da4d8dcd8976f8b",
+        "Configuration/Variants/Release.xcconfig": "5916bde0dcbbd700b9539cf76429187b8d368a2e030d82e7bb9c9bea578f8b05",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Tests/Integration/BSTAPP0038Tests.swift": "609fcb065bcfcd5a330be6ac01f20b7909a9020ae384a553868c73620f34f5b5",
+        "docs/ARCHITECTURE.md": "59afbe2938995012472b1828505441ad5298aa344b552b2e88e1392e20bb9c8b",
+        "docs/STRUCTURE.md": "71b079409c20dc475344d72b5cb05aba48615fecb7c820dfa9dee719873bef13",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0038/T16",
+          "scope": "427dcfed9870779d5b618b4bb813b0b6b590fd25efd2db407a694ff12f963a63",
+          "generation": 3,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0006-20261203-app0015-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0006",
+      "result": "PASS",
+      "revision": "7e15e21b602727e46251517fa45cdb82c9fccf5886bf81562720bd6df6d7f617",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0006",
+      "evidence_id": "BST-PST-0006-20261203-APP0015-T15",
+      "method": "python3 scripts/test_pst0006_host.py --configuration-writer --filter BSTPST0006Tests (33/33); current four Swift package suites and project build matrix.",
+      "observation": "Current-source BSTPST0006 host migration/writer regression 33/33; Infrastructure 250 executed, 1 skipped, 0 failed; all four package suites and 12 generic builds passed. Current-source requalification is recorded in BST-APP-0015 validation bundle; no predecessor qualification state is promoted beyond its independently satisfied gate.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "42f315d928b1a50003cabafdfc5bbed1b269e9721811109c6417d0b315a4a2be",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c0652d3024b1569156223c708aa391622917e55b8fd3000e4d60aec2d8c4b158",
+        "Tests/Fixtures/Persistence/BSTPST0006LegacyWriterProbe.swift": "89475ba5035bbc4add5f92fce3aaff5fbe6115bfb77aa242bf8840e9944ea61d",
+        "Tests/Integration/BSTPST0006Tests.swift": "c8ca953fd6c6e986830815d93f1680376c63973e92102893f03eb3278b26333f",
+        "scripts/test_pst0006_host.py": "b783e207b3596161ed8f98aabaea886b547b7fb4e347e8e099777542ffe06b2c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0006/T15",
+          "scope": "42db649ca09d70d34e9fb71e9e4d40133bd94c54bbcf4adb822059195f953fd0",
+          "generation": 25,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-pst-0018-20261203-app0015-t16": {
+      "kind": "execution",
+      "owner": "BST-PST-0018",
+      "result": "PASS",
+      "revision": "b122e9d074295d1396f77904b42b444d1c8b9e8d9a1cd20cbe568152e80b80d3",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0018",
+      "evidence_id": "BST-PST-0018-20261203-APP0015-T16",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets in Debug/Release; ByStoreLocal app-hosted Simulator build-for-testing; current app-hosted predecessor/runtime regressions.",
+      "observation": "Current app-hosted generic Simulator build-for-testing passed; 12 unsigned generic iOS/Simulator builds passed; focused app-hosted runtime selection also passed without exercising P18 production dispatch. Current-source requalification is recorded in BST-APP-0015 validation bundle; no predecessor qualification state is promoted beyond its independently satisfied gate.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "1c6130d25f8307d10fd3f8f0fe30bc0a77a5447f51ba71f730c752427053b9cd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c0652d3024b1569156223c708aa391622917e55b8fd3000e4d60aec2d8c4b158",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "b73e59e4975fc5ee84d1a96c24956fd851521c38fd98ce28bd160cc1193c4d7d",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "f9a724a990bc2e6c4e5dacbea228359a335f4d32e59d350e3fef16c2d61fbfa1",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0018Tests.swift": "14664fca93fce090d383b83629728be3a617c89b6abebc6fc3421d2cdf978396",
+        "Apps/ByStore/App/SceneRouter.swift": "bfbb86b403bd55af32a769a574fc1feffa45c08acd2b0340d0d71dce1135a9c2",
+        "Tests/UI/BSTAPP0015Tests.swift": "67f3f510a9d1426a1b9d6cdefbf308ada78b8b583edb4ae1efcaf7cbc8e322ee"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0018/T16",
+          "scope": "2aef371ab57002707d892ab269b9a9c6d177d1305142168a4201b8bc6a2937e8",
+          "generation": 5,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-app-0015-20261203-corrective-t01-g2": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "de485e87999e800f160f45c09004a8662602bdec4673563045067eef3707efde",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-CORRECTIVE-T01-G2",
+      "method": "swift test --package-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-7a408178-0700-4b4c-9b20-50df22fb4c7c/host-harness\" --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-7a408178-0700-4b4c-9b20-50df22fb4c7c/swiftpm-APP0015Host-final\" --disable-automatic-resolution",
+      "observation": "Current deterministic host suite passed 19/19 with 0 failures and 0 skips. It compiles the current broker, scene shell and router model with the exact APP-0015 tests/fixtures; SwiftUI presentation code is covered by T14.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Operations/AppShellPort.swift": "d65e8044bf9cb3178c638335ca219df7adb3494a9dfc480bed3601e36295c7b8",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T01",
+          "scope": "f8722a366660bde32700e6e14f38e74834cb31d6a482486de6916ea4c027d59b",
+          "generation": 2,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-app-0015-20261203-corrective-t14-g2": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "ecf0ef692f90bfe50b7871d29c238f7f36ae9053af815972192c565380ee875f",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "iPhone 18 Pro Simulator UDID 6C6D8CFA-D967-41D0-B051-7803E4D1BAEF; iOS 27.2 build 24B8117; Xcode 27.2 (27B52); macOS 27.2.1 (26B131)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-CORRECTIVE-T14-G2",
+      "method": "xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination \"platform=iOS Simulator,id=6C6D8CFA-D967-41D0-B051-7803E4D1BAEF\" -derivedDataPath \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-7a408178-0700-4b4c-9b20-50df22fb4c7c/DerivedData-final\" -resultBundlePath \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-7a408178-0700-4b4c-9b20-50df22fb4c7c/BSTAPP0015-T14-Final.xcresult\" -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test -only-testing:ByStoreIntegrationTests/BSTAPP0015Tests -only-testing:ByStoreIntegrationTests/BSTAPP0001Tests -only-testing:ByStoreIntegrationTests/BSTAPP0005Tests -only-testing:ByStoreIntegrationTests/BSTAPP0006Tests -only-testing:ByStoreIntegrationTests/BSTAPP0038Tests",
+      "observation": "Actual iPhone 18 Pro iOS 27.2 Simulator runtime: APP-0015 19/19 passed; combined APP-0001/0005/0006/0038 affected selection 79/79 passed, 0 failures and 0 skips. This was runtime execution, not build-only evidence.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T14",
+          "scope": "2b00e3e695fbe8fd0151a536c299bfd8415f5903bf230ea51927f9ae31b9d9a6",
+          "generation": 2,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-app-0015-20261203-corrective-t16-g2": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "5177f3d937fd28705e57068ffb13ec69f617ed40560b44e48f2b6577a47e4e31",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-CORRECTIVE-T16-G2",
+      "method": "12 unsigned generic xcodebuild builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, iOS and iOS Simulator; plus ByStoreLocal generic Simulator build-for-testing; inspect xcodebuild -list/-showBuildSettings and binary platform/minimum-OS correspondence.",
+      "observation": "All 12 unsigned generic iOS/Simulator builds and the generic Simulator build-for-testing passed. Target/platform/minimum-OS correspondence and Swift 6 complete concurrency/iOS 15 settings were inspected. tools.py remains 67 PASS / 2 FAIL solely for the existing macOS pin mismatch (expected 27.2/26B123; observed 27.2.1/26B131).",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T16",
+          "scope": "a7bdb3fd57eba64360139eecc495505be03f215c75909cb8cecb9543d8c69681",
+          "generation": 2,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-app-0001-20261203-corrective-app0015-t01-g9": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "8232ad3970b9357f0b0b9993e7d7690be803fe92210d15733f80dca1e39f14f4",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; SwiftPM host macOS 14 target."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261203-APP0015-T01-G9",
+      "method": "Current host package command family: swift test --package-path Packages/{ByStoreDomain,ByStoreWorkflows,ByStoreInfrastructure,ByStoreWidgetShared} --scratch-path \"$BYSTORE_TASK_TMP_ROOT/<package-scratch>\" --disable-automatic-resolution; affected app smoke: ByStoreLocal app-hosted test selection; see validation bundle.",
+      "observation": "Four Swift package suites: Domain 690/690; Workflows 106/106; Infrastructure 250 executed, 1 skipped, 0 failed; WidgetShared 1/1. BSTAPP0001Tests passed 1/1 in the app-hosted selection. Current-source inputs are bound; other APP-0001 gates are unchanged.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T01",
+          "scope": "f78a5de600e8b6a3b1309a4123177b4105fceb094e2f45ba320e3aaa0dd5a28b",
+          "generation": 9,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-app-0001-20261203-corrective-app0015-t16-g9": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "8232ad3970b9357f0b0b9993e7d7690be803fe92210d15733f80dca1e39f14f4",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261203-APP0015-T16-G9",
+      "method": "12 unsigned generic xcodebuild builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, iOS and iOS Simulator; plus ByStoreLocal generic Simulator build-for-testing; inspect xcodebuild -list/-showBuildSettings and binary platform/minimum-OS correspondence.",
+      "observation": "Twelve unsigned generic iOS/Simulator builds and app-hosted Simulator build-for-testing passed; the app-hosted current regression selection executed 79/79. This refreshes only source inputs previously bound by the APP-0001 T16 receipt.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T16",
+          "scope": "541baa953b2908f2ee4292aac690ca80eea54c2c28b352d190057f6d33092f9f",
+          "generation": 9,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-app-0006-20261203-corrective-app0015-t16-g5": {
+      "kind": "execution",
+      "owner": "BST-APP-0006",
+      "result": "PASS",
+      "revision": "5a1d0b5297b50c172ecb12cd795770e93b3d998fe8c037db30959ba13cde67e4",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0006",
+      "evidence_id": "BST-APP-0006-20261203-APP0015-T16-G5",
+      "method": "12 unsigned generic xcodebuild builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, iOS and iOS Simulator; plus ByStoreLocal generic Simulator build-for-testing; inspect xcodebuild -list/-showBuildSettings and binary platform/minimum-OS correspondence.",
+      "observation": "Twelve unsigned generic iOS/Simulator builds and app-hosted build-for-testing passed; BSTAPP0006Tests passed 20/20 in the current app-hosted selection. Infrastructure passed 250 tests with one existing skip.",
+      "sha256": {
+        "Apps/ByStore/App/AppShellLifecycle.swift": "2aefcc8e28fe68658fcc5853f5c9d54c75a99cb3ee494598d6bd27b3f9c0a21a",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Tests/Integration/BSTAPP0006Tests.swift": "adaf64fd3a2bb157e788e7746f97645d9e1457b01b302f2e7fea559fc486fe69",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0006/T16",
+          "scope": "d82ac5ac0e9ca32818618cb9a50db6254f238685c16f5e5a0eb7e3caa62bef72",
+          "generation": 5,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-app-0038-20261203-corrective-app0015-t16-g4": {
+      "kind": "execution",
+      "owner": "BST-APP-0038",
+      "result": "PASS",
+      "revision": "75974d59be605eadf496356c89166e859cf02ccf6d6df214ad51ba9ecab79f6c",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0038",
+      "evidence_id": "BST-APP-0038-20261203-APP0015-T16-G4",
+      "method": "12 unsigned generic xcodebuild builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, iOS and iOS Simulator; plus ByStoreLocal generic Simulator build-for-testing; inspect xcodebuild -list/-showBuildSettings and binary platform/minimum-OS correspondence.",
+      "observation": "Twelve unsigned generic iOS/Simulator builds and app-hosted build-for-testing passed; BSTAPP0038Tests passed 17/17 in the current app-hosted selection. This is build/resource correspondence evidence only for this task.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Configuration/Info.plist": "a9febd2796ba0e181d24fde2479a61c034287753d2df6376c3d7e3d1c972482e",
+        "Apps/ByStore/Resources/ArtworkSource/byStore-official-icon.png": "4942c807a442eafaf80583a8596e1acd9ffbcf8e2e03dd807145e0de02d8b49e",
+        "Apps/ByStore/Resources/Assets.xcassets/AccentColor.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json": "06ee965e6152844e44305b265d1fbda647dd9b7809e0351f544d04b123e8ee74",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/byStore-app-icon-1024.png": "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandBlue.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandCyan.colorset/Contents.json": "e7ebca1304fa71b0cfb68b2b8782dbf25cfd2d8bc1c5f5a5480bbfa85cf84641",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandDarkBlue.colorset/Contents.json": "3bab98974989cf757afa364e8c9b306c7748d5852442f0ba27e7e67d547bc6e8",
+        "Apps/ByStore/Resources/Assets.xcassets/Contents.json": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b",
+        "Apps/ByStore/Resources/Assets.xcassets/DarkGray.colorset/Contents.json": "518be76cb201c57fc32350ac136a81e2989c8bf4fcc2eca524befb5e2cefbca8",
+        "Apps/ByStore/Resources/Assets.xcassets/Gray.colorset/Contents.json": "b8c0739eec651db7e5e16b763229ab66aa746aeb4ed21aaa3b9eac9af7cd13f5",
+        "Apps/ByStore/Resources/Assets.xcassets/LightGray.colorset/Contents.json": "167dbc7037a8c0cf73fe43c756ae165a1e273b65aac6785552d29d8f939907a7",
+        "Apps/ByStore/Resources/Assets.xcassets/VeryLightGray.colorset/Contents.json": "3b3bfedba9e46478e16cdda9d3090af71046862207a1a538fc6ada7618e9eca9",
+        "Apps/ByStoreBackupHelper/Configuration/Info.plist": "b34fbbe65c679a93961d6c321785ca10273f1e387238e953d6c61481045b8c10",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Configuration/Variants/Channels.xcconfig": "0f68f322039c279a50553e5af82f3ee1fe454fbd57b96f0ee55a59df0b85b077",
+        "Configuration/Variants/Debug.xcconfig": "93c3adb061bad061a13b0bc72d89192d4ef015ed0f7c23d53da4d8dcd8976f8b",
+        "Configuration/Variants/Release.xcconfig": "5916bde0dcbbd700b9539cf76429187b8d368a2e030d82e7bb9c9bea578f8b05",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Tests/Integration/BSTAPP0038Tests.swift": "609fcb065bcfcd5a330be6ac01f20b7909a9020ae384a553868c73620f34f5b5",
+        "docs/ARCHITECTURE.md": "59afbe2938995012472b1828505441ad5298aa344b552b2e88e1392e20bb9c8b",
+        "docs/STRUCTURE.md": "71b079409c20dc475344d72b5cb05aba48615fecb7c820dfa9dee719873bef13",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0038/T16",
+          "scope": "427dcfed9870779d5b618b4bb813b0b6b590fd25efd2db407a694ff12f963a63",
+          "generation": 4,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-pst-0018-20261203-corrective-app0015-t16-g6": {
+      "kind": "execution",
+      "owner": "BST-PST-0018",
+      "result": "PASS",
+      "revision": "8f6d404f5d00d383060f89dc842ae908e7f9d1f5955a939d79cbf1dca62c4401",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0018",
+      "evidence_id": "BST-PST-0018-20261203-APP0015-T16-G6",
+      "method": "12 unsigned generic xcodebuild builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, iOS and iOS Simulator; plus ByStoreLocal generic Simulator build-for-testing; inspect xcodebuild -list/-showBuildSettings and binary platform/minimum-OS correspondence.",
+      "observation": "Twelve unsigned generic iOS/Simulator builds and app-hosted build-for-testing passed with current app source/test inputs. This did not execute P18 production dispatch or claim P18 runtime qualification.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "1c6130d25f8307d10fd3f8f0fe30bc0a77a5447f51ba71f730c752427053b9cd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c0652d3024b1569156223c708aa391622917e55b8fd3000e4d60aec2d8c4b158",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "b73e59e4975fc5ee84d1a96c24956fd851521c38fd98ce28bd160cc1193c4d7d",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "f9a724a990bc2e6c4e5dacbea228359a335f4d32e59d350e3fef16c2d61fbfa1",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0018Tests.swift": "14664fca93fce090d383b83629728be3a617c89b6abebc6fc3421d2cdf978396",
+        "Apps/ByStore/App/SceneRouter.swift": "3e142f1971be0d5acd8422e3534bec855717326b0964fb8134404b34f407ad60",
+        "Tests/UI/BSTAPP0015Tests.swift": "2b81b64d0ffc57c0a64f5848b501bdfa9645d0a7f0a6d2dc6c5f84a54d3fa1ff"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0018/T16",
+          "scope": "2aef371ab57002707d892ab269b9a9c6d177d1305142168a4201b8bc6a2937e8",
+          "generation": 6,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-CORRECTIVE-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/b34ba1bf-2686-4854-aad2-188fe52ea791/validation-bundle.zip",
+          "sha256": "17e8dd32023d4cccfa38e34d65e5be66141f1e81eb7913fc6c70e14e0ae1eeb0"
+        }
+      ]
+    },
+    "bst-app-0015-20261203-final-targeted-t01-g3": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "26c51a316d10171ef1050a5682e5456f14bfdbd8aebff6582430da8026c8f0b2",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-FINAL-TARGETED-T01-G3",
+      "method": "swift test --package-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/host-harness\" --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/swiftpm-host-final2\" --disable-automatic-resolution",
+      "observation": "The complete deterministic current-source APP-0015 host model/test suite passed 27/27, 0 failures, 0 skips. It compiles the current broker, scene shell and router model with the exact APP-0015 tests/fixtures; complete SwiftUI presentation code is executed under T14.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Operations/AppShellPort.swift": "d65e8044bf9cb3178c638335ca219df7adb3494a9dfc480bed3601e36295c7b8",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T01",
+          "scope": "f8722a366660bde32700e6e14f38e74834cb31d6a482486de6916ea4c027d59b",
+          "generation": 3,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-app-0015-20261203-final-targeted-t14-g3": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "3a7089edf026ab0f954ece253605c4a10c4ff3a60ebf6e50e83ec882f78d8bdb",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "iPhone 18 Pro Simulator UDID 6C6D8CFA-D967-41D0-B051-7803E4D1BAEF; iOS 27.2 build 24B8117; Xcode 27.2 (27B52); macOS 27.2.1 (26B131)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-FINAL-TARGETED-T14-G3",
+      "method": "xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination \"platform=iOS Simulator,id=6C6D8CFA-D967-41D0-B051-7803E4D1BAEF\" -derivedDataPath \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/DerivedData-final\" -resultBundlePath \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/BSTAPP0015-T14-Final.xcresult\" -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test -only-testing:ByStoreIntegrationTests/BSTAPP0015Tests -only-testing:ByStoreIntegrationTests/BSTAPP0001Tests -only-testing:ByStoreIntegrationTests/BSTAPP0005Tests -only-testing:ByStoreIntegrationTests/BSTAPP0006Tests -only-testing:ByStoreIntegrationTests/BSTAPP0038Tests",
+      "observation": "Actual iPhone 18 Pro iOS 27.2 Simulator runtime: complete APP-0015 suite 27/27 and combined affected app regressions 87/87 passed, 0 failures, 0 skips. The xctest runtime executed; this is not build-only evidence.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T14",
+          "scope": "2b00e3e695fbe8fd0151a536c299bfd8415f5903bf230ea51927f9ae31b9d9a6",
+          "generation": 3,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-app-0015-20261203-final-targeted-t16-g3": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "a6ba80ce9cc9d564085aa6d94a9d3210f21dc52af2986b919ecb21f1626968a5",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261203-FINAL-TARGETED-T16-G3",
+      "method": "Executed the task workspace run-t16-builds.sh matrix: 12 unsigned generic xcodebuild builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, iOS and iOS Simulator; plus ByStoreLocal generic Simulator build-for-testing. All 13 build actions exited 0.",
+      "observation": "All 12 generic iOS/Simulator build variants and generic Simulator build-for-testing passed. Swift 6 complete concurrency and iOS 15 deployment settings were inspected. scripts/tools.py --check --json was 67 PASS / 2 FAIL solely for the existing macOS 27.2/26B123 pin versus observed 27.2.1/26B131.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T16",
+          "scope": "a7bdb3fd57eba64360139eecc495505be03f215c75909cb8cecb9543d8c69681",
+          "generation": 3,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-app-0001-20261203-app0015-final-t01-g10": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "96bd1607b02a5e3ff737a56374be7dd5bf70c966fbe0197ec1cda36e6adb466c",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261203-APP0015-FINAL-T01-G10",
+      "method": "swift test --package-path Packages/ByStoreDomain --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/swiftpm-ByStoreDomain-final\" --disable-automatic-resolution; swift test --package-path Packages/ByStoreWorkflows --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/swiftpm-ByStoreWorkflows-final\" --disable-automatic-resolution; PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin\" swift test --package-path Packages/ByStoreInfrastructure --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/swiftpm-ByStoreInfrastructure-explicit-cargo\" --disable-automatic-resolution; swift test --package-path Packages/ByStoreWidgetShared --scratch-path \"$BYSTORE_TASK_TMP_ROOT/bst-app-0015-1c41c61f-e132-4589-96fe-e965ae82105f/swiftpm-ByStoreWidgetShared-final\" --disable-automatic-resolution",
+      "observation": "Current-source host regression requalification: Domain 690/690, Workflows 106/106, Infrastructure 250 tests with 1 skipped and 0 failures after rerunning with an explicit Cargo PATH, WidgetShared 1/1. Aggregate: 1,047 tests counted, 1 skipped, 0 failures. The initial Infrastructure invocation failed only because XCTest child PATH omitted Cargo; both the failure and passing explicit-PATH rerun are retained. Current APP-0001 app-host smoke passed 1/1 in the separately recorded T14 selection.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T01",
+          "scope": "f78a5de600e8b6a3b1309a4123177b4105fceb094e2f45ba320e3aaa0dd5a28b",
+          "generation": 10,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-app-0001-20261203-app0015-final-t16-g10": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "96bd1607b02a5e3ff737a56374be7dd5bf70c966fbe0197ec1cda36e6adb466c",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261203-APP0015-FINAL-T16-G10",
+      "method": "Executed 12 unsigned generic xcodebuild variants across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets (Debug/Release, iOS/iOS Simulator) plus ByStoreLocal generic Simulator build-for-testing; selected current app regressions executed under the recorded app-hosted Simulator command.",
+      "observation": "All 12 generic builds and app-hosted build-for-testing passed; the current APP-0001 and affected application regression selection was executed in the actual 87/87 Simulator run. No predecessor lifecycle state was promoted beyond its independently satisfied gates.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T16",
+          "scope": "541baa953b2908f2ee4292aac690ca80eea54c2c28b352d190057f6d33092f9f",
+          "generation": 10,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-app-0006-20261203-app0015-final-t16-g6": {
+      "kind": "execution",
+      "owner": "BST-APP-0006",
+      "result": "PASS",
+      "revision": "34d14c7de08c801ea75d1bbca28c37427e4c9e533417b8caf74ab10358d0004a",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0006",
+      "evidence_id": "BST-APP-0006-20261203-APP0015-FINAL-T16-G6",
+      "method": "Executed 12 unsigned generic xcodebuild variants across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets plus ByStoreLocal generic Simulator build-for-testing; BSTAPP0006Tests ran in the selected current app-hosted Simulator regression scope.",
+      "observation": "All 12 generic builds and build-for-testing passed; BSTAPP0006Tests passed 20/20 in the actual app-hosted Simulator run. This revalidates build correspondence only and does not qualify independent APP-0006 runtime gates.",
+      "sha256": {
+        "Apps/ByStore/App/AppShellLifecycle.swift": "2aefcc8e28fe68658fcc5853f5c9d54c75a99cb3ee494598d6bd27b3f9c0a21a",
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Tests/Integration/BSTAPP0006Tests.swift": "adaf64fd3a2bb157e788e7746f97645d9e1457b01b302f2e7fea559fc486fe69",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0006/T16",
+          "scope": "d82ac5ac0e9ca32818618cb9a50db6254f238685c16f5e5a0eb7e3caa62bef72",
+          "generation": 6,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-app-0038-20261203-app0015-final-t16-g5": {
+      "kind": "execution",
+      "owner": "BST-APP-0038",
+      "result": "PASS",
+      "revision": "8a8c7f6ffcf92bd5d17c60646eb5b82be97b975a79ab15eee37e070f0e19c559",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0038",
+      "evidence_id": "BST-APP-0038-20261203-APP0015-FINAL-T16-G5",
+      "method": "Executed 12 unsigned generic xcodebuild variants across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets plus ByStoreLocal generic Simulator build-for-testing; BSTAPP0038Tests ran in the selected current app-hosted Simulator regression scope.",
+      "observation": "All 12 generic builds and build-for-testing passed; BSTAPP0038Tests passed 17/17 in the actual app-hosted Simulator run. No signing, release or distribution qualification is claimed.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Configuration/Info.plist": "a9febd2796ba0e181d24fde2479a61c034287753d2df6376c3d7e3d1c972482e",
+        "Apps/ByStore/Resources/ArtworkSource/byStore-official-icon.png": "4942c807a442eafaf80583a8596e1acd9ffbcf8e2e03dd807145e0de02d8b49e",
+        "Apps/ByStore/Resources/Assets.xcassets/AccentColor.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json": "06ee965e6152844e44305b265d1fbda647dd9b7809e0351f544d04b123e8ee74",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/byStore-app-icon-1024.png": "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandBlue.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandCyan.colorset/Contents.json": "e7ebca1304fa71b0cfb68b2b8782dbf25cfd2d8bc1c5f5a5480bbfa85cf84641",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandDarkBlue.colorset/Contents.json": "3bab98974989cf757afa364e8c9b306c7748d5852442f0ba27e7e67d547bc6e8",
+        "Apps/ByStore/Resources/Assets.xcassets/Contents.json": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b",
+        "Apps/ByStore/Resources/Assets.xcassets/DarkGray.colorset/Contents.json": "518be76cb201c57fc32350ac136a81e2989c8bf4fcc2eca524befb5e2cefbca8",
+        "Apps/ByStore/Resources/Assets.xcassets/Gray.colorset/Contents.json": "b8c0739eec651db7e5e16b763229ab66aa746aeb4ed21aaa3b9eac9af7cd13f5",
+        "Apps/ByStore/Resources/Assets.xcassets/LightGray.colorset/Contents.json": "167dbc7037a8c0cf73fe43c756ae165a1e273b65aac6785552d29d8f939907a7",
+        "Apps/ByStore/Resources/Assets.xcassets/VeryLightGray.colorset/Contents.json": "3b3bfedba9e46478e16cdda9d3090af71046862207a1a538fc6ada7618e9eca9",
+        "Apps/ByStoreBackupHelper/Configuration/Info.plist": "b34fbbe65c679a93961d6c321785ca10273f1e387238e953d6c61481045b8c10",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Configuration/Variants/Channels.xcconfig": "0f68f322039c279a50553e5af82f3ee1fe454fbd57b96f0ee55a59df0b85b077",
+        "Configuration/Variants/Debug.xcconfig": "93c3adb061bad061a13b0bc72d89192d4ef015ed0f7c23d53da4d8dcd8976f8b",
+        "Configuration/Variants/Release.xcconfig": "5916bde0dcbbd700b9539cf76429187b8d368a2e030d82e7bb9c9bea578f8b05",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Tests/Integration/BSTAPP0038Tests.swift": "609fcb065bcfcd5a330be6ac01f20b7909a9020ae384a553868c73620f34f5b5",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a",
+        "docs/ARCHITECTURE.md": "59afbe2938995012472b1828505441ad5298aa344b552b2e88e1392e20bb9c8b",
+        "docs/STRUCTURE.md": "71b079409c20dc475344d72b5cb05aba48615fecb7c820dfa9dee719873bef13"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0038/T16",
+          "scope": "427dcfed9870779d5b618b4bb813b0b6b590fd25efd2db407a694ff12f963a63",
+          "generation": 5,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-pst-0018-20261203-app0015-final-t16-g7": {
+      "kind": "execution",
+      "owner": "BST-PST-0018",
+      "result": "PASS",
+      "revision": "974848280dd348e0c034bebc7abcd805d4e5683791ff8076975a1fc20847c2a8",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118)."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0018",
+      "evidence_id": "BST-PST-0018-20261203-APP0015-FINAL-T16-G7",
+      "method": "Executed 12 unsigned generic xcodebuild variants across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets plus ByStoreLocal generic Simulator build-for-testing with the current app source/test inputs.",
+      "observation": "All 12 generic builds and app-hosted build-for-testing passed. This is compile/build correspondence evidence only; it does not execute or qualify PST-0018 production dispatch.",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "c524b186a4ad90588213d448c928d093c3fe078f10f6eea99e33e64794666ff3",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "1c6130d25f8307d10fd3f8f0fe30bc0a77a5447f51ba71f730c752427053b9cd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "c0652d3024b1569156223c708aa391622917e55b8fd3000e4d60aec2d8c4b158",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "b73e59e4975fc5ee84d1a96c24956fd851521c38fd98ce28bd160cc1193c4d7d",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "f9a724a990bc2e6c4e5dacbea228359a335f4d32e59d350e3fef16c2d61fbfa1",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0018Tests.swift": "14664fca93fce090d383b83629728be3a617c89b6abebc6fc3421d2cdf978396",
+        "Tests/UI/BSTAPP0015Tests.swift": "642b6ed491fe09e79d0376cb1a5ff694e6329674df5725713ae36b0fdd821a5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0018/T16",
+          "scope": "2aef371ab57002707d892ab269b9a9c6d177d1305142168a4201b8bc6a2937e8",
+          "generation": 7,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-FINAL-TARGETED-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261203/0fa06399-3f99-4938-88fd-a457653a0305/validation-bundle.tar.gz",
+          "sha256": "3a71fec3842fe7d8bb421f1edbe6348ecce97896f85e64b6e509e7324f420cc9"
+        }
+      ]
+    },
+    "bst-app-0015-20261204-registration-t01-g4": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "8986064ee349d4fc5bd653a092240af0363e70564b2cc16a2cd85ffcc9a6d2af",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; SwiftPM host macOS 14 target."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261204-REGISTRATION-T01-G4",
+      "method": "swift test --package-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-app-0015-ae2be142-551f-49b6-af6a-f50fa640bbb4/host-harness\" --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-app-0015-ae2be142-551f-49b6-af6a-f50fa640bbb4/swiftpm-APP0015Host\" --disable-automatic-resolution",
+      "observation": "31/31 complete deterministic APP-0015 host regression tests passed; 0 failures, 0 skips. Four Swift package suites also passed 690/690, 106/106, 250 executed with one existing skip, and 1/1.",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "35e2c668527727b7d3f688de72ed0721ccbc74c648e46fda6b882464e94920ca",
+        "Tests/UI/BSTAPP0015Tests.swift": "b690f53c5bec9b2a6d2941bdd7cd1114648eb57ba52a03e92a77d82918649ec3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T01",
+          "scope": "f8722a366660bde32700e6e14f38e74834cb31d6a482486de6916ea4c027d59b",
+          "generation": 4,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
+    },
+    "bst-app-0015-20261204-registration-t14-g4": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "8986064ee349d4fc5bd653a092240af0363e70564b2cc16a2cd85ffcc9a6d2af",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "iPhone 18 Pro Simulator UDID 6C6D8CFA-D967-41D0-B051-7803E4D1BAEF; iOS 27.2 build 24B8117; Xcode 27.2 (27B52); macOS 27.2.1 (26B131)."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261204-REGISTRATION-T14-G4",
+      "method": "xcodebuild -project ByStore.xcodeproj -scheme ByStoreLocal -configuration Debug -destination \"platform=iOS Simulator,id=6C6D8CFA-D967-41D0-B051-7803E4D1BAEF\" -derivedDataPath \"${BYSTORE_TASK_TMP_ROOT%/}/bst-app-0015-ae2be142-551f-49b6-af6a-f50fa640bbb4/DerivedData-T14\" -resultBundlePath \"${BYSTORE_TASK_TMP_ROOT%/}/bst-app-0015-ae2be142-551f-49b6-af6a-f50fa640bbb4/BSTAPP0015-T14-Final-Registration.xcresult\" -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test -only-testing:ByStoreIntegrationTests/BSTAPP0015Tests -only-testing:ByStoreIntegrationTests/BSTAPP0001Tests -only-testing:ByStoreIntegrationTests/BSTAPP0005Tests -only-testing:ByStoreIntegrationTests/BSTAPP0006Tests -only-testing:ByStoreIntegrationTests/BSTAPP0038Tests",
+      "observation": "Actual iPhone 18 Pro Simulator iOS 27.2 runtime passed 91/91 selected tests; 0 failures, 0 skips, including all 31 APP-0015 tests.",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "35e2c668527727b7d3f688de72ed0721ccbc74c648e46fda6b882464e94920ca",
+        "Tests/UI/BSTAPP0015Tests.swift": "b690f53c5bec9b2a6d2941bdd7cd1114648eb57ba52a03e92a77d82918649ec3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T14",
+          "scope": "2b00e3e695fbe8fd0151a536c299bfd8415f5903bf230ea51927f9ae31b9d9a6",
+          "generation": 4,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
+    },
+    "bst-app-0015-20261204-registration-t16-g4": {
+      "kind": "execution",
+      "owner": "BST-APP-0015",
+      "result": "PASS",
+      "revision": "8986064ee349d4fc5bd653a092240af0363e70564b2cc16a2cd85ffcc9a6d2af",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0015",
+      "evidence_id": "BST-APP-0015-20261204-REGISTRATION-T16-G4",
+      "method": "Task workspace run-t16-builds.sh: 12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release; standalone generic Simulator build-for-testing recheck.",
+      "observation": "All 12 generic build variants passed. The standalone generic Simulator build-for-testing recheck exited 0 with TEST BUILD SUCCEEDED. Swift 6 and iOS 15 settings remained valid. Tool inventory was 67 PASS / 2 FAIL solely for the existing macOS pin mismatch.",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "35e2c668527727b7d3f688de72ed0721ccbc74c648e46fda6b882464e94920ca",
+        "Tests/UI/BSTAPP0015Tests.swift": "b690f53c5bec9b2a6d2941bdd7cd1114648eb57ba52a03e92a77d82918649ec3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0015/T16",
+          "scope": "a7bdb3fd57eba64360139eecc495505be03f215c75909cb8cecb9543d8c69681",
+          "generation": 4,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
+    },
+    "bst-app-0001-20261204-registration-t01-g11": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "dcc2cf18ba4fe8139079da682b9ff38ab40accbcaa32293f6ed4ad7f121f8e96",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; SwiftPM host macOS 14 target."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261204-APP0015-T01-G11",
+      "method": "swift test --package-path Packages/ByStoreDomain|Packages/ByStoreWorkflows|Packages/ByStoreInfrastructure|Packages/ByStoreWidgetShared --scratch-path \"${BYSTORE_TASK_TMP_ROOT%/}/bst-app-0015-ae2be142-551f-49b6-af6a-f50fa640bbb4/SwiftPM-<package>\" --disable-automatic-resolution",
+      "observation": "Current host package requalification: Domain 690/690, Workflows 106/106, Infrastructure 250 executed with 1 skipped and 0 failed, WidgetShared 1/1.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T01",
+          "scope": "f78a5de600e8b6a3b1309a4123177b4105fceb094e2f45ba320e3aaa0dd5a28b",
+          "generation": 11,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
+    },
+    "bst-app-0001-20261204-registration-t16-g11": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "2d8ce668545720feeeeacb9b4c515797bcae912cd5197bae4770494692e16167",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-20261204-APP0015-T16-G11",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, plus generic Simulator build-for-testing recheck; APP-0001 current smoke also ran in the 91-test app-hosted runtime selection.",
+      "observation": "All 12 generic builds and the standalone build-for-testing passed. APP-0001 app-hosted smoke ran in the same actual Simulator selection; this receipt refreshes the build scope only.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "f98340a74baeaa42fc2fbace6338b33aa500baab0960ee5a95c23032ef430422",
+        "Apps/ByStore/App/SceneRouter.swift": "35e2c668527727b7d3f688de72ed0721ccbc74c648e46fda6b882464e94920ca",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "f29aeba229f532e30259b8096cad0add08a685372d9a4e7b5cf6a7db25037f21",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "Tests/UI/BSTAPP0015Tests.swift": "b690f53c5bec9b2a6d2941bdd7cd1114648eb57ba52a03e92a77d82918649ec3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T16",
+          "scope": "541baa953b2908f2ee4292aac690ca80eea54c2c28b352d190057f6d33092f9f",
+          "generation": 11,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
+    },
+    "bst-app-0006-20261204-registration-t16-g7": {
+      "kind": "execution",
+      "owner": "BST-APP-0006",
+      "result": "PASS",
+      "revision": "c96aa2ef2caa05293f8760849f95dae46e985645046560f86a914dc4104a2a11",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0006",
+      "evidence_id": "BST-APP-0006-20261204-APP0015-T16-G7",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, plus generic Simulator build-for-testing recheck; BSTAPP0006Tests ran in the actual app-hosted selection.",
+      "observation": "All generic builds and build-for-testing passed; BSTAPP0006Tests ran in the app-hosted Simulator selection. This refreshes only current-source T16 evidence; the independent T14 blocker remains.",
+      "sha256": {
+        "Apps/ByStore/App/AppShellLifecycle.swift": "2aefcc8e28fe68658fcc5853f5c9d54c75a99cb3ee494598d6bd27b3f9c0a21a",
+        "Apps/ByStore/App/SceneRouter.swift": "35e2c668527727b7d3f688de72ed0721ccbc74c648e46fda6b882464e94920ca",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Tests/Integration/BSTAPP0006Tests.swift": "adaf64fd3a2bb157e788e7746f97645d9e1457b01b302f2e7fea559fc486fe69",
+        "Tests/UI/BSTAPP0015Tests.swift": "b690f53c5bec9b2a6d2941bdd7cd1114648eb57ba52a03e92a77d82918649ec3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0006/T16",
+          "scope": "d82ac5ac0e9ca32818618cb9a50db6254f238685c16f5e5a0eb7e3caa62bef72",
+          "generation": 7,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
+    },
+    "bst-app-0038-20261204-registration-t16-g6": {
+      "kind": "execution",
+      "owner": "BST-APP-0038",
+      "result": "PASS",
+      "revision": "eb93c74d473eb1434ed66a799f0420a7e97d528e43803548a6fe44f562c602f6",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0038",
+      "evidence_id": "BST-APP-0038-20261204-APP0015-T16-G6",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, plus generic Simulator build-for-testing recheck; BSTAPP0038Tests ran in the actual app-hosted selection.",
+      "observation": "All generic builds and build-for-testing passed; BSTAPP0038Tests ran in the app-hosted Simulator selection. This updates only the current-source T16 binding.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/App/SceneRouter.swift": "35e2c668527727b7d3f688de72ed0721ccbc74c648e46fda6b882464e94920ca",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Configuration/Info.plist": "a9febd2796ba0e181d24fde2479a61c034287753d2df6376c3d7e3d1c972482e",
+        "Apps/ByStore/Resources/ArtworkSource/byStore-official-icon.png": "4942c807a442eafaf80583a8596e1acd9ffbcf8e2e03dd807145e0de02d8b49e",
+        "Apps/ByStore/Resources/Assets.xcassets/AccentColor.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json": "06ee965e6152844e44305b265d1fbda647dd9b7809e0351f544d04b123e8ee74",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/byStore-app-icon-1024.png": "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandBlue.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandCyan.colorset/Contents.json": "e7ebca1304fa71b0cfb68b2b8782dbf25cfd2d8bc1c5f5a5480bbfa85cf84641",
+        "Apps/ByStore/Resources/Assets.xcassets/BrandDarkBlue.colorset/Contents.json": "3bab98974989cf757afa364e8c9b306c7748d5852442f0ba27e7e67d547bc6e8",
+        "Apps/ByStore/Resources/Assets.xcassets/Contents.json": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b",
+        "Apps/ByStore/Resources/Assets.xcassets/DarkGray.colorset/Contents.json": "518be76cb201c57fc32350ac136a81e2989c8bf4fcc2eca524befb5e2cefbca8",
+        "Apps/ByStore/Resources/Assets.xcassets/Gray.colorset/Contents.json": "b8c0739eec651db7e5e16b763229ab66aa746aeb4ed21aaa3b9eac9af7cd13f5",
+        "Apps/ByStore/Resources/Assets.xcassets/LightGray.colorset/Contents.json": "167dbc7037a8c0cf73fe43c756ae165a1e273b65aac6785552d29d8f939907a7",
+        "Apps/ByStore/Resources/Assets.xcassets/VeryLightGray.colorset/Contents.json": "3b3bfedba9e46478e16cdda9d3090af71046862207a1a538fc6ada7618e9eca9",
+        "Apps/ByStoreBackupHelper/Configuration/Info.plist": "b34fbbe65c679a93961d6c321785ca10273f1e387238e953d6c61481045b8c10",
+        "ByStore.xcodeproj/project.pbxproj": "3744c10322302b33507ac0d17fdb2a75c18ab6c4664a4a1959522076b225d883",
+        "Configuration/Targets/ByStore.xcconfig": "5d4a3d37359d54bc5abf71646bc97f5c5c05fbf0e22db71b47b7b5a3f3adf2ad",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Configuration/Variants/Channels.xcconfig": "0f68f322039c279a50553e5af82f3ee1fe454fbd57b96f0ee55a59df0b85b077",
+        "Configuration/Variants/Debug.xcconfig": "93c3adb061bad061a13b0bc72d89192d4ef015ed0f7c23d53da4d8dcd8976f8b",
+        "Configuration/Variants/Release.xcconfig": "5916bde0dcbbd700b9539cf76429187b8d368a2e030d82e7bb9c9bea578f8b05",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Tests/Integration/BSTAPP0038Tests.swift": "609fcb065bcfcd5a330be6ac01f20b7909a9020ae384a553868c73620f34f5b5",
+        "Tests/UI/BSTAPP0015Tests.swift": "b690f53c5bec9b2a6d2941bdd7cd1114648eb57ba52a03e92a77d82918649ec3",
+        "docs/ARCHITECTURE.md": "59afbe2938995012472b1828505441ad5298aa344b552b2e88e1392e20bb9c8b",
+        "docs/STRUCTURE.md": "71b079409c20dc475344d72b5cb05aba48615fecb7c820dfa9dee719873bef13"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0038/T16",
+          "scope": "427dcfed9870779d5b618b4bb813b0b6b590fd25efd2db407a694ff12f963a63",
+          "generation": 6,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
+    },
+    "bst-pst-0018-20261204-registration-t16-g8": {
+      "kind": "execution",
+      "owner": "BST-PST-0018",
+      "result": "PASS",
+      "revision": "782d950aa875e72fe0ba358cc28a77aeebac4a54fff2740ade6125ef4ea7a966",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS/Simulator SDK 27.2 (24B8118); iOS deployment target 15.0."
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0018",
+      "evidence_id": "BST-PST-0018-20261204-APP0015-T16-G8",
+      "method": "12 unsigned generic iOS/Simulator builds across ByStoreLocal, ByStoreBackupHelper and ByStoreWidgets, Debug/Release, plus generic Simulator build-for-testing recheck.",
+      "observation": "All generic builds and build-for-testing passed. This is compile/build correspondence only and does not qualify PST-0018 dispatch, T07 or production activation.",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "35e2c668527727b7d3f688de72ed0721ccbc74c648e46fda6b882464e94920ca",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0018Tests.swift": "14664fca93fce090d383b83629728be3a617c89b6abebc6fc3421d2cdf978396",
+        "Tests/UI/BSTAPP0015Tests.swift": "b690f53c5bec9b2a6d2941bdd7cd1114648eb57ba52a03e92a77d82918649ec3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0018/T16",
+          "scope": "2aef371ab57002707d892ab269b9a9c6d177d1305142168a4201b8bc6a2937e8",
+          "generation": 8,
+          "requires": {}
+        }
+      ],
+      "external_artifact_root_environment": "BYSTORE_EVIDENCE_ROOT",
+      "external_artifacts": [
+        {
+          "id": "BST-APP-0015-REGISTRATION-CORRECTION-VALIDATION-BUNDLE",
+          "path": "BST-APP-0015/20261204/ae2be142-551f-49b6-af6a-f50fa640bbb4/registration-correction-validation.tar.gz",
+          "sha256": "be8b052fc47db164dd3727cd4f6e36ac69a9e2f7ef544d43edec041950303146"
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
