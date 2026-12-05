@@ -1914,6 +1914,436 @@ final class BSTCFG0003Tests: XCTestCase {
         try await store.close()
     }
 
+    func testAccountGenerationAdmissionRejectsRegressionForSameAccountIdentity() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let store = fixture.makeStore()
+        let repository = try fixture.makeRepository(store: store)
+        _ = try await repository.snapshot(fixture.settingScope)
+        let initialCheckpoint = try await store.configurationGenerationCheckpoint()
+        let accepted = try fixture.generationIntent(at: initialCheckpoint, attempt: 44)
+        let authority = try SyntheticGenerationAuthority.unstarted(accepted)
+        let token = try await store.registerConfigurationGenerationAuthority(authority)
+        let preparation = try await store.beginConfigurationGenerationTransition(
+            accepted, registrationToken: token, deadline: fixture.generationDeadline
+        )
+        let dispatch = try await store.dispatchConfigurationGenerationTransition(preparation)
+        let batch = try fixture.generationBatch(for: accepted)
+        let ownerRevision = try await store.revision(for: batch.scope, generations: batch.generations)
+        _ = try await store.commitConfigurationGenerationOwner(batch, expectedRevision: ownerRevision, dispatch: dispatch)
+        let pending = try await store.configurationGenerationCheckpoint()
+        let witness = try XCTUnwrap(pending.state.pending?.ownerCommit)
+        await authority.set(try fixture.committed(accepted, witness: witness))
+        _ = try await store.reconcileConfigurationGenerationTransition(accepted, registrationToken: token)
+
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(checkpoint.committedReceipts.first?.intent.proposed, accepted.proposed)
+        let regressed = ConfigurationGenerationIntent(
+            schemaID: accepted.schemaID,
+            writerVersion: accepted.writerVersion,
+            registration: accepted.registration,
+            operation: OperationIdentity(
+                operationID: fixture.operationID,
+                attemptID: AttemptID(fixture.id(45))
+            ),
+            previous: accepted.proposed,
+            proposed: ConfigurationGenerationOwnerState(
+                scope: accepted.proposed.scope,
+                generations: ContextGenerations(account: AccountGeneration(rawValue: 1)),
+                ownerRevision: accepted.proposed.ownerRevision + 1
+            ),
+            expectedStoreRevision: checkpoint.storeRevision.value,
+            expectedAdmissionRevision: checkpoint.state.admissionRevision
+        )
+        await authority.set(try fixture.unstarted(regressed))
+
+        try await expectFailure(.invalidInput) {
+            try await store.beginConfigurationGenerationTransition(
+                regressed, registrationToken: token, deadline: fixture.generationDeadline
+            )
+        }
+
+        let after = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(after.state, checkpoint.state)
+        XCTAssertEqual(after.storeRevision, checkpoint.storeRevision)
+
+        let independentAccount = try Scope(
+            installationID: fixture.installationID,
+            accountID: AccountID(rawValue: fixture.id(46))
+        )
+        let independent = ConfigurationGenerationIntent(
+            schemaID: accepted.schemaID,
+            writerVersion: accepted.writerVersion,
+            registration: accepted.registration,
+            operation: OperationIdentity(
+                operationID: fixture.operationID,
+                attemptID: AttemptID(fixture.id(47))
+            ),
+            previous: accepted.proposed,
+            proposed: ConfigurationGenerationOwnerState(
+                scope: independentAccount,
+                generations: ContextGenerations(account: AccountGeneration(rawValue: 1)),
+                ownerRevision: accepted.proposed.ownerRevision + 1
+            ),
+            expectedStoreRevision: checkpoint.storeRevision.value,
+            expectedAdmissionRevision: checkpoint.state.admissionRevision
+        )
+        await authority.set(try fixture.unstarted(independent))
+        let independentPreparation = try await store.beginConfigurationGenerationTransition(
+            independent, registrationToken: token, deadline: fixture.generationDeadline
+        )
+        XCTAssertEqual(independentPreparation.intent, independent)
+        _ = try await store.reconcileConfigurationGenerationTransition(independent, registrationToken: token)
+        try await store.close()
+    }
+
+    func testAccountGenerationAdmissionRejectsRetiredGenerationAfterCommittedAccountSwitchAndReopen() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let store = fixture.makeStore()
+        let repository = try fixture.makeRepository(store: store)
+        _ = try await repository.snapshot(fixture.settingScope)
+
+        let accountA = AccountID(rawValue: fixture.id(50))
+        let accountB = AccountID(rawValue: fixture.id(51))
+        let scopeA = try Scope(installationID: fixture.installationID, accountID: accountA)
+        let scopeB = try Scope(installationID: fixture.installationID, accountID: accountB)
+        let a7 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 7)), ownerRevision: 7
+        )
+        let a8 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 8)), ownerRevision: 8
+        )
+        let b1 = ConfigurationGenerationOwnerState(
+            scope: scopeB, generations: ContextGenerations(account: AccountGeneration(rawValue: 1)), ownerRevision: 9
+        )
+        let registration = ConfigurationGenerationRegistration(
+            owner: .accounts, authorityID: fixture.id(70), instanceID: fixture.id(72)
+        )
+        func intent(
+            _ previous: ConfigurationGenerationOwnerState,
+            _ proposed: ConfigurationGenerationOwnerState,
+            _ checkpoint: ConfigurationGenerationCheckpoint,
+            attempt: UInt8
+        ) -> ConfigurationGenerationIntent {
+            ConfigurationGenerationIntent(
+                schemaID: fixture.schema.id.rawValue,
+                writerVersion: fixture.schema.version,
+                registration: registration,
+                operation: OperationIdentity(
+                    operationID: fixture.operationID,
+                    attemptID: AttemptID(fixture.id(attempt))
+                ),
+                previous: previous,
+                proposed: proposed,
+                expectedStoreRevision: checkpoint.storeRevision.value,
+                expectedAdmissionRevision: checkpoint.state.admissionRevision
+            )
+        }
+
+        let initial = try await store.configurationGenerationCheckpoint()
+        let establishA8 = intent(a7, a8, initial, attempt: 77)
+        let authority = try SyntheticGenerationAuthority.unstarted(establishA8)
+        let originalToken = try await store.registerConfigurationGenerationAuthority(authority)
+        try await commitGenerationTransition(
+            fixture: fixture, store: store, intent: establishA8, authority: authority, token: originalToken
+        )
+
+        let afterA8 = try await store.configurationGenerationCheckpoint()
+        let switchToB1 = intent(a8, b1, afterA8, attempt: 78)
+        try await commitGenerationTransition(
+            fixture: fixture, store: store, intent: switchToB1, authority: authority, token: originalToken
+        )
+        let afterB1 = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(afterB1.committedReceipts.first?.intent.proposed, b1)
+        try await store.close()
+
+        let reopened = fixture.makeStore()
+        let reopenedRepository = try fixture.makeRepository(store: reopened)
+        _ = try await reopenedRepository.snapshot(fixture.settingScope)
+        let reopenedCheckpoint = try await reopened.configurationGenerationCheckpoint()
+        XCTAssertEqual(reopenedCheckpoint.committedReceipts.first?.intent.proposed, b1)
+
+        let regressedA7 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 7)), ownerRevision: 10
+        )
+        let staleReturn = intent(b1, regressedA7, reopenedCheckpoint, attempt: 79)
+        let replacement = try SyntheticGenerationAuthority.unstarted(staleReturn)
+        let replacementToken = try await reopened.registerConfigurationGenerationAuthority(replacement)
+        try await expectFailure(.staleGeneration) {
+            try await reopened.beginConfigurationGenerationTransition(
+                staleReturn, registrationToken: replacementToken, deadline: fixture.generationDeadline
+            )
+        }
+
+        let afterRejectedReturn = try await reopened.configurationGenerationCheckpoint()
+        XCTAssertEqual(afterRejectedReturn.state, reopenedCheckpoint.state)
+        XCTAssertEqual(afterRejectedReturn.storeRevision, reopenedCheckpoint.storeRevision)
+        XCTAssertNil(afterRejectedReturn.state.pending)
+        try await reopened.close()
+    }
+
+    func testAccountGenerationLineageAllowsNonRegressingReentryAndKeepsAccountsIndependent() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let store = fixture.makeStore()
+        let repository = try fixture.makeRepository(store: store)
+        _ = try await repository.snapshot(fixture.settingScope)
+
+        let accountA = AccountID(rawValue: fixture.id(52))
+        let accountB = AccountID(rawValue: fixture.id(53))
+        let scopeA = try Scope(installationID: fixture.installationID, accountID: accountA)
+        let scopeB = try Scope(installationID: fixture.installationID, accountID: accountB)
+        let a7 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 7)), ownerRevision: 7
+        )
+        let a8 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 8)), ownerRevision: 8
+        )
+        let b1 = ConfigurationGenerationOwnerState(
+            scope: scopeB, generations: ContextGenerations(account: AccountGeneration(rawValue: 1)), ownerRevision: 9
+        )
+        let a8Return = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 8)), ownerRevision: 10
+        )
+        let a9 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 9)), ownerRevision: 11
+        )
+        let accountC = AccountID(rawValue: fixture.id(55))
+        let scopeC = try Scope(installationID: fixture.installationID, accountID: accountC)
+        let c1 = ConfigurationGenerationOwnerState(
+            scope: scopeC, generations: ContextGenerations(account: AccountGeneration(rawValue: 1)), ownerRevision: 12
+        )
+        let registration = ConfigurationGenerationRegistration(
+            owner: .accounts, authorityID: fixture.id(71), instanceID: fixture.id(73)
+        )
+        func intent(
+            _ previous: ConfigurationGenerationOwnerState,
+            _ proposed: ConfigurationGenerationOwnerState,
+            _ checkpoint: ConfigurationGenerationCheckpoint,
+            attempt: UInt8
+        ) -> ConfigurationGenerationIntent {
+            ConfigurationGenerationIntent(
+                schemaID: fixture.schema.id.rawValue,
+                writerVersion: fixture.schema.version,
+                registration: registration,
+                operation: OperationIdentity(
+                    operationID: fixture.operationID,
+                    attemptID: AttemptID(fixture.id(attempt))
+                ),
+                previous: previous,
+                proposed: proposed,
+                expectedStoreRevision: checkpoint.storeRevision.value,
+                expectedAdmissionRevision: checkpoint.state.admissionRevision
+            )
+        }
+
+        let initialCheckpoint = try await store.configurationGenerationCheckpoint()
+        let noAccount = ConfigurationGenerationOwnerState(
+            scope: try Scope(installationID: fixture.installationID), generations: ContextGenerations(), ownerRevision: 0
+        )
+        let unboundAccountGeneration = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(), ownerRevision: 1
+        )
+        let missingAccountGeneration = intent(noAccount, unboundAccountGeneration, initialCheckpoint, attempt: 80)
+        try await expectFailure(.invalidInput) {
+            try await store.beginConfigurationGenerationTransition(
+                missingAccountGeneration, registrationToken: UUID(), deadline: fixture.generationDeadline
+            )
+        }
+        let afterInvalidScope = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(afterInvalidScope.state, initialCheckpoint.state)
+        XCTAssertEqual(afterInvalidScope.storeRevision, initialCheckpoint.storeRevision)
+
+        let first = intent(a7, a8, initialCheckpoint, attempt: 81)
+        let authority = try SyntheticGenerationAuthority.unstarted(first)
+        let token = try await store.registerConfigurationGenerationAuthority(authority)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: first, authority: authority, token: token)
+
+        let switchToB = intent(a8, b1, try await store.configurationGenerationCheckpoint(), attempt: 82)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: switchToB, authority: authority, token: token)
+
+        let returnToA8 = intent(b1, a8Return, try await store.configurationGenerationCheckpoint(), attempt: 83)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: returnToA8, authority: authority, token: token)
+
+        let afterSameGeneration = try await store.configurationGenerationCheckpoint()
+        let advanceA = intent(a8Return, a9, afterSameGeneration, attempt: 84)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: advanceA, authority: authority, token: token)
+
+        let persistedA = try await store.read(
+            owner: .accounts, key: .account(accountA), scope: scopeA, generations: a9.generations
+        )
+        guard case .account(let persistedAccount)? = persistedA else {
+            return XCTFail("The higher committed account generation must remain readable from its exact scope.")
+        }
+        XCTAssertEqual(persistedAccount.reference.generation, a9.generations.account)
+        XCTAssertEqual(persistedAccount.reference.revision.rawValue, a9.ownerRevision)
+
+        let afterHigherGeneration = try await store.configurationGenerationCheckpoint()
+        let independent = intent(a9, c1, afterHigherGeneration, attempt: 85)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: independent, authority: authority, token: token)
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(checkpoint.committedReceipts.first?.intent.proposed, c1)
+
+        let staleA = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 7)), ownerRevision: 13
+        )
+        let regressA = intent(c1, staleA, checkpoint, attempt: 86)
+        await authority.set(try fixture.unstarted(regressA))
+        try await expectFailure(.staleGeneration) {
+            try await store.beginConfigurationGenerationTransition(
+                regressA, registrationToken: token, deadline: fixture.generationDeadline
+            )
+        }
+        let afterRejectedA = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(afterRejectedA.state, checkpoint.state)
+        XCTAssertEqual(afterRejectedA.storeRevision, checkpoint.storeRevision)
+        XCTAssertNil(afterRejectedA.state.pending)
+        try await store.close()
+    }
+
+    func testHigherAccountGenerationIsAcceptedWhenReturningDirectlyFromAnotherAccount() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let store = fixture.makeStore()
+        let repository = try fixture.makeRepository(store: store)
+        _ = try await repository.snapshot(fixture.settingScope)
+
+        let accountA = AccountID(rawValue: fixture.id(57))
+        let accountB = AccountID(rawValue: fixture.id(58))
+        let scopeA = try Scope(installationID: fixture.installationID, accountID: accountA)
+        let scopeB = try Scope(installationID: fixture.installationID, accountID: accountB)
+        let a7 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 7)), ownerRevision: 7
+        )
+        let a8 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 8)), ownerRevision: 8
+        )
+        let b1 = ConfigurationGenerationOwnerState(
+            scope: scopeB, generations: ContextGenerations(account: AccountGeneration(rawValue: 1)), ownerRevision: 9
+        )
+        let a9 = ConfigurationGenerationOwnerState(
+            scope: scopeA, generations: ContextGenerations(account: AccountGeneration(rawValue: 9)), ownerRevision: 10
+        )
+        let registration = ConfigurationGenerationRegistration(
+            owner: .accounts, authorityID: fixture.id(76), instanceID: fixture.id(78)
+        )
+        func intent(
+            _ previous: ConfigurationGenerationOwnerState,
+            _ proposed: ConfigurationGenerationOwnerState,
+            _ checkpoint: ConfigurationGenerationCheckpoint,
+            attempt: UInt8
+        ) -> ConfigurationGenerationIntent {
+            ConfigurationGenerationIntent(
+                schemaID: fixture.schema.id.rawValue,
+                writerVersion: fixture.schema.version,
+                registration: registration,
+                operation: OperationIdentity(
+                    operationID: fixture.operationID,
+                    attemptID: AttemptID(fixture.id(attempt))
+                ),
+                previous: previous,
+                proposed: proposed,
+                expectedStoreRevision: checkpoint.storeRevision.value,
+                expectedAdmissionRevision: checkpoint.state.admissionRevision
+            )
+        }
+
+        let first = intent(a7, a8, try await store.configurationGenerationCheckpoint(), attempt: 90)
+        let authority = try SyntheticGenerationAuthority.unstarted(first)
+        let token = try await store.registerConfigurationGenerationAuthority(authority)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: first, authority: authority, token: token)
+
+        let switchToB = intent(a8, b1, try await store.configurationGenerationCheckpoint(), attempt: 91)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: switchToB, authority: authority, token: token)
+
+        let returnToA9 = intent(b1, a9, try await store.configurationGenerationCheckpoint(), attempt: 92)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: returnToA9, authority: authority, token: token)
+
+        let persistedA = try await store.read(
+            owner: .accounts, key: .account(accountA), scope: scopeA, generations: a9.generations
+        )
+        guard case .account(let persistedAccount)? = persistedA else {
+            return XCTFail("A higher generation must be readable after direct account reentry.")
+        }
+        XCTAssertEqual(persistedAccount.reference.generation, a9.generations.account)
+        XCTAssertEqual(persistedAccount.reference.revision.rawValue, a9.ownerRevision)
+        try await store.close()
+    }
+
+    func testUncommittedAccountGenerationDoesNotAdvanceDurableLineage() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let store = fixture.makeStore()
+        let repository = try fixture.makeRepository(store: store)
+        _ = try await repository.snapshot(fixture.settingScope)
+
+        let account = AccountID(rawValue: fixture.id(54))
+        let scope = try Scope(installationID: fixture.installationID, accountID: account)
+        let a7 = ConfigurationGenerationOwnerState(
+            scope: scope, generations: ContextGenerations(account: AccountGeneration(rawValue: 7)), ownerRevision: 7
+        )
+        let a8 = ConfigurationGenerationOwnerState(
+            scope: scope, generations: ContextGenerations(account: AccountGeneration(rawValue: 8)), ownerRevision: 8
+        )
+        let a10 = ConfigurationGenerationOwnerState(
+            scope: scope, generations: ContextGenerations(account: AccountGeneration(rawValue: 10)), ownerRevision: 9
+        )
+        let a9 = ConfigurationGenerationOwnerState(
+            scope: scope, generations: ContextGenerations(account: AccountGeneration(rawValue: 9)), ownerRevision: 9
+        )
+        let registration = ConfigurationGenerationRegistration(
+            owner: .accounts, authorityID: fixture.id(72), instanceID: fixture.id(74)
+        )
+        func intent(
+            _ previous: ConfigurationGenerationOwnerState,
+            _ proposed: ConfigurationGenerationOwnerState,
+            _ checkpoint: ConfigurationGenerationCheckpoint,
+            attempt: UInt8
+        ) -> ConfigurationGenerationIntent {
+            ConfigurationGenerationIntent(
+                schemaID: fixture.schema.id.rawValue,
+                writerVersion: fixture.schema.version,
+                registration: registration,
+                operation: OperationIdentity(
+                    operationID: fixture.operationID,
+                    attemptID: AttemptID(fixture.id(attempt))
+                ),
+                previous: previous,
+                proposed: proposed,
+                expectedStoreRevision: checkpoint.storeRevision.value,
+                expectedAdmissionRevision: checkpoint.state.admissionRevision
+            )
+        }
+
+        let first = intent(a7, a8, try await store.configurationGenerationCheckpoint(), attempt: 87)
+        let authority = try SyntheticGenerationAuthority.unstarted(first)
+        let token = try await store.registerConfigurationGenerationAuthority(authority)
+        try await commitGenerationTransition(fixture: fixture, store: store, intent: first, authority: authority, token: token)
+
+        let beforeUnstarted = try await store.configurationGenerationCheckpoint()
+        let unstarted = intent(a8, a10, beforeUnstarted, attempt: 88)
+        await authority.set(try fixture.unstarted(unstarted))
+        _ = try await store.beginConfigurationGenerationTransition(
+            unstarted, registrationToken: token, deadline: fixture.generationDeadline
+        )
+        let unstartedReceipt = try await store.reconcileConfigurationGenerationTransition(unstarted, registrationToken: token)
+        XCTAssertNil(unstartedReceipt.ownerCommit)
+        let afterUnstarted = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(afterUnstarted.committedReceipts.first?.intent.proposed, a8)
+
+        let legitimate = intent(a8, a9, afterUnstarted, attempt: 89)
+        await authority.set(try fixture.unstarted(legitimate))
+        _ = try await store.beginConfigurationGenerationTransition(
+            legitimate, registrationToken: token, deadline: fixture.generationDeadline
+        )
+        let legitimateReceipt = try await store.reconcileConfigurationGenerationTransition(legitimate, registrationToken: token)
+        XCTAssertNil(legitimateReceipt.ownerCommit)
+        let finalCheckpoint = try await store.configurationGenerationCheckpoint()
+        XCTAssertEqual(finalCheckpoint.committedReceipts.first?.intent.proposed, a8)
+        try await store.close()
+    }
+
     func testTransitionBeginningAfterConfigurationPreflightIsRejectedInsideSave() async throws {
         let fixture = try ConfigurationRepositoryFixture()
         defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
@@ -2116,6 +2546,32 @@ final class BSTCFG0003Tests: XCTestCase {
             try await reopened.close()
             XCTAssertEqual(try mutation.fixtureConfiguration(fixture), expected)
         }
+    }
+
+    private func commitGenerationTransition(
+        fixture: ConfigurationRepositoryFixture,
+        store: PrivateStore,
+        intent: ConfigurationGenerationIntent,
+        authority: SyntheticGenerationAuthority,
+        token: UUID
+    ) async throws {
+        await authority.set(try fixture.unstarted(intent))
+        let preparation = try await store.beginConfigurationGenerationTransition(
+            intent, registrationToken: token, deadline: fixture.generationDeadline
+        )
+        let dispatch = try await store.dispatchConfigurationGenerationTransition(preparation)
+        let batch = try fixture.generationBatch(for: intent)
+        let expectedRevision = try await store.revision(for: batch.scope, generations: batch.generations)
+        let receipt = try await store.commitConfigurationGenerationOwner(
+            batch, expectedRevision: expectedRevision, dispatch: dispatch
+        )
+        XCTAssertEqual(receipt.certainty, .confirmed)
+        let pending = try await store.configurationGenerationCheckpoint()
+        let witness = try XCTUnwrap(pending.state.pending?.ownerCommit)
+        await authority.set(try fixture.committed(intent, witness: witness))
+        let reconciled = try await store.reconcileConfigurationGenerationTransition(intent, registrationToken: token)
+        XCTAssertEqual(reconciled.intent, intent)
+        XCTAssertEqual(reconciled.ownerCommit, witness)
     }
 
     private func expectFailure<T>(

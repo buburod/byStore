@@ -45,6 +45,7 @@ TARGETS = (
     "ByStoreBackupHelper",
     "ByStoreWidgets",
     "ByStoreIntegrationTests",
+    "ByStoreAccessibilityUITests",
 )
 CONFIGURATIONS = ("Debug", "Release")
 LOCAL_PACKAGES = (

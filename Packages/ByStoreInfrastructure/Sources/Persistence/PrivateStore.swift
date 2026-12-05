@@ -588,6 +588,9 @@ public actor PrivateStore {
                               state.pending?.phase == .dispatched else {
                             return .stale
                         }
+                        try ConfigurationGenerationAdmissionStorage.validateAccountGenerationLineage(
+                            for: dispatch.intent, schema: schema, maximumRevision: storeRevision, in: context
+                        )
                         generationAdmission = state
                     }
                 }
@@ -647,6 +650,8 @@ public actor PrivateStore {
                         scopeBytes: scopeBytes,
                         generationsBytes: generationsBytes,
                         expectedScopeRevision: currentRevision,
+                        schema: schema,
+                        accountGenerationTransition: generationDispatch?.intent,
                         in: context
                     )
                     if let existing {
@@ -694,6 +699,8 @@ public actor PrivateStore {
                         operationBytes: operationBytes,
                         expectedScopeRevision: currentRevision,
                         requireInsert: configuration != nil,
+                        schema: schema,
+                        accountGenerationTransition: generationDispatch?.intent,
                         in: context
                     )
                     if failAfterFirstMutation && index == 0 {
@@ -5722,6 +5729,8 @@ public actor PrivateStore {
         scopeBytes: Data,
         generationsBytes: Data,
         expectedScopeRevision: UInt64,
+        schema: StoreSchema? = nil,
+        accountGenerationTransition: ConfigurationGenerationIntent? = nil,
         in context: NSManagedObjectContext
     ) throws -> OwnerStoreRecord? {
         let fingerprint = try fingerprint ?? PrivatePersistenceKey.record(key)
@@ -5732,16 +5741,34 @@ public actor PrivateStore {
         guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
         guard let row = rows.first else { return nil }
         guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(owner),
-              row.value(forKey: "scopeData") as? Data == scopeBytes,
-              row.value(forKey: "generationsData") as? Data == generationsBytes,
+              let storedScopeBytes = row.value(forKey: "scopeData") as? Data,
+              let storedGenerationsBytes = row.value(forKey: "generationsData") as? Data,
               let revisionText = row.value(forKey: "recordRevision") as? String,
               let recordRevision = parseRevision(revisionText),
               recordRevision > 0,
-              recordRevision <= expectedScopeRevision,
               let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
               let codecVersion = row.value(forKey: "codecVersion") as? Int64,
               let operationData = row.value(forKey: "operationData") as? Data,
               let payload = row.value(forKey: "payload") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        if storedScopeBytes != scopeBytes || storedGenerationsBytes != generationsBytes {
+            guard let schema, let accountGenerationTransition else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return try validatedAccountGenerationTransitionSource(
+                row,
+                key: key,
+                owner: owner,
+                operation: accountGenerationTransition.operation,
+                proposedScopeBytes: scopeBytes,
+                proposedGenerationsBytes: generationsBytes,
+                intent: accountGenerationTransition,
+                schema: schema,
+                in: context
+            )
+        }
+        guard recordRevision <= expectedScopeRevision else {
             throw PrivateStoreFailure.make(.integrityFailure)
         }
         let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeBytes)
@@ -5752,6 +5779,77 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
         }
         try record.validate(owner: owner, operation: operation, scope: scope, generations: generations)
+        return record
+    }
+
+    /// An admitted M17 account transition may advance the one mutable AccountID row from its
+    /// prior account generation. The old row is validated against its own persisted scope and
+    /// revision before its recovery references are considered by the transaction.
+    private static func validatedAccountGenerationTransitionSource(
+        _ row: NSManagedObject,
+        key: StoreRecordKey,
+        owner: StoreOwner,
+        operation: OperationIdentity,
+        proposedScopeBytes: Data,
+        proposedGenerationsBytes: Data,
+        intent: ConfigurationGenerationIntent,
+        schema: StoreSchema,
+        in context: NSManagedObjectContext
+    ) throws -> OwnerStoreRecord {
+        guard case .account(let accountID) = key,
+              owner == .accounts,
+              intent.registration.owner == .accounts,
+              intent.operation == operation,
+              row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.accounts),
+              let storedScopeBytes = row.value(forKey: "scopeData") as? Data,
+              let storedGenerationsBytes = row.value(forKey: "generationsData") as? Data,
+              let revisionText = row.value(forKey: "recordRevision") as? String,
+              let recordRevision = parseRevision(revisionText), recordRevision > 0,
+              let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+              let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let payload = row.value(forKey: "payload") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: intent.proposed.scope)
+        }
+
+        let proposedScope = try PrivatePersistenceKey.decode(Scope.self, from: proposedScopeBytes)
+        let proposedGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: proposedGenerationsBytes)
+        let storedScope = try PrivatePersistenceKey.decode(Scope.self, from: storedScopeBytes)
+        let storedGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: storedGenerationsBytes)
+        guard intent.proposed.scope == proposedScope,
+              intent.proposed.generations == proposedGenerations,
+              storedScope == proposedScope,
+              storedScope.installationID == intent.proposed.scope.installationID,
+              storedScope.accountID == accountID,
+              proposedScope.accountID == accountID,
+              let previousAccountGeneration = storedGenerations.account,
+              let proposedAccountGeneration = proposedGenerations.account,
+              previousAccountGeneration.rawValue < proposedAccountGeneration.rawValue,
+              storedGenerations.session == proposedGenerations.session,
+              storedGenerations.team == proposedGenerations.team,
+              storedGenerations.device == proposedGenerations.device,
+              storedGenerations.pairing == proposedGenerations.pairing else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: proposedScope)
+        }
+
+        let priorScopeKey = try PrivatePersistenceKey.scope(storedScope, generations: storedGenerations)
+        let priorScopeRevision = try currentRevision(
+            for: priorScopeKey,
+            scopeBytes: storedScopeBytes,
+            generationsBytes: storedGenerationsBytes,
+            schema: schema,
+            in: context
+        )
+        guard recordRevision <= priorScopeRevision else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: storedScope)
+        }
+
+        let priorOperation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+        let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: codecVersion, payload: payload)
+        guard record.owner == owner, record.key == key else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: storedScope)
+        }
+        try record.validate(owner: owner, operation: priorOperation, scope: storedScope, generations: storedGenerations)
         return record
     }
 
@@ -5847,6 +5945,8 @@ public actor PrivateStore {
         operationBytes: Data,
         expectedScopeRevision: UInt64,
         requireInsert: Bool = false,
+        schema: StoreSchema,
+        accountGenerationTransition: ConfigurationGenerationIntent? = nil,
         in context: NSManagedObjectContext
     ) throws {
         let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
@@ -5862,6 +5962,37 @@ public actor PrivateStore {
         case .upsert(let payload):
             if let existing {
                 guard !requireInsert else { throw PrivateStoreFailure.make(.staleGeneration) }
+                let storedScopeBytes = existing.value(forKey: "scopeData") as? Data
+                let storedGenerationsBytes = existing.value(forKey: "generationsData") as? Data
+                if storedScopeBytes != scopeBytes || storedGenerationsBytes != generationsBytes {
+                    guard let accountGenerationTransition else {
+                        throw PrivateStoreFailure.make(.integrityFailure)
+                    }
+                    _ = try validatedAccountGenerationTransitionSource(
+                        existing,
+                        key: mutation.key,
+                        owner: mutation.key.owner,
+                        operation: try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationBytes),
+                        proposedScopeBytes: scopeBytes,
+                        proposedGenerationsBytes: generationsBytes,
+                        intent: accountGenerationTransition,
+                        schema: schema,
+                        in: context
+                    )
+                    try PrivateOwnerRecordCodec.validateEncodedRecordRevision(
+                        payload,
+                        recordRevision: 1,
+                        scope: try PrivatePersistenceKey.decode(Scope.self, from: scopeBytes)
+                    )
+                    existing.setValue(scopeBytes, forKey: "scopeData")
+                    existing.setValue(generationsBytes, forKey: "generationsData")
+                    existing.setValue(operationBytes, forKey: "operationData")
+                    existing.setValue("1", forKey: "recordRevision")
+                    existing.setValue(payload.recordTypeCode, forKey: "recordTypeCode")
+                    existing.setValue(payload.version, forKey: "codecVersion")
+                    existing.setValue(payload.data, forKey: "payload")
+                    return
+                }
                 let prior = try validateExistingOwnerRecord(
                     existing,
                     mutation: mutation,
@@ -9348,6 +9479,9 @@ extension PrivateStore {
             if let last, last.intent.proposed != intent.previous {
                 throw ConfigurationGenerationAdmissionStorage.failure(.staleGeneration)
             }
+            try ConfigurationGenerationAdmissionStorage.validateAccountGenerationLineage(
+                for: intent, schema: schema, maximumRevision: revision - 1, in: context
+            )
             state.pending = ConfigurationGenerationPending(intent: intent, phase: .pending)
             return .write(())
         }
@@ -9446,6 +9580,11 @@ extension PrivateStore {
             }
             guard PrivatePersistenceKey.isFingerprint(observation) else {
                 throw ConfigurationGenerationAdmissionStorage.failure(.integrityFailure)
+            }
+            if witness != nil {
+                try ConfigurationGenerationAdmissionStorage.validateAccountGenerationLineage(
+                    for: intent, schema: schema, maximumRevision: revision - 1, in: context
+                )
             }
             // mutateConfigurationGeneration advances the control revision in the same save.
             let (admissionRevision, overflow) = state.admissionRevision.addingReportingOverflow(1)

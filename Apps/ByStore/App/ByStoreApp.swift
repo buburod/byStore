@@ -11,7 +11,15 @@ struct ByStoreApp: App {
 
     var body: some Scene {
         WindowGroup {
+#if DEBUG
+            if ProcessInfo.processInfo.arguments.contains(AccountAccessibilityRuntimeFixture.launchArgument) {
+                AccountAccessibilityRuntimeFixture()
+            } else {
+                SceneRouterView(appShell: appShell, decisionBroker: decisionBroker)
+            }
+#else
             SceneRouterView(appShell: appShell, decisionBroker: decisionBroker)
+#endif
         }
     }
 }

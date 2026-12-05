@@ -569,6 +569,7 @@ def check_target_release_policy(root, row):
         "tvOS and Top Shelf": "planned-platform-no-current-product",
         "Support source and recipes": "matching-source-and-build-inputs",
         "ByStoreIntegrationTests": "test-only",
+        "ByStoreAccessibilityUITests": "test-only",
     }
     require(profile.get("target_roles") == expected_roles, "BST-VAL-0050: unmatched target or artifact role")
     project = (root / "ByStore.xcodeproj/project.pbxproj").read_text()
@@ -576,7 +577,10 @@ def check_target_release_policy(root, row):
     native_section, end, _ = remainder.partition("/* End PBXNativeTarget section */")
     native_targets = [quoted or plain for quoted, plain in
                       re.findall(r'^\s*name = (?:"([^"]+)"|([^;]+));$', native_section, re.M)]
-    current_roles = {"ByStore", "ByStoreWidgets", "ByStoreBackupHelper", "ByStoreIntegrationTests"}
+    current_roles = {
+        "ByStore", "ByStoreWidgets", "ByStoreBackupHelper", "ByStoreIntegrationTests",
+        "ByStoreAccessibilityUITests",
+    }
     require(begin and end and len(native_targets) == len(current_roles) and set(native_targets) == current_roles,
             "BST-VAL-0050: current Xcode targets differ from the reviewed roles")
     require(profile.get("source_delivery") == {

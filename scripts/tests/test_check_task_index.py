@@ -710,6 +710,7 @@ class TargetReleasePolicyTests(unittest.TestCase):
             '  name = "ByStoreBackupHelper";\n'
             "  name = ByStoreWidgets;\n"
             "  name = ByStoreIntegrationTests;\n"
+            '  name = "ByStoreAccessibilityUITests";\n'
             "/* End PBXNativeTarget section */\n"
         )
         self.profile = {
@@ -729,6 +730,7 @@ class TargetReleasePolicyTests(unittest.TestCase):
                 "tvOS and Top Shelf": "planned-platform-no-current-product",
                 "Support source and recipes": "matching-source-and-build-inputs",
                 "ByStoreIntegrationTests": "test-only",
+                "ByStoreAccessibilityUITests": "test-only",
             },
             "source_delivery": {
                 "access": "public matching source with every covered release",

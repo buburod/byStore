@@ -228,6 +228,42 @@ final class BSTACC0012Tests: XCTestCase {
         XCTAssertFalse(challenge.debugDescription.contains(challenge.rawValue.uuidString))
     }
 
+    func testOwnerChallengeProgressBindsAttemptScopeAndPositiveRevision() throws {
+        let fixture = try Fixture()
+        let challenge = fixture.challenge()
+        let update = try AccountChallengeProgress(
+            operation: challenge.operation,
+            scope: challenge.scope,
+            revision: 1,
+            progress: .waiting(challenge)
+        )
+        XCTAssertEqual(update.revision, 1)
+        XCTAssertEqual(update.operation, challenge.operation)
+        XCTAssertEqual(update.scope, challenge.scope)
+        XCTAssertFalse(update.description.contains(challenge.rawValue.uuidString))
+        XCTAssertEqual(update.debugDescription, update.description)
+        requireSendable(AccountChallengeProgress.self)
+
+        XCTAssertThrowsError(try AccountChallengeProgress(
+            operation: challenge.operation,
+            scope: challenge.scope,
+            revision: 0,
+            progress: .waiting(challenge)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+
+        let otherScope = try fixture.accountTeamScope(account: AccountID(rawValue: Fixture.uuid(60)))
+        XCTAssertThrowsError(try AccountChallengeProgress(
+            operation: challenge.operation,
+            scope: otherScope,
+            revision: 2,
+            progress: .waiting(challenge)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+    }
+
     func testSessionLeaseSeparatesAccountSessionAndTeamScopeAndPurpose() throws {
         let fixture = try Fixture()
         let lease = try fixture.sessionLease()
@@ -891,9 +927,14 @@ private actor AccountsPortFake: AccountsPort {
         return snapshot
     }
 
-    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> ChallengeProgress {
+    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> AccountChallengeProgress {
         try challenge.validate(answer: answer, at: now)
-        return .waiting(challenge)
+        return try AccountChallengeProgress(
+            operation: challenge.operation,
+            scope: challenge.scope,
+            revision: 1,
+            progress: .waiting(challenge)
+        )
     }
 
     func restore(_ account: AccountID) async throws -> SessionStatus {

@@ -41,6 +41,9 @@
 		F40B28E6F07379E6DF57DBCD /* ByStoreWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = C0E6156C58E32D12055CC40E /* ByStoreWidgetShared */; };
 		F015AA010000000000000001 /* SceneRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F015AA020000000000000002 /* SceneRouter.swift */; };
 		F015AA030000000000000003 /* BSTAPP0015Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F015AA040000000000000004 /* BSTAPP0015Tests.swift */; };
+		B016A0000000000000000001 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B016A0000000000000000002 /* AccountView.swift */; };
+		B016A0000000000000000003 /* BSTAPP0016Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B016A0000000000000000004 /* BSTAPP0016Tests.swift */; };
+		C160A0000000000000000001 /* BSTAPP0016AccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C160A0000000000000000002 /* BSTAPP0016AccessibilityUITests.swift */; };
 		A03800000000000000000201 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000001 /* Assets.xcassets */; };
 		A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */; };
 		A03800000000000000000203 /* BSTAPP0038Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03800000000000000000008 /* BSTAPP0038Tests.swift */; };
@@ -56,6 +59,13 @@
 			remoteInfo = ByStoreWidgets;
 		};
 		C37000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0F92D9305451056A15BFDBF2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 82985A4B45DAFDB3318ABDD6;
+			remoteInfo = ByStore;
+		};
+		C160A0000000000000000006 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0F92D9305451056A15BFDBF2 /* Project object */;
 			proxyType = 1;
@@ -120,6 +130,10 @@
 		A03800000000000000000010 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F015AA020000000000000002 /* SceneRouter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneRouter.swift; sourceTree = "<group>"; };
 		F015AA040000000000000004 /* BSTAPP0015Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0015Tests.swift; sourceTree = "<group>"; };
+		B016A0000000000000000002 /* AccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		B016A0000000000000000004 /* BSTAPP0016Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0016Tests.swift; sourceTree = "<group>"; };
+		C160A0000000000000000002 /* BSTAPP0016AccessibilityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0016AccessibilityUITests.swift; sourceTree = "<group>"; };
+		C160A0000000000000000005 /* ByStoreAccessibilityUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ByStoreAccessibilityUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -293,21 +307,40 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		B016A0000000000000000005 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				B016A0000000000000000002 /* AccountView.swift */,
+			);
+			name = Account;
+			path = Features/Account;
+			sourceTree = "<group>";
+		};
 		E2EA84F13F156198A886FE96 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
 				C6DCA8D49F1EEBD746ABE030 /* Integration */,
 				F015AA050000000000000005 /* UI */,
+				C160A0000000000000000003 /* UITests */,
 				91C6EF47006D9FCDDF5C4B33 /* TestPlans */,
 			);
 			name = Tests;
 			path = Tests;
 			sourceTree = "<group>";
 		};
+		C160A0000000000000000003 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				C160A0000000000000000002 /* BSTAPP0016AccessibilityUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
 		F015AA050000000000000005 /* UI */ = {
 			isa = PBXGroup;
 			children = (
 				F015AA040000000000000004 /* BSTAPP0015Tests.swift */,
+				B016A0000000000000000004 /* BSTAPP0016Tests.swift */,
 			);
 			name = UI;
 			path = UI;
@@ -317,6 +350,7 @@
 			isa = PBXGroup;
 			children = (
 				DEB31A108B205E3A9062E7B5 /* App */,
+				B016A0000000000000000005 /* Account */,
 				A03800000000000000000102 /* Configuration */,
 				A03800000000000000000103 /* Resources */,
 			);
@@ -374,6 +408,7 @@
 				5B0E1768135AD5B7ABAA6F03 /* ByStoreBackupHelper.app */,
 				F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */,
 				1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */,
+				C160A0000000000000000005 /* ByStoreAccessibilityUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -404,6 +439,24 @@
 			productName = ByStoreIntegrationTests;
 			productReference = 1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		C160A0000000000000000004 /* ByStoreAccessibilityUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C160A000000000000000000B /* Build configuration list for PBXNativeTarget "ByStoreAccessibilityUITests" */;
+			buildPhases = (
+				C160A0000000000000000008 /* Sources */,
+				C160A0000000000000000009 /* Frameworks */,
+				C160A000000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C160A0000000000000000007 /* PBXTargetDependency */,
+			);
+			name = ByStoreAccessibilityUITests;
+			productName = ByStoreAccessibilityUITests;
+			productReference = C160A0000000000000000005 /* ByStoreAccessibilityUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 		82985A4B45DAFDB3318ABDD6 /* ByStore */ = {
 			isa = PBXNativeTarget;
@@ -505,6 +558,7 @@
 				CB7617B1E4E306E371602AE4 /* ByStoreBackupHelper */,
 				A5AEB0793F16CE4F2B97CB04 /* ByStoreWidgets */,
 				32730B1978D7166E3C0F554E /* ByStoreIntegrationTests */,
+				C160A0000000000000000004 /* ByStoreAccessibilityUITests */,
 			);
 		};
 		A03800000000000000000101 /* Variants */ = {
@@ -549,6 +603,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C160A000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -579,6 +640,7 @@
 				7D13C0029E25D76D54128515 /* BSTVAL0009Tests.swift in Sources */,
 				A03800000000000000000203 /* BSTAPP0038Tests.swift in Sources */,
 				F015AA030000000000000003 /* BSTAPP0015Tests.swift in Sources */,
+				B016A0000000000000000003 /* BSTAPP0016Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -596,9 +658,25 @@
 			files = (
 				6F2528527544DAA1101502D8 /* ByStoreApp.swift in Sources */,
 				F015AA010000000000000001 /* SceneRouter.swift in Sources */,
+				B016A0000000000000000001 /* AccountView.swift in Sources */,
 				A05C00000000000000000005 /* AppComposition.swift in Sources */,
 				A06C00000000000000000001 /* AppShellLifecycle.swift in Sources */,
 				A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C160A0000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C160A0000000000000000001 /* BSTAPP0016AccessibilityUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C160A0000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -615,6 +693,11 @@
 			isa = PBXTargetDependency;
 			target = 82985A4B45DAFDB3318ABDD6 /* ByStore */;
 			targetProxy = C37000000000000000000003 /* PBXContainerItemProxy */;
+		};
+		C160A0000000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 82985A4B45DAFDB3318ABDD6 /* ByStore */;
+			targetProxy = C160A0000000000000000006 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -880,6 +963,40 @@
 			};
 			name = Debug;
 		};
+		C160A000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.bystore.local.accessibility-tests;
+				PRODUCT_NAME = ByStoreAccessibilityUITests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ByStore;
+			};
+			name = Debug;
+		};
+		C160A000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.bystore.local.accessibility-tests;
+				PRODUCT_NAME = ByStoreAccessibilityUITests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ByStore;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -924,6 +1041,15 @@
 			buildConfigurations = (
 				9EA22E0C1004AE04EDA33735 /* Release */,
 				3574AF2608FD1AE1A072653B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C160A000000000000000000B /* Build configuration list for PBXNativeTarget "ByStoreAccessibilityUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C160A000000000000000000D /* Release */,
+				C160A000000000000000000C /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

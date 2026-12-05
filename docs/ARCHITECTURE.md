@@ -2497,7 +2497,7 @@ with secrets in the vault and sessions ephemeral.
 ```swift
 protocol AccountsPort: Sendable {
     func login(_ input: LoginInput, decisions: DecisionPort) async throws -> AccountSnapshot
-    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> ChallengeProgress
+    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> AccountChallengeProgress
     func restore(_ account: AccountID) async throws -> SessionStatus
     func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease
     func selectTeam(_ membership: TeamMembershipID, expectedGeneration: UInt64) async throws
@@ -2509,9 +2509,22 @@ protocol AccountsPort: Sendable {
 ```
 
 **Inputs/outputs and resource ownership:** LoginInput: email locator, consume-once password, provider policy ref.
-AccountSnapshot never contains tokens. ChallengeProgress is waiting/succeeded/repairRequired; attempt-bound
-trusted-device/SMS/repair answers cannot be reused. SessionStatus distinguishes stored/unverified, live accepted,
-expired, invalidated and locked; a stored token is not live validity.
+AccountSnapshot never contains tokens. `ChallengeProgress` is waiting/succeeded/repairRequired; its
+`AccountChallengeProgress` envelope binds each owner update to the exact operation, account-team scope and a
+positive owner-assigned revision that increases monotonically within that scope across attempts. Consumers reject
+lower revisions and conflicting payloads at the same revision, so delayed challenge, repair or success updates
+cannot replace newer progress without retaining an unbounded identifier history. The owner must preserve this
+ordering across operation attempts until the account scope generation changes. Attempt-bound trusted-device/SMS/
+repair answers cannot be reused. SessionStatus distinguishes stored/unverified, live accepted, expired, invalidated
+and locked; a stored token is not live validity.
+`AccountGeneration` is a separate owner ordering value: for one stable `AccountID`, M03 MUST NOT publish a
+generation lower than the last durably committed account generation. When that account's generation changes,
+the new value MUST be greater; an omitted account snapshot is not retirement and does not reset the high-water
+value. Restore must recover the latest committed owner generation before publishing the account. A genuinely new
+account identity uses a different `AccountID` and has an independent generation lineage. M03 publishes generation
+transitions only through [ADR-028](DECISIONS.md#adr-028); M17 rejects a proposed lower generation for an unchanged
+account identity and verifies the exact prior/proposed owner readback. M01 consumers retain a bounded last-observed
+generation while an account is omitted from the current snapshot and reject delayed lower-generation snapshots.
 `AccountTransferCandidate` belongs to the M03 Domain contract (BST-ACC-0012). M12 supplies a validated staged
 candidate to M03 for approval. M04 and M06 likewise own their candidate/approval values. No M03 dependency on M12
 is needed. Candidate records carry scoped protected references and allowlisted metadata.

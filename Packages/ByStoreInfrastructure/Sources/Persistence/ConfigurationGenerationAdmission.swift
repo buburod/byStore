@@ -45,6 +45,7 @@ struct ConfigurationGenerationOwnerState: Codable, Hashable, Sendable {
         switch registration.owner {
         case .accounts:
             return scope.deviceID == nil && generations.device == nil && generations.pairing == nil
+                && ((scope.accountID == nil) == (generations.account == nil))
         case .devices:
             return scope.accountID == nil && generations.account == nil
                 && generations.team == nil && generations.session == nil
@@ -68,6 +69,19 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
         PrivatePersistenceKey.fingerprint(try PrivatePersistenceKey.encode(self))
     }
 
+    private var accountGenerationDoesNotRegress: Bool {
+        guard registration.owner == .accounts,
+              let accountID = previous.scope.accountID,
+              accountID == proposed.scope.accountID else {
+            return true
+        }
+        guard let previousGeneration = previous.generations.account,
+              let proposedGeneration = proposed.generations.account else {
+            return false
+        }
+        return proposedGeneration.rawValue >= previousGeneration.rawValue
+    }
+
     func validate(schema: StoreSchema, installation: InstallationID) throws {
         guard schemaID == schema.id.rawValue,
               writerVersion >= PrivateStore.generationAdmissionWriterSchemaVersion,
@@ -77,6 +91,7 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
               proposed.fits(registration, installation: installation),
               proposed.ownerRevision > previous.ownerRevision,
               previous.scope != proposed.scope || previous.generations != proposed.generations,
+              accountGenerationDoesNotRegress,
               expectedAdmissionRevision <= expectedStoreRevision else {
             throw ConfigurationGenerationAdmissionStorage.failure(.invalidInput)
         }
@@ -228,6 +243,9 @@ enum ConfigurationGenerationAdmissionStorage {
     static let receiptCode: Int16 = 118
     private static let codecVersion: Int64 = 1
     private static let maximumBytes = 16_384
+    /// Matches the bounded OwnerRecord inventory accepted by the store migration contract.
+    /// Generation admission fails closed if immutable receipt history exceeds this scan bound.
+    private static let maximumReceiptRows = 100_000
 
     private struct Envelope: Codable {
         let bytes: Data
@@ -300,6 +318,62 @@ enum ConfigurationGenerationAdmissionStorage {
             }
     }
 
+    /// Returns the highest committed account generation recorded by the immutable M17 receipt
+    /// history for one stable AccountID. Receipt rows are append-only and survive writer-format
+    /// transitions; the latest-per-owner pointers alone are intentionally not used as lineage.
+    static func validateAccountGenerationLineage(
+        for intent: ConfigurationGenerationIntent,
+        schema: StoreSchema,
+        maximumRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        guard intent.registration.owner == .accounts,
+              let accountID = intent.proposed.scope.accountID else { return }
+        guard let proposedGeneration = intent.proposed.generations.account else {
+            throw failure(.invalidInput)
+        }
+
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = maximumReceiptRows + 1
+        request.fetchBatchSize = 128
+        request.returnsObjectsAsFaults = true
+        request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+        request.predicate = NSPredicate(
+            format: "recordTypeCode == %d OR keyFingerprint BEGINSWITH %@", receiptCode, receiptKeyPrefix
+        )
+        let rows = try context.fetch(request)
+        guard rows.count <= maximumReceiptRows else { throw failure(.integrityFailure) }
+
+        var seenKeys = Set<String>()
+        var highWater: UInt64?
+        for row in rows {
+            guard let key = row.value(forKey: "keyFingerprint") as? String,
+                  key.hasPrefix(receiptKeyPrefix), seenKeys.insert(key).inserted else {
+                throw failure(.integrityFailure)
+            }
+            let suffix = String(key.dropFirst(receiptKeyPrefix.count))
+            guard let uuid = UUID(uuidString: suffix), uuid.uuidString.lowercased() == suffix else {
+                throw failure(.integrityFailure)
+            }
+            let attempt = AttemptID(rawValue: uuid)
+            let receipt = try validatedReceipt(
+                row, key: key, attempt: attempt, schema: schema,
+                installation: intent.proposed.scope.installationID, maximumRevision: maximumRevision
+            )
+            if receipt.ownerCommit != nil, receipt.intent.registration.owner == .accounts {
+                for state in [receipt.intent.previous, receipt.intent.proposed] where state.scope.accountID == accountID {
+                    guard let generation = state.generations.account else { throw failure(.integrityFailure) }
+                    highWater = max(highWater ?? generation.rawValue, generation.rawValue)
+                }
+            }
+            context.refresh(row, mergeChanges: false)
+        }
+
+        if let highWater, proposedGeneration.rawValue < highWater {
+            throw failure(.staleGeneration)
+        }
+    }
+
     static func write(_ state: ConfigurationGenerationAdmissionState, in context: NSManagedObjectContext) throws {
         let row = try findState(in: context)
             ?? NSEntityDescription.insertNewObject(forEntityName: "OwnerRecord", into: context)
@@ -315,6 +389,18 @@ enum ConfigurationGenerationAdmissionStorage {
     ) throws -> ConfigurationGenerationReceipt? {
         let key = receiptKey(attempt)
         guard let row = try find(NSPredicate(format: "keyFingerprint == %@", key), in: context) else { return nil }
+        return try validatedReceipt(row, key: key, attempt: attempt, schema: schema,
+                                    installation: installation, maximumRevision: maximumRevision)
+    }
+
+    private static func validatedReceipt(
+        _ row: NSManagedObject,
+        key: String,
+        attempt: AttemptID,
+        schema: StoreSchema,
+        installation: InstallationID,
+        maximumRevision: UInt64
+    ) throws -> ConfigurationGenerationReceipt {
         let receipt = try decode(
             ConfigurationGenerationReceipt.self, from: row, key: key, code: receiptCode, installation: installation,
             bindOperation: { $0.intent.operation }

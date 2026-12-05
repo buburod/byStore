@@ -181,7 +181,10 @@ public struct TransferCandidateRevision: Hashable, Codable, Sendable {
     }
 }
 
-/// A reference to one account metadata revision and its owner generation.
+/// A reference to one account metadata revision and its owner generation. M03 must never
+/// publish a lower generation for the same stable account identity than it has durably
+/// committed, including after restoration or temporary snapshot absence. Recreating an
+/// account under a different AccountID starts an independent generation lineage.
 public struct AccountReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let accountID: AccountID
     public let revision: AccountRecordRevision
@@ -720,6 +723,50 @@ public enum ChallengeProgress: Hashable, Sendable, CustomStringConvertible, Cust
     public var debugDescription: String { description }
 }
 
+/// Monotonic owner update for one exact account-team scope. The account owner increments
+/// `revision` for every challenge, repair, success, or replacement update in that scope.
+/// Presentation consumers retain only the latest revision, so delayed callbacks cannot
+/// regress progress without keeping an unbounded history of challenge identifiers.
+public struct AccountChallengeProgress: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let operation: OperationIdentity
+    public let scope: AccountTeamScope
+    public let revision: UInt64
+    public let progress: ChallengeProgress
+
+    public init(
+        operation: OperationIdentity,
+        scope: AccountTeamScope,
+        revision: UInt64,
+        progress: ChallengeProgress
+    ) throws {
+        guard revision > 0 else {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
+        }
+        switch progress {
+        case .waiting(let challenge):
+            guard challenge.operation == operation, challenge.scope == scope else {
+                throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+            }
+        case .succeeded(let snapshot):
+            guard snapshot.reference.accountID == scope.accountID,
+                  snapshot.reference.generation == scope.generations.account else {
+                throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+            }
+        case .repairRequired(let requirement):
+            guard requirement.operation == operation, requirement.scope == scope else {
+                throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+            }
+        }
+        self.operation = operation
+        self.scope = scope
+        self.revision = revision
+        self.progress = progress
+    }
+
+    public var description: String { "AccountChallengeProgress(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// Session identity metadata contains no token. Its generations distinguish a new login from
 /// an old accepted session, even when the account ID is unchanged.
 public struct SessionReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -1172,7 +1219,7 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
 /// declaration performs no authentication, persistence, network, UI, or Keychain effects.
 public protocol AccountsPort: Sendable {
     func login(_ input: LoginInput, decisions: DecisionPort) async throws -> AccountSnapshot
-    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> ChallengeProgress
+    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> AccountChallengeProgress
     func restore(_ account: AccountID) async throws -> SessionStatus
     func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease
     func selectTeam(_ membership: TeamMembershipID, expectedGeneration: UInt64) async throws
