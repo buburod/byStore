@@ -109,6 +109,13 @@ public struct ConfigurationRetainedReferenceInventoryPage: Hashable, Sendable,
 public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersistencePort {
     public typealias CurrentGenerations = @Sendable (SettingScope) async throws -> ContextGenerations
 
+    private struct SnapshotSubscription {
+        let continuation: AsyncThrowingStream<ConfigSnapshot, Error>.Continuation
+        var initialized: Bool
+        var lastDelivered: ConfigSnapshot?
+        var pending: ConfigSnapshot?
+    }
+
     private let store: PrivateStore
     private let storeSchema: StoreSchema
     private let settingSchema: SettingSchema
@@ -118,6 +125,7 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
     private let generationFence: any ConfigurationGenerationFence
     private let artifactReader: (any ConfigurationArtifactReader)?
     private let retentionAuthority: (any ConfigurationRetentionAuthority)?
+    private var snapshotSubscriptions: [SettingScope: [UUID: SnapshotSubscription]] = [:]
 
     /// Creates a repository with independently supplied current-generation evidence.  A frozen
     /// operation context is never treated as proof that the live account/device generations are
@@ -288,6 +296,53 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
         let snapshot = try emptySnapshot(scope: scope)
         try validateSnapshotIntegrity(snapshot, operation: nil)
         return snapshot
+    }
+
+    /// Registers before reading so a commit racing the initial read is either included by that
+    /// read or queued for delivery. Only snapshots that have passed the same complete M02
+    /// integrity check as ordinary reads are emitted.
+    public func observeSnapshots(_ scope: SettingScope) async throws -> AsyncThrowingStream<ConfigSnapshot, Error> {
+        let id = UUID()
+        let pair = AsyncThrowingStream<ConfigSnapshot, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        var subscriptions = snapshotSubscriptions[scope] ?? [:]
+        subscriptions[id] = SnapshotSubscription(
+            continuation: pair.continuation, initialized: false, lastDelivered: nil, pending: nil
+        )
+        snapshotSubscriptions[scope] = subscriptions
+        pair.continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeSnapshotObserver(scope: scope, id: id) }
+        }
+
+        do {
+            var initial = try await snapshot(scope)
+            guard !Task.isCancelled else {
+                throw ConfigurationRepositoryFailure.cancelled(scope: scope.identity)
+            }
+            guard initial.scope == scope else {
+                throw ConfigurationRepositoryFailure.integrity(scope: scope.identity)
+            }
+            guard var subscription = snapshotSubscriptions[scope]?[id] else {
+                throw ConfigurationRepositoryFailure.cancelled(scope: scope.identity)
+            }
+            if let pending = subscription.pending {
+                if pending.revision.rawValue > initial.revision.rawValue {
+                    initial = pending
+                } else if pending.revision == initial.revision, pending != initial {
+                    throw ConfigurationRepositoryFailure.integrity(scope: scope.identity)
+                }
+            }
+            subscription.initialized = true
+            subscription.lastDelivered = initial
+            subscription.pending = nil
+            snapshotSubscriptions[scope]?[id] = subscription
+            pair.continuation.yield(initial)
+            return pair.stream
+        } catch {
+            removeSnapshotObserver(scope: scope, id: id)
+            let failure = error as? Failure ?? ConfigurationRepositoryFailure.unavailable(scope: scope.identity)
+            pair.continuation.finish(throwing: failure)
+            throw failure
+        }
     }
 
     /// Enumerates M02's persisted retained-reference metadata for one exact scope. Pages are
@@ -656,24 +711,36 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
             }
             switch receipt.disposition {
             case .committed:
+                // Persistence has confirmed a write, but the frozen generation is not current
+                // authority. Remember the observers that were watching that generation before
+                // suspending for the independent post-commit check.
+                let observersBeforeVerification = Set(snapshotSubscriptions[scope].map { Array($0.keys) } ?? [])
                 do {
                     try await verifyCurrentGenerations(
                         scope: scope,
                         expected: generations,
                         operation: context.operationID
                     )
-                } catch let failure as Failure {
-                    // The durable write has already happened. Cancellation does not roll it back
-                    // and the public port promises the committed snapshot after that boundary. Any
-                    // other failure means the authority cannot independently verify the result, so
-                    // surface an unknown effect rather than a pre-commit unavailable/stale result.
-                    if failure.code != .cancelled {
-                        throw ConfigurationRepositoryFailure.unknownAfterAuthorityChange(
-                            operation: context.operationID,
-                            scope: scope.identity
-                        )
-                    }
+                } catch {
+                    // Persistence is durable, but a cancelled authority read did not prove that
+                    // the frozen generation is still current. Do not publish this row to old-
+                    // generation observers or report it as the current accepted snapshot. The
+                    // port's after-commit guarantee concerns cancellation of the observation
+                    // subscription, which is independent from this required authority check.
+                    let unknown = ConfigurationRepositoryFailure.unknownAfterAuthorityChange(
+                        operation: context.operationID,
+                        scope: scope.identity
+                    )
+                    finishSnapshotObservers(
+                        scope: scope,
+                        ids: observersBeforeVerification,
+                        failure: unknown
+                    )
+                    throw unknown
                 }
+                // Publish only after independent authority verification. This still precedes
+                // retention cleanup, so a cleanup failure cannot hide a valid durable revision.
+                publishCommittedSnapshot(proposed)
                 retentionCleanupAttempted = true
                 do {
                     try await finishRetention(preparedRetention, committed: true)
@@ -738,6 +805,58 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
             deadline: deadline,
             mutations: mutations
         )
+    }
+
+    private func publishCommittedSnapshot(_ snapshot: ConfigSnapshot) {
+        guard var subscriptions = snapshotSubscriptions[snapshot.scope] else { return }
+        var ended: [UUID] = []
+        for (id, current) in subscriptions {
+            var subscription = current
+            if !subscription.initialized {
+                if let pending = subscription.pending {
+                    if snapshot.revision.rawValue > pending.revision.rawValue {
+                        subscription.pending = snapshot
+                    } else if snapshot.revision == pending.revision, snapshot != pending {
+                        subscription.continuation.finish(throwing: ConfigurationRepositoryFailure.integrity(
+                            scope: snapshot.scope.identity
+                        ))
+                        ended.append(id)
+                        continue
+                    }
+                } else {
+                    subscription.pending = snapshot
+                }
+            } else if let last = subscription.lastDelivered {
+                if snapshot.revision.rawValue > last.revision.rawValue {
+                    subscription.lastDelivered = snapshot
+                    subscription.continuation.yield(snapshot)
+                } else if snapshot.revision == last.revision, snapshot != last {
+                    subscription.continuation.finish(throwing: ConfigurationRepositoryFailure.integrity(
+                        scope: snapshot.scope.identity
+                    ))
+                    ended.append(id)
+                    continue
+                }
+            }
+            subscriptions[id] = subscription
+        }
+        for id in ended { subscriptions.removeValue(forKey: id) }
+        snapshotSubscriptions[snapshot.scope] = subscriptions.isEmpty ? nil : subscriptions
+    }
+
+    private func removeSnapshotObserver(scope: SettingScope, id: UUID) {
+        guard var subscriptions = snapshotSubscriptions[scope] else { return }
+        subscriptions.removeValue(forKey: id)
+        snapshotSubscriptions[scope] = subscriptions.isEmpty ? nil : subscriptions
+    }
+
+    private func finishSnapshotObservers(scope: SettingScope, ids: Set<UUID>, failure: Failure) {
+        guard var subscriptions = snapshotSubscriptions[scope] else { return }
+        for id in ids {
+            guard let subscription = subscriptions.removeValue(forKey: id) else { continue }
+            subscription.continuation.finish(throwing: failure)
+        }
+        snapshotSubscriptions[scope] = subscriptions.isEmpty ? nil : subscriptions
     }
 
     private struct PreparedRetention: Sendable {

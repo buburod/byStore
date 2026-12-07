@@ -6,6 +6,99 @@ import ByStoreDomain
 
 @MainActor
 final class BSTAPP0015Tests: XCTestCase {
+    func testProviderDisclosureUsesTheSameExactSceneAssignmentAndOneUseAnswer() async throws {
+        let fixture = try DeterministicOperationFixture(namespace: 96)
+        let account = fixture.identifiers.account()
+        let installation = fixture.identifiers.installation()
+        let row = try ProviderRegistryEntry(
+            id: fixture.identifiers.observation().rawValue,
+            name: "Synthetic provider",
+            endpoint: ProviderRegistryEndpoint("https://provider.example/acquire?PRIVATE-QUERY")
+        )
+        let scope = ProviderScope(
+            installationID: installation, owner: .account(account),
+            revision: ProviderRevision(
+                providerID: row.bridgedProviderID,
+                configurationRevision: ProviderConfigurationRevision(rawValue: 1),
+                generation: ProviderGeneration(rawValue: 1)
+            )
+        )
+        let registryID = try ConfigSnapshotID(
+            scope: Scope(installationID: installation),
+            schemaVersion: SettingSchema.v1Version, revision: ConfigurationRevision(rawValue: 4)
+        )
+        let selection = AnisetteSelection.remote(rowID: row.id, providerID: row.bridgedProviderID)
+        let generations = ContextGenerations(account: AccountGeneration(rawValue: 1))
+        let request = try DecisionRequest(
+            id: fixture.identifiers.decision(), operationID: fixture.identifiers.operation(),
+            attemptID: fixture.identifiers.attempt(), generations: generations,
+            deadline: .after(nanoseconds: 10_000_000_000, using: fixture.clock),
+            choices: [.approve, .reject]
+        )
+        let intent = try ProviderTransitionIntent(
+            operation: OperationIdentity(operationID: request.operationID, attemptID: request.attemptID),
+            scope: scope, selection: selection,
+            settingsID: ConfigSnapshotID(
+                scope: scope.protectedStorageScope(), schemaVersion: SettingSchema.v1Version,
+                revision: ConfigurationRevision(rawValue: 3)
+            ),
+            registryID: registryID, generations: generations, deadline: request.deadline
+        )
+        let disclosure = try RemoteProviderDisclosure(
+            intent: intent, row: row,
+            status: ProviderRuntimeStatus(
+                scope: scope, revision: ProviderStateRevision(rawValue: 2), generations: generations,
+                selection: selection, availability: .available, localCapability: .unknown,
+                endpointDigest: row.endpoint.digest, registryID: registryID, requiresDrain: true
+            )
+        )
+        let prompt = try ProviderConsentPrompt(request: request, disclosure: disclosure)
+        let broker: SceneDecisionBroker = SceneDecisionBroker(clock: fixture.clock)
+        let injected: any DecisionPort = broker
+        do {
+            _ = try await injected.request(prompt, interaction: .backgroundReadOnly)
+            XCTFail("Headless provider consent must be unavailable")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .unavailable)
+        }
+
+        let router = SceneRouter(
+            sceneID: ScenePresentationID(UUID()), appShell: SceneRouterShellFake(), broker: broker
+        )
+        await router.start(phase: .active, launchReason: .sceneConnection)
+        let waiting = Task { try await injected.request(prompt, interaction: .foreground) }
+        await waitForPendingDecision(request.id, router: router)
+        guard let assignment = router.pendingDecision else {
+            waiting.cancel()
+            return XCTFail("Expected typed consent at the decision presentation")
+        }
+        XCTAssertEqual(assignment.providerDisclosure, disclosure)
+        XCTAssertEqual(assignment.providerDisclosure?.operatorOrigin, "https://provider.example")
+        XCTAssertFalse(String(reflecting: assignment).contains("PRIVATE-QUERY"))
+
+        let stripped = SceneDecisionAssignment(
+            request: assignment.request, sceneID: assignment.sceneID, registration: assignment.registration,
+            presentationID: assignment.presentationID
+        )
+        do {
+            try await broker.submitAnswer(stripped, answer: makeAnswer(request))
+            XCTFail("Only the assignment with the exact disclosure can answer")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .staleGeneration)
+        }
+        let retainedAnswer = router.answerHandler(for: assignment)
+        await retainedAnswer(.approve)
+        let answer = try await waiting.value
+        XCTAssertEqual(answer, makeAnswer(request))
+        do {
+            try await broker.submitAnswer(assignment, answer: answer)
+            XCTFail("A resolved presentation cannot answer twice")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .staleGeneration)
+        }
+        await router.stop()
+    }
+
     func testDecisionRequiresForegroundSceneAndRejectsHeadlessRequests() async throws {
         let fixture = try DeterministicOperationFixture(namespace: 61)
         let broker = SceneDecisionBroker(clock: fixture.clock)

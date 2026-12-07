@@ -90,6 +90,18 @@ public enum ConfigurationEditorField: String, CaseIterable, Hashable, Sendable {
     case sideSignDeveloperServicesUserAgent
 }
 
+/// One staged change from an interactive editor. Passing a collection applies it as one
+/// candidate so the session never retains a partial set of fields after a failed preview.
+public struct ConfigurationEditorFieldChange: Hashable, Sendable {
+    public let field: ConfigurationEditorField
+    public let value: String?
+
+    public init(field: ConfigurationEditorField, value: String?) {
+        self.field = field
+        self.value = value
+    }
+}
+
 private struct ConfigurationEditorFieldContract: Sendable {
     let field: ConfigurationEditorField
     let settingID: SettingID
@@ -372,22 +384,36 @@ public actor ConfigurationEditorSession {
         field: ConfigurationEditorField,
         value: String?
     ) async throws -> ConfigurationEditorSessionState {
+        try await updateInteractive([ConfigurationEditorFieldChange(field: field, value: value)])
+    }
+
+    /// Validates and previews a complete group of interactive edits atomically. No field is
+    /// installed in the session candidate until the one resulting M02 preview succeeds.
+    public func updateInteractive(
+        _ changes: [ConfigurationEditorFieldChange]
+    ) async throws -> ConfigurationEditorSessionState {
         try ensureEditable()
-        guard currentViewMode == .interactive else {
+        guard currentViewMode == .interactive,
+              !changes.isEmpty,
+              Set(changes.map(\.field)).count == changes.count else {
             throw ConfigurationEditorFailure.invalid(scope: scope, context: context)
         }
-        let contract = try fieldContract(field)
-        let action: SettingCandidateAction
-        if let value {
-            let settingValue = try SettingValue(string: value)
-            action = .set(try SettingCandidateValue(settingValue: settingValue))
-        } else {
-            action = .reset
-        }
+
         var actions = try actionsByID(candidate)
-        actions[contract.settingID] = action
+        for change in changes {
+            let contract = try fieldContract(change.field)
+            if let value = change.value {
+                let settingValue = try SettingValue(string: value)
+                actions[contract.settingID] = .set(try SettingCandidateValue(settingValue: settingValue))
+            } else {
+                actions[contract.settingID] = .reset
+            }
+        }
         let replacement = try makeCandidate(actions: actions)
         let plan = try await preview(replacement)
+        guard !Task.isCancelled else {
+            throw ConfigurationEditorFailure.cancelled(scope: scope, context: context)
+        }
         candidate = replacement
         changePlan = plan
         rawJSONText = nil

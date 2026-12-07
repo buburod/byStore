@@ -444,6 +444,91 @@ final class BSTCFG0003Tests: XCTestCase {
         try await store.close()
     }
 
+    func testGenerationChangeAfterDurableCommitTerminatesObserversWithoutPublishingStaleSnapshot() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+
+        let scope = fixture.accountScope
+        let oldGenerations = ContextGenerations(account: AccountGeneration(rawValue: 1))
+        let newGenerations = ContextGenerations(account: AccountGeneration(rawValue: 2))
+        let fence = PostCommitGenerationTransitionFence(
+            initial: [scope.identity: oldGenerations],
+            afterMutation: [scope.identity: newGenerations]
+        )
+        let store = fixture.makeStore()
+        let repository = ConfigurationRepository(
+            store: store,
+            schema: fixture.schema,
+            settingSchema: fixture.settingSchema,
+            currentGenerations: { requested in try await fence.currentGenerations(for: requested.identity) },
+            clock: fixture.clock,
+            generationFence: fence
+        )
+
+        let initial = try await repository.snapshot(scope)
+        let stream = try await repository.observeSnapshots(scope)
+        let initialDelivery = expectation(description: "The existing generation is delivered first")
+        let listener = Task { @MainActor in
+            var updates = stream.makeAsyncIterator()
+            do {
+                guard try await updates.next() != nil else { return ConfigurationSnapshotStreamOutcome.ended }
+                initialDelivery.fulfill()
+                do {
+                    guard let next = try await updates.next() else { return .ended }
+                    return .snapshot(next)
+                } catch {
+                    return .failure((error as? Failure)?.code)
+                }
+            } catch {
+                return .failure((error as? Failure)?.code)
+            }
+        }
+        await fulfillment(of: [initialDelivery], timeout: 1.0)
+        let currentBeforeCommit = try await fence.currentGenerations(for: scope.identity)
+        XCTAssertEqual(currentBeforeCommit, oldGenerations)
+        XCTAssertEqual(initial.revision.rawValue, 0)
+
+        let plan = try await repository.preview(
+            fixture.draft(
+                base: initial,
+                value: "committed-under-retired-generation",
+                scope: scope,
+                generations: oldGenerations
+            ),
+            expectedRevision: initial.revision.rawValue
+        )
+        do {
+            _ = try await repository.commit(plan)
+            XCTFail("The commit cannot be reported as current after its owner generation changes.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .unknownOutcome)
+            XCTAssertEqual(failure.effectCertainty, .unknown)
+        }
+
+        switch await listener.value {
+        case .failure(.unknownOutcome): break
+        case .snapshot(let snapshot):
+            XCTFail("A stale generation snapshot was published at revision \(snapshot.revision.rawValue).")
+        case .failure(let code):
+            XCTFail("The observer ended with the wrong failure: \(String(describing: code)).")
+        case .ended:
+            XCTFail("The observer must receive an explicit recovery-required failure.")
+        }
+
+        let persistedRecord = try await store.readLatestConfiguration(
+            scope: scope,
+            generations: oldGenerations,
+            schema: fixture.schema
+        )
+        let persisted = try XCTUnwrap(persistedRecord)
+        XCTAssertEqual(persisted.revision.rawValue, 1)
+        XCTAssertEqual(
+            persisted.setting(fixture.settingID)?.value,
+            try SettingValue(string: "committed-under-retired-generation")
+        )
+        try await store.close()
+    }
+
     func testGenerationProbeFailureAfterDurableCommitIsUnknownNotUnavailable() async throws {
         let fixture = try ConfigurationRepositoryFixture()
         defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
@@ -496,6 +581,82 @@ final class BSTCFG0003Tests: XCTestCase {
         XCTAssertEqual(
             persisted.setting(fixture.settingID)?.value,
             try SettingValue(string: "probe-fails-after-commit")
+        )
+        try await store.close()
+    }
+
+    func testCancelledPostCommitGenerationProbeDoesNotPublishUnverifiedSnapshot() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+
+        let nextGenerations = ContextGenerations(account: AccountGeneration(rawValue: 2))
+        let fence = PostCommitGenerationTransitionFence(
+            initial: [fixture.settingScope.identity: fixture.generations],
+            afterMutation: [fixture.settingScope.identity: nextGenerations]
+        )
+        let store = fixture.makeStore()
+        let repository = ConfigurationRepository(
+            store: store,
+            schema: fixture.schema,
+            settingSchema: fixture.settingSchema,
+            currentGenerations: { requested in
+                try await fence.authoritativeGenerations(for: requested.identity)
+            },
+            clock: fixture.clock,
+            generationFence: fence
+        )
+
+        let initial = try await repository.snapshot(fixture.settingScope)
+        let stream = try await repository.observeSnapshots(fixture.settingScope)
+        let initialDelivery = expectation(description: "The original generation is delivered first")
+        let listener = Task { @MainActor in
+            var updates = stream.makeAsyncIterator()
+            do {
+                guard try await updates.next() != nil else { return ConfigurationSnapshotStreamOutcome.ended }
+                initialDelivery.fulfill()
+                do {
+                    guard let next = try await updates.next() else { return .ended }
+                    return .snapshot(next)
+                } catch {
+                    return .failure((error as? Failure)?.code)
+                }
+            } catch {
+                return .failure((error as? Failure)?.code)
+            }
+        }
+        await fulfillment(of: [initialDelivery], timeout: 1.0)
+        let plan = try await repository.preview(
+            fixture.draft(base: initial, value: "durable-but-unverified"),
+            expectedRevision: initial.revision.rawValue
+        )
+
+        do {
+            _ = try await repository.commit(plan)
+            XCTFail("A cancelled post-commit authority check cannot publish the old generation as current.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .unknownOutcome)
+            XCTAssertEqual(failure.effectCertainty, .unknown)
+        }
+
+        switch await listener.value {
+        case .failure(.unknownOutcome): break
+        case .snapshot(let snapshot):
+            XCTFail("An unverified snapshot was published at revision \(snapshot.revision.rawValue).")
+        case .failure(let code):
+            XCTFail("The observer ended with the wrong failure: \(String(describing: code)).")
+        case .ended:
+            XCTFail("The observer must receive an explicit recovery-required failure.")
+        }
+
+        let persisted = try await store.readLatestConfiguration(
+            scope: fixture.settingScope,
+            generations: fixture.generations,
+            schema: fixture.schema
+        )
+        XCTAssertEqual(persisted?.revision.rawValue, 1)
+        XCTAssertEqual(
+            persisted?.setting(fixture.settingID)?.value,
+            try SettingValue(string: "durable-but-unverified")
         )
         try await store.close()
     }
@@ -1551,6 +1712,78 @@ final class BSTCFG0003Tests: XCTestCase {
         XCTAssertEqual(reconciled.setting(fixture.settingID)?.value, try SettingValue(string: "imported"))
         let releaseCountAfterRetry = await reader.releaseCount
         XCTAssertEqual(releaseCountAfterRetry, 2, "Reconciliation must not reacquire or replay cleanup.")
+        try await store.close()
+    }
+
+    func testDurableConfigurationSnapshotPublishesBeforePostCommitCleanupCompletes() async throws {
+        let fixture = try ConfigurationRepositoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
+        let store = fixture.makeStore()
+        let digest = try SHA256Digest(bytes: Data(repeating: 0x54, count: 32))
+        let artifact = try ArtifactRef(
+            id: ArtifactID(digest: ArtifactContentDigest(digest: digest), kind: ArtifactKindID(rawValue: "cfg")),
+            byteCount: 32,
+            storageReferenceID: fixture.id(53)
+        )
+        let reader = ImportArtifactReader(artifact: artifact, settingID: fixture.settingID, clock: fixture.clock)
+        let authority = ImportRetentionAuthority(clock: fixture.clock)
+        let fence = ConfigurationGenerationFenceCoordinator(
+            initial: [fixture.settingScope.identity: fixture.generations], clock: fixture.clock
+        )
+        let repository = ConfigurationRepository(
+            store: store,
+            schema: fixture.schema,
+            settingSchema: fixture.settingSchema,
+            currentGenerations: { scope in try await fence.currentGenerations(for: scope.identity) },
+            clock: fixture.clock,
+            generationFence: fence,
+            artifactReader: reader,
+            retentionAuthority: authority
+        )
+        let current = try await repository.snapshot(fixture.settingScope)
+        let stream = try await repository.observeSnapshots(fixture.settingScope)
+        let initialDelivery = expectation(description: "Current snapshot is delivered")
+        let changedDelivery = expectation(description: "Committed snapshot is published before cleanup")
+        let capture = ConfigurationSnapshotCapture()
+        let listener = Task { @MainActor in
+            var updates = stream.makeAsyncIterator()
+            do {
+                if let initial = try await updates.next() {
+                    await capture.append(initial)
+                    initialDelivery.fulfill()
+                }
+                if let changed = try await updates.next() {
+                    await capture.append(changed)
+                    changedDelivery.fulfill()
+                }
+            } catch {
+                // The assertion below reports a missing committed snapshot.
+            }
+        }
+        await fulfillment(of: [initialDelivery], timeout: 1.0)
+        let initial = await capture.snapshot(at: 0)
+        XCTAssertEqual(initial, current)
+        let plan = try await repository.importCandidate(artifact, scope: fixture.settingScope)
+        let cleanupGate = ConfigurationCommitGate()
+        await reader.pauseNextRelease(at: cleanupGate)
+        await reader.failNextRelease()
+        let commit = Task { try await repository.commit(plan) }
+
+        await cleanupGate.waitUntilParked()
+        await fulfillment(of: [changedDelivery], timeout: 1.0)
+        let published = await capture.snapshot(at: 1)
+        XCTAssertEqual(published?.revision.rawValue, current.revision.rawValue + 1)
+        XCTAssertEqual(published?.setting(fixture.settingID)?.value, try SettingValue(string: "imported"))
+        await cleanupGate.release()
+
+        try await expectFailure(.unknownOutcome) { _ = try await commit.value }
+        let durable = try await store.readLatestConfiguration(
+            scope: fixture.settingScope, generations: fixture.generations, schema: fixture.schema
+        )
+        XCTAssertEqual(durable, published)
+        listener.cancel()
+        await listener.value
+        XCTAssertNotNil(published, "The confirmed durable revision must publish before post-commit cleanup")
         try await store.close()
     }
 
@@ -2677,6 +2910,15 @@ private actor ConfigurationCommitGate {
     }
 }
 
+private actor ConfigurationSnapshotCapture {
+    private var snapshots: [ConfigSnapshot] = []
+
+    func append(_ snapshot: ConfigSnapshot) { snapshots.append(snapshot) }
+    func snapshot(at index: Int) -> ConfigSnapshot? {
+        snapshots.indices.contains(index) ? snapshots[index] : nil
+    }
+}
+
 private struct ConfigurationRepositoryFixture: Sendable {
     let rootURL: URL
     let installationID: InstallationID
@@ -2819,6 +3061,64 @@ private struct ConfigurationRepositoryFixture: Sendable {
     }
 }
 
+private enum ConfigurationSnapshotStreamOutcome: Sendable {
+    case snapshot(ConfigSnapshot)
+    case failure(FailureCode?)
+    case ended
+}
+
+private actor PostCommitGenerationTransitionFence: ConfigurationGenerationFence {
+    private var currentByScope: [Scope: ContextGenerations]
+    private let afterMutationByScope: [Scope: ContextGenerations]
+    private var committedScopes: Set<Scope> = []
+
+    init(initial: [Scope: ContextGenerations], afterMutation: [Scope: ContextGenerations]) {
+        currentByScope = initial
+        afterMutationByScope = afterMutation
+    }
+
+    func currentGenerations(for scope: Scope) async throws -> ContextGenerations {
+        guard let current = currentByScope[scope] else {
+            throw NSError(domain: "BSTCFG0003Tests", code: 2)
+        }
+        return current
+    }
+
+    func authoritativeGenerations(for scope: Scope) throws -> ContextGenerations {
+        guard !committedScopes.contains(scope), let current = currentByScope[scope] else {
+            throw Failure(
+                classification: FailureClassification(
+                    domain: .cancellation,
+                    code: .cancelled,
+                    phase: .observing,
+                    retry: .newAttempt,
+                    effectCertainty: .cancelled,
+                    recoveryAction: .startNewAttempt
+                )
+            )
+        }
+        return current
+    }
+
+    func withExclusiveMutation(
+        scope: Scope,
+        expected: ContextGenerations,
+        operation: OperationIdentity,
+        deadline: MonotonicDeadline,
+        body: @escaping @Sendable () async throws -> CommitReceipt
+    ) async throws -> CommitReceipt {
+        guard currentByScope[scope] == expected else {
+            throw NSError(domain: "BSTCFG0003Tests", code: 3)
+        }
+        let receipt = try await body()
+        if let next = afterMutationByScope[scope] {
+            currentByScope[scope] = next
+        }
+        committedScopes.insert(scope)
+        return receipt
+    }
+}
+
 private actor GenerationSequence {
     private var values: [ContextGenerations]
 
@@ -2869,6 +3169,7 @@ private actor ImportArtifactReader: ConfigurationArtifactReader {
     private let schema: StoreSchema?
     private(set) var acquireCount: UInt64 = 0
     private var failNextReleaseFlag = false
+    private var nextReleaseGate: ConfigurationCommitGate?
     private(set) var releaseCount = 0
 
     init(
@@ -2951,6 +3252,10 @@ private actor ImportArtifactReader: ConfigurationArtifactReader {
 
     func release(_ lease: ConfigurationArtifactLease) async throws {
         releaseCount += 1
+        if let gate = nextReleaseGate {
+            nextReleaseGate = nil
+            await gate.waitUntilReleased()
+        }
         guard !failNextReleaseFlag else {
             failNextReleaseFlag = false
             throw NSError(domain: "BSTCFG0003Tests.Release", code: 1)
@@ -2959,6 +3264,10 @@ private actor ImportArtifactReader: ConfigurationArtifactReader {
 
     func failNextRelease() {
         failNextReleaseFlag = true
+    }
+
+    func pauseNextRelease(at gate: ConfigurationCommitGate) {
+        nextReleaseGate = gate
     }
 
     private static func uuid(_ ordinal: UInt64) -> UUID {

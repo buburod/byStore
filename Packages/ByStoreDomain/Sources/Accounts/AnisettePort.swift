@@ -398,6 +398,9 @@ public struct AnisetteRequest: Hashable, Sendable, CustomStringConvertible, Cust
 /// In-memory lease for exactly one Apple exchange. Implementations must drain borrowers before
 /// clearing native or transport resources and must not serialize or cache the headers.
 public struct AnisetteLease: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    /// Opaque capability identity used only by the owning runtime to release this exact lease.
+    /// It is not a provider identity, operation identity, or persistence key.
+    public let leaseID: UUID
     public let operation: OperationIdentity
     public let scope: ProviderScope
     public let purpose: AnisettePurpose
@@ -411,6 +414,7 @@ public struct AnisetteLease: Hashable, Sendable, CustomStringConvertible, Custom
         acquiredAt: MonotonicInstant
     ) throws {
         try request.validate(currentScope: request.scope, at: acquiredAt)
+        self.leaseID = UUID()
         self.operation = request.operation
         self.scope = request.scope
         self.purpose = request.purpose
@@ -685,7 +689,7 @@ public struct OwnerApprovedProviderBatch: Hashable, Sendable, CustomStringConver
 /// cancellation and the frozen scope/revision/generation before each effect and after each await.
 /// Domain failures cross the boundary as redacted Failure values; raw transport and native errors
 /// are normalized by the owning adapter.
-public protocol AnisettePort: Sendable {
+public protocol AnisettePort: AnisettePreparationPort {
     func acquire(_ request: AnisetteRequest) async throws -> AnisetteLease
     func configure(_ candidate: ProviderConfiguration) async throws -> ProviderRevision
     func invalidate(_ scope: ProviderScope, reason: ProviderInvalidation) async
@@ -693,7 +697,48 @@ public protocol AnisettePort: Sendable {
     func reset(_ scope: ProviderScope, retention: ADIRetention) async throws
 }
 
-private enum AnisetteContractFailure {
+/// Existing acquisition/transfer adapters without the M04 preparation authority fail closed.
+public extension AnisettePort {
+    func observeRegistry() async throws -> AsyncStream<ProviderRegistryObservation> {
+        throw AnisetteContractFailure.unavailable()
+    }
+
+    func refreshRegistry(expected: ConfigSnapshotID, deadline: MonotonicDeadline) async throws -> ProviderRegistryObservation {
+        throw AnisetteContractFailure.unavailable()
+    }
+
+    func providerStatus(for scope: ProviderScope, selection: AnisetteSelection) async throws -> ProviderRuntimeStatus? {
+        nil
+    }
+
+    func previewTransition(_ intent: ProviderTransitionIntent) async throws -> ProviderTransitionPreview {
+        throw AnisetteContractFailure.unavailable(operation: intent.operation, scope: intent.scope)
+    }
+
+    func submitTransition(_ preview: ProviderTransitionPreview, interaction: InteractionPolicy) async throws -> ProviderTransitionState {
+        throw AnisetteContractFailure.unavailable(operation: preview.intent.operation, scope: preview.intent.scope)
+    }
+
+    func transitionState(id: UUID) async -> ProviderTransitionState? { nil }
+
+    func release(_ lease: AnisetteLease) async throws {
+        throw AnisetteContractFailure.unavailable(operation: lease.operation, scope: lease.scope)
+    }
+
+    func reconcileLeaseRelease(_ leaseID: UUID) async throws {
+        throw AnisetteContractFailure.unavailable()
+    }
+
+    func reconcileAcquisition(_ request: AnisetteRequest) async throws {
+        throw AnisetteContractFailure.unavailable(operation: request.operation, scope: request.scope)
+    }
+}
+
+enum AnisetteContractFailure {
+    static func unavailable(operation: OperationIdentity? = nil, scope: ProviderScope? = nil) -> Failure {
+        make(code: .unavailable, retry: .newAttempt, recovery: .none, operation: operation, scope: scope)
+    }
+
     static func invalidInput(
         operation: OperationIdentity? = nil,
         scope: ProviderScope? = nil

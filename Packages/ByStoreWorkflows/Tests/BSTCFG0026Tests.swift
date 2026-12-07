@@ -4,6 +4,36 @@ import ByStoreDomain
 @testable import ByStoreWorkflows
 
 final class BSTCFG0026Tests: XCTestCase {
+    func testAnisetteInteractiveBatchRejectsWholeCandidateWithoutPartialAcceptance() async throws {
+        let fixture = try EditorFixture(editor: .anisette)
+        let (service, _, _) = try fixture.makeService()
+        let session = try await ConfigurationEditorSession.open(
+            editor: .anisette,
+            configuration: service,
+            scope: fixture.scope,
+            context: fixture.context
+        )
+        let before = await session.state()
+
+        do {
+            _ = try await session.updateInteractive([
+                ConfigurationEditorFieldChange(field: .anisetteClientInfo, value: "candidate-canary"),
+                ConfigurationEditorFieldChange(
+                    field: .anisetteUserAgent,
+                    value: String(repeating: "x", count: 4_097)
+                )
+            ])
+            XCTFail("An invalid field must reject the complete interactive batch.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .invalidInput)
+        }
+
+        let after = await session.state()
+        XCTAssertEqual(after.candidate, before.candidate)
+        XCTAssertEqual(after.changePlan, before.changePlan)
+        XCTAssertEqual(after.baseSnapshotID, before.baseSnapshotID)
+    }
+
     func testViewModeSwitchIsSessionOnlyAndKeepsOneRevisionBoundCandidate() async throws {
         let fixture = try EditorFixture(editor: .anisette)
         let (service, repository, _) = try fixture.makeService()

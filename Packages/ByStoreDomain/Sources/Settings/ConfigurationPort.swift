@@ -1790,6 +1790,12 @@ public protocol ConfigurationPort: Sendable {
     /// Returns an immutable snapshot for exactly this installation/account/team/device/app/source scope.
     func snapshot(_ scope: SettingScope) async throws -> ConfigSnapshot
 
+    /// Observes the M02-authoritative sequence of fully validated, committed snapshots for one
+    /// exact scope. The stream yields the current snapshot before later commits and never yields
+    /// a candidate or an owner-effect result. Implementations without durable observation must
+    /// fail closed rather than emulate it with polling.
+    func observeSnapshots(_ scope: SettingScope) async throws -> AsyncThrowingStream<ConfigSnapshot, Error>
+
     /// Validates a whole candidate against the expected revision and freezes a change plan.
     /// Preview never changes persisted or active configuration.
     func preview(_ draft: ConfigDraft, expectedRevision: UInt64) async throws -> ChangePlan
@@ -1802,4 +1808,12 @@ public protocol ConfigurationPort: Sendable {
     /// Parses an untrusted artifact reference into a scoped preview plan. This operation does not
     /// imply byte verification, trust, persistence or activation.
     func importCandidate(_ file: ArtifactRef, scope: SettingScope) async throws -> ChangePlan
+}
+
+/// Older or read-only ConfigurationPort adapters remain source-compatible but cannot claim
+/// continuous M02 observation unless they implement the authoritative stream.
+public extension ConfigurationPort {
+    func observeSnapshots(_ scope: SettingScope) async throws -> AsyncThrowingStream<ConfigSnapshot, Error> {
+        throw ConfigurationContractFailure.make(.unavailable, scope: scope)
+    }
 }

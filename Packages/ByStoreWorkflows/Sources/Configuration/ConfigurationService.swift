@@ -184,6 +184,10 @@ public actor ConfigurationService: ConfigurationPort {
         try await repository.snapshot(scope)
     }
 
+    public func observeSnapshots(_ scope: SettingScope) async throws -> AsyncThrowingStream<ConfigSnapshot, Error> {
+        try await repository.observeSnapshots(scope)
+    }
+
     public func preview(_ draft: ConfigDraft, expectedRevision: UInt64) async throws -> ChangePlan {
         guard !Task.isCancelled else {
             throw Self.failure(.cancelled, phase: .validating, certainty: .unavailable, context: draft.context)

@@ -3,4 +3,19 @@
 /// The requesting owner validates and atomically consumes the answer against its live attempt after this call.
 public protocol DecisionPort: Sendable {
     func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    /// Carries M04's exact transient operator disclosure through the same rendezvous.
+    func request(_ prompt: ProviderConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
+}
+
+public extension DecisionPort {
+    /// A legacy or headless adapter must not silently drop required disclosure content.
+    func request(_ prompt: ProviderConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw Failure(
+            classification: FailureClassification(
+                domain: .userInteraction, code: .unavailable, phase: .awaitingDecision,
+                retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none
+            ),
+            operationID: prompt.request.operationID, attemptID: prompt.request.attemptID
+        )
+    }
 }

@@ -37,6 +37,18 @@ struct SceneDecisionAssignment: Hashable, Sendable {
     let sceneID: ScenePresentationID
     let registration: SceneRegistrationIdentity
     let presentationID: DecisionPresentationIdentity
+    let providerDisclosure: RemoteProviderDisclosure?
+
+    init(
+        request: DecisionRequest, sceneID: ScenePresentationID, registration: SceneRegistrationIdentity,
+        presentationID: DecisionPresentationIdentity, providerDisclosure: RemoteProviderDisclosure? = nil
+    ) {
+        self.request = request
+        self.sceneID = sceneID
+        self.registration = registration
+        self.presentationID = presentationID
+        self.providerDisclosure = providerDisclosure
+    }
 }
 
 private struct SceneActivityTransition: Sendable {
@@ -86,6 +98,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
 
     private struct PendingDecision {
         let request: DecisionRequest
+        let providerDisclosure: RemoteProviderDisclosure?
         let token: UUID
         let order: UInt64
         let continuation: CheckedContinuation<DecisionAnswer, any Error>
@@ -204,6 +217,20 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         _ request: DecisionRequest,
         interaction: InteractionPolicy
     ) async throws -> DecisionAnswer {
+        try await self.request(request, disclosure: nil, interaction: interaction)
+    }
+
+    func request(
+        _ prompt: ProviderConsentPrompt, interaction: InteractionPolicy
+    ) async throws -> DecisionAnswer {
+        try await request(prompt.request, disclosure: prompt.disclosure, interaction: interaction)
+    }
+
+    private func request(
+        _ request: DecisionRequest,
+        disclosure: RemoteProviderDisclosure?,
+        interaction: InteractionPolicy
+    ) async throws -> DecisionAnswer {
         guard interaction == .foreground, activeSceneAvailable else {
             throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
         }
@@ -247,6 +274,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 let order = nextRequestOrder()
                 pending[request.id] = PendingDecision(
                     request: request,
+                    providerDisclosure: disclosure,
                     token: token,
                     order: order,
                     continuation: continuation,
@@ -433,7 +461,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 request: current.request,
                 sceneID: eligibleScene,
                 registration: scene.identity,
-                presentationID: DecisionPresentationIdentity()
+                presentationID: DecisionPresentationIdentity(),
+                providerDisclosure: current.providerDisclosure
             )
             current.assignment = assignment
             scene.assignedDecisionID = waiter.request.id
@@ -978,8 +1007,7 @@ final class SceneRouter: ObservableObject {
     }
 }
 
-/// MainActor UI maps only fixed Domain choice values to text. No private operation payload or
-/// decision explanation is carried by DecisionRequest, so no user-controlled text is rendered.
+/// MainActor UI renders fixed choices and the owner-supplied typed provider disclosure.
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1041,6 +1069,7 @@ struct SceneRouterView: View {
             case .decision(let assignment):
                 SceneDecisionView(
                     request: assignment.request,
+                    providerDisclosure: assignment.providerDisclosure,
                     onAnswer: { choice in
                         Task { await router.answerHandler(for: assignment)(choice) }
                     },
@@ -1216,6 +1245,7 @@ private struct SceneStatusView: View {
 
 private struct SceneDecisionView: View {
     let request: DecisionRequest
+    let providerDisclosure: RemoteProviderDisclosure?
     let onAnswer: (DecisionChoice) -> Void
     let onDismiss: () -> Void
     @AccessibilityFocusState private var focusedChoice: DecisionChoice?
@@ -1231,14 +1261,25 @@ private struct SceneDecisionView: View {
                     Text("A decision is required")
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
-                    Text("Choose one of the actions offered by the requesting workflow. It will validate your answer before acting.")
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(.secondary)
+                    if let providerDisclosure {
+                        Text("Remote Anisette provider")
+                            .font(.headline)
+                        Text(verbatim: providerDisclosure.operatorOrigin)
+                        Text("This operator can receive your provider identifier, ADI state, and provisioning messages to supply Anisette for Apple sign-in.")
+                            .multilineTextAlignment(.center)
+                        Text("The full provider address can contain private information. Confirm that it contains no username, password, API key, token, or other authentication secret before approving.")
+                            .multilineTextAlignment(.center)
+                    } else {
+                        Text("Choose one of the actions offered by the requesting workflow. It will validate your answer before acting.")
+                            .multilineTextAlignment(.center)
+                            .foregroundColor(.secondary)
+                    }
                     ForEach(request.choices, id: \.self) { choice in
-                        Button(choice.sceneLabel) { onAnswer(choice) }
+                        let label = providerDisclosure != nil && choice == .approve ? "Confirm and approve" : choice.sceneLabel
+                        Button(label) { onAnswer(choice) }
                             .buttonStyle(.borderedProminent)
                             .frame(maxWidth: .infinity)
-                            .accessibilityLabel(choice.sceneLabel)
+                            .accessibilityLabel(label)
                             .accessibilityHint("Returns this choice to the requesting workflow for validation.")
                             .accessibilityFocused($focusedChoice, equals: choice)
                     }

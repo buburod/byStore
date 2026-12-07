@@ -13,6 +13,10 @@ final class BSTCFG0006PersistenceTests: XCTestCase {
         let repository = try fixture.makeRepository(store: store)
         let empty = try await repository.snapshot(fixture.scope)
         XCTAssertEqual(empty.providerRegistry, .empty)
+        let snapshots = try await repository.observeSnapshots(fixture.scope)
+        var updates = snapshots.makeAsyncIterator()
+        let observedInitial = try await updates.next()
+        XCTAssertEqual(observedInitial, empty, "M02 observation begins with its validated current snapshot")
 
         let registry = try ProviderRegistrySnapshot(entries: [
             ProviderRegistryEntry(
@@ -23,6 +27,8 @@ final class BSTCFG0006PersistenceTests: XCTestCase {
         let accepted = try await fixture.commit(registry, basedOn: empty, through: repository)
         XCTAssertEqual(accepted.providerRegistry, registry)
         XCTAssertEqual(accepted.revision.rawValue, 1)
+        let observedCommit = try await updates.next()
+        XCTAssertEqual(observedCommit, accepted, "Only the durable M02 commit is emitted")
         XCTAssertFalse(String(describing: accepted).contains("provider.example"))
         XCTAssertFalse(String(reflecting: accepted).contains("private-path"))
 

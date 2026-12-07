@@ -2100,6 +2100,7 @@ DeviceConnectivity need only the injected port and retain authority over their o
 ```swift
 protocol DecisionPort: Sendable {
     func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    func request(_ prompt: ProviderConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
 }
 ```
 
@@ -2115,6 +2116,12 @@ or answers across process death. The next live attempt must obtain fresh authori
 selection stays with the owning workflow. Password, OTP, PIN and pairing data stay on the protected input boundary.
 The workflow-facing labels in this contract describe outcomes. Use the delivered `Failure` / `FailureClassification`
 and its typed codes for this boundary. Do not duplicate the error envelope.
+
+For CON-M04 operator consent, a transient `ProviderConsentPrompt` pairs the same attempt-bound request with
+the owner's typed remote disclosure. APP-0015 carries it in the same scene assignment and validates the whole
+assignment before returning an answer. Adapters without this presentation support return `unavailable`. The
+generic request, answer and journal formats are unchanged. M04 validates and consumes the answer inside the
+exact activation invocation.
 
 ### Shared operation observation and recovery
 
@@ -2284,6 +2291,7 @@ durable preferences and P17 schema; business owners authorize effects.
 ```swift
 protocol ConfigurationPort: Sendable {
     func snapshot(_ scope: SettingScope) async throws -> ConfigSnapshot
+    func observeSnapshots(_ scope: SettingScope) async throws -> AsyncThrowingStream<ConfigSnapshot, Error>
     func preview(_ draft: ConfigDraft, expectedRevision: UInt64) async throws -> ChangePlan
     func commit(_ plan: ChangePlan) async throws -> ConfigSnapshot
     func importCandidate(_ file: ArtifactRef, scope: SettingScope) async throws -> ChangePlan
@@ -2308,6 +2316,13 @@ credential or session is stored in this metadata. Secrets cannot be imported her
 commits and outbox invalidations; validate whole candidate before commit. Cancellation before commit changes nothing;
 after commit return committed revision even if observer cancelled. M02 also validates every persisted snapshot against the complete active setting registry before returning it or using it as a commit base. That read validation covers each materialized row, schema version and full cross-field candidate with defaults; an invalid persisted snapshot yields an integrity failure and remains unchanged. M18 validates only its owner-specific projection; complete snapshot integrity belongs to M02. Services drain affected leases and restart according
 to each SET rule. Unknown keys retained only in an inert bounded compatibility map.
+
+`observeSnapshots` registers against one exact scope before reading and emits the fully validated current
+snapshot before later committed snapshots. The repository publishes only after durable commit and applies the same
+complete-snapshot integrity boundary as `snapshot`; it orders delivery by revision, terminates on conflicting
+same-revision state, and removes the subscription on cancellation. It is an owner observation contract, not polling,
+candidate preview, effect execution, or a second saved-state authority. An adapter that cannot provide the authoritative
+stream returns typed unavailable.
 
 **Dependencies:** M17. **Owned state / persistence:** P01,P17; [domain/storage rules](#domain-model-and-identity) refine
 identities and deletion. Forbidden: all unlisted feature dependencies and shared-policy violations above.
@@ -2552,7 +2567,7 @@ baseline:** [EV-06](#ev-06), [EV-07](#ev-07), [EV-24](#ev-24), [EV-32](#ev-32).
 mode; local remains a gated parity capability.
 
 ```swift
-protocol AnisettePort: Sendable {
+protocol AnisettePort: AnisettePreparationPort {
     func acquire(_ request: AnisetteRequest) async throws -> AnisetteLease
     func configure(_ candidate: ProviderConfiguration) async throws -> ProviderRevision
     func invalidate(_ scope: ProviderScope, reason: ProviderInvalidation) async
@@ -2571,6 +2586,45 @@ against one ADI blob. Remote HTTPS/WSS endpoint requires explicit operator conse
 rejection. Local acquisition verifies authenticated metadata/digests and approved libraries before execution. Cancel
 remote URLSession/WebSocket and dispose challenge; native calls drain under bounded executor before freeing. Unknown
 native bounds blocks local-mode qualification. Changed provider/header identity invalidates dependent sessions.
+
+**Presentation prerequisites (BST-ANI-0012, BST-APP-0031, BST-APP-0017).** The `AnisettePreparationPort` subset
+provides a saved registry observation, explicit bounded list refresh, current provider status, activation preview,
+submission, and transition readback. The registry observer reads the installation-global CFG-v1 snapshot via the
+same M02 instance used for account/provider settings. M04 subscribes through `ConfigurationPort.observeSnapshots`
+while registry observers exist, after registering its M02 stream and before its scoped read completes. It keeps one
+upstream subscription for all current M04 observers, accepts only the newer exact installation-global revision, and
+reports regressed or conflicting observations as a typed fail-closed state while retaining the last accepted saved
+rows. Cancelling the last M04 observer cancels that upstream subscription; a later observer starts a new lifetime and
+stale task callbacks are ignored. SET-103 disables server-list retrieval only. Offline,
+unavailable, refreshing, failed, and successful empty results remain distinct. Fetches use SET-010 and the
+existing strict registry parser. Their last-good candidate is labeled with its source configuration revision
+and cannot change the saved registry, establish provider eligibility or authorize selection. Later ANI-0009
+owns live retrieval; APP-0032 composes the actual remote path.
+
+M04 reports availability from its runtime authority for the exact provider scope and selection. Local capability
+remains visible with separate implementation, technical qualification, rights, execution gate and current owner
+authorization statuses. A missing runtime yields unknown status. Fresh matching evidence is required immediately
+before acquisition, and the selected runtime enforces it at actual use. ANI-0006/0008 and APP-0036 keep
+the real native and composition work; the preparation workflow supplies no native or licensing authority.
+
+An activation preview binds one M04 owner and operation/attempt to its current provider scope, target identity,
+owner status revision and independent generations, M02's saved account/provider snapshot and installation-global
+registry revision, and the existing monotonic deadline. M02's Interactive/Raw session and ChangePlan remain
+the only configuration edit and commit path. M02 can save a preference before activation. M04 derives a remote
+disclosure from the exact selected saved endpoint and independently verified row/ProviderID mapping. Consent
+identifies the operator by origin and binds the full normalized endpoint digest. It describes the provider
+identifier, ADI state and provisioning messages used to supply Anisette for Apple sign-in. Approving the foreground
+prompt confirms the full address contains no embedded credentials. The origin can be shown at the consent boundary;
+the endpoint path, query and all private identities stay out of textual diagnostics.
+
+M04 consumes one preview before waiting on its own request. It rechecks changes to disclosure, settings,
+registry, generation and eligibility before drain and before dispatch. The runtime fences and drains the exact
+old generation without releasing borrowers prematurely. Its final authority compares the exact transition and
+current revisions, gates and drain before activation, and returns a matching receipt. A definitive noncommit
+may close only that drain; partial or unknown effects keep the scope fenced for owner reconciliation. A known
+commit survives cancellation of its observer. Per-owner status ordering and the active provider generation
+survive temporary absence within the workflow lifetime. The runtime owns restoration of its durable authority
+under ANI-0001. No durable provider repository or production registration is added by the prerequisite correction.
 
 **Dependencies:** M02,M08,M17. **Owned state / persistence:** P03; [domain/storage rules](#domain-model-and-identity)
 refine identities and deletion. Forbidden: all unlisted feature dependencies and shared-policy violations above.

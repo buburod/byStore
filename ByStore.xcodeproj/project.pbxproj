@@ -41,6 +41,9 @@
 		F40B28E6F07379E6DF57DBCD /* ByStoreWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = C0E6156C58E32D12055CC40E /* ByStoreWidgetShared */; };
 		F015AA010000000000000001 /* SceneRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F015AA020000000000000002 /* SceneRouter.swift */; };
 		F015AA030000000000000003 /* BSTAPP0015Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F015AA040000000000000004 /* BSTAPP0015Tests.swift */; };
+		D017A0000000000000000002 /* ProviderSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D017A0000000000000000001 /* ProviderSettingsView.swift */; };
+		D017A0000000000000000007 /* ProviderSettingsPresentationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D017A0000000000000000006 /* ProviderSettingsPresentationModel.swift */; };
+		D017A0000000000000000005 /* BSTAPP0017Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D017A0000000000000000004 /* BSTAPP0017Tests.swift */; };
 		B016A0000000000000000001 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B016A0000000000000000002 /* AccountView.swift */; };
 		B016A0000000000000000003 /* BSTAPP0016Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B016A0000000000000000004 /* BSTAPP0016Tests.swift */; };
 		C160A0000000000000000001 /* BSTAPP0016AccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C160A0000000000000000002 /* BSTAPP0016AccessibilityUITests.swift */; };
@@ -130,6 +133,9 @@
 		A03800000000000000000010 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F015AA020000000000000002 /* SceneRouter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneRouter.swift; sourceTree = "<group>"; };
 		F015AA040000000000000004 /* BSTAPP0015Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0015Tests.swift; sourceTree = "<group>"; };
+		D017A0000000000000000001 /* ProviderSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderSettingsView.swift; sourceTree = "<group>"; };
+		D017A0000000000000000006 /* ProviderSettingsPresentationModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderSettingsPresentationModel.swift; sourceTree = "<group>"; };
+		D017A0000000000000000004 /* BSTAPP0017Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0017Tests.swift; sourceTree = "<group>"; };
 		B016A0000000000000000002 /* AccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		B016A0000000000000000004 /* BSTAPP0016Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0016Tests.swift; sourceTree = "<group>"; };
 		C160A0000000000000000002 /* BSTAPP0016AccessibilityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0016AccessibilityUITests.swift; sourceTree = "<group>"; };
@@ -341,6 +347,7 @@
 			children = (
 				F015AA040000000000000004 /* BSTAPP0015Tests.swift */,
 				B016A0000000000000000004 /* BSTAPP0016Tests.swift */,
+				D017A0000000000000000004 /* BSTAPP0017Tests.swift */,
 			);
 			name = UI;
 			path = UI;
@@ -351,11 +358,22 @@
 			children = (
 				DEB31A108B205E3A9062E7B5 /* App */,
 				B016A0000000000000000005 /* Account */,
+				D017A0000000000000000003 /* Settings */,
 				A03800000000000000000102 /* Configuration */,
 				A03800000000000000000103 /* Resources */,
 			);
 			name = ByStore;
 			path = ByStore;
+			sourceTree = "<group>";
+		};
+		D017A0000000000000000003 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				D017A0000000000000000001 /* ProviderSettingsView.swift */,
+				D017A0000000000000000006 /* ProviderSettingsPresentationModel.swift */,
+			);
+			name = Settings;
+			path = Features/Settings;
 			sourceTree = "<group>";
 		};
 		A03800000000000000000102 /* Configuration */ = {
@@ -641,6 +659,7 @@
 				A03800000000000000000203 /* BSTAPP0038Tests.swift in Sources */,
 				F015AA030000000000000003 /* BSTAPP0015Tests.swift in Sources */,
 				B016A0000000000000000003 /* BSTAPP0016Tests.swift in Sources */,
+				D017A0000000000000000005 /* BSTAPP0017Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -658,6 +677,8 @@
 			files = (
 				6F2528527544DAA1101502D8 /* ByStoreApp.swift in Sources */,
 				F015AA010000000000000001 /* SceneRouter.swift in Sources */,
+				D017A0000000000000000002 /* ProviderSettingsView.swift in Sources */,
+				D017A0000000000000000007 /* ProviderSettingsPresentationModel.swift in Sources */,
 				B016A0000000000000000001 /* AccountView.swift in Sources */,
 				A05C00000000000000000005 /* AppComposition.swift in Sources */,
 				A06C00000000000000000001 /* AppShellLifecycle.swift in Sources */,

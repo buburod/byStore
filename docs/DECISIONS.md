@@ -495,6 +495,13 @@ downloads/executes absent opaque libraries; provider trust cannot be inferred.
 **Consequences:** No auto failover or cross-account blob reuse; fresh exchange OTP, immutable headers, generation
 invalidation, scoped retention. Source default local=true deliberately overridden safely.
 
+**APP-0017 contract clarification.** CON-M04 exposes an owner-validated preparation subset before live provider
+integration. ADR-029's exact endpoint, registry revision and ProviderID mapping bind the typed disclosure carried
+by the existing DecisionPort and scene broker. M04 checks it against the current saved settings and runtime state,
+owns drain and final admission, and exposes a separate activation receipt. Server-list candidates and local
+capability reports confer no authority. The native, rights, remote transport, durable owner and production
+composition allocations and gates retain their accepted scope.
+
 **Relevant source evidence:** [EV-08](ARCHITECTURE.md#ev-08), [EV-07](ARCHITECTURE.md#ev-07). The accepted mission
 constraints additionally derive from the user instruction recorded in Architecture purpose/scope.
 
