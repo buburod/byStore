@@ -131,9 +131,9 @@ final class ResourceRecoveryStoreTests: XCTestCase {
         let oldWriter = fixture.makeStore()
         let oldReadiness = try await oldWriter.open(fixture.schemaV1)
         if case .ready = oldReadiness { XCTFail("A V1 writer must never attach after V2 intent or marker") }
-        let unknown = try StoreSchema(id: fixture.schemaID, version: 6, minimumReadableVersion: 1)
+        let unknown = try StoreSchema(id: fixture.schemaID, version: 8, minimumReadableVersion: 1)
         let unknownReadiness = try await fixture.makeStore().open(unknown)
-        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 6))
+        XCTAssertEqual(unknownReadiness, .unsupportedSchema(actualVersion: 8))
     }
 
     func testV1JournalReplayAndConsumerCursorSurviveWriterProtocolUpgrade() async throws {

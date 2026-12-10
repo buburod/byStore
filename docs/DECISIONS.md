@@ -18,7 +18,7 @@ integration/redistribution can remain conditional or blocked; no license grant o
 No other ADR body was rewritten and no decision IDs were added or renumbered in Phase 1.6.
 The BST-PST-0006 contract review added ADR-027. The BST-CFG-0003 boundary review adds ADR-028. The
 BST-CFG-0006 identity, endpoint and persistence review adds ADR-029. The current register has
-**29 ACCEPTED / 0 PROPOSED / 0 PENDING**.
+**30 ACCEPTED / 0 PROPOSED / 0 PENDING**. ADR-030 is accepted as an architectural contract; qualification remains separate.
 
 Every accepted-contract change
 follows [Structure change control](STRUCTURE.md#documentation-authority-and-contract-change-control); do not silently
@@ -58,6 +58,7 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-027 — Owner-attested protected resource recovery](#adr-027)         | ACCEPTED | CON-M17 recovery extension and CON-M01 composition |
 | [ADR-028 — Configuration and owner generation admission](#adr-028)       | ACCEPTED | CON-M01/M02/M03/M10/M17 writer and startup allocation |
 | [ADR-029 — Typed Anisette provider registry identity](#adr-029)           | ACCEPTED | CON-M02/M04/M17 typed registry, consent and persistence |
+| [ADR-030 — Protected identity key-copy handoff](#adr-030)              | ACCEPTED | M06-owned protected admission and one-use encrypted handoff; qualification separate |
 
 <a id="adr-001"></a>
 
@@ -1383,3 +1384,68 @@ closure and installation. No DG-002–010 component or artifact permission is co
 The owner retains the applicable legal and administrative decisions. Keep the SideSign inherited source spans,
 kit README terms, selected native closure, incompatible Unicorn portions, opaque ADI bytes and third-party asset,
 companion, operator and IPA rights gated as recorded by ADR-025.
+
+<a id="adr-030"></a>
+
+## ADR-030 — Protected identity key-copy handoff
+
+**Status:** ACCEPTED. **Qualification:** Runtime and protected-store qualification remain separate implementation gates.
+
+**Context:** BST-APP-0018 needs distinct user-facing protected export and protected key-copy semantics. The existing
+M06/M17 path already provides encrypted PKCS#12 output and one-use `ExportLease` protection. ADR-017 prohibits
+plaintext private-key export and plaintext clipboard fallback.
+
+**Options considered:**
+
+1. Keep key-copy permanently unavailable and expose only protected export.
+2. Define a distinct M06-authorized protected key-copy handoff over the existing protected export infrastructure.
+3. Copy private-key bytes or a reversible unencrypted payload to the clipboard.
+
+**Decision:** Reject option 3. Protected export creates a user-directed encrypted PKCS#12 artifact through the existing
+export flow. Protected key-copy is a separately named, operation-specific delivery of the same encrypted identity
+container to one exact M06-admitted protected recipient. Its purpose, consent, destination binding, and completion
+receipt are distinct; its codec, encryption, staging, lease, protected-file output and cleanup machinery are shared
+with protected export. It is not a clipboard write. No raw private-key bytes, plaintext P12, private-key text,
+reversible secret, or bearer capability is placed on the general clipboard, in logs, previews, diagnostics, or
+presentation snapshots. Do not introduce a second key store, authority registry, cryptographic format, codec, or
+export mechanism.
+
+**Authoritative destination admission:** M06 alone decides whether the exact proposed destination/recipient is eligible
+for this operation. It may admit only a destination that its current owner policy and the existing M17 protected-file
+adapter can serve as an encrypted PKCS#12 handoff with an exact recipient-bound, expiring, one-use `ExportLease`.
+Unsupported, unavailable, changed, or unbound destinations fail closed. A destination enum, picker result, caller
+assertion, URL/path, or recipient identifier is input to that policy and never evidence that a destination is safe.
+Presentation cannot make or cache a safety classification. Admission does not assert that the recipient is trusted;
+it only permits the exact protected transfer to that recipient under the lease. The general clipboard is never
+admissible. M06 uses its existing owner policy and M17 adapter; no second admission authority or registry is created.
+
+**Authorization and handoff boundary:** Consent is explicit, operation-specific and bound to the exact identity and
+identity/inventory revisions, installation/account/team scope, current generations, operation/attempt, admitted
+destination/recipient, encrypted format and deadline. M06 verifies the answer against its live pending
+`DecisionPort` request and consumes it exactly once; a Boolean flag or caller-created approval value is insufficient.
+Immediately before the first irreversible output handoff, after any suspension and while serialized against identity
+mutation, M06 revalidates the current identity and inventory revisions, exact scope and generations, current owner
+operation, destination admission and recipient, consumed consent state, deadline, and the exact `ExportLease` authority
+including owner, purpose, recipient, destination, format, operation, scope, generations, expiry and unspent/unrevoked
+state. M17 atomically claims the matching lease immediately at protected output access. No bytes are handed off if a
+binding changed or the lease cannot be claimed. A stale record, scope/generation/destination change, cancellation,
+expiry, revocation or replay fails closed. Reconciliation of an unknown outcome is exact and cannot issue a second
+output.
+
+**Lifecycle and security:** The existing encrypted container and system protection primitives are reused. The lease is
+short-lived and operation-owned. Expiry, cancellation or revocation blocks new borrows; an active borrow drains before
+cleanup. Cleanup failure retains protected recovery evidence and never downgrades to plaintext. M06 remains the sole
+identity/key owner and serializes transfer with key mutation. A receipt contains no key or file bytes. A prior
+authorization never creates another output.
+
+**Consequences:** CON-M06 and its public Domain contract expose owner-mediated destination admission and protected
+handoff while retaining the shared M17 `ExportLease` boundary. BST-APP-0018 acceptance criteria and roadmap dependencies
+must require the owner policy, exact binding, revalidation, replay rejection and production evidence. Tests cover
+identity/scope/revision/generation/operation/destination binding, operation-specific consent, single-use and replay,
+cancellation, expiry/revocation, borrow draining, cleanup failure, unknown outcomes and redaction. T04/T15 and
+app-hosted runtime qualification remain separate gates. This architectural acceptance does not claim that a production
+M06 adapter or handoff is already implemented or qualified.
+
+**Approval condition:** The architectural direction is accepted with the destination policy, shared-infrastructure
+distinction and immediate pre-handoff revalidation requirements above. No additional security exception or authority is
+created.

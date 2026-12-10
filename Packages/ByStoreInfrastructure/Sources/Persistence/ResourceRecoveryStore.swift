@@ -449,6 +449,45 @@ private struct RecoveryOwnerReferenceFingerprint: Codable, Sendable {
     let revision: RecoveryOwnerReferenceRevisionFingerprint
 }
 
+enum RecoveryOwnerInventoryOrdering {
+    static func fingerprint(_ entry: RecoveryOwnerReference) throws -> String {
+        let sourceKind: String
+        let sourceIdentity: String
+        switch entry.source {
+        case .committed(let key):
+            sourceKind = "committed"
+            sourceIdentity = try PrivatePersistenceKey.record(key)
+        case .retained(let key):
+            sourceKind = "retained"
+            sourceIdentity = try PrivatePersistenceKey.record(key)
+        case .staged(let operation):
+            sourceKind = "staged"
+            sourceIdentity = digest(try RecoveryRecordCodec.canonicalEncode(operation))
+        case .pendingRecovery(let operation):
+            sourceKind = "pendingRecovery"
+            sourceIdentity = digest(try RecoveryRecordCodec.canonicalEncode(operation))
+        }
+        let material = RecoveryOwnerReferenceFingerprint(
+            resource: JournalRecoveryResourceArchive(entry.resource),
+            holder: entry.holder.rawValue,
+            sourceKind: sourceKind,
+            sourceIdentity: sourceIdentity,
+            revision: RecoveryOwnerReferenceRevisionFingerprint(
+                schemaID: entry.committedRevision.schemaID.rawValue,
+                schemaVersion: entry.committedRevision.schemaVersion,
+                scope: entry.committedRevision.scope,
+                generations: entry.committedRevision.generations,
+                value: entry.committedRevision.value
+            )
+        )
+        return digest(try RecoveryRecordCodec.canonicalEncode(material))
+    }
+
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
 /// Exact logical identity plus a conservative physical conflict key. Until the storage
 /// authorities can certify distinct namespaces, root and namespace labels cannot split a fence.
 struct RecoveryPhysicalResourceIdentity: Codable, Hashable, Sendable,
@@ -478,6 +517,16 @@ struct RecoveryPhysicalResourceIdentity: Codable, Hashable, Sendable,
         resourceID: UUID
     ) throws {
         let partitionStorage: RecoveryStorage = storage == .vault ? .vault : .files(rootID: rootID ?? .zero)
+        let validGenerations: Bool
+        if family == .signingKeys {
+            validGenerations = generations.session == nil
+                && generations.device == nil
+                && generations.pairing == nil
+                && ((scope.accountID != nil) == (generations.account != nil))
+                && ((scope.teamID != nil) == (generations.team != nil))
+        } else {
+            validGenerations = true
+        }
         guard (try? StoreRevision(
                 schemaID: StoreSchemaID(rawValue: UUID.zero),
                 schemaVersion: 1,
@@ -486,6 +535,7 @@ struct RecoveryPhysicalResourceIdentity: Codable, Hashable, Sendable,
                 value: 1
               )) != nil,
               (try? RecoveryPartition(family: family, scope: scope, storage: partitionStorage)) != nil,
+              validGenerations,
               (storage == .vault ? rootID == nil : namespaceDigest == nil),
               namespaceDigest.map(Self.validDigest) ?? true else {
             throw ResourceRecoveryStoreFailure.make(.invalidInput, scope: scope)
@@ -748,7 +798,24 @@ extension OwnerStoreRecord {
             } else {
                 index.uncertainFamilies.insert(.configurationRetainedArtifacts)
             }
-        case .identity: index.uncertainFamilies.insert(.signingKeys)
+        case .identity:
+            // Legacy metadata has no exact protected-key reference, so it remains unresolved.
+            index.uncertainFamilies.formUnion([.signingKeys, .identityFiles])
+        case .identityKeyBinding(let value):
+            // The exact vault reference is protected. Certificate DER still has no owner-bound
+            // file mapping, so identity-file release remains conservatively blocked.
+            index.add(value.keyReference)
+            index.uncertainFamilies.insert(.identityFiles)
+        case .identityLifecycle(let value):
+            // Lifecycle snapshots add exact operation-owned references. A terminal owner fact
+            // does not erase the identity row's separate hold; protected output remains held
+            // until M06 records a verified cleanup receipt.
+            let resourceStillOwned = value.state != .cleaned
+                && !(value.kind == .keyRetirement && value.state == .revoked)
+            if resourceStillOwned {
+                if let keyReference = value.keyReference { index.add(keyReference) }
+                if let protectedFile = value.protectedFile { index.add(protectedFile) }
+            }
         case .profileSet: index.uncertainFamilies.insert(.provisioningFiles)
         case .configuration, .teamMembership, .portalSnapshot, .device, .installedApplication,
              .catalogApplication, .operation, .notificationProjection, .widgetProjection,
@@ -3296,36 +3363,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
                       entry.committedRevision.value > 0 else {
                     throw ResourceRecoveryStoreFailure.make(.userRejected, scope: partition.scope)
                 }
-                let sourceKind: String
-                let sourceIdentity: String
-                switch entry.source {
-                case .committed(let key):
-                    sourceKind = "committed"
-                    sourceIdentity = try PrivatePersistenceKey.record(key)
-                case .retained(let key):
-                    sourceKind = "retained"
-                    sourceIdentity = try PrivatePersistenceKey.record(key)
-                case .staged(let operation):
-                    sourceKind = "staged"
-                    sourceIdentity = Self.digest(try RecoveryRecordCodec.canonicalEncode(operation))
-                case .pendingRecovery(let operation):
-                    sourceKind = "pendingRecovery"
-                    sourceIdentity = Self.digest(try RecoveryRecordCodec.canonicalEncode(operation))
-                }
-                let material = RecoveryOwnerReferenceFingerprint(
-                    resource: JournalRecoveryResourceArchive(entry.resource),
-                    holder: entry.holder.rawValue,
-                    sourceKind: sourceKind,
-                    sourceIdentity: sourceIdentity,
-                    revision: RecoveryOwnerReferenceRevisionFingerprint(
-                        schemaID: entry.committedRevision.schemaID.rawValue,
-                        schemaVersion: entry.committedRevision.schemaVersion,
-                        scope: entry.committedRevision.scope,
-                        generations: entry.committedRevision.generations,
-                        value: entry.committedRevision.value
-                    )
-                )
-                return Self.digest(try RecoveryRecordCodec.canonicalEncode(material))
+                return try RecoveryOwnerInventoryOrdering.fingerprint(entry)
             }
             guard zip(fingerprints, fingerprints.dropFirst()).allSatisfy({ $0 < $1 }),
                   fingerprints.first.map({ first in previousFingerprint.map { $0 < first } ?? true }) ?? true else {

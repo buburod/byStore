@@ -80,7 +80,13 @@ public struct RecoveryPartition: Hashable, Sendable, CustomStringConvertible, Cu
                 && scope.appID == nil && scope.sourceID == nil
         case .anisetteState:
             validScope = scope.teamID == nil && scope.deviceID == nil && scope.appID == nil && scope.sourceID == nil
-        case .signingKeys, .provisioningFiles:
+        case .signingKeys:
+            // M06 inventories installation-, account-, or team-owned keys. A team requires an
+            // account, while installation/account keys have no team member in their exact scope.
+            // Identity inventories exclude device, app, and source scope.
+            validScope = scope.deviceID == nil && scope.appID == nil && scope.sourceID == nil
+                && (scope.teamID == nil || scope.accountID != nil)
+        case .provisioningFiles:
             validScope = scope.accountID != nil && scope.teamID != nil
         case .pairingState, .selfUpdateHandoff:
             validScope = scope.deviceID != nil

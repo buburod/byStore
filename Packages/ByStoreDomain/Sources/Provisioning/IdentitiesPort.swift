@@ -67,6 +67,10 @@ private enum IdentityContractFailure {
     static func rejected(operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
         make(.userRejected, domain: .userInteraction, operation: operation, scope: scope)
     }
+
+    static func unavailable(scope: Scope? = nil) -> Failure {
+        make(.unavailable, phase: .observing, scope: scope)
+    }
 }
 
 func isSafeIdentityTeam(_ value: AppleTeamID) -> Bool {
@@ -157,6 +161,457 @@ public struct IdentityRevision: Hashable, Sendable {
     public init(rawValue: UInt64) throws {
         guard rawValue > 0 else { throw IdentityContractFailure.invalid() }
         self.rawValue = rawValue
+    }
+}
+
+/// Monotonic revision of one exact identity-owner inventory. It is separate from per-identity
+/// revisions so page traversal can detect membership changes without conflating record versions.
+public struct IdentityInventoryRevision: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let rawValue: UInt64
+
+    public init(rawValue: UInt64) throws {
+        guard rawValue > 0 else { throw IdentityContractFailure.invalid() }
+        self.rawValue = rawValue
+    }
+
+    public var description: String { "IdentityInventoryRevision(\(rawValue))" }
+    public var debugDescription: String { description }
+}
+
+private func isValidIdentityInventoryBinding(scope: Scope, generations: ContextGenerations) -> Bool {
+    let hasAccount = scope.accountID != nil
+    let hasTeam = scope.teamID != nil
+    return scope.deviceID == nil
+        && scope.appID == nil
+        && scope.sourceID == nil
+        && generations.session == nil
+        && generations.device == nil
+        && generations.pairing == nil
+        && (!hasTeam || hasAccount)
+        && (hasAccount == (generations.account != nil))
+        && (hasTeam == (generations.team != nil))
+}
+
+/// A selected entry from one revision-pinned M06 inventory. The value identifies a candidate for
+/// exact owner inspection; it is not proof of trust, key availability or signing authority.
+public struct IdentityReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let identityID: IdentityID
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let inventoryRevision: IdentityInventoryRevision
+    public let identityRevision: IdentityRevision
+
+    public init(
+        identityID: IdentityID,
+        scope: Scope,
+        generations: ContextGenerations,
+        inventoryRevision: IdentityInventoryRevision,
+        identityRevision: IdentityRevision
+    ) throws {
+        guard isValidIdentityInventoryBinding(scope: scope, generations: generations) else {
+            throw IdentityContractFailure.invalid(scope: scope)
+        }
+        self.identityID = identityID
+        self.scope = scope
+        self.generations = generations
+        self.inventoryRevision = inventoryRevision
+        self.identityRevision = identityRevision
+    }
+
+    public var description: String { "IdentityReference(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Distinguishes making an encrypted portable identity artifact available to the user from a
+/// one-operation delivery to an M06-admitted protected recipient. Both paths use the existing
+/// encrypted PKCS#12 and M17 export-lease machinery; neither represents plaintext key copying.
+public enum IdentityProtectedTransferPurpose: String, CaseIterable, Hashable, Sendable {
+    case portableExport
+    case protectedKeyCopy
+}
+
+/// A presentation-proposed destination. The enum and opaque recipient ID are inputs to M06's
+/// policy; neither this value nor an OS picker result classifies a destination as protected.
+public struct IdentityProtectedDestinationRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let identity: IdentityReference
+    public let operation: OperationIdentity
+    public let purpose: IdentityProtectedTransferPurpose
+    public let destination: ExportProtection.Destination
+    public let recipientID: UUID
+    public let format: ExportProtection.Format
+    public let deadline: MonotonicDeadline
+
+    public init(
+        identity: IdentityReference,
+        operation: OperationIdentity,
+        purpose: IdentityProtectedTransferPurpose,
+        destination: ExportProtection.Destination,
+        recipientID: UUID,
+        format: ExportProtection.Format = .pkcs12Identity,
+        deadline: MonotonicDeadline
+    ) throws {
+        guard format == .pkcs12Identity else {
+            throw IdentityContractFailure.invalid(operation: operation, scope: identity.scope)
+        }
+        self.identity = identity
+        self.operation = operation
+        self.purpose = purpose
+        self.destination = destination
+        self.recipientID = recipientID
+        self.format = format
+        self.deadline = deadline
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        guard !Task.isCancelled else {
+            throw IdentityContractFailure.cancelled(operation: operation, scope: identity.scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw IdentityContractFailure.expired(operation: operation, scope: identity.scope)
+        }
+    }
+
+    public var description: String { "IdentityProtectedDestinationRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// An admission returned only by the M06 owner policy for one exact request. It is an
+/// observation of owner admission, not a bearer capability or proof that the recipient is trusted.
+/// M06 must look up and revalidate this admission against its live operation before transfer.
+public struct IdentityProtectedDestinationAdmission: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let request: IdentityProtectedDestinationRequest
+
+    public init(id: UUID, request: IdentityProtectedDestinationRequest) {
+        self.id = id
+        self.request = request
+    }
+
+    public var description: String { "IdentityProtectedDestinationAdmission(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Explicit, operation-specific consent returned by the existing DecisionPort. The M06 owner
+/// still verifies that this request is its live pending decision for this exact admission and
+/// atomically consumes it; constructing this value does not create owner authority.
+public struct IdentityProtectedTransferApproval: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let admission: IdentityProtectedDestinationAdmission
+    public let decisionRequest: DecisionRequest
+    public let answer: DecisionAnswer
+
+    public init(
+        admission: IdentityProtectedDestinationAdmission,
+        decisionRequest: DecisionRequest,
+        answer: DecisionAnswer
+    ) throws {
+        let binding = admission.request
+        guard decisionRequest.operationID == binding.operation.operationID,
+              decisionRequest.attemptID == binding.operation.attemptID,
+              decisionRequest.generations == binding.identity.generations,
+              decisionRequest.deadline == binding.deadline,
+              answer.requestID == decisionRequest.id,
+              answer.operationID == decisionRequest.operationID,
+              answer.attemptID == decisionRequest.attemptID,
+              answer.generations == decisionRequest.generations else {
+            throw IdentityContractFailure.stale(operation: binding.operation, scope: binding.identity.scope)
+        }
+        guard decisionRequest.choices.contains(.approve), answer.choice == .approve else {
+            throw IdentityContractFailure.rejected(operation: binding.operation, scope: binding.identity.scope)
+        }
+        self.admission = admission
+        self.decisionRequest = decisionRequest
+        self.answer = answer
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        try admission.request.validate(at: now)
+        guard decisionRequest.deadline == admission.request.deadline,
+              answer.requestID == decisionRequest.id,
+              answer.operationID == admission.request.operation.operationID,
+              answer.attemptID == admission.request.operation.attemptID,
+              answer.generations == admission.request.identity.generations else {
+            throw IdentityContractFailure.stale(
+                operation: admission.request.operation,
+                scope: admission.request.identity.scope
+            )
+        }
+        guard answer.choice == .approve, decisionRequest.choices.contains(.approve) else {
+            throw IdentityContractFailure.rejected(
+                operation: admission.request.operation,
+                scope: admission.request.identity.scope
+            )
+        }
+    }
+
+    public var description: String { "IdentityProtectedTransferApproval(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// M06 request for one encrypted identity transfer. M06 owns destination admission and verifies
+/// the live consent, identity revision, scope, generations and policy. `explicitConsent` on the
+/// generic ExportProtection is necessary for M17 but is never sufficient owner consent by itself.
+public struct IdentityProtectedTransferRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let approval: IdentityProtectedTransferApproval
+    public let protection: ExportProtection
+
+    public var identity: IdentityReference { approval.admission.request.identity }
+    public var operation: OperationIdentity { approval.admission.request.operation }
+    public var purpose: IdentityProtectedTransferPurpose { approval.admission.request.purpose }
+    public var destinationAdmission: IdentityProtectedDestinationAdmission { approval.admission }
+
+    public init(approval: IdentityProtectedTransferApproval, protection: ExportProtection) throws {
+        let binding = approval.admission.request
+        guard protection.owner == .identities,
+              protection.purpose == .identityExport,
+              protection.recipientID == binding.recipientID,
+              protection.destination == binding.destination,
+              protection.format == binding.format,
+              protection.mode == .encrypted else {
+            throw IdentityContractFailure.invalid(operation: binding.operation, scope: binding.identity.scope)
+        }
+        guard protection.explicitConsent else {
+            throw IdentityContractFailure.rejected(operation: binding.operation, scope: binding.identity.scope)
+        }
+        self.approval = approval
+        self.protection = protection
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        try approval.validate(at: now)
+        try protection.validate(
+            operation: operation,
+            scope: identity.scope,
+            generations: identity.generations,
+            at: now
+        )
+        let binding = approval.admission.request
+        guard protection.owner == .identities,
+              protection.purpose == .identityExport,
+              protection.recipientID == binding.recipientID,
+              protection.destination == binding.destination,
+              protection.format == .pkcs12Identity,
+              protection.mode == .encrypted,
+              protection.explicitConsent else {
+            throw IdentityContractFailure.stale(operation: operation, scope: identity.scope)
+        }
+    }
+
+    public var description: String { "IdentityProtectedTransferRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Receipt returned after M06 has revalidated and completed a protected handoff using the
+/// existing M17 ExportLease and protected-file output path. It carries no key or file bytes.
+public struct IdentityProtectedHandoffReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let identity: IdentityReference
+    public let operation: OperationIdentity
+    public let purpose: IdentityProtectedTransferPurpose
+    public let destination: ExportProtection.Destination
+    public let recipientID: UUID
+    public let exportLeaseID: UUID
+    public let completedAt: MonotonicInstant
+
+    public init(
+        id: UUID,
+        request: IdentityProtectedTransferRequest,
+        exportLeaseID: UUID,
+        completedAt: MonotonicInstant
+    ) {
+        self.id = id
+        self.identity = request.identity
+        self.operation = request.operation
+        self.purpose = request.purpose
+        self.destination = request.destinationAdmission.request.destination
+        self.recipientID = request.destinationAdmission.request.recipientID
+        self.exportLeaseID = exportLeaseID
+        self.completedAt = completedAt
+    }
+
+    public var description: String { "IdentityProtectedHandoffReceipt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Exact account/team/installation partition and current durable generations to enumerate.
+/// Session and device generations are intentionally excluded: this is a durable owner view.
+public struct IdentityInventoryRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let after: IdentityInventoryCursor?
+
+    public init(scope: Scope, generations: ContextGenerations, after: IdentityInventoryCursor? = nil) throws {
+        guard isValidIdentityInventoryBinding(scope: scope, generations: generations) else {
+            throw IdentityContractFailure.invalid(scope: scope)
+        }
+        guard after.map({ $0.scope == scope && $0.generations == generations }) ?? true else {
+            throw IdentityContractFailure.stale(scope: scope)
+        }
+        self.scope = scope
+        self.generations = generations
+        self.after = after
+    }
+
+    public var description: String { "IdentityInventoryRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Opaque continuation owned by the M06 inventory producer. It is bound to the exact partition,
+/// durable generations and collection revision; it is not a reusable authorization token.
+public struct IdentityInventoryCursor: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let inventoryRevision: IdentityInventoryRevision
+    public let scannedCount: UInt64
+    public let lastIdentityID: IdentityID
+
+    public init(
+        id: UUID,
+        scope: Scope,
+        generations: ContextGenerations,
+        inventoryRevision: IdentityInventoryRevision,
+        scannedCount: UInt64,
+        lastIdentityID: IdentityID
+    ) throws {
+        guard id != Self.zeroUUID,
+              scannedCount > 0,
+              isValidIdentityInventoryBinding(scope: scope, generations: generations) else {
+            throw IdentityContractFailure.invalid(scope: scope)
+        }
+        self.id = id
+        self.scope = scope
+        self.generations = generations
+        self.inventoryRevision = inventoryRevision
+        self.scannedCount = scannedCount
+        self.lastIdentityID = lastIdentityID
+    }
+
+    public var description: String { "IdentityInventoryCursor(<redacted>)" }
+    public var debugDescription: String { description }
+
+    private static var zeroUUID: UUID {
+        UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    }
+}
+
+/// Owner-issued terminal proof that every page for this exact inventory revision was traversed.
+/// This immutable value does not independently grant an operation or resource authority.
+public struct IdentityInventoryAttestation: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let id: UUID
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let inventoryRevision: IdentityInventoryRevision
+    public let scannedCount: UInt64
+
+    public init(
+        id: UUID,
+        scope: Scope,
+        generations: ContextGenerations,
+        inventoryRevision: IdentityInventoryRevision,
+        scannedCount: UInt64
+    ) {
+        self.id = id
+        self.scope = scope
+        self.generations = generations
+        self.inventoryRevision = inventoryRevision
+        self.scannedCount = scannedCount
+    }
+
+    public var description: String { "IdentityInventoryAttestation(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum IdentityInventoryIssue: String, Hashable, Sendable {
+    case partial
+    case unavailable
+    case stale
+    case conflicting
+    case accessDenied
+    case corrupt
+    case unsupported
+}
+
+public enum IdentityInventoryPageEnd: Hashable, Sendable {
+    case next(IdentityInventoryCursor)
+    case complete(IdentityInventoryAttestation)
+    case incomplete(IdentityInventoryIssue)
+}
+
+/// Bounded, deterministic pages from one exact owner inventory. Only `.complete` attests that the
+/// entire collection, including an empty collection, was traversed. Incomplete pages are not
+/// accepted as a replacement for a prior complete presentation.
+public struct IdentityInventoryPage: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let capacity = 128
+
+    public let request: IdentityInventoryRequest
+    public let inventoryRevision: IdentityInventoryRevision
+    public let entries: [IdentityReference]
+    public let end: IdentityInventoryPageEnd
+
+    public init(
+        request: IdentityInventoryRequest,
+        inventoryRevision: IdentityInventoryRevision,
+        entries: [IdentityReference],
+        end: IdentityInventoryPageEnd
+    ) throws {
+        let scope = request.scope
+        guard entries.count <= Self.capacity,
+              Set(entries.map(\.identityID)).count == entries.count,
+              zip(entries, entries.dropFirst()).allSatisfy({ pair in
+                  pair.0.identityID.rawValue.uuidString < pair.1.identityID.rawValue.uuidString
+              }) else {
+            throw IdentityContractFailure.invalid(scope: scope)
+        }
+        guard entries.allSatisfy({ $0.scope == scope }) else {
+            throw IdentityContractFailure.stale(scope: scope)
+        }
+        guard entries.allSatisfy({ $0.generations == request.generations }) else {
+            throw IdentityContractFailure.stale(scope: scope)
+        }
+        guard entries.allSatisfy({ $0.inventoryRevision == inventoryRevision }) else {
+            throw IdentityContractFailure.stale(scope: scope)
+        }
+        if let after = request.after {
+            guard after.inventoryRevision == inventoryRevision,
+                  entries.first.map({ $0.identityID.rawValue.uuidString > after.lastIdentityID.rawValue.uuidString }) ?? true else {
+                throw IdentityContractFailure.stale(scope: scope)
+            }
+        }
+        let (total, overflow) = (request.after?.scannedCount ?? 0).addingReportingOverflow(UInt64(entries.count))
+        guard !overflow else { throw IdentityContractFailure.invalid(scope: scope) }
+        switch end {
+        case .next(let cursor):
+            guard !entries.isEmpty,
+                  cursor.scope == scope,
+                  cursor.generations == request.generations,
+                  cursor.inventoryRevision == inventoryRevision,
+                  cursor.scannedCount == total,
+                  cursor.lastIdentityID == entries.last?.identityID,
+                  cursor.id != request.after?.id else {
+                throw IdentityContractFailure.stale(scope: scope)
+            }
+        case .complete(let attestation):
+            guard attestation.id != Self.zeroUUID,
+                  attestation.scope == scope,
+                  attestation.generations == request.generations,
+                  attestation.inventoryRevision == inventoryRevision,
+                  attestation.scannedCount == total else {
+                throw IdentityContractFailure.stale(scope: scope)
+            }
+        case .incomplete:
+            break
+        }
+        self.request = request
+        self.inventoryRevision = inventoryRevision
+        self.entries = entries
+        self.end = end
+    }
+
+    public var description: String { "IdentityInventoryPage(<redacted>)" }
+    public var debugDescription: String { description }
+
+    private static var zeroUUID: UUID {
+        UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
     }
 }
 
@@ -596,6 +1051,30 @@ public struct IdentityReport: Hashable, Sendable, CustomStringConvertible, Custo
     }
 
     public var description: String { "IdentityReport(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Private M06-to-M17 persistence binding for one identity's protected signing key.
+/// `IdentityReport` intentionally remains free of vault references; this record keeps the exact
+/// SecretRef beside that report in the same owner transaction. It contains no key bytes and is
+/// not signing authority. M06 must still revalidate current identity and vault state before use.
+public struct IdentityKeyBindingRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let identity: IdentityReport
+    public let keyReference: SecretRef
+
+    public init(identity: IdentityReport, keyReference: SecretRef) throws {
+        try keyReference.validate(
+            owner: .identities,
+            purpose: .signingKey,
+            scope: identity.scope,
+            generations: identity.generations,
+            protectionClass: .signingKey
+        )
+        self.identity = identity
+        self.keyReference = keyReference
+    }
+
+    public var description: String { "IdentityKeyBindingRecord(<redacted>)" }
     public var debugDescription: String { description }
 }
 
@@ -1131,6 +1610,12 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
 /// M06 public boundary. Implementations serialize key mutations, validate frozen bindings before
 /// effects and retain last-good state until a complete, validated result is available.
 public protocol IdentitiesPort: Sendable {
+    /// Enumerates one exact account/team/installation partition in bounded pages. The owner pins
+    /// every page to the same collection revision and durable generations.
+    func enumerate(_ request: IdentityInventoryRequest) async throws -> IdentityInventoryPage
+    /// Inspects the exact listing entry. Implementations reject a stale inventory or identity
+    /// revision rather than silently following a changed record.
+    func inspect(_ reference: IdentityReference) async throws -> IdentityReport
     func acquire(_ request: IdentityAcquisition, session: SessionLease) async throws -> IdentityID
     func resolve(_ selection: IdentitySelection, context: FrozenContext) async throws -> SigningLease
     func inspect(_ id: IdentityID, policy: IdentityPolicy) async throws -> IdentityReport
@@ -1138,5 +1623,53 @@ public protocol IdentitiesPort: Sendable {
     func importCandidate(_ input: ProtectedIdentityInput) async throws -> IdentityCandidate
     func stageTransfer(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> OwnerApprovedIdentityBatch
     func commit(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> IdentityID
-    func export(_ id: IdentityID, protection: ExportProtection) async throws -> ExportLease
+    /// M06 is the sole authority that admits a proposed protected recipient. A destination enum,
+    /// picker result, caller assertion, or recipient UUID is not itself a safe-destination decision.
+    func admitProtectedDestination(
+        _ request: IdentityProtectedDestinationRequest
+    ) async throws -> IdentityProtectedDestinationAdmission
+    /// Completes either a portable encrypted export or a protected key-copy handoff. Implementations
+    /// reuse ExportProtection, M17 ExportLease and protected-file output internally. Immediately
+    /// before the first irreversible handoff they revalidate the exact identity/inventory revisions,
+    /// scope, live generations, destination admission and recipient, owner-consumed consent, export
+    /// lease authority and deadline. M06 serializes this with key mutation. There is no plaintext or
+    /// general-clipboard path, no second key store/codec, and unknown outcomes reconcile by operation
+    /// without producing a second copy.
+    func transferProtectedIdentity(
+        _ request: IdentityProtectedTransferRequest
+    ) async throws -> IdentityProtectedHandoffReceipt
+}
+
+public extension IdentitiesPort {
+    /// Legacy conformers remain source compatible, but must explicitly implement scoped listing
+    /// and exact-reference inspection before those capabilities can be used.
+    func enumerate(_ request: IdentityInventoryRequest) async throws -> IdentityInventoryPage {
+        if Task.isCancelled { throw IdentityContractFailure.cancelled(scope: request.scope) }
+        throw IdentityContractFailure.unavailable(scope: request.scope)
+    }
+
+    /// The ID-only inspection method cannot prove that a page selection still names the same
+    /// owner revision. Fail closed instead of silently degrading this stronger request.
+    func inspect(_ reference: IdentityReference) async throws -> IdentityReport {
+        if Task.isCancelled { throw IdentityContractFailure.cancelled(scope: reference.scope) }
+        throw IdentityContractFailure.unavailable(scope: reference.scope)
+    }
+
+    func admitProtectedDestination(
+        _ request: IdentityProtectedDestinationRequest
+    ) async throws -> IdentityProtectedDestinationAdmission {
+        if Task.isCancelled {
+            throw IdentityContractFailure.cancelled(operation: request.operation, scope: request.identity.scope)
+        }
+        throw IdentityContractFailure.unavailable(scope: request.identity.scope)
+    }
+
+    func transferProtectedIdentity(
+        _ request: IdentityProtectedTransferRequest
+    ) async throws -> IdentityProtectedHandoffReceipt {
+        if Task.isCancelled {
+            throw IdentityContractFailure.cancelled(operation: request.operation, scope: request.identity.scope)
+        }
+        throw IdentityContractFailure.unavailable(scope: request.identity.scope)
+    }
 }

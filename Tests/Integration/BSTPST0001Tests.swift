@@ -6,14 +6,21 @@ import XCTest
 final class BSTPST0001Tests: XCTestCase {
     func testTransferPromotionPublishesOwnerApprovedDestinationStateAtomicallyAndReopens() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
+        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore()
-        _ = try await store.open(fixture.schema)
+        _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let promotion = try fixture.transferPromotion(expectedStoreRevision: initial)
-
-        let receipt = try await store.commit(.transfer(promotion), expectedRevision: initial)
+        let admission = try await admitTransfer(promotion, fixture: fixture, store: store)
+        let receipt = try await store.commitConfigurationGenerationOwner(
+            .transfer(promotion), expectedRevision: initial, dispatch: admission.dispatch
+        )
         XCTAssertEqual(receipt.disposition, .committed)
         XCTAssertEqual(receipt.resultingRevision?.value, 1)
+
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        let witness = try XCTUnwrap(checkpoint.state.pending?.ownerCommit)
+        try await admission.authority.recordCommitted(admission.intent, witness: witness)
 
         let accountID = try XCTUnwrap(fixture.scope.accountID)
         let accountRecord = try await store.read(
@@ -36,10 +43,22 @@ final class BSTPST0001Tests: XCTestCase {
         )
         XCTAssertEqual(accountRecord, .account(promotion.account.account))
         XCTAssertEqual(providerRecord, .provider(promotion.provider.destinationState))
-        XCTAssertEqual(identityRecord, .identity(promotion.identity.destinationReport))
+        XCTAssertEqual(
+            identityRecord,
+            .identityKeyBinding(try IdentityKeyBindingRecord(
+                identity: promotion.identity.destinationReport,
+                keyReference: promotion.identity.stagedKey
+            ))
+        )
+        try await store.close()
 
         let reopened = fixture.makeStore()
-        _ = try await reopened.open(fixture.schema)
+        _ = try await reopened.open(schema)
+        let reopenedToken = try await reopened.registerConfigurationGenerationAuthority(admission.authority)
+        let recovered = try await reopened.reconcileConfigurationGenerationTransition(
+            admission.intent, registrationToken: reopenedToken
+        )
+        XCTAssertEqual(recovered.ownerCommit, witness)
         let reopenedAccount = try await reopened.read(
             owner: .accounts, key: .account(accountID), scope: fixture.scope, generations: fixture.generations
         )
@@ -58,11 +77,17 @@ final class BSTPST0001Tests: XCTestCase {
         let reopenedRevision = try await reopened.revision(for: fixture.scope, generations: fixture.generations)
         XCTAssertEqual(reopenedAccount, .account(promotion.account.account))
         XCTAssertEqual(reopenedProvider, .provider(promotion.provider.destinationState))
-        XCTAssertEqual(reopenedIdentity, .identity(promotion.identity.destinationReport))
+        XCTAssertEqual(
+            reopenedIdentity,
+            .identityKeyBinding(try IdentityKeyBindingRecord(
+                identity: promotion.identity.destinationReport,
+                keyReference: promotion.identity.stagedKey
+            ))
+        )
         XCTAssertEqual(reopenedRevision.value, 1)
     }
 
-    func testV3TransferUsesOnlyTheExactAdmittedOwnerAttempt() async throws {
+    func testCurrentWriterTransferUsesOnlyTheExactAdmittedOwnerAttempt() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
         let store = fixture.makeStore()
         let schema = try StoreSchema(
@@ -122,13 +147,17 @@ final class BSTPST0001Tests: XCTestCase {
 
     func testTransferFailureAfterFirstRowRollsBackAllRowsAndStoreRevision() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
+        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore(fault: .failAfterFirstMutation)
-        _ = try await store.open(fixture.schema)
+        _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let promotion = try fixture.transferPromotion(expectedStoreRevision: initial)
+        let admission = try await admitTransfer(promotion, fixture: fixture, store: store)
 
         do {
-            _ = try await store.commit(.transfer(promotion), expectedRevision: initial)
+            _ = try await store.commitConfigurationGenerationOwner(
+                .transfer(promotion), expectedRevision: initial, dispatch: admission.dispatch
+            )
             XCTFail("A transaction fault after its first transfer row must fail before commit.")
         } catch let failure as Failure {
             XCTAssertEqual(failure.code, .persistenceFailure)
@@ -158,21 +187,22 @@ final class BSTPST0001Tests: XCTestCase {
         XCTAssertNil(identityAfterFailure)
     }
 
-    func testTransferRejectedWhenAnOwnerRevisionDoesNotMatchApproval() async throws {
+    func testTransferRejectedWhenApprovedAccountRevisionIsMissing() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
+        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore()
-        _ = try await store.open(fixture.schema)
+        _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
-        let existingAccount = try fixture.accountRecord()
-        _ = try await store.commit(
-            fixture.batch(record: .account(existingAccount)),
-            expectedRevision: initial
+        let stalePromotion = try fixture.transferPromotion(
+            expectedStoreRevision: initial,
+            expectedAccountRevision: AccountRecordRevision(rawValue: 7)
         )
-        let afterExistingAccount = try await store.revision(for: fixture.scope, generations: fixture.generations)
-        let stalePromotion = try fixture.transferPromotion(expectedStoreRevision: afterExistingAccount)
+        let admission = try await admitTransfer(stalePromotion, fixture: fixture, store: store)
 
         do {
-            _ = try await store.commit(.transfer(stalePromotion), expectedRevision: afterExistingAccount)
+            _ = try await store.commitConfigurationGenerationOwner(
+                .transfer(stalePromotion), expectedRevision: initial, dispatch: admission.dispatch
+            )
             XCTFail("The M03 approval expects no prior account row, so the transfer must be rejected.")
         } catch let failure as Failure {
             XCTAssertEqual(failure.code, .staleGeneration)
@@ -195,16 +225,17 @@ final class BSTPST0001Tests: XCTestCase {
             generations: fixture.generations
         )
         let finalRevision = try await store.revision(for: fixture.scope, generations: fixture.generations)
-        XCTAssertEqual(persistedAccount, .account(existingAccount))
+        XCTAssertNil(persistedAccount)
         XCTAssertNil(provider)
         XCTAssertNil(identity)
-        XCTAssertEqual(finalRevision.value, 1)
+        XCTAssertEqual(finalRevision.value, 0)
     }
 
-    func testConcurrentTransfersWithOneExpectedRevisionPublishExactlyOneCompleteSet() async throws {
+    func testConcurrentUnadmittedTransfersCannotBypassTheAccountGenerationFence() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
+        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore()
-        _ = try await store.open(fixture.schema)
+        _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let first = try fixture.transferPromotion(
             expectedStoreRevision: initial,
@@ -224,8 +255,7 @@ final class BSTPST0001Tests: XCTestCase {
         async let firstResult = commitCode(store, batch: .transfer(first), revision: initial)
         async let secondResult = commitCode(store, batch: .transfer(second), revision: initial)
         let results = await [firstResult, secondResult]
-        XCTAssertEqual(results.filter { $0 == nil }.count, 1)
-        XCTAssertEqual(results.filter { $0 == .staleGeneration }.count, 1)
+        XCTAssertEqual(results, [.userRejected, .userRejected])
 
         let accountID = try XCTUnwrap(fixture.scope.accountID)
         let account = try await store.read(
@@ -255,40 +285,31 @@ final class BSTPST0001Tests: XCTestCase {
             scope: fixture.scope,
             generations: fixture.generations
         )
-        let firstWon = firstProvider != nil && firstIdentity != nil
-        let secondWon = secondProvider != nil && secondIdentity != nil
-        XCTAssertNotEqual(firstWon, secondWon)
-        if firstWon {
-            XCTAssertEqual(account, .account(first.account.account))
-            XCTAssertEqual(firstProvider, .provider(first.provider.destinationState))
-            XCTAssertEqual(firstIdentity, .identity(first.identity.destinationReport))
-            XCTAssertNil(secondProvider)
-            XCTAssertNil(secondIdentity)
-        } else {
-            XCTAssertEqual(account, .account(second.account.account))
-            XCTAssertEqual(secondProvider, .provider(second.provider.destinationState))
-            XCTAssertEqual(secondIdentity, .identity(second.identity.destinationReport))
-            XCTAssertNil(firstProvider)
-            XCTAssertNil(firstIdentity)
-        }
+        XCTAssertNil(account)
+        XCTAssertNil(firstProvider)
+        XCTAssertNil(secondProvider)
+        XCTAssertNil(firstIdentity)
+        XCTAssertNil(secondIdentity)
         let finalRevision = try await store.revision(for: fixture.scope, generations: fixture.generations)
-        XCTAssertEqual(finalRevision.value, 1)
+        XCTAssertEqual(finalRevision.value, 0)
     }
 
     func testTransferUnknownAfterSaveRequiresExactLedgerReconciliation() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
-        let store = fixture.makeStore(fault: .unknownAfterSave)
-        _ = try await store.open(fixture.schema)
+        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let store = fixture.makeStore()
+        _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let promotion = try fixture.transferPromotion(expectedStoreRevision: initial)
+        let admission = try await admitTransfer(promotion, fixture: fixture, store: store)
+        await store.armFaultForTesting(.unknownAfterSave)
 
-        let unknown = try await store.commit(.transfer(promotion), expectedRevision: initial)
+        let unknown = try await store.commitConfigurationGenerationOwner(
+            .transfer(promotion), expectedRevision: initial, dispatch: admission.dispatch
+        )
         guard case .unknown = unknown.disposition else {
             return XCTFail("The simulated post-save uncertainty must remain unknown until reconciliation.")
         }
-
-        let reopened = fixture.makeStore()
-        _ = try await reopened.open(fixture.schema)
 
         let changedApprovals = try fixture.transferPromotion(
             expectedStoreRevision: initial,
@@ -299,15 +320,19 @@ final class BSTPST0001Tests: XCTestCase {
             approvalNonce: 1
         )
         do {
-            _ = try await reopened.commit(.transfer(changedApprovals), expectedRevision: initial)
+            _ = try await store.commitConfigurationGenerationOwner(
+                .transfer(changedApprovals), expectedRevision: initial, dispatch: admission.dispatch
+            )
             XCTFail("Different owner approvals must not reconcile as the saved transfer.")
         } catch let failure as Failure {
             XCTAssertEqual(failure.code, .staleGeneration)
         }
-        let revisionAfterRejectedEvidence = try await reopened.revision(for: fixture.scope, generations: fixture.generations)
+        let revisionAfterRejectedEvidence = try await store.revision(for: fixture.scope, generations: fixture.generations)
         XCTAssertEqual(revisionAfterRejectedEvidence.value, 1)
 
-        let reconciled = try await reopened.commit(.transfer(promotion), expectedRevision: initial)
+        let reconciled = try await store.commitConfigurationGenerationOwner(
+            .transfer(promotion), expectedRevision: initial, dispatch: admission.dispatch
+        )
         XCTAssertEqual(reconciled.disposition, .committed)
         XCTAssertEqual(reconciled.resultingRevision?.value, 1)
 
@@ -355,26 +380,56 @@ final class BSTPST0001Tests: XCTestCase {
             accountDisplayName: promotion.account.account.displayName,
             accountApprovalSessionGeneration: 2
         )
-        for incompatible in [
-            incompatiblePayload,
-            incompatibleReceipt,
-            incompatibleVaultReceipt,
-            incompatibleOperation,
-            incompatibleGeneration
-        ] {
+        let incompatibleReplays: [(TransferPromotion, FailureCode)] = [
+            (incompatiblePayload, .staleGeneration),
+            (incompatibleReceipt, .staleGeneration),
+            (incompatibleVaultReceipt, .staleGeneration),
+            (incompatibleOperation, .userRejected),
+            (incompatibleGeneration, .staleGeneration)
+        ]
+        for (incompatible, expectedCode) in incompatibleReplays {
             do {
-                _ = try await reopened.commit(.transfer(incompatible), expectedRevision: initial)
+                _ = try await store.commitConfigurationGenerationOwner(
+                    .transfer(incompatible), expectedRevision: initial, dispatch: admission.dispatch
+                )
                 XCTFail("A replay with incompatible payload, receipt, operation or approval generation must not reconcile.")
             } catch let failure as Failure {
-                XCTAssertEqual(failure.code, .staleGeneration)
+                XCTAssertEqual(failure.code, expectedCode)
             }
         }
+
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        let witness = try XCTUnwrap(checkpoint.state.pending?.ownerCommit)
+        try await admission.authority.recordCommitted(admission.intent, witness: witness)
+        try await store.close()
+
+        let reopened = fixture.makeStore()
+        _ = try await reopened.open(schema)
+        let reopenedToken = try await reopened.registerConfigurationGenerationAuthority(admission.authority)
+        let receipt = try await reopened.reconcileConfigurationGenerationTransition(
+            admission.intent, registrationToken: reopenedToken
+        )
+        XCTAssertEqual(receipt.ownerCommit, witness)
+
         let accountID = try XCTUnwrap(fixture.scope.accountID)
         let storedAccount = try await reopened.read(
             owner: .accounts, key: .account(accountID), scope: fixture.scope, generations: fixture.generations
         )
+        let storedIdentity = try await reopened.read(
+            owner: .identities,
+            key: .identity(promotion.identity.destinationReport.identityID),
+            scope: fixture.scope,
+            generations: fixture.generations
+        )
         let storedRevision = try await reopened.revision(for: fixture.scope, generations: fixture.generations)
         XCTAssertEqual(storedAccount, .account(promotion.account.account))
+        XCTAssertEqual(
+            storedIdentity,
+            .identityKeyBinding(try IdentityKeyBindingRecord(
+                identity: promotion.identity.destinationReport,
+                keyReference: promotion.identity.stagedKey
+            ))
+        )
         XCTAssertEqual(storedRevision.value, 1)
     }
 
@@ -2015,6 +2070,50 @@ final class BSTPST0001Tests: XCTestCase {
         .artifact(artifact.id)
     }
 
+    private func admitTransfer(
+        _ promotion: TransferPromotion,
+        fixture: StoreFixture,
+        store: PrivateStore
+    ) async throws -> TransferAdmissionFixture {
+        let schema = try fixture.makeSchema(
+            version: PrivateStore.configurationWriterSchemaVersion,
+            minimumReadableVersion: 1
+        )
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        let registration = ConfigurationGenerationRegistration(
+            owner: .accounts,
+            authorityID: StoreFixture.uuid(191),
+            instanceID: StoreFixture.uuid(192)
+        )
+        let intent = try ConfigurationGenerationIntent(
+            schemaID: schema.id.rawValue,
+            writerVersion: schema.version,
+            registration: registration,
+            operation: promotion.operation,
+            previous: ConfigurationGenerationOwnerState(
+                scope: Scope(installationID: fixture.installationID),
+                generations: ContextGenerations(),
+                ownerRevision: 0
+            ),
+            proposed: ConfigurationGenerationOwnerState(
+                scope: promotion.destinationScope,
+                generations: promotion.destinationGenerations,
+                ownerRevision: promotion.account.account.reference.revision.rawValue
+            ),
+            expectedStoreRevision: checkpoint.storeRevision.value,
+            expectedAdmissionRevision: checkpoint.state.admissionRevision
+        )
+        let authority = TransferFixtureAuthority(registration: registration)
+        let token = try await store.registerConfigurationGenerationAuthority(authority)
+        let preparation = try await store.beginConfigurationGenerationTransition(
+            intent,
+            registrationToken: token,
+            deadline: fixture.deadline
+        )
+        let dispatch = try await store.dispatchConfigurationGenerationTransition(preparation)
+        return TransferAdmissionFixture(intent: intent, authority: authority, dispatch: dispatch)
+    }
+
     private func makeFixture(
         now: UInt64 = 100,
         deadline: UInt64 = 10_000,
@@ -2404,6 +2503,7 @@ private struct StoreFixture {
         providerStateID: ProviderStateID = ProviderStateID(rawValue: Self.uuid(151)),
         identityID: IdentityID = IdentityID(rawValue: Self.uuid(81)),
         accountDisplayName: String? = "Synthetic transferred account",
+        expectedAccountRevision: AccountRecordRevision? = nil,
         operation suppliedOperation: OperationIdentity? = nil,
         approvalNonce: UInt8 = 0,
         accountApprovalSessionGeneration: UInt64? = nil,
@@ -2420,6 +2520,14 @@ private struct StoreFixture {
             pairing: generations.pairing
         )
         let accountScope = try AccountTeamScope(scope: scope, generations: accountApprovalGenerations)
+        let accountRecordRevision: AccountRecordRevision
+        if let expectedAccountRevision {
+            let (next, overflow) = expectedAccountRevision.rawValue.addingReportingOverflow(1)
+            guard !overflow else { throw StoreFixtureError.revisionOverflow }
+            accountRecordRevision = AccountRecordRevision(rawValue: next)
+        } else {
+            accountRecordRevision = AccountRecordRevision(rawValue: 1)
+        }
         let stagedAccountMaterial = SecretRef(
             id: Self.uuid(145),
             owner: .accountTransfer,
@@ -2441,7 +2549,7 @@ private struct StoreFixture {
         let account = try AccountRecord(
             reference: AccountReference(
                 accountID: accountID,
-                revision: AccountRecordRevision(rawValue: 1),
+                revision: accountRecordRevision,
                 generation: try XCTUnwrap(generations.account)
             ),
             installationID: installationID,
@@ -2460,7 +2568,7 @@ private struct StoreFixture {
             scope: accountScope,
             account: account,
             memberships: [],
-            expectedAccountRevision: nil,
+            expectedAccountRevision: expectedAccountRevision,
             stagedMaterial: stagedAccountMaterial,
             deadline: deadline
         )
@@ -3080,7 +3188,7 @@ private struct StoreFixture {
     }
 }
 
-private enum StoreFixtureError: Error { case emptyBatch, missingDevice, missingSource, missingTeam }
+private enum StoreFixtureError: Error { case emptyBatch, missingDevice, missingSource, missingTeam, revisionOverflow }
 
 private struct FixedStoreClock: MonotonicClock {
     let instant: MonotonicInstant
@@ -3111,6 +3219,42 @@ private struct UnstartedTransferFixtureAuthority: ConfigurationGenerationOwnerAu
     func readback(of intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback {
         try .notStarted(
             intentDigest: intent.digest(), state: intent.previous, observationDigest: String(repeating: "c", count: 64)
+        )
+    }
+}
+
+private struct TransferAdmissionFixture {
+    let intent: ConfigurationGenerationIntent
+    let authority: TransferFixtureAuthority
+    let dispatch: ConfigurationGenerationDispatch
+}
+
+private actor TransferFixtureAuthority: ConfigurationGenerationOwnerAuthority {
+    nonisolated let registration: ConfigurationGenerationRegistration
+    private var committedReadback: ConfigurationGenerationReadback?
+
+    init(registration: ConfigurationGenerationRegistration) {
+        self.registration = registration
+    }
+
+    func readback(of intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback {
+        if let committedReadback { return committedReadback }
+        return try .notStarted(
+            intentDigest: intent.digest(),
+            state: intent.previous,
+            observationDigest: String(repeating: "c", count: 64)
+        )
+    }
+
+    func recordCommitted(
+        _ intent: ConfigurationGenerationIntent,
+        witness: ConfigurationGenerationCommitWitness
+    ) throws {
+        committedReadback = try .committed(
+            intentDigest: intent.digest(),
+            state: intent.proposed,
+            witness: witness,
+            observationDigest: String(repeating: "c", count: 64)
         )
     }
 }

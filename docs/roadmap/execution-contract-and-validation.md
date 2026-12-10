@@ -58,6 +58,12 @@ the expected next implementation task and its pending inputs. Preserve unrelated
 the regenerated task index against the canonical evaluator. Do not reopen unrelated historical tasks or revalidate
 unaffected producers.
 
+For a reconciliation whose record names the exact currently selected passing validation receipts, refresh that
+receipt mapping only after both required scopes have new passing evidence and the current destination is verified
+against its current named-output receipt. Update the selected receipt IDs and destination digest together in one
+governance edit, then rerun the canonical checker. Do not leave the reconciliation pointing to superseded receipts,
+and do not change the historical source identity or weaken the required scopes to avoid a stale-receipt failure.
+
 Use `BYSTORE_TASK_TMP_ROOT` for temporary build/test paths in recorded commands. Do not record machine-specific
 checkout, temporary, archive or evidence-root paths. No task authorizes changing references, discovering real secrets,
 contacting holders, Apple/device effects, signing/installing, commits, pushes or distribution unless that later request

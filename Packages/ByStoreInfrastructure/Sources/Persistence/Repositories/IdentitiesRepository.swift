@@ -1,0 +1,1538 @@
+import Foundation
+import CryptoKit
+@_spi(PrivateStore) import ByStoreDomain
+
+private enum IdentitiesRepositoryFailure {
+    static func make(
+        _ code: FailureCode,
+        operation: OperationIdentity? = nil,
+        scope: Scope? = nil
+    ) -> Failure {
+        let isCancellation = code == .cancelled
+        return Failure(
+            classification: FailureClassification(
+                domain: isCancellation ? .cancellation
+                    : ((code == .staleGeneration || code == .userRejected) ? .authorization : .persistence),
+                code: code,
+                phase: code == .unknownOutcome ? .committing : (isCancellation ? .observing : .validating),
+                retry: code == .unknownOutcome ? .afterReconciliation
+                    : ((code == .staleGeneration || isCancellation) ? .newAttempt : .never),
+                effectCertainty: code == .unknownOutcome ? .unknown : (isCancellation ? .cancelled : .unavailable),
+                recoveryAction: code == .unknownOutcome ? .reconcileEffect
+                    : ((code == .staleGeneration || isCancellation) ? .startNewAttempt : .none)
+            ),
+            operationID: operation?.operationID,
+            attemptID: operation?.attemptID,
+            scope: scope
+        )
+    }
+
+    static func invalid(operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
+        make(.invalidInput, operation: operation, scope: scope)
+    }
+
+    static func stale(operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
+        make(.staleGeneration, operation: operation, scope: scope)
+    }
+
+    static func cancelled(operation: OperationIdentity? = nil, scope: Scope? = nil) -> Failure {
+        make(.cancelled, operation: operation, scope: scope)
+    }
+
+    static func unavailable(scope: Scope? = nil) -> Failure {
+        make(.unavailable, scope: scope)
+    }
+}
+
+/// Distinguishes durable legacy metadata from a record carrying an exact protected-key reference.
+/// Neither state is, by itself, current signing authority; M06 must revalidate the vault and policy.
+public enum IdentityKeyBindingState: String, Hashable, Sendable {
+    case exactReferenceRecorded
+    case legacyReferenceUnavailable
+}
+
+/// Redacted owner read. The vault reference remains inside the M06 persistence boundary.
+public struct IdentityRepositoryValue: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let report: IdentityReport
+    public let recordRevision: UInt64
+    public let keyBindingState: IdentityKeyBindingState
+
+    init(report: IdentityReport, recordRevision: UInt64, keyBindingState: IdentityKeyBindingState) {
+        self.report = report
+        self.recordRevision = recordRevision
+        self.keyBindingState = keyBindingState
+    }
+
+    public var description: String { "IdentityRepositoryValue(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Internal command envelope for M06's durable lifecycle snapshot. It is not a public authority
+/// token; only infrastructure owner code can call the repository method that accepts it.
+struct IdentityLifecycleDraft: Hashable, Sendable {
+    let operation: OperationIdentity
+    let kind: IdentityLifecycleKind
+    let state: IdentityLifecycleState
+    let subjectID: UUID
+    let identityID: IdentityID?
+    let identityRevision: UInt64?
+    let inventoryRevision: UInt64?
+    let scope: Scope
+    let generations: ContextGenerations
+    let keyReference: SecretRef?
+    let protectedFile: ProtectedFileReference?
+    let purpose: String?
+    let format: String?
+    let destination: String?
+    let recipientID: UUID?
+    let consentRequestID: UUID?
+    let leaseID: UUID?
+    let terminalReceiptID: UUID?
+    let transitionID: UUID
+}
+
+struct IdentityLifecycleCommitReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    enum Disposition: Hashable, Sendable { case committed, reconciled }
+    let record: IdentityLifecycleRecord
+    let recordRevision: UInt64
+    let originalCommitRevision: StoreRevision
+    let currentStoreRevision: StoreRevision
+    let disposition: Disposition
+
+    var description: String { "IdentityLifecycleCommitReceipt(<redacted>)" }
+    var debugDescription: String { description }
+}
+
+private struct IdentityLifecycleDigestMaterial: Codable, Sendable {
+    let formatVersion: Int
+    let operation: OperationIdentity
+    let kind: String
+    let state: String
+    let subjectID: UUID
+    let identityID: IdentityID?
+    let identityRevision: UInt64?
+    let inventoryRevision: UInt64?
+    let scope: Scope
+    let generations: ContextGenerations
+    let keyReference: SecretRef?
+    let protectedFile: ProtectedFileReference?
+    let purpose: String?
+    let format: String?
+    let destination: String?
+    let recipientID: UUID?
+    let consentRequestID: UUID?
+    let leaseID: UUID?
+    let terminalReceiptID: UUID?
+    let transitionID: UUID
+    let transitionSequence: UInt64
+    let batchID: UUID
+    let expectedStoreRevision: UInt64
+    let expectedRecordRevision: UInt64?
+}
+
+/// M06's revision-bound identity repository over the existing M17 private store.
+/// It adds no storage authority: writes use the existing scoped owner batch and compare-and-swap.
+public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
+    private let store: PrivateStore
+    private let schema: StoreSchema
+
+    public nonisolated var owner: ProtectedValueOwner { .identities }
+
+    public init(store: PrivateStore, schema: StoreSchema) {
+        self.store = store
+        self.schema = schema
+    }
+
+    /// Reads an identity from its exact installation/account/team generation partition.
+    /// Legacy report-only rows are retained and returned as unknown, non-authoritative metadata.
+    public func read(
+        identityID: IdentityID,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> IdentityRepositoryValue? {
+        guard !Task.isCancelled else { throw IdentitiesRepositoryFailure.cancelled(scope: scope) }
+        let value = try await readRaw(identityID: identityID, scope: scope, generations: generations)
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(scope: scope) }
+        guard let value else { return nil }
+        switch value.record {
+        case .identityKeyBinding(let binding):
+            return IdentityRepositoryValue(
+                report: try Self.nonAuthoritativePersistedReport(binding.identity, legacy: false),
+                recordRevision: value.recordRevision,
+                keyBindingState: .exactReferenceRecorded
+            )
+        case .identity(let legacy):
+            return IdentityRepositoryValue(
+                report: try Self.nonAuthoritativePersistedReport(legacy, legacy: true),
+                recordRevision: value.recordRevision,
+                keyBindingState: .legacyReferenceUnavailable
+            )
+        case nil:
+            return nil
+        default:
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, scope: scope)
+        }
+    }
+
+    /// Creates or updates an exact identity/key-reference binding using the shared M17 CAS.
+    /// `expectedIdentityRevision == nil` means create-only. A non-nil value must be advanced by
+    /// exactly one, while the expected store revision fences every other owner write in the scope.
+    public func save(
+        _ binding: IdentityKeyBindingRecord,
+        batchID: UUID,
+        operation: OperationIdentity,
+        expectedStoreRevision: StoreRevision,
+        expectedIdentityRevision: IdentityRevision?,
+        deadline: MonotonicDeadline
+    ) async throws -> CommitReceipt {
+        let report = binding.identity
+        try validate(expectedStoreRevision, scope: report.scope, generations: report.generations, operation: operation)
+        guard !Task.isCancelled else {
+            throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: report.scope)
+        }
+        if let expectedIdentityRevision {
+            let (next, overflow) = expectedIdentityRevision.rawValue.addingReportingOverflow(1)
+            guard !overflow, report.revision.rawValue == next else {
+                throw IdentitiesRepositoryFailure.stale(operation: operation, scope: report.scope)
+            }
+        }
+        let current = try await readRaw(
+            identityID: report.identityID, scope: report.scope, generations: report.generations
+        )
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: report.scope) }
+        try await requireCurrentStoreRevision(
+            expectedStoreRevision, scope: report.scope, generations: report.generations, operation: operation
+        )
+        switch (expectedIdentityRevision, current?.record) {
+        case (nil, nil):
+            guard report.lifecycleStatus != .deleted else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: report.scope)
+            }
+        case (.some(let expected), .some(.identity(let value))) where value.revision == expected:
+            guard Self.permitsBindingUpdate(from: value, priorKeyReference: nil, to: binding) else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: report.scope)
+            }
+        case (.some(let expected), .some(.identityKeyBinding(let value))) where value.identity.revision == expected:
+            guard Self.permitsBindingUpdate(from: value.identity, priorKeyReference: value.keyReference, to: binding) else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: report.scope)
+            }
+        default:
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: report.scope)
+        }
+        let plan = try OwnerMutationPlan(
+            id: batchID,
+            owner: .identities,
+            operation: operation,
+            scope: report.scope,
+            generations: report.generations,
+            deadline: deadline,
+            mutations: [.upsert(.identityKeyBinding(binding))]
+        )
+        return try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
+    }
+
+    /// Persists one owner-authorized M06 lifecycle transition in the existing M17 owner record
+    /// lane. The original expected revisions and transition ID are part of the durable digest;
+    /// exact retries reconcile the original receipt even after unrelated scoped writes.
+    func persistLifecycleTransition(
+        _ draft: IdentityLifecycleDraft,
+        batchID: UUID,
+        expectedStoreRevision: StoreRevision,
+        expectedRecordRevision: UInt64?,
+        deadline: MonotonicDeadline
+    ) async throws -> IdentityLifecycleCommitReceipt {
+        try validate(
+            expectedStoreRevision,
+            scope: draft.scope,
+            generations: draft.generations,
+            operation: draft.operation
+        )
+        guard draft.kind != .keyRetirement,
+              !Task.isCancelled else {
+            throw Task.isCancelled
+                ? IdentitiesRepositoryFailure.cancelled(operation: draft.operation, scope: draft.scope)
+                : IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+        }
+
+        let currentValue = try await readLifecycleRaw(
+            operation: draft.operation, scope: draft.scope, generations: draft.generations
+        )
+        let currentStoreRevision = try await store.revision(
+            for: draft.scope, generations: draft.generations
+        )
+        if Task.isCancelled {
+            throw IdentitiesRepositoryFailure.cancelled(operation: draft.operation, scope: draft.scope)
+        }
+
+        let sequence: UInt64
+        if let currentValue, currentValue.record.transitionID == draft.transitionID {
+            sequence = currentValue.record.transitionSequence
+        } else if let currentValue {
+            guard let next = Self.increment(currentValue.record.transitionSequence) else {
+                throw IdentitiesRepositoryFailure.invalid(operation: draft.operation, scope: draft.scope)
+            }
+            sequence = next
+            guard Self.permitsLifecycleTransition(from: currentValue.record, to: draft) else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+            }
+        } else {
+            guard expectedRecordRevision == nil else {
+                throw IdentitiesRepositoryFailure.stale(operation: draft.operation, scope: draft.scope)
+            }
+            guard draft.state == .admitted else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+            }
+            sequence = 1
+        }
+        let committedStoreRevision = try expectedStoreRevision.successor()
+        let record = try Self.makeLifecycleRecord(
+            draft,
+            sequence: sequence,
+            expectedStoreRevision: expectedStoreRevision,
+            expectedRecordRevision: expectedRecordRevision,
+            batchID: batchID,
+            committedStoreRevision: committedStoreRevision.value
+        )
+
+        if let currentValue,
+           currentValue.record.transitionID == draft.transitionID {
+            let expectedPriorRecord = sequence > 1 ? sequence - 1 : nil
+            guard currentValue.record == record,
+                  currentValue.recordRevision == sequence,
+                  expectedPriorRecord == expectedRecordRevision,
+                  currentValue.record.committedStoreRevision == committedStoreRevision.value,
+                  currentStoreRevision.value >= currentValue.record.committedStoreRevision else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+            }
+            return IdentityLifecycleCommitReceipt(
+                record: currentValue.record,
+                recordRevision: currentValue.recordRevision,
+                originalCommitRevision: committedStoreRevision,
+                currentStoreRevision: currentStoreRevision,
+                disposition: .reconciled
+            )
+        }
+
+        guard currentStoreRevision == expectedStoreRevision,
+              currentValue?.recordRevision == expectedRecordRevision else {
+            if let reconciled = try await reconcileLifecycleIfCommitted(
+                record,
+                expectedRecordRevision: expectedRecordRevision,
+                originalCommitRevision: committedStoreRevision,
+                batchID: batchID,
+                scope: draft.scope,
+                generations: draft.generations
+            ) {
+                return reconciled
+            }
+            throw IdentitiesRepositoryFailure.stale(operation: draft.operation, scope: draft.scope)
+        }
+        do {
+            try await validateLifecycleSubject(draft, currentStoreRevision: currentStoreRevision)
+        } catch let failure as Failure where failure.code == .staleGeneration {
+            if let reconciled = try await reconcileLifecycleIfCommitted(
+                record,
+                expectedRecordRevision: expectedRecordRevision,
+                originalCommitRevision: committedStoreRevision,
+                batchID: batchID,
+                scope: draft.scope,
+                generations: draft.generations
+            ) {
+                return reconciled
+            }
+            throw failure
+        }
+        let plan = try OwnerMutationPlan(
+            id: batchID,
+            owner: .identities,
+            operation: draft.operation,
+            scope: draft.scope,
+            generations: draft.generations,
+            deadline: deadline,
+            mutations: [.upsert(.identityLifecycle(record))]
+        )
+
+        do {
+            let commit = try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
+            if case .unknown = commit.disposition {
+                return try await reconcileLifecycleCommit(
+                    record,
+                    expectedRecordRevision: expectedRecordRevision,
+                    originalCommitRevision: committedStoreRevision,
+                    batchID: batchID,
+                    scope: draft.scope,
+                    generations: draft.generations
+                )
+            }
+            guard let resultingRevision = commit.resultingRevision,
+                  resultingRevision == committedStoreRevision else {
+                throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: draft.operation, scope: draft.scope)
+            }
+            return IdentityLifecycleCommitReceipt(
+                record: record,
+                recordRevision: sequence,
+                originalCommitRevision: resultingRevision,
+                currentStoreRevision: resultingRevision,
+                disposition: .committed
+            )
+        } catch let failure as Failure where failure.code == .unknownOutcome {
+            return try await reconcileLifecycleCommit(
+                record,
+                expectedRecordRevision: expectedRecordRevision,
+                originalCommitRevision: committedStoreRevision,
+                batchID: batchID,
+                scope: draft.scope,
+                generations: draft.generations
+            )
+        } catch let failure as Failure where failure.code == .staleGeneration {
+            if let reconciled = try await reconcileLifecycleIfCommitted(
+                record,
+                expectedRecordRevision: expectedRecordRevision,
+                originalCommitRevision: committedStoreRevision,
+                batchID: batchID,
+                scope: draft.scope,
+                generations: draft.generations
+            ) {
+                return reconciled
+            }
+            throw failure
+        }
+    }
+
+    /// Restores the durable latest M06 operation snapshot. It conveys recovery facts, never
+    /// signing authority or permission to replay an external effect.
+    func lifecycle(
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> IdentityLifecycleCommitReceipt? {
+        guard !Task.isCancelled else { throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: scope) }
+        guard let value = try await readLifecycleRaw(operation: operation, scope: scope, generations: generations) else {
+            return nil
+        }
+        let current = try await store.revision(for: scope, generations: generations)
+        guard current.value >= value.record.committedStoreRevision else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: scope) }
+        return IdentityLifecycleCommitReceipt(
+            record: value.record,
+            recordRevision: value.recordRevision,
+            originalCommitRevision: try StoreRevision(
+                schemaID: schema.id,
+                schemaVersion: schema.version,
+                scope: scope,
+                generations: generations,
+                value: value.record.committedStoreRevision
+            ),
+            currentStoreRevision: current,
+            disposition: .reconciled
+        )
+    }
+
+    /// Persists an exact tombstone without releasing the referenced key. Physical removal and
+    /// vault deletion remain separate, hold-gated owner operations.
+    public func tombstone(
+        identityID: IdentityID,
+        scope: Scope,
+        generations: ContextGenerations,
+        expectedStoreRevision: StoreRevision,
+        expectedRecordRevision: UInt64,
+        batchID: UUID,
+        operation: OperationIdentity,
+        deadline: MonotonicDeadline,
+        observedAt: Date
+    ) async throws -> CommitReceipt {
+        try validate(expectedStoreRevision, scope: scope, generations: generations, operation: operation)
+        guard !Task.isCancelled else {
+            throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: scope)
+        }
+        let currentValue = try await readRaw(identityID: identityID, scope: scope, generations: generations)
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: scope) }
+        guard let current = currentValue,
+              case .identityKeyBinding(let binding) = current.record else {
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+        }
+
+        if binding.identity.lifecycleStatus == .deleted {
+            let currentLifecycle = try await readLifecycleRaw(
+                operation: operation, scope: scope, generations: generations
+            )
+            guard let priorRecordRevision = Self.increment(expectedRecordRevision),
+                  let originalInventoryRevision = Self.increment(expectedStoreRevision.value),
+                  let committedRevision = try? expectedStoreRevision.successor(),
+                  let currentLifecycle,
+                  current.recordRevision == priorRecordRevision,
+                  binding.identity.revision.rawValue == priorRecordRevision,
+                  binding.identity.observedAt == observedAt,
+                  currentLifecycle.record.kind == .keyRetirement,
+                  currentLifecycle.record.state == .revoked,
+                  currentLifecycle.record.subjectID == identityID.rawValue,
+                  currentLifecycle.record.identityID == identityID,
+                  currentLifecycle.record.identityRevision == binding.identity.revision.rawValue,
+                  currentLifecycle.record.inventoryRevision == originalInventoryRevision,
+                  currentLifecycle.record.keyReference == binding.keyReference,
+                  currentLifecycle.record.terminalReceiptID == batchID,
+                  currentLifecycle.record.commitBatchID == batchID,
+                  currentLifecycle.record.transitionID == batchID,
+                  currentLifecycle.record.committedStoreRevision == committedRevision.value,
+                  currentLifecycle.recordRevision == 1 else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+            }
+            let latestStoreRevision = try await store.revision(for: scope, generations: generations)
+            guard latestStoreRevision.value >= committedRevision.value else {
+                throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+            }
+            return try CommitReceipt(
+                batch: .ownerChanges(try tombstonePlan(
+                    tombstone: binding,
+                    lifecycle: currentLifecycle.record,
+                    scope: scope,
+                    generations: generations,
+                    deadline: deadline,
+                    batchID: batchID,
+                    operation: operation
+                )),
+                expectedRevision: expectedStoreRevision,
+                resultingRevision: committedRevision,
+                disposition: .committed
+            )
+        }
+
+        try await requireCurrentStoreRevision(
+            expectedStoreRevision, scope: scope, generations: generations, operation: operation
+        )
+        guard current.recordRevision == expectedRecordRevision,
+              binding.identity.lifecycleStatus != .deleted else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        guard try await readLifecycleRaw(operation: operation, scope: scope, generations: generations) == nil else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        let (nextRevision, overflow) = binding.identity.revision.rawValue.addingReportingOverflow(1)
+        guard !overflow else { throw IdentitiesRepositoryFailure.invalid(operation: operation, scope: scope) }
+        let nextStoreRevision = try expectedStoreRevision.successor()
+        guard let inventoryRevision = Self.increment(expectedStoreRevision.value) else {
+            throw IdentitiesRepositoryFailure.invalid(operation: operation, scope: scope)
+        }
+        let prior = binding.identity
+        let tombstone = try IdentityReport(
+            identityID: prior.identityID,
+            signingKey: prior.signingKey,
+            keyOwner: prior.keyOwner,
+            scope: prior.scope,
+            generations: prior.generations,
+            revision: IdentityRevision(rawValue: nextRevision),
+            lifecycleStatus: .deleted,
+            keyAvailability: .unknown,
+            keyCorrespondence: .unknown,
+            certificate: prior.certificate,
+            profileMembership: prior.profileMembership,
+            observedAt: observedAt
+        )
+        let terminalBinding = try IdentityKeyBindingRecord(identity: tombstone, keyReference: binding.keyReference)
+        let lifecycleDraft = IdentityLifecycleDraft(
+            operation: operation,
+            kind: .keyRetirement,
+            state: .revoked,
+            subjectID: identityID.rawValue,
+            identityID: identityID,
+            identityRevision: nextRevision,
+            inventoryRevision: inventoryRevision,
+            scope: scope,
+            generations: generations,
+            keyReference: binding.keyReference,
+            protectedFile: nil,
+            purpose: nil,
+            format: nil,
+            destination: nil,
+            recipientID: nil,
+            consentRequestID: nil,
+            leaseID: nil,
+            terminalReceiptID: batchID,
+            transitionID: batchID
+        )
+        let lifecycleRecord = try Self.makeLifecycleRecord(
+            lifecycleDraft,
+            sequence: 1,
+            expectedStoreRevision: expectedStoreRevision,
+            expectedRecordRevision: nil,
+            batchID: batchID,
+            committedStoreRevision: nextStoreRevision.value
+        )
+        let plan = try OwnerMutationPlan(
+            id: batchID,
+            owner: .identities,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            deadline: deadline,
+            mutations: [
+                .upsert(.identityKeyBinding(terminalBinding)),
+                .upsert(.identityLifecycle(lifecycleRecord))
+            ]
+        )
+        do {
+            let receipt = try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
+            switch receipt.disposition {
+            case .committed:
+                guard receipt.resultingRevision == nextStoreRevision else {
+                    throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                return receipt
+            case .unknown:
+                return try await reconcileTombstoneCommit(
+                    plan: plan,
+                    terminalBinding: terminalBinding,
+                    lifecycleRecord: lifecycleRecord,
+                    expectedStoreRevision: expectedStoreRevision,
+                    expectedIdentityRecordRevision: expectedRecordRevision,
+                    scope: scope,
+                    generations: generations
+                )
+            }
+        } catch let failure as Failure where failure.code == .unknownOutcome {
+            return try await reconcileTombstoneCommit(
+                plan: plan,
+                terminalBinding: terminalBinding,
+                lifecycleRecord: lifecycleRecord,
+                expectedStoreRevision: expectedStoreRevision,
+                expectedIdentityRecordRevision: expectedRecordRevision,
+                scope: scope,
+                generations: generations
+            )
+        }
+    }
+
+    /// Removes an exact row only at the expected owner record revision. M17 checks the protected
+    /// physical-resource reservation index before committing the removal.
+    public func remove(
+        identityID: IdentityID,
+        scope: Scope,
+        generations: ContextGenerations,
+        expectedStoreRevision: StoreRevision,
+        expectedRecordRevision: UInt64,
+        expectedIdentityRevision: IdentityRevision,
+        batchID: UUID,
+        operation: OperationIdentity,
+        deadline: MonotonicDeadline
+    ) async throws -> CommitReceipt {
+        try validate(expectedStoreRevision, scope: scope, generations: generations, operation: operation)
+        guard !Task.isCancelled else {
+            throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: scope)
+        }
+        let currentValue = try await readRaw(identityID: identityID, scope: scope, generations: generations)
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: scope) }
+        guard let current = currentValue,
+              let report = Self.report(from: current.record),
+              report.revision == expectedIdentityRevision,
+              current.recordRevision == expectedRecordRevision else {
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+        }
+        try await requireCurrentStoreRevision(
+            expectedStoreRevision, scope: scope, generations: generations, operation: operation
+        )
+        guard case .identityKeyBinding = current.record, report.lifecycleStatus == .deleted else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        guard case .identityKeyBinding(let binding) = current.record else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        let recoveryRevision = try await store.recoveryStoreRevision(schema: schema)
+        let recoverySnapshot = try await store.identityRecoveryInventorySnapshot(
+            scope: scope,
+            expectedRevision: recoveryRevision,
+            schema: schema
+        )
+        guard recoverySnapshot.issue == nil else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
+        }
+        for entry in recoverySnapshot.lifecycleEntries {
+            try validatePersistedLifecycleRecord(entry.record, recordRevision: entry.recordRevision)
+        }
+        let retirementEvidence = recoverySnapshot.lifecycleEntries.filter { entry in
+            entry.record.kind == .keyRetirement
+                && entry.record.state == .revoked
+                && entry.record.identityID == identityID
+                && entry.record.identityRevision == report.revision.rawValue
+                && entry.record.keyReference == binding.keyReference
+                && entry.record.scope == scope
+                && entry.record.generations == generations
+                && entry.record.terminalReceiptID == entry.record.commitBatchID
+                && entry.record.commitBatchID == entry.record.transitionID
+                && entry.ownerRevision.value >= entry.record.committedStoreRevision
+        }
+        let pendingKeyOwnership = recoverySnapshot.lifecycleEntries.contains { entry in
+            entry.record.keyReference == binding.keyReference
+                && entry.record.state != .cleaned
+                && !(entry.record.kind == .keyRetirement && entry.record.state == .revoked)
+        }
+        guard retirementEvidence.count == 1, !pendingKeyOwnership else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        try await requireCurrentStoreRevision(
+            expectedStoreRevision, scope: scope, generations: generations, operation: operation
+        )
+        let plan = try OwnerMutationPlan(
+            id: batchID,
+            owner: .identities,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            deadline: deadline,
+            mutations: [.remove(.identity(identityID), expectedRecordRevision: expectedRecordRevision)]
+        )
+        return try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
+    }
+
+    /// Returns deterministic, bounded pages from one atomically read scope revision. A legacy,
+    /// unsupported or corrupt row keeps the terminal page incomplete; it never becomes a clean
+    /// empty inventory or a positive key-availability assertion.
+    public func enumerate(_ request: IdentityInventoryRequest) async throws -> IdentityInventoryPage {
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(scope: request.scope) }
+        let snapshot = try await store.identityInventorySnapshot(scope: request.scope, generations: request.generations)
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(scope: request.scope) }
+        let (inventoryValue, overflow) = snapshot.revision.value.addingReportingOverflow(1)
+        guard !overflow, let inventoryRevision = try? IdentityInventoryRevision(rawValue: inventoryValue) else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: request.scope)
+        }
+        let references = try snapshot.entries.map { entry in
+            try IdentityReference(
+                identityID: entry.report.identityID,
+                scope: request.scope,
+                generations: request.generations,
+                inventoryRevision: inventoryRevision,
+                identityRevision: entry.report.revision
+            )
+        }
+        let startIndex: Int
+        if let cursor = request.after {
+            guard cursor.scope == request.scope,
+                  cursor.generations == request.generations,
+                  cursor.inventoryRevision == inventoryRevision,
+                  let previousIndex = references.firstIndex(where: { $0.identityID == cursor.lastIdentityID }),
+                  UInt64(previousIndex + 1) == cursor.scannedCount else {
+                throw IdentitiesRepositoryFailure.stale(scope: request.scope)
+            }
+            startIndex = previousIndex + 1
+        } else {
+            startIndex = 0
+        }
+        let pageCount = min(IdentityInventoryPage.capacity, references.count - startIndex)
+        let endIndex = startIndex + pageCount
+        let entries = Array(references[startIndex..<endIndex])
+        let priorScanned = request.after?.scannedCount ?? 0
+        let (scannedCount, countOverflow) = priorScanned.addingReportingOverflow(UInt64(entries.count))
+        guard !countOverflow else { throw IdentitiesRepositoryFailure.invalid(scope: request.scope) }
+        let end: IdentityInventoryPageEnd
+        if endIndex < references.count, let last = entries.last {
+            end = .next(try IdentityInventoryCursor(
+                id: UUID(), scope: request.scope, generations: request.generations,
+                inventoryRevision: inventoryRevision, scannedCount: scannedCount,
+                lastIdentityID: last.identityID
+            ))
+        } else if let issue = snapshot.issue {
+            end = .incomplete(issue)
+        } else {
+            end = .complete(IdentityInventoryAttestation(
+                id: UUID(), scope: request.scope, generations: request.generations,
+                inventoryRevision: inventoryRevision, scannedCount: scannedCount
+            ))
+        }
+        return try IdentityInventoryPage(
+            request: request, inventoryRevision: inventoryRevision, entries: entries, end: end
+        )
+    }
+
+    /// Inspects an exact page selection. The scope revision is rechecked after the asynchronous
+    /// store read; this returns owner metadata only and does not authorize signing or export.
+    public func inspect(_ reference: IdentityReference) async throws -> IdentityReport {
+        if Task.isCancelled {
+            throw IdentitiesRepositoryFailure.cancelled(scope: reference.scope)
+        }
+        let inventory = try await store.identityInventorySnapshot(
+            scope: reference.scope, generations: reference.generations
+        )
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(scope: reference.scope) }
+        let (currentInventoryValue, overflow) = inventory.revision.value.addingReportingOverflow(1)
+        guard !overflow, currentInventoryValue == reference.inventoryRevision.rawValue else {
+            throw IdentitiesRepositoryFailure.stale(scope: reference.scope)
+        }
+        guard let entry = inventory.entries.first(where: { $0.report.identityID == reference.identityID }),
+              entry.report.revision == reference.identityRevision else {
+            throw IdentitiesRepositoryFailure.stale(scope: reference.scope)
+        }
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(scope: reference.scope) }
+        return try Self.nonAuthoritativePersistedReport(entry.report, legacy: entry.keyReference == nil)
+    }
+
+    /// Enumerates exact signing-key and lifecycle-bound identity-file references from the durable
+    /// M06 owner rows. Legacy, corrupt, and unsupported rows keep coverage incomplete.
+    public func inventory(
+        _ request: RecoveryInventoryRequest
+    ) async throws -> RecoveryInventoryPage<RecoveryOwnerReference> {
+        guard !Task.isCancelled else {
+            throw IdentitiesRepositoryFailure.cancelled(scope: request.query.view.revision.scope)
+        }
+        let partition: RecoveryPartition
+        switch request.query.target {
+        case .owner(let value): partition = value
+        default:
+            return try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unsupportedFamily))
+        }
+        let supportedPartition: Bool
+        switch (partition.family, partition.storage) {
+        case (.signingKeys, .vault), (.identityFiles, .files): supportedPartition = true
+        default: supportedPartition = false
+        }
+        guard partition.owner == .identities, supportedPartition else {
+            return try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unsupportedFamily))
+        }
+        if let cursor = request.after,
+           cursor.inventoryRevision != request.query.view.revision.value {
+            throw IdentitiesRepositoryFailure.stale(scope: partition.scope)
+        }
+
+        let snapshot = try await store.identityRecoveryInventorySnapshot(
+            scope: partition.scope,
+            expectedRevision: request.query.view.revision,
+            schema: schema
+        )
+        guard !Task.isCancelled else { throw IdentitiesRepositoryFailure.cancelled(scope: partition.scope) }
+        for entry in snapshot.lifecycleEntries {
+            try validatePersistedLifecycleRecord(entry.record, recordRevision: entry.recordRevision)
+        }
+        let unsortedReferences: [RecoveryOwnerReference]
+        switch partition.family {
+        case .signingKeys:
+            unsortedReferences = try snapshot.entries.compactMap { entry in
+                guard let keyReference = entry.keyReference else { return nil }
+                let namespace = VaultNamespaceBinding.signingKeyFingerprint(
+                    entry.report.signingKey.publicKeyFingerprint
+                )
+                let digest = try ScopedVault.recoveryNamespaceDigest(for: namespace)
+                let resource = try RecoveryResource(
+                    partition: partition,
+                    reference: .vault(keyReference, namespaceDigest: digest)
+                )
+                let source: RecoveryOwnerReference.Source = entry.report.lifecycleStatus == .deleted
+                    ? .retained(.identity(entry.report.identityID))
+                    : .committed(.identity(entry.report.identityID))
+                return try RecoveryOwnerReference(
+                    resource: resource,
+                    holder: .identities,
+                    source: source,
+                    committedRevision: entry.ownerRevision
+                )
+            }
+        case .identityFiles:
+            guard case .files(let rootID) = partition.storage else {
+                return try RecoveryInventoryPage(
+                    request: request, entries: [], end: .incomplete(.unsupportedFamily)
+                )
+            }
+            unsortedReferences = try snapshot.lifecycleEntries.compactMap { entry in
+                let record = entry.record
+                guard record.state != .cleaned,
+                      let file = record.protectedFile,
+                      file.rootID == rootID,
+                      file.scope == partition.scope else { return nil }
+                let resource = try RecoveryResource(partition: partition, reference: .file(file))
+                return try RecoveryOwnerReference(
+                    resource: resource,
+                    holder: .identities,
+                    source: .committed(.identityLifecycle(record.operation)),
+                    committedRevision: entry.ownerRevision
+                )
+            }
+        default:
+            return try RecoveryInventoryPage(
+                request: request, entries: [], end: .incomplete(.unsupportedFamily)
+            )
+        }
+        let references = try unsortedReferences
+            .map { (try RecoveryOwnerInventoryOrdering.fingerprint($0), $0) }
+            .sorted { $0.0 < $1.0 }
+            .map(\.1)
+
+        let scannedBefore = request.after?.scannedCount ?? 0
+        guard scannedBefore <= UInt64(references.count) else {
+            throw IdentitiesRepositoryFailure.stale(scope: partition.scope)
+        }
+        let start = Int(scannedBefore)
+        let pageCount = min(RecoveryInventoryPage<RecoveryOwnerReference>.capacity, references.count - start)
+        let endIndex = start + pageCount
+        let page = Array(references[start..<endIndex])
+        if let issue = snapshot.issue {
+            return try RecoveryInventoryPage(
+                request: request,
+                entries: page,
+                end: .incomplete(Self.recoveryIssue(issue))
+            )
+        }
+
+        let (scanned, overflow) = scannedBefore.addingReportingOverflow(UInt64(page.count))
+        guard !overflow else { throw IdentitiesRepositoryFailure.invalid(scope: partition.scope) }
+        if endIndex < references.count {
+            let cursor = try RecoveryInventoryCursor(
+                id: UUID(),
+                query: request.query,
+                scannedCount: scanned,
+                inventoryRevision: snapshot.revision.value
+            )
+            return try RecoveryInventoryPage(request: request, entries: page, end: .next(cursor))
+        }
+        // M06 records let recovery name exact protected files that it has persisted, but they
+        // are not a scope-wide witness that every historical file or transfer is represented.
+        // Keep those references visible while withholding a complete inventory attestation
+        // until an authoritative file-coverage producer exists.
+        if partition.family == .identityFiles {
+            return try RecoveryInventoryPage(
+                request: request,
+                entries: page,
+                end: .incomplete(.unsupportedFamily)
+            )
+        }
+        let attestation = RecoveryInventoryAttestation(
+            id: UUID(),
+            query: request.query,
+            inventoryRevision: snapshot.revision.value,
+            scannedCount: scanned
+        )
+        return try RecoveryInventoryPage(request: request, entries: page, end: .complete(attestation))
+    }
+
+    /// M06 never authorizes M17's generic destructive cleanup dispatch. Key retirement and
+    /// protected-file cleanup remain separate owner workflows with their own exact evidence.
+    public func approveCleanup(
+        _ proposal: ResourceCleanupProposal,
+        proposed: ResourceCleanupReceipt,
+        deadline: MonotonicDeadline
+    ) async throws -> ResourceCleanupOwnerApprovalResult {
+        .declined
+    }
+
+    public func revokeCleanup(_ expected: ResourceCleanupReceipt) async throws -> ResourceCleanupReceipt {
+        throw IdentitiesRepositoryFailure.unavailable(
+            scope: expected.identity.resource.key.partition.scope
+        )
+    }
+
+    /// Only a durable deleted identity with the exact key reference can release an M06 key hold.
+    /// The M17 recovery transaction persists its revision-bound approval/receipt. Unknown,
+    /// legacy, shared-active, file-transfer, and mismatched-namespace cases remain unavailable.
+    public func authorizeHoldResolution(
+        _ request: RecoveryHoldResolutionRequest
+    ) async throws -> RecoveryHoldResolutionApproval {
+        let scope = request.resource.key.partition.scope
+        guard !Task.isCancelled else {
+            throw IdentitiesRepositoryFailure.cancelled(scope: scope)
+        }
+        guard request.owner == .identities,
+              request.resource.key.partition.family == .signingKeys,
+              request.resource.key.partition.storage == .vault,
+              case .operation(let operation) = request.subject,
+              case .vault(let requestedReference, let requestedNamespaceDigest) = request.resource.reference,
+              request.resource.key.id == requestedReference.id,
+              request.resource.generations == requestedReference.generations,
+              requestedReference.owner == .identities,
+              requestedReference.purpose == .signingKey,
+              requestedReference.protectionClass == .signingKey,
+              requestedReference.scope == scope else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, scope: scope)
+        }
+
+        let snapshot = try await store.identityRecoveryInventorySnapshot(
+            scope: scope,
+            expectedRevision: request.expectedStoreRevision,
+            schema: schema
+        )
+        guard !Task.isCancelled else { throw IdentitiesRepositoryFailure.cancelled(scope: scope) }
+        guard snapshot.issue == nil else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
+        }
+
+        let matches = snapshot.entries.filter { $0.keyReference == requestedReference }
+        guard !matches.isEmpty else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, scope: scope)
+        }
+        let fingerprints = Set(matches.map { $0.report.signingKey.publicKeyFingerprint })
+        guard fingerprints.count == 1,
+              matches.allSatisfy({ $0.report.lifecycleStatus == .deleted }),
+              let fingerprint = fingerprints.first else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, scope: scope)
+        }
+        let lifecycleMatches = snapshot.lifecycleEntries.filter { entry in
+            entry.record.operation == operation
+                && entry.record.kind == .keyRetirement
+                && entry.record.state == .revoked
+                && entry.record.scope == scope
+                && entry.record.generations == requestedReference.generations
+                && entry.record.identityID.map({ identityID in
+                    matches.contains(where: {
+                        $0.report.identityID == identityID
+                            && $0.report.revision.rawValue == entry.record.identityRevision
+                            && $0.keyReference == requestedReference
+                    })
+                }) == true
+                && entry.record.keyReference == requestedReference
+                && entry.record.terminalReceiptID == entry.record.commitBatchID
+                && entry.record.transitionID == entry.record.commitBatchID
+                && entry.ownerRevision.value >= entry.record.committedStoreRevision
+        }
+        guard lifecycleMatches.count == 1,
+              let lifecycle = lifecycleMatches.first else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, scope: scope)
+        }
+        try validatePersistedLifecycleRecord(lifecycle.record, recordRevision: lifecycle.recordRevision)
+        let expectedNamespaceDigest = try ScopedVault.recoveryNamespaceDigest(
+            for: .signingKeyFingerprint(fingerprint)
+        )
+        guard expectedNamespaceDigest == requestedNamespaceDigest else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, scope: scope)
+        }
+        return try RecoveryHoldResolutionApproval(request: request, approvingOwner: .identities)
+    }
+
+    private func readRaw(
+        identityID: IdentityID,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> (record: OwnerStoreRecord?, recordRevision: UInt64)? {
+        guard let read = try await store.readHistorical(
+            owner: .identities, key: .identity(identityID), scope: scope, generations: generations
+        ) else { return nil }
+        return (try read.valueForCurrentWork(), read.recordRevision)
+    }
+
+    private func validate(
+        _ revision: StoreRevision,
+        scope: Scope,
+        generations: ContextGenerations,
+        operation: OperationIdentity
+    ) throws {
+        guard revision.schemaID == schema.id,
+              revision.schemaVersion == schema.version,
+              revision.scope == scope,
+              revision.generations == generations else {
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+        }
+    }
+
+    private func requireCurrentStoreRevision(
+        _ expected: StoreRevision,
+        scope: Scope,
+        generations: ContextGenerations,
+        operation: OperationIdentity
+    ) async throws {
+        let current = try await store.revision(for: scope, generations: generations)
+        if Task.isCancelled { throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: scope) }
+        guard current == expected else {
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+        }
+    }
+
+    private func tombstonePlan(
+        tombstone: IdentityKeyBindingRecord,
+        lifecycle: IdentityLifecycleRecord,
+        scope: Scope,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline,
+        batchID: UUID,
+        operation: OperationIdentity
+    ) throws -> OwnerMutationPlan {
+        guard lifecycle.kind == .keyRetirement,
+              lifecycle.state == .revoked,
+              lifecycle.operation == operation,
+              lifecycle.scope == scope,
+              lifecycle.generations == generations,
+              lifecycle.commitBatchID == batchID,
+              lifecycle.keyReference == tombstone.keyReference else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        return try OwnerMutationPlan(
+            id: batchID,
+            owner: .identities,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            deadline: deadline,
+            mutations: [
+                .upsert(.identityKeyBinding(tombstone)),
+                .upsert(.identityLifecycle(lifecycle))
+            ]
+        )
+    }
+
+    private func reconcileTombstoneCommit(
+        plan: OwnerMutationPlan,
+        terminalBinding: IdentityKeyBindingRecord,
+        lifecycleRecord: IdentityLifecycleRecord,
+        expectedStoreRevision: StoreRevision,
+        expectedIdentityRecordRevision: UInt64,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> CommitReceipt {
+        let nextIdentityRecordRevision = Self.increment(expectedIdentityRecordRevision)
+        let committedRevision: StoreRevision
+        do {
+            committedRevision = try expectedStoreRevision.successor()
+            guard nextIdentityRecordRevision != nil,
+                  let persistedIdentity = try await readRaw(
+                    identityID: terminalBinding.identity.identityID,
+                    scope: scope,
+                    generations: generations
+                  ),
+                  persistedIdentity.recordRevision == nextIdentityRecordRevision,
+                  persistedIdentity.record == .identityKeyBinding(terminalBinding),
+                  let persistedLifecycle = try await readLifecycleRaw(
+                    operation: lifecycleRecord.operation,
+                    scope: scope,
+                    generations: generations
+                  ),
+                  persistedLifecycle.recordRevision == 1,
+                  persistedLifecycle.record == lifecycleRecord,
+                  persistedLifecycle.record.commitBatchID == plan.id else {
+                throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: plan.operation, scope: scope)
+            }
+            let currentRevision = try await store.revision(for: scope, generations: generations)
+            guard currentRevision.value >= committedRevision.value else {
+                throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: plan.operation, scope: scope)
+            }
+            return try CommitReceipt(
+                batch: .ownerChanges(plan),
+                expectedRevision: expectedStoreRevision,
+                resultingRevision: committedRevision,
+                disposition: .committed
+            )
+        } catch let failure as Failure where failure.code == .unknownOutcome {
+            throw failure
+        } catch {
+            throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: plan.operation, scope: scope)
+        }
+    }
+
+    private func readLifecycleRaw(
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> (record: IdentityLifecycleRecord, recordRevision: UInt64)? {
+        guard schema.version >= PrivateStore.identityLifecycleWriterSchemaVersion else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
+        }
+        guard let read = try await store.readHistorical(
+            owner: .identities,
+            key: .identityLifecycle(operation),
+            scope: scope,
+            generations: generations
+        ) else { return nil }
+        guard case .identityLifecycle(let record) = try read.valueForCurrentWork(),
+              record.operation == operation,
+              record.scope == scope,
+              record.generations == generations else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        try validatePersistedLifecycleRecord(record, recordRevision: read.recordRevision)
+        return (record, read.recordRevision)
+    }
+
+    private func validatePersistedLifecycleRecord(
+        _ record: IdentityLifecycleRecord,
+        recordRevision: UInt64
+    ) throws {
+        guard record.transitionSequence == recordRevision else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: record.operation, scope: record.scope)
+        }
+        let (expectedStoreValue, storeUnderflow) = record.committedStoreRevision.subtractingReportingOverflow(1)
+        guard !storeUnderflow else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: record.operation, scope: record.scope)
+        }
+        let expectedRecordRevision: UInt64?
+        if record.transitionSequence == 1 {
+            expectedRecordRevision = nil
+        } else {
+            expectedRecordRevision = record.transitionSequence - 1
+        }
+        let expectedStoreRevision = try StoreRevision(
+            schemaID: schema.id,
+            schemaVersion: schema.version,
+            scope: record.scope,
+            generations: record.generations,
+            value: expectedStoreValue
+        )
+        let regenerated = try Self.makeLifecycleRecord(
+            Self.lifecycleDraft(from: record),
+            sequence: record.transitionSequence,
+            expectedStoreRevision: expectedStoreRevision,
+            expectedRecordRevision: expectedRecordRevision,
+            batchID: record.commitBatchID,
+            committedStoreRevision: record.committedStoreRevision
+        )
+        guard regenerated == record else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: record.operation, scope: record.scope)
+        }
+    }
+
+    private func validateLifecycleSubject(
+        _ draft: IdentityLifecycleDraft,
+        currentStoreRevision: StoreRevision
+    ) async throws {
+        guard draft.kind != .keyRetirement,
+              draft.subjectID != Self.zeroUUID,
+              draft.identityID.map({ $0.rawValue == draft.subjectID }) ?? true else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+        }
+        if let identityID = draft.identityID {
+            guard let identityRevision = draft.identityRevision,
+                  let inventoryRevision = draft.inventoryRevision,
+                  let expectedInventoryRevision = Self.increment(currentStoreRevision.value),
+                  inventoryRevision == expectedInventoryRevision,
+                  draft.keyReference != nil else {
+                throw IdentitiesRepositoryFailure.stale(operation: draft.operation, scope: draft.scope)
+            }
+            guard let current = try await readRaw(
+                identityID: identityID,
+                scope: draft.scope,
+                generations: draft.generations
+            ),
+            case .identityKeyBinding(let binding) = current.record,
+            binding.identity.revision.rawValue == identityRevision,
+            binding.keyReference == draft.keyReference,
+            binding.identity.lifecycleStatus != .deleted else {
+                throw IdentitiesRepositoryFailure.stale(operation: draft.operation, scope: draft.scope)
+            }
+            try await requireCurrentStoreRevision(
+                currentStoreRevision,
+                scope: draft.scope,
+                generations: draft.generations,
+                operation: draft.operation
+            )
+        } else {
+            guard draft.protectedFile?.id == draft.subjectID || draft.keyReference?.id == draft.subjectID else {
+                throw IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+            }
+        }
+
+        if draft.kind == .protectedIdentityFile,
+           [.resourceOwned, .terminalConfirmed, .outcomeUnknown, .outcomePartial,
+            .cleanupPending, .cleaned].contains(draft.state),
+           draft.protectedFile == nil {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+        }
+        if draft.protectedFile != nil, draft.state == .admitted {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: draft.operation, scope: draft.scope)
+        }
+    }
+
+    private func reconcileLifecycleCommit(
+        _ expected: IdentityLifecycleRecord,
+        expectedRecordRevision: UInt64?,
+        originalCommitRevision: StoreRevision,
+        batchID: UUID,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> IdentityLifecycleCommitReceipt {
+        let expectedSequence: UInt64?
+        if let expectedRecordRevision {
+            expectedSequence = Self.increment(expectedRecordRevision)
+        } else {
+            expectedSequence = 1
+        }
+        do {
+            guard expectedSequence != nil,
+                  let current = try await readLifecycleRaw(
+                    operation: expected.operation,
+                    scope: scope,
+                    generations: generations
+                  ),
+                  current.record == expected,
+                  current.recordRevision == expected.transitionSequence,
+                  current.record.commitBatchID == batchID,
+                  current.record.committedStoreRevision == originalCommitRevision.value,
+                  current.record.transitionSequence == expectedSequence else {
+                throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: expected.operation, scope: scope)
+            }
+            let currentStoreRevision = try await store.revision(for: scope, generations: generations)
+            guard currentStoreRevision.value >= originalCommitRevision.value else {
+                throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: expected.operation, scope: scope)
+            }
+            return IdentityLifecycleCommitReceipt(
+                record: current.record,
+                recordRevision: current.recordRevision,
+                originalCommitRevision: originalCommitRevision,
+                currentStoreRevision: currentStoreRevision,
+                disposition: .reconciled
+            )
+        } catch let failure as Failure where failure.code == .unknownOutcome {
+            throw failure
+        } catch {
+            throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: expected.operation, scope: scope)
+        }
+    }
+
+    /// Resolves the loser side of a concurrent exact CAS attempt. The caller must supply the
+    /// complete request reconstructed from its original expected revisions; an operation or
+    /// transition ID match alone never inherits the winner's receipt.
+    private func reconcileLifecycleIfCommitted(
+        _ expected: IdentityLifecycleRecord,
+        expectedRecordRevision: UInt64?,
+        originalCommitRevision: StoreRevision,
+        batchID: UUID,
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> IdentityLifecycleCommitReceipt? {
+        guard let current = try await readLifecycleRaw(
+            operation: expected.operation,
+            scope: scope,
+            generations: generations
+        ) else { return nil }
+        guard current.record.transitionID == expected.transitionID else { return nil }
+        let expectedSequence: UInt64?
+        if let expectedRecordRevision {
+            expectedSequence = Self.increment(expectedRecordRevision)
+        } else {
+            expectedSequence = 1
+        }
+        guard let expectedSequence else {
+            throw IdentitiesRepositoryFailure.invalid(operation: expected.operation, scope: scope)
+        }
+        guard current.record == expected,
+              current.recordRevision == expected.transitionSequence,
+              current.record.transitionSequence == expectedSequence,
+              current.record.commitBatchID == batchID,
+              current.record.committedStoreRevision == originalCommitRevision.value else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: expected.operation, scope: scope)
+        }
+        let currentStoreRevision = try await store.revision(for: scope, generations: generations)
+        guard currentStoreRevision.value >= originalCommitRevision.value else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: expected.operation, scope: scope)
+        }
+        return IdentityLifecycleCommitReceipt(
+            record: current.record,
+            recordRevision: current.recordRevision,
+            originalCommitRevision: originalCommitRevision,
+            currentStoreRevision: currentStoreRevision,
+            disposition: .reconciled
+        )
+    }
+
+    private static let zeroUUID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+    private static func increment(_ value: UInt64) -> UInt64? {
+        let (next, overflow) = value.addingReportingOverflow(1)
+        return overflow ? nil : next
+    }
+
+    private static func lifecycleDraft(from record: IdentityLifecycleRecord) -> IdentityLifecycleDraft {
+        IdentityLifecycleDraft(
+            operation: record.operation,
+            kind: record.kind,
+            state: record.state,
+            subjectID: record.subjectID,
+            identityID: record.identityID,
+            identityRevision: record.identityRevision,
+            inventoryRevision: record.inventoryRevision,
+            scope: record.scope,
+            generations: record.generations,
+            keyReference: record.keyReference,
+            protectedFile: record.protectedFile,
+            purpose: record.purpose,
+            format: record.format,
+            destination: record.destination,
+            recipientID: record.recipientID,
+            consentRequestID: record.consentRequestID,
+            leaseID: record.leaseID,
+            terminalReceiptID: record.terminalReceiptID,
+            transitionID: record.transitionID
+        )
+    }
+
+    private static func makeLifecycleRecord(
+        _ draft: IdentityLifecycleDraft,
+        sequence: UInt64,
+        expectedStoreRevision: StoreRevision,
+        expectedRecordRevision: UInt64?,
+        batchID: UUID,
+        committedStoreRevision: UInt64
+    ) throws -> IdentityLifecycleRecord {
+        let material = IdentityLifecycleDigestMaterial(
+            formatVersion: 1,
+            operation: draft.operation,
+            kind: draft.kind.rawValue,
+            state: draft.state.rawValue,
+            subjectID: draft.subjectID,
+            identityID: draft.identityID,
+            identityRevision: draft.identityRevision,
+            inventoryRevision: draft.inventoryRevision,
+            scope: draft.scope,
+            generations: draft.generations,
+            keyReference: draft.keyReference,
+            protectedFile: draft.protectedFile,
+            purpose: draft.purpose,
+            format: draft.format,
+            destination: draft.destination,
+            recipientID: draft.recipientID,
+            consentRequestID: draft.consentRequestID,
+            leaseID: draft.leaseID,
+            terminalReceiptID: draft.terminalReceiptID,
+            transitionID: draft.transitionID,
+            transitionSequence: sequence,
+            batchID: batchID,
+            expectedStoreRevision: expectedStoreRevision.value,
+            expectedRecordRevision: expectedRecordRevision
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let digest = SHA256.hash(data: try encoder.encode(material))
+            .map { String(format: "%02x", $0) }
+            .joined()
+        return try IdentityLifecycleRecord(
+            operation: draft.operation,
+            kind: draft.kind,
+            state: draft.state,
+            subjectID: draft.subjectID,
+            identityID: draft.identityID,
+            identityRevision: draft.identityRevision,
+            inventoryRevision: draft.inventoryRevision,
+            scope: draft.scope,
+            generations: draft.generations,
+            keyReference: draft.keyReference,
+            protectedFile: draft.protectedFile,
+            purpose: draft.purpose,
+            format: draft.format,
+            destination: draft.destination,
+            recipientID: draft.recipientID,
+            consentRequestID: draft.consentRequestID,
+            leaseID: draft.leaseID,
+            terminalReceiptID: draft.terminalReceiptID,
+            transitionID: draft.transitionID,
+            transitionSequence: sequence,
+            commitBatchID: batchID,
+            requestDigest: digest,
+            committedStoreRevision: committedStoreRevision
+        )
+    }
+
+    private static func permitsLifecycleTransition(
+        from current: IdentityLifecycleRecord,
+        to draft: IdentityLifecycleDraft
+    ) -> Bool {
+        // M06 must validate a negative-reconciliation receipt before requesting this transition.
+        // M17 records only its identity; it does not treat an opaque receipt ID as proof.
+        let negativeReconciliation = [.outcomeUnknown, .outcomePartial].contains(current.state)
+            && draft.state == .refused
+            && draft.terminalReceiptID != nil
+            && draft.terminalReceiptID != current.terminalReceiptID
+        guard current.operation == draft.operation,
+              current.kind == draft.kind,
+              current.subjectID == draft.subjectID,
+              current.identityID == draft.identityID,
+              current.identityRevision == draft.identityRevision,
+              current.scope == draft.scope,
+              current.generations == draft.generations,
+              preserved(current.keyReference, proposed: draft.keyReference),
+              preserved(current.protectedFile, proposed: draft.protectedFile),
+              preserved(current.purpose, proposed: draft.purpose),
+              preserved(current.format, proposed: draft.format),
+              preserved(current.destination, proposed: draft.destination),
+              preserved(current.recipientID, proposed: draft.recipientID),
+              preserved(current.consentRequestID, proposed: draft.consentRequestID),
+              preserved(current.leaseID, proposed: draft.leaseID),
+              preserved(current.terminalReceiptID, proposed: draft.terminalReceiptID) || negativeReconciliation,
+              current.transitionID != draft.transitionID else { return false }
+        let allowed: Set<IdentityLifecycleState>
+        switch current.state {
+        case .admitted: allowed = [.resourceOwned, .destinationAdmitted, .refused, .cancelled, .expired]
+        case .resourceOwned: allowed = [.destinationAdmitted, .consentConsumed, .outcomeUnknown,
+                                        .outcomePartial, .refused, .cancelled, .expired, .revoked]
+        case .destinationAdmitted: allowed = [.consentConsumed, .refused, .cancelled, .expired, .revoked]
+        case .consentConsumed: allowed = [.leaseBound, .cancelled, .expired, .revoked, .outcomeUnknown]
+        case .leaseBound: allowed = [.leaseClaimed, .cancelled, .expired, .revoked, .outcomeUnknown]
+        case .leaseClaimed: allowed = [.handoffAuthorized, .outcomeUnknown, .outcomePartial, .revoked]
+        case .handoffAuthorized: allowed = [.terminalConfirmed, .outcomeUnknown, .outcomePartial]
+        case .outcomeUnknown: allowed = [.terminalConfirmed, .outcomePartial, .refused]
+        case .outcomePartial: allowed = [.terminalConfirmed, .cleanupPending, .refused]
+        case .terminalConfirmed, .refused, .cancelled, .expired, .revoked: allowed = [.cleanupPending]
+        case .cleanupPending: allowed = [.cleaned]
+        case .cleaned: allowed = []
+        }
+        return allowed.contains(draft.state)
+            && (draft.state != .refused
+                || ![.outcomeUnknown, .outcomePartial].contains(current.state)
+                || negativeReconciliation)
+    }
+
+    private static func preserved<T: Equatable>(_ current: T?, proposed: T?) -> Bool {
+        current == nil || current == proposed
+    }
+
+    private static func report(from record: OwnerStoreRecord?) -> IdentityReport? {
+        switch record {
+        case .identity(let report)?: report
+        case .identityKeyBinding(let binding)?: binding.identity
+        default: nil
+        }
+    }
+
+    /// An identity's natural certificate/key binding cannot be reassigned under the same ID.
+    /// A tombstone is terminal and must be written only through the dedicated tombstone path.
+    /// Generic metadata updates cannot authorize any lifecycle transition. A legacy row may
+    /// acquire its first exact vault reference only while retaining its exact identity, scope,
+    /// owner, lifecycle status and signing-key identity.
+    private static func permitsBindingUpdate(
+        from current: IdentityReport,
+        priorKeyReference: SecretRef?,
+        to proposed: IdentityKeyBindingRecord
+    ) -> Bool {
+        let next = proposed.identity
+        return current.lifecycleStatus != .deleted
+            && next.lifecycleStatus != .deleted
+            && current.lifecycleStatus == next.lifecycleStatus
+            && current.identityID == next.identityID
+            && current.signingKey == next.signingKey
+            && current.keyOwner == next.keyOwner
+            && current.scope == next.scope
+            && current.generations == next.generations
+            && (priorKeyReference.map { $0 == proposed.keyReference } ?? true)
+    }
+
+    private static func recoveryIssue(_ issue: IdentityInventoryIssue) -> RecoveryInventoryIssue {
+        switch issue {
+        case .partial: .partial
+        case .unavailable: .unavailable
+        case .stale: .stale
+        case .conflicting: .conflicting
+        case .accessDenied: .accessDenied
+        case .corrupt: .corrupt
+        case .unsupported: .unknownOwner
+        }
+    }
+
+    private static func nonAuthoritativePersistedReport(
+        _ report: IdentityReport,
+        legacy: Bool
+    ) throws -> IdentityReport {
+        let lifecycle: IdentityLifecycleStatus
+        if legacy || report.lifecycleStatus == .active || report.lifecycleStatus == .retainedLocalOnly {
+            lifecycle = .unknown
+        } else {
+            lifecycle = report.lifecycleStatus
+        }
+        return try IdentityReport(
+            identityID: report.identityID,
+            signingKey: report.signingKey,
+            keyOwner: report.keyOwner,
+            scope: report.scope,
+            generations: report.generations,
+            revision: report.revision,
+            lifecycleStatus: lifecycle,
+            keyAvailability: .unknown,
+            keyCorrespondence: .unknown,
+            certificate: report.certificate,
+            profileMembership: report.profileMembership,
+            observedAt: report.observedAt
+        )
+    }
+}

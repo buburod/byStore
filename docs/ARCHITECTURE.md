@@ -2680,13 +2680,26 @@ protocol IdentitiesPort: Sendable {
     func acquire(_ request: IdentityAcquisition, session: SessionLease) async throws -> IdentityID
     func resolve(_ selection: IdentitySelection, context: FrozenContext) async throws -> SigningLease
     func inspect(_ id: IdentityID, policy: IdentityPolicy) async throws -> IdentityReport
+    func enumerate(_ request: IdentityInventoryRequest) async throws -> IdentityInventoryPage
+    func inspect(_ reference: IdentityReference) async throws -> IdentityReport
     func revoke(_ id: IdentityID, session: SessionLease, effect: EffectIntent) async throws -> IdentityReceipt
     func importCandidate(_ input: ProtectedIdentityInput) async throws -> IdentityCandidate
     func stageTransfer(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> OwnerApprovedIdentityBatch
     func commit(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> IdentityID
-    func export(_ id: IdentityID, protection: ExportProtection) async throws -> ExportLease
+    func admitProtectedDestination(_ request: IdentityProtectedDestinationRequest) async throws -> IdentityProtectedDestinationAdmission
+    func transferProtectedIdentity(_ request: IdentityProtectedTransferRequest) async throws -> IdentityProtectedHandoffReceipt
 }
 ```
+
+Identity listing is an owner operation, not a presentation-owned cache. `IdentityInventoryRequest` binds the
+installation/account/team scope and its current account/team generations. It excludes device, app, source and session
+scope. `IdentityInventoryPage` contains at most 128 unique references in stable identity-ID order. Each
+`IdentityReference` binds its identity revision to the exact inventory revision, scope and generations; continuation
+cursors are valid only for that same binding. A complete inventory requires a terminal
+`IdentityInventoryAttestation` with the exact scanned count. Partial, unavailable, stale, conflicting, access-denied,
+corrupt and unsupported results remain distinct and cannot be published as a complete list. Inspecting an exact
+reference must revalidate it through M06; a reference is not trust or signing authority. These value-level checks do not
+claim that a concrete M06 owner implementation or persistent inventory is present.
 
 **Inputs/outputs and resource ownership:** IdentitySelection requires exact certificate SHA256, key public fingerprint,
 team/account association and policy; SigningLease borrows key access, exposes no Codable bytes. IdentityReport separates
@@ -2699,6 +2712,92 @@ pin keys while in use. Cancellation releases only after signer returns. No autom
 hit; request explicit decision. Imported candidates validate fully before changing active identity. Retained keys after
 logout are unusable for Apple requests without a new session; explicit local signing policy may still permit imported
 identity. No P12 embedded in any normal target IPA.
+
+Plaintext private-key export and plaintext clipboard fallback are prohibited by ADR-017 and ADR-030. Protected export
+produces a user-directed encrypted PKCS#12 artifact. Protected key-copy is an operation-specific delivery of the same
+encrypted container to one exact protected recipient; it differs in purpose, consent, destination admission and
+receipt, while reusing `ExportProtection`, the existing PKCS#12 codec, M17 `ExportLease`, protected-file output and
+cleanup. It is not a general clipboard operation, and no second codec, store, lease system or authority registry is
+introduced.
+
+These output rules do not make import, incoming encrypted candidate transfer, and key retirement the same operation.
+Import validates a protected candidate and promotes only its exact M17-owned references before M06 publishes the
+identity binding; it does not inherit export-destination admission. An encrypted candidate transfer records the exact
+incoming protected-file/key references and uses its own operation identity; an uncertain result remains held and does
+not become an identity or a successful import. Key retirement is an atomic identity tombstone plus exact key-reference
+resolution, with no transfer or export lease. This contract does not implement any of those production operations.
+
+**Protected-destination admission:** M06 alone evaluates and admits the exact destination and recipient for a live
+operation. Admission is permitted only when M06's existing owner policy and the existing M17 protected-file adapter
+can deliver the encrypted PKCS#12 output through an exact recipient-bound, expiring, one-use `ExportLease`; all other
+destinations fail closed. The destination enum, picker result, caller flag, URL/path or recipient identifier is only
+input to this owner policy. None makes or proves a destination safe, and M06 admission does not claim that a recipient
+is trustworthy. The general clipboard is never admissible. Presentation may propose a destination but cannot classify,
+admit, cache or override its protected status.
+
+**Consent and final handoff:** M06 binds explicit consent to the exact identity and identity/inventory revisions,
+installation/account/team scope, current generations, operation/attempt, purpose, admitted destination/recipient,
+format and deadline. It verifies the answer against its live `DecisionPort` request and consumes consent exactly once;
+`ExportProtection.explicitConsent` alone is insufficient. Immediately before the first irreversible output handoff,
+after any suspension and while serializing against identity mutation, M06 revalidates the current identity and inventory
+revisions, scope, generations, live operation, destination admission and recipient, consumed consent state, deadline and
+the complete matching export-lease authority. M17 atomically claims that lease at protected output access, checking its
+owner, purpose, recipient, destination, format, operation, scope, generations, deadline and unspent/unrevoked state.
+Any changed or stale binding rejects before bytes are handed off. Cancellation, expiry, revocation and active-borrow
+drain preserve the existing M17 lifecycle. Unknown outcomes require exact owner reconciliation and never produce a
+second copy; cleanup failure never falls back to plaintext. Typed Domain values are binding evidence, not bearer
+authority: M06 must compare them with its current owner state and its live admission/consent records.
+
+This accepted contract defines the boundary, not a production M06 adapter or completed protected handoff. Those remain
+implementation and qualification work under BST-APP-0018 and its M06 producer dependencies.
+
+**Durable M06 lifecycle authority (BST-IDN-0001):** M06 alone decides identity/key lifecycle transitions; M17 persists
+the owner's allowlisted metadata through the existing `.identities` owner-record lane and scoped store revision. One
+operation identity and exact scope/generations identify the current lifecycle snapshot. Each committed transition
+advances its record sequence and binds its transition ID, batch ID, request digest, expected store/record revisions,
+committed store revision, subject, exact key/file references, identity and inventory revisions, purpose, format,
+destination/recipient, consent request, lease, and applicable terminal receipt ID. Repeating the same transition with
+the same complete request may reconcile its original committed receipt after unrelated revision advances; reusing an
+operation/transition ID with changed bindings or expected revisions is rejected. The snapshot is the latest durable
+owner state, not an append-only event journal; its sequence and last transition receipt are not proof of an external
+effect.
+
+The lifecycle states are `admitted`, `resourceOwned`, `destinationAdmitted`, `consentConsumed`, `leaseBound`,
+`leaseClaimed`, `handoffAuthorized`, `terminalConfirmed`, `outcomeUnknown`, `outcomePartial`, `refused`, `cancelled`,
+`expired`, `revoked`, `cleanupPending`, and `cleaned`. The allowlisted edges are: `admitted` to `resourceOwned`,
+`destinationAdmitted`, `refused`, `cancelled` or `expired`; `resourceOwned` to `destinationAdmitted`, `consentConsumed`,
+`outcomeUnknown`, `outcomePartial`, `refused`, `cancelled`, `expired` or `revoked`; `destinationAdmitted` to
+`consentConsumed`, `refused`, `cancelled`, `expired` or `revoked`; `consentConsumed` to `leaseBound`, `cancelled`,
+`expired`, `revoked` or `outcomeUnknown`; `leaseBound` to `leaseClaimed`, `cancelled`, `expired`, `revoked` or
+`outcomeUnknown`; `leaseClaimed` to `handoffAuthorized`, `outcomeUnknown`, `outcomePartial` or `revoked`;
+`handoffAuthorized` to `terminalConfirmed`, `outcomeUnknown` or `outcomePartial`; `outcomeUnknown` to
+`terminalConfirmed`, `outcomePartial` or `refused`; `outcomePartial` to `terminalConfirmed`, `cleanupPending` or
+`refused`; `terminalConfirmed`, `refused`, `cancelled`, `expired` and `revoked` to `cleanupPending`; and
+`cleanupPending` to `cleaned`. `cleaned` is terminal. M06 supplies each transition only after validating the exact
+owner evidence required by its operation: admission requires an accepted M06 operation and frozen identity/scope/
+generation/revision; `resourceOwned` requires M17's committed exact key or protected-file reference; destination
+admission requires M06 policy acceptance of the exact destination and recipient; `consentConsumed` requires the
+matching live DecisionPort response consumed once; `leaseBound` and `leaseClaimed` require the exact M17 lease and its
+atomic one-use claim; `handoffAuthorized` requires the final M06 revalidation immediately before output; and
+`terminalConfirmed` requires the exact authoritative effect receipt bound to that operation. `outcomeUnknown` and
+`outcomePartial` preserve uncertainty and any exact receipt without claiming success. `refused` after uncertainty
+requires authoritative negative reconciliation. Cancellation, expiry and revocation require their matching owner
+decision/deadline evidence. `cleanupPending` and `cleaned` require M17 cleanup evidence for the exact resource owned by
+that operation. The persisted state graph is a CAS-enforced allowlist, not the authority to make an external-effect
+claim. Initial admission is create-only; the generic identity save path cannot create, rewrite, or remove lifecycle
+records. Key retirement is a dedicated atomic identity-tombstone plus lifecycle write. No generic metadata mutation can
+synthesize that terminal evidence.
+
+M06 is the only authority for operation-specific destination admission, consent consumption, and transition decisions.
+Presentation values, caller flags, raw destination/recipient identifiers, lease IDs, terminal receipt IDs, and
+structurally valid records are not authority. Before protected output is handed off, M06 validates the live owner
+operation and all current identity/inventory revisions, scope and generations, destination admission, consent, deadline,
+and the exact M17 lease. A terminal lifecycle row may report a previously accepted owner fact, but only a separate
+authoritative owner receipt may establish an external effect; M17 cannot claim atomicity across that effect. Unknown or
+partial outcomes remain protected and require exact reconciliation. A transaction receipt proves only that the M06
+metadata transition committed. Protected files remain held until owner-authorized cleanup evidence; identity-file
+coverage remains incomplete until M06 has an authoritative complete-coverage producer. Only the exact key-retirement
+receipt tied to the deleted identity and key reference can support signing-key hold resolution.
 
 **Dependencies:** M05,M17. **Owned state / persistence:** P04; [domain/storage rules](#domain-model-and-identity) refine
 identities and deletion. Forbidden: all unlisted feature dependencies and shared-policy violations above.
@@ -3172,6 +3271,25 @@ inspection denies a second simultaneously attached coordinator for the same stor
 can share the admitted writer. Reopening creates a fresh context and restores durable revisions.
 [ADR-028](DECISIONS.md#adr-028) specifies the additional writer version and exact owner transition
 evidence required before enabling generation admission in production.
+
+**M06 lifecycle record persistence (BST-IDN-0001):** Writer protocol V7 is the first protocol that understands M06
+identity lifecycle owner rows; V6 and earlier writers fail closed before attaching to a V7 store. V7 is an additive
+writer capability over the existing Core Data owner-record table and V1 payload codec, not a new database, journal, or
+authority. M06 writes one allowlisted `.identityLifecycle` record (record type 23) by compare-and-swap at the expected
+scope revision. The row is keyed by the original operation and exact scope/generations and contains the validated
+transition payload plus a canonical request digest. The same Core Data transaction records the owner revision and
+commit evidence. An exact transaction retry is reconciled from the committed ledger and persisted owner row; changed
+request data, batch identity, or expected revisions cannot inherit the receipt. An unknown save outcome remains
+unknown until exact readback proves the complete row and its committed revision.
+
+V6-to-V7 writer promotion uses the existing migration lock, validates the old store, and advances the writer marker
+without rewriting the existing V6 identity, key-binding, journal, or outbox payloads. V6 has no lifecycle rows;
+lifecycle rows are introduced only by V7 writes. Any unrecognized lifecycle row or unsupported writer generation is
+classified as unsupported/corrupt and remains protective. Recovery indexes exact key and protected-file references
+from validated M06 rows, but those rows do not
+attest complete identity-file history and do not release their own holds. Only M06 can approve the exact signing-key
+retirement resolution; file and encrypted-transfer holds remain blocked while coverage or terminal authority is
+incomplete. M17 persists redacted references and revisions only, never key/file bytes or bearer capabilities.
 
 **Migration and staged-resource recovery:** `PrivateStore.open` acquires a protected cross-process migration lock,
 recovers durable attempt evidence, and inspects installation/schema identity before it creates a writable Core Data

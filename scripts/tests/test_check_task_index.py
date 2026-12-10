@@ -879,8 +879,16 @@ class HistoricalFileReconciliationTests(unittest.TestCase):
         self.app38_receipt_id = "app38-current-plist-validation"
         self.policy = {
             "validation_evidence": {
-                self.p4_receipt_id: {"sha256": {self.destination: self.current_digest}},
-                self.app38_receipt_id: {"sha256": {self.destination: self.current_digest}},
+                self.p4_receipt_id: {
+                    "owner": "BST-PST-0004", "result": "PASS",
+                    "claims": [{"obligation": "BST-PST-0004/LOCAL-SCOPED"}],
+                    "sha256": {self.destination: self.current_digest},
+                },
+                self.app38_receipt_id: {
+                    "owner": "BST-APP-0038", "result": "PASS",
+                    "claims": [{"obligation": "BST-APP-0038/T16"}],
+                    "sha256": {self.destination: self.current_digest},
+                },
             },
             "historical_file_reconciliations": [self.mapping()],
         }
@@ -945,6 +953,40 @@ class HistoricalFileReconciliationTests(unittest.TestCase):
         self.assertEqual(effective["current_file_reconciliations"], ["p4-app38-infoplist-relocation"])
         self.assertEqual(self.historical_output["receipt"], original_receipt)
         self.assertEqual(self.historical_output["files"], original_files)
+        self.assertFalse((self.root / self.source).exists())
+
+    def test_legitimate_receipt_replacement_preserves_unchanged_reconciliation(self):
+        mapping = self.policy["historical_file_reconciliations"][0]
+        prior_ids = ("p4-reconciliation-original", "app38-reconciliation-original")
+        current_ids = ("p4-reconciliation-replacement", "app38-reconciliation-replacement")
+        obligations = ("BST-PST-0004/LOCAL-SCOPED", "BST-APP-0038/T16")
+        owners = ("BST-PST-0004", "BST-APP-0038")
+        mapping["validation_receipts"] = [
+            {"obligation": obligation, "receipt": receipt_id}
+            for obligation, receipt_id in zip(obligations, prior_ids)
+        ]
+        receipt_bindings = [*zip(obligations, owners, prior_ids), *zip(obligations, owners, current_ids)]
+        for obligation, owner, receipt_id in receipt_bindings:
+            self.policy["validation_evidence"][receipt_id] = {
+                "owner": owner,
+                "result": "PASS",
+                "claims": [{"obligation": obligation}],
+                "sha256": {self.destination: self.current_digest},
+            }
+        self.results = {
+            obligation: lifecycle.Result("PASS", receipt_id)
+            for obligation, receipt_id in zip(obligations, current_ids)
+        }
+
+        with patch.object(roadmap, "git_blob_bytes", return_value=self.old_bytes):
+            roadmap.reconcile_historical_file_deliveries(
+                self.root, self.cards, self.outputs, self.policy, self.results
+            )
+
+        effective = self.outputs["BST-PST-0004"][self.historical_output["id"]]
+        self.assertEqual(effective["status"], "VERIFIED")
+        self.assertEqual(effective["current_file_reconciliations"], ["p4-app38-infoplist-relocation"])
+        self.assertEqual(mapping["current_sha256"], self.current_digest)
         self.assertFalse((self.root / self.source).exists())
 
     def test_missing_current_file_keeps_historical_output_unavailable(self):

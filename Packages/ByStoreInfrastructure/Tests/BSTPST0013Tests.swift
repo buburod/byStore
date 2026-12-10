@@ -233,7 +233,11 @@ final class BSTPST0013Tests: XCTestCase {
         )
         let wrongOwnerBinding = try RecoveryPhysicalResourceIdentity(
             family: .signingKeys, storage: .vault, scope: wrongOwnerScope,
-            generations: reference.generations, resourceID: reference.id
+            generations: ContextGenerations(
+                account: reference.generations.account,
+                team: TeamGeneration(rawValue: 1)
+            ),
+            resourceID: reference.id
         )
         let ownerMismatch = try await vault.recoveryMetadataInventoryPage(
             partition: fixture.partition, registeredBindings: [wrongOwnerBinding], afterAccount: nil, limit: 128

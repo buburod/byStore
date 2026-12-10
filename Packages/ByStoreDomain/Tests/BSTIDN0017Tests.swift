@@ -12,12 +12,331 @@ final class BSTIDN0017Tests: XCTestCase {
         requireSendable(IdentitySelection.self)
         requireSendable(SigningLease.self)
         requireSendable(IdentityReport.self)
+        requireSendable(IdentityInventoryRequest.self)
+        requireSendable(IdentityInventoryCursor.self)
+        requireSendable(IdentityInventoryPage.self)
+        requireSendable(IdentityInventoryAttestation.self)
+        requireSendable(IdentityReference.self)
+        requireSendable(IdentityProtectedTransferPurpose.self)
+        requireSendable(IdentityProtectedDestinationRequest.self)
+        requireSendable(IdentityProtectedDestinationAdmission.self)
+        requireSendable(IdentityProtectedTransferApproval.self)
+        requireSendable(IdentityProtectedTransferRequest.self)
+        requireSendable(IdentityProtectedHandoffReceipt.self)
         requireSendable(IdentityReceipt.self)
         requireSendable(ProtectedIdentityInput.self)
         requireSendable(IdentityCandidate.self)
         requireSendable(ImportAuthorization.self)
         requireSendable(OwnerApprovedIdentityBatch.self)
         requireSendable(IdentitiesPort.self)
+    }
+
+    func testProtectedTransferBindingSeparatesExportFromKeyCopyWithoutExposingDestinationSafety() throws {
+        let fixture = try Fixture()
+
+        for purpose in IdentityProtectedTransferPurpose.allCases {
+            let destination = try fixture.destinationRequest(purpose: purpose)
+            let admission = IdentityProtectedDestinationAdmission(id: Fixture.uuid(91), request: destination)
+            let approval = try fixture.approval(for: admission)
+            let request = try IdentityProtectedTransferRequest(
+                approval: approval,
+                protection: fixture.exportProtection(destination: destination.destination, recipient: destination.recipientID)
+            )
+
+            try request.validate(at: fixture.now)
+            XCTAssertEqual(request.identity, destination.identity)
+            XCTAssertEqual(request.operation, fixture.operation)
+            XCTAssertEqual(request.purpose, purpose)
+            XCTAssertEqual(request.destinationAdmission, admission)
+            XCTAssertFalse(request.description.contains(destination.identity.identityID.rawValue.uuidString))
+            XCTAssertFalse(request.debugDescription.contains(destination.recipientID.uuidString))
+        }
+
+        let keyCopy = try fixture.destinationRequest(purpose: .protectedKeyCopy)
+        let export = try fixture.destinationRequest(purpose: .portableExport)
+        XCTAssertNotEqual(keyCopy.purpose, export.purpose)
+        XCTAssertEqual(keyCopy.format, .pkcs12Identity)
+        XCTAssertEqual(export.format, .pkcs12Identity)
+        XCTAssertFalse(isCodable(IdentityProtectedDestinationAdmission.self))
+        XCTAssertFalse(isCodable(IdentityProtectedTransferApproval.self))
+        XCTAssertFalse(isCodable(IdentityProtectedTransferRequest.self))
+        XCTAssertFalse(isCodable(IdentityProtectedHandoffReceipt.self))
+    }
+
+    func testProtectedTransferRejectsWrongIdentityAttemptGenerationDestinationAndConsent() throws {
+        let fixture = try Fixture()
+        let destination = try fixture.destinationRequest(purpose: .protectedKeyCopy)
+        let admission = IdentityProtectedDestinationAdmission(id: Fixture.uuid(92), request: destination)
+        let validDecision = try fixture.decisionRequest(for: admission)
+        let validAnswer = fixture.decisionAnswer(for: validDecision)
+
+        let wrongAttempt = try DecisionRequest(
+            id: validDecision.id,
+            operationID: validDecision.operationID,
+            attemptID: AttemptID(rawValue: Fixture.uuid(93)),
+            generations: validDecision.generations,
+            deadline: validDecision.deadline,
+            choices: [.approve, .reject]
+        )
+        XCTAssertThrowsError(try IdentityProtectedTransferApproval(
+            admission: admission, decisionRequest: wrongAttempt, answer: validAnswer
+        )) { XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration) }
+
+        let wrongGeneration = try DecisionRequest(
+            id: validDecision.id,
+            operationID: validDecision.operationID,
+            attemptID: validDecision.attemptID,
+            generations: fixture.otherKeyGenerations,
+            deadline: validDecision.deadline,
+            choices: [.approve, .reject]
+        )
+        XCTAssertThrowsError(try IdentityProtectedTransferApproval(
+            admission: admission, decisionRequest: wrongGeneration, answer: validAnswer
+        )) { XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration) }
+
+        let noApprovalChoice = try DecisionRequest(
+            id: validDecision.id,
+            operationID: validDecision.operationID,
+            attemptID: validDecision.attemptID,
+            generations: validDecision.generations,
+            deadline: validDecision.deadline,
+            choices: [.reject]
+        )
+        XCTAssertThrowsError(try IdentityProtectedTransferApproval(
+            admission: admission,
+            decisionRequest: noApprovalChoice,
+            answer: fixture.decisionAnswer(for: noApprovalChoice, choice: .reject)
+        )) { XCTAssertEqual(($0 as? Failure)?.code, .userRejected) }
+
+        let approval = try fixture.approval(for: admission)
+        XCTAssertThrowsError(try IdentityProtectedTransferRequest(
+            approval: approval,
+            protection: fixture.exportProtection(destination: destination.destination, recipient: Fixture.uuid(94))
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+
+        XCTAssertThrowsError(try IdentityProtectedTransferRequest(
+            approval: approval,
+            protection: fixture.exportProtection(destination: .shareBridge, recipient: destination.recipientID)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+
+        let plaintextProtection = ExportProtection(
+            owner: .identities,
+            purpose: .identityExport,
+            recipientID: destination.recipientID,
+            destination: destination.destination,
+            format: .pkcs12Identity,
+            mode: .sanitized,
+            explicitConsent: true,
+            requiresPassphrase: false,
+            passphrase: nil
+        )
+        XCTAssertThrowsError(try IdentityProtectedTransferRequest(approval: approval, protection: plaintextProtection)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+
+        let missingConsent = ExportProtection(
+            owner: .identities,
+            purpose: .identityExport,
+            recipientID: destination.recipientID,
+            destination: destination.destination,
+            format: .pkcs12Identity,
+            mode: .encrypted,
+            explicitConsent: false,
+            requiresPassphrase: false,
+            passphrase: nil
+        )
+        XCTAssertThrowsError(try IdentityProtectedTransferRequest(approval: approval, protection: missingConsent)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .userRejected)
+        }
+
+        let backupOnlyDestination = ExportProtection(
+            owner: .identities,
+            purpose: .identityExport,
+            recipientID: destination.recipientID,
+            destination: .helperTransfer,
+            format: .pkcs12Identity,
+            mode: .encrypted,
+            explicitConsent: true,
+            requiresPassphrase: false,
+            passphrase: nil
+        )
+        XCTAssertThrowsError(try IdentityProtectedTransferRequest(
+            approval: approval,
+            protection: backupOnlyDestination
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+    }
+
+    func testProtectedTransferExpiresAndUnimplementedOwnerAdmissionFailsClosed() async throws {
+        let fixture = try Fixture()
+        let destination = try fixture.destinationRequest(purpose: .portableExport)
+        let admission = IdentityProtectedDestinationAdmission(id: Fixture.uuid(95), request: destination)
+        let request = try IdentityProtectedTransferRequest(
+            approval: fixture.approval(for: admission),
+            protection: fixture.exportProtection(destination: destination.destination, recipient: destination.recipientID)
+        )
+
+        XCTAssertThrowsError(try request.validate(at: fixture.deadline.instant)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .deadlineExceeded)
+        }
+
+        let port = IdentityPortFake(fixture: fixture, lastGood: try fixture.report())
+        do {
+            _ = try await port.admitProtectedDestination(destination)
+            XCTFail("A legacy M06 conformer must not silently admit a destination")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .unavailable)
+        }
+        do {
+            _ = try await port.transferProtectedIdentity(request)
+            XCTFail("A legacy M06 conformer must not silently perform a protected transfer")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .unavailable)
+        }
+    }
+
+    func testIdentityInventoryPagesBindExactScopeGenerationRevisionAndOrdering() throws {
+        let fixture = try Fixture()
+        let report = try fixture.report(revision: 4)
+        let inventoryRevision = try IdentityInventoryRevision(rawValue: 9)
+        let first = try IdentityReference(
+            identityID: fixture.identityID,
+            scope: report.scope,
+            generations: report.generations,
+            inventoryRevision: inventoryRevision,
+            identityRevision: report.revision
+        )
+        let second = try IdentityReference(
+            identityID: IdentityID(rawValue: Fixture.uuid(90)),
+            scope: report.scope,
+            generations: report.generations,
+            inventoryRevision: inventoryRevision,
+            identityRevision: try IdentityRevision(rawValue: 5)
+        )
+        let sorted = [first, second].sorted { $0.identityID.rawValue.uuidString < $1.identityID.rawValue.uuidString }
+        let cursor = try IdentityInventoryCursor(
+            id: Fixture.uuid(91),
+            scope: report.scope,
+            generations: report.generations,
+            inventoryRevision: inventoryRevision,
+            scannedCount: 1,
+            lastIdentityID: sorted[0].identityID
+        )
+        let firstRequest = try IdentityInventoryRequest(scope: report.scope, generations: report.generations)
+        let firstPage = try IdentityInventoryPage(
+            request: firstRequest,
+            inventoryRevision: inventoryRevision,
+            entries: [sorted[0]],
+            end: .next(cursor)
+        )
+        XCTAssertEqual(firstPage.entries, [sorted[0]])
+
+        let secondRequest = try IdentityInventoryRequest(scope: report.scope, generations: report.generations, after: cursor)
+        let attestation = IdentityInventoryAttestation(
+            id: Fixture.uuid(92),
+            scope: report.scope,
+            generations: report.generations,
+            inventoryRevision: inventoryRevision,
+            scannedCount: 2
+        )
+        let secondPage = try IdentityInventoryPage(
+            request: secondRequest,
+            inventoryRevision: inventoryRevision,
+            entries: [sorted[1]],
+            end: .complete(attestation)
+        )
+        XCTAssertEqual(secondPage.entries, [sorted[1]])
+        XCTAssertEqual(IdentityInventoryPage.capacity, 128)
+
+        XCTAssertThrowsError(try IdentityInventoryPage(
+            request: firstRequest,
+            inventoryRevision: inventoryRevision,
+            entries: Array(sorted.reversed()),
+            end: .incomplete(.partial)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        XCTAssertThrowsError(try IdentityInventoryPage(
+            request: firstRequest,
+            inventoryRevision: inventoryRevision,
+            entries: Array(repeating: first, count: IdentityInventoryPage.capacity + 1),
+            end: .incomplete(.partial)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        XCTAssertThrowsError(try IdentityInventoryRequest(
+            scope: report.scope,
+            generations: ContextGenerations(
+                account: fixture.accountGeneration,
+                team: TeamGeneration(rawValue: 99)
+            ),
+            after: cursor
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        XCTAssertThrowsError(try IdentityInventoryPage(
+            request: secondRequest,
+            inventoryRevision: try IdentityInventoryRevision(rawValue: 10),
+            entries: [sorted[1]],
+            end: .incomplete(.stale)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        XCTAssertFalse(first.description.contains(fixture.identityID.rawValue.uuidString))
+        XCTAssertFalse(cursor.debugDescription.contains(report.scope.accountID!.rawValue.uuidString))
+        XCTAssertFalse(attestation.description.contains(report.scope.teamID!.rawValue))
+    }
+
+    func testIdentityReferenceRejectsUnsupportedScopesAndGenerationShapes() throws {
+        let fixture = try Fixture()
+        let report = try fixture.report()
+        let revision = try IdentityInventoryRevision(rawValue: 1)
+
+        XCTAssertThrowsError(try IdentityInventoryRequest(
+            scope: Scope(installationID: fixture.installationID, sourceID: SourceID(rawValue: Fixture.uuid(93))),
+            generations: ContextGenerations()
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        XCTAssertThrowsError(try IdentityInventoryRequest(
+            scope: report.scope,
+            generations: ContextGenerations(account: fixture.accountGeneration, session: SessionGeneration(rawValue: 2), team: fixture.teamGeneration)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        let staleReference = try IdentityReference(
+            identityID: fixture.identityID,
+            scope: report.scope,
+            generations: ContextGenerations(account: fixture.accountGeneration, team: TeamGeneration(rawValue: 99)),
+            inventoryRevision: revision,
+            identityRevision: report.revision
+        )
+        XCTAssertThrowsError(try IdentityInventoryPage(
+            request: try IdentityInventoryRequest(scope: report.scope, generations: report.generations),
+            inventoryRevision: revision,
+            entries: [staleReference],
+            end: .incomplete(.stale)
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        XCTAssertThrowsError(try IdentityReference(
+            identityID: fixture.identityID,
+            scope: report.scope,
+            generations: ContextGenerations(
+                account: fixture.accountGeneration,
+                session: SessionGeneration(rawValue: 2),
+                team: fixture.teamGeneration
+            ),
+            inventoryRevision: revision,
+            identityRevision: report.revision
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
     }
 
     func testAcquisitionBindsAccountTeamSessionPurposeAndInclusiveDeadline() throws {
@@ -450,10 +769,15 @@ final class BSTIDN0017Tests: XCTestCase {
         let committedID = try await port.commit(candidate, authorization: authorization)
         XCTAssertEqual(committedID, fixture.identityID)
 
-        let exported = try await port.export(fixture.identityID, protection: fixture.exportProtection())
-        XCTAssertEqual(exported.owner, .identities)
-        XCTAssertEqual(exported.format, .pkcs12Identity)
-        XCTAssertFalse(exported.description.contains(exported.handoffID.uuidString))
+        let destination = try fixture.destinationRequest(purpose: .portableExport)
+        let admission = IdentityProtectedDestinationAdmission(id: Fixture.uuid(96), request: destination)
+        let transfer = try IdentityProtectedTransferRequest(
+            approval: fixture.approval(for: admission),
+            protection: fixture.exportProtection(destination: destination.destination, recipient: destination.recipientID)
+        )
+        XCTAssertEqual(transfer.identity.identityID, fixture.identityID)
+        XCTAssertEqual(transfer.protection.format, .pkcs12Identity)
+        XCTAssertFalse(transfer.description.contains(destination.identity.identityID.rawValue.uuidString))
     }
 }
 
@@ -851,16 +1175,79 @@ private struct Fixture: Sendable {
     }
 
     func exportProtection() -> ExportProtection {
+        exportProtection(destination: .documentPicker, recipient: Self.uuid(17))
+    }
+
+    func exportProtection(
+        destination: ExportProtection.Destination,
+        recipient: UUID
+    ) -> ExportProtection {
         ExportProtection(
             owner: .identities,
             purpose: .identityExport,
-            recipientID: Self.uuid(17),
-            destination: .documentPicker,
+            recipientID: recipient,
+            destination: destination,
             format: .pkcs12Identity,
             mode: .encrypted,
             explicitConsent: true,
             requiresPassphrase: false,
             passphrase: nil
+        )
+    }
+
+    func identityReference() throws -> IdentityReference {
+        let report = try report(revision: 3)
+        return try IdentityReference(
+            identityID: identityID,
+            scope: report.scope,
+            generations: report.generations,
+            inventoryRevision: IdentityInventoryRevision(rawValue: 9),
+            identityRevision: report.revision
+        )
+    }
+
+    func destinationRequest(
+        purpose: IdentityProtectedTransferPurpose,
+        destination: ExportProtection.Destination = .documentPicker,
+        recipient: UUID = Self.uuid(17)
+    ) throws -> IdentityProtectedDestinationRequest {
+        try IdentityProtectedDestinationRequest(
+            identity: identityReference(),
+            operation: operation,
+            purpose: purpose,
+            destination: destination,
+            recipientID: recipient,
+            deadline: deadline
+        )
+    }
+
+    func decisionRequest(for admission: IdentityProtectedDestinationAdmission) throws -> DecisionRequest {
+        try DecisionRequest(
+            id: DecisionID(rawValue: Self.uuid(30)),
+            operationID: admission.request.operation.operationID,
+            attemptID: admission.request.operation.attemptID,
+            generations: admission.request.identity.generations,
+            deadline: admission.request.deadline,
+            choices: [.approve, .reject]
+        )
+    }
+
+    func decisionAnswer(for request: DecisionRequest, choice: DecisionChoice = .approve) -> DecisionAnswer {
+        DecisionAnswer(
+            requestID: request.id,
+            operationID: request.operationID,
+            attemptID: request.attemptID,
+            generations: request.generations,
+            choice: choice
+        )
+    }
+
+    func approval(for admission: IdentityProtectedDestinationAdmission) throws -> IdentityProtectedTransferApproval {
+        let request = try decisionRequest(for: admission)
+        return try IdentityProtectedTransferApproval(
+            admission: admission,
+            decisionRequest: request,
+            answer: decisionAnswer(for: request)
         )
     }
 }
@@ -951,37 +1338,6 @@ private actor IdentityPortFake: IdentitiesPort {
     func commit(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> IdentityID {
         try authorization.validate(candidate: candidate, at: fixture.now)
         return fixture.identityID
-    }
-
-    func export(_ id: IdentityID, protection: ExportProtection) async throws -> ExportLease {
-        guard id == fixture.identityID else { throw Failure(classification: FailureClassification(
-            domain: .authorization,
-            code: .staleGeneration,
-            phase: .validating,
-            retry: .newAttempt,
-            effectCertainty: .unavailable,
-            recoveryAction: .startNewAttempt
-        )) }
-        let context = try fixture.context()
-        try protection.validate(
-            operation: fixture.operation,
-            scope: context.scope,
-            generations: context.generations,
-            at: fixture.now
-        )
-        return try ExportLease(
-            id: Fixture.uuid(20),
-            stagedOutputID: Fixture.uuid(21),
-            rootID: Fixture.uuid(22),
-            handoffID: Fixture.uuid(23),
-            owner: .identities,
-            protection: protection,
-            operation: fixture.operation,
-            scope: context.scope,
-            generations: context.generations,
-            deadline: fixture.deadline,
-            issuedAt: fixture.now
-        )
     }
 
     func lastGoodReport() -> IdentityReport { lastGood }

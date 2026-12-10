@@ -200,6 +200,9 @@ public enum StoreRecordKey: Hashable, Sendable {
     case session(SessionID)
     case provider(ProviderStateID)
     case identity(IdentityID)
+    /// M06's operation-keyed lifecycle snapshot. The case is private-store SPI so generic
+    /// clients cannot manufacture owner recovery authority through an ordinary M17 batch.
+    @_spi(PrivateStore) case identityLifecycle(OperationIdentity)
     case profileSet(operation: OperationIdentity, revision: UInt64)
     case portalSnapshot(scope: Scope, kind: PortalResourceKind, revision: PortalSnapshotRevision)
     case device(DeviceID)
@@ -220,6 +223,7 @@ public enum StoreRecordKey: Hashable, Sendable {
         case .account, .teamMembership, .session: .accounts
         case .provider: .anisette
         case .identity: .identities
+        case .identityLifecycle: .identities
         case .profileSet: .provisioning
         case .portalSnapshot: .portal
         case .device, .pairing: .devices
@@ -235,6 +239,292 @@ public enum StoreRecordKey: Hashable, Sendable {
     }
 }
 
+/// M06's operation classes have distinct handoff policies even when they use the same M17
+/// protected-file adapter. These values describe owner lifecycle facts; they are not effect
+/// authority and do not execute import, export, key-copy, or cleanup operations.
+@_spi(PrivateStore)
+public enum IdentityLifecycleKind: String, Hashable, Sendable {
+    case keyRetirement
+    case protectedIdentityFile
+    case portableExport
+    case protectedKeyCopy
+    case encryptedCandidateTransfer
+}
+
+/// Persisted M06 lifecycle state. Unknown and partial outcomes remain nonterminal recovery
+/// states; only a terminal owner record can support the exact hold decision defined by CON-M06.
+@_spi(PrivateStore)
+public enum IdentityLifecycleState: String, Hashable, Sendable {
+    case admitted
+    case resourceOwned
+    case destinationAdmitted
+    case consentConsumed
+    case leaseBound
+    case leaseClaimed
+    case handoffAuthorized
+    case outcomeUnknown
+    case outcomePartial
+    case terminalConfirmed
+    case refused
+    case cancelled
+    case expired
+    case revoked
+    case cleanupPending
+    case cleaned
+}
+
+/// Exact, redacted M06 owner evidence persisted as one operation-keyed snapshot in the existing
+/// M17 OwnerRecord table. Secret bytes, paths, bearer credentials, passphrases, and handles are
+/// intentionally excluded. The owning repository validates state transitions and CAS before
+/// constructing this value; SPI prevents ordinary M17 consumers from asserting lifecycle state.
+@_spi(PrivateStore)
+public struct IdentityLifecycleRecord: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let operation: OperationIdentity
+    public let kind: IdentityLifecycleKind
+    public let state: IdentityLifecycleState
+    public let subjectID: UUID
+    public let identityID: IdentityID?
+    public let identityRevision: UInt64?
+    public let inventoryRevision: UInt64?
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let keyReference: SecretRef?
+    public let protectedFile: ProtectedFileReference?
+    public let purpose: String?
+    /// Closed export/container format captured from the M06 admission. This is a stable raw
+    /// value in persistence so older lifecycle payloads can remain readable when the field is
+    /// absent; new protected export and key-copy requests must bind it explicitly.
+    public let format: String?
+    public let destination: String?
+    public let recipientID: UUID?
+    public let consentRequestID: UUID?
+    public let leaseID: UUID?
+    public let terminalReceiptID: UUID?
+    public let transitionID: UUID
+    public let transitionSequence: UInt64
+    public let commitBatchID: UUID
+    public let requestDigest: String
+    public let committedStoreRevision: UInt64
+
+    @_spi(PrivateStore)
+    public init(
+        operation: OperationIdentity,
+        kind: IdentityLifecycleKind,
+        state: IdentityLifecycleState,
+        subjectID: UUID,
+        identityID: IdentityID?,
+        identityRevision: UInt64?,
+        inventoryRevision: UInt64?,
+        scope: Scope,
+        generations: ContextGenerations,
+        keyReference: SecretRef?,
+        protectedFile: ProtectedFileReference?,
+        purpose: String?,
+        format: String?,
+        destination: String?,
+        recipientID: UUID?,
+        consentRequestID: UUID?,
+        leaseID: UUID?,
+        terminalReceiptID: UUID?,
+        transitionID: UUID,
+        transitionSequence: UInt64,
+        commitBatchID: UUID,
+        requestDigest: String,
+        committedStoreRevision: UInt64
+    ) throws {
+        let validGenerations =
+            (generations.account == nil || scope.accountID != nil)
+                && (generations.session == nil || scope.accountID != nil)
+                && (generations.team == nil || (scope.accountID != nil && scope.teamID != nil))
+                && (generations.device == nil || scope.deviceID != nil)
+                && (generations.pairing == nil || scope.deviceID != nil)
+        guard validGenerations,
+              subjectID != UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+              transitionID != UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+              transitionSequence > 0,
+              commitBatchID != UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+              committedStoreRevision > 0,
+              requestDigest.utf8.count == 64,
+              requestDigest.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              (identityID == nil) == (identityRevision == nil),
+              identityRevision.map({ $0 > 0 }) ?? true,
+              inventoryRevision.map({ $0 > 0 }) ?? true else {
+            throw PersistenceContractFailure.invalid(operation, scope: scope)
+        }
+        if let identityID {
+            guard identityID.rawValue == subjectID,
+                  identityRevision != nil,
+                  inventoryRevision != nil else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        } else {
+            guard protectedFile?.id == subjectID || keyReference?.id == subjectID else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        }
+        if let keyReference {
+            try keyReference.validate(
+                owner: .identities,
+                purpose: .signingKey,
+                scope: scope,
+                generations: generations,
+                protectionClass: .signingKey
+            )
+        }
+        if let protectedFile {
+            guard protectedFile.owner == .identities,
+                  protectedFile.operation == operation,
+                  protectedFile.scope == scope,
+                  protectedFile.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        }
+        if let format {
+            guard ExportProtection.Format(rawValue: format) != nil else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        }
+        switch kind {
+        case .keyRetirement:
+            guard let identityID, keyReference != nil, protectedFile == nil,
+                  identityRevision != nil, inventoryRevision != nil, state == .revoked,
+                  terminalReceiptID != nil else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            _ = identityID
+        case .protectedIdentityFile:
+            guard identityID != nil || protectedFile != nil else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.resourceOwned, .terminalConfirmed, .outcomeUnknown, .outcomePartial,
+                .cleanupPending, .cleaned].contains(state), protectedFile == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.terminalConfirmed, .outcomeUnknown, .outcomePartial].contains(state),
+               terminalReceiptID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        case .portableExport, .protectedKeyCopy:
+            guard identityID != nil,
+                  keyReference != nil,
+                  purpose == kind.rawValue,
+                  format == ExportProtection.Format.pkcs12Identity.rawValue else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if let destination {
+                guard ExportProtection.Destination(rawValue: destination) != nil,
+                      let recipientID,
+                      recipientID != UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) else {
+                    throw PersistenceContractFailure.invalid(operation, scope: scope)
+                }
+            } else if recipientID != nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if consentRequestID != nil, destination == nil || recipientID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if leaseID != nil, consentRequestID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.destinationAdmitted, .consentConsumed, .leaseBound, .leaseClaimed,
+                .handoffAuthorized, .terminalConfirmed].contains(state),
+               destination == nil || recipientID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.consentConsumed, .leaseBound, .leaseClaimed, .handoffAuthorized,
+                .terminalConfirmed].contains(state) {
+                guard consentRequestID != nil else {
+                    throw PersistenceContractFailure.invalid(operation, scope: scope)
+                }
+            }
+            if [.leaseBound, .leaseClaimed, .handoffAuthorized, .terminalConfirmed].contains(state) {
+                guard leaseID != nil else {
+                    throw PersistenceContractFailure.invalid(operation, scope: scope)
+                }
+            }
+            if [.handoffAuthorized, .terminalConfirmed].contains(state), protectedFile == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.terminalConfirmed, .outcomeUnknown, .outcomePartial].contains(state) {
+                guard terminalReceiptID != nil else {
+                    throw PersistenceContractFailure.invalid(operation, scope: scope)
+                }
+            }
+        case .encryptedCandidateTransfer:
+            guard identityID == nil,
+                  (keyReference != nil || protectedFile != nil),
+                  purpose == ProtectedValuePurpose.accountTransfer.rawValue,
+                  format == ExportProtection.Format.accountTransfer.rawValue else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if let destination {
+                guard ExportProtection.Destination(rawValue: destination) != nil,
+                      let recipientID,
+                      recipientID != UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) else {
+                    throw PersistenceContractFailure.invalid(operation, scope: scope)
+                }
+            } else if recipientID != nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if consentRequestID != nil, destination == nil || recipientID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if leaseID != nil, consentRequestID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.destinationAdmitted, .consentConsumed, .leaseBound, .leaseClaimed,
+                .handoffAuthorized, .terminalConfirmed].contains(state),
+               destination == nil || recipientID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.consentConsumed, .leaseBound, .leaseClaimed, .handoffAuthorized,
+                .terminalConfirmed].contains(state), consentRequestID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.leaseBound, .leaseClaimed, .handoffAuthorized, .terminalConfirmed].contains(state),
+               leaseID == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if [.handoffAuthorized, .terminalConfirmed].contains(state), protectedFile == nil {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            if state == .terminalConfirmed || state == .outcomeUnknown || state == .outcomePartial {
+                guard terminalReceiptID != nil else {
+                    throw PersistenceContractFailure.invalid(operation, scope: scope)
+                }
+            }
+        }
+        self.operation = operation
+        self.kind = kind
+        self.state = state
+        self.subjectID = subjectID
+        self.identityID = identityID
+        self.identityRevision = identityRevision
+        self.inventoryRevision = inventoryRevision
+        self.scope = scope
+        self.generations = generations
+        self.keyReference = keyReference
+        self.protectedFile = protectedFile
+        self.purpose = purpose
+        self.format = format
+        self.destination = destination
+        self.recipientID = recipientID
+        self.consentRequestID = consentRequestID
+        self.leaseID = leaseID
+        self.terminalReceiptID = terminalReceiptID
+        self.transitionID = transitionID
+        self.transitionSequence = transitionSequence
+        self.commitBatchID = commitBatchID
+        self.requestDigest = requestDigest
+        self.committedStoreRevision = committedStoreRevision
+    }
+
+    public var description: String { "IdentityLifecycleRecord(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// Strongly typed records that may cross the private M17 store boundary.
 /// Ephemeral device/service handles, OS background assertions, and JIT grants are intentionally absent.
 public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -244,7 +534,15 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     case teamMembership(TeamMembershipSnapshot)
     case session(AuthenticationSessionRecord)
     case provider(ProviderStateSnapshot)
+    /// Legacy identity metadata that predates an exact protected-key binding. Reads remain
+    /// conservative because this record cannot prove that a private key is still available.
     case identity(IdentityReport)
+    /// M06's durable identity record. The SecretRef is metadata only; bytes and key handles stay
+    /// in the protected vault. New writes bind it atomically with the identity report.
+    case identityKeyBinding(IdentityKeyBindingRecord)
+    /// M06 lifecycle facts persisted through the existing M17 owner-record/CAS boundary.
+    /// This is deliberately private-store SPI; only the M06 repository may create it.
+    @_spi(PrivateStore) case identityLifecycle(IdentityLifecycleRecord)
     case profileSet(ProfileSet)
     case portalSnapshot(PortalSnapshot)
     case device(DeviceIdentitySnapshot)
@@ -264,7 +562,8 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .configuration, .configurationRetention: .configuration
         case .account, .teamMembership, .session: .accounts
         case .provider: .anisette
-        case .identity: .identities
+        case .identity, .identityKeyBinding: .identities
+        case .identityLifecycle: .identities
         case .profileSet: .provisioning
         case .portalSnapshot: .portal
         case .device, .pairing: .devices
@@ -288,6 +587,8 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .session(let value): .session(value.reference.sessionID)
         case .provider(let value): .provider(value.stateID)
         case .identity(let value): .identity(value.identityID)
+        case .identityKeyBinding(let value): .identity(value.identity.identityID)
+        case .identityLifecycle(let value): .identityLifecycle(value.operation)
         case .profileSet(let value): .profileSet(operation: value.operation, revision: value.revision)
         case .portalSnapshot(let value): .portalSnapshot(scope: value.scope.scope, kind: value.kind, revision: value.revision)
         case .device(let value): .device(value.peer.deviceID)
@@ -348,6 +649,19 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
             }
         case .identity(let value):
             guard value.scope == scope, value.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .identityKeyBinding(let value):
+            guard value.identity.scope == scope,
+                  value.identity.generations == generations,
+                  value.keyReference.scope == scope,
+                  value.keyReference.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .identityLifecycle(let value):
+            guard value.scope == scope,
+                  value.generations == generations,
+                  value.operation == operation else {
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
         case .profileSet(let value):

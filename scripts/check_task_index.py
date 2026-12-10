@@ -310,8 +310,10 @@ def reconcile_historical_file_deliveries(root, cards, outputs, policy, results):
 
     This is deliberately narrower than a path-alias facility: the historical path must be
     absent, its exact committed bytes and delivery identity must match, the destination
-    must belong to a verified current implementation output, and fresh local validation
-    for both the original producer and current product owner must bind that destination.
+    must belong to a verified current implementation output, and fresh selected local
+    validation for both the original producer and current product owner must bind that
+    exact destination. Replacing a validation receipt does not invalidate the relocation
+    when the recorded proof and the newly selected proof both bind the unchanged digest.
     """
     mappings = policy.get("historical_file_reconciliations", [])
     require(isinstance(mappings, list), "Historical file reconciliations must be a list")
@@ -421,16 +423,34 @@ def reconcile_historical_file_deliveries(root, cards, outputs, policy, results):
         for obligation_key, receipt_id in by_obligation.items():
             require(obligation_key in obligations and destination in obligations[obligation_key].files,
                     f"{mid}: validation obligation does not cover the current destination")
-            outcome = results.get(obligation_key)
-            if outcome is None or outcome.status != "PASS" or outcome.receipt != receipt_id:
+            recorded_receipt = policy["validation_evidence"].get(receipt_id)
+            if (not isinstance(recorded_receipt, dict)
+                    or recorded_receipt.get("result") != "PASS"
+                    or recorded_receipt.get("owner") != obligations[obligation_key].owner
+                    or not any(claim.get("obligation") == obligation_key
+                               for claim in recorded_receipt.get("claims", [])
+                               if isinstance(claim, dict))
+                    or recorded_receipt.get("sha256", {}).get(destination) != destination_digest):
                 unavailable[(historical_task, historical_output_id)] = (
-                    f"{mid}: current validation is not the selected passing receipt for {obligation_key}"
+                    f"{mid}: recorded reconciliation receipt does not prove the exact destination"
                 )
                 break
-            receipt = policy["validation_evidence"].get(receipt_id)
-            if not isinstance(receipt, dict) or receipt.get("sha256", {}).get(destination) != destination_digest:
+            outcome = results.get(obligation_key)
+            if outcome is None or outcome.status != "PASS" or not outcome.receipt:
                 unavailable[(historical_task, historical_output_id)] = (
-                    f"{mid}: current validation receipt does not bind the destination"
+                    f"{mid}: no selected passing validation remains for {obligation_key}"
+                )
+                break
+            current_receipt = policy["validation_evidence"].get(outcome.receipt)
+            if (not isinstance(current_receipt, dict)
+                    or current_receipt.get("result") != "PASS"
+                    or current_receipt.get("owner") != obligations[obligation_key].owner
+                    or not any(claim.get("obligation") == obligation_key
+                               for claim in current_receipt.get("claims", [])
+                               if isinstance(claim, dict))
+                    or current_receipt.get("sha256", {}).get(destination) != destination_digest):
+                unavailable[(historical_task, historical_output_id)] = (
+                    f"{mid}: selected validation receipt does not bind the exact destination"
                 )
                 break
         if (historical_task, historical_output_id) in unavailable:

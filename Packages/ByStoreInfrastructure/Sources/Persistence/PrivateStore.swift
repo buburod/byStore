@@ -18,6 +18,41 @@ struct RecoveryResourceInventorySnapshot: Sendable {
     let exactMappedIdentities: [RecoveryPhysicalResourceIdentity]
 }
 
+struct PrivateIdentityInventoryEntry: Sendable {
+    let report: IdentityReport
+    let keyReference: SecretRef?
+    let recordRevision: UInt64
+}
+
+struct PrivateIdentityInventorySnapshot: Sendable {
+    let revision: StoreRevision
+    let entries: [PrivateIdentityInventoryEntry]
+    let issue: IdentityInventoryIssue?
+}
+
+/// Identity owner rows used by the M17 recovery authority. Unlike the public identity list,
+/// this recovery-only view includes every durable generation in one exact logical scope.
+struct PrivateIdentityRecoveryInventoryEntry: Sendable {
+    let report: IdentityReport
+    let keyReference: SecretRef?
+    let ownerRevision: StoreRevision
+    let keyFingerprint: String
+}
+
+struct PrivateIdentityRecoveryLifecycleEntry: Sendable {
+    let record: IdentityLifecycleRecord
+    let recordRevision: UInt64
+    let ownerRevision: StoreRevision
+    let keyFingerprint: String
+}
+
+struct PrivateIdentityRecoveryInventorySnapshot: Sendable {
+    let revision: StoreRevision
+    let entries: [PrivateIdentityRecoveryInventoryEntry]
+    let lifecycleEntries: [PrivateIdentityRecoveryLifecycleEntry]
+    let issue: IdentityInventoryIssue?
+}
+
 /// Stateless continuation issued only by the private store after validating the page.
 /// The store identity and keyset position are private and are not serialized.
 public struct ConfigurationRetainedReferenceInventoryCursor: Hashable, Sendable,
@@ -66,18 +101,29 @@ public actor PrivateStore {
     /// V5 is the first writer that understands durable P18 cleanup records and reservation
     /// settlement. Writers below V5 reject the marker before they can attach to the store.
     static let cleanupWriterSchemaVersion: UInt32 = 5
+    /// V6 adds an exact identity-to-protected-key reference record. A V5 writer cannot safely
+    /// attach after such a record is committed, so the record type is gated by this version.
+    static let identityBindingWriterSchemaVersion: UInt32 = 6
+    /// V7 adds durable M06 lifecycle records. A V6 writer cannot safely attach after those rows
+    /// exist because it cannot validate their transition or recovery bindings.
+    static let identityLifecycleWriterSchemaVersion: UInt32 = 7
     /// Current writer protocol used by configuration and recovery mutations.
-    static let configurationWriterSchemaVersion: UInt32 = cleanupWriterSchemaVersion
+    static let configurationWriterSchemaVersion: UInt32 = identityLifecycleWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
             || version == configurationRegistryWriterSchemaVersion || version == cleanupWriterSchemaVersion
+            || version == identityBindingWriterSchemaVersion || version == identityLifecycleWriterSchemaVersion
     }
 
-    /// Configuration and generation-admission writes remain supported on V4 stores. V5 adds
-    /// the P18 cleanup receipt protocol; it does not invalidate the V4 configuration contract.
+    /// Configuration and generation-admission writes remain supported on V4-V7 stores. V5 adds
+    /// cleanup receipts; V6 adds identity-key bindings; V7 adds M06 lifecycle records.
     static func supportsConfigurationRegistry(_ version: UInt32) -> Bool {
-        version >= configurationRegistryWriterSchemaVersion && version <= cleanupWriterSchemaVersion
+        version >= configurationRegistryWriterSchemaVersion && version <= configurationWriterSchemaVersion
+    }
+
+    static func supportsCleanupProtocol(_ version: UInt32) -> Bool {
+        version >= cleanupWriterSchemaVersion && version <= configurationWriterSchemaVersion
     }
     static let maximumEncodedRecordBytes = 1_048_576
     static let maximumBatchBytes = 16_777_216
@@ -445,6 +491,23 @@ public actor PrivateStore {
         }
         guard batch.scope.installationID == installationID else {
             throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+        }
+        if case .transfer = batch, schema.version < Self.identityBindingWriterSchemaVersion {
+            throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+        }
+        if case .ownerChanges(let plan) = batch {
+            let containsKeyBinding = plan.mutations.contains {
+                if case .upsert(.identityKeyBinding) = $0 { return true }
+                return false
+            }
+            let containsLifecycle = plan.mutations.contains {
+                if case .upsert(.identityLifecycle) = $0 { return true }
+                return false
+            }
+            if (containsKeyBinding && schema.version < Self.identityBindingWriterSchemaVersion)
+                || (containsLifecycle && schema.version < Self.identityLifecycleWriterSchemaVersion) {
+                throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+            }
         }
         try expectedRevision.validate(schema: schema, scope: batch.scope, generations: batch.generations)
         if let configuration {
@@ -1738,6 +1801,377 @@ public actor PrivateStore {
         )
     }
 
+    /// Reads the complete identity-owner partition and its scope revision under the same process
+    /// gate. Unsupported or corrupt rows make the returned inventory incomplete; they are never
+    /// silently treated as absent identities.
+    func identityInventorySnapshot(
+        scope: Scope,
+        generations: ContextGenerations
+    ) async throws -> PrivateIdentityInventorySnapshot {
+        guard scope.installationID == installationID,
+              case .ready = readiness,
+              let schema = openedSchema,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        _ = try IdentityInventoryRequest(scope: scope, generations: generations)
+        if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+        let scopeKey = try PrivatePersistenceKey.scope(scope, generations: generations)
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(generations)
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let snapshot = try await context.perform { () throws -> PrivateIdentityInventorySnapshot in
+                context.refreshAllObjects()
+                if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+                _ = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                let scopeRevision = try Self.currentRevision(
+                    for: scopeKey,
+                    scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes,
+                    schema: schema,
+                    in: context
+                )
+                let revision = try StoreRevision(
+                    schemaID: schema.id,
+                    schemaVersion: schema.version,
+                    scope: scope,
+                    generations: generations,
+                    value: scopeRevision
+                )
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.predicate = NSPredicate(
+                    format: "ownerCode == %d",
+                    PrivatePersistenceKey.ownerCode(.identities)
+                )
+                request.fetchLimit = Self.maximumConfigurationRows + 1
+                request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+                let rows = try context.fetch(request)
+                guard rows.count <= Self.maximumConfigurationRows else {
+                    return PrivateIdentityInventorySnapshot(revision: revision, entries: [], issue: .partial)
+                }
+
+                var entries: [PrivateIdentityInventoryEntry] = []
+                var issue: IdentityInventoryIssue?
+                func recordIssue(_ candidate: IdentityInventoryIssue) {
+                    let priority: [IdentityInventoryIssue: Int] = [
+                        .partial: 0, .unavailable: 1, .stale: 2, .unsupported: 3,
+                        .corrupt: 4, .conflicting: 5, .accessDenied: 6
+                    ]
+                    if let current = issue {
+                        if priority[candidate, default: 0] > priority[current, default: 0] { issue = candidate }
+                    } else {
+                        issue = candidate
+                    }
+                }
+
+                for row in rows {
+                    guard let rowScopeData = row.value(forKey: "scopeData") as? Data,
+                          let rowGenerationsData = row.value(forKey: "generationsData") as? Data else {
+                        recordIssue(.corrupt)
+                        continue
+                    }
+                    let rowScope: Scope
+                    let rowGenerations: ContextGenerations
+                    do {
+                        rowScope = try PrivatePersistenceKey.decode(Scope.self, from: rowScopeData)
+                        rowGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: rowGenerationsData)
+                        guard try PrivatePersistenceKey.encode(rowScope) == rowScopeData,
+                              try PrivatePersistenceKey.encode(rowGenerations) == rowGenerationsData else {
+                            recordIssue(.corrupt)
+                            continue
+                        }
+                    } catch {
+                        recordIssue(.corrupt)
+                        continue
+                    }
+                    guard rowScope == scope else { continue }
+                    guard rowGenerations == generations else {
+                        recordIssue(.stale)
+                        continue
+                    }
+                    guard let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                          let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                          let revisionText = row.value(forKey: "recordRevision") as? String,
+                          let rowRevision = UInt64(revisionText), rowRevision > 0,
+                          rowRevision <= scopeRevision,
+                          let keyFingerprint = row.value(forKey: "keyFingerprint") as? String,
+                          let operationData = row.value(forKey: "operationData") as? Data,
+                          let payload = row.value(forKey: "payload") as? Data,
+                          payload.count <= Self.maximumEncodedRecordBytes else {
+                        recordIssue(.corrupt)
+                        continue
+                    }
+                    guard typeCode == PrivateOwnerRecordCodec.identityRecordTypeCode
+                            || typeCode == PrivateOwnerRecordCodec.identityKeyBindingTypeCode
+                            || (schema.version >= Self.identityLifecycleWriterSchemaVersion
+                                && typeCode == PrivateOwnerRecordCodec.identityLifecycleTypeCode) else {
+                        recordIssue(.unsupported)
+                        continue
+                    }
+                    do {
+                        let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                        guard try PrivatePersistenceKey.encode(operation) == operationData else {
+                            recordIssue(.corrupt)
+                            continue
+                        }
+                        let record = try PrivateOwnerRecordCodec.decode(
+                            typeCode: typeCode, version: codecVersion, payload: payload
+                        )
+                        try PrivateOwnerRecordCodec.validateRecordRevision(
+                            record, recordRevision: rowRevision, scope: rowScope
+                        )
+                        try record.validate(
+                            owner: .identities,
+                            operation: operation,
+                            scope: rowScope,
+                            generations: rowGenerations
+                        )
+                        guard keyFingerprint == (try PrivatePersistenceKey.record(record.key)) else {
+                            recordIssue(.corrupt)
+                            continue
+                        }
+                        switch record {
+                        case .identity(let report):
+                            recordIssue(.unsupported)
+                            entries.append(PrivateIdentityInventoryEntry(
+                                report: report, keyReference: nil, recordRevision: rowRevision
+                            ))
+                        case .identityKeyBinding(let binding):
+                            entries.append(PrivateIdentityInventoryEntry(
+                                report: binding.identity, keyReference: binding.keyReference,
+                                recordRevision: rowRevision
+                            ))
+                        case .identityLifecycle:
+                            // Lifecycle rows are owner evidence, not identity-list entries.
+                            continue
+                        default:
+                            recordIssue(.corrupt)
+                        }
+                    } catch let failure as Failure {
+                        recordIssue(failure.code == .unavailable ? .unsupported : .corrupt)
+                    } catch {
+                        recordIssue(.corrupt)
+                    }
+                }
+                entries.sort { $0.report.identityID.rawValue.uuidString < $1.report.identityID.rawValue.uuidString }
+                return PrivateIdentityInventorySnapshot(revision: revision, entries: entries, issue: issue)
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return snapshot
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
+    /// Reads exact M06 key bindings for recovery from one installation revision. The scope is
+    /// exact, but generation partitions are all included: old generations remain protected and
+    /// must be represented or make the inventory incomplete. Legacy, unsupported, or corrupt
+    /// rows are retained as typed incomplete coverage; they never become an empty inventory.
+    func identityRecoveryInventorySnapshot(
+        scope: Scope,
+        expectedRevision: StoreRevision,
+        schema: StoreSchema
+    ) async throws -> PrivateIdentityRecoveryInventorySnapshot {
+        let installationScope = try Scope(installationID: installationID)
+        guard Self.supportsRecoveryProtocol(schema.version),
+              expectedRevision.schemaID == schema.id,
+              expectedRevision.schemaVersion == schema.version,
+              expectedRevision.scope == installationScope,
+              expectedRevision.generations == ContextGenerations(),
+              expectedRevision.value > 0,
+              scope.installationID == installationID,
+              openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              case .ready = readiness,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+        }
+        guard !Task.isCancelled else { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+        let installationID = self.installationID
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let snapshot = try await context.perform { () throws -> PrivateIdentityRecoveryInventorySnapshot in
+                context.refreshAllObjects()
+                guard !Task.isCancelled else { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+                let storeRevision = try Self.storeMetadataRevision(
+                    schema: schema, installationID: installationID, in: context
+                )
+                guard storeRevision == expectedRevision.value else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+                }
+
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.predicate = NSPredicate(
+                    format: "ownerCode == %d",
+                    PrivatePersistenceKey.ownerCode(.identities)
+                )
+                request.fetchLimit = Self.maximumConfigurationRows + 1
+                request.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+                let rows = try context.fetch(request)
+                guard rows.count <= Self.maximumConfigurationRows else {
+                    return PrivateIdentityRecoveryInventorySnapshot(
+                        revision: expectedRevision, entries: [], lifecycleEntries: [], issue: .partial
+                    )
+                }
+
+                var entries: [PrivateIdentityRecoveryInventoryEntry] = []
+                var lifecycleEntries: [PrivateIdentityRecoveryLifecycleEntry] = []
+                var issue: IdentityInventoryIssue?
+                var scopeRevisions: [ContextGenerations: StoreRevision] = [:]
+                func recordIssue(_ candidate: IdentityInventoryIssue) {
+                    let priority: [IdentityInventoryIssue: Int] = [
+                        .partial: 0, .unavailable: 1, .stale: 2, .unsupported: 3,
+                        .corrupt: 4, .conflicting: 5, .accessDenied: 6
+                    ]
+                    if let current = issue {
+                        if priority[candidate, default: 0] > priority[current, default: 0] { issue = candidate }
+                    } else {
+                        issue = candidate
+                    }
+                }
+
+                for row in rows {
+                    guard let scopeData = row.value(forKey: "scopeData") as? Data,
+                          let generationsData = row.value(forKey: "generationsData") as? Data else {
+                        recordIssue(.corrupt)
+                        continue
+                    }
+                    let rowScope: Scope
+                    let rowGenerations: ContextGenerations
+                    do {
+                        rowScope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
+                        rowGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                        guard try PrivatePersistenceKey.encode(rowScope) == scopeData,
+                              try PrivatePersistenceKey.encode(rowGenerations) == generationsData else {
+                            recordIssue(.corrupt)
+                            continue
+                        }
+                    } catch {
+                        recordIssue(.corrupt)
+                        continue
+                    }
+                    guard rowScope == scope else { continue }
+                    guard let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                          let codecVersion = row.value(forKey: "codecVersion") as? Int64,
+                          let rowRevisionText = row.value(forKey: "recordRevision") as? String,
+                          let rowRevision = UInt64(rowRevisionText), rowRevision > 0,
+                          let fingerprint = row.value(forKey: "keyFingerprint") as? String,
+                          let operationData = row.value(forKey: "operationData") as? Data,
+                          let payload = row.value(forKey: "payload") as? Data,
+                          payload.count <= Self.maximumEncodedRecordBytes else {
+                        recordIssue(.corrupt)
+                        continue
+                    }
+
+                    let ownerRevision: StoreRevision
+                    if let cached = scopeRevisions[rowGenerations] {
+                        ownerRevision = cached
+                    } else {
+                        do {
+                            let generationsBytes = try PrivatePersistenceKey.encode(rowGenerations)
+                            let revisionValue = try Self.currentRevision(
+                                for: PrivatePersistenceKey.scope(rowScope, generations: rowGenerations),
+                                scopeBytes: scopeData,
+                                generationsBytes: generationsBytes,
+                                schema: schema,
+                                in: context
+                            )
+                            let current = try StoreRevision(
+                                schemaID: schema.id,
+                                schemaVersion: schema.version,
+                                scope: rowScope,
+                                generations: rowGenerations,
+                                value: revisionValue
+                            )
+                            scopeRevisions[rowGenerations] = current
+                            ownerRevision = current
+                        } catch {
+                            recordIssue(.corrupt)
+                            continue
+                        }
+                    }
+                    guard rowRevision <= ownerRevision.value else {
+                        recordIssue(.corrupt)
+                        continue
+                    }
+                    guard typeCode == PrivateOwnerRecordCodec.identityRecordTypeCode
+                            || typeCode == PrivateOwnerRecordCodec.identityKeyBindingTypeCode
+                            || (schema.version >= Self.identityLifecycleWriterSchemaVersion
+                                && typeCode == PrivateOwnerRecordCodec.identityLifecycleTypeCode) else {
+                        recordIssue(.unsupported)
+                        continue
+                    }
+                    do {
+                        let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                        guard try PrivatePersistenceKey.encode(operation) == operationData else {
+                            recordIssue(.corrupt)
+                            continue
+                        }
+                        let record = try PrivateOwnerRecordCodec.decode(
+                            typeCode: typeCode, version: codecVersion, payload: payload
+                        )
+                        try PrivateOwnerRecordCodec.validateRecordRevision(
+                            record, recordRevision: rowRevision, scope: rowScope
+                        )
+                        try record.validate(
+                            owner: .identities,
+                            operation: operation,
+                            scope: rowScope,
+                            generations: rowGenerations
+                        )
+                        guard fingerprint == (try PrivatePersistenceKey.record(record.key)) else {
+                            recordIssue(.corrupt)
+                            continue
+                        }
+                        switch record {
+                        case .identity(let report):
+                            recordIssue(.unsupported)
+                            entries.append(PrivateIdentityRecoveryInventoryEntry(
+                                report: report, keyReference: nil, ownerRevision: ownerRevision,
+                                keyFingerprint: fingerprint
+                            ))
+                        case .identityKeyBinding(let binding):
+                            entries.append(PrivateIdentityRecoveryInventoryEntry(
+                                report: binding.identity,
+                                keyReference: binding.keyReference,
+                                ownerRevision: ownerRevision,
+                                keyFingerprint: fingerprint
+                            ))
+                        case .identityLifecycle(let lifecycle):
+                            lifecycleEntries.append(PrivateIdentityRecoveryLifecycleEntry(
+                                record: lifecycle,
+                                recordRevision: rowRevision,
+                                ownerRevision: ownerRevision,
+                                keyFingerprint: fingerprint
+                            ))
+                        default:
+                            recordIssue(.corrupt)
+                        }
+                    } catch let failure as Failure {
+                        recordIssue(failure.code == .unavailable ? .unsupported : .corrupt)
+                    } catch {
+                        recordIssue(.corrupt)
+                    }
+                }
+                // `rows` came from the unique persisted key-fingerprint sort, so preserving
+                // append order gives recovery pages deterministic ordering across generations.
+                return PrivateIdentityRecoveryInventorySnapshot(
+                    revision: expectedRevision,
+                    entries: entries,
+                    lifecycleEntries: lifecycleEntries,
+                    issue: issue
+                )
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return snapshot
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
     var testStoreURL: URL? { storeURL }
 
     func simulateProcessRestartForTesting() async {
@@ -2322,7 +2756,8 @@ public actor PrivateStore {
                       let generationsData = row.value(forKey: "generationsData") as? Data,
                       let operationData = row.value(forKey: "operationData") as? Data,
                       let rawRevision = row.value(forKey: "recordRevision") as? String,
-                      let recordRevision = UInt64(rawRevision), recordRevision > 0,
+                      let recordRevision = UInt64(rawRevision),
+                      recordRevision > 0 || typeCode == ConfigurationGenerationAdmissionStorage.stateCode,
                       let codecVersion = row.value(forKey: "codecVersion") as? Int64,
                       let payload = row.value(forKey: "payload") as? Data,
                       payload.count <= Self.maximumEncodedRecordBytes else {
@@ -2357,6 +2792,10 @@ public actor PrivateStore {
 
                 if let owner = Self.owner(forPersistenceCode: ownerCode),
                    (1...18).contains(typeCode)
+                   || (schema.version >= Self.identityBindingWriterSchemaVersion
+                       && typeCode == PrivateOwnerRecordCodec.identityKeyBindingTypeCode)
+                   || (schema.version >= Self.identityLifecycleWriterSchemaVersion
+                       && typeCode == PrivateOwnerRecordCodec.identityLifecycleTypeCode)
                    || (Self.supportsRecoveryProtocol(schema.version)
                        && typeCode == PrivateOwnerRecordCodec.configurationRetentionTypeCode) {
                     guard key.utf8.count == 64 else { throw StoreMigrationError.invalidSnapshot }
@@ -3943,7 +4382,7 @@ public actor PrivateStore {
         _ identity: ResourceCleanupIdentity,
         schema: StoreSchema
     ) async throws -> (record: ResourceCleanupDispatchRecord, storeRevision: StoreRevision)? {
-        guard schema.version == Self.cleanupWriterSchemaVersion,
+        guard Self.supportsCleanupProtocol(schema.version),
               case .ready = readiness, openedSchema?.id == schema.id,
               openedSchema?.version == schema.version, let context = writerContext else {
             throw PrivateStoreFailure.make(.unavailable, operation: identity.operation,
@@ -3996,7 +4435,7 @@ public actor PrivateStore {
         guard let installationScope = try? Scope(installationID: installationID) else {
             return .denied(PrivateStoreFailure.make(.integrityFailure, operation: identity.operation, scope: scope))
         }
-        guard schema.version == Self.cleanupWriterSchemaVersion,
+        guard Self.supportsCleanupProtocol(schema.version),
               case .ready = readiness, openedSchema?.id == schema.id,
               openedSchema?.version == schema.version,
               let context = writerContext, let storeAuthority, storeAuthority.isHeld,
@@ -4088,7 +4527,7 @@ public actor PrivateStore {
             return .denied(PrivateStoreFailure.make(.integrityFailure, operation: identity.operation, scope: scope))
         }
         guard let installationScope = try? Scope(installationID: installationID),
-              schema.version == Self.cleanupWriterSchemaVersion,
+              Self.supportsCleanupProtocol(schema.version),
               case .ready = readiness, openedSchema?.id == schema.id,
               openedSchema?.version == schema.version,
               let context = writerContext, let storeAuthority, storeAuthority.isHeld,
@@ -4169,7 +4608,7 @@ public actor PrivateStore {
         let operation = identity.operation
         let targetScope = identity.resource.key.partition.scope
         let installationScope = try Scope(installationID: installationID)
-        guard schema.version == Self.cleanupWriterSchemaVersion,
+        guard Self.supportsCleanupProtocol(schema.version),
               request.expectedStoreRevision.schemaID == schema.id,
               request.expectedStoreRevision.schemaVersion == schema.version,
               request.expectedStoreRevision.scope == installationScope,
@@ -5713,8 +6152,13 @@ public actor PrivateStore {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
             }
         case .some(let expected):
-            guard case .identity(let current)? = currentIdentity,
-                  current.revision == expected else {
+            let currentRevision: IdentityRevision?
+            switch currentIdentity {
+            case .identity(let current)?: currentRevision = current.revision
+            case .identityKeyBinding(let current)?: currentRevision = current.identity.revision
+            default: currentRevision = nil
+            }
+            guard currentRevision == expected else {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
             }
         }
@@ -10677,7 +11121,10 @@ private enum PrivateOwnerMutationCodec {
             let records: [OwnerStoreRecord] = [
                 .account(promotion.account.account),
                 .provider(promotion.provider.destinationState),
-                .identity(promotion.identity.destinationReport)
+                .identityKeyBinding(try IdentityKeyBindingRecord(
+                    identity: promotion.identity.destinationReport,
+                    keyReference: promotion.identity.stagedKey
+                ))
             ] + promotion.account.memberships.map(OwnerStoreRecord.teamMembership)
             guard Set(records.map(\.key)).count == records.count,
                   records.allSatisfy({ [.accounts, .anisette, .identities].contains($0.owner) }) else {
@@ -10759,6 +11206,8 @@ private enum PrivateOwnerRecordCodec {
     private static let notificationProjectionRecordCode: Int16 = 17
     private static let widgetProjectionRecordCode: Int16 = 18
     private static let m17DatabaseMaintenanceRecordCode: Int16 = 21
+    static let identityKeyBindingRecordCode: Int16 = 22
+    static let identityLifecycleRecordCode: Int16 = 23
 
     static func isConfigurationSnapshot(_ typeCode: Int16) -> Bool {
         typeCode == configurationRecordCode
@@ -10768,15 +11217,26 @@ private enum PrivateOwnerRecordCodec {
     static var configurationRetentionTypeCode: Int16 { configurationRetentionRecordCode }
     static var providerRegistryTypeCode: Int16 { providerRegistryRecordCode }
     static var m17DatabaseMaintenanceTypeCode: Int16 { m17DatabaseMaintenanceRecordCode }
+    static var identityRecordTypeCode: Int16 { identityRecordCode }
+    static var identityKeyBindingTypeCode: Int16 { identityKeyBindingRecordCode }
+    static var identityLifecycleTypeCode: Int16 { identityLifecycleRecordCode }
 
     static func validateRecordRevision(
         _ record: OwnerStoreRecord,
         recordRevision: UInt64,
         scope: Scope
     ) throws {
-        guard case .m17DatabaseMaintenance(let state) = record else { return }
-        guard state.ownerRevision.rawValue == recordRevision else {
-            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        switch record {
+        case .m17DatabaseMaintenance(let state):
+            guard state.ownerRevision.rawValue == recordRevision else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+        case .identityLifecycle(let lifecycle):
+            guard lifecycle.transitionSequence == recordRevision else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: lifecycle.operation, scope: scope)
+            }
+        default:
+            return
         }
     }
 
@@ -10909,6 +11369,18 @@ private enum PrivateOwnerRecordCodec {
                 ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
                 recordTypeCode: identityRecordCode,
                 payload: try PrivatePersistenceKey.encode(PrivateIdentityReportPayload(value))
+            )
+        case .identityKeyBinding(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: identityKeyBindingRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateIdentityKeyBindingPayload(value))
+            )
+        case .identityLifecycle(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: identityLifecycleRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateIdentityLifecyclePayload(value))
             )
         case .profileSet(let value):
             return try encoded(
@@ -11061,6 +11533,14 @@ private enum PrivateOwnerRecordCodec {
             if typeCode == identityRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateIdentityReportPayload.self, from: envelope.payload)
                 return .identity(try value.reconstruct())
+            }
+            if typeCode == identityKeyBindingRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateIdentityKeyBindingPayload.self, from: envelope.payload)
+                return .identityKeyBinding(try value.reconstruct())
+            }
+            if typeCode == identityLifecycleRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateIdentityLifecyclePayload.self, from: envelope.payload)
+                return .identityLifecycle(try value.reconstruct())
             }
             if typeCode == profileSetRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateProfileSetPayload.self, from: envelope.payload)
@@ -13301,6 +13781,166 @@ private struct PrivateWidgetProjectionPayload: Codable, Sendable {
     }
 }
 
+private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
+    private let payloadVersion: Int
+    private let operation: OperationIdentity
+    private let kind: String
+    private let state: String
+    private let subjectID: UUID
+    private let identityID: IdentityID?
+    private let identityRevision: UInt64?
+    private let inventoryRevision: UInt64?
+    private let scope: Scope
+    private let generations: ContextGenerations
+    private let keyReference: SecretRef?
+    private let protectedFile: ProtectedFileReference?
+    private let purpose: String?
+    private let format: String?
+    private let destination: String?
+    private let recipientID: UUID?
+    private let consentRequestID: UUID?
+    private let leaseID: UUID?
+    private let terminalReceiptID: UUID?
+    private let transitionID: UUID
+    private let transitionSequence: UInt64
+    private let commitBatchID: UUID
+    private let requestDigest: String
+    private let committedStoreRevision: UInt64
+
+    private enum Keys: String, CaseIterable {
+        case payloadVersion, operation, kind, state, subjectID, identityID, identityRevision
+        case inventoryRevision, scope, generations, keyReference, protectedFile, purpose
+        case format, destination, recipientID, consentRequestID, leaseID, terminalReceiptID
+        case transitionID, transitionSequence, commitBatchID, requestDigest, committedStoreRevision
+    }
+
+    init(_ value: IdentityLifecycleRecord) {
+        payloadVersion = 1
+        operation = value.operation
+        kind = value.kind.rawValue
+        state = value.state.rawValue
+        subjectID = value.subjectID
+        identityID = value.identityID
+        identityRevision = value.identityRevision
+        inventoryRevision = value.inventoryRevision
+        scope = value.scope
+        generations = value.generations
+        keyReference = value.keyReference
+        protectedFile = value.protectedFile
+        purpose = value.purpose
+        format = value.format
+        destination = value.destination
+        recipientID = value.recipientID
+        consentRequestID = value.consentRequestID
+        leaseID = value.leaseID
+        terminalReceiptID = value.terminalReceiptID
+        transitionID = value.transitionID
+        transitionSequence = value.transitionSequence
+        commitBatchID = value.commitBatchID
+        requestDigest = value.requestDigest
+        committedStoreRevision = value.committedStoreRevision
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireKeySet(
+            container,
+            required: [
+                "payloadVersion", "operation", "kind", "state", "subjectID", "scope", "generations",
+                "transitionID", "transitionSequence", "commitBatchID", "requestDigest", "committedStoreRevision"
+            ],
+            allowed: Set(Keys.allCases.map(\.rawValue)),
+            decoder: decoder
+        )
+        payloadVersion = try container.decode(Int.self, forKey: PrivateStoreCodingKey("payloadVersion"))
+        operation = try container.decode(OperationIdentity.self, forKey: PrivateStoreCodingKey("operation"))
+        kind = try container.decode(String.self, forKey: PrivateStoreCodingKey("kind"))
+        state = try container.decode(String.self, forKey: PrivateStoreCodingKey("state"))
+        subjectID = try container.decode(UUID.self, forKey: PrivateStoreCodingKey("subjectID"))
+        identityID = try container.decodeIfPresent(IdentityID.self, forKey: PrivateStoreCodingKey("identityID"))
+        identityRevision = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("identityRevision"))
+        inventoryRevision = try container.decodeIfPresent(UInt64.self, forKey: PrivateStoreCodingKey("inventoryRevision"))
+        scope = try container.decode(Scope.self, forKey: PrivateStoreCodingKey("scope"))
+        generations = try container.decode(ContextGenerations.self, forKey: PrivateStoreCodingKey("generations"))
+        keyReference = try container.decodeIfPresent(SecretRef.self, forKey: PrivateStoreCodingKey("keyReference"))
+        protectedFile = try container.decodeIfPresent(ProtectedFileReference.self, forKey: PrivateStoreCodingKey("protectedFile"))
+        purpose = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("purpose"))
+        format = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("format"))
+        destination = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("destination"))
+        recipientID = try container.decodeIfPresent(UUID.self, forKey: PrivateStoreCodingKey("recipientID"))
+        consentRequestID = try container.decodeIfPresent(UUID.self, forKey: PrivateStoreCodingKey("consentRequestID"))
+        leaseID = try container.decodeIfPresent(UUID.self, forKey: PrivateStoreCodingKey("leaseID"))
+        terminalReceiptID = try container.decodeIfPresent(UUID.self, forKey: PrivateStoreCodingKey("terminalReceiptID"))
+        transitionID = try container.decode(UUID.self, forKey: PrivateStoreCodingKey("transitionID"))
+        transitionSequence = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("transitionSequence"))
+        commitBatchID = try container.decode(UUID.self, forKey: PrivateStoreCodingKey("commitBatchID"))
+        requestDigest = try container.decode(String.self, forKey: PrivateStoreCodingKey("requestDigest"))
+        committedStoreRevision = try container.decode(UInt64.self, forKey: PrivateStoreCodingKey("committedStoreRevision"))
+    }
+
+    func reconstruct() throws -> IdentityLifecycleRecord {
+        guard payloadVersion == 1,
+              let kind = IdentityLifecycleKind(rawValue: kind),
+              let state = IdentityLifecycleState(rawValue: state) else {
+            throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: scope)
+        }
+        return try IdentityLifecycleRecord(
+            operation: operation,
+            kind: kind,
+            state: state,
+            subjectID: subjectID,
+            identityID: identityID,
+            identityRevision: identityRevision,
+            inventoryRevision: inventoryRevision,
+            scope: scope,
+            generations: generations,
+            keyReference: keyReference,
+            protectedFile: protectedFile,
+            purpose: purpose,
+            format: format,
+            destination: destination,
+            recipientID: recipientID,
+            consentRequestID: consentRequestID,
+            leaseID: leaseID,
+            terminalReceiptID: terminalReceiptID,
+            transitionID: transitionID,
+            transitionSequence: transitionSequence,
+            commitBatchID: commitBatchID,
+            requestDigest: requestDigest,
+            committedStoreRevision: committedStoreRevision
+        )
+    }
+}
+
+private struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
+    private let payloadVersion: Int
+    private let identity: PrivateIdentityReportPayload
+    private let keyReference: SecretRef
+
+    private enum Keys: String, CaseIterable {
+        case payloadVersion, identity, keyReference
+    }
+
+    init(_ value: IdentityKeyBindingRecord) {
+        payloadVersion = 1
+        identity = PrivateIdentityReportPayload(value.identity)
+        keyReference = value.keyReference
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
+        payloadVersion = try container.decode(Int.self, forKey: PrivateStoreCodingKey("payloadVersion"))
+        identity = try container.decode(PrivateIdentityReportPayload.self, forKey: PrivateStoreCodingKey("identity"))
+        keyReference = try container.decode(SecretRef.self, forKey: PrivateStoreCodingKey("keyReference"))
+    }
+
+    func reconstruct() throws -> IdentityKeyBindingRecord {
+        guard payloadVersion == 1 else { throw PrivateStoreFailure.make(.unavailable) }
+        return try IdentityKeyBindingRecord(identity: identity.reconstruct(), keyReference: keyReference)
+    }
+}
+
 private struct PrivateIdentityReportPayload: Codable, Sendable {
     let identityID: IdentityID
     let signingKey: SigningIdentityKey
@@ -14687,6 +15327,7 @@ enum PrivatePersistenceKey {
         case .session(let value): kind = 4; components = [try encode(value)]
         case .provider(let value): kind = 5; components = [try encode(value)]
         case .identity(let value): kind = 6; components = [try encode(value)]
+        case .identityLifecycle(let value): kind = 23; components = [try encode(value)]
         case .profileSet(let operation, let revision): kind = 7; components = [try encode(operation), try encode(revision)]
         case .portalSnapshot(let scope, let kindValue, let revision):
             kind = 8

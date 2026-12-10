@@ -1313,6 +1313,12 @@ public actor ScopedVault {
         return try Self.digest(of: value).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Builds the same namespace-only digest used by vault recovery inventory for an
+    /// owner-verified reference. This exposes no vault bytes and adds no namespace authority.
+    static func recoveryNamespaceDigest(for binding: VaultNamespaceBinding) throws -> ByStoreDomain.SHA256Digest {
+        try ByStoreDomain.SHA256Digest(bytes: Data(Self.digest(of: VaultNamespaceRecord(binding: binding))))
+    }
+
     private static func encode<Value: Encodable>(_ value: Value) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
