@@ -38136,6 +38136,103 @@
           "sha256": "74910c10001fb50981753c3198ae857fa7627e82d2f72ceba8519bfb04e5f15e"
         }
       ]
+    },
+    "bystore-idn0005-current-t04-t06-t15-20261210-r1": {
+      "kind": "execution",
+      "owner": "BST-IDN-0005",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; current SwiftPM/Core Data host; iOS 27.2 iPhone 18 Pro Simulator (runtime 24B8117) for app-hosted persistence assertion."
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0005",
+      "evidence_id": "BST-IDN-0005-CURRENT-SOURCE-20261210-R1",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/IDN0005-workflows --disable-automatic-resolution --filter BSTIDN0005Tests (14/14); full Workflows (158/158); host persistence/reopen harness (1/1); app-hosted ByStoreLocal test on iPhone 18 Pro, iOS 27.2 (1/1), with test registration in an external disposable Xcode shadow project; Domain 696/696; Infrastructure 257 passed, 1 skipped; WidgetShared 1/1.",
+      "observation": "Current-source T04, T06 and T15 assertions pass. The host integration and actual app-hosted Simulator integration persisted an M06 identity, discovered it, closed/reopened the owner store, then verified stable durable identity and inventory revisions with no owner mutation. The portal certificate with no private key remains a public candidate. G04 real-use/device was not run and is not claimed.",
+      "revision": "3d393e75f2a52c5d83a543aa7ec7c7e55f6333c07b36ffc7487bcb3ad129fde6",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateDiscovery.swift": "5cd184e4587c7ab2babe18eafd8fca38f1035a986ef2b494f43537b42eacb389",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0005Tests.swift": "bf65b842e7193310558b61a5394b80ed2e0588983bbee9f7e8e4af85e7e41565",
+        "Tests/Integration/BSTIDN0005Tests.swift": "e9d84588b326551f487a3bad282a21eafff8dfd29fc3cd6f9a15080c3f1369f1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0005/T04",
+          "scope": "9fee3bd56229020ffa13ee145f3947b909c51e1985cda3bdcc8d3fb167ce0b16",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-IDN-0005/T06",
+          "scope": "230710778a39868059ae358567a6a14f2d657ebe1b63039f442eeb5ba90c7297",
+          "generation": 1,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-IDN-0005/T15",
+          "scope": "8ae738e1b1e615d030fd32f371bfb92d4a861f63d2c34aeb3eb2a9909349b43a",
+          "generation": 1,
+          "requires": {}
+        }
+      ],
+      "external_artifacts": [
+        {
+          "id": "BST-IDN-0005-CURRENT-SOURCE-20261210-R1",
+          "path": "BST-IDN-0005/20261210/idn-0005-current-source-evidence-r1.tar.gz",
+          "sha256": "3b91e82d1bb2222026b4ce51b9e885732cd60b035da2d4421969a4b9e1f38f58"
+        }
+      ]
+    },
+    "bystore-idn0005-corrective-current-t04-t06-t15-20261211-r2": {
+      "kind": "execution",
+      "owner": "BST-IDN-0005",
+      "result": "PASS",
+      "environment": {
+        "kind": "host",
+        "identity": "macOS 27.2.1 (26B131) arm64; Xcode 27.2 (27B52); Swift 6.4.2; iOS 27.2 iPhone 18 Pro Simulator (runtime 24B8117). Existing pinned macOS mismatch preserved."
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0005",
+      "evidence_id": "BST-IDN-0005-CURRENT-SOURCE-20261211-R2",
+      "method": "swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-idn-0005-d778191a-3188-4046-a5ca-89b8df944c4f/swiftpm/workflows --disable-automatic-resolution --filter BSTIDN0005Tests (27/27); swift test --package-path Packages/ByStoreWorkflows --scratch-path /Volumes/BuWork/tmp/bst-idn-0005-d778191a-3188-4046-a5ca-89b8df944c4f/swiftpm/workflows --disable-automatic-resolution (171/171); swift test --package-path Packages/ByStoreDomain --scratch-path /Volumes/BuWork/tmp/bst-idn-0005-d778191a-3188-4046-a5ca-89b8df944c4f/swiftpm/domain --disable-automatic-resolution --filter BSTIDN0017Tests (15/15); host Core Data persistence/reopen (1/1); app-hosted Simulator test (1/1); generic unsigned iOS and Simulator builds (exit 0 each).",
+      "observation": "Current-source T04, T06 and T15 evidence passed. Pre-fix replay of recovered source produced 19 assertion failures across 11 tests; corrected source passes all focused/full Workflow and relevant Domain tests. Host and actual app-hosted Simulator persistence/reopen passed. G04 remains blocked pending authorized BST-VAL-0030 real-use/device evidence; no Portal production interaction is claimed.",
+      "revision": "68b96f4c60452c0c5e52736b561424e87a8ca79da4528e7096a85eca2a9cfa1f",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateDiscovery.swift": "c6cd10d2813f61bfda02778b7bdd9f1aed3c679a746b89115b47e464b2771630",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0005Tests.swift": "e93fd41e8930ca1b1009c8cb7ce82d13eb4d23a3e3cb87ee6f5b64379d1804d4",
+        "Tests/Integration/BSTIDN0005Tests.swift": "e9d84588b326551f487a3bad282a21eafff8dfd29fc3cd6f9a15080c3f1369f1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0005/T04",
+          "scope": "9fee3bd56229020ffa13ee145f3947b909c51e1985cda3bdcc8d3fb167ce0b16",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-IDN-0005/T06",
+          "scope": "230710778a39868059ae358567a6a14f2d657ebe1b63039f442eeb5ba90c7297",
+          "generation": 2,
+          "requires": {}
+        },
+        {
+          "obligation": "BST-IDN-0005/T15",
+          "scope": "8ae738e1b1e615d030fd32f371bfb92d4a861f63d2c34aeb3eb2a9909349b43a",
+          "generation": 2,
+          "requires": {}
+        }
+      ],
+      "external_artifacts": [
+        {
+          "id": "BST-IDN-0005-CURRENT-SOURCE-20261211-R2",
+          "path": "BST-IDN-0005/20261211/idn-0005-corrective-current-source-evidence-r2.tar.gz",
+          "sha256": "5908f425460f798f72fb6744dfb1d6acfe0fc9d522089e31686b2d2db2c93822"
+        },
+        {
+          "id": "BST-IDN-0005-INDEPENDENT-REVIEW-20261211-R3",
+          "path": "BST-IDN-0005/20261211/independent-review/bst-idn-0005-independent-review-r3.tar.gz",
+          "sha256": "2fe6b5a43ca54240b8512f25164ecf8b758093498dbc1274e117920dafc37155"
+        }
+      ]
     }
   },
   "bst-cfg-0003-20261119-corrective": {
