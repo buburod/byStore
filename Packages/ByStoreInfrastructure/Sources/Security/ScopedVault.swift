@@ -225,6 +225,14 @@ public actor ScopedVault {
                     return try release(lease, command: command, authorization: authorization)
                 case let .remove(reference, _):
                     try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+                    // Certificate DER is retained for historical signatures and its authoritative
+                    // association lives in the M06 identity record. A generic vault command has
+                    // no M06 invalidation receipt, so deletion is only available to the existing
+                    // reservation-admitted recovery path below.
+                    guard reference.purpose != .identityCertificateMaterial else {
+                        throw failure(.userRejected, operation: command.operation, scope: reference.scope,
+                                      domain: .authorization)
+                    }
                     return try remove(reference, command: command, authorization: authorization)
                 case let .export(lease):
                     let target = RecoveryPhysicalResourceIdentity.fromFileOutput(
@@ -1072,6 +1080,7 @@ public actor ScopedVault {
         case (.accounts, .accountCredential, .accountCredential): .accountCredentials
         case (.anisette, .providerState, .providerState): .anisetteState
         case (.identities, .signingKey, .signingKey): .signingKeys
+        case (.identities, .identityCertificateMaterial, .identityCertificateMaterial): .identityFiles
         case (.pairing, .pairingCredential, .pairingCredential): .pairingState
         case (.accountTransfer, .accountTransfer, .transferMaterial): .accountTransferState
         case (.backup, .backup, .backupMaterial): .backupState
@@ -1111,6 +1120,8 @@ public actor ScopedVault {
         switch (purpose, namespace.kind) {
         case (.accountCredential, .none), (.providerState, .provider), (.signingKey, .signingKeyFingerprint),
              (.pairingCredential, .pairing), (.accountTransfer, .accountTransfer), (.backup, .backup):
+            return true
+        case (.identityCertificateMaterial, .none):
             return true
         default:
             return false
@@ -1156,6 +1167,8 @@ public actor ScopedVault {
                 && Self.providerOwner(key.owner, matches: input.scope, operation: input.operation)
         case (.identities, .signingKey, .signingKey, .signingKeyFingerprint):
             valid = input.scope.accountID != nil && input.scope.teamID != nil
+        case (.identities, .identityCertificateMaterial, .identityCertificateMaterial, nil):
+            valid = Self.isIdentityMaterialScope(input.scope, generations: input.generations)
         case (.pairing, .pairingCredential, .pairingCredential, .pairing):
             valid = input.scope.deviceID != nil
         case (.accountTransfer, .accountTransfer, .transferMaterial, .accountTransfer):
@@ -1202,6 +1215,16 @@ public actor ScopedVault {
                   reference.scope.accountID != nil, reference.scope.teamID != nil else {
                 throw failure(.userRejected, operation: authorization.operation, scope: authorization.scope, domain: .authorization)
             }
+        case .identityCertificateMaterial:
+            guard authorization.owner == .identities,
+                  reference.protectionClass == .identityCertificateMaterial,
+                  Self.isIdentityMaterialScope(reference.scope, generations: reference.generations) else {
+                throw failure(.userRejected, operation: authorization.operation, scope: authorization.scope, domain: .authorization)
+            }
+            // M06 binds this opaque reference to the exact CertificateID in its identity row.
+            // M17 verifies owner/scope/generations and the opaque item identity; it does not
+            // maintain a second certificate registry or infer an identity from vault bytes.
+            return nil
         case .pairingCredential:
             guard authorization.owner == .pairing, reference.protectionClass == .pairingCredential,
                   reference.scope.deviceID != nil else {
@@ -1319,6 +1342,10 @@ public actor ScopedVault {
         try ByStoreDomain.SHA256Digest(bytes: Data(Self.digest(of: VaultNamespaceRecord(binding: binding))))
     }
 
+    static func recoveryNamespaceDigestForUnnamespacedReference() throws -> ByStoreDomain.SHA256Digest {
+        try ByStoreDomain.SHA256Digest(bytes: Data(Self.digest(of: VaultNamespaceRecord(binding: nil))))
+    }
+
     private static func encode<Value: Encodable>(_ value: Value) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -1375,6 +1402,7 @@ public actor ScopedVault {
         case (.accounts, .accountCredential, .accountCredential),
              (.anisette, .providerState, .providerState),
              (.identities, .signingKey, .signingKey),
+             (.identities, .identityCertificateMaterial, .identityCertificateMaterial),
              (.pairing, .pairingCredential, .pairingCredential),
              (.accountTransfer, .accountTransfer, .transferMaterial),
              (.backup, .backup, .backupMaterial):
@@ -1418,6 +1446,14 @@ public actor ScopedVault {
         case let .loginAttempt(attemptID):
             scope.accountID == nil && operation.attemptID == attemptID
         }
+    }
+
+    private static func isIdentityMaterialScope(_ scope: Scope, generations: ContextGenerations) -> Bool {
+        scope.deviceID == nil && scope.appID == nil && scope.sourceID == nil
+            && generations.session == nil && generations.device == nil && generations.pairing == nil
+            && (scope.accountID == nil) == (generations.account == nil)
+            && (scope.teamID == nil) == (generations.team == nil)
+            && (scope.teamID == nil || scope.accountID != nil)
     }
 
     // MARK: - Lease state and receipts

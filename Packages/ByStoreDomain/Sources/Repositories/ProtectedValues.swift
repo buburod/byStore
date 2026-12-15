@@ -22,6 +22,7 @@ public enum ProtectedValuePurpose: String, CaseIterable, Codable, Hashable, Send
     case providerChallenge
     case providerState
     case signingKey
+    case identityCertificateMaterial
     case identityExport
     case pairingCredential
     case pairingChallenge
@@ -37,6 +38,7 @@ public enum SecretProtectionClass: String, CaseIterable, Codable, Hashable, Send
     case accountCredential
     case providerState
     case signingKey
+    case identityCertificateMaterial
     case pairingCredential
     case transferMaterial
     case backupMaterial

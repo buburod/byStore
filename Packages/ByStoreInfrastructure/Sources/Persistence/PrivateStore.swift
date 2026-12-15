@@ -35,6 +35,7 @@ struct PrivateIdentityInventorySnapshot: Sendable {
 struct PrivateIdentityRecoveryInventoryEntry: Sendable {
     let report: IdentityReport
     let keyReference: SecretRef?
+    let certificateMaterialReference: SecretRef?
     let ownerRevision: StoreRevision
     let keyFingerprint: String
 }
@@ -430,6 +431,25 @@ public actor PrivateStore {
         try await commit(batch, expectedRevision: expectedRevision, configuration: nil)
     }
 
+    /// M06 uses this package-internal admission only after validating a new certificate bundle
+    /// through the scoped vault, or while preserving the exact existing association in a
+    /// retirement tombstone. Generic M17 owner batches cannot create, rewrite, detach, or remove
+    /// a certificate-material association.
+    func commitIdentityCertificateMaterialMutation(
+        _ plan: OwnerMutationPlan,
+        expectedRevision: StoreRevision
+    ) async throws -> CommitReceipt {
+        guard Self.isIdentityCertificateMaterialMutation(plan) else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        return try await commit(
+            .ownerChanges(plan),
+            expectedRevision: expectedRevision,
+            configuration: nil,
+            identityCertificateMaterialAdmission: true
+        )
+    }
+
     /// The M02 writer supplies the installation checkpoint captured before it observed owner
     /// generations or read the configuration base. A scope CAS alone cannot detect a durable
     /// account, device, or transfer write under another scope.
@@ -482,7 +502,8 @@ public actor PrivateStore {
         _ batch: OwnerMutationBatch,
         expectedRevision: StoreRevision,
         configuration: ConfigurationCommitAdmission?,
-        generationDispatch: ConfigurationGenerationDispatch? = nil
+        generationDispatch: ConfigurationGenerationDispatch? = nil,
+        identityCertificateMaterialAdmission: Bool = false
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -496,6 +517,13 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         if case .ownerChanges(let plan) = batch {
+            if identityCertificateMaterialAdmission {
+                guard Self.isIdentityCertificateMaterialMutation(plan) else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                }
+            } else if plan.mutations.contains(where: Self.proposesCertificateMaterialAssociation) {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
             let containsKeyBinding = plan.mutations.contains {
                 if case .upsert(.identityKeyBinding) = $0 { return true }
                 return false
@@ -700,6 +728,48 @@ public actor PrivateStore {
                         expectedScopeRevision: currentRevision,
                         in: context
                     )
+                }
+
+                if case .ownerChanges = batch {
+                    for mutation in encodedMutations.mutations where mutation.key.owner == .identities {
+                        guard case .identity = mutation.key else { continue }
+                        let existing = try Self.readValidatedRecord(
+                            key: mutation.key,
+                            fingerprint: mutation.keyFingerprint,
+                            owner: mutation.key.owner,
+                            scopeBytes: scopeBytes,
+                            generationsBytes: generationsBytes,
+                            expectedScopeRevision: currentRevision,
+                            schema: schema,
+                            accountGenerationTransition: generationDispatch?.intent,
+                            in: context
+                        )
+                        let existingHasCertificateMaterial: Bool
+                        if case .identityKeyBinding(let binding)? = existing {
+                            existingHasCertificateMaterial = binding.certificateMaterialReference != nil
+                        } else {
+                            existingHasCertificateMaterial = false
+                        }
+                        let proposedHasCertificateMaterial: Bool
+                        if case .upsert(let payload) = mutation.action,
+                           case .identityKeyBinding(let binding) = try PrivateOwnerRecordCodec.decode(
+                               typeCode: payload.recordTypeCode,
+                               version: payload.version,
+                               payload: payload.data
+                           ) {
+                            proposedHasCertificateMaterial = binding.certificateMaterialReference != nil
+                        } else {
+                            proposedHasCertificateMaterial = false
+                        }
+                        if (existingHasCertificateMaterial || proposedHasCertificateMaterial)
+                            && !identityCertificateMaterialAdmission {
+                            throw PrivateStoreFailure.make(
+                                .userRejected,
+                                operation: batch.operation,
+                                scope: batch.scope
+                            )
+                        }
+                    }
                 }
 
                 let recovery = try Self.readRecoveryRows(
@@ -2129,13 +2199,15 @@ public actor PrivateStore {
                         case .identity(let report):
                             recordIssue(.unsupported)
                             entries.append(PrivateIdentityRecoveryInventoryEntry(
-                                report: report, keyReference: nil, ownerRevision: ownerRevision,
+                                report: report, keyReference: nil, certificateMaterialReference: nil,
+                                ownerRevision: ownerRevision,
                                 keyFingerprint: fingerprint
                             ))
                         case .identityKeyBinding(let binding):
                             entries.append(PrivateIdentityRecoveryInventoryEntry(
                                 report: binding.identity,
                                 keyReference: binding.keyReference,
+                                certificateMaterialReference: binding.certificateMaterialReference,
                                 ownerRevision: ownerRevision,
                                 keyFingerprint: fingerprint
                             ))
@@ -3979,6 +4051,40 @@ public actor PrivateStore {
         if reservations.contains(where: { references.conflicts(with: $0, in: scope.installationID) }) {
             throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: scope)
         }
+    }
+
+    private static func proposesCertificateMaterialAssociation(_ mutation: OwnerStoreMutation) -> Bool {
+        guard case .upsert(.identityKeyBinding(let binding)) = mutation else { return false }
+        return binding.certificateMaterialReference != nil
+    }
+
+    private static func isIdentityCertificateMaterialMutation(_ plan: OwnerMutationPlan) -> Bool {
+        guard plan.owner == .identities, plan.mutations.count <= 2 else { return false }
+        var binding: IdentityKeyBindingRecord?
+        var lifecycle: IdentityLifecycleRecord?
+        for mutation in plan.mutations {
+            switch mutation {
+            case .upsert(.identityKeyBinding(let value)):
+                guard binding == nil, value.certificateMaterialReference != nil else { return false }
+                binding = value
+            case .upsert(.identityLifecycle(let value)):
+                guard lifecycle == nil else { return false }
+                lifecycle = value
+            default:
+                return false
+            }
+        }
+        guard let binding,
+              binding.identity.scope == plan.scope,
+              binding.identity.generations == plan.generations,
+              binding.keyReference.scope == plan.scope,
+              binding.keyReference.generations == plan.generations else { return false }
+        guard let lifecycle else { return true }
+        return lifecycle.operation == plan.operation
+            && lifecycle.identityID == binding.identity.identityID
+            && lifecycle.scope == plan.scope
+            && lifecycle.generations == plan.generations
+            && lifecycle.keyReference == binding.keyReference
     }
 
     /// Check the source records as well as the exact bindings. Older rows can predate the
@@ -10871,6 +10977,7 @@ private struct PrivateIdentityApprovalIdentity: Codable, Sendable {
     let expectedIdentityRevision: UInt64?
     let keyOwner: KeyOwnerScope
     let stagedKey: SecretRef
+    let stagedCertificateMaterial: SecretRef?
 }
 
 private struct PrivateVaultReceiptIdentity: Codable, Sendable {
@@ -11099,7 +11206,8 @@ private enum PrivateCommitIdentityBuilder {
                 generations: identity.generations,
                 expectedIdentityRevision: identity.expectedIdentityRevision?.rawValue,
                 keyOwner: identity.keyOwner,
-                stagedKey: identity.stagedKey
+                stagedKey: identity.stagedKey,
+                stagedCertificateMaterial: identity.stagedCertificateMaterial
             ),
             requiredVaultReferences: promotion.requiredVaultReceipts.compactMap(\.storedReference)
                 .sorted { $0.id.uuidString < $1.id.uuidString },
@@ -11123,7 +11231,8 @@ private enum PrivateOwnerMutationCodec {
                 .provider(promotion.provider.destinationState),
                 .identityKeyBinding(try IdentityKeyBindingRecord(
                     identity: promotion.identity.destinationReport,
-                    keyReference: promotion.identity.stagedKey
+                    keyReference: promotion.identity.stagedKey,
+                    certificateMaterialReference: promotion.identity.stagedCertificateMaterial
                 ))
             ] + promotion.account.memberships.map(OwnerStoreRecord.teamMembership)
             guard Set(records.map(\.key)).count == records.count,
@@ -13912,32 +14021,75 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
     }
 }
 
-private struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
+struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
     private let payloadVersion: Int
     private let identity: PrivateIdentityReportPayload
     private let keyReference: SecretRef
+    private let certificateMaterialReference: SecretRef?
 
-    private enum Keys: String, CaseIterable {
+    private enum V1Keys: String, CaseIterable {
         case payloadVersion, identity, keyReference
+    }
+    private enum V2Keys: String, CaseIterable {
+        case payloadVersion, identity, keyReference, certificateMaterialReference
     }
 
     init(_ value: IdentityKeyBindingRecord) {
-        payloadVersion = 1
+        payloadVersion = 2
         identity = PrivateIdentityReportPayload(value.identity)
         keyReference = value.keyReference
+        certificateMaterialReference = value.certificateMaterialReference
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
-        try requireExactKeys(container, expected: Set(Keys.allCases.map(\.rawValue)), decoder: decoder)
         payloadVersion = try container.decode(Int.self, forKey: PrivateStoreCodingKey("payloadVersion"))
+        let expectedKeys: Set<String>
+        switch payloadVersion {
+        case 1: expectedKeys = Set(V1Keys.allCases.map(\.rawValue))
+        case 2: expectedKeys = Set(V2Keys.allCases.map(\.rawValue))
+        default: throw PrivateStoreFailure.make(.unavailable)
+        }
+        try requireExactKeys(container, expected: expectedKeys, decoder: decoder)
         identity = try container.decode(PrivateIdentityReportPayload.self, forKey: PrivateStoreCodingKey("identity"))
         keyReference = try container.decode(SecretRef.self, forKey: PrivateStoreCodingKey("keyReference"))
+        certificateMaterialReference = try container.decodeIfPresent(
+            SecretRef.self, forKey: PrivateStoreCodingKey("certificateMaterialReference")
+        )
     }
 
     func reconstruct() throws -> IdentityKeyBindingRecord {
-        guard payloadVersion == 1 else { throw PrivateStoreFailure.make(.unavailable) }
-        return try IdentityKeyBindingRecord(identity: identity.reconstruct(), keyReference: keyReference)
+        guard payloadVersion == 1 || payloadVersion == 2 else { throw PrivateStoreFailure.make(.unavailable) }
+        return try IdentityKeyBindingRecord(
+            identity: identity.reconstruct(),
+            keyReference: keyReference,
+            certificateMaterialReference: certificateMaterialReference
+        )
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: PrivateStoreCodingKey.self)
+        try container.encode(payloadVersion, forKey: PrivateStoreCodingKey("payloadVersion"))
+        try container.encode(identity, forKey: PrivateStoreCodingKey("identity"))
+        try container.encode(keyReference, forKey: PrivateStoreCodingKey("keyReference"))
+        switch payloadVersion {
+        case 1:
+            // Preserve the exact historical key set so canonical decoding accepts old rows.
+            break
+        case 2:
+            try container.encode(
+                certificateMaterialReference,
+                forKey: PrivateStoreCodingKey("certificateMaterialReference")
+            )
+        default:
+            throw EncodingError.invalidValue(
+                payloadVersion,
+                EncodingError.Context(
+                    codingPath: encoder.codingPath,
+                    debugDescription: "Unsupported identity key-binding payload version."
+                )
+            )
+        }
     }
 }
 

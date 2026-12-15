@@ -222,6 +222,146 @@ public struct IdentityReference: Hashable, Sendable, CustomStringConvertible, Cu
     public var debugDescription: String { description }
 }
 
+/// A bounded M06-authorized read of the exact leaf and issuer certificate bytes associated
+/// with one revision-pinned identity. Certificate bytes are public material, but the owner
+/// keeps them in M17 and returns them only for this exact scoped status operation.
+public struct IdentityCertificateMaterialRequest: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let identity: IdentityReference
+    public let operation: OperationIdentity
+    public let deadline: MonotonicDeadline
+
+    public init(identity: IdentityReference, operation: OperationIdentity, deadline: MonotonicDeadline) {
+        self.identity = identity
+        self.operation = operation
+        self.deadline = deadline
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        guard !Task.isCancelled else {
+            throw IdentityContractFailure.cancelled(operation: operation, scope: identity.scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw IdentityContractFailure.expired(operation: operation, scope: identity.scope)
+        }
+    }
+
+    public var description: String { "IdentityCertificateMaterialRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The byte payload returned by the M06-owned material boundary. It is not a trust decision,
+/// issuer authorization, revocation result, or signing capability. The exact identity binding
+/// and all byte contents are redacted from textual diagnostics.
+public struct IdentityCertificateMaterialRead: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public static let maximumTotalBytes = 1_048_576
+
+    public let identity: IdentityReference
+    public let certificateID: CertificateID
+    public let leafDER: Data
+    public let issuerDER: Data
+
+    public init(
+        identity: IdentityReference,
+        certificateID: CertificateID,
+        leafDER: Data,
+        issuerDER: Data
+    ) throws {
+        let (total, overflow) = leafDER.count.addingReportingOverflow(issuerDER.count)
+        guard !leafDER.isEmpty, !issuerDER.isEmpty, !overflow,
+              total <= Self.maximumTotalBytes else {
+            throw IdentityContractFailure.invalid(scope: identity.scope)
+        }
+        self.identity = identity
+        self.certificateID = certificateID
+        self.leafDER = leafDER
+        self.issuerDER = issuerDER
+    }
+
+    public var description: String { "IdentityCertificateMaterialRead(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Bounded M17 payload containing a leaf certificate and its exact issuer certificate.
+/// The framing is versioned and length-delimited; it does not parse or interpret X.509 data.
+public struct IdentityCertificateMaterialBundle: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public static let maximumEncodedBytes = 1_048_576
+    private static let header = Data([0x42, 0x53, 0x54, 0x43, 0x45, 0x52, 0x54, 0x01]) // BSTCERT v1
+    private static let fixedHeaderByteCount = 8 + 4 + 4 + 32
+
+    public let certificateID: CertificateID
+    public let leafDER: Data
+    public let issuerDER: Data
+
+    public init(certificateID: CertificateID, leafDER: Data, issuerDER: Data) throws {
+        let (bodySize, overflow) = leafDER.count.addingReportingOverflow(issuerDER.count)
+        let (encodedSize, headerOverflow) = bodySize.addingReportingOverflow(Self.fixedHeaderByteCount)
+        guard !leafDER.isEmpty, !issuerDER.isEmpty, !overflow, !headerOverflow,
+              leafDER.count <= Int(UInt32.max), issuerDER.count <= Int(UInt32.max),
+              encodedSize <= Self.maximumEncodedBytes else {
+            throw IdentityContractFailure.invalid()
+        }
+        self.certificateID = certificateID
+        self.leafDER = leafDER
+        self.issuerDER = issuerDER
+    }
+
+    public init(encoded: Data) throws {
+        guard encoded.count >= Self.fixedHeaderByteCount,
+              encoded.count <= Self.maximumEncodedBytes,
+              encoded.prefix(Self.header.count) == Self.header else {
+            throw IdentityContractFailure.invalid()
+        }
+        let leafLength = Self.readUInt32(encoded, at: 8)
+        let issuerLength = Self.readUInt32(encoded, at: 12)
+        let (bodyLength, overflow) = Int(leafLength).addingReportingOverflow(Int(issuerLength))
+        let (expectedLength, headerOverflow) = bodyLength.addingReportingOverflow(Self.fixedHeaderByteCount)
+        guard !overflow, !headerOverflow, leafLength > 0, issuerLength > 0,
+              expectedLength == encoded.count else {
+            throw IdentityContractFailure.invalid()
+        }
+        let digestBytes = encoded.subdata(in: 16..<48)
+        let digest = try SHA256Digest(bytes: digestBytes)
+        let leafStart = Self.fixedHeaderByteCount
+        let leafEnd = leafStart + Int(leafLength)
+        self.certificateID = CertificateID(digest: digest)
+        self.leafDER = encoded.subdata(in: leafStart..<leafEnd)
+        self.issuerDER = encoded.subdata(in: leafEnd..<encoded.count)
+    }
+
+    public func encodedForVault() -> Data {
+        var result = Self.header
+        Self.appendUInt32(UInt32(leafDER.count), to: &result)
+        Self.appendUInt32(UInt32(issuerDER.count), to: &result)
+        result.append(certificateID.digest.bytes)
+        result.append(leafDER)
+        result.append(issuerDER)
+        return result
+    }
+
+    public var description: String { "IdentityCertificateMaterialBundle(<redacted>)" }
+    public var debugDescription: String { description }
+
+    private static func appendUInt32(_ value: UInt32, to data: inout Data) {
+        data.append(UInt8((value >> 24) & 0xff))
+        data.append(UInt8((value >> 16) & 0xff))
+        data.append(UInt8((value >> 8) & 0xff))
+        data.append(UInt8(value & 0xff))
+    }
+
+    private static func readUInt32(_ data: Data, at offset: Int) -> UInt32 {
+        (UInt32(data[offset]) << 24)
+            | (UInt32(data[offset + 1]) << 16)
+            | (UInt32(data[offset + 2]) << 8)
+            | UInt32(data[offset + 3])
+    }
+}
+
 /// Distinguishes making an encrypted portable identity artifact available to the user from a
 /// one-operation delivery to an M06-admitted protected recipient. Both paths use the existing
 /// encrypted PKCS#12 and M17 export-lease machinery; neither represents plaintext key copying.
@@ -903,6 +1043,130 @@ public struct CertificateRevocationEvidence: Hashable, Sendable {
     }
 }
 
+/// A next step for a transient certificate-status observation. These are recovery hints only;
+/// none of them changes M06 identity state or authorizes signing.
+public enum CertificateStatusNextAction: String, CaseIterable, Hashable, Sendable {
+    case retryWhenAvailable
+    case inspectIdentity
+    case replaceCertificate
+}
+
+/// Transient authenticated certificate-status evidence. This value is returned to the caller and
+/// is deliberately not part of IdentityReport persistence. Raw OCSP responses and Security
+/// diagnostics remain inside Infrastructure.
+public struct CertificateStatusEvidence: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let identity: IdentityReference
+    public let certificateID: CertificateID
+    public let status: CertificateRevocationStatus
+    public let evidenceLevel: EvidenceLevel?
+    public let observedAt: Date?
+    public let platformValidUntil: Date?
+    public let nextAction: CertificateStatusNextAction?
+
+    public init(
+        identity: IdentityReference,
+        certificateID: CertificateID,
+        status: CertificateRevocationStatus,
+        evidenceLevel: EvidenceLevel?,
+        observedAt: Date?,
+        platformValidUntil: Date?,
+        nextAction: CertificateStatusNextAction?
+    ) throws {
+        let hasAuthenticatedObservation = evidenceLevel == .cryptographicallyVerified
+            && observedAt?.timeIntervalSince1970.isFinite == true
+        let hasNoObservation = evidenceLevel == nil && observedAt == nil && platformValidUntil == nil
+        let validUntilIsFinite = platformValidUntil.map { $0.timeIntervalSince1970.isFinite } ?? true
+        switch status {
+        case .good:
+            guard hasAuthenticatedObservation,
+                  let observedAt,
+                  let platformValidUntil,
+                  platformValidUntil.timeIntervalSince1970.isFinite,
+                  observedAt <= platformValidUntil,
+                  nextAction == nil else {
+                throw IdentityContractFailure.invalid(scope: identity.scope)
+            }
+        case .revoked:
+            guard let observedAt, let platformValidUntil else {
+                throw IdentityContractFailure.invalid(scope: identity.scope)
+            }
+            guard hasAuthenticatedObservation,
+                  validUntilIsFinite,
+                  observedAt <= platformValidUntil,
+                  nextAction == .replaceCertificate else {
+                throw IdentityContractFailure.invalid(scope: identity.scope)
+            }
+        case .unknown:
+            guard hasNoObservation, nextAction != nil else {
+                throw IdentityContractFailure.invalid(scope: identity.scope)
+            }
+        case .unavailable:
+            guard hasNoObservation, nextAction == .retryWhenAvailable else {
+                throw IdentityContractFailure.invalid(scope: identity.scope)
+            }
+        }
+        self.identity = identity
+        self.certificateID = certificateID
+        self.status = status
+        self.evidenceLevel = evidenceLevel
+        self.observedAt = observedAt
+        self.platformValidUntil = platformValidUntil
+        self.nextAction = nextAction
+    }
+
+    public var description: String { "CertificateStatusEvidence(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Exact input to the platform-backed certificate-status evaluator. M06 supplies certificate
+/// material only after checking the identity binding; the evaluator returns metadata, never DER
+/// or the raw OCSP response.
+public struct CertificateStatusEvaluationRequest: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let material: IdentityCertificateMaterialRead
+    public let operation: OperationIdentity
+    public let deadline: MonotonicDeadline
+    public let requestedAt: Date
+
+    public init(
+        material: IdentityCertificateMaterialRead,
+        operation: OperationIdentity,
+        deadline: MonotonicDeadline,
+        requestedAt: Date
+    ) throws {
+        guard requestedAt.timeIntervalSince1970.isFinite else {
+            throw IdentityContractFailure.invalid(operation: operation, scope: material.identity.scope)
+        }
+        self.material = material
+        self.operation = operation
+        self.deadline = deadline
+        self.requestedAt = requestedAt
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        guard !Task.isCancelled else {
+            throw IdentityContractFailure.cancelled(operation: operation, scope: material.identity.scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw IdentityContractFailure.expired(operation: operation, scope: material.identity.scope)
+        }
+    }
+
+    public var description: String { "CertificateStatusEvaluationRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Infrastructure uses the operating-system trust implementation and returns only a redacted,
+/// identity-bound status result. Workflows cannot parse OCSP or choose trust anchors.
+public protocol CertificateStatusEvaluationPort: Sendable {
+    func evaluateCertificateStatus(
+        _ request: CertificateStatusEvaluationRequest
+    ) async throws -> CertificateStatusEvidence
+}
+
 /// Public certificate metadata stays distinct from the private-key reference and signing-identity
 /// binding. Certificate DER bytes remain protected in the owning adapter.
 public struct CertificateMetadata: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -1061,8 +1325,13 @@ public struct IdentityReport: Hashable, Sendable, CustomStringConvertible, Custo
 public struct IdentityKeyBindingRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let identity: IdentityReport
     public let keyReference: SecretRef
+    public let certificateMaterialReference: SecretRef?
 
-    public init(identity: IdentityReport, keyReference: SecretRef) throws {
+    public init(
+        identity: IdentityReport,
+        keyReference: SecretRef,
+        certificateMaterialReference: SecretRef? = nil
+    ) throws {
         try keyReference.validate(
             owner: .identities,
             purpose: .signingKey,
@@ -1070,8 +1339,18 @@ public struct IdentityKeyBindingRecord: Hashable, Sendable, CustomStringConverti
             generations: identity.generations,
             protectionClass: .signingKey
         )
+        if let certificateMaterialReference {
+            try certificateMaterialReference.validate(
+                owner: .identities,
+                purpose: .identityCertificateMaterial,
+                scope: identity.scope,
+                generations: identity.generations,
+                protectionClass: .identityCertificateMaterial
+            )
+        }
         self.identity = identity
         self.keyReference = keyReference
+        self.certificateMaterialReference = certificateMaterialReference
     }
 
     public var description: String { "IdentityKeyBindingRecord(<redacted>)" }
@@ -1362,6 +1641,9 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
     public let generations: ContextGenerations
     public let signingKey: SigningIdentityKey
     public let stagedKey: SecretRef
+    /// Optional M17-staged public certificate bundle. Its reference becomes visible only as
+    /// part of the same M06-approved identity promotion; it never grants signing authority.
+    public let stagedCertificateMaterial: SecretRef?
     public let validity: CertificateValidity
     public let origin: IdentityOrigin
     public let deadline: MonotonicDeadline
@@ -1374,6 +1656,7 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
         generations: ContextGenerations,
         signingKey: SigningIdentityKey,
         stagedKey: SecretRef,
+        stagedCertificateMaterial: SecretRef? = nil,
         validity: CertificateValidity,
         origin: IdentityOrigin,
         deadline: MonotonicDeadline
@@ -1385,6 +1668,15 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
             generations: generations,
             protectionClass: .signingKey
         )
+        if let stagedCertificateMaterial {
+            try stagedCertificateMaterial.validate(
+                owner: .identities,
+                purpose: .identityCertificateMaterial,
+                scope: scope,
+                generations: generations,
+                protectionClass: .identityCertificateMaterial
+            )
+        }
         self.id = id
         self.revision = revision
         self.operation = operation
@@ -1392,6 +1684,7 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
         self.generations = generations
         self.signingKey = signingKey
         self.stagedKey = stagedKey
+        self.stagedCertificateMaterial = stagedCertificateMaterial
         self.validity = validity
         self.origin = origin
         self.deadline = deadline
@@ -1409,6 +1702,15 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
             generations: generations,
             protectionClass: .signingKey
         )
+        if let stagedCertificateMaterial {
+            try stagedCertificateMaterial.validate(
+                owner: .identities,
+                purpose: .identityCertificateMaterial,
+                scope: scope,
+                generations: generations,
+                protectionClass: .identityCertificateMaterial
+            )
+        }
     }
 
     public var description: String { "IdentityCandidate(<redacted>)" }
@@ -1493,6 +1795,7 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
     public let signingKey: SigningIdentityKey
     public let keyOwner: KeyOwnerScope
     public let stagedKey: SecretRef
+    public let stagedCertificateMaterial: SecretRef?
     public let expectedIdentityRevision: IdentityRevision?
     /// The approval expires with the earlier of its candidate and explicit authorization.
     public let deadline: MonotonicDeadline
@@ -1521,6 +1824,7 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
         signingKey = candidate.signingKey
         keyOwner = authorization.keyOwner
         stagedKey = candidate.stagedKey
+        stagedCertificateMaterial = candidate.stagedCertificateMaterial
         expectedIdentityRevision = authorization.expectedIdentityRevision
         deadline = MonotonicDeadline(instant: min(
             candidate.deadline.instant,
@@ -1550,6 +1854,7 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
               signingKey == candidate.signingKey,
               keyOwner == authorization.keyOwner,
               stagedKey == candidate.stagedKey,
+              stagedCertificateMaterial == candidate.stagedCertificateMaterial,
               expectedIdentityRevision == authorization.expectedIdentityRevision,
               deadline.instant == min(candidate.deadline.instant, authorization.deadline.instant) else {
             throw IdentityContractFailure.stale(operation: operation, scope: scope)
@@ -1570,6 +1875,15 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
             generations: generations,
             protectionClass: .signingKey
         )
+        if let stagedCertificateMaterial {
+            try stagedCertificateMaterial.validate(
+                owner: .identities,
+                purpose: .identityCertificateMaterial,
+                scope: scope,
+                generations: generations,
+                protectionClass: .identityCertificateMaterial
+            )
+        }
     }
 
     private static func validateDestinationReport(
@@ -1616,6 +1930,11 @@ public protocol IdentitiesPort: Sendable {
     /// Inspects the exact listing entry. Implementations reject a stale inventory or identity
     /// revision rather than silently following a changed record.
     func inspect(_ reference: IdentityReference) async throws -> IdentityReport
+    /// Reads the exact leaf/issuer bytes bound to a current M06 identity. Implementations must
+    /// revalidate identity revision, certificate digest, scope and generations after vault access.
+    func readCertificateMaterial(
+        _ request: IdentityCertificateMaterialRequest
+    ) async throws -> IdentityCertificateMaterialRead
     func acquire(_ request: IdentityAcquisition, session: SessionLease) async throws -> IdentityID
     func resolve(_ selection: IdentitySelection, context: FrozenContext) async throws -> SigningLease
     func inspect(_ id: IdentityID, policy: IdentityPolicy) async throws -> IdentityReport
@@ -1653,6 +1972,13 @@ public extension IdentitiesPort {
     func inspect(_ reference: IdentityReference) async throws -> IdentityReport {
         if Task.isCancelled { throw IdentityContractFailure.cancelled(scope: reference.scope) }
         throw IdentityContractFailure.unavailable(scope: reference.scope)
+    }
+
+    func readCertificateMaterial(
+        _ request: IdentityCertificateMaterialRequest
+    ) async throws -> IdentityCertificateMaterialRead {
+        try request.validate(at: MonotonicInstant(uptimeNanoseconds: 0))
+        throw IdentityContractFailure.unavailable(scope: request.identity.scope)
     }
 
     func admitProtectedDestination(

@@ -695,6 +695,7 @@ private extension RecoveryResourceFamily {
         case (.accounts, .accountCredential): .accountCredentials
         case (.anisette, .providerState): .anisetteState
         case (.identities, .signingKey): .signingKeys
+        case (.identities, .identityCertificateMaterial): .identityFiles
         case (.pairing, .pairingCredential): .pairingState
         case (.backup, .backup): .backupState
         case (.accountTransfer, .accountTransfer): .accountTransferState

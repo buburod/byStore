@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Dispatch
 @_spi(PrivateStore) import ByStoreDomain
 
 private enum IdentitiesRepositoryFailure {
@@ -135,14 +136,158 @@ private struct IdentityLifecycleDigestMaterial: Codable, Sendable {
 /// M06's revision-bound identity repository over the existing M17 private store.
 /// It adds no storage authority: writes use the existing scoped owner batch and compare-and-swap.
 public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
+    private static let certificateMaterialLeaseCleanupNanoseconds: UInt64 = 5_000_000_000
     private let store: PrivateStore
     private let schema: StoreSchema
+    private let certificateVault: ScopedVault?
 
     public nonisolated var owner: ProtectedValueOwner { .identities }
 
-    public init(store: PrivateStore, schema: StoreSchema) {
+    public init(store: PrivateStore, schema: StoreSchema, certificateVault: ScopedVault? = nil) {
         self.store = store
         self.schema = schema
+        self.certificateVault = certificateVault
+    }
+
+    /// M06-owned exact certificate-material read. The opaque M17 reference is obtained only
+    /// from the matching durable identity row and is revalidated after the vault suspension.
+    public func readCertificateMaterial(
+        _ request: IdentityCertificateMaterialRequest
+    ) async throws -> IdentityCertificateMaterialRead {
+        let now = MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+        try request.validate(at: now)
+        guard let certificateVault else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: request.identity.scope)
+        }
+
+        _ = try await inspect(request.identity)
+        guard !Task.isCancelled else {
+            throw IdentitiesRepositoryFailure.cancelled(operation: request.operation, scope: request.identity.scope)
+        }
+        guard let current = try await readRaw(
+            identityID: request.identity.identityID,
+            scope: request.identity.scope,
+            generations: request.identity.generations
+        ), case .identityKeyBinding(let binding)? = current.record,
+              binding.identity.revision == request.identity.identityRevision,
+              let materialReference = binding.certificateMaterialReference else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: request.identity.scope)
+        }
+        try materialReference.validate(
+            owner: .identities,
+            purpose: .identityCertificateMaterial,
+            scope: request.identity.scope,
+            generations: request.identity.generations,
+            protectionClass: .identityCertificateMaterial
+        )
+
+        let authorization = try VaultScope(
+            owner: .identities,
+            operation: request.operation,
+            scope: request.identity.scope,
+            generations: request.identity.generations,
+            allowedActions: [.borrow, .release],
+            allowedPurposes: [.identityCertificateMaterial],
+            deadline: request.deadline
+        )
+        let command = VaultCommand.borrow(
+            materialReference,
+            operation: request.operation,
+            leaseDeadline: request.deadline
+        )
+        let receipt = try await certificateVault.vault(command, authorization: authorization)
+        guard case .borrowed(let lease) = receipt.outcome else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: request.identity.scope)
+        }
+        let buffer = IdentityCertificateBytesBuffer()
+        do {
+            try await certificateVault.withBorrowedSecret(lease, authorization: authorization) { bytes in
+                guard bytes.count <= IdentityCertificateMaterialBundle.maximumEncodedBytes,
+                      let baseAddress = bytes.baseAddress else {
+                    throw IdentitiesRepositoryFailure.invalid(scope: request.identity.scope)
+                }
+                buffer.set(Data(bytes: baseAddress, count: bytes.count))
+            }
+        } catch {
+            // Preserve the original read error if cleanup also fails. The bounded lease remains
+            // time-limited by M17, and no bytes are returned on either failure.
+            _ = try? await releaseCertificateMaterialLease(lease)
+            throw error
+        }
+        let releaseReceipt = try await releaseCertificateMaterialLease(lease)
+        guard case .released(let releasedReference) = releaseReceipt.outcome,
+              releasedReference == materialReference else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: request.identity.scope)
+        }
+        try request.validate(at: MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds))
+        var encoded = buffer.take()
+        defer { if !encoded.isEmpty { encoded.resetBytes(in: 0..<encoded.count) } }
+        let bundle: IdentityCertificateMaterialBundle
+        do {
+            bundle = try IdentityCertificateMaterialBundle(encoded: encoded)
+        } catch {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: request.operation, scope: request.identity.scope)
+        }
+        let actualCertificateID = CertificateID(
+            digest: try SHA256Digest(bytes: Data(SHA256.hash(data: bundle.leafDER)))
+        )
+        guard actualCertificateID == binding.identity.certificate.certificateID,
+              bundle.certificateID == actualCertificateID else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: request.operation, scope: request.identity.scope)
+        }
+
+        let after = try await inspect(request.identity)
+        let completedAt = MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+        try request.validate(at: completedAt)
+        guard after.identityID == binding.identity.identityID,
+              after.revision == request.identity.identityRevision,
+              after.scope == request.identity.scope,
+              after.generations == request.identity.generations,
+              after.certificate.certificateID == actualCertificateID else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: request.identity.scope)
+        }
+        return try IdentityCertificateMaterialRead(
+            identity: request.identity,
+            certificateID: actualCertificateID,
+            leafDER: bundle.leafDER,
+            issuerDER: bundle.issuerDER
+        )
+    }
+
+    /// Releases the one read lease issued by this M06 operation. Cleanup has its own short,
+    /// exact-release authorization so caller cancellation cannot strand an available lease.
+    /// It starts only after `withBorrowedSecret` has returned, which drains its synchronous
+    /// borrower before M17 can retire the lease.
+    func releaseCertificateMaterialLease(_ lease: VaultBorrowLease) async throws -> VaultReceipt {
+        guard let certificateVault,
+              lease.borrower == .identities,
+              lease.reference.owner == .identities,
+              lease.reference.purpose == .identityCertificateMaterial,
+              lease.reference.scope == lease.scope,
+              lease.reference.generations == lease.generations else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: lease.scope)
+        }
+        let now = MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+        let cleanupDeadline: MonotonicDeadline
+        do {
+            cleanupDeadline = MonotonicDeadline(
+                instant: try now.advanced(byNanoseconds: Self.certificateMaterialLeaseCleanupNanoseconds)
+            )
+        } catch {
+            throw IdentitiesRepositoryFailure.make(.deadlineExceeded, operation: lease.operation, scope: lease.scope)
+        }
+        let authorization = try VaultScope(
+            owner: .identities,
+            operation: lease.operation,
+            scope: lease.scope,
+            generations: lease.generations,
+            allowedActions: [.release],
+            allowedPurposes: [.identityCertificateMaterial],
+            deadline: cleanupDeadline
+        )
+        return try await Task.detached(priority: .utility) {
+            try await certificateVault.vault(.release(lease), authorization: authorization)
+        }.value
     }
 
     /// Reads an identity from its exact installation/account/team generation partition.
@@ -205,21 +350,43 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
         try await requireCurrentStoreRevision(
             expectedStoreRevision, scope: report.scope, generations: report.generations, operation: operation
         )
+        var priorCertificateMaterialReference: SecretRef? = nil
         switch (expectedIdentityRevision, current?.record) {
         case (nil, nil):
             guard report.lifecycleStatus != .deleted else {
                 throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: report.scope)
             }
         case (.some(let expected), .some(.identity(let value))) where value.revision == expected:
-            guard Self.permitsBindingUpdate(from: value, priorKeyReference: nil, to: binding) else {
+            guard Self.permitsBindingUpdate(
+                from: value,
+                priorKeyReference: nil,
+                priorCertificateMaterialReference: nil,
+                to: binding
+            ) else {
                 throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: report.scope)
             }
+            priorCertificateMaterialReference = nil
         case (.some(let expected), .some(.identityKeyBinding(let value))) where value.identity.revision == expected:
-            guard Self.permitsBindingUpdate(from: value.identity, priorKeyReference: value.keyReference, to: binding) else {
+            guard Self.permitsBindingUpdate(
+                from: value.identity,
+                priorKeyReference: value.keyReference,
+                priorCertificateMaterialReference: value.certificateMaterialReference,
+                to: binding
+            ) else {
                 throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: report.scope)
             }
+            priorCertificateMaterialReference = value.certificateMaterialReference
         default:
             throw IdentitiesRepositoryFailure.stale(operation: operation, scope: report.scope)
+        }
+        if let proposedReference = binding.certificateMaterialReference,
+           proposedReference != priorCertificateMaterialReference {
+            try await validateProposedCertificateMaterial(
+                proposedReference,
+                identity: report,
+                operation: operation,
+                deadline: deadline
+            )
         }
         let plan = try OwnerMutationPlan(
             id: batchID,
@@ -230,7 +397,89 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
             deadline: deadline,
             mutations: [.upsert(.identityKeyBinding(binding))]
         )
+        if binding.certificateMaterialReference != nil {
+            return try await store.commitIdentityCertificateMaterialMutation(
+                plan,
+                expectedRevision: expectedStoreRevision
+            )
+        }
         return try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
+    }
+
+    /// A new association is not persisted on caller-supplied reference metadata alone. M06 reads
+    /// the exact scoped M17 item, checks its bounded framing and leaf digest against the identity,
+    /// and releases the exact lease before the CAS write.
+    private func validateProposedCertificateMaterial(
+        _ reference: SecretRef,
+        identity: IdentityReport,
+        operation: OperationIdentity,
+        deadline: MonotonicDeadline
+    ) async throws {
+        guard let certificateVault else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: identity.scope)
+        }
+        try reference.validate(
+            owner: .identities,
+            purpose: .identityCertificateMaterial,
+            scope: identity.scope,
+            generations: identity.generations,
+            protectionClass: .identityCertificateMaterial
+        )
+        let authorization = try VaultScope(
+            owner: .identities,
+            operation: operation,
+            scope: identity.scope,
+            generations: identity.generations,
+            allowedActions: [.borrow, .release],
+            allowedPurposes: [.identityCertificateMaterial],
+            deadline: deadline
+        )
+        let receipt = try await certificateVault.vault(
+            .borrow(reference, operation: operation, leaseDeadline: deadline),
+            authorization: authorization
+        )
+        guard case .borrowed(let lease) = receipt.outcome else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: identity.scope)
+        }
+        let buffer = IdentityCertificateBytesBuffer()
+        do {
+            try await certificateVault.withBorrowedSecret(lease, authorization: authorization) { bytes in
+                guard bytes.count <= IdentityCertificateMaterialBundle.maximumEncodedBytes,
+                      let baseAddress = bytes.baseAddress else {
+                    throw IdentitiesRepositoryFailure.invalid(operation: operation, scope: identity.scope)
+                }
+                buffer.set(Data(bytes: baseAddress, count: bytes.count))
+            }
+        } catch {
+            _ = try? await releaseCertificateMaterialLease(lease)
+            throw error
+        }
+        let release = try await releaseCertificateMaterialLease(lease)
+        guard case .released(let releasedReference) = release.outcome,
+              releasedReference == reference else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: identity.scope)
+        }
+        guard !Task.isCancelled else {
+            throw IdentitiesRepositoryFailure.cancelled(operation: operation, scope: identity.scope)
+        }
+        guard !deadline.isExpired(at: MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)) else {
+            throw IdentitiesRepositoryFailure.make(.deadlineExceeded, operation: operation, scope: identity.scope)
+        }
+        var encoded = buffer.take()
+        defer { if !encoded.isEmpty { encoded.resetBytes(in: 0..<encoded.count) } }
+        let bundle: IdentityCertificateMaterialBundle
+        do {
+            bundle = try IdentityCertificateMaterialBundle(encoded: encoded)
+        } catch {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: identity.scope)
+        }
+        let actualCertificateID = CertificateID(
+            digest: try SHA256Digest(bytes: Data(SHA256.hash(data: bundle.leafDER)))
+        )
+        guard bundle.certificateID == actualCertificateID,
+              actualCertificateID == identity.certificate.certificateID else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: identity.scope)
+        }
     }
 
     /// Persists one owner-authorized M06 lifecycle transition in the existing M17 owner record
@@ -532,7 +781,11 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
             profileMembership: prior.profileMembership,
             observedAt: observedAt
         )
-        let terminalBinding = try IdentityKeyBindingRecord(identity: tombstone, keyReference: binding.keyReference)
+        let terminalBinding = try IdentityKeyBindingRecord(
+            identity: tombstone,
+            keyReference: binding.keyReference,
+            certificateMaterialReference: binding.certificateMaterialReference
+        )
         let lifecycleDraft = IdentityLifecycleDraft(
             operation: operation,
             kind: .keyRetirement,
@@ -575,7 +828,15 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
             ]
         )
         do {
-            let receipt = try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
+            let receipt: CommitReceipt
+            if terminalBinding.certificateMaterialReference != nil {
+                receipt = try await store.commitIdentityCertificateMaterialMutation(
+                    plan,
+                    expectedRevision: expectedStoreRevision
+                )
+            } else {
+                receipt = try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
+            }
             switch receipt.disposition {
             case .committed:
                 guard receipt.resultingRevision == nextStoreRevision else {
@@ -638,6 +899,9 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
             throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
         }
         guard case .identityKeyBinding(let binding) = current.record else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        guard binding.certificateMaterialReference == nil else {
             throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
         }
         let recoveryRevision = try await store.recoveryStoreRevision(schema: schema)
@@ -827,6 +1091,22 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
                     committedRevision: entry.ownerRevision
                 )
             }
+        case .identityFiles where partition.storage == .vault:
+            let namespaceDigest = try ScopedVault.recoveryNamespaceDigestForUnnamespacedReference()
+            unsortedReferences = try snapshot.entries.compactMap { entry in
+                guard let reference = entry.certificateMaterialReference,
+                      reference.scope == partition.scope else { return nil }
+                let resource = try RecoveryResource(
+                    partition: partition,
+                    reference: .vault(reference, namespaceDigest: namespaceDigest)
+                )
+                return try RecoveryOwnerReference(
+                    resource: resource,
+                    holder: .identities,
+                    source: .committed(.identity(entry.report.identityID)),
+                    committedRevision: entry.ownerRevision
+                )
+            }
         case .identityFiles:
             guard case .files(let rootID) = partition.storage else {
                 return try RecoveryInventoryPage(
@@ -888,7 +1168,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
         // are not a scope-wide witness that every historical file or transfer is represented.
         // Keep those references visible while withholding a complete inventory attestation
         // until an authoritative file-coverage producer exists.
-        if partition.family == .identityFiles {
+        if partition.family == .identityFiles && partition.storage != .vault {
             return try RecoveryInventoryPage(
                 request: request,
                 entries: page,
@@ -1478,12 +1758,13 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
 
     /// An identity's natural certificate/key binding cannot be reassigned under the same ID.
     /// A tombstone is terminal and must be written only through the dedicated tombstone path.
-    /// Generic metadata updates cannot authorize any lifecycle transition. A legacy row may
-    /// acquire its first exact vault reference only while retaining its exact identity, scope,
-    /// owner, lifecycle status and signing-key identity.
+    /// Generic metadata updates cannot authorize a lifecycle transition or replace an existing
+    /// certificate-material association. A first association is separately read and digest-bound
+    /// through M06/M17 before this compare-and-swap is submitted.
     private static func permitsBindingUpdate(
         from current: IdentityReport,
         priorKeyReference: SecretRef?,
+        priorCertificateMaterialReference: SecretRef?,
         to proposed: IdentityKeyBindingRecord
     ) -> Bool {
         let next = proposed.identity
@@ -1496,6 +1777,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
             && current.scope == next.scope
             && current.generations == next.generations
             && (priorKeyReference.map { $0 == proposed.keyReference } ?? true)
+            && (priorCertificateMaterialReference.map { $0 == proposed.certificateMaterialReference } ?? true)
     }
 
     private static func recoveryIssue(_ issue: IdentityInventoryIssue) -> RecoveryInventoryIssue {
@@ -1534,5 +1816,24 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
             profileMembership: report.profileMembership,
             observedAt: report.observedAt
         )
+    }
+}
+
+private final class IdentityCertificateBytesBuffer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes = Data()
+
+    func set(_ value: Data) {
+        lock.lock()
+        bytes = value
+        lock.unlock()
+    }
+
+    func take() -> Data {
+        lock.lock()
+        defer { lock.unlock() }
+        let value = bytes
+        bytes = Data()
+        return value
     }
 }

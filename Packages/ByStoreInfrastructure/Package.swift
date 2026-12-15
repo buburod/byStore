@@ -21,7 +21,8 @@ let package = Package(
         .testTarget(
             name: "ByStoreInfrastructureTests",
             dependencies: ["ByStoreInfrastructure"],
-            path: "Tests"
+            path: "Tests",
+            resources: [.copy("Resources/BSTIDN0009")]
         )
     ],
     swiftLanguageModes: [.v6]

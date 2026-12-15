@@ -915,6 +915,7 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
 
         let requiredReferences = Set(
             [account.stagedMaterial, identity.stagedKey]
+                + [identity.stagedCertificateMaterial].compactMap { $0 }
                 + [provider.destinationState.adiIdentifierReference, provider.destinationState.adiBlobReference]
                     .compactMap { $0 }
         )

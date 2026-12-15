@@ -424,10 +424,11 @@ struct JournalRecoveryResourceArchive: Codable, Hashable, Sendable {
         case .accountCredentials: (.accountCredential, .accountCredential)
         case .anisetteState: (.providerState, .providerState)
         case .signingKeys: (.signingKey, .signingKey)
+        case .identityFiles: (.identityCertificateMaterial, .identityCertificateMaterial)
         case .pairingState: (.pairingCredential, .pairingCredential)
         case .backupState: (.backup, .backupMaterial)
         case .accountTransferState: (.accountTransfer, .transferMaterial)
-        case .identityFiles, .provisioningFiles, .artifactFiles, .configurationRetainedArtifacts,
+        case .provisioningFiles, .artifactFiles, .configurationRetainedArtifacts,
              .selfUpdateHandoff, .diagnosticsExports: nil
         }
     }
