@@ -373,7 +373,7 @@ public struct ResourceRecoveryCoordinator: ResourceRecoveryCoordinatorPort, Send
             return .stale
         case .integrityFailure, .invariantViolation:
             return .corrupt
-        case .userRejected:
+        case .userRejected, .duplicateIdentity, .conflictingIdentity:
             return .unknownOwner
         case .partialEffect:
             return .partial

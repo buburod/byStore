@@ -791,6 +791,11 @@ public actor PrivateStore {
                 }
 
                 if case .ownerChanges(let ownerPlan) = batch {
+                    if ownerPlan.owner == .identities {
+                        try Self.validateIdentityFingerprintUniqueness(
+                            encodedMutations, plan: ownerPlan, scopeBytes: scopeBytes, schema: schema, in: context
+                        )
+                    }
                     for mutation in encodedMutations.mutations where mutation.key.owner == .identities {
                         if case .identityLifecycle = mutation.key,
                            !identityCertificateMaterialAdmission && !identityImportLifecycleAdmission,
@@ -4180,6 +4185,116 @@ public actor PrivateStore {
             && lifecycle.scope == plan.scope
             && lifecycle.generations == plan.generations
             && lifecycle.keyReference == binding.keyReference
+    }
+
+    /// ENT-08 admits at most one identity for a public-key fingerprint in an exact vault
+    /// owner scope. All generations and lifecycle states remain protected. This check and the
+    /// store-revision write share the same transaction, including the optimistic store metadata
+    /// fence for a competing writer. A caller cannot turn a matching historical row into a
+    /// replacement by choosing a new identity ID or generation.
+    private static func validateIdentityFingerprintUniqueness(
+        _ batch: PrivateEncodedBatch, plan: OwnerMutationPlan, scopeBytes: Data,
+        schema: StoreSchema, in context: NSManagedObjectContext
+    ) throws {
+        var proposals: [IdentityReport] = []
+        for mutation in batch.mutations {
+            guard case .identity = mutation.key, case .upsert(let payload) = mutation.action else { continue }
+            let record = try PrivateOwnerRecordCodec.decode(
+                typeCode: payload.recordTypeCode, version: payload.version, payload: payload.data
+            )
+            switch record {
+            case .identity(let report): proposals.append(report)
+            case .identityKeyBinding(let binding): proposals.append(binding.identity)
+            default: break
+            }
+        }
+        guard !proposals.isEmpty else { return }
+        let isImport = plan.mutations.contains {
+            guard case .upsert(.identityLifecycle(let lifecycle)) = $0 else { return false }
+            return lifecycle.kind == .pkcs12Import && lifecycle.state == .terminalConfirmed
+        }
+        func reject(_ code: FailureCode) -> Failure {
+            PrivateStoreFailure.make(code, operation: plan.operation, scope: plan.scope)
+        }
+        func matches(_ lhs: IdentityReport, _ rhs: IdentityReport) -> Bool {
+            lhs.signingKey.publicKeyFingerprint == rhs.signingKey.publicKeyFingerprint
+                || lhs.signingKey.certificateID == rhs.signingKey.certificateID
+        }
+        for (index, proposal) in proposals.enumerated() {
+            guard proposal.scope == plan.scope, proposal.generations == plan.generations else {
+                throw reject(.staleGeneration)
+            }
+            if proposals.prefix(index).contains(where: { matches($0, proposal) }) {
+                throw reject(.conflictingIdentity)
+            }
+        }
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(
+            format: "ownerCode == %d AND scopeData == %@ AND (recordTypeCode == %d OR recordTypeCode == %d)",
+            PrivatePersistenceKey.ownerCode(.identities), scopeBytes as NSData,
+            PrivateOwnerRecordCodec.identityRecordTypeCode, PrivateOwnerRecordCodec.identityKeyBindingTypeCode
+        )
+        request.fetchLimit = Self.maximumConfigurationRows + 1
+        let rows = try context.fetch(request)
+        guard rows.count <= Self.maximumConfigurationRows else { throw reject(.unavailable) }
+        var duplicate = false
+        var conflicting = false
+        var revisions: [ContextGenerations: UInt64] = [:]
+        for row in rows {
+            guard let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let rowGenerations = try? PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData),
+                  (try? PrivatePersistenceKey.encode(rowGenerations)) == generationsData,
+                  let typeCode = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data, payload.count <= Self.maximumEncodedRecordBytes,
+                  let revisionText = row.value(forKey: "recordRevision") as? String,
+                  let rowRevision = UInt64(revisionText), rowRevision > 0,
+                  let operationData = row.value(forKey: "operationData") as? Data,
+                  let rowOperation = try? PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData),
+                  (try? PrivatePersistenceKey.encode(rowOperation)) == operationData,
+                  let keyFingerprint = row.value(forKey: "keyFingerprint") as? String else {
+                throw reject(.integrityFailure)
+            }
+            let scopeRevision: UInt64
+            if let cached = revisions[rowGenerations] {
+                scopeRevision = cached
+            } else {
+                scopeRevision = try Self.currentRevision(
+                    for: PrivatePersistenceKey.scope(plan.scope, generations: rowGenerations),
+                    scopeBytes: scopeBytes, generationsBytes: generationsData, schema: schema, in: context
+                )
+                revisions[rowGenerations] = scopeRevision
+            }
+            guard rowRevision <= scopeRevision else { throw reject(.integrityFailure) }
+            let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: version, payload: payload)
+            try PrivateOwnerRecordCodec.validateRecordRevision(record, recordRevision: rowRevision, scope: plan.scope)
+            try record.validate(owner: .identities, operation: rowOperation, scope: plan.scope, generations: rowGenerations)
+            guard keyFingerprint == (try PrivatePersistenceKey.record(record.key)) else { throw reject(.integrityFailure) }
+            let existing: IdentityReport
+            let hasKeyBinding: Bool
+            switch record {
+            case .identity(let report):
+                existing = report
+                hasKeyBinding = false
+            case .identityKeyBinding(let binding):
+                existing = binding.identity
+                hasKeyBinding = true
+            default:
+                throw reject(.integrityFailure)
+            }
+            for proposal in proposals where matches(existing, proposal) {
+                // Ordinary updates may retain their own identity. Import never overwrites it.
+                if existing.identityID == proposal.identityID && !isImport { continue }
+                if hasKeyBinding && existing.signingKey.publicKeyFingerprint == proposal.signingKey.publicKeyFingerprint
+                    && existing.signingKey.certificateID == proposal.signingKey.certificateID {
+                    duplicate = true
+                } else {
+                    conflicting = true
+                }
+            }
+        }
+        if conflicting { throw reject(.conflictingIdentity) }
+        if duplicate { throw reject(.duplicateIdentity) }
     }
 
     /// A staged key cannot enter an identity through the ordinary owner writer, even if the

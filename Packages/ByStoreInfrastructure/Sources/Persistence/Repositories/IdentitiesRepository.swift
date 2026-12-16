@@ -333,6 +333,16 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
             let receipt = try await store.commitIdentityCertificateMaterialMutation(plan,
                 expectedRevision: consumed.currentStoreRevision)
             if case .committed = receipt.disposition { return report.identityID }
+        } catch let failure as Failure where failure.code == .duplicateIdentity || failure.code == .conflictingIdentity {
+            // The store rejected the publication before saving. Keep the staged resources under
+            // their durable lifecycle and record refusal when the exact consumed state still
+            // exists. A failed receipt update leaves that evidence for recovery.
+            let refused = Self.importDraft(consumed.record, state: .refused, consent: request.id.rawValue,
+                                           receipt: nil, transition: UUID())
+            _ = try? await persistLifecycleTransition(refused, batchID: refused.transitionID,
+                expectedStoreRevision: consumed.currentStoreRevision,
+                expectedRecordRevision: consumed.recordRevision, deadline: candidate.deadline)
+            throw failure
         } catch let failure as Failure where failure.code == .unknownOutcome || failure.code == .cancelled {
             // Read back outside the cancelled task; never resubmit the write.
         }
@@ -1986,7 +1996,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort {
                                         .outcomePartial, .refused, .cancelled, .expired, .revoked]
         case .destinationAdmitted: allowed = [.consentConsumed, .refused, .cancelled, .expired, .revoked]
         case .consentConsumed:
-            allowed = current.kind == .pkcs12Import ? [.terminalConfirmed, .cancelled, .expired, .outcomeUnknown]
+            allowed = current.kind == .pkcs12Import ? [.terminalConfirmed, .refused, .cancelled, .expired, .outcomeUnknown]
                 : [.leaseBound, .cancelled, .expired, .revoked, .outcomeUnknown]
         case .leaseBound: allowed = [.leaseClaimed, .cancelled, .expired, .revoked, .outcomeUnknown]
         case .leaseClaimed: allowed = [.handoffAuthorized, .outcomeUnknown, .outcomePartial, .revoked]

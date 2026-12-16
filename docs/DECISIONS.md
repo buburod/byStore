@@ -598,6 +598,12 @@ protected, nonvisible candidate material; M06 revalidates and consumes the exact
 durable commit publishes or enables the identity. No stale, rejected, expired or changed binding may publish an
 identity. This refines the earlier warned-legacy import rule without changing the existing export contract.
 
+**Fingerprint uniqueness:** The owner approved rejection of duplicate or conflicting imports
+under ENT-08. M17 enforces the public-key fingerprint within the exact vault owner scope in the
+publication transaction, across generations and lifecycle states. Existing identity state and
+material remain unchanged. A rejected candidate remains protected under its durable lifecycle.
+Repair and replacement require a separate explicit M06-authorized operation.
+
 **Relevant source
 evidence:** [EV-10](ARCHITECTURE.md#ev-10), [EV-16](ARCHITECTURE.md#ev-16), [EV-24](ARCHITECTURE.md#ev-24), [EV-30](ARCHITECTURE.md#ev-30), [EV-32](ARCHITECTURE.md#ev-32).
 The accepted mission constraints additionally derive from the user instruction recorded in Architecture purpose/scope.

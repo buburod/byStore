@@ -2014,6 +2014,7 @@ final class BSTIDN0001Tests: XCTestCase {
             revision: 1,
             keyReferenceID: fixture.id(93),
             identityID: IdentityID(rawValue: fixture.id(92)),
+            fingerprintIdentityID: first.identity.identityID,
             accountID: secondAccount,
             scope: secondScope,
             generations: secondGenerations
@@ -2126,6 +2127,7 @@ private struct IdentityStoreFixture {
         revision: UInt64,
         identityID: IdentityID = IdentityID(rawValue: Self.id(10)),
         keyID: UUID = Self.id(11),
+        fingerprintIdentityID: IdentityID? = nil,
         accountID: AccountID? = nil,
         scope: Scope? = nil,
         generations: ContextGenerations? = nil,
@@ -2134,7 +2136,11 @@ private struct IdentityStoreFixture {
         let accountID = accountID ?? self.accountID
         let scope = scope ?? self.scope
         let generations = generations ?? self.generations
-        let digest = try SHA256Digest(bytes: Data(repeating: 0x31, count: 32))
+        // Distinct identities in one scope need distinct fingerprints. Explicitly reuse a
+        // seed only when a test is exercising the same certificate across scopes.
+        var seed = (fingerprintIdentityID ?? identityID).rawValue.uuid
+        let seedBytes = withUnsafeBytes(of: &seed) { Data($0) }
+        let digest = try SHA256Digest(bytes: seedBytes + seedBytes)
         let certificateID = CertificateID(digest: digest)
         let key = SigningIdentityKey(
             certificateID: certificateID,
@@ -2177,6 +2183,7 @@ private struct IdentityStoreFixture {
         keyID: UUID = Self.id(11),
         keyReferenceID: UUID = Self.id(12),
         identityID: IdentityID = IdentityID(rawValue: Self.id(10)),
+        fingerprintIdentityID: IdentityID? = nil,
         accountID: AccountID? = nil,
         scope: Scope? = nil,
         generations: ContextGenerations? = nil,
@@ -2187,6 +2194,7 @@ private struct IdentityStoreFixture {
                 revision: revision,
                 identityID: identityID,
                 keyID: keyID,
+                fingerprintIdentityID: fingerprintIdentityID,
                 accountID: accountID,
                 scope: scope,
                 generations: generations,

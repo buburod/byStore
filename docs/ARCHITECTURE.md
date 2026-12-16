@@ -2706,6 +2706,15 @@ corrupt and unsupported results remain distinct and cannot be published as a com
 reference must revalidate it through M06; a reference is not trust or signing authority. These value-level checks do not
 claim that a concrete M06 owner implementation or persistent inventory is present.
 
+**ENT-08 admission:** A public-key fingerprint is unique in the exact vault owner scope across
+generations and lifecycle states, including retired identities. The M17 writer checks it in the
+same transaction as the M06-authorized publication and store-revision fence. An existing exact
+certificate and bound key is a duplicate; an unbound certificate or different certificate/key
+association is a conflict. Both are typed rejections. Neither changes the existing identity,
+revision, status or protected material. Imports never reuse, merge, replace or resurrect an
+identity. Repair or replacement requires a separate explicit M06-authorized operation. A rejected
+candidate remains durably owned until authorized cleanup or reconciliation.
+
 **Inputs/outputs and resource ownership:** IdentitySelection requires exact certificate SHA256, key public fingerprint,
 team/account association and policy; SigningLease borrows key access, exposes no Codable bytes. IdentityReport separates
 correspondence, validity dates, issuer trust, revocation evidence/freshness and profile membership. Acquisition retains

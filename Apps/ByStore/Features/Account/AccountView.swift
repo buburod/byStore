@@ -2298,7 +2298,7 @@ struct AccountView: View {
         case .unavailable: "The account service is unavailable."
         case .userRejected: "The request was not approved."
         case .backendFailure, .transportFailure, .persistenceFailure, .integrityFailure,
-             .partialEffect, .unknownOutcome, .invariantViolation:
+             .partialEffect, .unknownOutcome, .invariantViolation, .duplicateIdentity, .conflictingIdentity:
             "The account owner could not complete this request."
         }
     }

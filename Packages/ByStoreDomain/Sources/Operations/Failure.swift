@@ -24,6 +24,8 @@ public enum FailureCode: String, Hashable, Codable, Sendable {
     case cancelled
     case unavailable
     case userRejected
+    case duplicateIdentity
+    case conflictingIdentity
     case backendFailure
     case transportFailure
     case persistenceFailure

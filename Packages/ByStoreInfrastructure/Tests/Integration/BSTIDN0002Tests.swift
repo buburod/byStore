@@ -1633,3 +1633,217 @@ private func appendDERLength(_ length: Int, to data: inout Data) {
     data.append(0x80 | UInt8(bytes.count))
     data.append(contentsOf: bytes)
 }
+
+/// Real codec, M06, M17 and protected-vault boundaries, using only synthetic credentials.
+final class BSTIDN0010InfrastructureTests: XCTestCase {
+    func testDuplicatePreservesOriginalIdentityAndDurableRejectedCandidate() async throws {
+        let fixture = try P12Fixture(), first = fixture.context(), second = try context(first, operation: 2)
+        let owner = try await makeOwner(first)
+        let firstCandidate = try await stage(fixture, context: first, owner: owner)
+        let id = try await owner.repository.commitPKCS12Candidate(firstCandidate, interaction: .foreground)
+        let before = try await owner.repository.read(identityID: id, scope: first.scope, generations: first.generations)
+        let original = try XCTUnwrap(before)
+        let candidate = try await stage(fixture, context: second, owner: owner)
+        await assertRejected(candidate, owner: owner, code: .duplicateIdentity)
+        let after = try await owner.repository.read(identityID: id, scope: first.scope, generations: first.generations)
+        XCTAssertEqual(after, original)
+        try await owner.store.close()
+        guard case .ready = try await owner.store.open(owner.schema) else { return XCTFail("Reopen failed") }
+        let reopened = try await owner.repository.read(identityID: id, scope: first.scope, generations: first.generations)
+        XCTAssertEqual(reopened, original)
+        let lifecycle = try await owner.store.readHistorical(owner: .identities, key: .identityLifecycle(second.operation),
+            scope: second.scope, generations: second.generations)
+        guard case .identityLifecycle(let record) = try XCTUnwrap(lifecycle).valueForCurrentWork() else {
+            return XCTFail("Rejected candidate must remain durably owned")
+        }
+        XCTAssertEqual(record.state, .refused)
+        XCTAssertEqual(record.keyReference, candidate.stagedKey)
+        XCTAssertEqual(record.importBinding?.certificateReference, candidate.stagedCertificateMaterial)
+        let page = try await owner.repository.enumerate(IdentityInventoryRequest(scope: first.scope, generations: first.generations))
+        XCTAssertEqual(page.entries.map(\.identityID), [id])
+        XCTAssertEqual(owner.keychain.count, 4)
+    }
+
+    func testConflictingCertificateForSameValidatedPrivateKeyDoesNotReplaceIdentity() async throws {
+        let fixture = try P12Fixture(), first = fixture.context(), second = try context(first, operation: 3)
+        let owner = try await makeOwner(first)
+        let candidate = try await stage(fixture, context: first, owner: owner)
+        let id = try await owner.repository.commitPKCS12Candidate(candidate, interaction: .foreground)
+        let before = try await owner.repository.read(identityID: id, scope: first.scope, generations: first.generations)
+        let (_, access) = try fixture.input(container: Data(), password: nil, context: second)
+        let codec = ProtectedPKCS12Codec(inputAccess: access, identities: owner.repository)
+        // The alternate self-signed certificate is signed by the same synthetic PKCS#8 key.
+        // Generated with openssl x509 -new -key synthetic-key.pk8 -keyform DER -subj
+        // '/CN=byStore synthetic alternate identity' -set_serial 1002 -not_before 20200101000000Z
+        // -not_after 20400101000000Z -sha256 -outform DER.
+        let container = try codec.encodeEncryptedContainer(privateKeyDER: fixture.privateKey,
+            leafCertificateDER: fixture.resource("synthetic-alternate-cert.der"), chainDER: [],
+            password: Data("fixture".utf8), deadline: second.deadline, operation: second.operation, scope: second.scope)
+        let (input, alternateAccess) = try fixture.input(container: container, password: Data("fixture".utf8), context: second)
+        let conflicting = try await ProtectedPKCS12Codec(inputAccess: alternateAccess, identities: owner.repository).importCandidate(input)
+        XCTAssertEqual(conflicting.signingKey.publicKeyFingerprint, candidate.signingKey.publicKeyFingerprint)
+        XCTAssertNotEqual(conflicting.signingKey.certificateID, candidate.signingKey.certificateID)
+        await assertRejected(conflicting, owner: owner, code: .conflictingIdentity)
+        let after = try await owner.repository.read(identityID: id, scope: first.scope, generations: first.generations)
+        XCTAssertEqual(after, before)
+        let page = try await owner.repository.enumerate(IdentityInventoryRequest(scope: first.scope, generations: first.generations))
+        XCTAssertEqual(page.entries.map(\.identityID), [id])
+    }
+
+    func testConcurrentAdmissionHasOneWinnerAndNeverReplacesIt() async throws {
+        let fixture = try P12Fixture(), first = fixture.context(), second = try context(first, operation: 4)
+        let decisions = P12AdmissionBarrier()
+        let owner = try await makeOwner(first, decisions: decisions)
+        let a = try await stage(fixture, context: first, owner: owner)
+        let b = try await stage(fixture, context: second, owner: owner)
+        async let one = Self.commit(a, owner: owner)
+        async let two = Self.commit(b, owner: owner)
+        let outcomes = await [one, two]
+        let successes = outcomes.compactMap { try? $0.get() }
+        XCTAssertEqual(successes.count, 1)
+        let failures = outcomes.compactMap { result -> FailureCode? in
+            if case .failure(let failure) = result { return failure.code }
+            return nil
+        }
+        XCTAssertEqual(failures.count, 1)
+        XCTAssertTrue(failures.allSatisfy { [.duplicateIdentity, .staleGeneration].contains($0) })
+        let page = try await owner.repository.enumerate(IdentityInventoryRequest(scope: first.scope, generations: first.generations))
+        XCTAssertEqual(page.entries.map(\.identityID), successes)
+    }
+
+    func testScopeIsolationAndHistoricalGenerationRemainProtected() async throws {
+        let fixture = try P12Fixture(), first = fixture.context()
+        let owner = try await makeOwner(first)
+        let a = try await stage(fixture, context: first, owner: owner)
+        let id = try await owner.repository.commitPKCS12Candidate(a, interaction: .foreground)
+        let otherTeam = try context(first, operation: 5, team: "ABCDE12346")
+        let b = try await stage(fixture, context: otherTeam, owner: owner)
+        let otherID = try await owner.repository.commitPKCS12Candidate(b, interaction: .foreground)
+        XCTAssertNotEqual(id, otherID)
+        let nextGeneration = try context(first, operation: 6, generation: 2)
+        let c = try await stage(fixture, context: nextGeneration, owner: owner)
+        await assertRejected(c, owner: owner, code: .duplicateIdentity)
+        let original = try await owner.repository.read(identityID: id, scope: first.scope, generations: first.generations)
+        let isolated = try await owner.repository.read(identityID: otherID, scope: otherTeam.scope, generations: otherTeam.generations)
+        XCTAssertEqual(original?.report.signingKey, a.signingKey)
+        XCTAssertEqual(isolated?.report.signingKey, b.signingKey)
+    }
+
+    func testLegacyCertificateWithoutProtectedKeyIsAConflict() async throws {
+        let fixture = try P12Fixture(), first = fixture.context()
+        let owner = try await makeOwner(first)
+        let candidate = try await stage(fixture, context: first, owner: owner)
+        let team = AccountTeamKey(accountID: try XCTUnwrap(first.scope.accountID), appleTeamID: try XCTUnwrap(first.scope.teamID))
+        let cert = try CertificateMetadata(certificateID: candidate.signingKey.certificateID,
+            publicKeyFingerprint: candidate.signingKey.publicKeyFingerprint, subject: nil, issuer: nil,
+            teamClaim: nil, remoteCertificateID: nil, validity: candidate.validity, issuerTrust: .unknown,
+            revocation: CertificateRevocationEvidence(status: .unknown, evidenceLevel: nil, observedAt: nil))
+        let legacyID = IdentityID(UUID(uuidString: "80000000-0000-0000-0000-000000000001")!)
+        let report = try IdentityReport(identityID: legacyID, signingKey: candidate.signingKey, keyOwner: .team(team),
+            scope: first.scope, generations: first.generations, revision: IdentityRevision(rawValue: 1),
+            lifecycleStatus: .revoked, keyAvailability: .missing, keyCorrespondence: .unknown,
+            certificate: cert, profileMembership: IdentityProfileMembership(status: .unknown, profileIDs: []),
+            observedAt: Date(timeIntervalSince1970: 1))
+        let revision = try await owner.store.revision(for: first.scope, generations: first.generations)
+        let plan = try OwnerMutationPlan(id: UUID(), owner: .identities, operation: first.operation, scope: first.scope,
+            generations: first.generations, deadline: first.deadline, mutations: [.upsert(.identity(report))])
+        _ = try await owner.store.commit(.ownerChanges(plan), expectedRevision: revision)
+        let before = try await owner.repository.read(identityID: legacyID, scope: first.scope, generations: first.generations)
+        await assertRejected(candidate, owner: owner, code: .conflictingIdentity)
+        let after = try await owner.repository.read(identityID: legacyID, scope: first.scope, generations: first.generations)
+        XCTAssertEqual(after, before)
+        XCTAssertEqual(after?.report.lifecycleStatus, .unknown)
+        XCTAssertEqual(after?.keyBindingState, .legacyReferenceUnavailable)
+        let raw = try await owner.store.readHistorical(owner: .identities, key: .identity(legacyID),
+            scope: first.scope, generations: first.generations)
+        guard case .identity(let persisted) = try XCTUnwrap(raw).valueForCurrentWork() else {
+            return XCTFail("Expected unchanged legacy metadata")
+        }
+        XCTAssertEqual(persisted, report)
+        XCTAssertEqual(persisted.lifecycleStatus, .revoked)
+    }
+
+    private struct Owner: Sendable {
+        let repository: IdentitiesRepository
+        let store: PrivateStore
+        let schema: StoreSchema
+        let keychain: P12TestKeychain
+        let vault: ScopedVault
+    }
+
+    private func makeOwner(_ context: P12Context, decisions: any DecisionPort = P12DecisionPort(.approve)) async throws -> Owner {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("BSTIDN0010-\(UUID().uuidString)")
+        let schema = try StoreSchema(id: StoreSchemaID(rawValue: UUID()), version: PrivateStore.configurationWriterSchemaVersion,
+                                     minimumReadableVersion: 1)
+        let store = PrivateStore(rootURL: root, installationID: context.scope.installationID,
+                                 clock: P12TestClock(), writerAuthorized: true)
+        addTeardownBlock {
+            try? await store.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        guard case .ready = try await store.open(schema) else { throw CocoaError(.fileReadUnknown) }
+        let keychain = P12TestKeychain()
+        let vault = try ScopedVault(keychain: keychain, clock: P12TestClock())
+        return Owner(repository: IdentitiesRepository(store: store, schema: schema, certificateVault: vault, decisionPort: decisions),
+                     store: store, schema: schema, keychain: keychain, vault: vault)
+    }
+
+    private func context(_ base: P12Context, operation: Int, team: String = "ABCDE12345", generation: UInt64 = 1) throws -> P12Context {
+        let suffix = String(format: "%012d", operation)
+        let operationID = try XCTUnwrap(UUID(uuidString: "20000000-0000-0000-0000-" + suffix))
+        let attemptID = try XCTUnwrap(UUID(uuidString: "30000000-0000-0000-0000-" + suffix))
+        let scope = try Scope(installationID: base.scope.installationID, accountID: base.accountID, teamID: AppleTeamID(rawValue: team))
+        return P12Context(operation: OperationIdentity(operationID: OperationID(rawValue: operationID),
+            attemptID: AttemptID(rawValue: attemptID)), scope: scope,
+            generations: ContextGenerations(account: AccountGeneration(rawValue: generation), team: TeamGeneration(rawValue: generation)),
+            deadline: base.deadline, accountID: base.accountID)
+    }
+
+    private func stage(_ fixture: P12Fixture, context: P12Context, owner: Owner) async throws -> IdentityCandidate {
+        let (input, access) = try fixture.input(container: fixture.resource("aes-256.p12"),
+            password: Data("fixture".utf8), context: context)
+        return try await ProtectedPKCS12Codec(inputAccess: access, identities: owner.repository).importCandidate(input)
+    }
+
+    private func assertRejected(_ candidate: IdentityCandidate, owner: Owner, code: FailureCode) async {
+        do {
+            _ = try await owner.repository.commitPKCS12Candidate(candidate, interaction: .foreground)
+            XCTFail("Expected typed rejection")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, code)
+            XCTAssertFalse(String(reflecting: failure).contains(candidate.id.uuidString))
+        } catch { XCTFail("Expected Failure, got \(type(of: error))") }
+    }
+
+    private static func commit(_ candidate: IdentityCandidate, owner: Owner) async -> Result<IdentityID, Failure> {
+        do { return .success(try await owner.repository.commitPKCS12Candidate(candidate, interaction: .foreground)) }
+        catch let failure as Failure { return .failure(failure) }
+        catch {
+            return .failure(Failure(classification: FailureClassification(domain: .system, code: .backendFailure,
+                phase: .committing, retry: .never, effectCertainty: .unavailable, recoveryAction: .none)))
+        }
+    }
+}
+
+/// Both independently staged imports reach the consent boundary before either is admitted.
+private actor P12AdmissionBarrier: DecisionPort {
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var arrivals = 0
+
+    func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        arrivals += 1
+        if arrivals == 2 {
+            let continuations = waiting
+            waiting.removeAll()
+            for continuation in continuations { continuation.resume() }
+        } else {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        return DecisionAnswer(requestID: request.id, operationID: request.operationID, attemptID: request.attemptID,
+                              generations: request.generations, choice: .approve)
+    }
+
+    func request(_ prompt: IdentityImportRiskPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        try await request(prompt.request, interaction: interaction)
+    }
+}
