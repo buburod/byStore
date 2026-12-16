@@ -12,9 +12,6 @@ EXPECTED_SOURCE_REVISION="3e55c8486b2057e40c1f74aaaa1155c82341cf76"
 EXPECTED_SOURCE_ARCHIVE_SHA="c2bc0c7d442c53430f21ddda3605a437f03cc42155bcbcea0fc3ab69f752844e"
 EXPECTED_RUSTC_PREFIX="rustc 1.89.0 "
 EXPECTED_CARGO_PREFIX="cargo 1.89.0 "
-EXPECTED_XCODE_VERSION="Xcode 27.2"
-EXPECTED_XCODE_BUILD="Build version 27B52"
-EXPECTED_SDK_VERSION="27.2"
 IOS_MINIMUM="15.0"
 OUTPUT_ROOT="${IDevice_OUTPUT_ROOT:-$REPOSITORY_ROOT/build/bst-dev-0032}"
 mkdir -p "$OUTPUT_ROOT"
@@ -24,6 +21,20 @@ fail() {
     printf 'IDevice build error: %s\n' "$*" >&2
     exit 1
 }
+
+# The native baseline projects the single canonical Apple toolchain pin.
+local_pins="$(python3 - "$REPOSITORY_ROOT" "$MANIFEST" <<'PYTHON'
+import json, pathlib, runpy, sys
+root, manifest = map(pathlib.Path, sys.argv[1:])
+pins = runpy.run_path(str(root / "scripts/tools.py"))["PINNED_TOOLCHAIN"]
+native = json.loads(manifest.read_text())["baseline"]["toolchain"]
+keys = {"xcodeVersion": "xcode_version", "xcodeBuild": "xcode_build", "iosSDK": "ios_sdk_version", "iosSimulatorSDK": "simulator_sdk_version"}
+if any(native[key] != pins[value] for key, value in keys.items()):
+    raise SystemExit("native baseline differs from canonical Apple toolchain")
+print(*(pins[key] for key in ("xcode_version", "xcode_build", "ios_sdk_version", "ios_sdk_build", "simulator_sdk_version", "simulator_sdk_build")))
+PYTHON
+)" || fail "unable to resolve canonical toolchain pins"
+read -r EXPECTED_XCODE_VERSION EXPECTED_XCODE_BUILD EXPECTED_IOS_SDK EXPECTED_IOS_BUILD EXPECTED_SIM_SDK EXPECTED_SIM_BUILD <<< "$local_pins"
 
 [[ -f "$CARGO_MANIFEST" && -f "$IDVICE_ROOT/Cargo.lock" && -f "$MANIFEST" ]] || fail "staged IDevice manifests or provenance manifest are missing"
 actual_lock_sha="$(shasum -a 256 "$IDVICE_ROOT/Cargo.lock" | awk '{print $1}')"
@@ -145,7 +156,7 @@ cargo_observed="$(cargo --version 2>&1)" || fail "cargo is unavailable"
 [[ "$rustc_observed" == "$EXPECTED_RUSTC_PREFIX"* ]] || fail "expected Rust 1.89.0, found: $rustc_observed"
 [[ "$cargo_observed" == "$EXPECTED_CARGO_PREFIX"* ]] || fail "expected Cargo 1.89.0, found: $cargo_observed"
 xcode_observed="$(xcodebuild -version 2>&1)" || fail "xcodebuild is unavailable"
-[[ "$xcode_observed" == *"$EXPECTED_XCODE_VERSION"* && "$xcode_observed" == *"$EXPECTED_XCODE_BUILD"* ]] || fail "Xcode pin mismatch: $xcode_observed"
+[[ "$xcode_observed" == "Xcode $EXPECTED_XCODE_VERSION"$'\n'"Build version $EXPECTED_XCODE_BUILD" ]] || fail "Xcode pin mismatch: $xcode_observed"
 
 common_features="$(python3 - "$MANIFEST" <<'PY'
 import json,sys
@@ -166,12 +177,18 @@ build_target() {
     local target_key="$5"
     local deployment_flag="$6"
     local feature_list="$7"
-    local sdk_root sdk_version cargo_root artifact_dir source_copy plist_ffi_manifest plist_ffi_lock
+    local sdk_root sdk_version sdk_build expected_sdk expected_build cargo_root artifact_dir source_copy plist_ffi_manifest plist_ffi_lock
     local source_tree_sha dependency_info
 
     sdk_root="$(xcrun --sdk "$sdk_name" --show-sdk-path 2>/dev/null)" || fail "$sdk_name SDK is unavailable"
     sdk_version="$(xcrun --sdk "$sdk_name" --show-sdk-version 2>/dev/null)" || fail "$sdk_name SDK version is unavailable"
-    [[ "$sdk_version" == "$EXPECTED_SDK_VERSION" ]] || fail "$sdk_name SDK must be $EXPECTED_SDK_VERSION; found $sdk_version"
+    sdk_build="$(xcrun --sdk "$sdk_name" --show-sdk-build-version 2>/dev/null)" || fail "$sdk_name SDK build is unavailable"
+    if [[ "$sdk_name" == "iphoneos" ]]; then
+        expected_sdk="$EXPECTED_IOS_SDK"; expected_build="$EXPECTED_IOS_BUILD"
+    else
+        expected_sdk="$EXPECTED_SIM_SDK"; expected_build="$EXPECTED_SIM_BUILD"
+    fi
+    [[ "$sdk_version" == "$expected_sdk" && "$sdk_build" == "$expected_build" ]] || fail "$sdk_name SDK must be $expected_sdk/$expected_build; found $sdk_version/$sdk_build"
     cargo_root="$OUTPUT_ROOT/$target_name/cargo"
     artifact_dir="$OUTPUT_ROOT/artifacts/$target_name"
     source_copy="$OUTPUT_ROOT/$target_name/source"

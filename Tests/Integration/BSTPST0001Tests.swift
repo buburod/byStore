@@ -2663,6 +2663,10 @@ private struct StoreFixture {
             generations: accountApprovalGenerations,
             signingKey: identity.signingKey,
             stagedKey: stagedIdentityKey,
+            importEvidence: IdentityImportEvidence(
+                inputDigest: try SHA256Digest(bytes: Data(repeating: 0xA9, count: 32)),
+                risks: []
+            ),
             validity: identity.certificate.validity,
             origin: .imported,
             deadline: deadline

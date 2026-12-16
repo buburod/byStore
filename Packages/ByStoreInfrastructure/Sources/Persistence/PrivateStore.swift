@@ -108,13 +108,16 @@ public actor PrivateStore {
     /// V7 adds durable M06 lifecycle records. A V6 writer cannot safely attach after those rows
     /// exist because it cannot validate their transition or recovery bindings.
     static let identityLifecycleWriterSchemaVersion: UInt32 = 7
+    /// V8 understands PKCS#12 staging bindings and protects both staged vault references.
+    static let pkcs12StagingWriterSchemaVersion: UInt32 = 8
     /// Current writer protocol used by configuration and recovery mutations.
-    static let configurationWriterSchemaVersion: UInt32 = identityLifecycleWriterSchemaVersion
+    static let configurationWriterSchemaVersion: UInt32 = pkcs12StagingWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
             || version == configurationRegistryWriterSchemaVersion || version == cleanupWriterSchemaVersion
             || version == identityBindingWriterSchemaVersion || version == identityLifecycleWriterSchemaVersion
+            || version == pkcs12StagingWriterSchemaVersion
     }
 
     /// Configuration and generation-admission writes remain supported on V4-V7 stores. V5 adds
@@ -148,6 +151,9 @@ public actor PrivateStore {
     private let afterReservationSave: (@Sendable () async throws -> Void)?
     private let afterJournalRecoveryRead: (@Sendable (PrivateJournalRecoveryRow) async -> Void)?
     private var armedFault: PrivateStoreFault
+#if DEBUG
+    private var pkcs12PublicationTestFault: PKCS12PublicationTestFault?
+#endif
     private var container: NSPersistentContainer?
     private var writerContext: NSManagedObjectContext?
     private var activeStoreURL: URL?
@@ -442,12 +448,53 @@ public actor PrivateStore {
         guard Self.isIdentityCertificateMaterialMutation(plan) else {
             throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
         }
-        return try await commit(
+        let isImportPublication = plan.mutations.contains {
+            if case .upsert(.identityLifecycle(let record)) = $0 {
+                return record.kind == .pkcs12Import && record.state == .terminalConfirmed
+            }
+            return false
+        }
+#if DEBUG
+        let testFault = isImportPublication ? pkcs12PublicationTestFault : nil
+        if isImportPublication { pkcs12PublicationTestFault = nil }
+        switch testFault {
+        case .unknownBeforeSave?: armedFault = .unknownBeforeSave
+        case .unknownAfterSave?: armedFault = .unknownAfterSave
+        case .saveFailed?: armedFault = .saveFailedBeforeCommit
+        default: break
+        }
+#endif
+        let receipt = try await commit(
             .ownerChanges(plan),
             expectedRevision: expectedRevision,
             configuration: nil,
             identityCertificateMaterialAdmission: true
         )
+#if DEBUG
+        if testFault == .cancelAfterPublication { withUnsafeCurrentTask { $0?.cancel() } }
+#endif
+        return receipt
+    }
+
+    /// M06's nonvisible PKCS#12 lifecycle transitions use the existing owner writer. Generic
+    /// owner batches cannot create or change import authority or its protected references.
+    func commitPKCS12LifecycleMutation(_ plan: OwnerMutationPlan, expectedRevision: StoreRevision) async throws -> CommitReceipt {
+        guard plan.owner == .identities, plan.mutations.count == 1,
+              case .upsert(.identityLifecycle(let record)) = plan.mutations[0],
+              record.kind == .pkcs12Import, record.operation == plan.operation,
+              record.scope == plan.scope, record.generations == plan.generations,
+              record.commitBatchID == plan.id, record.state != .terminalConfirmed else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        let receipt = try await commit(.ownerChanges(plan), expectedRevision: expectedRevision, configuration: nil,
+                                       identityImportLifecycleAdmission: true)
+#if DEBUG
+        if record.state == .consentConsumed, pkcs12PublicationTestFault == .cancelAfterConsent {
+            pkcs12PublicationTestFault = nil
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+#endif
+        return receipt
     }
 
     /// The M02 writer supplies the installation checkpoint captured before it observed owner
@@ -503,7 +550,8 @@ public actor PrivateStore {
         expectedRevision: StoreRevision,
         configuration: ConfigurationCommitAdmission?,
         generationDispatch: ConfigurationGenerationDispatch? = nil,
-        identityCertificateMaterialAdmission: Bool = false
+        identityCertificateMaterialAdmission: Bool = false,
+        identityImportLifecycleAdmission: Bool = false
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -517,6 +565,13 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         if case .ownerChanges(let plan) = batch {
+            let containsImport = plan.mutations.contains {
+                if case .upsert(.identityLifecycle(let record)) = $0 { return record.kind == .pkcs12Import }
+                return false
+            }
+            guard !containsImport || identityCertificateMaterialAdmission || identityImportLifecycleAdmission else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
             if identityCertificateMaterialAdmission {
                 guard Self.isIdentityCertificateMaterialMutation(plan) else {
                     throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
@@ -532,8 +587,13 @@ public actor PrivateStore {
                 if case .upsert(.identityLifecycle) = $0 { return true }
                 return false
             }
+            let containsPKCS12Staging = plan.mutations.contains {
+                if case .upsert(.identityLifecycle(let record)) = $0 { return record.kind == .pkcs12Import }
+                return false
+            }
             if (containsKeyBinding && schema.version < Self.identityBindingWriterSchemaVersion)
-                || (containsLifecycle && schema.version < Self.identityLifecycleWriterSchemaVersion) {
+                || (containsLifecycle && schema.version < Self.identityLifecycleWriterSchemaVersion)
+                || (containsPKCS12Staging && schema.version < Self.pkcs12StagingWriterSchemaVersion) {
                 throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
             }
         }
@@ -730,8 +790,20 @@ public actor PrivateStore {
                     )
                 }
 
-                if case .ownerChanges = batch {
+                if case .ownerChanges(let ownerPlan) = batch {
                     for mutation in encodedMutations.mutations where mutation.key.owner == .identities {
+                        if case .identityLifecycle = mutation.key,
+                           !identityCertificateMaterialAdmission && !identityImportLifecycleAdmission,
+                           case .identityLifecycle(let existing)? = try Self.readValidatedRecord(
+                               key: mutation.key, fingerprint: mutation.keyFingerprint, owner: .identities,
+                               scopeBytes: scopeBytes, generationsBytes: generationsBytes,
+                               expectedScopeRevision: currentRevision, schema: schema,
+                               accountGenerationTransition: generationDispatch?.intent, in: context
+                           ), existing.kind == .pkcs12Import {
+                            // Removing or replacing this evidence would orphan protected material
+                            // and could allow it to be published without the import admission.
+                            throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                        }
                         guard case .identity = mutation.key else { continue }
                         let existing = try Self.readValidatedRecord(
                             key: mutation.key,
@@ -768,6 +840,19 @@ public actor PrivateStore {
                                 operation: batch.operation,
                                 scope: batch.scope
                             )
+                        }
+                        if case .upsert(let payload) = mutation.action,
+                           case .identityKeyBinding(let binding) = try PrivateOwnerRecordCodec.decode(
+                               typeCode: payload.recordTypeCode, version: payload.version, payload: payload.data
+                           ) {
+                            let existingBinding: IdentityKeyBindingRecord?
+                            if case .identityKeyBinding(let value)? = existing { existingBinding = value } else { existingBinding = nil }
+                            if existingBinding?.keyReference != binding.keyReference
+                                || existingBinding?.certificateMaterialReference != binding.certificateMaterialReference {
+                                try Self.validateStagedImportPublication(binding, plan: ownerPlan,
+                                    admitted: identityCertificateMaterialAdmission, scopeBytes: scopeBytes,
+                                    generationsBytes: generationsBytes, revision: currentRevision, schema: schema, in: context)
+                            }
                         }
                     }
                 }
@@ -4080,11 +4165,78 @@ public actor PrivateStore {
               binding.keyReference.scope == plan.scope,
               binding.keyReference.generations == plan.generations else { return false }
         guard let lifecycle else { return true }
+        if lifecycle.kind == .pkcs12Import {
+            guard lifecycle.state == .terminalConfirmed, lifecycle.operation == plan.operation,
+                  lifecycle.scope == plan.scope, lifecycle.generations == plan.generations,
+                  lifecycle.commitBatchID == plan.id, lifecycle.terminalReceiptID == plan.id,
+                  lifecycle.consentRequestID != nil, let staged = lifecycle.importBinding else { return false }
+            return binding.identity.identityID.rawValue == staged.candidateID
+                && binding.identity.signingKey == staged.signingKey
+                && binding.keyReference == lifecycle.keyReference
+                && binding.certificateMaterialReference == staged.certificateReference
+        }
         return lifecycle.operation == plan.operation
             && lifecycle.identityID == binding.identity.identityID
             && lifecycle.scope == plan.scope
             && lifecycle.generations == plan.generations
             && lifecycle.keyReference == binding.keyReference
+    }
+
+    /// A staged key cannot enter an identity through the ordinary owner writer, even if the
+    /// caller omits its certificate reference or supplies a different operation. Check the
+    /// durable staging records in the same writer transaction as the proposed publication.
+    private static func validateStagedImportPublication(
+        _ binding: IdentityKeyBindingRecord, plan: OwnerMutationPlan, admitted: Bool,
+        scopeBytes: Data, generationsBytes: Data, revision: UInt64, schema: StoreSchema,
+        in context: NSManagedObjectContext
+    ) throws {
+        let resources = [binding.keyReference, binding.certificateMaterialReference].compactMap { $0 }
+            .compactMap(RecoveryPhysicalResourceIdentity.from)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "ownerCode == %d AND recordTypeCode == %d AND scopeData == %@",
+            PrivatePersistenceKey.ownerCode(.identities), PrivateOwnerRecordCodec.identityLifecycleTypeCode, scopeBytes as NSData)
+        request.fetchLimit = Self.maximumConfigurationRows + 1
+        let rows = try context.fetch(request)
+        guard rows.count <= Self.maximumConfigurationRows else {
+            throw PrivateStoreFailure.make(.unavailable, operation: plan.operation, scope: plan.scope)
+        }
+        for row in rows {
+            guard let code = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data,
+                  payload.count <= Self.maximumEncodedRecordBytes,
+                  case .identityLifecycle(let record) = try PrivateOwnerRecordCodec.decode(
+                      typeCode: code, version: version, payload: payload) else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: plan.operation, scope: plan.scope)
+            }
+            let stagedResources = [record.keyReference, record.importBinding?.certificateReference]
+                .compactMap { $0 }.compactMap(RecoveryPhysicalResourceIdentity.from)
+            guard record.kind == .pkcs12Import,
+                  resources.contains(where: { stagedResources.contains($0) }) else { continue }
+            guard admitted, Self.isIdentityCertificateMaterialMutation(plan), record.operation == plan.operation,
+                  record.state == .consentConsumed, let staged = record.importBinding,
+                  record.transitionSequence < UInt64.max,
+                  record.keyReference == binding.keyReference,
+                  staged.certificateReference == binding.certificateMaterialReference,
+                  staged.candidateID == binding.identity.identityID.rawValue,
+                  staged.signingKey == binding.identity.signingKey,
+                  plan.mutations.contains(where: {
+                      guard case .upsert(.identityLifecycle(let terminal)) = $0 else { return false }
+                      return terminal.kind == .pkcs12Import && terminal.state == .terminalConfirmed
+                          && terminal.importBinding == staged && terminal.keyReference == record.keyReference
+                          && terminal.consentRequestID == record.consentRequestID
+                          && terminal.transitionSequence == record.transitionSequence + 1
+                  }) else {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
+            // Validate the persisted row through the ordinary record reader as well.
+            guard case .identityLifecycle(let current)? = try Self.readValidatedRecord(
+                key: .identityLifecycle(record.operation), owner: .identities, scopeBytes: scopeBytes,
+                generationsBytes: generationsBytes, expectedScopeRevision: revision, schema: schema, in: context
+            ), current == record else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: plan.operation, scope: plan.scope)
+            }
+        }
     }
 
     /// Check the source records as well as the exact bindings. Older rows can predate the
@@ -7121,6 +7273,14 @@ extension PrivateStore {
     }
 
 #if DEBUG
+    enum PKCS12PublicationTestFault: Sendable {
+        case unknownBeforeSave, unknownAfterSave, saveFailed, cancelAfterConsent, cancelAfterPublication
+    }
+
+    func armPKCS12PublicationFaultForTesting(_ fault: PKCS12PublicationTestFault) {
+        pkcs12PublicationTestFault = fault
+    }
+
     func committedEventChangeRegistrationCountForTesting(operationID: OperationID) async -> Int {
         await PrivateStoreProcessGate.shared.committedEventChangeRegistrationCountForTesting(operationID: operationID)
     }
@@ -13903,6 +14063,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
     private let generations: ContextGenerations
     private let keyReference: SecretRef?
     private let protectedFile: ProtectedFileReference?
+    private let importBinding: IdentityImportStagingBinding?
     private let purpose: String?
     private let format: String?
     private let destination: String?
@@ -13918,7 +14079,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
 
     private enum Keys: String, CaseIterable {
         case payloadVersion, operation, kind, state, subjectID, identityID, identityRevision
-        case inventoryRevision, scope, generations, keyReference, protectedFile, purpose
+        case inventoryRevision, scope, generations, keyReference, protectedFile, importBinding, purpose
         case format, destination, recipientID, consentRequestID, leaseID, terminalReceiptID
         case transitionID, transitionSequence, commitBatchID, requestDigest, committedStoreRevision
     }
@@ -13936,6 +14097,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
         generations = value.generations
         keyReference = value.keyReference
         protectedFile = value.protectedFile
+        importBinding = value.importBinding
         purpose = value.purpose
         format = value.format
         destination = value.destination
@@ -13973,6 +14135,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
         generations = try container.decode(ContextGenerations.self, forKey: PrivateStoreCodingKey("generations"))
         keyReference = try container.decodeIfPresent(SecretRef.self, forKey: PrivateStoreCodingKey("keyReference"))
         protectedFile = try container.decodeIfPresent(ProtectedFileReference.self, forKey: PrivateStoreCodingKey("protectedFile"))
+        importBinding = try container.decodeIfPresent(IdentityImportStagingBinding.self, forKey: PrivateStoreCodingKey("importBinding"))
         purpose = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("purpose"))
         format = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("format"))
         destination = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("destination"))
@@ -14016,7 +14179,8 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
             transitionSequence: transitionSequence,
             commitBatchID: commitBatchID,
             requestDigest: requestDigest,
-            committedStoreRevision: committedStoreRevision
+            committedStoreRevision: committedStoreRevision,
+            importBinding: importBinding
         )
     }
 }

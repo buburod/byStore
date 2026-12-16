@@ -97,7 +97,10 @@ def validate_task_evidence_metadata(cards):
     for key, card in cards.items():
         records = card.row.get("implementation_and_validation_evidence", [])
         require(isinstance(records, list), f"{key}: task evidence must be a list")
-        for record in records:
+        transition_records = card.row.get("toolchain_transition_evidence", [])
+        require(isinstance(transition_records, list) and (not transition_records or key == "BST-CFG-0023"),
+                f"{key}: invalid toolchain transition evidence")
+        for record in [*records, *transition_records]:
             require(isinstance(record, dict), f"{key}: invalid task evidence record")
             evidence_id = record.get("evidence_id")
             require(isinstance(evidence_id, str) and re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)*", evidence_id),
@@ -950,7 +953,7 @@ def validate(root, cards, policy, old, positions, sources, decisions, *, refresh
     lifecycle_evidence_failures = dict(integrity_registry.lifecycle_invalidations)
     lifecycle_evidence_failures.update(external_evidence_failures or {})
     results = lifecycle.evaluate(root, cards, old, obligations, policy["validation_evidence"],
-                                lifecycle_evidence_failures)
+                                lifecycle_evidence_failures, policy.get("toolchain_transition"))
     reconcile_historical_file_deliveries(root, cards, outputs, policy, results)
     if external_evidence_audit is not None:
         evidence_integrity._finalize_current_qualification(
@@ -1211,7 +1214,8 @@ def main():
                     }
         if args.obligations:
             require(args.obligations in cards, f"Unknown issue {args.obligations}")
-            evidence = lifecycle.evaluate(root, cards, old, obligations, policy["validation_evidence"])
+            evidence = lifecycle.evaluate(root, cards, old, obligations, policy["validation_evidence"],
+                                          toolchain_transition=policy.get("toolchain_transition"))
             print(json.dumps([o.describe() | evidence[k].__dict__ for k, o in obligations.items()
                               if o.task == args.obligations], indent=2))
         elif args.json or inspect_shelves or args.check_external_evidence:

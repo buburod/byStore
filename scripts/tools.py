@@ -21,19 +21,21 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 PINNED_TOOLCHAIN = {
-    "macos_version": "27.2",
-    "macos_build": "26B123",
+    "macos_version": "27.2.1",
+    "macos_build": "26B131",
     "host_architecture": "arm64",
-    "xcode_version": "27.2",
-    "xcode_build": "27B52",
+    "xcode_version": "27.3",
+    "xcode_build": "27C47",
     "swift_driver": "1.168.6",
-    "swift_version": "6.4.2",
-    "swiftlang_version": "6.4.2.1.9",
-    "clang_build": "2100.4.1.1",
-    "ios_sdk_version": "27.2",
-    "ios_sdk_build": "24B8118",
-    "simulator_sdk_version": "27.2",
-    "simulator_sdk_build": "24B8118",
+    "swift_version": "6.4.4",
+    "swiftlang_version": "6.4.4.3.6",
+    "clang_build": "2100.5.3.3",
+    "ios_sdk_version": "27.3",
+    "ios_sdk_build": "24C60",
+    "simulator_sdk_version": "27.3",
+    "simulator_sdk_build": "24C60",
+    "simulator_runtime_version": "27.3",
+    "simulator_runtime_build": "24C64",
 }
 PINNED_REFERENCE_REVISIONS = {
     "ref/SideStore": "cd260851ae99bf1fc946b123db24e89c8cd21dc6",
@@ -95,7 +97,7 @@ EXPECTED_TARGET_SETTINGS = {
     "SWIFT_VERSION": "6.0",
     "SWIFT_STRICT_CONCURRENCY": "complete",
     "IPHONEOS_DEPLOYMENT_TARGET": "15.0",
-    "SDK_VERSION": "27.2",
+    "SDK_VERSION": "27.3",
 }
 
 
@@ -137,6 +139,21 @@ def parse_sdk(sdk: str) -> dict[str, str | None]:
     }
 
 
+def parse_ios_runtime() -> dict[str, str | None]:
+    """Find the available iOS runtime for the pinned version, independently of the SDK."""
+    output = command_text(["xcrun", "simctl", "list", "-j", "runtimes"])
+    try:
+        runtimes = json.loads(output or "{}").get("runtimes", [])
+    except (ValueError, AttributeError):
+        runtimes = []
+    matching = [r for r in runtimes if r.get("isAvailable") and
+                r.get("identifier", "").startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and
+                r.get("version") == PINNED_TOOLCHAIN["simulator_runtime_version"]]
+    if len(matching) != 1:
+        return {"version": None, "build": None}
+    return {"version": matching[0].get("version"), "build": matching[0].get("buildversion")}
+
+
 def parse_toolchain() -> dict[str, Any]:
     xcode_output = command_text(["xcodebuild", "-version"])
     xcode_lines = xcode_output.splitlines() if xcode_output else []
@@ -175,6 +192,7 @@ def parse_toolchain() -> dict[str, Any]:
         },
         "iphoneos_sdk": iphoneos,
         "iphonesimulator_sdk": simulator,
+        "ios_simulator_runtime": parse_ios_runtime(),
     }
 
 
@@ -453,6 +471,8 @@ def evaluate_checks(inventory: dict[str, Any]) -> list[dict[str, str]]:
         "ios_sdk_build": toolchain["iphoneos_sdk"]["build"],
         "simulator_sdk_version": toolchain["iphonesimulator_sdk"]["version"],
         "simulator_sdk_build": toolchain["iphonesimulator_sdk"]["build"],
+        "simulator_runtime_version": toolchain["ios_simulator_runtime"]["version"],
+        "simulator_runtime_build": toolchain["ios_simulator_runtime"]["build"],
     }
     for name, expected in pin.items():
         observed = observed_values.get(name)

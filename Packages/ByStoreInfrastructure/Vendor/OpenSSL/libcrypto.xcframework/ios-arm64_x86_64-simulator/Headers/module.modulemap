@@ -1,0 +1,5 @@
+module OpenSSLCrypto [system] {
+    umbrella "openssl"
+    export *
+    module * { export * }
+}

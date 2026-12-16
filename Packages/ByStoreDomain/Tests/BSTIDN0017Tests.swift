@@ -27,6 +27,7 @@ final class BSTIDN0017Tests: XCTestCase {
         requireSendable(ProtectedIdentityInput.self)
         requireSendable(IdentityCandidate.self)
         requireSendable(ImportAuthorization.self)
+        requireSendable(IdentityImportRiskPrompt.self)
         requireSendable(OwnerApprovedIdentityBatch.self)
         requireSendable(IdentitiesPort.self)
     }
@@ -618,6 +619,34 @@ final class BSTIDN0017Tests: XCTestCase {
         let input = try fixture.protectedInput()
         XCTAssertNoThrow(try input.validate(at: fixture.now))
 
+        let validPassword = try fixture.protectedInput(password: fixture.secretInput(purpose: .identityImportPassword))
+        XCTAssertNoThrow(try validPassword.validate(at: fixture.now))
+        let wrongPasswordPurpose = try fixture.protectedInput(password: fixture.secretInput(purpose: .signingKey))
+        XCTAssertThrowsError(try wrongPasswordPurpose.validate(at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        let wrongPasswordOperation = try fixture.protectedInput(password: fixture.secretInput(
+            purpose: .identityImportPassword,
+            operation: fixture.otherOperation
+        ))
+        XCTAssertThrowsError(try wrongPasswordOperation.validate(at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        let wrongPasswordScope = try fixture.protectedInput(password: fixture.secretInput(
+            purpose: .identityImportPassword,
+            scope: fixture.otherScope.scope
+        ))
+        XCTAssertThrowsError(try wrongPasswordScope.validate(at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        let wrongPasswordGeneration = try fixture.protectedInput(password: fixture.secretInput(
+            purpose: .identityImportPassword,
+            generations: fixture.otherGenerations
+        ))
+        XCTAssertThrowsError(try wrongPasswordGeneration.validate(at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+
         let wrongOwner = try fixture.protectedInput(material: fixture.secretInput(
             issuer: .accounts,
             consumer: .identities
@@ -654,6 +683,139 @@ final class BSTIDN0017Tests: XCTestCase {
         XCTAssertFalse(input.description.contains(input.material.id.uuidString))
         XCTAssertFalse(input.debugDescription.contains(fixture.identityID.rawValue.uuidString))
         XCTAssertFalse(isCodable(ProtectedIdentityInput.self))
+    }
+
+    func testImportRiskAcknowledgementBindsDigestRiskSetDecisionAndExactCandidate() throws {
+        let fixture = try Fixture()
+        let candidate = try fixture.candidate()
+        let authorization = fixture.authorization(candidate: candidate)
+        XCTAssertNoThrow(try authorization.validate(candidate: candidate, at: fixture.now))
+        XCTAssertEqual(authorization.riskAcknowledgement?.risks, candidate.importEvidence?.risks)
+        XCTAssertEqual(authorization.riskAcknowledgement?.inputDigest, candidate.importEvidence?.inputDigest)
+
+        let missingAcknowledgement = ImportAuthorization(
+            authorizationID: Fixture.uuid(201),
+            decisionID: DecisionID(rawValue: Fixture.uuid(202)),
+            operation: candidate.operation,
+            candidateID: candidate.id,
+            candidateRevision: candidate.revision,
+            scope: candidate.scope,
+            generations: candidate.generations,
+            keyOwner: .team(fixture.accountTeam),
+            explicitApproval: true,
+            expectedIdentityRevision: try IdentityRevision(rawValue: 3),
+            deadline: fixture.deadline
+        )
+        XCTAssertThrowsError(try missingAcknowledgement.validate(candidate: candidate, at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .userRejected)
+        }
+
+        let wrongDigest = fixture.authorization(candidate: candidate, inputDigest: fixture.digest("d"))
+        XCTAssertThrowsError(try wrongDigest.validate(candidate: candidate, at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        let wrongDecision = fixture.authorization(
+            candidate: candidate,
+            acknowledgementDecisionID: DecisionID(rawValue: Fixture.uuid(203))
+        )
+        XCTAssertThrowsError(try wrongDecision.validate(candidate: candidate, at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+        let incompleteRiskSet = fixture.authorization(candidate: candidate, risks: [.missingMacData])
+        XCTAssertThrowsError(try incompleteRiskSet.validate(candidate: candidate, at: fixture.now)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+
+        XCTAssertFalse(candidate.description.contains(candidate.importEvidence?.inputDigest.hex ?? ""))
+        XCTAssertFalse(authorization.debugDescription.contains(candidate.operation.operationID.rawValue.uuidString))
+        XCTAssertFalse(String(reflecting: authorization).contains(candidate.importEvidence?.inputDigest.hex ?? ""))
+        XCTAssertFalse(isCodable(IdentityImportEvidence.self))
+        XCTAssertFalse(isCodable(IdentityImportRiskAcknowledgement.self))
+    }
+
+    func testImportRiskPromptDisclosesExactRisksAndFailsClosedOnMismatchedBinding() throws {
+        let fixture = try Fixture()
+        let candidate = try fixture.candidate()
+        let request = try DecisionRequest(
+            id: DecisionID(rawValue: Fixture.uuid(205)),
+            operationID: candidate.operation.operationID,
+            attemptID: candidate.operation.attemptID,
+            generations: candidate.generations,
+            deadline: MonotonicDeadline(instant: candidate.deadline.instant),
+            choices: [.approve, .reject]
+        )
+        let prompt = try IdentityImportRiskPrompt(request: request, candidate: candidate)
+        XCTAssertEqual(prompt.request, request)
+        XCTAssertEqual(prompt.inputDigest, candidate.importEvidence?.inputDigest)
+        XCTAssertEqual(prompt.risks, candidate.importEvidence?.risks)
+        XCTAssertEqual(prompt.candidateID, candidate.id)
+        XCTAssertEqual(prompt.candidateRevision, candidate.revision)
+        XCTAssertEqual(prompt.scope, candidate.scope)
+        XCTAssertEqual(prompt.generations, candidate.generations)
+        XCTAssertFalse(prompt.description.contains(candidate.importEvidence?.inputDigest.hex ?? ""))
+        XCTAssertFalse(prompt.debugDescription.contains(candidate.operation.operationID.rawValue.uuidString))
+        XCTAssertFalse(String(reflecting: prompt).contains(candidate.scope.accountID?.rawValue.uuidString ?? ""))
+        XCTAssertFalse(isCodable(IdentityImportRiskPrompt.self))
+
+        let wrongAttempt = try DecisionRequest(
+            id: DecisionID(rawValue: Fixture.uuid(206)),
+            operationID: candidate.operation.operationID,
+            attemptID: fixture.otherOperation.attemptID,
+            generations: candidate.generations,
+            deadline: request.deadline,
+            choices: [.approve, .reject]
+        )
+        XCTAssertThrowsError(try IdentityImportRiskPrompt(request: wrongAttempt, candidate: candidate)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        let wrongChoices = try DecisionRequest(
+            id: DecisionID(rawValue: Fixture.uuid(207)),
+            operationID: candidate.operation.operationID,
+            attemptID: candidate.operation.attemptID,
+            generations: candidate.generations,
+            deadline: request.deadline,
+            choices: [.approve]
+        )
+        XCTAssertThrowsError(try IdentityImportRiskPrompt(request: wrongChoices, candidate: candidate)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        let tooLong = try DecisionRequest(
+            id: DecisionID(rawValue: Fixture.uuid(208)),
+            operationID: candidate.operation.operationID,
+            attemptID: candidate.operation.attemptID,
+            generations: candidate.generations,
+            deadline: MonotonicDeadline(instant: MonotonicInstant(
+                uptimeNanoseconds: candidate.deadline.instant.uptimeNanoseconds + 1
+            )),
+            choices: [.approve, .reject]
+        )
+        XCTAssertThrowsError(try IdentityImportRiskPrompt(request: tooLong, candidate: candidate)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+    }
+
+    func testDecisionAdapterWithoutImportRiskPresentationFailsClosed() async throws {
+        let fixture = try Fixture()
+        let candidate = try fixture.candidate()
+        let request = try DecisionRequest(
+            id: DecisionID(rawValue: Fixture.uuid(209)),
+            operationID: candidate.operation.operationID,
+            attemptID: candidate.operation.attemptID,
+            generations: candidate.generations,
+            deadline: MonotonicDeadline(instant: candidate.deadline.instant),
+            choices: [.approve, .reject]
+        )
+        let prompt = try IdentityImportRiskPrompt(request: request, candidate: candidate)
+        let adapter: any DecisionPort = LegacyDecisionAdapter()
+
+        do {
+            _ = try await adapter.request(prompt, interaction: .foreground)
+            XCTFail("An adapter that cannot disclose the exact import risk set must fail closed.")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .unavailable)
+            XCTAssertEqual(failure.operationID, request.operationID)
+            XCTAssertEqual(failure.attemptID, request.attemptID)
+        }
     }
 
     func testCandidateAuthorizationAndOwnerApprovedBatchBindCandidateRevisionAndCAS() throws {
@@ -1121,6 +1283,7 @@ private struct Fixture: Sendable {
 
     func protectedInput(
         material: SecretInput? = nil,
+        password: SecretInput? = nil,
         maximumByteCount: Int = 2_048,
         deadline: MonotonicDeadline? = nil
     ) throws -> ProtectedIdentityInput {
@@ -1129,6 +1292,7 @@ private struct Fixture: Sendable {
             scope: teamScope().scope,
             generations: teamScope().generations,
             material: material ?? secretInput(),
+            password: password,
             format: .pkcs12,
             maximumByteCount: maximumByteCount,
             deadline: deadline ?? self.deadline
@@ -1144,6 +1308,10 @@ private struct Fixture: Sendable {
             generations: teamScope().generations,
             signingKey: signingKey(),
             stagedKey: keyReference(generations: teamScope().generations),
+            importEvidence: IdentityImportEvidence(
+                inputDigest: digest("a"),
+                risks: [.missingMacData, .plaintextKeyBag, .emptyPassword]
+            ),
             validity: CertificateValidity(
                 notBefore: wallNow.addingTimeInterval(-10_000),
                 notAfter: wallNow.addingTimeInterval(100_000)
@@ -1157,11 +1325,33 @@ private struct Fixture: Sendable {
         candidate: IdentityCandidate,
         approval: Bool = true,
         expectedRevision: IdentityRevision? = try? IdentityRevision(rawValue: 3),
-        deadline: MonotonicDeadline? = nil
+        deadline: MonotonicDeadline? = nil,
+        inputDigest: SHA256Digest? = nil,
+        decisionID: DecisionID? = nil,
+        acknowledgementDecisionID: DecisionID? = nil,
+        risks: Set<IdentityImportRisk>? = nil
     ) -> ImportAuthorization {
-        ImportAuthorization(
+        let selectedDecision = decisionID ?? DecisionID(rawValue: Self.uuid(16))
+        let evidence = candidate.importEvidence
+        let acknowledgement: IdentityImportRiskAcknowledgement?
+        if let evidence, let risks = risks ?? Optional(evidence.risks), !risks.isEmpty {
+            acknowledgement = try? IdentityImportRiskAcknowledgement(
+                decisionID: acknowledgementDecisionID ?? selectedDecision,
+                inputDigest: inputDigest ?? evidence.inputDigest,
+                operation: candidate.operation,
+                candidateID: candidate.id,
+                candidateRevision: candidate.revision,
+                scope: candidate.scope,
+                generations: candidate.generations,
+                risks: risks,
+                deadline: deadline ?? self.deadline
+            )
+        } else {
+            acknowledgement = nil
+        }
+        return ImportAuthorization(
             authorizationID: Self.uuid(15),
-            decisionID: DecisionID(rawValue: Self.uuid(16)),
+            decisionID: selectedDecision,
             operation: candidate.operation,
             candidateID: candidate.id,
             candidateRevision: candidate.revision,
@@ -1170,7 +1360,8 @@ private struct Fixture: Sendable {
             keyOwner: .team(accountTeam),
             explicitApproval: approval,
             expectedIdentityRevision: expectedRevision,
-            deadline: deadline ?? self.deadline
+            deadline: deadline ?? self.deadline,
+            riskAcknowledgement: acknowledgement
         )
     }
 
@@ -1344,6 +1535,23 @@ private actor IdentityPortFake: IdentitiesPort {
 }
 
 private func requireSendable<T: Sendable>(_: T.Type) {}
+
+private struct LegacyDecisionAdapter: DecisionPort {
+    func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw Failure(
+            classification: FailureClassification(
+                domain: .userInteraction,
+                code: .unavailable,
+                phase: .awaitingDecision,
+                retry: .userAction,
+                effectCertainty: .unavailable,
+                recoveryAction: .none
+            ),
+            operationID: request.operationID,
+            attemptID: request.attemptID
+        )
+    }
+}
 
 private func isCodable<T>(_ type: T.Type) -> Bool {
     type is any Codable.Type

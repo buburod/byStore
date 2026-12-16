@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ByStoreInfrastructure",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS(.v15), .macOS(.v14)],
     products: [
         .library(name: "ByStoreInfrastructure", targets: ["ByStoreInfrastructure"])
     ],
@@ -11,18 +11,33 @@ let package = Package(
         .package(path: "../ByStoreDomain")
     ],
     targets: [
+        .binaryTarget(
+            name: "OpenSSLCrypto",
+            path: "Vendor/OpenSSL/libcrypto.xcframework"
+        ),
+        .target(
+            name: "OpenSSLShim",
+            dependencies: ["OpenSSLCrypto"],
+            path: "Sources/OpenSSLShim",
+            publicHeadersPath: "include"
+        ),
         .target(
             name: "ByStoreInfrastructure",
             dependencies: [
-                .product(name: "ByStoreDomain", package: "ByStoreDomain")
+                .product(name: "ByStoreDomain", package: "ByStoreDomain"),
+                "OpenSSLShim"
             ],
-            path: "Sources"
+            path: "Sources",
+            exclude: ["OpenSSLShim"]
         ),
         .testTarget(
             name: "ByStoreInfrastructureTests",
-            dependencies: ["ByStoreInfrastructure"],
+            dependencies: ["ByStoreInfrastructure", "OpenSSLShim"],
             path: "Tests",
-            resources: [.copy("Resources/BSTIDN0009")]
+            resources: [
+                .copy("Resources/BSTIDN0009"),
+                .copy("Resources/BSTIDN0002")
+            ]
         )
     ],
     swiftLanguageModes: [.v6]

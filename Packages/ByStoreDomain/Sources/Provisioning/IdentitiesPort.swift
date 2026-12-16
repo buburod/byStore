@@ -222,8 +222,9 @@ public struct IdentityReference: Hashable, Sendable, CustomStringConvertible, Cu
     public var debugDescription: String { description }
 }
 
-/// A bounded M06-authorized read of the exact leaf and issuer certificate bytes associated
-/// with one revision-pinned identity. Certificate bytes are public material, but the owner
+/// A bounded M06-authorized read of the exact leaf and, when retained, issuer bytes associated
+/// with one revision-pinned identity. A missing issuer remains unavailable to revocation checks.
+/// Certificate bytes are public material, but the owner
 /// keeps them in M17 and returns them only for this exact scoped status operation.
 public struct IdentityCertificateMaterialRequest: Hashable, Sendable,
     CustomStringConvertible, CustomDebugStringConvertible
@@ -262,85 +263,155 @@ public struct IdentityCertificateMaterialRead: Hashable, Sendable,
     public let identity: IdentityReference
     public let certificateID: CertificateID
     public let leafDER: Data
-    public let issuerDER: Data
+    public let issuerDER: Data?
+    /// Ordered intermediates following `issuerDER`; these are chain material, not trust evidence.
+    public let chainDER: [Data]
 
     public init(
         identity: IdentityReference,
         certificateID: CertificateID,
         leafDER: Data,
-        issuerDER: Data
+        issuerDER: Data?,
+        chainDER: [Data] = []
     ) throws {
-        let (total, overflow) = leafDER.count.addingReportingOverflow(issuerDER.count)
-        guard !leafDER.isEmpty, !issuerDER.isEmpty, !overflow,
-              total <= Self.maximumTotalBytes else {
+        guard chainDER.count <= 8,
+              !leafDER.isEmpty, issuerDER.map({ !$0.isEmpty }) ?? true,
+              chainDER.allSatisfy({ !$0.isEmpty && $0.count <= Self.maximumTotalBytes }) else {
             throw IdentityContractFailure.invalid(scope: identity.scope)
+        }
+        var total = 0
+        var lengths = [leafDER.count]
+        if let issuerDER { lengths.append(issuerDER.count) }
+        lengths.append(contentsOf: chainDER.map(\.count))
+        for count in lengths {
+            let (next, overflow) = total.addingReportingOverflow(count)
+            guard !overflow, next <= Self.maximumTotalBytes else {
+                throw IdentityContractFailure.invalid(scope: identity.scope)
+            }
+            total = next
         }
         self.identity = identity
         self.certificateID = certificateID
         self.leafDER = leafDER
         self.issuerDER = issuerDER
+        self.chainDER = chainDER
     }
 
     public var description: String { "IdentityCertificateMaterialRead(<redacted>)" }
     public var debugDescription: String { description }
 }
 
-/// Bounded M17 payload containing a leaf certificate and its exact issuer certificate.
-/// The framing is versioned and length-delimited; it does not parse or interpret X.509 data.
+/// Bounded M17 payload containing a leaf, an optional exact issuer, and ordered chain
+/// intermediates. The framing is versioned and length-delimited; it does not interpret X.509.
 public struct IdentityCertificateMaterialBundle: Hashable, Sendable,
     CustomStringConvertible, CustomDebugStringConvertible
 {
     public static let maximumEncodedBytes = 1_048_576
-    private static let header = Data([0x42, 0x53, 0x54, 0x43, 0x45, 0x52, 0x54, 0x01]) // BSTCERT v1
-    private static let fixedHeaderByteCount = 8 + 4 + 4 + 32
+    private static let v1Header = Data([0x42, 0x53, 0x54, 0x43, 0x45, 0x52, 0x54, 0x01]) // BSTCERT v1
+    private static let v2Header = Data([0x42, 0x53, 0x54, 0x43, 0x45, 0x52, 0x54, 0x02]) // BSTCERT v2
+    private static let v1FixedHeaderByteCount = 8 + 4 + 4 + 32
+    private static let v2FixedHeaderByteCount = 8 + 4 + 4 + 32 + 4
 
     public let certificateID: CertificateID
     public let leafDER: Data
-    public let issuerDER: Data
+    public let issuerDER: Data?
+    public let chainDER: [Data]
 
-    public init(certificateID: CertificateID, leafDER: Data, issuerDER: Data) throws {
-        let (bodySize, overflow) = leafDER.count.addingReportingOverflow(issuerDER.count)
-        let (encodedSize, headerOverflow) = bodySize.addingReportingOverflow(Self.fixedHeaderByteCount)
-        guard !leafDER.isEmpty, !issuerDER.isEmpty, !overflow, !headerOverflow,
-              leafDER.count <= Int(UInt32.max), issuerDER.count <= Int(UInt32.max),
-              encodedSize <= Self.maximumEncodedBytes else {
+    public init(certificateID: CertificateID, leafDER: Data, issuerDER: Data?, chainDER: [Data] = []) throws {
+        guard !leafDER.isEmpty, issuerDER.map({ !$0.isEmpty && $0.count <= Int(UInt32.max) }) ?? true,
+              chainDER.count <= 8, leafDER.count <= Int(UInt32.max),
+              chainDER.allSatisfy({ !$0.isEmpty && $0.count <= Int(UInt32.max) }) else {
             throw IdentityContractFailure.invalid()
+        }
+        var encodedSize = Self.v2FixedHeaderByteCount
+        var lengths = [leafDER.count]
+        if let issuerDER { lengths.append(issuerDER.count) }
+        for count in lengths {
+            let (nextSize, overflow) = encodedSize.addingReportingOverflow(count)
+            guard !overflow, nextSize <= Self.maximumEncodedBytes else {
+                throw IdentityContractFailure.invalid()
+            }
+            encodedSize = nextSize
+        }
+        for certificate in chainDER {
+            let (framedSize, framingOverflow) = certificate.count.addingReportingOverflow(4)
+            let (nextSize, totalOverflow) = encodedSize.addingReportingOverflow(framedSize)
+            guard !framingOverflow, !totalOverflow, nextSize <= Self.maximumEncodedBytes else {
+                throw IdentityContractFailure.invalid()
+            }
+            encodedSize = nextSize
         }
         self.certificateID = certificateID
         self.leafDER = leafDER
         self.issuerDER = issuerDER
+        self.chainDER = chainDER
     }
 
     public init(encoded: Data) throws {
-        guard encoded.count >= Self.fixedHeaderByteCount,
-              encoded.count <= Self.maximumEncodedBytes,
-              encoded.prefix(Self.header.count) == Self.header else {
+        guard encoded.count <= Self.maximumEncodedBytes,
+              encoded.count >= Self.v1FixedHeaderByteCount,
+              encoded.prefix(7) == Self.v1Header.prefix(7) else {
             throw IdentityContractFailure.invalid()
         }
+        let version = encoded[7]
+        let fixedHeaderByteCount: Int
+        switch version {
+        case 1: fixedHeaderByteCount = Self.v1FixedHeaderByteCount
+        case 2: fixedHeaderByteCount = Self.v2FixedHeaderByteCount
+        default: throw IdentityContractFailure.invalid()
+        }
+        guard encoded.count >= fixedHeaderByteCount else { throw IdentityContractFailure.invalid() }
         let leafLength = Self.readUInt32(encoded, at: 8)
         let issuerLength = Self.readUInt32(encoded, at: 12)
+        let chainCount = version == 2 ? Int(Self.readUInt32(encoded, at: 48)) : 0
+        guard chainCount <= 8 else { throw IdentityContractFailure.invalid() }
         let (bodyLength, overflow) = Int(leafLength).addingReportingOverflow(Int(issuerLength))
-        let (expectedLength, headerOverflow) = bodyLength.addingReportingOverflow(Self.fixedHeaderByteCount)
-        guard !overflow, !headerOverflow, leafLength > 0, issuerLength > 0,
-              expectedLength == encoded.count else {
+        let (expectedLength, headerOverflow) = bodyLength.addingReportingOverflow(fixedHeaderByteCount)
+        guard !overflow, !headerOverflow, leafLength > 0,
+              version == 2 || issuerLength > 0,
+              expectedLength <= encoded.count else {
             throw IdentityContractFailure.invalid()
         }
         let digestBytes = encoded.subdata(in: 16..<48)
         let digest = try SHA256Digest(bytes: digestBytes)
-        let leafStart = Self.fixedHeaderByteCount
+        let leafStart = fixedHeaderByteCount
         let leafEnd = leafStart + Int(leafLength)
+        let issuerEnd = leafEnd + Int(issuerLength)
+        var cursor = issuerEnd
+        var chain: [Data] = []
+        if version == 2 {
+            chain.reserveCapacity(chainCount)
+            for _ in 0..<chainCount {
+                guard cursor <= encoded.count - 4 else { throw IdentityContractFailure.invalid() }
+                let length = Self.readUInt32(encoded, at: cursor)
+                cursor += 4
+                let (end, endOverflow) = cursor.addingReportingOverflow(Int(length))
+                guard !endOverflow, length > 0, end <= encoded.count else {
+                    throw IdentityContractFailure.invalid()
+                }
+                chain.append(encoded.subdata(in: cursor..<end))
+                cursor = end
+            }
+        }
+        guard cursor == encoded.count else { throw IdentityContractFailure.invalid() }
         self.certificateID = CertificateID(digest: digest)
         self.leafDER = encoded.subdata(in: leafStart..<leafEnd)
-        self.issuerDER = encoded.subdata(in: leafEnd..<encoded.count)
+        self.issuerDER = issuerLength == 0 ? nil : encoded.subdata(in: leafEnd..<issuerEnd)
+        self.chainDER = chain
     }
 
     public func encodedForVault() -> Data {
-        var result = Self.header
+        var result = Self.v2Header
         Self.appendUInt32(UInt32(leafDER.count), to: &result)
-        Self.appendUInt32(UInt32(issuerDER.count), to: &result)
+        Self.appendUInt32(UInt32(issuerDER?.count ?? 0), to: &result)
         result.append(certificateID.digest.bytes)
+        Self.appendUInt32(UInt32(chainDER.count), to: &result)
         result.append(leafDER)
-        result.append(issuerDER)
+        if let issuerDER { result.append(issuerDER) }
+        for certificate in chainDER {
+            Self.appendUInt32(UInt32(certificate.count), to: &result)
+            result.append(certificate)
+        }
         return result
     }
 
@@ -1563,15 +1634,132 @@ public enum IdentityImportFormat: String, CaseIterable, Hashable, Sendable {
     case pkcs12
 }
 
+/// Explicitly disclosed compatibility risks detected in one exact PKCS#12 container.
+/// A risk is a user-visible warning, never a request to weaken validation or export policy.
+public enum IdentityImportRisk: String, CaseIterable, Hashable, Codable, Sendable {
+    case missingMacData
+    case plaintextKeyBag
+    case emptyPassword
+    case sha1Protection
+    /// A MAC or PBKDF2 derivation below the approved modern work factor.
+    case reducedProtection
+    /// AES-128-CBC is admitted only as an explicitly acknowledged legacy import.
+    case aes128Protection
+    case tripleDESProtection
+    case rc2_40Protection
+}
+
+/// Redacted source evidence produced by the bounded PKCS#12 admission scanner.
+public struct IdentityImportEvidence: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let inputDigest: SHA256Digest
+    public let risks: Set<IdentityImportRisk>
+
+    public init(inputDigest: SHA256Digest, risks: Set<IdentityImportRisk>) {
+        self.inputDigest = inputDigest
+        self.risks = risks
+    }
+
+    public var description: String { "IdentityImportEvidence(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A transient per-import disclosure for the existing DecisionPort. The UI can render every
+/// detected risk but receives neither source bytes nor a reusable authorization. M06 still
+/// validates and consumes the matching DecisionID against its live import attempt.
+public struct IdentityImportRiskPrompt: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let request: DecisionRequest
+    public let inputDigest: SHA256Digest
+    public let risks: Set<IdentityImportRisk>
+    public let operation: OperationIdentity
+    public let candidateID: UUID
+    public let candidateRevision: IdentityCandidateRevision
+    public let scope: Scope
+    public let generations: ContextGenerations
+
+    public init(request: DecisionRequest, candidate: IdentityCandidate) throws {
+        guard candidate.origin == .imported,
+              let evidence = candidate.importEvidence,
+              !evidence.risks.isEmpty,
+              request.operationID == candidate.operation.operationID,
+              request.attemptID == candidate.operation.attemptID,
+              request.generations == candidate.generations,
+              request.deadline.instant <= candidate.deadline.instant,
+              request.choices == [.approve, .reject] else {
+            throw IdentityContractFailure.invalid(operation: candidate.operation, scope: candidate.scope)
+        }
+        self.request = request
+        inputDigest = evidence.inputDigest
+        risks = evidence.risks
+        operation = candidate.operation
+        candidateID = candidate.id
+        candidateRevision = candidate.revision
+        scope = candidate.scope
+        generations = candidate.generations
+    }
+
+    public var description: String { "IdentityImportRiskPrompt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Acknowledges every warning for one exact staged import candidate. The existing M06 decision
+/// ID is consumed once by the owner as part of the identity lifecycle transition; this value is
+/// evidence for that transition, not an independent authorization registry.
+public struct IdentityImportRiskAcknowledgement: Hashable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let decisionID: DecisionID
+    public let inputDigest: SHA256Digest
+    public let operation: OperationIdentity
+    public let candidateID: UUID
+    public let candidateRevision: IdentityCandidateRevision
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let risks: Set<IdentityImportRisk>
+    public let deadline: MonotonicDeadline
+
+    public init(
+        decisionID: DecisionID,
+        inputDigest: SHA256Digest,
+        operation: OperationIdentity,
+        candidateID: UUID,
+        candidateRevision: IdentityCandidateRevision,
+        scope: Scope,
+        generations: ContextGenerations,
+        risks: Set<IdentityImportRisk>,
+        deadline: MonotonicDeadline
+    ) throws {
+        guard !risks.isEmpty else { throw IdentityContractFailure.invalid(operation: operation, scope: scope) }
+        self.decisionID = decisionID
+        self.inputDigest = inputDigest
+        self.operation = operation
+        self.candidateID = candidateID
+        self.candidateRevision = candidateRevision
+        self.scope = scope
+        self.generations = generations
+        self.risks = risks
+        self.deadline = deadline
+    }
+
+    public var description: String { "IdentityImportRiskAcknowledgement(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// One-use protected input staged by the application boundary. The referenced bytes and password
 /// never enter this DTO, Codable state, diagnostics or port snapshots.
 public struct ProtectedIdentityInput: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    public static let maximumInputBytes = 32 * 1024 * 1024
+    public static let maximumInputBytes = 8 * 1024 * 1024
 
     public let operation: OperationIdentity
     public let scope: Scope
     public let generations: ContextGenerations
     public let material: SecretInput
+    /// Optional one-use password input. A missing password is treated as empty only by the
+    /// bounded format inspector, which records `.emptyPassword` before M06 admission.
+    public let password: SecretInput?
     public let format: IdentityImportFormat
     public let maximumByteCount: Int
     public let deadline: MonotonicDeadline
@@ -1581,6 +1769,7 @@ public struct ProtectedIdentityInput: Hashable, Sendable, CustomStringConvertibl
         scope: Scope,
         generations: ContextGenerations,
         material: SecretInput,
+        password: SecretInput? = nil,
         format: IdentityImportFormat,
         maximumByteCount: Int,
         deadline: MonotonicDeadline
@@ -1592,6 +1781,7 @@ public struct ProtectedIdentityInput: Hashable, Sendable, CustomStringConvertibl
         self.scope = scope
         self.generations = generations
         self.material = material
+        self.password = password
         self.format = format
         self.maximumByteCount = maximumByteCount
         self.deadline = deadline
@@ -1611,6 +1801,20 @@ public struct ProtectedIdentityInput: Hashable, Sendable, CustomStringConvertibl
             generations: generations,
             at: now
         )
+        if let password {
+            try password.validate(
+                issuer: .appPresentation,
+                consumer: .identities,
+                purpose: .identityImportPassword,
+                operation: operation,
+                scope: scope,
+                generations: generations,
+                at: now
+            )
+            guard password.deadline.instant <= deadline.instant else {
+                throw IdentityContractFailure.invalid(operation: operation, scope: scope)
+            }
+        }
     }
 
     public var description: String { "ProtectedIdentityInput(<redacted>)" }
@@ -1644,6 +1848,8 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
     /// Optional M17-staged public certificate bundle. Its reference becomes visible only as
     /// part of the same M06-approved identity promotion; it never grants signing authority.
     public let stagedCertificateMaterial: SecretRef?
+    /// Present only for an imported candidate; binds the exact source bytes and detected risks.
+    public let importEvidence: IdentityImportEvidence?
     public let validity: CertificateValidity
     public let origin: IdentityOrigin
     public let deadline: MonotonicDeadline
@@ -1657,6 +1863,7 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
         signingKey: SigningIdentityKey,
         stagedKey: SecretRef,
         stagedCertificateMaterial: SecretRef? = nil,
+        importEvidence: IdentityImportEvidence? = nil,
         validity: CertificateValidity,
         origin: IdentityOrigin,
         deadline: MonotonicDeadline
@@ -1685,6 +1892,7 @@ public struct IdentityCandidate: Hashable, Sendable, CustomStringConvertible, Cu
         self.signingKey = signingKey
         self.stagedKey = stagedKey
         self.stagedCertificateMaterial = stagedCertificateMaterial
+        self.importEvidence = importEvidence
         self.validity = validity
         self.origin = origin
         self.deadline = deadline
@@ -1729,6 +1937,9 @@ public struct ImportAuthorization: Hashable, Sendable, CustomStringConvertible, 
     public let generations: ContextGenerations
     public let keyOwner: KeyOwnerScope
     public let explicitApproval: Bool
+    /// Required for any imported candidate with detected risks. It must identify every risk;
+    /// M06 consumes its existing `decisionID` once with the lifecycle transition.
+    public let riskAcknowledgement: IdentityImportRiskAcknowledgement?
     public let expectedIdentityRevision: IdentityRevision?
     public let deadline: MonotonicDeadline
 
@@ -1743,7 +1954,8 @@ public struct ImportAuthorization: Hashable, Sendable, CustomStringConvertible, 
         keyOwner: KeyOwnerScope,
         explicitApproval: Bool,
         expectedIdentityRevision: IdentityRevision?,
-        deadline: MonotonicDeadline
+        deadline: MonotonicDeadline,
+        riskAcknowledgement: IdentityImportRiskAcknowledgement? = nil
     ) {
         self.authorizationID = authorizationID
         self.decisionID = decisionID
@@ -1754,6 +1966,7 @@ public struct ImportAuthorization: Hashable, Sendable, CustomStringConvertible, 
         self.generations = generations
         self.keyOwner = keyOwner
         self.explicitApproval = explicitApproval
+        self.riskAcknowledgement = riskAcknowledgement
         self.expectedIdentityRevision = expectedIdentityRevision
         self.deadline = deadline
     }
@@ -1773,6 +1986,40 @@ public struct ImportAuthorization: Hashable, Sendable, CustomStringConvertible, 
               scope == candidate.scope,
               generations == candidate.generations else {
             throw IdentityContractFailure.stale(operation: operation, scope: scope)
+        }
+        switch candidate.origin {
+        case .imported:
+            guard let evidence = candidate.importEvidence else {
+                throw IdentityContractFailure.stale(operation: operation, scope: scope)
+            }
+            if evidence.risks.isEmpty {
+                guard riskAcknowledgement == nil else {
+                    throw IdentityContractFailure.stale(operation: operation, scope: scope)
+                }
+            } else {
+                guard let riskAcknowledgement else {
+                    throw IdentityContractFailure.rejected(operation: operation, scope: scope)
+                }
+                guard riskAcknowledgement.decisionID == decisionID,
+                      riskAcknowledgement.inputDigest == evidence.inputDigest,
+                      riskAcknowledgement.operation == operation,
+                      riskAcknowledgement.candidateID == candidate.id,
+                      riskAcknowledgement.candidateRevision == candidate.revision,
+                      riskAcknowledgement.scope == scope,
+                      riskAcknowledgement.generations == generations,
+                      riskAcknowledgement.risks == evidence.risks,
+                      riskAcknowledgement.deadline.instant <= deadline.instant,
+                      riskAcknowledgement.deadline.instant <= candidate.deadline.instant else {
+                    throw IdentityContractFailure.stale(operation: operation, scope: scope)
+                }
+                guard !riskAcknowledgement.deadline.isExpired(at: now) else {
+                    throw IdentityContractFailure.expired(operation: operation, scope: scope)
+                }
+            }
+        case .acquired:
+            guard candidate.importEvidence == nil, riskAcknowledgement == nil else {
+                throw IdentityContractFailure.stale(operation: operation, scope: scope)
+            }
         }
         try validateKeyOwner(keyOwner, signingKey: candidate.signingKey, scope: scope)
     }
@@ -1794,6 +2041,8 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
     public let destinationReport: IdentityReport
     public let signingKey: SigningIdentityKey
     public let keyOwner: KeyOwnerScope
+    public let decisionID: DecisionID
+    public let riskAcknowledgement: IdentityImportRiskAcknowledgement?
     public let stagedKey: SecretRef
     public let stagedCertificateMaterial: SecretRef?
     public let expectedIdentityRevision: IdentityRevision?
@@ -1823,6 +2072,8 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
         self.destinationReport = destinationReport
         signingKey = candidate.signingKey
         keyOwner = authorization.keyOwner
+        decisionID = authorization.decisionID
+        riskAcknowledgement = authorization.riskAcknowledgement
         stagedKey = candidate.stagedKey
         stagedCertificateMaterial = candidate.stagedCertificateMaterial
         expectedIdentityRevision = authorization.expectedIdentityRevision
@@ -1853,6 +2104,8 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
               ),
               signingKey == candidate.signingKey,
               keyOwner == authorization.keyOwner,
+              decisionID == authorization.decisionID,
+              riskAcknowledgement == authorization.riskAcknowledgement,
               stagedKey == candidate.stagedKey,
               stagedCertificateMaterial == candidate.stagedCertificateMaterial,
               expectedIdentityRevision == authorization.expectedIdentityRevision,

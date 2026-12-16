@@ -34,6 +34,31 @@ A scoped implementation request names exact BST task IDs. Follow this repeatable
    checks.
 8. Inspect the full diff and `git diff --check`. Never derive DONE from code delivery or a prose PASS claim alone.
 
+### Lifecycle continuity across interventions
+
+Before implementation, retain the immediate lifecycle baseline and identify the last independently accepted roadmap
+checkpoint before the intervention. Verify each checkpoint's source and receipt identities with the canonical
+lifecycle evaluator. A baseline containing earlier regressions cannot replace the accepted checkpoint. Compare the
+complete final lifecycle against both baselines, including selected receipt generations, named-output availability,
+qualification dependencies and materialized states.
+
+For every previously passing obligation that no longer passes, record the first observed invalidation, changed
+source or upstream receipt, affected dependent obligations and the disposition. Revalidate in dependency order and
+publish a new receipt only for the exact validation actually executed. Record unavailable mandatory environments and
+retain the corresponding blocked state. Supplementary runs cannot satisfy a pinned gate. Recheck the complete
+comparison after regeneration and preserve historical receipts and legitimate external blockers.
+
+### Authorized toolchain transitions
+
+The active Apple toolchain is defined only by `scripts/tools.py`. The BST-IDN-0002 transition and its
+recovery boundary are recorded in [ADR-010](../DECISIONS.md#adr-010). SDK and Simulator runtime builds are
+separate identities. Preserve the environment, commands, source hashes and claims on historical receipts.
+The transition record in `plan-governance.json` identifies the affected selected obligations and their first
+eligible receipt generations. A later receipt must bind the current canonical toolchain digest, exact tested
+sources and any upstream receipt generations. Earlier receipts remain inspectable and cannot qualify an
+affected obligation under the new environment. A supplementary run acquires no mandatory status by relabeling.
+Source-only and independently authorized real-use or distribution gates retain their own evidence rules.
+
 ### Active file-relocation reconciliation
 
 When a current implementation legitimately moves a file named by an older delivery or active validation scope,

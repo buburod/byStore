@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 import re
+import runpy
 import subprocess
 
 
@@ -169,9 +170,21 @@ def _baseline_pass(root, cards, old, receipt, obligation, commits):
         require(digest == commits[pointer], f"{obligation.key}: tested commit digest differs at {path}")
 
 
-def evaluate(root, cards, old, obligations, receipts, external_evidence_failures=None):
+def evaluate(root, cards, old, obligations, receipts, external_evidence_failures=None, toolchain_transition=None):
     """Return current obligation results. Only opted-in evidence dependencies propagate."""
     external_evidence_failures = external_evidence_failures or {}
+    transition_floors = {}
+    if toolchain_transition is not None:
+        require(isinstance(toolchain_transition.get("authorization"), str) and toolchain_transition["authorization"],
+                "Toolchain transition requires recorded authorization")
+        pins = runpy.run_path(str(root / "scripts/tools.py"))["PINNED_TOOLCHAIN"]
+        require(toolchain_transition.get("pin_sha256") == canonical_digest(pins),
+                "Toolchain transition differs from the canonical pin")
+        transition_floors = toolchain_transition.get("first_generation", {})
+        require(isinstance(transition_floors, dict) and all(
+            key in obligations and obligations[key].environment in {"host", "build", "app-hosted"}
+            and type(generation) is int and generation >= 2 for key, generation in transition_floors.items()),
+            "Invalid toolchain transition obligation or generation")
     contenders = defaultdict(dict)
     evidence, commits = {}, {}
     for rid, receipt in sorted(receipts.items()):
@@ -208,6 +221,8 @@ def evaluate(root, cards, old, obligations, receipts, external_evidence_failures
                     f"{rid}: execution evidence must point to its canonical owner task")
             evidence_id = receipt.get("evidence_id")
             records = card.row.get("implementation_and_validation_evidence", [])
+            if toolchain_transition is not None and producer == "BST-CFG-0023":
+                records = [*records, *card.row.get("toolchain_transition_evidence", [])]
             require(isinstance(evidence_id, str) and any(
                 isinstance(item, dict) and item.get("evidence_id") == evidence_id for item in records
             ), f"{rid}: missing canonical task evidence identifier")
@@ -238,6 +253,9 @@ def evaluate(root, cards, old, obligations, receipts, external_evidence_failures
                 reason = "Evidence scope or environment differs from the current obligation"
             if not set(obligation.files) <= inputs.keys():
                 reason = "Receipt no longer binds every required artifact input"
+            if key in transition_floors and (generation < transition_floors[key] or
+                    env.get("toolchain_sha256") != toolchain_transition["pin_sha256"]):
+                reason = reason or "Qualification requires a new receipt under the authorized toolchain"
             needs = claim.get("requires", {})
             require(isinstance(needs, dict), f"{rid}: evidence dependencies must identify exact receipts")
             contenders[key][generation] = rid

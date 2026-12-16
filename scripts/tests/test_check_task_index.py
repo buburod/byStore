@@ -570,6 +570,29 @@ class RoadmapValidatorTests(unittest.TestCase):
         self.validate(refresh=True)
         self.assertFalse(self.row(BASE)["derived_done"])
 
+    def test_authorized_toolchain_requires_new_exactly_bound_receipts(self):
+        pins = {"xcode_build": "fixture-current"}
+        script = self.root / "scripts/tools.py"
+        script.parent.mkdir()
+        script.write_text("PINNED_TOOLCHAIN = " + repr(pins) + "\n")
+        digest = lifecycle.canonical_digest(pins)
+        transition = {"authorization": "fixture approval", "pin_sha256": digest,
+                      "first_generation": {BASE + "/T01": 2}}
+
+        def evaluate():
+            return lifecycle.evaluate(self.root, self.entries, self.original, lifecycle.definitions(self.entries),
+                                      self.policy["validation_evidence"], toolchain_transition=transition)
+
+        self.assertEqual(evaluate()[BASE + "/T01"].status, "STALE")
+        receipt = self.record_result(BASE, "T01", BASE, "new-toolchain", generation=2)
+        receipt["environment"]["toolchain_sha256"] = "0" * 64
+        self.assertEqual(evaluate()[BASE + "/T01"].status, "STALE")
+        receipt["environment"]["toolchain_sha256"] = digest
+        self.assertEqual(evaluate()[BASE + "/T01"].status, "PASS")
+        transition["pin_sha256"] = "0" * 64
+        with self.assertRaisesRegex(roadmap.PlanError, "canonical pin"):
+            evaluate()
+
     def test_incompatible_tested_artifact_revision_fails(self):
         receipt = self.policy["validation_evidence"]["base-pass"]
         receipt["revision"] = "0"*64

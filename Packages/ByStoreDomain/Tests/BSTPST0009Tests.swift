@@ -1598,6 +1598,7 @@ private struct TransferFixture {
                 generations: identityGenerations,
                 signingKey: signingKey,
                 stagedKey: stagedKey,
+                importEvidence: IdentityImportEvidence(inputDigest: digest("a"), risks: []),
                 validity: CertificateValidity(
                     notBefore: Date(timeIntervalSince1970: 1_700_000_000),
                     notAfter: Date(timeIntervalSince1970: 1_800_000_000)

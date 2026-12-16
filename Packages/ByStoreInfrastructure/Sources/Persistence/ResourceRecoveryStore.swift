@@ -813,8 +813,10 @@ extension OwnerStoreRecord {
             // until M06 records a verified cleanup receipt.
             let resourceStillOwned = value.state != .cleaned
                 && !(value.kind == .keyRetirement && value.state == .revoked)
+                && !(value.kind == .pkcs12Import && value.state == .terminalConfirmed)
             if resourceStillOwned {
                 if let keyReference = value.keyReference { index.add(keyReference) }
+                if let certificateReference = value.importBinding?.certificateReference { index.add(certificateReference) }
                 if let protectedFile = value.protectedFile { index.add(protectedFile) }
             }
         case .profileSet: index.uncertainFamilies.insert(.provisioningFiles)

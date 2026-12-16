@@ -69,6 +69,58 @@ public struct VaultInputBinding: Hashable, Sendable, CustomStringConvertible, Cu
     public var debugDescription: String { description }
 }
 
+/// A one-operation slot for material decoded inside M06 Infrastructure. It does not expose a
+/// general-purpose input registry and clears its only buffer after the exact store callback.
+private final class DerivedIdentitySecretSlot: VaultSecretInputAccess, @unchecked Sendable {
+    private let lock = NSLock()
+    private let expected: SecretInput
+    private let namespace: VaultNamespaceBinding?
+    private var bytes: Data?
+
+    init(input: SecretInput, bytes: Data, namespace: VaultNamespaceBinding?) {
+        expected = input
+        self.bytes = bytes
+        self.namespace = namespace
+    }
+
+    func withSecretInput(
+        _ input: SecretInput,
+        authorization: VaultScope,
+        at now: MonotonicInstant,
+        using body: (UnsafeRawBufferPointer, VaultInputBinding) throws -> Void
+    ) throws {
+        guard input == expected,
+              authorization.owner == .identities,
+              authorization.operation == input.operation,
+              authorization.scope == input.scope,
+              authorization.generations == input.generations,
+              authorization.allowedActions.contains(.store),
+              authorization.allowedPurposes.contains(input.purpose) else {
+            throw ScopedVaultError.invalidSecretLength
+        }
+        try input.validate(
+            issuer: .identities,
+            consumer: .identities,
+            purpose: input.purpose,
+            operation: input.operation,
+            scope: input.scope,
+            generations: input.generations,
+            at: now
+        )
+        lock.lock()
+        guard var claimed = bytes else {
+            lock.unlock()
+            throw ScopedVaultError.invalidSecretLength
+        }
+        bytes = nil
+        lock.unlock()
+        defer { if !claimed.isEmpty { claimed.resetBytes(in: 0..<claimed.count) } }
+        try claimed.withUnsafeBytes { raw in
+            try body(raw, VaultInputBinding(issuer: .identities, namespace: namespace))
+        }
+    }
+}
+
 /// Supplies the exact owner-side namespace expected when a ref is borrowed or removed.
 /// The vault never infers provider, signing-key or pairing identity from a caller-supplied ref.
 public protocol VaultReferenceAuthority: Sendable {
@@ -251,6 +303,113 @@ public actor ScopedVault {
             throw failure
         } catch {
             throw normalize(error, operation: command.operation, scope: authorization.scope)
+        }
+    }
+
+    /// M06's decoder may stage only the two exact objects that become part of a candidate.
+    /// The material is routed through the existing VaultCommand.store path, admission gate,
+    /// namespace validation, Keychain policy and receipt classification.
+    func prepareDecodedIdentityReference(
+        inputID: UUID, purpose: ProtectedValuePurpose, namespace: VaultNamespaceBinding?,
+        operation: OperationIdentity, scope: Scope, generations: ContextGenerations,
+        deadline: MonotonicDeadline
+    ) throws -> SecretRef {
+        guard purpose == .signingKey || purpose == .identityCertificateMaterial,
+              (purpose == .signingKey) == (namespace != nil) else {
+            throw failure(.invalidInput, operation: operation, scope: scope)
+        }
+        let input = SecretInput(id: inputID, issuer: .identities, intendedConsumer: .identities,
+            purpose: purpose, operation: operation, scope: scope, generations: generations, deadline: deadline)
+        return try makeReference(input: input, protectionClass: purpose == .signingKey
+            ? .signingKey : .identityCertificateMaterial, namespace: namespace)
+    }
+
+    /// M06 rechecks the exact create-only staged key without exposing a signing borrow.
+    /// The namespace is reconstructed from the validated candidate, never read from a caller's
+    /// opaque reference. Normal signing and removal still require the reference authority.
+    func verifyStagedDecodedIdentityKey(_ reference: SecretRef, inputID: UUID,
+        fingerprint: PublicKeyFingerprint, operation: OperationIdentity, deadline: MonotonicDeadline) async throws {
+        let namespace = VaultNamespaceBinding.signingKeyFingerprint(fingerprint)
+        let expected = try prepareDecodedIdentityReference(inputID: inputID, purpose: .signingKey, namespace: namespace,
+            operation: operation, scope: reference.scope, generations: reference.generations, deadline: deadline)
+        guard reference == expected else {
+            throw failure(.integrityFailure, operation: operation, scope: reference.scope)
+        }
+        try await PrivateStoreProcessGate.shared.withResourceAdmission(scope: reference.scope,
+            requireLoaded: requiresReservationFence) { admission in
+            try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+            guard !Task.isCancelled else {
+                throw failure(.cancelled, operation: operation, scope: reference.scope, domain: .cancellation, certainty: .cancelled)
+            }
+            guard !deadline.isExpired(at: clock.now()) else {
+                throw failure(.deadlineExceeded, operation: operation, scope: reference.scope)
+            }
+            let account = try lookupAccount(for: reference, namespace: namespace)
+            guard case .success(let item) = keychain.copy(account: account, includeSecret: false),
+                  try metadata(item, account: account, matches: reference, namespace: namespace) else {
+                throw failure(.integrityFailure, operation: operation, scope: reference.scope)
+            }
+        }
+    }
+
+    func storeDecodedIdentityMaterial(
+        _ material: Data,
+        inputID: UUID,
+        purpose: ProtectedValuePurpose,
+        namespace: VaultNamespaceBinding?,
+        operation: OperationIdentity,
+        scope: Scope,
+        generations: ContextGenerations,
+        deadline: MonotonicDeadline
+    ) async throws -> VaultReceipt {
+        guard purpose == .signingKey || purpose == .identityCertificateMaterial,
+              (purpose == .signingKey) == (namespace != nil),
+              !material.isEmpty,
+              material.count <= Self.maximumSecretBytes else {
+            throw failure(.invalidInput, operation: operation, scope: scope)
+        }
+        let protectionClass: SecretProtectionClass = purpose == .signingKey
+            ? .signingKey : .identityCertificateMaterial
+        let input = SecretInput(
+            id: inputID,
+            issuer: .identities,
+            intendedConsumer: .identities,
+            purpose: purpose,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            deadline: deadline
+        )
+        let command = VaultCommand.store(input, protectionClass: protectionClass)
+        let authorization = try VaultScope(
+            owner: .identities,
+            operation: operation,
+            scope: scope,
+            generations: generations,
+            allowedActions: [.store],
+            allowedPurposes: [purpose],
+            deadline: deadline
+        )
+        let slot = DerivedIdentitySecretSlot(input: input, bytes: material, namespace: namespace)
+        do {
+            return try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                try self.validate(command, authorization: authorization, at: self.clock.now())
+                return try self.store(
+                    input,
+                    protectionClass: protectionClass,
+                    command: command,
+                    authorization: authorization,
+                    admission: admission,
+                    inputAccessOverride: slot,
+                    requireReadback: true
+                )
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw normalize(error, operation: operation, scope: scope)
         }
     }
 
@@ -780,9 +939,11 @@ public actor ScopedVault {
         protectionClass: SecretProtectionClass,
         command: VaultCommand,
         authorization: VaultScope,
-        admission: PrivateStoreResourceAdmission
+        admission: PrivateStoreResourceAdmission,
+        inputAccessOverride: (any VaultSecretInputAccess)? = nil,
+        requireReadback: Bool = false
     ) throws -> VaultReceipt {
-        guard let inputAccess else {
+        guard let inputAccess = inputAccessOverride ?? self.inputAccess else {
             throw failure(.unavailable, operation: input.operation, scope: input.scope)
         }
         guard Self.allowedStore(owner: authorization.owner, purpose: input.purpose, protectionClass: protectionClass) else {
@@ -819,11 +980,16 @@ public actor ScopedVault {
                 )
                 advanceMetadataEpoch()
                 switch addResult {
-                case .success:
+                case .success where !requireReadback:
                     result = .stored(reference)
                     return
 
-                case let .duplicate(status), let .uncertain(status):
+                case .success, .duplicate, .uncertain:
+                    let status: OSStatus
+                    switch addResult {
+                    case .duplicate(let value), .uncertain(let value): status = value
+                    default: status = errSecSuccess
+                    }
                     switch keychain.copy(account: account, includeSecret: true) {
                     case var .success(existing):
                         defer {

@@ -187,7 +187,9 @@ def _receipt_index(cards, policy):
     evidence = {}
     records = {}
     for task_id, card in cards.items():
-        for record in card.row.get("implementation_and_validation_evidence", []):
+        task_records = [*card.row.get("implementation_and_validation_evidence", []),
+                        *card.row.get("toolchain_transition_evidence", [])]
+        for record in task_records:
             evidence[(task_id, record.get("evidence_id"))] = record
     for policy_key, receipt in policy.get("validation_evidence", {}).items():
         evidence_id = receipt.get("evidence_id")
@@ -232,6 +234,40 @@ class RegistryValidation:
     lifecycle_invalidations: dict = field(default_factory=dict)
 
 
+def _toolchain_successor(task_id, record, policy):
+    """Recognize only the authorized, independently scoped successor to the preserved incident receipt."""
+    if task_id != "BST-CFG-0023" or not isinstance(record, dict):
+        return None
+    transition = policy.get("toolchain_transition", {})
+    floors = transition.get("first_generation", {})
+    replacements = record.get("replaces_selected_receipts", {})
+    receipt_ids = record.get("receipt_ids", [])
+    artifacts = record.get("external_artifacts", [])
+    receipts = policy.get("validation_evidence", {})
+    if (not transition.get("authorization") or not isinstance(replacements, dict)
+            or len(replacements) != 1 or not isinstance(receipt_ids, list) or len(receipt_ids) != 1
+            or not isinstance(artifacts, list) or not any(a.get("id") == receipt_ids[0] for a in artifacts)):
+        return None
+    obligation, previous = next(iter(replacements.items()))
+    if obligation not in {"BST-CFG-0023/T01", "BST-CFG-0023/T15"} or previous != "bst-cfg-0023-20261129-corrective-final":
+        return None
+    receipt = receipts.get(receipt_ids[0], {})
+    original = receipts.get(previous, {})
+    claims = receipt.get("claims", [])
+    original_claims = {c.get("obligation"): c for c in original.get("claims", [])}
+    if (not transition.get("pin_sha256") or receipt.get("kind") != "execution"
+            or receipt.get("owner") != task_id or receipt.get("result") != "PASS"
+            or receipt.get("evidence_id") != record.get("evidence_id")
+            or receipt.get("environment", {}).get("toolchain_sha256") != transition["pin_sha256"]
+            or len(claims) != 1 or claims[0].get("obligation") != obligation
+            or claims[0].get("generation") != floors.get(obligation)
+            or not isinstance(floors.get(obligation), int) or floors[obligation] <= 3
+            or claims[0].get("requires") != {}
+            or claims[0].get("scope") != original_claims.get(obligation, {}).get("scope")):
+        return None
+    return obligation, receipt_ids[0]
+
+
 def validate_registry(cards, policy):
     """Validate exact identities and approval scope without trusting disk bytes."""
     result = RegistryValidation()
@@ -251,6 +287,13 @@ def validate_registry(cards, policy):
     # cannot authorize a future mismatch; that needs a separate review and code change.
     if len(approvals) != 1 or len(dispositions) != len(AUTHORIZED_ARTIFACTS):
         result.errors.append("historical_evidence_integrity: registry exceeds the two-artifact authorization")
+    for task_id, card in cards.items():
+        extra = card.row.get("toolchain_transition_evidence", [])
+        if extra:
+            successors = [_toolchain_successor(task_id, record, policy) for record in extra] if isinstance(extra, list) else []
+            if (task_id != "BST-CFG-0023" or len(successors) != 2 or not all(successors)
+                    or {item[0] for item in successors} != {"BST-CFG-0023/T01", "BST-CFG-0023/T15"}):
+                result.errors.append(f"{task_id}: invalid toolchain transition evidence")
     evidence_index, receipt_index = _receipt_index(cards, policy)
     result.evidence_index = evidence_index
     result.receipt_index = receipt_index
@@ -787,7 +830,8 @@ def audit_external_evidence(cards, policy, explicit_root=None, environ=None, lif
     report.invalid_approvals = len(registry.approvals_errors)
     report.errors = list(registry.errors)
     records = [(card.id, record) for card in cards.values()
-               for record in card.row.get("implementation_and_validation_evidence", [])
+               for record in [*card.row.get("implementation_and_validation_evidence", []),
+                              *card.row.get("toolchain_transition_evidence", [])]
                if record.get("external_artifacts")]
     if not records:
         report.integrity_policy_result = "FAIL" if registry.errors else "PASS"
@@ -930,12 +974,24 @@ def _finalize_current_qualification(report, cards, policy, registry, artifact_re
             artifact_results.get(_artifact_identity(task_id, receipt_id, receipt_meta["generation"], artifact)) == "VERIFIED"
             for artifact in artifacts
         )
-        current = all(
-            (obligation in lifecycle_results
-             and lifecycle_results[obligation].status == "PASS"
-             and lifecycle_results[obligation].receipt == policy_key)
-            for obligation in obligations
-        )
+        def current_independent_receipt(obligation):
+            selected = lifecycle_results.get(obligation)
+            if selected is None or selected.status != "PASS":
+                return False
+            if selected.receipt == policy_key:
+                return True
+            records = cards[task_id].row.get("toolchain_transition_evidence", [])
+            for record in records:
+                if _toolchain_successor(task_id, record, policy) != (obligation, selected.receipt):
+                    continue
+                generation = policy["toolchain_transition"]["first_generation"][obligation]
+                artifacts = record.get("external_artifacts", [])
+                return bool(artifacts) and all(artifact_results.get(
+                    _artifact_identity(task_id, record["evidence_id"], generation, artifact)
+                ) == "VERIFIED" for artifact in artifacts)
+            return False
+
+        current = all(current_independent_receipt(obligation) for obligation in obligations)
         valid = exact and artifacts_verified and current
         required_replacements[(task_id, receipt_id, tuple(sorted(obligations)))] = valid
         report.replacement_details.append({"task_id":task_id,"receipt_id":receipt_id,

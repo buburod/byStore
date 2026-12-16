@@ -761,9 +761,12 @@ final class BSTIDN0001Tests: XCTestCase {
         XCTAssertEqual(committed.record.state, .admitted)
         try await currentStore.close()
 
-        let oldWriter = fixture.makeStore()
-        guard case .unsupportedSchema(actualVersion: 7) = try await oldWriter.open(legacySchema) else {
-            return XCTFail("A V6 writer must refuse a store marked for the lifecycle-aware V7 protocol.")
+        for version in [UInt32(6), UInt32(7)] {
+            let oldWriter = fixture.makeStore()
+            let oldSchema = try StoreSchema(id: fixture.schema.id, version: version, minimumReadableVersion: 1)
+            let readiness = try await oldWriter.open(oldSchema)
+            XCTAssertEqual(readiness, .unsupportedSchema(actualVersion: fixture.schema.version),
+                           "Writers predating the staging protocol must refuse the upgraded store.")
         }
         let reopened = fixture.makeStore()
         _ = try await reopened.open(fixture.schema)

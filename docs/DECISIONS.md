@@ -347,6 +347,23 @@ The accepted mission constraints additionally derive from the user instruction r
 **Related modules:** M01,M02,M08,M10,M16. **Related roadmap requirements:** Contract/ENT/SET/WF coverage and scoped
 implementation-vs-qualification dependencies; no tasks assigned in this phase.
 
+#### Owner-authorized toolchain transition for BST-IDN-0002
+
+On 2026-12-16 the owner authorized the installed Xcode 27.3 (27C47), iOS and Simulator SDK 27.3
+(24C60), iOS Simulator runtime 27.3 (24C64), macOS 27.2.1 (26B131) arm64 and Swift 6.4.4.
+These replace Xcode 27.2 (27B52), SDK 27.2 (24B8118), runtime 27.2 (24B8117), macOS 27.2
+(26B123) and Swift 6.4.2 for current qualification. The exact compiler build fields are checked in
+[scripts/tools.py](../scripts/tools.py), the canonical pin authority. The installed 27.3 SDK and runtime
+have different build identifiers. The iOS 15 deployment floor and dependency revisions remain unchanged.
+
+This authorization replaces the environment after Xcode 27.2 was removed. It does not grant signing,
+physical-device, distribution or real-use qualification. Historical receipts retain their original environment.
+Current toolchain-dependent obligations require new, source-bound execution receipts with exact dependency
+bindings. Source-only, authorization and external-use evidence is retained where its own inputs remain valid.
+The recovery snapshot made before the transition preserves the previous definitions and worktree. A rollback
+requires owner authorization and the corresponding installed toolchain, followed by the same verification and
+requalification process. No production security or architecture policy changes are authorized by this transition.
+
 <a id="adr-011"></a>
 
 ## ADR-011 — tvOS and inherited platform branches
@@ -566,6 +583,20 @@ not secure standalone P12. Safe private-store continuity plus explicit protected
 **Consequences:** Use system cryptographic primitives, bounded KDF/parser parameters and independent format
 interoperability tests; no plaintext export fallback. Vault/files staged before DB promotion; failed import leaves
 active account unchanged.
+
+**Controlled legacy PKCS#12 import:** A bounded inspection of the exact input records its SHA-256 digest and every
+detected protection risk before M17 candidate staging. For a nonempty risk set, M06 must disclose the exact set through
+the import-risk `DecisionPort` prompt and require a one-use acknowledgement bound to the digest, operation/attempt,
+candidate/revision, account/team scope, current generations and deadline. Missing MacData, plaintext keyBag, empty
+password, SHA-1 protection, reduced protection, AES-128-CBC, 3DES protection and the exact allowlisted RC2-40 profile
+are distinct risks. MAC and PBKDF2 iterations below 600,000 require reduced-protection acknowledgement. AES-128-CBC
+is import-only and requires its own acknowledgement. AES-192-CBC and unlisted algorithms are rejected. The exact
+RC2-40 PBE OID is `1.2.840.113549.1.12.1.6` and may be processed only through the isolated OpenSSL legacy-provider
+context. A present but invalid MacData is terminal and never falls back to the missing-MAC path. These exceptions are
+import-only: they do not weaken the authenticated export profile or permit plaintext export. M17 may hold only
+protected, nonvisible candidate material; M06 revalidates and consumes the exact acknowledgement once before its
+durable commit publishes or enables the identity. No stale, rejected, expired or changed binding may publish an
+identity. This refines the earlier warned-legacy import rule without changing the existing export contract.
 
 **Relevant source
 evidence:** [EV-10](ARCHITECTURE.md#ev-10), [EV-16](ARCHITECTURE.md#ev-16), [EV-24](ARCHITECTURE.md#ev-24), [EV-30](ARCHITECTURE.md#ev-30), [EV-32](ARCHITECTURE.md#ev-32).

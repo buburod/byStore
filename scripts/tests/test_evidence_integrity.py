@@ -75,7 +75,7 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
         obligations = lifecycle.definitions(self.cards)
         current = lifecycle.evaluate(
             REPO, self.cards, old, obligations, self.policy["validation_evidence"],
-            report.failures_by_evidence,
+            report.failures_by_evidence, self.policy.get("toolchain_transition"),
         )
         registry = self.registry_result()
         integrity._finalize_current_qualification(
@@ -108,7 +108,49 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
         self.assertEqual(sum(classification_counts.values()), report.artifact_references)
         for obligation in ("BST-CFG-0023/T01", "BST-CFG-0023/T15"):
             self.assertEqual(current[obligation].status, "PASS")
-            self.assertEqual(current[obligation].receipt, "bst-cfg-0023-20261129-corrective-final")
+            records = self.cards["BST-CFG-0023"].row.get("toolchain_transition_evidence", [])
+            successors = [integrity._toolchain_successor("BST-CFG-0023", record, self.policy)
+                          for record in records]
+            selected = [receipt for item in successors if item
+                        for key, receipt in [item] if key == obligation]
+            self.assertEqual(current[obligation].receipt,
+                             selected[0] if selected else "bst-cfg-0023-20261129-corrective-final")
+
+    def test_transition_successors_do_not_modify_the_preserved_inventory(self):
+        import os
+        fd = os.open(EVIDENCE_ROOT.parent / "incidents" / integrity.PRESERVATION_BUNDLE_ID, os.O_RDONLY)
+        try:
+            integrity._validate_preserved_original_records(fd, self.cards, self.policy)
+            cards = dict(self.cards)
+            card = deepcopy(cards["BST-CFG-0023"])
+            cards[card.id] = card
+            records = card.row["toolchain_transition_evidence"]
+            card.row["implementation_and_validation_evidence"].append(deepcopy(records[0]))
+            with self.assertRaisesRegex(integrity.IntegrityError, "original task evidence"):
+                integrity._validate_preserved_original_records(fd, cards, self.policy)
+        finally:
+            os.close(fd)
+
+    def test_transition_successor_requires_exact_independent_binding(self):
+        records = self.cards["BST-CFG-0023"].row["toolchain_transition_evidence"]
+        self.assertEqual(len(records), 2)
+        for record in records:
+            self.assertIsNotNone(integrity._toolchain_successor("BST-CFG-0023", record, self.policy))
+        for mutate in (
+            lambda r: r["replaces_selected_receipts"].clear(),
+            lambda r: r["external_artifacts"].clear(),
+            lambda r: r.update(evidence_id="UNRELATED-EVIDENCE"),
+            lambda r: r.update(receipt_ids=["unrelated"]),
+        ):
+            cards = dict(self.cards)
+            card = deepcopy(cards["BST-CFG-0023"])
+            cards[card.id] = card
+            mutate(card.row["toolchain_transition_evidence"][0])
+            self.assertTrue(integrity.validate_registry(cards, self.policy).errors)
+        policy = deepcopy(self.policy)
+        receipt_id = records[0]["receipt_ids"][0]
+        policy["validation_evidence"][receipt_id]["claims"][0]["requires"] = {"other": "receipt"}
+        self.assertIsNone(integrity._toolchain_successor("BST-CFG-0023", records[0], policy))
 
     def test_scope_mutations_fail_closed(self):
         mutations = {
@@ -165,7 +207,7 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
         obligations = lifecycle.definitions(self.cards)
         current = lifecycle.evaluate(
             REPO, self.cards, old, obligations, self.policy["validation_evidence"],
-            report.failures_by_evidence,
+            report.failures_by_evidence, self.policy.get("toolchain_transition"),
         )
         current["BST-CFG-0023/T01"] = lifecycle.Result("STALE", "bst-cfg-0023-20261129-corrective-final")
         integrity._finalize_current_qualification(

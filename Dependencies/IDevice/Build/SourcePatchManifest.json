@@ -188,10 +188,10 @@
     "toolchain": {
       "rustc": "1.89.0",
       "cargo": "1.89.0",
-      "xcodeVersion": "27.2",
-      "xcodeBuild": "27B52",
-      "iosSDK": "27.2",
-      "iosSimulatorSDK": "27.2",
+      "xcodeVersion": "27.3",
+      "xcodeBuild": "27C47",
+      "iosSDK": "27.3",
+      "iosSimulatorSDK": "27.3",
       "cbindgenCargoCrate": "0.29.2"
     }
   },

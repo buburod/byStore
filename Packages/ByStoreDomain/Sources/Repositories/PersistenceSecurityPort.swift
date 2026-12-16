@@ -249,6 +249,43 @@ public enum IdentityLifecycleKind: String, Hashable, Sendable {
     case portableExport
     case protectedKeyCopy
     case encryptedCandidateTransfer
+    case pkcs12Import
+}
+
+/// Protected, non-authorizing evidence for the existing M06 lifecycle record. The key is
+/// carried by that record; both references are recorded before either vault write is submitted.
+@_spi(PrivateStore)
+public struct IdentityImportStagingBinding: Hashable, Codable, Sendable,
+    CustomStringConvertible, CustomDebugStringConvertible
+{
+    public let candidateID: UUID
+    public let candidateRevision: UInt64
+    public let signingKey: SigningIdentityKey
+    public let certificateReference: SecretRef
+    public let inputDigest: SHA256Digest
+    public let risks: [IdentityImportRisk]
+    public let validityNotBefore: Date
+    public let validityNotAfter: Date
+    /// An in-process candidate cannot be resumed after a restart. This is only an exact
+    /// comparison against the live candidate, never a durable deadline or authority.
+    public let candidateDeadlineUptime: UInt64
+
+    public init(candidateID: UUID, candidateRevision: UInt64, signingKey: SigningIdentityKey,
+                certificateReference: SecretRef, inputDigest: SHA256Digest, risks: [IdentityImportRisk],
+                validity: CertificateValidity, deadline: MonotonicDeadline) {
+        self.candidateID = candidateID
+        self.candidateRevision = candidateRevision
+        self.signingKey = signingKey
+        self.certificateReference = certificateReference
+        self.inputDigest = inputDigest
+        self.risks = risks
+        validityNotBefore = validity.notBefore
+        validityNotAfter = validity.notAfter
+        candidateDeadlineUptime = deadline.instant.uptimeNanoseconds
+    }
+
+    public var description: String { "IdentityImportStagingBinding(<redacted>)" }
+    public var debugDescription: String { description }
 }
 
 /// Persisted M06 lifecycle state. Unknown and partial outcomes remain nonterminal recovery
@@ -292,6 +329,7 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
     public let generations: ContextGenerations
     public let keyReference: SecretRef?
     public let protectedFile: ProtectedFileReference?
+    public let importBinding: IdentityImportStagingBinding?
     public let purpose: String?
     /// Closed export/container format captured from the M06 admission. This is a stable raw
     /// value in persistence so older lifecycle payloads can remain readable when the field is
@@ -332,7 +370,8 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
         transitionSequence: UInt64,
         commitBatchID: UUID,
         requestDigest: String,
-        committedStoreRevision: UInt64
+        committedStoreRevision: UInt64,
+        importBinding: IdentityImportStagingBinding? = nil
     ) throws {
         let validGenerations =
             (generations.account == nil || scope.accountID != nil)
@@ -381,12 +420,44 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
         }
+        if kind != .pkcs12Import, importBinding != nil {
+            throw PersistenceContractFailure.invalid(operation, scope: scope)
+        }
         if let format {
             guard ExportProtection.Format(rawValue: format) != nil else {
                 throw PersistenceContractFailure.invalid(operation, scope: scope)
             }
         }
         switch kind {
+        case .pkcs12Import:
+            guard identityID == nil, inventoryRevision == nil, scope.accountID != nil, scope.teamID != nil,
+                  scope.deviceID == nil, scope.appID == nil, scope.sourceID == nil,
+                  let keyReference, let importBinding,
+                  importBinding.candidateRevision == 1, importBinding.inputDigest.bytes.count == 32,
+                  importBinding.signingKey.keyID.rawValue == importBinding.candidateID,
+                  importBinding.signingKey.accountTeam?.accountID == scope.accountID,
+                  importBinding.signingKey.accountTeam?.appleTeamID == scope.teamID,
+                  importBinding.risks.map(\.rawValue) == importBinding.risks.map(\.rawValue).sorted(),
+                  Set(importBinding.risks).count == importBinding.risks.count,
+                  protectedFile == nil, purpose == nil, format == nil, destination == nil,
+                  recipientID == nil, leaseID == nil,
+                  importBinding.validityNotBefore.timeIntervalSince1970.isFinite,
+                  importBinding.validityNotAfter.timeIntervalSince1970.isFinite,
+                  importBinding.validityNotBefore < importBinding.validityNotAfter,
+                  importBinding.candidateDeadlineUptime > 0,
+                  [.admitted, .resourceOwned, .consentConsumed, .outcomeUnknown, .outcomePartial, .cancelled,
+                   .expired, .refused, .cleanupPending, .cleaned, .terminalConfirmed].contains(state),
+                  (state != .consentConsumed && state != .terminalConfirmed) || consentRequestID != nil,
+                  state != .terminalConfirmed || terminalReceiptID == commitBatchID,
+                  state == .terminalConfirmed || terminalReceiptID == nil,
+                  (state != .admitted && state != .resourceOwned) || consentRequestID == nil,
+                  keyReference.id == subjectID else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            try importBinding.certificateReference.validate(
+                owner: .identities, purpose: .identityCertificateMaterial, scope: scope,
+                generations: generations, protectionClass: .identityCertificateMaterial
+            )
         case .keyRetirement:
             guard let identityID, keyReference != nil, protectedFile == nil,
                   identityRevision != nil, inventoryRevision != nil, state == .revoked,
@@ -507,6 +578,7 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
         self.generations = generations
         self.keyReference = keyReference
         self.protectedFile = protectedFile
+        self.importBinding = importBinding
         self.purpose = purpose
         self.format = format
         self.destination = destination

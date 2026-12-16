@@ -5,10 +5,12 @@ import XCTest
 final class BSTIDN0009ContractTests: XCTestCase {
     func testCertificateMaterialBundleRoundTripsWithBoundedVersionedFraming() throws {
         let fixture = try StatusDomainFixture()
+        let chain = [Data([0x30, 0x02, 0x11, 0x12]), Data([0x30, 0x02, 0x21, 0x22])]
         let bundle = try IdentityCertificateMaterialBundle(
             certificateID: fixture.certificateID,
             leafDER: Data([0x30, 0x03, 0x01, 0x02, 0x03]),
-            issuerDER: Data([0x30, 0x03, 0x04, 0x05, 0x06])
+            issuerDER: Data([0x30, 0x03, 0x04, 0x05, 0x06]),
+            chainDER: chain
         )
 
         let restored = try IdentityCertificateMaterialBundle(encoded: bundle.encodedForVault())
@@ -19,7 +21,7 @@ final class BSTIDN0009ContractTests: XCTestCase {
 
     func testCertificateMaterialBundleAcceptsExactEncodedLimitAndRejectsOneByteOver() throws {
         let fixture = try StatusDomainFixture()
-        let exactLeafLength = IdentityCertificateMaterialBundle.maximumEncodedBytes - 49
+        let exactLeafLength = IdentityCertificateMaterialBundle.maximumEncodedBytes - 53
         let exact = try IdentityCertificateMaterialBundle(
             certificateID: fixture.certificateID,
             leafDER: Data(repeating: 0x30, count: exactLeafLength),
@@ -32,6 +34,25 @@ final class BSTIDN0009ContractTests: XCTestCase {
             leafDER: Data(repeating: 0x30, count: exactLeafLength + 1),
             issuerDER: Data([0x30])
         ))
+    }
+
+    func testCertificateMaterialBundleReopensLegacyV1WithoutIntermediates() throws {
+        let fixture = try StatusDomainFixture()
+        let leaf = Data([0x30, 0x01, 0x01])
+        let issuer = Data([0x30, 0x01, 0x02])
+        var legacy = Data([0x42, 0x53, 0x54, 0x43, 0x45, 0x52, 0x54, 0x01])
+        append(UInt32(leaf.count), to: &legacy)
+        append(UInt32(issuer.count), to: &legacy)
+        legacy.append(fixture.certificateID.digest.bytes)
+        legacy.append(leaf)
+        legacy.append(issuer)
+
+        let restored = try IdentityCertificateMaterialBundle(encoded: legacy)
+        XCTAssertEqual(restored.certificateID, fixture.certificateID)
+        XCTAssertEqual(restored.leafDER, leaf)
+        XCTAssertEqual(restored.issuerDER, issuer)
+        XCTAssertTrue(restored.chainDER.isEmpty)
+        XCTAssertEqual(try IdentityCertificateMaterialBundle(encoded: restored.encodedForVault()), restored)
     }
 
     func testCertificateMaterialBundleRejectsTruncationAndLengthTampering() throws {
@@ -108,6 +129,13 @@ final class BSTIDN0009ContractTests: XCTestCase {
         requireSendable(CertificateStatusEvidence.self)
         requireSendable(CertificateStatusEvaluationRequest.self)
         requireSendable(CertificateStatusEvaluationPort.self)
+    }
+
+    private func append(_ value: UInt32, to data: inout Data) {
+        data.append(UInt8((value >> 24) & 0xff))
+        data.append(UInt8((value >> 16) & 0xff))
+        data.append(UInt8((value >> 8) & 0xff))
+        data.append(UInt8(value & 0xff))
     }
 }
 

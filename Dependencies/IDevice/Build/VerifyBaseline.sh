@@ -13,6 +13,7 @@ import json
 import os
 import pathlib
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,11 @@ manifest_path, staged_root, repository_root, output_root, probe_path = map(pathl
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 upstream = manifest["upstream"]
 baseline = manifest["baseline"]
+# Verify the native projection against the canonical Apple toolchain authority.
+pins = runpy.run_path(str(repository_root / "scripts/tools.py"))["PINNED_TOOLCHAIN"]
+for native_key, pin_key in {"xcodeVersion": "xcode_version", "xcodeBuild": "xcode_build", "iosSDK": "ios_sdk_version", "iosSimulatorSDK": "simulator_sdk_version"}.items():
+    if baseline["toolchain"][native_key] != pins[pin_key]:
+        raise SystemExit("IDevice artifact verification FAILED: native baseline differs from canonical Apple toolchain")
 expected_lock = upstream["cargoLockSHA256"]
 expected_source = upstream["revision"]
 expected_archive = upstream["sourceArchiveSHA256"]

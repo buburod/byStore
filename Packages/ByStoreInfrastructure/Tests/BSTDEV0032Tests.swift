@@ -185,7 +185,9 @@ final class BSTDEV0032Tests: XCTestCase {
     func testVerifierRejectsChangedSourceAndInvalidArtifactMetadata() throws {
         #if os(macOS)
         let root = repositoryRoot
-        let sourceBuildRoot = root.appendingPathComponent("build/bst-dev-0032")
+        let sourceBuildRoot = ProcessInfo.processInfo.environment["IDevice_OUTPUT_ROOT"]
+            .map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? root.appendingPathComponent("build/bst-dev-0032")
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("BSTDEV0032-verifier-\(UUID().uuidString)", isDirectory: true)
         let fixtureRoot = scratch.appendingPathComponent("repository", isDirectory: true)
@@ -206,6 +208,13 @@ final class BSTDEV0032Tests: XCTestCase {
             currentDirectory: root
         )
         XCTAssertEqual(copySource.status, 0, copySource.output)
+
+        let fixtureScripts = fixtureRoot.appendingPathComponent("scripts", isDirectory: true)
+        try FileManager.default.createDirectory(at: fixtureScripts, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            at: root.appendingPathComponent("scripts/tools.py"),
+            to: fixtureScripts.appendingPathComponent("tools.py")
+        )
 
         let reference = root.appendingPathComponent("ref/sources/idevice")
         let fixtureReference = fixtureRoot.appendingPathComponent("ref/sources/idevice")

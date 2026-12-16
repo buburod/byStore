@@ -125,11 +125,12 @@ enum OCSPSecurityEvaluation {
         fixtureResponse: Data?
     ) async -> OCSPTrustAssessment {
         guard let digest = try? SHA256Digest(bytes: Data(SHA256.hash(data: material.leafDER))),
-              CertificateID(digest: digest) == material.certificateID else {
+              CertificateID(digest: digest) == material.certificateID,
+              let issuerDER = material.issuerDER else {
             return .unknown
         }
         guard let leaf = SecCertificateCreateWithData(nil, material.leafDER as CFData),
-              let issuer = SecCertificateCreateWithData(nil, material.issuerDER as CFData),
+              let issuer = SecCertificateCreateWithData(nil, issuerDER as CFData),
               let revocationPolicy = SecPolicyCreateRevocation(
                 Self.revocationOptions(isFixture: fixtureAnchors != nil)
               ) as SecPolicy? else {
@@ -168,7 +169,7 @@ enum OCSPSecurityEvaluation {
             trust: trust,
             date: date,
             expectedLeafDER: material.leafDER,
-            expectedIssuerDER: material.issuerDER
+            expectedIssuerDER: issuerDER
         )
         let gate = OCSPEvaluationCompletionGate()
         let result = await gate.wait(until: deadline) { completion in
