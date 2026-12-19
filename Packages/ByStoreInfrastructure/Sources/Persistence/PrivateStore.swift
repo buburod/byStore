@@ -440,7 +440,9 @@ public actor PrivateStore {
     ) async throws -> ProtectedIdentityDelivery {
         let scope = request.identity.scope, generations = request.identity.generations, operation = request.operation
         guard case .ready = readiness, let schema = openedSchema, let context = writerContext,
-              scope.installationID == installationID, lifecycle.kind == .portableExport,
+              scope.installationID == installationID,
+              lifecycle.kind == (request.purpose == .portableExport ? .portableExport : .protectedKeyCopy),
+              lifecycle.purpose == lifecycle.kind.rawValue,
               lifecycle.state == .handoffAuthorized, lifecycle.operation == operation,
               lifecycle.identityID == request.identity.identityID,
               lifecycle.identityRevision == request.identity.identityRevision.rawValue,
@@ -575,7 +577,7 @@ public actor PrivateStore {
     func commitIdentityExportLifecycleMutation(_ plan: OwnerMutationPlan, expectedRevision: StoreRevision) async throws -> CommitReceipt {
         guard plan.owner == .identities, plan.mutations.count == 1,
               case .upsert(.identityLifecycle(let record)) = plan.mutations[0],
-              record.kind == .portableExport, record.operation == plan.operation,
+              [.portableExport, .protectedKeyCopy].contains(record.kind), record.operation == plan.operation,
               record.scope == plan.scope, record.generations == plan.generations,
               record.commitBatchID == plan.id else {
             throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
@@ -662,7 +664,7 @@ public actor PrivateStore {
                 throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
             }
             let containsExport = plan.mutations.contains {
-                if case .upsert(.identityLifecycle(let record)) = $0 { return record.kind == .portableExport }
+                if case .upsert(.identityLifecycle(let record)) = $0 { return [.portableExport, .protectedKeyCopy].contains(record.kind) }
                 return false
             }
             guard !containsExport || identityExportLifecycleAdmission else {
@@ -900,7 +902,7 @@ public actor PrivateStore {
                                scopeBytes: scopeBytes, generationsBytes: generationsBytes,
                                expectedScopeRevision: currentRevision, schema: schema,
                                accountGenerationTransition: generationDispatch?.intent, in: context
-                           ), existing.kind == .pkcs12Import || existing.kind == .portableExport {
+                           ), [.pkcs12Import, .portableExport, .protectedKeyCopy].contains(existing.kind) {
                             // Removing or replacing this evidence would orphan protected material
                             // and could allow it to be published without the import admission.
                             throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)

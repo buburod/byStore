@@ -877,7 +877,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
             let commit: CommitReceipt
             if draft.kind == .pkcs12Import {
                 commit = try await store.commitPKCS12LifecycleMutation(plan, expectedRevision: expectedStoreRevision)
-            } else if draft.kind == .portableExport {
+            } else if [.portableExport, .protectedKeyCopy].contains(draft.kind) {
                 commit = try await store.commitIdentityExportLifecycleMutation(plan, expectedRevision: expectedStoreRevision)
             } else {
                 commit = try await store.commit(.ownerChanges(plan), expectedRevision: expectedStoreRevision)
@@ -1770,11 +1770,11 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
         // authorize another handoff. An unrelated later write must not erase the evidence of an
         // already submitted effect. The transition graph and immutable bindings are checked by
         // persistLifecycleTransition before this method is called.
-        if draft.kind == .portableExport,
+        if [.portableExport, .protectedKeyCopy].contains(draft.kind),
            [.terminalConfirmed, .outcomeUnknown, .outcomePartial, .refused, .cleanupPending, .cleaned].contains(draft.state) {
             guard let prior = try await readLifecycleRaw(operation: draft.operation, scope: draft.scope,
                     generations: draft.generations),
-                  prior.record.kind == .portableExport, prior.record.protectedFile != nil,
+                  prior.record.kind == draft.kind, prior.record.protectedFile != nil,
                   prior.record.committedStoreRevision <= currentStoreRevision.value,
                   Self.permitsLifecycleTransition(from: prior.record, to: draft) else {
                 throw IdentitiesRepositoryFailure.stale(operation: draft.operation, scope: draft.scope)
@@ -1788,7 +1788,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
                   draft.keyReference != nil else {
                 throw IdentitiesRepositoryFailure.stale(operation: draft.operation, scope: draft.scope)
             }
-            if draft.kind == .portableExport, draft.state != .admitted {
+            if [.portableExport, .protectedKeyCopy].contains(draft.kind), draft.state != .admitted {
                 guard let prior = try await readLifecycleRaw(operation: draft.operation, scope: draft.scope,
                     generations: draft.generations), prior.record.inventoryRevision == inventoryRevision,
                     prior.record.committedStoreRevision == currentStoreRevision.value else {
@@ -2038,7 +2038,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
               current.subjectID == draft.subjectID,
               current.identityID == draft.identityID,
               current.identityRevision == draft.identityRevision,
-              (current.kind != .portableExport || current.inventoryRevision == draft.inventoryRevision),
+              (![.portableExport, .protectedKeyCopy].contains(current.kind) || current.inventoryRevision == draft.inventoryRevision),
               current.scope == draft.scope,
               current.generations == draft.generations,
               preserved(current.keyReference, proposed: draft.keyReference),
@@ -2064,7 +2064,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
         case .leaseBound: allowed = [.leaseClaimed, .cancelled, .expired, .revoked, .outcomeUnknown]
         case .leaseClaimed: allowed = [.handoffAuthorized, .outcomeUnknown, .outcomePartial, .revoked]
         case .handoffAuthorized:
-            allowed = current.kind == .portableExport && draft.terminalReceiptID != nil
+            allowed = [.portableExport, .protectedKeyCopy].contains(current.kind) && draft.terminalReceiptID != nil
                 ? [.terminalConfirmed, .outcomeUnknown, .outcomePartial, .refused]
                 : [.terminalConfirmed, .outcomeUnknown, .outcomePartial]
         case .outcomeUnknown: allowed = [.terminalConfirmed, .outcomePartial, .refused]
@@ -2338,7 +2338,7 @@ extension IdentitiesRepository {
     ) async throws -> IdentityProtectedDestinationAdmission {
         let identity = request.identity, operation = request.operation
         try request.validate(at: Self.exportNow)
-        guard request.purpose == .portableExport, let files = exportFiles, exportInput != nil,
+        guard let files = exportFiles, exportInput != nil,
               certificateVault != nil, decisionPort != nil,
               schema.version >= PrivateStore.identityLifecycleWriterSchemaVersion else {
             throw IdentitiesRepositoryFailure.unavailable(scope: identity.scope)
@@ -2401,12 +2401,23 @@ extension IdentitiesRepository {
         let decision = try DecisionRequest(id: DecisionID(UUID()), operationID: operation.operationID,
             attemptID: operation.attemptID, generations: identity.generations, deadline: request.deadline,
             choices: [.approve, .reject])
-        let prompt = try IdentityExportConsentPrompt(request: decision, admission: admission, protection: protection)
         pending.state = .awaitingDecision
         pendingExports[admission.id] = pending
         do {
             try await validateLiveExport(pending, revision: pending.revision)
-            let answer = try await decisionPort.request(prompt, interaction: interaction)
+            let answer: DecisionAnswer
+            switch request.purpose {
+            case .portableExport:
+                let prompt = try IdentityExportConsentPrompt(request: decision, admission: admission, protection: protection)
+                answer = try await decisionPort.request(prompt, interaction: interaction)
+            case .protectedKeyCopy:
+                guard let policy = pending.binding.exportPolicy else {
+                    throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: identity.scope)
+                }
+                let prompt = try IdentityKeyCopyConsentPrompt(request: decision, admission: admission,
+                    protection: protection, keyPolicy: policy)
+                answer = try await decisionPort.request(prompt, interaction: interaction)
+            }
             try request.validate(at: Self.exportNow)
             let choice: DecisionChoice
             do {
@@ -2459,17 +2470,54 @@ extension IdentitiesRepository {
         }
     }
 
+    /// Reborrow the exact protected reference at the final copy boundary. Validation during
+    /// serialization cannot establish that the current key is still intrinsically exportable.
+    private func revalidateCopyKey(_ pending: PendingIdentityExport, certificate: Data) async throws {
+        let request = pending.admission.request, identity = request.identity, operation = request.operation
+        let scope = identity.scope, deadline = pending.admission.request.deadline
+        try request.validate(at: Self.exportNow)
+        guard let vault = certificateVault else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
+        let authorization = try VaultScope(owner: .identities, operation: operation, scope: scope,
+            generations: identity.generations, allowedActions: [.borrow, .release], allowedPurposes: [.signingKey],
+            deadline: deadline)
+        let borrowed = try await vault.vault(.borrow(pending.binding.keyReference, operation: operation,
+            leaseDeadline: deadline), authorization: authorization)
+        guard case .borrowed(let lease) = borrowed.outcome else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
+        let computation = IdentityExportComputation()
+        do {
+            try await vault.withBorrowedSecret(lease, authorization: authorization) { bytes in
+                do {
+                    try ProtectedPKCS12Codec.validateExportableKey(bytes, certificate: certificate,
+                        deadline: deadline, operation: operation, scope: scope)
+                    computation.succeed(Data())
+                } catch {
+                    computation.fail((error as? Failure) ?? IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope))
+                }
+            }
+        } catch {
+            _ = try? await releaseIdentityExportKeyLease(lease)
+            throw error
+        }
+        let released = try await releaseIdentityExportKeyLease(lease)
+        guard case .released(let reference) = released.outcome, reference == pending.binding.keyReference else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
+        }
+        _ = try computation.take()
+        try request.validate(at: Self.exportNow)
+    }
+
     private static func exportDraft(
         _ pending: PendingIdentityExport, state: IdentityLifecycleState,
         file: ProtectedFileReference? = nil, consent: UUID? = nil, lease: UUID? = nil,
         terminal: UUID? = nil, transition: UUID = UUID()
     ) -> IdentityLifecycleDraft {
         let request = pending.admission.request, identity = request.identity
-        return IdentityLifecycleDraft(operation: request.operation, kind: .portableExport, state: state,
+        let kind: IdentityLifecycleKind = request.purpose == .portableExport ? .portableExport : .protectedKeyCopy
+        return IdentityLifecycleDraft(operation: request.operation, kind: kind, state: state,
             subjectID: identity.identityID.rawValue, identityID: identity.identityID,
             identityRevision: identity.identityRevision.rawValue, inventoryRevision: identity.inventoryRevision.rawValue,
             scope: identity.scope, generations: identity.generations, keyReference: pending.binding.keyReference,
-            protectedFile: file, purpose: IdentityLifecycleKind.portableExport.rawValue,
+            protectedFile: file, purpose: kind.rawValue,
             format: ExportProtection.Format.pkcs12Identity.rawValue, destination: request.destination.rawValue,
             recipientID: request.recipientID, consentRequestID: consent, leaseID: lease,
             terminalReceiptID: terminal, transitionID: transition)
@@ -2494,7 +2542,7 @@ extension IdentitiesRepository {
         let admission = request.destinationAdmission
         guard let pending = pendingExports[admission.id], pending.admission == admission,
               case .approved(let approved) = pending.state, approved == request,
-              request.purpose == .portableExport, request.protection.requiresPassphrase,
+              request.protection.requiresPassphrase,
               let files = exportFiles, let vault = certificateVault, let input = exportInput,
               let passphrase = request.protection.passphrase else {
             throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
@@ -2526,7 +2574,7 @@ extension IdentitiesRepository {
 
         let vaultScope = try VaultScope(owner: .identities, operation: operation, scope: scope,
             generations: generations, allowedActions: [.borrow, .release, .export],
-            allowedPurposes: [.signingKey, .identityExport], deadline: deadline)
+            allowedPurposes: [.signingKey, request.purpose.protectionPurpose], deadline: deadline)
         // Input access uses the existing one-shot input acquisition contract. No password is
         // stored in the vault or included in the exported lease.
         let inputScope = try VaultScope(owner: .identities, operation: operation, scope: scope,
@@ -2627,6 +2675,10 @@ extension IdentitiesRepository {
             if let exportTestBarrier { await exportTestBarrier(.handoffAuthorized) }
 #endif
             try await validateLiveExport(pending, revision: authorized.currentStoreRevision)
+            if request.purpose == .protectedKeyCopy {
+                try await revalidateCopyKey(pending, certificate: material.leafDER)
+                try await validateLiveExport(pending, revision: authorized.currentStoreRevision)
+            }
             try request.validate(at: Self.exportNow)
             try lease.validate(owner: .identities, protection: request.protection, handoffID: admission.id,
                 operation: operation, scope: scope, generations: generations, at: Self.exportNow)

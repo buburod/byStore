@@ -41,7 +41,8 @@ final class BSTIDN0017Tests: XCTestCase {
             let approval = try fixture.approval(for: admission)
             let request = try IdentityProtectedTransferRequest(
                 approval: approval,
-                protection: fixture.exportProtection(destination: destination.destination, recipient: destination.recipientID)
+                protection: fixture.exportProtection(destination: destination.destination, recipient: destination.recipientID,
+                    purpose: purpose.protectionPurpose)
             )
 
             try request.validate(at: fixture.now)
@@ -126,7 +127,7 @@ final class BSTIDN0017Tests: XCTestCase {
 
         let plaintextProtection = ExportProtection(
             owner: .identities,
-            purpose: .identityExport,
+            purpose: .identityKeyCopy,
             recipientID: destination.recipientID,
             destination: destination.destination,
             format: .pkcs12Identity,
@@ -141,7 +142,7 @@ final class BSTIDN0017Tests: XCTestCase {
 
         let missingConsent = ExportProtection(
             owner: .identities,
-            purpose: .identityExport,
+            purpose: .identityKeyCopy,
             recipientID: destination.recipientID,
             destination: destination.destination,
             format: .pkcs12Identity,
@@ -156,7 +157,7 @@ final class BSTIDN0017Tests: XCTestCase {
 
         let backupOnlyDestination = ExportProtection(
             owner: .identities,
-            purpose: .identityExport,
+            purpose: .identityKeyCopy,
             recipientID: destination.recipientID,
             destination: .helperTransfer,
             format: .pkcs12Identity,
@@ -1371,11 +1372,12 @@ private struct Fixture: Sendable {
 
     func exportProtection(
         destination: ExportProtection.Destination,
-        recipient: UUID
+        recipient: UUID,
+        purpose: ProtectedValuePurpose = .identityExport
     ) -> ExportProtection {
         ExportProtection(
             owner: .identities,
-            purpose: .identityExport,
+            purpose: purpose,
             recipientID: recipient,
             destination: destination,
             format: .pkcs12Identity,

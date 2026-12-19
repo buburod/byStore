@@ -439,6 +439,14 @@ public struct IdentityCertificateMaterialBundle: Hashable, Sendable,
 public enum IdentityProtectedTransferPurpose: String, CaseIterable, Hashable, Sendable {
     case portableExport
     case protectedKeyCopy
+
+    /// A lease for one operation purpose cannot authorize the other.
+    public var protectionPurpose: ProtectedValuePurpose {
+        switch self {
+        case .portableExport: .identityExport
+        case .protectedKeyCopy: .identityKeyCopy
+        }
+    }
 }
 
 /// A presentation-proposed destination. The enum and opaque recipient ID are inputs to M06's
@@ -573,7 +581,7 @@ public struct IdentityProtectedTransferRequest: Hashable, Sendable, CustomString
     public init(approval: IdentityProtectedTransferApproval, protection: ExportProtection) throws {
         let binding = approval.admission.request
         guard protection.owner == .identities,
-              protection.purpose == .identityExport,
+              protection.purpose == binding.purpose.protectionPurpose,
               protection.recipientID == binding.recipientID,
               protection.destination == binding.destination,
               protection.format == binding.format,
@@ -597,7 +605,7 @@ public struct IdentityProtectedTransferRequest: Hashable, Sendable, CustomString
         )
         let binding = approval.admission.request
         guard protection.owner == .identities,
-              protection.purpose == .identityExport,
+              protection.purpose == binding.purpose.protectionPurpose,
               protection.recipientID == binding.recipientID,
               protection.destination == binding.destination,
               protection.format == .pkcs12Identity,
@@ -621,7 +629,8 @@ public struct IdentityExportConsentPrompt: Hashable, Sendable, CustomStringConve
     public init(request: DecisionRequest, admission: IdentityProtectedDestinationAdmission,
                 protection: ExportProtection) throws {
         let binding = admission.request
-        guard request.operationID == binding.operation.operationID,
+        guard binding.purpose == .portableExport,
+              request.operationID == binding.operation.operationID,
               request.attemptID == binding.operation.attemptID,
               request.generations == binding.identity.generations,
               request.deadline == binding.deadline,
@@ -639,6 +648,44 @@ public struct IdentityExportConsentPrompt: Hashable, Sendable, CustomStringConve
     }
 
     public var description: String { "IdentityExportConsentPrompt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A distinct disclosure for one protected key-copy. The policy binds the exact key,
+/// protected reference, fingerprint and policy revision to the owner's pending decision.
+public struct IdentityKeyCopyConsentPrompt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let request: DecisionRequest
+    public let admission: IdentityProtectedDestinationAdmission
+    public let protection: ExportProtection
+    public let keyPolicy: IdentityKeyExportPolicy
+
+    public init(request: DecisionRequest, admission: IdentityProtectedDestinationAdmission,
+                protection: ExportProtection, keyPolicy: IdentityKeyExportPolicy) throws {
+        let binding = admission.request
+        guard binding.purpose == .protectedKeyCopy,
+              request.operationID == binding.operation.operationID,
+              request.attemptID == binding.operation.attemptID,
+              request.generations == binding.identity.generations,
+              request.deadline == binding.deadline, request.choices == [.approve, .reject],
+              keyPolicy.state == .exportable, keyPolicy.revision > 0,
+              keyPolicy.identityID == binding.identity.identityID,
+              keyPolicy.authorizedIdentityRevision <= binding.identity.identityRevision.rawValue else {
+            throw IdentityContractFailure.stale(operation: binding.operation, scope: binding.identity.scope)
+        }
+        try keyPolicy.keyReference.validate(owner: .identities, purpose: .signingKey, scope: binding.identity.scope,
+                                            generations: binding.identity.generations, protectionClass: .signingKey)
+        _ = try IdentityProtectedTransferRequest(
+            approval: IdentityProtectedTransferApproval(admission: admission, decisionRequest: request,
+                answer: DecisionAnswer(requestID: request.id, operationID: request.operationID,
+                    attemptID: request.attemptID, generations: request.generations, choice: .approve)),
+            protection: protection)
+        self.request = request
+        self.admission = admission
+        self.protection = protection
+        self.keyPolicy = keyPolicy
+    }
+
+    public var description: String { "IdentityKeyCopyConsentPrompt(<redacted>)" }
     public var debugDescription: String { description }
 }
 

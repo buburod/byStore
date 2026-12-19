@@ -25,6 +25,7 @@ public enum ProtectedValuePurpose: String, CaseIterable, Codable, Hashable, Send
     case identityImportPassword
     case identityCertificateMaterial
     case identityExport
+    case identityKeyCopy
     case pairingCredential
     case pairingChallenge
     case pairingExport
@@ -288,7 +289,7 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
     fileprivate func validateMode() throws {
         let ownerPurposeFormatMatches: Bool
         switch purpose {
-        case .identityExport:
+        case .identityExport, .identityKeyCopy:
             ownerPurposeFormatMatches = owner == .identities && format == .pkcs12Identity
         case .pairingExport:
             ownerPurposeFormatMatches = owner == .pairing && format == .pairingRecord

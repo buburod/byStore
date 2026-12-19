@@ -1873,7 +1873,8 @@ final class BSTIDN0011InfrastructureTests: XCTestCase {
         fault: ProtectedFileFaultPoint? = nil, disconnectedLease: Bool = false, changeRecipientAtReadback: Bool = false,
         revokeAtReadback: Bool = false, initialPolicy: IdentityKeyExportability? = .exportable,
         policyDecision: IDN11Decisions.Mode = .approve, lifecycle: IdentityLifecycleStatus = .retainedLocalOnly,
-        password: Data = Data("synthetic-export-password".utf8)
+        password: Data = Data("synthetic-export-password".utf8),
+        purpose: IdentityProtectedTransferPurpose = .portableExport
     ) async throws -> Owner {
         let fixture = try P12Fixture(), context = fixture.context()
         // The protected-file adapter deliberately rejects symlink components, including
@@ -1937,7 +1938,7 @@ final class BSTIDN0011InfrastructureTests: XCTestCase {
         let recipientID = UUID()
         let recipient = IDN11Recipient(binding: ProtectedIdentityRecipientBinding(rootID: UUID(),
             destination: .shareBridge, recipientID: recipientID, scope: context.scope,
-            generations: context.generations, deadline: context.deadline), mode: delivery)
+            generations: context.generations, deadline: context.deadline, purpose: purpose), mode: delivery)
         let files = ProtectedFileStore(rootURL: physicalRoot.appendingPathComponent("files"),
             installationID: context.scope.installationID, identityRecipient: recipient,
             exportLeases: disconnectedLease ? ProtectedFileExportLeaseRegistry(clock: P12TestClock()) : registry,
@@ -1960,9 +1961,9 @@ final class BSTIDN0011InfrastructureTests: XCTestCase {
                 state: initialPolicy, ownerScope: ownerScope, deadline: context.deadline)
             reference = try await repository.changeKeyExportability(change, interaction: .foreground)
         } else { reference = initialReference }
-        let request = try IdentityProtectedDestinationRequest(identity: reference, operation: operation, purpose: .portableExport,
+        let request = try IdentityProtectedDestinationRequest(identity: reference, operation: operation, purpose: purpose,
             destination: .shareBridge, recipientID: recipientID, deadline: context.deadline)
-        let protection = ExportProtection(owner: .identities, purpose: .identityExport, recipientID: recipientID,
+        let protection = ExportProtection(owner: .identities, purpose: purpose.protectionPurpose, recipientID: recipientID,
             destination: .shareBridge, format: .pkcs12Identity, mode: .encrypted, explicitConsent: true,
             requiresPassphrase: true, passphrase: secret)
         return Owner(repository: repository, store: store, schema: schema, recipient: recipient, decisions: decisions,
@@ -2461,6 +2462,202 @@ final class BSTIDN0011InfrastructureTests: XCTestCase {
         XCTAssertEqual(owner.recipient.count, 0)
     }
 
+    func testProtectedKeyCopyUsesDistinctConsentAndVerifiedEncryptedProfile() async throws {
+        for status in [IdentityLifecycleStatus.active, .retainedLocalOnly] {
+            let owner = try await makeOwner(lifecycle: status, purpose: .protectedKeyCopy)
+            let before = try await binding(owner)
+            let approvedRequest = try await approved(owner)
+            let receipt = try await owner.repository.transferProtectedIdentity(approvedRequest)
+            XCTAssertEqual(receipt.purpose, .protectedKeyCopy)
+            XCTAssertEqual(receipt.identity, owner.request.identity)
+            XCTAssertEqual(receipt.operation, owner.request.operation)
+            let output = try XCTUnwrap(owner.recipient.output)
+            try assertCanonicalExportProfile(output)
+            var imported: CFArray?
+            XCTAssertEqual(SecPKCS12Import(output as CFData,
+                [kSecImportExportPassphrase as String: "synthetic-export-password"] as CFDictionary, &imported), errSecSuccess)
+            XCTAssertEqual(imported.map(CFArrayGetCount), 1)
+            var wrong: CFArray?
+            XCTAssertNotEqual(SecPKCS12Import(output as CFData,
+                [kSecImportExportPassphrase as String: "wrong-password"] as CFDictionary, &wrong), errSecSuccess)
+            let record = try await lifecycle(owner)
+            XCTAssertEqual(record?.kind, .protectedKeyCopy)
+            XCTAssertEqual(record?.purpose, IdentityLifecycleKind.protectedKeyCopy.rawValue)
+            XCTAssertEqual(record?.state, .cleaned)
+            XCTAssertEqual(record?.terminalReceiptID, receipt.id)
+            XCTAssertEqual(record?.leaseID, receipt.exportLeaseID)
+            let after = try await binding(owner)
+            XCTAssertEqual(after, before)
+            await expectFailure(.userRejected) { _ = try await owner.repository.transferProtectedIdentity(approvedRequest) }
+            XCTAssertEqual(owner.recipient.count, 1)
+        }
+    }
+
+    func testProtectedKeyCopyRejectsCrossPurposeConsentAndLeases() async throws {
+        for purpose in IdentityProtectedTransferPurpose.allCases {
+            let owner = try await makeOwner(purpose: purpose)
+            let approvedRequest = try await approved(owner)
+            let p = owner.protection
+            let otherPurpose: IdentityProtectedTransferPurpose = purpose == .portableExport ? .protectedKeyCopy : .portableExport
+            let wrong = ExportProtection(owner: p.owner, purpose: otherPurpose.protectionPurpose, recipientID: p.recipientID,
+                destination: p.destination, format: p.format, mode: p.mode, explicitConsent: true,
+                requiresPassphrase: true, passphrase: p.passphrase)
+            XCTAssertThrowsError(try IdentityProtectedTransferRequest(approval: approvedRequest.approval, protection: wrong))
+            if purpose == .protectedKeyCopy {
+                XCTAssertThrowsError(try IdentityExportConsentPrompt(request: approvedRequest.approval.decisionRequest,
+                    admission: approvedRequest.destinationAdmission, protection: p))
+            }
+            let now = P12TestClock().now()
+            let lease = try ExportLease(id: UUID(), stagedOutputID: UUID(), rootID: UUID(),
+                handoffID: approvedRequest.destinationAdmission.id, owner: .identities, protection: p,
+                operation: owner.request.operation, scope: owner.request.identity.scope,
+                generations: owner.request.identity.generations, deadline: owner.request.deadline, issuedAt: now)
+            XCTAssertThrowsError(try lease.validate(owner: .identities, protection: wrong,
+                handoffID: approvedRequest.destinationAdmission.id, operation: owner.request.operation,
+                scope: owner.request.identity.scope, generations: owner.request.identity.generations, at: now))
+            XCTAssertEqual(owner.recipient.count, 0)
+        }
+    }
+
+    func testProtectedKeyCopyRequiresPolicyAndCurrentMaterial() async throws {
+        for policy in [nil, IdentityKeyExportability.nonExportable] {
+            let owner = try await makeOwner(initialPolicy: policy, purpose: .protectedKeyCopy)
+            let before = try await binding(owner)
+            await expectFailure(.userRejected) { _ = try await owner.repository.admitProtectedDestination(owner.request) }
+            let after = try await binding(owner)
+            XCTAssertEqual(before, after)
+            XCTAssertEqual(owner.recipient.count, 0)
+        }
+        let revoked = try await makeOwner(lifecycle: .revoked, purpose: .protectedKeyCopy)
+        await expectFailure(.userRejected) { _ = try await revoked.repository.admitProtectedDestination(revoked.request) }
+        let opaque = try await makeOwner(purpose: .protectedKeyCopy)
+        let approvedRequest = try await approved(opaque)
+        opaque.keychain.replaceSigningKeyForTest(Data("synthetic-nonextractable-key-handle".utf8))
+        do { _ = try await opaque.repository.transferProtectedIdentity(approvedRequest); XCTFail("Unusable key delivered") }
+        catch is Failure { }
+        XCTAssertEqual(opaque.recipient.count, 0)
+    }
+
+    func testProtectedKeyCopyRejectsStalePolicyAtEverySuspension() async throws {
+        do {
+            let owner = try await makeOwner(purpose: .protectedKeyCopy)
+            let barrier = IDN11Barrier()
+            await owner.decisions.pauseExport(at: barrier)
+            let admission = try await owner.repository.admitProtectedDestination(owner.request)
+            let task = Task { try await owner.repository.authorizeProtectedTransfer(admission, protection: owner.protection, interaction: .foreground) }
+            await barrier.waitFor(1)
+            _ = try await owner.repository.changeKeyExportability(change(owner, state: .nonExportable), interaction: .foreground)
+            await barrier.release()
+            do { _ = try await task.value; XCTFail("Stale consent accepted") }
+            catch let failure as Failure { XCTAssertEqual(failure.code, .staleGeneration) }
+            XCTAssertEqual(owner.recipient.count, 0)
+        }
+        for point in [IdentitiesRepository.ExportTestPoint.serialized, .leaseBound, .handoffAuthorized] {
+            let owner = try await makeOwner(purpose: .protectedKeyCopy)
+            let approvedRequest = try await approved(owner)
+            let barrier = IDN11Barrier()
+            await owner.repository.setExportTestBarrier { observed in
+                if observed == point { await barrier.pause() }
+            }
+            let task = Task { try await owner.repository.transferProtectedIdentity(approvedRequest) }
+            await barrier.waitFor(1)
+            let current = try await currentReference(owner)
+            _ = try await owner.repository.changeKeyExportability(change(owner, reference: current, state: .nonExportable), interaction: .foreground)
+            await barrier.release()
+            do { _ = try await task.value; XCTFail("Stale policy reached handoff") }
+            catch is Failure { }
+            XCTAssertEqual(owner.recipient.count, 0)
+            let after = try await binding(owner)
+            XCTAssertEqual(after.exportability, .nonExportable)
+        }
+    }
+
+    func testProtectedKeyCopyRechecksIntrinsicKeyBeforeHandoff() async throws {
+        let owner = try await makeOwner(purpose: .protectedKeyCopy)
+        let request = try await approved(owner)
+        let barrier = IDN11Barrier()
+        await owner.repository.setExportTestBarrier { point in
+            if point == .handoffAuthorized { await barrier.pause() }
+        }
+        let task = Task { try await owner.repository.transferProtectedIdentity(request) }
+        await barrier.waitFor(1)
+        owner.keychain.replaceSigningKeyForTest(Data("synthetic-nonextractable-key-handle".utf8))
+        await barrier.release()
+        do { _ = try await task.value; XCTFail("Changed key must not reach the recipient") }
+        catch is Failure { }
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    func testProtectedKeyCopyFailuresAndRecoveryDoNotRedispatch() async throws {
+        for mode in [IDN11Recipient.Mode.partial, .unknown, .throwAfterEntry] {
+            let owner = try await makeOwner(delivery: mode, purpose: .protectedKeyCopy)
+            let request = try await approved(owner)
+            await expectFailure(mode == .partial ? .partialEffect : .unknownOutcome) {
+                _ = try await owner.repository.transferProtectedIdentity(request)
+            }
+            try await owner.store.close()
+            guard case .ready = try await owner.store.open(owner.schema) else { return XCTFail("Reopen failed") }
+            let record = try await lifecycle(owner)
+            XCTAssertEqual(record?.kind, .protectedKeyCopy)
+            XCTAssertEqual(record?.state, mode == .partial ? .outcomePartial : .outcomeUnknown)
+            XCTAssertNotNil(record?.protectedFile)
+            XCTAssertNotNil(record?.terminalReceiptID)
+            await expectFailure(.userRejected) { _ = try await owner.repository.transferProtectedIdentity(request) }
+            XCTAssertEqual(owner.recipient.count, 1)
+        }
+        for fault in [ProtectedFileFaultPoint.write, .readback, .remove] {
+            let owner = try await makeOwner(fault: fault, purpose: .protectedKeyCopy)
+            let request = try await approved(owner)
+            if fault == .remove {
+                let receipt = try await owner.repository.transferProtectedIdentity(request)
+                XCTAssertEqual(receipt.purpose, .protectedKeyCopy)
+                XCTAssertEqual(owner.recipient.count, 1)
+            } else {
+                do { _ = try await owner.repository.transferProtectedIdentity(request); XCTFail("Fault delivered") }
+                catch is Failure { }
+                XCTAssertEqual(owner.recipient.count, 0)
+            }
+        }
+    }
+
+    func testProtectedKeyCopyCancellationAndAdmissionIsolation() async throws {
+        let cancelled = try await makeOwner(decision: .cancel, purpose: .protectedKeyCopy)
+        let admission = try await cancelled.repository.admitProtectedDestination(cancelled.request)
+        let task = Task { try await cancelled.repository.authorizeProtectedTransfer(admission,
+            protection: cancelled.protection, interaction: .foreground) }
+        do { _ = try await task.value; XCTFail("Cancelled consent accepted") }
+        catch let failure as Failure { XCTAssertEqual(failure.code, .cancelled) }
+        XCTAssertEqual(cancelled.recipient.count, 0)
+
+        let owner = try await makeOwner(purpose: .protectedKeyCopy)
+        let r = owner.request
+        let wrong = try IdentityProtectedDestinationRequest(identity: r.identity, operation: r.operation,
+            purpose: .portableExport, destination: r.destination, recipientID: r.recipientID, deadline: r.deadline)
+        await expectFailure(.unavailable) { _ = try await owner.repository.admitProtectedDestination(wrong) }
+        let wrongRecipient = try IdentityProtectedDestinationRequest(identity: r.identity, operation: r.operation,
+            purpose: .protectedKeyCopy, destination: r.destination, recipientID: UUID(), deadline: r.deadline)
+        await expectFailure(.userRejected) { _ = try await owner.repository.admitProtectedDestination(wrongRecipient) }
+        let approvedRequest = try await approved(owner)
+        async let first = Self.transfer(owner.repository, approvedRequest)
+        async let second = Self.transfer(owner.repository, approvedRequest)
+        let results = await [first, second]
+        XCTAssertEqual(results.filter { if case .success = $0 { return true }; return false }.count, 1)
+        XCTAssertEqual(results.filter { if case .failure(let e) = $0 { return e.code == .userRejected }; return false }.count, 1)
+        XCTAssertEqual(owner.recipient.count, 1)
+    }
+
+    func testProtectedKeyCopyConfirmedHandoffSurvivesCancellation() async throws {
+        let owner = try await makeOwner(delivery: .confirmedThenCancel, purpose: .protectedKeyCopy)
+        let request = try await approved(owner)
+        let task = Task { try await owner.repository.transferProtectedIdentity(request) }
+        let receipt = try await task.value
+        XCTAssertEqual(receipt.purpose, .protectedKeyCopy)
+        let record = try await lifecycle(owner)
+        XCTAssertEqual(record?.terminalReceiptID, receipt.id)
+        XCTAssertEqual(record?.state, .cleaned)
+        XCTAssertEqual(owner.recipient.count, 1)
+    }
+
     private static func transfer(_ repository: IdentitiesRepository, _ request: IdentityProtectedTransferRequest)
         async -> Result<IdentityProtectedHandoffReceipt, Failure> {
         do { return .success(try await repository.transferProtectedIdentity(request)) }
@@ -2583,6 +2780,14 @@ private actor IDN11Decisions: DecisionPort {
     func request(_ prompt: IdentityImportRiskPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         answer(prompt.request, mode: .approve)
     }
+    func request(_ prompt: IdentityKeyCopyConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        XCTAssertEqual(prompt.admission.request.purpose, .protectedKeyCopy)
+        XCTAssertEqual(prompt.protection.purpose, .identityKeyCopy)
+        XCTAssertEqual(prompt.keyPolicy.identityID, prompt.admission.request.identity.identityID)
+        XCTAssertEqual(prompt.keyPolicy.state, .exportable)
+        if let exportBarrier { await exportBarrier.pause() }
+        return answer(prompt.request, mode: mode)
+    }
     func request(_ prompt: IdentityExportConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         XCTAssertEqual(prompt.admission.request.purpose, .portableExport)
         if let exportBarrier { await exportBarrier.pause() }
@@ -2609,14 +2814,15 @@ private final class IDN11Recipient: ProtectedIdentityRecipient, @unchecked Senda
         lock.withLock {
             let b = currentBinding
             currentBinding = ProtectedIdentityRecipientBinding(rootID: UUID(), destination: b.destination,
-                recipientID: b.recipientID, scope: b.scope, generations: b.generations, deadline: b.deadline)
+                recipientID: b.recipientID, scope: b.scope, generations: b.generations, deadline: b.deadline, purpose: b.purpose)
         }
     }
     var count: Int { lock.withLock { deliveries } }
     var output: Data? { lock.withLock { bytes } }
     func deliver(_ bytes: UnsafeRawBufferPointer, request: IdentityProtectedDestinationRequest) throws -> ProtectedIdentityDelivery {
-        guard request.recipientID == binding.recipientID, request.destination == binding.destination,
-              request.identity.scope == binding.scope, request.identity.generations == binding.generations else {
+        guard request.purpose == binding.purpose, request.recipientID == binding.recipientID,
+              request.destination == binding.destination, request.identity.scope == binding.scope,
+              request.identity.generations == binding.generations else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
         lock.withLock {

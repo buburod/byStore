@@ -18,7 +18,7 @@ public enum P12IdentityExportOutcome: Hashable, Sendable, CustomStringConvertibl
 }
 
 /// Coordinates a portable export without handling keys, passwords or output bytes. M06 owns
-/// admission, consent, lease consumption and the durable result. Key-copy is a separate task.
+/// admission, consent, lease consumption and the durable result. Key-copy has separate consent.
 public struct P12IdentityExport: Sendable {
     private let identities: any IdentityProtectedExportPort
     private let clock: any MonotonicClock
@@ -30,11 +30,23 @@ public struct P12IdentityExport: Sendable {
 
     public func run(_ request: IdentityProtectedDestinationRequest, protection: ExportProtection,
                     interaction: InteractionPolicy) async -> P12IdentityExportOutcome {
+        await ProtectedIdentityTransfer(identities: identities, clock: clock)
+            .run(request, protection: protection, interaction: interaction, purpose: .portableExport)
+    }
+}
+
+/// Shared orchestration only. M06 owns admission, consumption and durable handoff.
+struct ProtectedIdentityTransfer: Sendable {
+    let identities: any IdentityProtectedExportPort
+    let clock: any MonotonicClock
+
+    func run(_ request: IdentityProtectedDestinationRequest, protection: ExportProtection,
+             interaction: InteractionPolicy, purpose: IdentityProtectedTransferPurpose) async -> P12IdentityExportOutcome {
         var submitted = false
         do {
             try request.validate(at: clock.now())
-            guard request.purpose == .portableExport, protection.owner == .identities,
-                  protection.purpose == .identityExport, protection.mode == .encrypted,
+            guard request.purpose == purpose, protection.owner == .identities,
+                  protection.purpose == purpose.protectionPurpose, protection.mode == .encrypted,
                   protection.destination == request.destination, protection.recipientID == request.recipientID,
                   protection.format == .pkcs12Identity, protection.requiresPassphrase,
                   protection.passphrase != nil else { throw failure(.invalidInput, request) }
@@ -49,7 +61,7 @@ public struct P12IdentityExport: Sendable {
             submitted = true
             let receipt = try await identities.transferProtectedIdentity(approved)
             guard receipt.identity == request.identity, receipt.operation == request.operation,
-                  receipt.purpose == .portableExport, receipt.destination == request.destination,
+                  receipt.purpose == purpose, receipt.destination == request.destination,
                   receipt.recipientID == request.recipientID else {
                 return .reconciliationRequired(failure(.unknownOutcome, request))
             }

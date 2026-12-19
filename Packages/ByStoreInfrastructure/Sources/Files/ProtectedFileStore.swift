@@ -21,13 +21,16 @@ public struct ProtectedIdentityRecipientBinding: Hashable, Sendable, CustomStrin
     public let rootID: UUID
     public let destination: ExportProtection.Destination
     public let recipientID: UUID
+    public let purpose: IdentityProtectedTransferPurpose
     public let scope: Scope
     public let generations: ContextGenerations
     public let deadline: MonotonicDeadline
 
     public init(rootID: UUID, destination: ExportProtection.Destination, recipientID: UUID,
-                scope: Scope, generations: ContextGenerations, deadline: MonotonicDeadline) {
+                scope: Scope, generations: ContextGenerations, deadline: MonotonicDeadline,
+                purpose: IdentityProtectedTransferPurpose = .portableExport) {
         self.rootID = rootID; self.destination = destination; self.recipientID = recipientID
+        self.purpose = purpose
         self.scope = scope; self.generations = generations; self.deadline = deadline
     }
     public var description: String { "ProtectedIdentityRecipientBinding(<redacted>)" }
@@ -43,8 +46,17 @@ public enum ProtectedIdentityDelivery: Sendable {
 
 public protocol ProtectedIdentityRecipient: Sendable {
     var binding: ProtectedIdentityRecipientBinding { get }
+    /// Compositions must explicitly admit each supported purpose.
+    func binding(for purpose: IdentityProtectedTransferPurpose) -> ProtectedIdentityRecipientBinding?
     /// The callback is the irreversible boundary. A thrown error after entry is unknown.
     func deliver(_ bytes: UnsafeRawBufferPointer, request: IdentityProtectedDestinationRequest) throws -> ProtectedIdentityDelivery
+}
+
+public extension ProtectedIdentityRecipient {
+    func binding(for purpose: IdentityProtectedTransferPurpose) -> ProtectedIdentityRecipientBinding? {
+        let current = binding
+        return current.purpose == purpose ? current : nil
+    }
 }
 
 /// Process-local one-claim gate shared with ScopedVault. A process restart invalidates claims.
@@ -1683,12 +1695,11 @@ public actor ProtectedFileStore {
 
     func identityRecipientBinding(for request: IdentityProtectedDestinationRequest) throws -> ProtectedIdentityRecipientBinding {
         try request.validate(at: clock.now())
-        guard request.purpose == .portableExport, request.destination != .helperTransfer,
-              let recipient = identityRecipient else {
+        guard request.destination != .helperTransfer, let recipient = identityRecipient,
+              let binding = recipient.binding(for: request.purpose) else {
             throw ProtectedFileFailure.make(.unavailable, operation: request.operation, scope: request.identity.scope)
         }
-        let binding = recipient.binding
-        guard binding.destination == request.destination, binding.recipientID == request.recipientID,
+        guard binding.purpose == request.purpose, binding.destination == request.destination, binding.recipientID == request.recipientID,
               binding.scope == request.identity.scope, binding.generations == request.identity.generations,
               binding.scope.installationID == installationID, binding.rootID != Self.zeroIdentityUUID,
               binding.recipientID != Self.zeroIdentityUUID, !binding.deadline.isExpired(at: clock.now()),
@@ -1730,6 +1741,7 @@ public actor ProtectedFileStore {
               binding.rootID == lease.rootID, lease.recipientID == binding.recipientID,
               lease.destination == binding.destination, lease.operation == request.operation,
               lease.scope == request.identity.scope, lease.generations == request.identity.generations,
+              lease.purpose == request.purpose.protectionPurpose,
               lease.format == .pkcs12Identity, lease.mode == .encrypted else {
             throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
         }

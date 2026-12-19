@@ -396,6 +396,8 @@ final class BSTIDN0001Tests: XCTestCase {
         ]
 
         var currentRevision = try await store.revision(for: fixture.scope, generations: fixture.generations)
+        // A transfer retains the inventory revision admitted at its start across lifecycle writes.
+        let admittedInventoryRevision = nextInventoryRevision(after: currentRevision)
         var priorRecordRevision: UInt64?
         var finalDraft: IdentityLifecycleDraft?
         var finalBatchID: UUID?
@@ -406,7 +408,7 @@ final class BSTIDN0001Tests: XCTestCase {
             let itemDraft = draft(
                 state: item.0,
                 transitionID: item.1,
-                inventoryRevision: nextInventoryRevision(after: currentRevision),
+                inventoryRevision: admittedInventoryRevision,
                 destination: item.2,
                 recipient: item.3,
                 consent: item.4,
@@ -1031,7 +1033,7 @@ final class BSTIDN0001Tests: XCTestCase {
             subjectID: binding.identity.identityID.rawValue,
             identityID: binding.identity.identityID,
             identityRevision: binding.identity.revision.rawValue,
-            inventoryRevision: ownedRevision.value + 1,
+            inventoryRevision: admitted.inventoryRevision,
             scope: fixture.scope,
             generations: fixture.generations,
             keyReference: binding.keyReference,
