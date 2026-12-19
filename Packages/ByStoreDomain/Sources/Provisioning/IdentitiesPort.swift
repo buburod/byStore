@@ -611,6 +611,53 @@ public struct IdentityProtectedTransferRequest: Hashable, Sendable, CustomString
     public var debugDescription: String { description }
 }
 
+/// A disclosure for one M06-owned export decision. It contains no password or key material.
+/// The owner retains the exact request and consumes its answer before authorizing an export.
+public struct IdentityExportConsentPrompt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let request: DecisionRequest
+    public let admission: IdentityProtectedDestinationAdmission
+    public let protection: ExportProtection
+
+    public init(request: DecisionRequest, admission: IdentityProtectedDestinationAdmission,
+                protection: ExportProtection) throws {
+        let binding = admission.request
+        guard request.operationID == binding.operation.operationID,
+              request.attemptID == binding.operation.attemptID,
+              request.generations == binding.identity.generations,
+              request.deadline == binding.deadline,
+              request.choices == [.approve, .reject] else {
+            throw IdentityContractFailure.stale(operation: binding.operation, scope: binding.identity.scope)
+        }
+        _ = try IdentityProtectedTransferRequest(
+            approval: IdentityProtectedTransferApproval(admission: admission, decisionRequest: request,
+                answer: DecisionAnswer(requestID: request.id, operationID: request.operationID,
+                    attemptID: request.attemptID, generations: request.generations, choice: .approve)),
+            protection: protection)
+        self.request = request
+        self.admission = admission
+        self.protection = protection
+    }
+
+    public var description: String { "IdentityExportConsentPrompt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The protected-export subset of M06. Authorization is issued by the owner after a live,
+/// operation-specific decision; constructing an approval value never grants authority.
+public protocol IdentityProtectedExportPort: Sendable {
+    func admitProtectedDestination(_ request: IdentityProtectedDestinationRequest) async throws -> IdentityProtectedDestinationAdmission
+    func authorizeProtectedTransfer(_ admission: IdentityProtectedDestinationAdmission,
+        protection: ExportProtection, interaction: InteractionPolicy) async throws -> IdentityProtectedTransferRequest
+    func transferProtectedIdentity(_ request: IdentityProtectedTransferRequest) async throws -> IdentityProtectedHandoffReceipt
+}
+
+public extension IdentityProtectedExportPort {
+    func authorizeProtectedTransfer(_ admission: IdentityProtectedDestinationAdmission,
+        protection: ExportProtection, interaction: InteractionPolicy) async throws -> IdentityProtectedTransferRequest {
+        throw IdentityContractFailure.unavailable(scope: admission.request.identity.scope)
+    }
+}
+
 /// Receipt returned after M06 has revalidated and completed a protected handoff using the
 /// existing M17 ExportLease and protected-file output path. It carries no key or file bytes.
 public struct IdentityProtectedHandoffReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -1374,6 +1421,14 @@ public struct IdentityReport: Hashable, Sendable, CustomStringConvertible, Custo
         self.observedAt = observedAt
     }
 
+    /// Rebuilds the same report at a new revision without changing its identity or material.
+    public func revised(to revision: IdentityRevision) throws -> IdentityReport {
+        try IdentityReport(identityID: identityID, signingKey: signingKey, keyOwner: keyOwner,
+            scope: scope, generations: generations, revision: revision, lifecycleStatus: lifecycleStatus,
+            keyAvailability: keyAvailability, keyCorrespondence: keyCorrespondence, certificate: certificate,
+            profileMembership: profileMembership, observedAt: observedAt)
+    }
+
     public func validate(selection: IdentitySelection, policy: IdentityPolicy, at now: Date) throws {
         guard identityID == selection.identityID,
               signingKey == selection.signingKey,
@@ -1389,6 +1444,102 @@ public struct IdentityReport: Hashable, Sendable, CustomStringConvertible, Custo
     public var debugDescription: String { description }
 }
 
+/// Owner policy is independent of intrinsic key capability and of consent for an export.
+/// A missing policy on a historical binding is unestablished.
+public enum IdentityKeyExportability: String, Codable, Hashable, Sendable {
+    case unestablished
+    case nonExportable
+    case exportable
+}
+
+/// The exact M06 decision persisted alongside its key. It is not a bearer capability.
+public struct IdentityKeyExportPolicy: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let state: IdentityKeyExportability
+    public let revision: UInt64
+    public let identityID: IdentityID
+    public let signingKey: SigningIdentityKey
+    public let keyOwner: KeyOwnerScope
+    public let keyReference: SecretRef
+    public let authorizedIdentityRevision: UInt64
+
+    public init(state: IdentityKeyExportability, revision: UInt64, identity: IdentityReport, keyReference: SecretRef) throws {
+        guard state != .unestablished, revision > 0 else { throw IdentityContractFailure.invalid(scope: identity.scope) }
+        self.state = state
+        self.revision = revision
+        self.identityID = identity.identityID
+        self.signingKey = identity.signingKey
+        self.keyOwner = identity.keyOwner
+        self.keyReference = keyReference
+        self.authorizedIdentityRevision = identity.revision.rawValue
+        try validate(identity: identity, keyReference: keyReference)
+    }
+
+    public func validate(identity: IdentityReport, keyReference: SecretRef) throws {
+        guard state != .unestablished, revision > 0, authorizedIdentityRevision > 0,
+              authorizedIdentityRevision <= identity.revision.rawValue,
+              identityID == identity.identityID, signingKey == identity.signingKey,
+              keyOwner == identity.keyOwner, self.keyReference == keyReference,
+              keyReference.scope == identity.scope, keyReference.generations == identity.generations else {
+            throw IdentityContractFailure.stale(scope: identity.scope)
+        }
+    }
+
+    public var description: String { "IdentityKeyExportPolicy(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// A separate M06 policy-change request. An export consent cannot satisfy this request.
+public struct IdentityExportabilityChange: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let identity: IdentityReference
+    public let operation: OperationIdentity
+    public let state: IdentityKeyExportability
+    public let ownerScope: AccountTeamScope
+    public let deadline: MonotonicDeadline
+
+    public init(identity: IdentityReference, operation: OperationIdentity, state: IdentityKeyExportability,
+                ownerScope: AccountTeamScope, deadline: MonotonicDeadline) throws {
+        guard state != .unestablished, ownerScope.scope == identity.scope,
+              ownerScope.generations.account == identity.generations.account,
+              ownerScope.generations.team == identity.generations.team,
+              ownerScope.generations.session != nil else {
+            throw IdentityContractFailure.invalid(operation: operation, scope: identity.scope)
+        }
+        self.identity = identity
+        self.operation = operation
+        self.state = state
+        self.ownerScope = ownerScope
+        self.deadline = deadline
+    }
+
+    public var description: String { "IdentityExportabilityChange(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct IdentityExportabilityConsentPrompt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let request: DecisionRequest
+    public let change: IdentityExportabilityChange
+    public let keyReference: SecretRef
+    public let priorPolicyRevision: UInt64
+
+    public init(request: DecisionRequest, change: IdentityExportabilityChange, keyReference: SecretRef,
+                priorPolicyRevision: UInt64) throws {
+        guard request.operationID == change.operation.operationID, request.attemptID == change.operation.attemptID,
+              request.generations == change.ownerScope.generations, request.deadline == change.deadline,
+              request.choices == [.approve, .reject] else {
+            throw IdentityContractFailure.stale(operation: change.operation, scope: change.identity.scope)
+        }
+        try keyReference.validate(owner: .identities, purpose: .signingKey, scope: change.identity.scope,
+                                  generations: change.identity.generations, protectionClass: .signingKey)
+        self.request = request
+        self.change = change
+        self.keyReference = keyReference
+        self.priorPolicyRevision = priorPolicyRevision
+    }
+
+    public var description: String { "IdentityExportabilityConsentPrompt(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// Private M06-to-M17 persistence binding for one identity's protected signing key.
 /// `IdentityReport` intentionally remains free of vault references; this record keeps the exact
 /// SecretRef beside that report in the same owner transaction. It contains no key bytes and is
@@ -1397,11 +1548,15 @@ public struct IdentityKeyBindingRecord: Hashable, Sendable, CustomStringConverti
     public let identity: IdentityReport
     public let keyReference: SecretRef
     public let certificateMaterialReference: SecretRef?
+    public let exportPolicy: IdentityKeyExportPolicy?
+
+    public var exportability: IdentityKeyExportability { exportPolicy?.state ?? .unestablished }
 
     public init(
         identity: IdentityReport,
         keyReference: SecretRef,
-        certificateMaterialReference: SecretRef? = nil
+        certificateMaterialReference: SecretRef? = nil,
+        exportPolicy: IdentityKeyExportPolicy? = nil
     ) throws {
         try keyReference.validate(
             owner: .identities,
@@ -1421,7 +1576,9 @@ public struct IdentityKeyBindingRecord: Hashable, Sendable, CustomStringConverti
         }
         self.identity = identity
         self.keyReference = keyReference
+        try exportPolicy?.validate(identity: identity, keyReference: keyReference)
         self.certificateMaterialReference = certificateMaterialReference
+        self.exportPolicy = exportPolicy
     }
 
     public var description: String { "IdentityKeyBindingRecord(<redacted>)" }
@@ -2176,7 +2333,7 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
 
 /// M06 public boundary. Implementations serialize key mutations, validate frozen bindings before
 /// effects and retain last-good state until a complete, validated result is available.
-public protocol IdentitiesPort: Sendable {
+public protocol IdentitiesPort: IdentityProtectedExportPort {
     /// Enumerates one exact account/team/installation partition in bounded pages. The owner pins
     /// every page to the same collection revision and durable generations.
     func enumerate(_ request: IdentityInventoryRequest) async throws -> IdentityInventoryPage
@@ -2195,6 +2352,8 @@ public protocol IdentitiesPort: Sendable {
     func importCandidate(_ input: ProtectedIdentityInput) async throws -> IdentityCandidate
     func stageTransfer(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> OwnerApprovedIdentityBatch
     func commit(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> IdentityID
+    /// Changes a key's persisted export policy using separate verified-owner consent.
+    func changeKeyExportability(_ change: IdentityExportabilityChange, interaction: InteractionPolicy) async throws -> IdentityReference
     /// M06 is the sole authority that admits a proposed protected recipient. A destination enum,
     /// picker result, caller assertion, or recipient UUID is not itself a safe-destination decision.
     func admitProtectedDestination(
@@ -2232,6 +2391,11 @@ public extension IdentitiesPort {
     ) async throws -> IdentityCertificateMaterialRead {
         try request.validate(at: MonotonicInstant(uptimeNanoseconds: 0))
         throw IdentityContractFailure.unavailable(scope: request.identity.scope)
+    }
+
+    func changeKeyExportability(_ change: IdentityExportabilityChange, interaction: InteractionPolicy) async throws -> IdentityReference {
+        if Task.isCancelled { throw IdentityContractFailure.cancelled(operation: change.operation, scope: change.identity.scope) }
+        throw IdentityContractFailure.unavailable(scope: change.identity.scope)
     }
 
     func admitProtectedDestination(

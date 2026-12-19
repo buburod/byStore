@@ -21,6 +21,29 @@ public struct ProtectedPKCS12Codec: Sendable {
         identities = nil
     }
 
+    /// A software PKCS#8 key must be recoverable from the exact protected reference and
+    /// match its certificate. Handles and platform-restricted keys cannot satisfy this check.
+    static func validateExportableKey(_ key: UnsafeRawBufferPointer, certificate: Data,
+                                      deadline: MonotonicDeadline, operation: OperationIdentity, scope: Scope) throws {
+        let fence = OperationFence(deadline: deadline, operation: operation, scope: scope)
+        try fence.check()
+        guard !key.isEmpty, key.count <= 64 * 1024, !certificate.isEmpty, certificate.count <= 1_048_576 else {
+            throw failure(.userRejected, operation: operation, scope: scope)
+        }
+        var matches: Int32 = 0
+        var bits: UInt32 = 0
+        var isRSA: Int32 = 0
+        let status = certificate.withUnsafeBytes { cert in
+            bystore_pkcs8_matches_certificate(key.bindMemory(to: UInt8.self).baseAddress, key.count,
+                cert.bindMemory(to: UInt8.self).baseAddress, cert.count, &matches, &bits, &isRSA,
+                openSSLCheck, Unmanaged.passUnretained(fence).toOpaque())
+        }
+        try fence.check()
+        guard status == 0, matches == 1, isRSA == 1, (2048...8192).contains(bits) else {
+            throw failure(.userRejected, operation: operation, scope: scope)
+        }
+    }
+
     /// Reads one presentation-issued container and optional password, verifies it, and returns a
     /// staged M06 candidate. No active identity is changed; approval and commit remain M06 work.
     public func importCandidate(_ input: ProtectedIdentityInput) async throws -> IdentityCandidate {

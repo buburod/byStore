@@ -2691,6 +2691,7 @@ protocol IdentitiesPort: Sendable {
     func importCandidate(_ input: ProtectedIdentityInput) async throws -> IdentityCandidate
     func stageTransfer(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> OwnerApprovedIdentityBatch
     func commit(_ candidate: IdentityCandidate, authorization: ImportAuthorization) async throws -> IdentityID
+    func changeKeyExportability(_ change: IdentityExportabilityChange, interaction: InteractionPolicy) async throws -> IdentityReference
     func admitProtectedDestination(_ request: IdentityProtectedDestinationRequest) async throws -> IdentityProtectedDestinationAdmission
     func transferProtectedIdentity(_ request: IdentityProtectedTransferRequest) async throws -> IdentityProtectedHandoffReceipt
 }
@@ -2748,6 +2749,18 @@ destinations fail closed. The destination enum, picker result, caller flag, URL/
 input to this owner policy. None makes or proves a destination safe, and M06 admission does not claim that a recipient
 is trustworthy. The general clipboard is never admissible. Presentation may propose a destination but cannot classify,
 admit, cache or override its protected status.
+
+**P12 export eligibility:** M06 admits only active or retained-local-only identities with an explicitly exportable
+per-key owner policy, verified key correspondence and an exact protected certificate binding. M06 establishes policy
+through a separate verified account/team owner operation with fresh, policy-specific consent bound to the key,
+protected reference, scope, identity and policy revisions, and generations. Imported and generated keys start
+unestablished. Legacy bindings without policy remain readable and fail closed for export. An explicitly non-exportable
+owner policy can change only through a separately authorized M06 operation when the underlying key and storage
+mechanism permit export. Intrinsically non-exportable keys, including hardware-backed or platform-restricted keys,
+cannot be made exportable by owner policy. Generic persistence, reads, import, recovery and export consent cannot
+grant or transfer policy. M17 atomically persists the M06 decision under the existing identity binding and revision
+fence. The M17 adapter must have a composition-owned protected recipient bound to the exact destination, scope and
+generations. Without that endpoint, export remains unavailable.
 
 **Consent and final handoff:** M06 binds explicit consent to the exact identity and identity/inventory revisions,
 installation/account/team scope, current generations, operation/attempt, purpose, admitted destination/recipient,
@@ -3250,6 +3263,12 @@ identities and deletion. Forbidden: all unlisted feature dependencies and shared
 
 **CON-M17: ACCEPTED.** Own mechanics: private Core Data/SQLite, scoped Security vault, protected files, migrations,
 atomic DTO publish and journal/outbox/lock transactions. Domain owners retain policy and entity write authority.
+
+M17 persists the M06-authorized per-key exportability policy in the existing identity binding using the same scoped
+revision-checked transaction. The policy is bound to the identity, key, protected reference and owner. Legacy binding
+versions remain readable without an exportability grant. Generic writes and lifecycle changes cannot establish,
+remove or transfer the policy. M17 rechecks the current binding and policy at protected handoff without becoming the
+policy authority.
 
 For the M02 protected-import allocation, M17 persists only the owner-issued retained-reference metadata and its
 exact recovery binding. The deterministic codec is Infrastructure-private; protected bytes and secret material never

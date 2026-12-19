@@ -2,6 +2,13 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# Select once, then use the same validated interpreter for every subprocess.
+PYTHON="$("${BYSTORE_PYTHON-python3}" -B "$SCRIPT_DIR/IDevicePython.py" resolve)" || {
+    printf 'IDevice requires a compatible BYSTORE_PYTHON or python3 on PATH.\n' >&2
+    exit 1
+}
+export BYSTORE_PYTHON="$PYTHON" PYTHONDONTWRITEBYTECODE=1
 IDVICE_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPOSITORY_ROOT="$(cd -- "$IDVICE_ROOT/../.." && pwd)"
 MANIFEST="${IDevice_SOURCE_PATCH_MANIFEST:-$SCRIPT_DIR/SourcePatchManifest.json}"
@@ -23,7 +30,7 @@ fail() {
 }
 
 # The native baseline projects the single canonical Apple toolchain pin.
-local_pins="$(python3 - "$REPOSITORY_ROOT" "$MANIFEST" <<'PYTHON'
+local_pins="$("$PYTHON" - "$REPOSITORY_ROOT" "$MANIFEST" <<'PYTHON'
 import json, pathlib, runpy, sys
 root, manifest = map(pathlib.Path, sys.argv[1:])
 pins = runpy.run_path(str(root / "scripts/tools.py"))["PINNED_TOOLCHAIN"]
@@ -39,9 +46,9 @@ read -r EXPECTED_XCODE_VERSION EXPECTED_XCODE_BUILD EXPECTED_IOS_SDK EXPECTED_IO
 [[ -f "$CARGO_MANIFEST" && -f "$IDVICE_ROOT/Cargo.lock" && -f "$MANIFEST" ]] || fail "staged IDevice manifests or provenance manifest are missing"
 actual_lock_sha="$(shasum -a 256 "$IDVICE_ROOT/Cargo.lock" | awk '{print $1}')"
 [[ "$actual_lock_sha" == "$EXPECTED_LOCK_SHA" ]] || fail "Cargo.lock SHA256 differs from the reviewed pin"
-manifest_revision="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream"]["revision"])' "$MANIFEST")"
+manifest_revision="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream"]["revision"])' "$MANIFEST")"
 [[ "$manifest_revision" == "$EXPECTED_SOURCE_REVISION" ]] || fail "source revision in SourcePatchManifest.json is not the reviewed pin"
-manifest_archive_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream"]["sourceArchiveSHA256"])' "$MANIFEST")"
+manifest_archive_sha="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream"]["sourceArchiveSHA256"])' "$MANIFEST")"
 [[ "$manifest_archive_sha" == "$EXPECTED_SOURCE_ARCHIVE_SHA" ]] || fail "source archive digest in SourcePatchManifest.json is not the reviewed pin"
 reference_source="$REPOSITORY_ROOT/ref/sources/idevice"
 [[ "$(git -C "$reference_source" rev-parse HEAD 2>/dev/null)" == "$EXPECTED_SOURCE_REVISION" ]] || \
@@ -54,8 +61,8 @@ observed_archive_sha="$(shasum -a 256 "$source_check_root/source.tar" | awk '{pr
 [[ "$observed_archive_sha" == "$EXPECTED_SOURCE_ARCHIVE_SHA" ]] || \
     fail "pinned source archive differs from the staged provenance digest"
 mkdir "$source_check_root/upstream"
-tar -xf "$source_check_root/source.tar" -C "$source_check_root/upstream"
-python3 - "$MANIFEST" "$REPOSITORY_ROOT" "$source_check_root/upstream" <<'PY'
+"$PYTHON" -B "$SCRIPT_DIR/IDevicePython.py" extract "$source_check_root/source.tar" "$source_check_root/upstream"
+"$PYTHON" - "$MANIFEST" "$REPOSITORY_ROOT" "$source_check_root/upstream" <<'PY'
 import hashlib
 import json
 import os
@@ -118,7 +125,7 @@ if ! diff -qr -x .gitignore -x Build -x target "$source_check_root/upstream" "$I
     cat "$source_check_root/source-diff.txt" >&2
     fail "staged IDevice source differs from the pinned upstream archive outside documented staging-only paths"
 fi
-python3 - "$MANIFEST" "$IDVICE_ROOT/ffi/Cargo.toml" "$IDVICE_ROOT/Cargo.lock" <<'PY'
+"$PYTHON" - "$MANIFEST" "$IDVICE_ROOT/ffi/Cargo.toml" "$IDVICE_ROOT/Cargo.lock" <<'PY'
 import json
 import sys
 import tomllib
@@ -158,7 +165,7 @@ cargo_observed="$(cargo --version 2>&1)" || fail "cargo is unavailable"
 xcode_observed="$(xcodebuild -version 2>&1)" || fail "xcodebuild is unavailable"
 [[ "$xcode_observed" == "Xcode $EXPECTED_XCODE_VERSION"$'\n'"Build version $EXPECTED_XCODE_BUILD" ]] || fail "Xcode pin mismatch: $xcode_observed"
 
-common_features="$(python3 - "$MANIFEST" <<'PY'
+common_features="$("$PYTHON" - "$MANIFEST" <<'PY'
 import json,sys
 m=json.load(open(sys.argv[1],encoding="utf-8"))
 print(",".join(m["baseline"]["features"]["common"]))
@@ -198,7 +205,7 @@ build_target() {
     mkdir -p "$artifact_dir" "$source_copy"
     /usr/bin/rsync -a --exclude=/target/ --exclude=/Build/ --exclude=/.gitignore \
         "$IDVICE_ROOT/" "$source_copy/" || fail "unable to stage the verified source for Cargo"
-    source_tree_sha="$(python3 - "$MANIFEST" "$source_copy" <<'PY'
+    source_tree_sha="$("$PYTHON" - "$MANIFEST" "$source_copy" <<'PY'
 import hashlib
 import json
 import os
@@ -298,7 +305,7 @@ PY
             printf 'native-static-libs inspection returned %s; see %s/native-static-libs.txt\n' \
                 "$native_status" "$artifact_dir" >&2
         fi
-        post_build_source_sha="$(python3 - "$MANIFEST" "$source_copy" <<'PY'
+        post_build_source_sha="$("$PYTHON" - "$MANIFEST" "$source_copy" <<'PY'
 import hashlib
 import json
 import os
@@ -339,7 +346,7 @@ PY
     [[ -s "$header" ]] || fail "cbindgen did not produce ffi/idevice.h"
     cp "$archive" "$artifact_dir/libidevice_ffi.a"
     cp "$header" "$artifact_dir/idevice.h"
-    python3 - "$MANIFEST" "$artifact_dir" "$rust_target" "$target_name" "$sdk_name" \
+    "$PYTHON" - "$MANIFEST" "$artifact_dir" "$rust_target" "$target_name" "$sdk_name" \
         "$sdk_version" "$sdk_root" "$clang_target" "$feature_list" "$rustc_observed" \
         "$cargo_observed" "$xcode_observed" "$actual_lock_sha" "$EXPECTED_SOURCE_ARCHIVE_SHA" \
         "$source_tree_sha" "$target_name/source" "$target_name/source/ffi/Cargo.toml" \

@@ -1313,6 +1313,8 @@ private final class P12TestKeychain: ScopedVaultKeychainClient, @unchecked Senda
     }
 
     var count: Int { lock.withLock { items.count } }
+    private var signingKeyOverride: Data?
+    func replaceSigningKeyForTest(_ data: Data) { lock.withLock { signingKeyOverride = data } }
     var protectionEpoch: UInt64 { lock.withLock { revision } }
 
     func add(account: String, metadata: Data, secret: UnsafeRawBufferPointer) -> ScopedVaultKeychainAddResult {
@@ -1347,7 +1349,8 @@ private final class P12TestKeychain: ScopedVaultKeychainClient, @unchecked Senda
             guard let item = items[account] else { return .failure(errSecItemNotFound) }
             return .success(ScopedVaultKeychainRecord(
                 metadata: item.metadata,
-                secret: includeSecret ? item.secret : nil,
+                secret: includeSecret ? ((String(decoding: item.metadata, as: UTF8.self).contains("\"signingKey\"")
+                    ? signingKeyOverride : nil) ?? item.secret) : nil,
                 attributes: item.attributes
             ))
         }
@@ -1845,5 +1848,793 @@ private actor P12AdmissionBarrier: DecisionPort {
 
     func request(_ prompt: IdentityImportRiskPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         try await request(prompt.request, interaction: interaction)
+    }
+}
+
+// Exercises the real M06/M17 export path using the existing synthetic PKCS#12 fixtures.
+final class BSTIDN0011InfrastructureTests: XCTestCase {
+    private struct Owner: Sendable {
+        let repository: IdentitiesRepository
+        let store: PrivateStore
+        let schema: StoreSchema
+        let recipient: IDN11Recipient
+        let decisions: IDN11Decisions
+        let request: IdentityProtectedDestinationRequest
+        let protection: ExportProtection
+        let root: URL
+        let leaseProbe: IDN11LeaseProbe
+        let ownerScope: AccountTeamScope
+        let accounts: IDN11Accounts
+        let keychain: P12TestKeychain
+    }
+
+    private func makeOwner(
+        delivery: IDN11Recipient.Mode = .confirmed, decision: IDN11Decisions.Mode = .approve,
+        fault: ProtectedFileFaultPoint? = nil, disconnectedLease: Bool = false, changeRecipientAtReadback: Bool = false,
+        revokeAtReadback: Bool = false, initialPolicy: IdentityKeyExportability? = .exportable,
+        policyDecision: IDN11Decisions.Mode = .approve, lifecycle: IdentityLifecycleStatus = .retainedLocalOnly,
+        password: Data = Data("synthetic-export-password".utf8)
+    ) async throws -> Owner {
+        let fixture = try P12Fixture(), context = fixture.context()
+        // The protected-file adapter deliberately rejects symlink components, including
+        // macOS's /var alias. Use the OS-resolved temporary directory for this fixture.
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("BSTIDN0011-" + UUID().uuidString)
+        let physicalPath = root.path.hasPrefix("/var/") ? "/private" + root.path : root.path
+        let physicalRoot = URL(fileURLWithPath: physicalPath, isDirectory: true)
+        let schema = try StoreSchema(id: StoreSchemaID(rawValue: UUID()),
+            version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let store = PrivateStore(rootURL: root,
+            installationID: context.scope.installationID, clock: P12TestClock(), writerAuthorized: true)
+        addTeardownBlock {
+            try? await store.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let readiness = try await store.open(schema)
+        guard case .ready = readiness else {
+            XCTFail("Isolated export store did not open: \(readiness)")
+            throw CocoaError(.fileReadUnknown)
+        }
+        let namespace = IDN11Namespace()
+        let registry = ProtectedFileExportLeaseRegistry(clock: P12TestClock())
+        let leaseProbe = IDN11LeaseProbe(registry: registry)
+        let keychain = P12TestKeychain()
+        let vault = try ScopedVault(keychain: keychain, clock: P12TestClock(),
+            referenceAuthority: namespace, exportLeaseAccess: leaseProbe)
+        let decisions = IDN11Decisions(decision, policyMode: policyDecision)
+        let ownerScope = try AccountTeamScope(scope: context.scope, generations: ContextGenerations(
+            account: context.generations.account, session: SessionGeneration(rawValue: 1), team: context.generations.team))
+        let accounts = IDN11Accounts(scope: ownerScope)
+        let (input, access) = try fixture.input(container: fixture.resource("aes-256.p12"),
+            password: Data("fixture".utf8), context: context)
+        let importer = IdentitiesRepository(store: store, schema: schema, certificateVault: vault, decisionPort: decisions)
+        let candidate = try await ProtectedPKCS12Codec(inputAccess: access, identities: importer).importCandidate(input)
+        namespace.bind(candidate.stagedKey, to: candidate.signingKey.publicKeyFingerprint)
+        let identityID = try await importer.commitPKCS12Candidate(candidate, interaction: .foreground)
+        let revision = try await store.revision(for: context.scope, generations: context.generations)
+        var initialReference = try IdentityReference(identityID: identityID, scope: context.scope, generations: context.generations,
+            inventoryRevision: IdentityInventoryRevision(rawValue: revision.value + 1),
+            identityRevision: IdentityRevision(rawValue: 1))
+        if lifecycle != .retainedLocalOnly {
+            // Seed a synthetic lifecycle state through the existing internal owner lane.
+            let raw = try await store.read(owner: .identities, key: .identity(identityID), scope: context.scope, generations: context.generations)
+            guard case .identityKeyBinding(let prior)? = raw else { throw CocoaError(.fileReadCorruptFile) }
+            let r = prior.identity
+            let report = try IdentityReport(identityID: r.identityID, signingKey: r.signingKey, keyOwner: r.keyOwner,
+                scope: r.scope, generations: r.generations, revision: IdentityRevision(rawValue: r.revision.rawValue + 1),
+                lifecycleStatus: lifecycle, keyAvailability: r.keyAvailability, keyCorrespondence: r.keyCorrespondence,
+                certificate: r.certificate, profileMembership: r.profileMembership, observedAt: r.observedAt)
+            let seeded = try IdentityKeyBindingRecord(identity: report, keyReference: prior.keyReference,
+                certificateMaterialReference: prior.certificateMaterialReference)
+            let op = OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID()))
+            let plan = try OwnerMutationPlan(id: UUID(), owner: .identities, operation: op, scope: context.scope,
+                generations: context.generations, deadline: context.deadline, mutations: [.upsert(.identityKeyBinding(seeded))])
+            _ = try await store.commitIdentityCertificateMaterialMutation(plan, expectedRevision: revision)
+            let updated = try await store.revision(for: context.scope, generations: context.generations)
+            initialReference = try IdentityReference(identityID: identityID, scope: context.scope, generations: context.generations,
+                inventoryRevision: IdentityInventoryRevision(rawValue: updated.value + 1), identityRevision: report.revision)
+        }
+        let operation = OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID()))
+        let recipientID = UUID()
+        let recipient = IDN11Recipient(binding: ProtectedIdentityRecipientBinding(rootID: UUID(),
+            destination: .shareBridge, recipientID: recipientID, scope: context.scope,
+            generations: context.generations, deadline: context.deadline), mode: delivery)
+        let files = ProtectedFileStore(rootURL: physicalRoot.appendingPathComponent("files"),
+            installationID: context.scope.installationID, identityRecipient: recipient,
+            exportLeases: disconnectedLease ? ProtectedFileExportLeaseRegistry(clock: P12TestClock()) : registry,
+            clock: P12TestClock(), fault: { point in
+                if changeRecipientAtReadback, point == .readback { recipient.changeBinding() }
+                if revokeAtReadback, point == .readback { leaseProbe.revokeClaim() }
+                if delivery == .confirmedThenDamage, point == .identityHandoffReadback { return EIO }
+                return point == fault ? EIO : nil
+            })
+        let secret = SecretInput(id: UUID(), issuer: .appPresentation, intendedConsumer: .identities,
+            purpose: .exportPassphrase, operation: operation, scope: context.scope,
+            generations: context.generations, deadline: context.deadline)
+        let passwordAccess = P12TestInputAccess(values: [secret.id: password])
+        let repository = IdentitiesRepository(store: store, schema: schema, certificateVault: vault,
+            decisionPort: decisions, exportFiles: files, exportInput: passwordAccess, accounts: accounts)
+        let reference: IdentityReference
+        if let initialPolicy {
+            let change = try IdentityExportabilityChange(identity: initialReference,
+                operation: OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID())),
+                state: initialPolicy, ownerScope: ownerScope, deadline: context.deadline)
+            reference = try await repository.changeKeyExportability(change, interaction: .foreground)
+        } else { reference = initialReference }
+        let request = try IdentityProtectedDestinationRequest(identity: reference, operation: operation, purpose: .portableExport,
+            destination: .shareBridge, recipientID: recipientID, deadline: context.deadline)
+        let protection = ExportProtection(owner: .identities, purpose: .identityExport, recipientID: recipientID,
+            destination: .shareBridge, format: .pkcs12Identity, mode: .encrypted, explicitConsent: true,
+            requiresPassphrase: true, passphrase: secret)
+        return Owner(repository: repository, store: store, schema: schema, recipient: recipient, decisions: decisions,
+            request: request, protection: protection, root: root, leaseProbe: leaseProbe,
+            ownerScope: ownerScope, accounts: accounts, keychain: keychain)
+    }
+
+    private func approved(_ owner: Owner) async throws -> IdentityProtectedTransferRequest {
+        let admission = try await owner.repository.admitProtectedDestination(owner.request)
+        return try await owner.repository.authorizeProtectedTransfer(admission, protection: owner.protection, interaction: .foreground)
+    }
+
+    private func lifecycle(_ owner: Owner) async throws -> IdentityLifecycleRecord? {
+        let request = owner.request
+        guard let value = try await owner.store.readHistorical(owner: .identities, key: .identityLifecycle(request.operation),
+            scope: request.identity.scope, generations: request.identity.generations) else { return nil }
+        guard case .identityLifecycle(let record) = try value.valueForCurrentWork() else { return nil }
+        return record
+    }
+
+    private func expectFailure(_ code: FailureCode, _ work: () async throws -> Void,
+                               file: StaticString = #filePath, line: UInt = #line) async {
+        do { try await work(); XCTFail("Expected typed rejection", file: file, line: line) }
+        catch let failure as Failure {
+            XCTAssertEqual(failure.code, code, file: file, line: line)
+            XCTAssertFalse(String(reflecting: failure).contains("synthetic-export-password"), file: file, line: line)
+        } catch { XCTFail("Expected Failure, got \(type(of: error))", file: file, line: line) }
+    }
+
+    func testLegacyIdentityCannotAcquireExportabilityFromOperationConsent() async throws {
+        let owner = try await makeOwner(initialPolicy: nil)
+        let before = try await binding(owner)
+        try await owner.store.close()
+        guard case .ready = try await owner.store.open(owner.schema) else { return XCTFail("Reopen failed") }
+        let reopened = try await binding(owner)
+        XCTAssertEqual(reopened, before)
+        XCTAssertEqual(reopened.exportability, .unestablished)
+        await expectFailure(.userRejected) {
+            _ = try await owner.repository.admitProtectedDestination(owner.request)
+        }
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    private func change(_ owner: Owner, reference: IdentityReference? = nil,
+                        state: IdentityKeyExportability) throws -> IdentityExportabilityChange {
+        try IdentityExportabilityChange(identity: reference ?? owner.request.identity,
+            operation: OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID())),
+            state: state, ownerScope: owner.ownerScope, deadline: owner.request.deadline)
+    }
+
+    private func binding(_ owner: Owner) async throws -> IdentityKeyBindingRecord {
+        let identity = owner.request.identity
+        let record = try await owner.store.read(owner: .identities, key: .identity(identity.identityID),
+            scope: identity.scope, generations: identity.generations)
+        guard case .identityKeyBinding(let value)? = record else { throw CocoaError(.fileReadCorruptFile) }
+        return value
+    }
+
+    private func currentReference(_ owner: Owner) async throws -> IdentityReference {
+        let value = try await binding(owner), identity = owner.request.identity
+        let revision = try await owner.store.revision(for: identity.scope, generations: identity.generations)
+        return try IdentityReference(identityID: identity.identityID, scope: identity.scope, generations: identity.generations,
+            inventoryRevision: IdentityInventoryRevision(rawValue: revision.value + 1), identityRevision: value.identity.revision)
+    }
+
+    func testExportEligibilityRequiresPolicyConsentAndLifecycle() async throws {
+        let active = try await makeOwner(lifecycle: .active)
+        let approvedRequest = try await approved(active)
+        _ = try await active.repository.transferProtectedIdentity(approvedRequest)
+        XCTAssertEqual(active.recipient.count, 1)
+        let rejectedConsent = try await makeOwner(decision: .reject, lifecycle: .active)
+        let admission = try await rejectedConsent.repository.admitProtectedDestination(rejectedConsent.request)
+        await expectFailure(.userRejected) {
+            _ = try await rejectedConsent.repository.authorizeProtectedTransfer(admission, protection: rejectedConsent.protection, interaction: .foreground)
+        }
+        XCTAssertEqual(rejectedConsent.recipient.count, 0)
+        let revoked = try await makeOwner(lifecycle: .revoked)
+        await expectFailure(.userRejected) { _ = try await revoked.repository.admitProtectedDestination(revoked.request) }
+        XCTAssertEqual(revoked.recipient.count, 0)
+    }
+
+    func testRetirementPreservesUnestablishedAndRestrictivePolicy() async throws {
+        for initial in [nil, IdentityKeyExportability.nonExportable] {
+            let owner = try await makeOwner(initialPolicy: initial)
+            let prior = try await binding(owner), identity = owner.request.identity
+            let revision = try await owner.store.revision(for: identity.scope, generations: identity.generations)
+            let op = try change(owner, state: .exportable).operation
+            let receipt = try await owner.repository.tombstone(identityID: identity.identityID, scope: identity.scope,
+                generations: identity.generations, expectedStoreRevision: revision,
+                expectedRecordRevision: prior.identity.revision.rawValue, batchID: UUID(), operation: op,
+                deadline: owner.request.deadline, observedAt: Date())
+            XCTAssertEqual(receipt.certainty, .confirmed)
+            try await owner.store.close()
+            guard case .ready = try await owner.store.open(owner.schema) else { return XCTFail("Reopen failed") }
+            let retired = try await binding(owner)
+            XCTAssertEqual(retired.identity.lifecycleStatus, .deleted)
+            XCTAssertEqual(retired.exportPolicy, prior.exportPolicy)
+            XCTAssertEqual(retired.keyReference, prior.keyReference)
+            XCTAssertEqual(retired.certificateMaterialReference, prior.certificateMaterialReference)
+        }
+    }
+
+    func testPolicyConsentAndVerifiedOwnerAreIndependentOfExportConsent() async throws {
+        let denied = try await makeOwner(initialPolicy: nil, policyDecision: .reject)
+        let before = try await binding(denied)
+        let changeRequest = try change(denied, state: .exportable)
+        await expectFailure(.userRejected) { _ = try await denied.repository.changeKeyExportability(changeRequest, interaction: .foreground) }
+        let after = try await binding(denied)
+        XCTAssertEqual(before, after)
+        XCTAssertEqual(after.exportability, .unestablished)
+        await expectFailure(.userRejected) { _ = try await denied.repository.admitProtectedDestination(denied.request) }
+
+        let mismatch = try await makeOwner(initialPolicy: nil, policyDecision: .mismatch)
+        let mismatchChange = try change(mismatch, state: .nonExportable)
+        await expectFailure(.staleGeneration) { _ = try await mismatch.repository.changeKeyExportability(mismatchChange, interaction: .foreground) }
+        let mismatchBinding = try await binding(mismatch)
+        XCTAssertEqual(mismatchBinding.exportability, .unestablished)
+
+        let unavailable = try await makeOwner(initialPolicy: nil)
+        await unavailable.accounts.setAvailable(false)
+        do {
+            _ = try await unavailable.repository.changeKeyExportability(change(unavailable, state: .exportable), interaction: .foreground)
+            XCTFail("An unavailable owner session cannot change policy")
+        } catch { }
+        let unavailableBinding = try await binding(unavailable)
+        XCTAssertEqual(unavailableBinding.exportability, .unestablished)
+    }
+
+    func testPolicyTransitionsPersistAndNeverChangeKeyMaterial() async throws {
+        let owner = try await makeOwner(initialPolicy: .nonExportable)
+        let initial = try await binding(owner)
+        XCTAssertEqual(initial.exportability, .nonExportable)
+        await expectFailure(.userRejected) { _ = try await owner.repository.admitProtectedDestination(owner.request) }
+        let grant = try await owner.repository.changeKeyExportability(change(owner, state: .exportable), interaction: .foreground)
+        let granted = try await binding(owner)
+        XCTAssertEqual(granted.exportability, .exportable)
+        XCTAssertEqual(granted.exportPolicy?.revision, 2)
+        XCTAssertEqual(granted.identity.identityID, initial.identity.identityID)
+        XCTAssertEqual(granted.keyReference, initial.keyReference)
+        XCTAssertEqual(granted.certificateMaterialReference, initial.certificateMaterialReference)
+        try await owner.store.close()
+        guard case .ready = try await owner.store.open(owner.schema) else { return XCTFail("Reopen failed") }
+        let reopened = try await binding(owner)
+        XCTAssertEqual(reopened, granted)
+        let restricted = try await owner.repository.changeKeyExportability(change(owner, reference: grant, state: .nonExportable), interaction: .foreground)
+        let final = try await binding(owner)
+        XCTAssertEqual(final.exportability, .nonExportable)
+        XCTAssertEqual(final.exportPolicy?.revision, 3)
+        XCTAssertEqual(final.keyReference, initial.keyReference)
+        XCTAssertEqual(final.certificateMaterialReference, initial.certificateMaterialReference)
+        XCTAssertEqual(restricted.identityRevision.rawValue, grant.identityRevision.rawValue + 1)
+    }
+
+    func testIntrinsicKeyRestrictionCannotBeOverridden() async throws {
+        let owner = try await makeOwner(initialPolicy: .nonExportable)
+        let before = try await binding(owner)
+        // An opaque platform handle is not an extractable PKCS#8 private key.
+        owner.keychain.replaceSigningKeyForTest(Data("synthetic-hardware-key-handle".utf8))
+        let request = try change(owner, state: .exportable)
+        await expectFailure(.userRejected) { _ = try await owner.repository.changeKeyExportability(request, interaction: .foreground) }
+        let after = try await binding(owner)
+        XCTAssertEqual(after, before)
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    func testGenericPersistenceCannotGrantRemoveOrTransferPolicy() async throws {
+        let owner = try await makeOwner(initialPolicy: .nonExportable)
+        let before = try await binding(owner), ref = owner.request.identity
+        let revision = try await owner.store.revision(for: ref.scope, generations: ref.generations)
+        let next = try before.identity.revised(to: IdentityRevision(rawValue: before.identity.revision.rawValue + 1))
+        let forged = try IdentityKeyExportPolicy(state: .exportable, revision: 2, identity: next, keyReference: before.keyReference)
+        let proposed = try IdentityKeyBindingRecord(identity: next, keyReference: before.keyReference,
+            certificateMaterialReference: before.certificateMaterialReference, exportPolicy: forged)
+        let operation = try change(owner, state: .exportable).operation
+        await expectFailure(.userRejected) {
+            _ = try await owner.repository.save(proposed, batchID: UUID(), operation: operation,
+                expectedStoreRevision: revision, expectedIdentityRevision: before.identity.revision, deadline: owner.request.deadline)
+        }
+        let plan = try OwnerMutationPlan(id: UUID(), owner: .identities, operation: operation, scope: ref.scope,
+            generations: ref.generations, deadline: owner.request.deadline, mutations: [.upsert(.identityKeyBinding(proposed))])
+        await expectFailure(.userRejected) { _ = try await owner.store.commit(.ownerChanges(plan), expectedRevision: revision) }
+        // Even the certificate-material lane cannot modify policy.
+        await expectFailure(.userRejected) { _ = try await owner.store.commitIdentityCertificateMaterialMutation(plan, expectedRevision: revision) }
+        let removed = try IdentityKeyBindingRecord(identity: next, keyReference: before.keyReference,
+            certificateMaterialReference: before.certificateMaterialReference)
+        await expectFailure(.userRejected) {
+            _ = try await owner.repository.save(removed, batchID: UUID(), operation: operation,
+                expectedStoreRevision: revision, expectedIdentityRevision: before.identity.revision, deadline: owner.request.deadline)
+        }
+        let otherRef = SecretRef(id: UUID(), owner: .identities, purpose: .signingKey, scope: ref.scope,
+            generations: ref.generations, protectionClass: .signingKey)
+        XCTAssertThrowsError(try IdentityKeyBindingRecord(identity: next, keyReference: otherRef,
+            certificateMaterialReference: before.certificateMaterialReference, exportPolicy: forged))
+        let otherScope = try Scope(installationID: InstallationID(rawValue: UUID()),
+            accountID: ref.scope.accountID, teamID: ref.scope.teamID)
+        let otherReport = try IdentityReport(identityID: next.identityID, signingKey: next.signingKey,
+            keyOwner: next.keyOwner, scope: otherScope, generations: next.generations, revision: next.revision,
+            lifecycleStatus: next.lifecycleStatus, keyAvailability: next.keyAvailability,
+            keyCorrespondence: next.keyCorrespondence, certificate: next.certificate,
+            profileMembership: next.profileMembership, observedAt: next.observedAt)
+        let otherScopeRef = SecretRef(id: before.keyReference.id, owner: .identities, purpose: .signingKey,
+            scope: otherScope, generations: next.generations, protectionClass: .signingKey)
+        XCTAssertThrowsError(try IdentityKeyBindingRecord(identity: otherReport, keyReference: otherScopeRef,
+            exportPolicy: forged))
+        let after = try await binding(owner)
+        XCTAssertEqual(after, before)
+    }
+
+    func testPolicyChangeInvalidatesConsentAndEveryHandoffFence() async throws {
+        do {
+            let owner = try await makeOwner()
+            let barrier = IDN11Barrier()
+            await owner.decisions.pauseExport(at: barrier)
+            let admission = try await owner.repository.admitProtectedDestination(owner.request)
+            let task = Task { try await owner.repository.authorizeProtectedTransfer(admission, protection: owner.protection, interaction: .foreground) }
+            await barrier.waitFor(1)
+            _ = try await owner.repository.changeKeyExportability(change(owner, state: .nonExportable), interaction: .foreground)
+            await barrier.release()
+            do { _ = try await task.value; XCTFail("Stale consent accepted") }
+            catch let failure as Failure { XCTAssertEqual(failure.code, .staleGeneration) }
+            XCTAssertEqual(owner.recipient.count, 0)
+        }
+        for point in [IdentitiesRepository.ExportTestPoint.serialized, .leaseBound, .handoffAuthorized] {
+            let owner = try await makeOwner()
+            let approvedRequest = try await approved(owner)
+            let barrier = IDN11Barrier()
+            await owner.repository.setExportTestBarrier { observed in
+                if observed == point { await barrier.pause() }
+            }
+            let task = Task { try await owner.repository.transferProtectedIdentity(approvedRequest) }
+            await barrier.waitFor(1)
+            let current = try await currentReference(owner)
+            _ = try await owner.repository.changeKeyExportability(change(owner, reference: current, state: .nonExportable), interaction: .foreground)
+            await barrier.release()
+            do { _ = try await task.value; XCTFail("Stale policy reached handoff") }
+            catch is Failure { }
+            XCTAssertEqual(owner.recipient.count, 0)
+            let persisted = try await binding(owner)
+            XCTAssertEqual(persisted.exportability, .nonExportable)
+        }
+    }
+
+    func testOwnerAuthorityIsRecheckedAfterPolicyConsent() async throws {
+        let owner = try await makeOwner(initialPolicy: nil)
+        let before = try await binding(owner)
+        let barrier = IDN11Barrier()
+        await owner.decisions.pausePolicy(at: barrier)
+        let request = try change(owner, state: .exportable)
+        let task = Task { try await owner.repository.changeKeyExportability(request, interaction: .foreground) }
+        await barrier.waitFor(1)
+        await owner.accounts.setAvailable(false)
+        await barrier.release()
+        do { _ = try await task.value; XCTFail("Revoked owner session granted policy") }
+        catch is CocoaError { }
+        let after = try await binding(owner)
+        XCTAssertEqual(after, before)
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    func testUnknownPolicyCommitDoesNotRedispatchOrReplaceMaterial() async throws {
+        for fault in [PrivateStoreFault.unknownBeforeSave, .unknownAfterSave] {
+            let owner = try await makeOwner(initialPolicy: nil)
+            let before = try await binding(owner)
+            let request = try change(owner, state: .exportable)
+            await owner.store.armFaultForTesting(fault)
+            await expectFailure(.unknownOutcome) {
+                _ = try await owner.repository.changeKeyExportability(request, interaction: .foreground)
+            }
+            try await owner.store.close()
+            guard case .ready = try await owner.store.open(owner.schema) else { return XCTFail("Reopen failed") }
+            let after = try await binding(owner)
+            XCTAssertEqual(after.keyReference, before.keyReference)
+            XCTAssertEqual(after.certificateMaterialReference, before.certificateMaterialReference)
+            XCTAssertEqual(after.identity.identityID, before.identity.identityID)
+            XCTAssertEqual(after.exportability, fault == .unknownAfterSave ? .exportable : .unestablished)
+            if fault == .unknownAfterSave {
+                await expectFailure(.staleGeneration) {
+                    _ = try await owner.repository.changeKeyExportability(request, interaction: .foreground)
+                }
+            }
+        }
+    }
+
+    func testConcurrentPolicyChangesHaveOneWinner() async throws {
+        let owner = try await makeOwner(initialPolicy: nil)
+        let barrier = IDN11Barrier()
+        await owner.decisions.pausePolicy(at: barrier)
+        let first = try change(owner, state: .nonExportable), second = try change(owner, state: .nonExportable)
+        let a = Task { try await owner.repository.changeKeyExportability(first, interaction: .foreground) }
+        let b = Task { try await owner.repository.changeKeyExportability(second, interaction: .foreground) }
+        await barrier.waitFor(2)
+        await barrier.release()
+        var successes = 0
+        for result in [await a.result, await b.result] {
+            switch result {
+            case .success: successes += 1
+            case .failure(let error): XCTAssertTrue(error is Failure)
+            }
+        }
+        XCTAssertEqual(successes, 1)
+        let persisted = try await binding(owner)
+        XCTAssertEqual(persisted.exportPolicy?.revision, 1)
+        XCTAssertEqual(persisted.exportability, .nonExportable)
+    }
+
+    func testRealExportIndependentProfileAndSingleUse() async throws {
+        let owner = try await makeOwner()
+        let before = try await owner.repository.read(identityID: owner.request.identity.identityID,
+            scope: owner.request.identity.scope, generations: owner.request.identity.generations)
+        let request = try await approved(owner)
+        let receipt: IdentityProtectedHandoffReceipt
+        do { receipt = try await owner.repository.transferProtectedIdentity(request) }
+        catch let failure as Failure {
+            XCTFail("Export failed with \(failure.code), backend \(failure.backendCode ?? -1)")
+            throw failure
+        }
+        XCTAssertEqual(receipt.identity, owner.request.identity)
+        XCTAssertEqual(receipt.operation, owner.request.operation)
+        XCTAssertEqual(owner.recipient.count, 1)
+        let output = try XCTUnwrap(owner.recipient.output)
+        try assertCanonicalExportProfile(output)
+        var imported: CFArray?
+        XCTAssertEqual(SecPKCS12Import(output as CFData,
+            [kSecImportExportPassphrase as String: "synthetic-export-password"] as CFDictionary, &imported), errSecSuccess)
+        XCTAssertEqual(imported.map(CFArrayGetCount), 1)
+        var wrong: CFArray?
+        XCTAssertNotEqual(SecPKCS12Import(output as CFData,
+            [kSecImportExportPassphrase as String: "wrong-password"] as CFDictionary, &wrong), errSecSuccess)
+        let record = try await lifecycle(owner)
+        XCTAssertEqual(record?.state, .cleaned)
+        XCTAssertEqual(record?.leaseID, receipt.exportLeaseID)
+        XCTAssertEqual(record?.terminalReceiptID, receipt.id)
+        await expectFailure(.userRejected) { _ = try await owner.repository.transferProtectedIdentity(request) }
+        XCTAssertEqual(owner.recipient.count, 1)
+        let after = try await owner.repository.read(identityID: owner.request.identity.identityID,
+            scope: owner.request.identity.scope, generations: owner.request.identity.generations)
+        XCTAssertEqual(after?.report, before?.report)
+        XCTAssertFalse(String(reflecting: receipt).contains(owner.request.recipientID.uuidString))
+    }
+
+    func testConsentAndDestinationFailuresLeaveIdentityAndOutputUntouched() async throws {
+        for mode in [IDN11Decisions.Mode.reject, .mismatch, .cancel] {
+            let owner = try await makeOwner(decision: mode)
+            let admission = try await owner.repository.admitProtectedDestination(owner.request)
+            let code: FailureCode = mode == .reject ? .userRejected : (mode == .cancel ? .cancelled : .staleGeneration)
+            let task = Task { () -> FailureCode? in
+                do {
+                    _ = try await owner.repository.authorizeProtectedTransfer(admission, protection: owner.protection, interaction: .foreground)
+                    return nil
+                } catch let failure as Failure { return failure.code }
+                catch { return .backendFailure }
+            }
+            let actual = await task.value
+            XCTAssertEqual(actual, code)
+            XCTAssertEqual(owner.recipient.count, 0)
+            let record = try await lifecycle(owner)
+            XCTAssertNil(record)
+        }
+        let owner = try await makeOwner()
+        let r = owner.request
+        let substituted = try IdentityProtectedDestinationRequest(identity: r.identity, operation: r.operation,
+            purpose: .portableExport, destination: .documentPicker, recipientID: r.recipientID, deadline: r.deadline)
+        await expectFailure(.userRejected) { _ = try await owner.repository.admitProtectedDestination(substituted) }
+        let wrongRecipient = try IdentityProtectedDestinationRequest(identity: r.identity, operation: r.operation,
+            purpose: .portableExport, destination: r.destination, recipientID: UUID(), deadline: r.deadline)
+        await expectFailure(.userRejected) { _ = try await owner.repository.admitProtectedDestination(wrongRecipient) }
+        let keyCopy = try IdentityProtectedDestinationRequest(identity: r.identity, operation: r.operation,
+            purpose: .protectedKeyCopy, destination: r.destination, recipientID: r.recipientID, deadline: r.deadline)
+        await expectFailure(.unavailable) { _ = try await owner.repository.admitProtectedDestination(keyCopy) }
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    func testForgedApprovalAndConcurrentConsumptionCannotDuplicateDelivery() async throws {
+        let owner = try await makeOwner()
+        let admission = try await owner.repository.admitProtectedDestination(owner.request)
+        let decision = try DecisionRequest(id: DecisionID(UUID()), operationID: owner.request.operation.operationID,
+            attemptID: owner.request.operation.attemptID, generations: owner.request.identity.generations,
+            deadline: owner.request.deadline, choices: [.approve, .reject])
+        let answer = DecisionAnswer(requestID: decision.id, operationID: decision.operationID,
+            attemptID: decision.attemptID, generations: decision.generations, choice: .approve)
+        let forged = try IdentityProtectedTransferRequest(approval: IdentityProtectedTransferApproval(
+            admission: admission, decisionRequest: decision, answer: answer), protection: owner.protection)
+        await expectFailure(.userRejected) { _ = try await owner.repository.transferProtectedIdentity(forged) }
+        let approved = try await owner.repository.authorizeProtectedTransfer(admission, protection: owner.protection, interaction: .foreground)
+        async let first = Self.transfer(owner.repository, approved)
+        async let second = Self.transfer(owner.repository, approved)
+        let results = await [first, second]
+        XCTAssertEqual(results.filter { if case .success = $0 { return true }; return false }.count, 1)
+        XCTAssertEqual(results.filter { if case .failure(let e) = $0 { return e.code == .userRejected }; return false }.count, 1)
+        XCTAssertEqual(owner.recipient.count, 1)
+    }
+
+    func testUncertainDeliveryAndCleanupFailurePreserveDurableEvidence() async throws {
+        for mode in [IDN11Recipient.Mode.partial, .unknown, .throwAfterEntry] {
+            let owner = try await makeOwner(delivery: mode)
+            let approved = try await approved(owner)
+            let code: FailureCode = mode == .partial ? .partialEffect : .unknownOutcome
+            await expectFailure(code) { _ = try await owner.repository.transferProtectedIdentity(approved) }
+            XCTAssertEqual(owner.recipient.count, 1)
+            let record = try await lifecycle(owner)
+            XCTAssertEqual(record?.state, mode == .partial ? .outcomePartial : .outcomeUnknown)
+            XCTAssertNotNil(record?.protectedFile)
+            XCTAssertNotNil(record?.terminalReceiptID)
+            await expectFailure(.userRejected) { _ = try await owner.repository.transferProtectedIdentity(approved) }
+            XCTAssertEqual(owner.recipient.count, 1)
+        }
+        let owner = try await makeOwner(fault: .remove)
+        let request = try await approved(owner)
+        _ = try await owner.repository.transferProtectedIdentity(request)
+        let record = try await lifecycle(owner)
+        XCTAssertEqual(record?.state, .cleanupPending)
+        XCTAssertNotNil(record?.protectedFile)
+        XCTAssertEqual(owner.recipient.count, 1)
+    }
+
+    func testConfirmedHandoffSurvivesCancellationAndPostReadbackFailure() async throws {
+        for mode in [IDN11Recipient.Mode.confirmedThenCancel, .confirmedThenDamage] {
+            let owner = try await makeOwner(delivery: mode)
+            let request = try await approved(owner)
+            let task = Task { try await owner.repository.transferProtectedIdentity(request) }
+            let receipt = try await task.value
+            XCTAssertEqual(receipt.operation, owner.request.operation)
+            XCTAssertEqual(owner.recipient.count, 1)
+            XCTAssertNotNil(owner.recipient.output)
+            let record = try await lifecycle(owner)
+            XCTAssertEqual(record?.terminalReceiptID, receipt.id)
+            XCTAssertEqual(record?.state, .cleaned)
+        }
+    }
+
+    func testDefinitivelyRejectedDeliveryPreservesItsTypedFailureAndCleansOnlyStagedOutput() async throws {
+        let owner = try await makeOwner(delivery: .rejected)
+        let request = try await approved(owner)
+        await expectFailure(.userRejected) { _ = try await owner.repository.transferProtectedIdentity(request) }
+        let record = try await lifecycle(owner)
+        XCTAssertEqual(record?.state, .cleaned)
+        XCTAssertNotNil(record?.terminalReceiptID)
+        XCTAssertNil(owner.recipient.output)
+        XCTAssertEqual(owner.recipient.count, 1)
+        let identity = try await owner.repository.read(identityID: owner.request.identity.identityID,
+            scope: owner.request.identity.scope, generations: owner.request.identity.generations)
+        XCTAssertNotNil(identity)
+        await expectFailure(.userRejected) { _ = try await owner.repository.transferProtectedIdentity(request) }
+        XCTAssertEqual(owner.recipient.count, 1)
+    }
+
+    func testBadPasswordAndProtectedWriteOrLeaseFailureNeverDeliver() async throws {
+        for (password, fault, disconnected): (Data, ProtectedFileFaultPoint?, Bool) in [
+            (Data(), nil, false), (Data([0x61, 0]), nil, false), (Data([0xff]), nil, false),
+            (Data("synthetic-export-password".utf8), .write, false),
+            (Data("synthetic-export-password".utf8), .readback, false),
+            (Data("synthetic-export-password".utf8), nil, true)
+        ] {
+            let owner = try await makeOwner(fault: fault, disconnectedLease: disconnected, password: password)
+            let request = try await approved(owner)
+            do { _ = try await owner.repository.transferProtectedIdentity(request); XCTFail("Expected failure") }
+            catch let failure as Failure {
+                XCTAssertFalse(String(reflecting: failure).contains("synthetic-export-password"))
+            }
+            XCTAssertEqual(owner.recipient.count, 0)
+            let record = try await lifecycle(owner)
+            XCTAssertNotEqual(record?.state, .terminalConfirmed)
+        }
+    }
+
+    func testStaleInventoryAndScopeCannotBeAdmitted() async throws {
+        let owner = try await makeOwner(), r = owner.request
+        let stale = try IdentityReference(identityID: r.identity.identityID, scope: r.identity.scope,
+            generations: r.identity.generations, inventoryRevision: IdentityInventoryRevision(rawValue: r.identity.inventoryRevision.rawValue + 1),
+            identityRevision: r.identity.identityRevision)
+        let request = try IdentityProtectedDestinationRequest(identity: stale, operation: r.operation, purpose: .portableExport,
+            destination: r.destination, recipientID: r.recipientID, deadline: r.deadline)
+        await expectFailure(.staleGeneration) { _ = try await owner.repository.admitProtectedDestination(request) }
+        let wrongGenerations = ContextGenerations(account: AccountGeneration(rawValue: 2), team: TeamGeneration(rawValue: 1))
+        let wrong = try IdentityReference(identityID: r.identity.identityID, scope: r.identity.scope,
+            generations: wrongGenerations, inventoryRevision: r.identity.inventoryRevision, identityRevision: r.identity.identityRevision)
+        let cross = try IdentityProtectedDestinationRequest(identity: wrong, operation: r.operation, purpose: .portableExport,
+            destination: r.destination, recipientID: r.recipientID, deadline: r.deadline)
+        do { _ = try await owner.repository.admitProtectedDestination(cross); XCTFail("Cross-generation request") }
+        catch is Failure {}
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    func testRecipientBindingIsRecheckedAfterProtectedReadback() async throws {
+        let owner = try await makeOwner(changeRecipientAtReadback: true)
+        let request = try await approved(owner)
+        await expectFailure(.unknownOutcome) { _ = try await owner.repository.transferProtectedIdentity(request) }
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    func testRevokedLeaseCannotDeliverAfterProtectedReadback() async throws {
+        let owner = try await makeOwner(revokeAtReadback: true)
+        let request = try await approved(owner)
+        await expectFailure(.unknownOutcome) { _ = try await owner.repository.transferProtectedIdentity(request) }
+        XCTAssertTrue(owner.leaseProbe.didRevoke)
+        XCTAssertEqual(owner.recipient.count, 0)
+    }
+
+    private static func transfer(_ repository: IdentitiesRepository, _ request: IdentityProtectedTransferRequest)
+        async -> Result<IdentityProtectedHandoffReceipt, Failure> {
+        do { return .success(try await repository.transferProtectedIdentity(request)) }
+        catch let failure as Failure { return .failure(failure) }
+        catch { return .failure(Failure(classification: FailureClassification(domain: .system, code: .backendFailure,
+            phase: .committing, retry: .never, effectCertainty: .unavailable, recoveryAction: .none))) }
+    }
+}
+
+/// Deterministic suspension without timing-dependent sleeps.
+private actor IDN11Barrier {
+    private var arrivals = 0
+    private var released = false
+    private var blocked: [CheckedContinuation<Void, Never>] = []
+    private var observers: [(Int, CheckedContinuation<Void, Never>)] = []
+    func pause() async {
+        arrivals += 1
+        let ready = observers.filter { $0.0 <= arrivals }
+        observers.removeAll { $0.0 <= arrivals }
+        for (_, continuation) in ready { continuation.resume() }
+        if released { return }
+        await withCheckedContinuation { blocked.append($0) }
+    }
+    func waitFor(_ count: Int) async {
+        if arrivals >= count { return }
+        await withCheckedContinuation { observers.append((count, $0)) }
+    }
+    func release() {
+        released = true
+        let pending = blocked
+        blocked.removeAll()
+        for continuation in pending { continuation.resume() }
+    }
+}
+
+/// Synthetic M03 owner adapter. A lease is issued only for its exact verified scope.
+private actor IDN11Accounts: AccountsPort {
+    let scope: AccountTeamScope
+    var available = true
+    private let sessionID = SessionID(rawValue: UUID())
+    private let credentialID = UUID()
+    private let providerID = ProviderID(rawValue: "synthetic-provider")
+    init(scope: AccountTeamScope) { self.scope = scope }
+    func setAvailable(_ value: Bool) { available = value }
+    func lease(_ requested: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease {
+        guard available, requested == scope, purpose == .signingIdentity,
+              let account = scope.generations.account, let session = scope.generations.session else {
+            throw CocoaError(.userCancelled)
+        }
+        let reference = SessionReference(sessionID: sessionID, accountID: scope.accountID,
+            accountGeneration: account, sessionGeneration: session,
+            providerPolicy: try ProviderPolicyReference(providerID: providerID, revision: ProviderConfigurationRevision(rawValue: 1)))
+        let vaultScope = try Scope(installationID: scope.installationID, accountID: scope.accountID)
+        let credential = SecretRef(id: credentialID, owner: .accounts, purpose: .accountCredential,
+            scope: vaultScope, generations: ContextGenerations(account: account, session: session), protectionClass: .accountCredential)
+        let now = MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+        let deadline = MonotonicDeadline(instant: try now.advanced(byNanoseconds: 120_000_000_000))
+        return try SessionLease(leaseID: UUID(), reference: reference, scope: scope, purpose: purpose,
+            credentialReference: credential, deadline: deadline, issuedAt: now)
+    }
+    func login(_ input: LoginInput, decisions: DecisionPort) async throws -> AccountSnapshot { throw CocoaError(.featureUnsupported) }
+    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> AccountChallengeProgress { throw CocoaError(.featureUnsupported) }
+    func restore(_ account: AccountID) async throws -> SessionStatus { throw CocoaError(.featureUnsupported) }
+    func selectTeam(_ membership: TeamMembershipID, expectedGeneration: UInt64) async throws { throw CocoaError(.featureUnsupported) }
+    func invalidate(_ account: AccountID, reason: SessionInvalidation) async {}
+    func switchAccount(_ account: AccountID, policy: DrainPolicy) async throws { throw CocoaError(.featureUnsupported) }
+    func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch { throw CocoaError(.featureUnsupported) }
+    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt { throw CocoaError(.featureUnsupported) }
+}
+
+private final class IDN11LeaseProbe: VaultExportLeaseAccess, @unchecked Sendable {
+    private let registry: ProtectedFileExportLeaseRegistry
+    private let lock = NSLock()
+    private var claimRecord: (ExportLease, VaultScope)?
+    private var revoked = false
+    init(registry: ProtectedFileExportLeaseRegistry) { self.registry = registry }
+    var didRevoke: Bool { lock.withLock { revoked } }
+    func claim(_ lease: ExportLease, authorization: VaultScope, at now: MonotonicInstant) throws {
+        try registry.claim(lease, authorization: authorization, at: now)
+        lock.withLock { claimRecord = (lease, authorization) }
+    }
+    func revokeClaim() {
+        guard let (lease, authorization) = lock.withLock({ claimRecord }) else { return }
+        do {
+            try registry.revoke(lease, authorization: authorization, at: P12TestClock().now())
+            lock.withLock { revoked = true }
+        } catch { }
+    }
+}
+
+private final class IDN11Namespace: VaultReferenceAuthority, @unchecked Sendable {
+    private let lock = NSLock()
+    private var references: [SecretRef: PublicKeyFingerprint] = [:]
+    func bind(_ reference: SecretRef, to fingerprint: PublicKeyFingerprint) {
+        lock.withLock { references[reference] = fingerprint }
+    }
+    func expectedNamespaceBinding(for authorization: VaultScope, reference: SecretRef) throws -> VaultNamespaceBinding? {
+        guard authorization.owner == .identities, reference.scope == authorization.scope,
+              reference.generations == authorization.generations else { return nil }
+        return lock.withLock { references[reference].map { .signingKeyFingerprint($0) } }
+    }
+}
+
+private actor IDN11Decisions: DecisionPort {
+    enum Mode: Sendable { case approve, reject, mismatch, cancel }
+    let mode: Mode
+    let policyMode: Mode
+    private var exportBarrier: IDN11Barrier?
+    private var policyBarrier: IDN11Barrier?
+    init(_ mode: Mode, policyMode: Mode = .approve) { self.mode = mode; self.policyMode = policyMode }
+    func pauseExport(at barrier: IDN11Barrier) { exportBarrier = barrier }
+    func pausePolicy(at barrier: IDN11Barrier) { policyBarrier = barrier }
+    func request(_ prompt: IdentityExportabilityConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        if let policyBarrier { await policyBarrier.pause() }
+        return answer(prompt.request, mode: policyMode)
+    }
+    func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        answer(request, mode: .approve)
+    }
+    func request(_ prompt: IdentityImportRiskPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        answer(prompt.request, mode: .approve)
+    }
+    func request(_ prompt: IdentityExportConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        XCTAssertEqual(prompt.admission.request.purpose, .portableExport)
+        if let exportBarrier { await exportBarrier.pause() }
+        return answer(prompt.request, mode: mode)
+    }
+    private func answer(_ request: DecisionRequest, mode: Mode) -> DecisionAnswer {
+        if mode == .cancel { withUnsafeCurrentTask { $0?.cancel() } }
+        return DecisionAnswer(requestID: mode == .mismatch ? DecisionID(UUID()) : request.id,
+            operationID: request.operationID, attemptID: request.attemptID, generations: request.generations,
+            choice: mode == .reject ? .reject : .approve)
+    }
+}
+
+private final class IDN11Recipient: ProtectedIdentityRecipient, @unchecked Sendable {
+    enum Mode: Sendable { case confirmed, confirmedThenCancel, confirmedThenDamage, rejected, partial, unknown, throwAfterEntry }
+    private var currentBinding: ProtectedIdentityRecipientBinding
+    private let mode: Mode
+    private let lock = NSLock()
+    private var deliveries = 0
+    private var bytes: Data?
+    init(binding: ProtectedIdentityRecipientBinding, mode: Mode) { self.currentBinding = binding; self.mode = mode }
+    var binding: ProtectedIdentityRecipientBinding { lock.withLock { currentBinding } }
+    func changeBinding() {
+        lock.withLock {
+            let b = currentBinding
+            currentBinding = ProtectedIdentityRecipientBinding(rootID: UUID(), destination: b.destination,
+                recipientID: b.recipientID, scope: b.scope, generations: b.generations, deadline: b.deadline)
+        }
+    }
+    var count: Int { lock.withLock { deliveries } }
+    var output: Data? { lock.withLock { bytes } }
+    func deliver(_ bytes: UnsafeRawBufferPointer, request: IdentityProtectedDestinationRequest) throws -> ProtectedIdentityDelivery {
+        guard request.recipientID == binding.recipientID, request.destination == binding.destination,
+              request.identity.scope == binding.scope, request.identity.generations == binding.generations else {
+            throw CocoaError(.validationMissingMandatoryProperty)
+        }
+        lock.withLock {
+            deliveries += 1
+            if [.confirmed, .confirmedThenCancel, .confirmedThenDamage].contains(mode) { self.bytes = Data(bytes) }
+        }
+        if mode == .confirmedThenCancel { withUnsafeCurrentTask { $0?.cancel() } }
+        let failure = Failure(classification: FailureClassification(domain: .transport, code: mode == .partial ? .partialEffect : .unknownOutcome,
+            phase: .transferring, retry: .afterReconciliation, effectCertainty: mode == .partial ? .partial : .unknown,
+            recoveryAction: .reconcileEffect))
+        switch mode {
+        case .confirmed, .confirmedThenCancel, .confirmedThenDamage: return .confirmed
+        case .rejected:
+            return .rejected(Failure(classification: FailureClassification(domain: .transport, code: .userRejected,
+                phase: .transferring, retry: .never, effectCertainty: .unavailable, recoveryAction: .none)))
+        case .partial: return .partial(failure)
+        case .unknown: return .unknown(failure)
+        case .throwAfterEntry: throw failure
+        }
     }
 }

@@ -7,9 +7,24 @@ public protocol DecisionPort: Sendable {
     func request(_ prompt: ProviderConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// Carries M06's exact PKCS#12 legacy-risk set through the same rendezvous.
     func request(_ prompt: IdentityImportRiskPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    /// M06's exact protected-export disclosure. Adapters unable to present it must fail closed.
+    func request(_ prompt: IdentityExportConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    /// Separate disclosure for changing the persisted key policy.
+    func request(_ prompt: IdentityExportabilityConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
 }
 
 public extension DecisionPort {
+    func request(_ prompt: IdentityExportabilityConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw Failure(classification: FailureClassification(domain: .userInteraction, code: .unavailable,
+            phase: .awaitingDecision, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),
+            operationID: prompt.request.operationID, attemptID: prompt.request.attemptID)
+    }
+
+    func request(_ prompt: IdentityExportConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw Failure(classification: FailureClassification(domain: .userInteraction, code: .unavailable,
+            phase: .awaitingDecision, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),
+            operationID: prompt.request.operationID, attemptID: prompt.request.attemptID)
+    }
     /// A legacy or headless adapter must not silently drop required disclosure content.
     func request(_ prompt: ProviderConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         throw Failure(

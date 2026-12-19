@@ -429,6 +429,67 @@ public actor PrivateStore {
         return readiness(for: revision, storedSchema: openedSchema, requestedSchema: requestedSchema)
     }
 
+    /// M06's final handoff fence. Store commits drain resource admissions before modifying
+    /// identity rows. The same admission is passed to the protected-file adapter, so a queued
+    /// writer cannot interleave between the authoritative read and the irreversible callback.
+    func handoffIdentityExport(
+        binding: IdentityKeyBindingRecord, lifecycle: IdentityLifecycleRecord,
+        expectedRevision: StoreRevision, request: IdentityProtectedTransferRequest,
+        lease: ExportLease, recipient: ProtectedIdentityRecipientBinding,
+        files: ProtectedFileStore, authorization: FileScope
+    ) async throws -> ProtectedIdentityDelivery {
+        let scope = request.identity.scope, generations = request.identity.generations, operation = request.operation
+        guard case .ready = readiness, let schema = openedSchema, let context = writerContext,
+              scope.installationID == installationID, lifecycle.kind == .portableExport,
+              lifecycle.state == .handoffAuthorized, lifecycle.operation == operation,
+              lifecycle.identityID == request.identity.identityID,
+              lifecycle.identityRevision == request.identity.identityRevision.rawValue,
+              lifecycle.inventoryRevision == request.identity.inventoryRevision.rawValue,
+              binding.exportability == .exportable,
+              lifecycle.keyReference == binding.keyReference, lifecycle.leaseID == lease.id,
+              lifecycle.consentRequestID == request.approval.decisionRequest.id.rawValue,
+              lifecycle.protectedFile?.id == lease.stagedOutputID,
+              lifecycle.destination == request.protection.destination.rawValue,
+              lifecycle.recipientID == request.protection.recipientID else {
+            throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        try expectedRevision.validate(schema: schema, scope: scope, generations: generations)
+        try lease.validate(owner: .identities, protection: request.protection, handoffID: request.destinationAdmission.id,
+            operation: operation, scope: scope, generations: generations,
+            at: MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds))
+        let scopeKey = try PrivatePersistenceKey.scope(scope, generations: generations)
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(generations)
+        let gate = PrivateStoreProcessGate.shared
+        let admission = try await gate.beginResourceAdmission(scope: scope, requireLoaded: true)
+        do {
+            let valid = try await context.perform { () throws -> Bool in
+                context.refreshAllObjects()
+                let revision = try Self.currentRevision(for: scopeKey, scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes, schema: schema, in: context)
+                guard revision == expectedRevision.value else { return false }
+                let identity = try Self.readValidatedRecord(key: .identity(request.identity.identityID), owner: .identities,
+                    scopeBytes: scopeBytes, generationsBytes: generationsBytes,
+                    expectedScopeRevision: revision, schema: schema, in: context)
+                let operationRecord = try Self.readValidatedRecord(key: .identityLifecycle(operation), owner: .identities,
+                    scopeBytes: scopeBytes, generationsBytes: generationsBytes,
+                    expectedScopeRevision: revision, schema: schema, in: context)
+                return identity == .identityKeyBinding(binding) && operationRecord == .identityLifecycle(lifecycle)
+            }
+            guard valid, !Task.isCancelled else {
+                throw PrivateStoreFailure.make(Task.isCancelled ? .cancelled : .staleGeneration, operation: operation, scope: scope)
+            }
+            try request.validate(at: MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds))
+            let result = try await files.handoffIdentityExport(lease, authorization: authorization,
+                request: request.destinationAdmission.request, binding: recipient, admission: admission)
+            await gate.finishResourceAdmission(admission)
+            return result
+        } catch {
+            await gate.finishResourceAdmission(admission)
+            throw error
+        }
+    }
+
     /// Applies one validated owner batch in a serialized Core Data transaction.
     public func commit(
         _ batch: OwnerMutationBatch,
@@ -497,6 +558,32 @@ public actor PrivateStore {
         return receipt
     }
 
+    /// Only M06's separately authorized policy operation can change the stored policy.
+    /// The transaction below independently fences the exact prior key and identity revision.
+    func commitIdentityExportPolicyMutation(_ plan: OwnerMutationPlan, expectedRevision: StoreRevision) async throws -> CommitReceipt {
+        guard plan.owner == .identities, plan.mutations.count == 1,
+              case .upsert(.identityKeyBinding(let binding)) = plan.mutations[0],
+              binding.exportPolicy != nil else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        return try await commit(.ownerChanges(plan), expectedRevision: expectedRevision, configuration: nil,
+                                identityExportPolicyAdmission: true)
+    }
+
+    /// Only M06's live export operation can publish its lifecycle evidence. The ordinary
+    /// owner batch cannot create, replace, or remove that evidence.
+    func commitIdentityExportLifecycleMutation(_ plan: OwnerMutationPlan, expectedRevision: StoreRevision) async throws -> CommitReceipt {
+        guard plan.owner == .identities, plan.mutations.count == 1,
+              case .upsert(.identityLifecycle(let record)) = plan.mutations[0],
+              record.kind == .portableExport, record.operation == plan.operation,
+              record.scope == plan.scope, record.generations == plan.generations,
+              record.commitBatchID == plan.id else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        return try await commit(.ownerChanges(plan), expectedRevision: expectedRevision, configuration: nil,
+                                identityExportLifecycleAdmission: true)
+    }
+
     /// The M02 writer supplies the installation checkpoint captured before it observed owner
     /// generations or read the configuration base. A scope CAS alone cannot detect a durable
     /// account, device, or transfer write under another scope.
@@ -551,7 +638,9 @@ public actor PrivateStore {
         configuration: ConfigurationCommitAdmission?,
         generationDispatch: ConfigurationGenerationDispatch? = nil,
         identityCertificateMaterialAdmission: Bool = false,
-        identityImportLifecycleAdmission: Bool = false
+        identityImportLifecycleAdmission: Bool = false,
+        identityExportLifecycleAdmission: Bool = false,
+        identityExportPolicyAdmission: Bool = false
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -572,11 +661,18 @@ public actor PrivateStore {
             guard !containsImport || identityCertificateMaterialAdmission || identityImportLifecycleAdmission else {
                 throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
             }
+            let containsExport = plan.mutations.contains {
+                if case .upsert(.identityLifecycle(let record)) = $0 { return record.kind == .portableExport }
+                return false
+            }
+            guard !containsExport || identityExportLifecycleAdmission else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
             if identityCertificateMaterialAdmission {
                 guard Self.isIdentityCertificateMaterialMutation(plan) else {
                     throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
                 }
-            } else if plan.mutations.contains(where: Self.proposesCertificateMaterialAssociation) {
+            } else if !identityExportPolicyAdmission && plan.mutations.contains(where: Self.proposesCertificateMaterialAssociation) {
                 throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
             }
             let containsKeyBinding = plan.mutations.contains {
@@ -798,13 +894,13 @@ public actor PrivateStore {
                     }
                     for mutation in encodedMutations.mutations where mutation.key.owner == .identities {
                         if case .identityLifecycle = mutation.key,
-                           !identityCertificateMaterialAdmission && !identityImportLifecycleAdmission,
+                           !identityCertificateMaterialAdmission && !identityImportLifecycleAdmission && !identityExportLifecycleAdmission && !identityExportPolicyAdmission,
                            case .identityLifecycle(let existing)? = try Self.readValidatedRecord(
                                key: mutation.key, fingerprint: mutation.keyFingerprint, owner: .identities,
                                scopeBytes: scopeBytes, generationsBytes: generationsBytes,
                                expectedScopeRevision: currentRevision, schema: schema,
                                accountGenerationTransition: generationDispatch?.intent, in: context
-                           ), existing.kind == .pkcs12Import {
+                           ), existing.kind == .pkcs12Import || existing.kind == .portableExport {
                             // Removing or replacing this evidence would orphan protected material
                             // and could allow it to be published without the import admission.
                             throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
@@ -839,19 +935,43 @@ public actor PrivateStore {
                             proposedHasCertificateMaterial = false
                         }
                         if (existingHasCertificateMaterial || proposedHasCertificateMaterial)
-                            && !identityCertificateMaterialAdmission {
+                            && !identityCertificateMaterialAdmission && !identityExportPolicyAdmission {
                             throw PrivateStoreFailure.make(
                                 .userRejected,
                                 operation: batch.operation,
                                 scope: batch.scope
                             )
                         }
+                        let existingBinding: IdentityKeyBindingRecord?
+                        if case .identityKeyBinding(let value)? = existing { existingBinding = value } else { existingBinding = nil }
+                        let proposedBinding: IdentityKeyBindingRecord?
                         if case .upsert(let payload) = mutation.action,
-                           case .identityKeyBinding(let binding) = try PrivateOwnerRecordCodec.decode(
+                           case .identityKeyBinding(let value) = try PrivateOwnerRecordCodec.decode(
                                typeCode: payload.recordTypeCode, version: payload.version, payload: payload.data
-                           ) {
-                            let existingBinding: IdentityKeyBindingRecord?
-                            if case .identityKeyBinding(let value)? = existing { existingBinding = value } else { existingBinding = nil }
+                           ) { proposedBinding = value } else { proposedBinding = nil }
+                        if identityExportPolicyAdmission {
+                            guard let before = existingBinding, let after = proposedBinding,
+                                  let policy = after.exportPolicy else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                            }
+                            let (identityRevision, identityOverflow) = before.identity.revision.rawValue.addingReportingOverflow(1)
+                            let (policyRevision, policyOverflow) = (before.exportPolicy?.revision ?? 0).addingReportingOverflow(1)
+                            guard !identityOverflow, !policyOverflow,
+                                  after.identity.revision.rawValue == identityRevision,
+                                  try before.identity.revised(to: after.identity.revision) == after.identity,
+                                  before.keyReference == after.keyReference,
+                                  before.certificateMaterialReference == after.certificateMaterialReference,
+                                  policy.revision == policyRevision,
+                                  policy.authorizedIdentityRevision == identityRevision,
+                                  before.exportability != policy.state else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                            }
+                        } else {
+                            guard proposedBinding?.exportPolicy == existingBinding?.exportPolicy else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                            }
+                        }
+                        if let binding = proposedBinding {
                             if existingBinding?.keyReference != binding.keyReference
                                 || existingBinding?.certificateMaterialReference != binding.certificateMaterialReference {
                                 try Self.validateStagedImportPublication(binding, plan: ownerPlan,
@@ -6528,7 +6648,12 @@ public actor PrivateStore {
             let currentRevision: IdentityRevision?
             switch currentIdentity {
             case .identity(let current)?: currentRevision = current.revision
-            case .identityKeyBinding(let current)?: currentRevision = current.identity.revision
+            case .identityKeyBinding(let current)?:
+                // Transfer promotion cannot erase or move an established M06 policy.
+                guard current.exportPolicy == nil else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: promotion.operation, scope: promotion.destinationScope)
+                }
+                currentRevision = current.identity.revision
             default: currentRevision = nil
             }
             guard currentRevision == expected else {
@@ -10770,7 +10895,7 @@ actor PrivateStoreProcessGate {
     /// Converts the currently held short mutex into an in-flight resource admission. The
     /// operation no longer holds the mutex, so unrelated file locks and resource work can
     /// progress concurrently. Reservations and store transitions wait for this lease to drain.
-    private func beginResourceAdmission(scope: Scope, requireLoaded: Bool) async throws -> PrivateStoreResourceAdmission {
+    fileprivate func beginResourceAdmission(scope: Scope, requireLoaded: Bool) async throws -> PrivateStoreResourceAdmission {
         await acquire()
         defer { release() }
         guard !Task.isCancelled else { throw PrivateStoreFailure.make(.cancelled, scope: scope, phase: .acquiring) }
@@ -10845,7 +10970,7 @@ actor PrivateStoreProcessGate {
         }
     }
 
-    private func finishResourceAdmission(_ admission: PrivateStoreResourceAdmission) {
+    fileprivate func finishResourceAdmission(_ admission: PrivateStoreResourceAdmission) {
         admission.authority?.close()
         activeResourceAdmissions -= 1
         guard activeResourceAdmissions == 0 else { return }
@@ -14305,6 +14430,7 @@ struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
     private let identity: PrivateIdentityReportPayload
     private let keyReference: SecretRef
     private let certificateMaterialReference: SecretRef?
+    private let exportPolicy: IdentityKeyExportPolicy?
 
     private enum V1Keys: String, CaseIterable {
         case payloadVersion, identity, keyReference
@@ -14312,12 +14438,16 @@ struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
     private enum V2Keys: String, CaseIterable {
         case payloadVersion, identity, keyReference, certificateMaterialReference
     }
+    private enum V3Keys: String, CaseIterable {
+        case payloadVersion, identity, keyReference, certificateMaterialReference, exportPolicy
+    }
 
     init(_ value: IdentityKeyBindingRecord) {
-        payloadVersion = 2
+        payloadVersion = 3
         identity = PrivateIdentityReportPayload(value.identity)
         keyReference = value.keyReference
         certificateMaterialReference = value.certificateMaterialReference
+        exportPolicy = value.exportPolicy
     }
 
     init(from decoder: Decoder) throws {
@@ -14327,6 +14457,7 @@ struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
         switch payloadVersion {
         case 1: expectedKeys = Set(V1Keys.allCases.map(\.rawValue))
         case 2: expectedKeys = Set(V2Keys.allCases.map(\.rawValue))
+        case 3: expectedKeys = Set(V3Keys.allCases.map(\.rawValue))
         default: throw PrivateStoreFailure.make(.unavailable)
         }
         try requireExactKeys(container, expected: expectedKeys, decoder: decoder)
@@ -14335,14 +14466,16 @@ struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
         certificateMaterialReference = try container.decodeIfPresent(
             SecretRef.self, forKey: PrivateStoreCodingKey("certificateMaterialReference")
         )
+        exportPolicy = try container.decodeIfPresent(IdentityKeyExportPolicy.self, forKey: PrivateStoreCodingKey("exportPolicy"))
     }
 
     func reconstruct() throws -> IdentityKeyBindingRecord {
-        guard payloadVersion == 1 || payloadVersion == 2 else { throw PrivateStoreFailure.make(.unavailable) }
+        guard (1...3).contains(payloadVersion) else { throw PrivateStoreFailure.make(.unavailable) }
         return try IdentityKeyBindingRecord(
             identity: identity.reconstruct(),
             keyReference: keyReference,
-            certificateMaterialReference: certificateMaterialReference
+            certificateMaterialReference: certificateMaterialReference,
+            exportPolicy: exportPolicy
         )
     }
 
@@ -14355,11 +14488,9 @@ struct PrivateIdentityKeyBindingPayload: Codable, Sendable {
         case 1:
             // Preserve the exact historical key set so canonical decoding accepts old rows.
             break
-        case 2:
-            try container.encode(
-                certificateMaterialReference,
-                forKey: PrivateStoreCodingKey("certificateMaterialReference")
-            )
+        case 2, 3:
+            try container.encode(certificateMaterialReference, forKey: PrivateStoreCodingKey("certificateMaterialReference"))
+            if payloadVersion == 3 { try container.encode(exportPolicy, forKey: PrivateStoreCodingKey("exportPolicy")) }
         default:
             throw EncodingError.invalidValue(
                 payloadVersion,

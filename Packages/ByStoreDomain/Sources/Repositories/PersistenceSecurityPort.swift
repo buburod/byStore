@@ -1573,6 +1573,9 @@ public enum ProtectedFileSource: Hashable, Sendable {
     case backup(BackupContentReference)
     case transfer(ProtectedTransferInput)
     case existing(ProtectedFileReference)
+    /// M06 supplies an encrypted identity container directly to the existing protected-file
+    /// adapter. The ordinary file-command path cannot resolve this source.
+    case identityExport
 }
 
 public struct ProtectedFileStage: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -1597,6 +1600,10 @@ public struct ProtectedFileStage: Hashable, Sendable, CustomStringConvertible, C
     ) throws {
         guard byteCount > 0 else { throw PersistenceContractFailure.invalid(operation, scope: scope) }
         switch source {
+        case .identityExport:
+            guard byteCount <= 8 * 1024 * 1024 else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
         case .artifact(let artifact):
             guard artifact.byteCount == byteCount, artifact.id.digest.digest == digest else {
                 throw PersistenceContractFailure.invalid(operation, scope: scope)

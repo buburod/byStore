@@ -288,6 +288,12 @@ final class BSTDEV0032Tests: XCTestCase {
         try expectFailure("modified staged source", containing: "staged source differs")
         try stagedOriginal.write(to: stagedSource)
 
+        let stagedAttributes = try FileManager.default.attributesOfItem(atPath: stagedSource.path)
+        let stagedMode = try XCTUnwrap(stagedAttributes[.posixPermissions] as? NSNumber)
+        try FileManager.default.setAttributes([.posixPermissions: stagedMode.intValue ^ 0o100], ofItemAtPath: stagedSource.path)
+        try expectFailure("changed staged source permissions", containing: "staged source differs")
+        try FileManager.default.setAttributes([.posixPermissions: stagedMode], ofItemAtPath: stagedSource.path)
+
         let compiledSource = fixtureOutput.appendingPathComponent("ios-device/source/idevice/src/services/lockdown.rs")
         let compiledOriginal = try Data(contentsOf: compiledSource)
         var modifiedCompiled = compiledOriginal

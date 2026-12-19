@@ -14,6 +14,39 @@ public protocol ProtectedFileSourceAccess: Sendable {
     ) throws
 }
 
+/// A composition-owned protected recipient transport. It supplies a fixed binding, not an
+/// authorization decision. M06 admits each operation separately. No default transport is
+/// installed, and a picker URL or caller-provided identifier cannot register one.
+public struct ProtectedIdentityRecipientBinding: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let rootID: UUID
+    public let destination: ExportProtection.Destination
+    public let recipientID: UUID
+    public let scope: Scope
+    public let generations: ContextGenerations
+    public let deadline: MonotonicDeadline
+
+    public init(rootID: UUID, destination: ExportProtection.Destination, recipientID: UUID,
+                scope: Scope, generations: ContextGenerations, deadline: MonotonicDeadline) {
+        self.rootID = rootID; self.destination = destination; self.recipientID = recipientID
+        self.scope = scope; self.generations = generations; self.deadline = deadline
+    }
+    public var description: String { "ProtectedIdentityRecipientBinding(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum ProtectedIdentityDelivery: Sendable {
+    case confirmed
+    case rejected(Failure)
+    case partial(Failure)
+    case unknown(Failure)
+}
+
+public protocol ProtectedIdentityRecipient: Sendable {
+    var binding: ProtectedIdentityRecipientBinding { get }
+    /// The callback is the irreversible boundary. A thrown error after entry is unknown.
+    func deliver(_ bytes: UnsafeRawBufferPointer, request: IdentityProtectedDestinationRequest) throws -> ProtectedIdentityDelivery
+}
+
 /// Process-local one-claim gate shared with ScopedVault. A process restart invalidates claims.
 public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @unchecked Sendable {
     private enum State {
@@ -88,6 +121,17 @@ public final class ProtectedFileExportLeaseRegistry: VaultExportLeaseAccess, @un
         }
         states[lease.id] = .borrowed(lease)
         epoch &+= 1
+    }
+
+    /// Readback may outlive a revocation. Check the same claimed lease immediately before
+    /// entering an irreversible recipient, while the existing borrow is still held.
+    fileprivate func validateBorrow(_ lease: ExportLease, at now: MonotonicInstant) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard case .borrowed(let stored) = states[lease.id], stored == lease,
+              !lease.deadline.isExpired(at: now) else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+        }
     }
 
     fileprivate func finishBorrow(_ lease: ExportLease) {
@@ -301,6 +345,7 @@ public actor ProtectedFileStore {
     private let fileManager: FileManager
     private let clock: any MonotonicClock
     private let sourceAccess: (any ProtectedFileSourceAccess)?
+    private let identityRecipient: (any ProtectedIdentityRecipient)?
     private let exportLeases: ProtectedFileExportLeaseRegistry
     private let maximumBytes: UInt64
     private let recoveryInventorySessionLimit: Int
@@ -324,6 +369,7 @@ public actor ProtectedFileStore {
     public init(
         installationID: InstallationID,
         sourceAccess: (any ProtectedFileSourceAccess)? = nil,
+        identityRecipient: (any ProtectedIdentityRecipient)? = nil,
         exportLeases: ProtectedFileExportLeaseRegistry = ProtectedFileExportLeaseRegistry(),
         clock: any MonotonicClock = ProtectedFileSystemClock()
     ) {
@@ -331,6 +377,7 @@ public actor ProtectedFileStore {
         self.fileManager = .default
         self.clock = clock
         self.sourceAccess = sourceAccess
+        self.identityRecipient = identityRecipient
         self.exportLeases = exportLeases
         self.maximumBytes = Self.maximumFileBytes
         self.recoveryInventorySessionLimit = Self.maximumRetainedRecoveryInventorySessions
@@ -355,6 +402,7 @@ public actor ProtectedFileStore {
         rootURL: URL,
         installationID: InstallationID,
         sourceAccess: (any ProtectedFileSourceAccess)? = nil,
+        identityRecipient: (any ProtectedIdentityRecipient)? = nil,
         exportLeases: ProtectedFileExportLeaseRegistry? = nil,
         clock: any MonotonicClock = ProtectedFileSystemClock(),
         fileManager: FileManager = .default,
@@ -370,6 +418,7 @@ public actor ProtectedFileStore {
         self.fileManager = fileManager
         self.clock = clock
         self.sourceAccess = sourceAccess
+        self.identityRecipient = identityRecipient
         self.exportLeases = exportLeases ?? ProtectedFileExportLeaseRegistry(clock: clock)
         self.maximumBytes = max(1, min(maximumBytes, Self.maximumFileBytes))
         self.recoveryInventorySessionLimit = max(
@@ -385,6 +434,9 @@ public actor ProtectedFileStore {
     /// Executes one typed file command. Authorization and cancellation are checked before and
     /// after source borrowing and immediately before effectful filesystem operations.
     public func files(_ command: ProtectedFileCommand, authorization: FileScope) async throws -> FileReceipt {
+        if case .stage(let stage) = command, case .identityExport = stage.source {
+            throw ProtectedFileFailure.make(.userRejected, operation: command.operation, scope: command.scope)
+        }
         // Even an unknown effect can have changed the physical namespace. Invalidate snapshots
         // before dispatch so a lost result can never preserve a stale recovery observation.
         storageEpoch &+= 1
@@ -1499,6 +1551,7 @@ public actor ProtectedFileStore {
                 )
             ]
             switch stage.source {
+            case .identityExport: break
             case .existing(let file): identities.append(RecoveryPhysicalResourceIdentity.from(file))
             case .artifact, .backup:
                 // The source adapter owns resolution of these opaque handles. The output
@@ -1561,75 +1614,157 @@ public actor ProtectedFileStore {
     }
 
     /// Lends a staged output only after the exact ExportLease was claimed by its owner.
-    /// Exported bytes use complete file protection before they cross this boundary.
     public func withExportOutput(
-        _ lease: ExportLease,
-        authorization: FileScope,
+        _ lease: ExportLease, authorization: FileScope,
         using body: (UnsafeRawBufferPointer) throws -> Void
     ) async throws {
         do {
             try await PrivateStoreProcessGate.shared.withResourceAdmission(
                 scope: authorization.scope, requireLoaded: requiresReservationFence
             ) { admission in
-                let now = clock.now()
-                guard authorization.owner == lease.owner,
-                      authorization.rootID == lease.rootID,
-                      authorization.operation == lease.operation,
-                      authorization.scope == lease.scope,
-                      authorization.generations == lease.generations,
-                      authorization.allowedActions.contains(.read),
-                      authorization.scope.installationID == installationID,
-                      !authorization.deadline.isExpired(at: now),
-                      !lease.deadline.isExpired(at: now) else {
-                    throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
-                }
-                guard !Task.isCancelled else {
-                    throw ProtectedFileFailure.make(.cancelled, operation: lease.operation, scope: lease.scope, domain: .cancellation, certainty: .cancelled)
-                }
-                let target = RecoveryPhysicalResourceIdentity.fromFileOutput(
-                    owner: lease.owner, rootID: lease.rootID, scope: lease.scope,
-                    resourceID: lease.stagedOutputID, generations: lease.generations
-                )
-                try admission.validate(target, scope: lease.scope, storage: .files)
-                let root = try rootContext(for: authorization, admission: admission)
-                guard let staged = root.stagedReferences[lease.stagedOutputID],
-                      staged.operation == lease.operation,
-                      staged.owner == lease.owner,
-                      staged.rootID == lease.rootID,
-                      staged.scope == lease.scope,
-                      staged.generations == lease.generations else {
-                    throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
-                }
-                try ProtectedFileCommand.read(staged, leaseDeadline: lease.deadline).validate(authorization: authorization, at: now)
-                try exportLeases.beginBorrow(lease, at: now)
-                defer { exportLeases.finishBorrow(lease) }
-                try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.operation, scope: lease.scope)
-                defer { _ = flock(root.operationLockFD, LOCK_UN) }
-                let location = try locate(staged, root: root)
-                defer { location.close() }
-                try applyProtection(.complete, path: location.path, descriptor: location.directoryFD, directory: true)
-                let dataFD = try openData(location.directoryFD)
-                defer { Darwin.close(dataFD) }
-                try applyProtection(.complete, path: location.path + "/data", descriptor: dataFD, directory: false)
-                try withVerifiedMapping(staged, location: location, until: lease.deadline, using: body)
+                try self.withExportOutput(lease, authorization: authorization, admission: admission, using: body)
                 guard !Task.isCancelled, !lease.deadline.isExpired(at: clock.now()) else {
                     throw unknownFailure(lease.operation, lease.scope)
                 }
             }
-        } catch let failure as Failure {
-            throw failure
-        } catch let error as ProtectedFilePOSIXError {
-            throw normalize(error, operation: lease.operation, scope: lease.scope)
-        } catch {
-            throw unknownFailure(lease.operation, lease.scope)
-        }
+        } catch let failure as Failure { throw failure }
+        catch let error as ProtectedFilePOSIXError { throw normalize(error, operation: lease.operation, scope: lease.scope) }
+        catch { throw unknownFailure(lease.operation, lease.scope) }
     }
+
+    /// The caller holds M17's resource admission across the final identity check and handoff.
+    /// No second admission is acquired while a writer is waiting for the first to drain.
+    private func withExportOutput(
+        _ lease: ExportLease, authorization: FileScope, admission: PrivateStoreResourceAdmission,
+        using body: (UnsafeRawBufferPointer) throws -> Void
+    ) throws {
+        let now = clock.now()
+        guard authorization.owner == lease.owner,
+              authorization.rootID == lease.rootID,
+              authorization.operation == lease.operation,
+              authorization.scope == lease.scope,
+              authorization.generations == lease.generations,
+              authorization.allowedActions.contains(.read),
+              authorization.scope.installationID == installationID,
+              !authorization.deadline.isExpired(at: now),
+              !lease.deadline.isExpired(at: now) else {
+            throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
+        }
+        guard !Task.isCancelled else {
+            throw ProtectedFileFailure.make(.cancelled, operation: lease.operation, scope: lease.scope, domain: .cancellation, certainty: .cancelled)
+        }
+        let target = RecoveryPhysicalResourceIdentity.fromFileOutput(
+            owner: lease.owner, rootID: lease.rootID, scope: lease.scope,
+            resourceID: lease.stagedOutputID, generations: lease.generations
+        )
+        try admission.validate(target, scope: lease.scope, storage: .files)
+        let root = try rootContext(for: authorization, admission: admission)
+        guard let staged = root.stagedReferences[lease.stagedOutputID],
+              staged.operation == lease.operation,
+              staged.owner == lease.owner,
+              staged.rootID == lease.rootID,
+              staged.scope == lease.scope,
+              staged.generations == lease.generations else {
+            throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+        }
+        try ProtectedFileCommand.read(staged, leaseDeadline: lease.deadline).validate(authorization: authorization, at: now)
+        try exportLeases.beginBorrow(lease, at: now)
+        defer { exportLeases.finishBorrow(lease) }
+        try lock(root.operationLockFD, mode: LOCK_SH, until: lease.deadline, operation: lease.operation, scope: lease.scope)
+        defer { _ = flock(root.operationLockFD, LOCK_UN) }
+        let location = try locate(staged, root: root)
+        defer { location.close() }
+        try applyProtection(.complete, path: location.path, descriptor: location.directoryFD, directory: true)
+        let dataFD = try openData(location.directoryFD)
+        defer { Darwin.close(dataFD) }
+        try applyProtection(.complete, path: location.path + "/data", descriptor: dataFD, directory: false)
+        try withVerifiedMapping(staged, location: location, until: lease.deadline, using: body)
+    }
+
+    func identityRecipientBinding(for request: IdentityProtectedDestinationRequest) throws -> ProtectedIdentityRecipientBinding {
+        try request.validate(at: clock.now())
+        guard request.purpose == .portableExport, request.destination != .helperTransfer,
+              let recipient = identityRecipient else {
+            throw ProtectedFileFailure.make(.unavailable, operation: request.operation, scope: request.identity.scope)
+        }
+        let binding = recipient.binding
+        guard binding.destination == request.destination, binding.recipientID == request.recipientID,
+              binding.scope == request.identity.scope, binding.generations == request.identity.generations,
+              binding.scope.installationID == installationID, binding.rootID != Self.zeroIdentityUUID,
+              binding.recipientID != Self.zeroIdentityUUID, !binding.deadline.isExpired(at: clock.now()),
+              request.deadline.instant <= binding.deadline.instant else {
+            throw ProtectedFileFailure.make(.userRejected, operation: request.operation, scope: request.identity.scope)
+        }
+        return binding
+    }
+
+    /// Reuses the normal protected staging path. Raw bytes never enter the public file API.
+    func stageIdentityExport(_ stage: ProtectedFileStage, bytes: Data, authorization: FileScope) async throws -> FileReceipt {
+        guard case .identityExport = stage.source, authorization.owner == .identities,
+              bytes.count <= 8 * 1024 * 1024, UInt64(bytes.count) == stage.byteCount else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
+        }
+        // Invalidate observations before a write, including writes with an unknown outcome.
+        storageEpoch &+= 1
+        do {
+            return try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: authorization.scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                let command = ProtectedFileCommand.stage(stage)
+                try validateAgain(command, authorization: authorization)
+                try admission.validate(RecoveryPhysicalResourceIdentity.fromFileOutput(owner: .identities,
+                    rootID: authorization.rootID, scope: stage.scope, resourceID: stage.id,
+                    generations: stage.generations), scope: stage.scope, storage: .files)
+                let root = try rootContext(for: authorization, admission: admission)
+                return try stageFile(stage, command: command, authorization: authorization, root: root, identityBytes: bytes)
+            }
+        } catch let failure as Failure { throw failure }
+        catch let error as ProtectedFilePOSIXError { throw normalize(error, operation: stage.operation, scope: stage.scope) }
+        catch { throw unknownFailure(stage.operation, stage.scope) }
+    }
+
+    func handoffIdentityExport(_ lease: ExportLease, authorization: FileScope,
+        request: IdentityProtectedDestinationRequest, binding: ProtectedIdentityRecipientBinding,
+        admission: PrivateStoreResourceAdmission) throws -> ProtectedIdentityDelivery {
+        guard let recipient = identityRecipient, try identityRecipientBinding(for: request) == binding,
+              binding.rootID == lease.rootID, lease.recipientID == binding.recipientID,
+              lease.destination == binding.destination, lease.operation == request.operation,
+              lease.scope == request.identity.scope, lease.generations == request.identity.generations,
+              lease.format == .pkcs12Identity, lease.mode == .encrypted else {
+            throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
+        }
+        var result: ProtectedIdentityDelivery?
+        do {
+            try withExportOutput(lease, authorization: authorization, admission: admission) { bytes in
+                try request.validate(at: clock.now())
+                // Readback can take time. Recheck the composition binding at the last
+                // reversible boundary before entering the protected recipient.
+                guard try identityRecipientBinding(for: request) == binding else {
+                    throw ProtectedFileFailure.make(.staleGeneration, operation: lease.operation, scope: lease.scope)
+                }
+                try exportLeases.validateBorrow(lease, at: clock.now())
+                // The recipient is entered once, after the lease has been atomically claimed and
+                // the staged bytes verified. An exception after entry cannot prove non-delivery.
+                do { result = try recipient.deliver(bytes, request: request) }
+                catch { result = .unknown(unknownFailure(lease.operation, lease.scope)) }
+                if let code = fault?(.identityHandoffReadback) { throw ProtectedFilePOSIXError(code) }
+            }
+        } catch {
+            // A post-callback file check cannot undo a recipient's observed outcome.
+            if let result { return result }
+            throw error
+        }
+        return result ?? .unknown(unknownFailure(lease.operation, lease.scope))
+    }
+
+    private static let zeroIdentityUUID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     private func stageFile(
         _ stage: ProtectedFileStage,
         command: ProtectedFileCommand,
         authorization: FileScope,
-        root: ProtectedFileRootContext
+        root: ProtectedFileRootContext,
+        identityBytes: Data? = nil
     ) throws -> FileReceipt {
         guard stage.byteCount <= maximumBytes else {
             throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
@@ -1668,7 +1803,7 @@ public actor ProtectedFileStore {
             var written: UInt64 = 0
             do {
                 guard let descriptor = dataFD else { throw ProtectedFilePOSIXError(EBADF) }
-                try streamSource(stage.source, authorization: authorization, stage: stage, root: root, into: descriptor, hasher: &hasher, byteCount: &written)
+                try streamSource(stage.source, authorization: authorization, stage: stage, root: root, identityBytes: identityBytes, into: descriptor, hasher: &hasher, byteCount: &written)
                 guard written == stage.byteCount else { throw ProtectedFilePOSIXError(EINVAL) }
                 let digest = try SHA256Digest(bytes: Data(hasher.finalize()))
                 guard digest == stage.digest else { throw ProtectedFilePOSIXError(EBADMSG) }
@@ -1979,6 +2114,7 @@ public actor ProtectedFileStore {
         authorization: FileScope,
         stage: ProtectedFileStage,
         root: ProtectedFileRootContext,
+        identityBytes: Data?,
         into descriptor: Int32,
         hasher: inout SHA256,
         byteCount: inout UInt64
@@ -2007,6 +2143,11 @@ public actor ProtectedFileStore {
             byteCount = next
         }
         switch source {
+        case .identityExport:
+            guard authorization.owner == .identities, let identityBytes else {
+                throw ProtectedFileFailure.make(.userRejected, operation: stage.operation, scope: stage.scope)
+            }
+            try identityBytes.withUnsafeBytes(receive)
         case .existing(let file):
             guard file.rootID == authorization.rootID, file.owner == authorization.owner,
                   file.scope == authorization.scope, file.generations == authorization.generations else {
@@ -2588,7 +2729,7 @@ public actor ProtectedFileStore {
 
     private func backupPolicy(for source: ProtectedFileSource, root: ProtectedFileRootContext) throws -> Bool {
         switch source {
-        case .artifact, .transfer:
+        case .artifact, .transfer, .identityExport:
             return true
         case .backup:
             return false
@@ -3032,6 +3173,7 @@ enum ProtectedFileFaultPoint: Sendable {
     case unlink
     case descriptorClose
     case readback
+    case identityHandoffReadback
     case cleanup
     case protection
     case backupExclusion

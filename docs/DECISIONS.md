@@ -1486,3 +1486,19 @@ M06 adapter or handoff is already implemented or qualified.
 **Approval condition:** The architectural direction is accepted with the destination policy, shared-infrastructure
 distinction and immediate pre-handoff revalidation requirements above. No additional security exception or authority is
 created.
+
+**P12 export policy clarification:** M06 alone establishes the persisted, per-key owner policy as unestablished,
+non-exportable or exportable. Imported and generated keys start unestablished. Only the verified account/team owner
+may authorize a separate policy change, with fresh explicit consent bound to the exact key, protected reference,
+scope, identity and policy revisions, and generations. M17 persists the M06 decision with revision-checked atomic
+writes and cannot establish policy. A non-exportable owner policy may change only through this operation when the
+underlying key and protected-storage mechanism permit export. Hardware-backed, platform-restricted and otherwise
+intrinsically non-exportable keys remain non-exportable regardless of owner consent. Legacy records without policy
+remain readable and ineligible until explicitly authorized. Reads, imports, lifecycle transitions, recovery and
+operation-specific consent cannot grant or transfer exportability.
+
+An export additionally requires fresh, single-use consent for that exact operation, active or retained-local-only
+lifecycle, verified key/certificate correspondence, an admitted protected destination and recipient, canonical P12
+protection and an exact single-use ExportLease. M06 and M17 revalidate the current policy and identity at handoff.
+Separate authorities are revalidated at their respective boundaries. No key-copy, plaintext or automatic export
+authority is created.

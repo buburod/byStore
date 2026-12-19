@@ -276,6 +276,7 @@ final class BSTIDN0009PersistenceTests: XCTestCase {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: currentPayload) as? [String: Any])
         object["payloadVersion"] = 1
         object.removeValue(forKey: "certificateMaterialReference")
+        object.removeValue(forKey: "exportPolicy")
         let legacyV1Payload = try JSONSerialization.data(
             withJSONObject: object,
             options: [.sortedKeys, .withoutEscapingSlashes]
@@ -290,6 +291,22 @@ final class BSTIDN0009PersistenceTests: XCTestCase {
         XCTAssertEqual(value.identity, binding.identity)
         XCTAssertEqual(value.keyReference, binding.keyReference)
         XCTAssertNil(value.certificateMaterialReference)
+        XCTAssertEqual(value.exportability, .unestablished)
+    }
+
+    func testLegacyV2IdentityBindingPayloadDoesNotEstablishExportability() throws {
+        let fixture = try IDN0009PersistenceFixture()
+        let binding = try fixture.binding(identityNumber: 1, leafDER: Data([0x30, 0x01]))
+        let payload = try PrivatePersistenceKey.encode(PrivateIdentityKeyBindingPayload(binding))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+        object["payloadVersion"] = 2
+        object.removeValue(forKey: "exportPolicy")
+        let legacy = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
+        let restored = try PrivatePersistenceKey.decode(PrivateIdentityKeyBindingPayload.self, from: legacy).reconstruct()
+        XCTAssertEqual(restored.identity, binding.identity)
+        XCTAssertEqual(restored.keyReference, binding.keyReference)
+        XCTAssertEqual(restored.certificateMaterialReference, binding.certificateMaterialReference)
+        XCTAssertEqual(restored.exportability, .unestablished)
     }
 
     func testM06CertificateMaterialBindingPersistsAndReadsExactScopeAfterReopen() async throws {

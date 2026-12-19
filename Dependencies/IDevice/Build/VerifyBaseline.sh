@@ -2,11 +2,18 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# Select once, then use the same validated interpreter for every subprocess.
+PYTHON="$("${BYSTORE_PYTHON-python3}" -B "$SCRIPT_DIR/IDevicePython.py" resolve)" || {
+    printf 'IDevice requires a compatible BYSTORE_PYTHON or python3 on PATH.\n' >&2
+    exit 1
+}
+export BYSTORE_PYTHON="$PYTHON" PYTHONDONTWRITEBYTECODE=1
 IDVICE_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPOSITORY_ROOT="$(cd -- "$IDVICE_ROOT/../.." && pwd)"
 OUTPUT_ROOT="${IDevice_OUTPUT_ROOT:-$REPOSITORY_ROOT/build/bst-dev-0032}"
 
-python3 - "$SCRIPT_DIR/SourcePatchManifest.json" "$IDVICE_ROOT" "$REPOSITORY_ROOT" "$OUTPUT_ROOT" "$SCRIPT_DIR/BaselineABIProbe.c" <<'PY'
+"$PYTHON" - "$SCRIPT_DIR/SourcePatchManifest.json" "$IDVICE_ROOT" "$REPOSITORY_ROOT" "$OUTPUT_ROOT" "$SCRIPT_DIR/BaselineABIProbe.c" <<'PY'
 import collections
 import hashlib
 import json
@@ -17,7 +24,6 @@ import runpy
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 manifest_path, staged_root, repository_root, output_root, probe_path = map(pathlib.Path, sys.argv[1:])
@@ -96,8 +102,8 @@ if archive_sha != expected_archive:
 with tempfile.TemporaryDirectory(prefix="bst-dev-0002-source-check-") as temp:
     extracted = pathlib.Path(temp) / "upstream"
     extracted.mkdir()
-    with tarfile.open(fileobj=__import__("io").BytesIO(archive_result.stdout), mode="r:") as tar:
-        tar.extractall(extracted)
+    extract_source_archive = runpy.run_path(str(manifest_path.parent / "IDevicePython.py"))["extract_source_archive"]
+    extract_source_archive(__import__("io").BytesIO(archive_result.stdout), extracted)
     for patch in manifest.get("sourcePatches", []):
         patch_path = repository_root / patch["path"]
         if patch.get("baseRevision") != expected_source:
