@@ -204,6 +204,7 @@ public enum StoreRecordKey: Hashable, Sendable {
     /// clients cannot manufacture owner recovery authority through an ordinary M17 batch.
     @_spi(PrivateStore) case identityLifecycle(OperationIdentity)
     case profileSet(operation: OperationIdentity, revision: UInt64)
+    case portalAppID(PortalResourceKey)
     case portalSnapshot(scope: Scope, kind: PortalResourceKind, revision: PortalSnapshotRevision)
     case device(DeviceID)
     case pairing(PairingRecordIdentity)
@@ -225,7 +226,7 @@ public enum StoreRecordKey: Hashable, Sendable {
         case .identity: .identities
         case .identityLifecycle: .identities
         case .profileSet: .provisioning
-        case .portalSnapshot: .portal
+        case .portalAppID, .portalSnapshot: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
         case .catalogApplication: .catalog
@@ -617,6 +618,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     @_spi(PrivateStore) case identityLifecycle(IdentityLifecycleRecord)
     case profileSet(ProfileSet)
     case portalSnapshot(PortalSnapshot)
+    case portalAppID(PortalAppIDRecord)
     case device(DeviceIdentitySnapshot)
     case pairing(PairingRecordRef)
     case installedApplication(InstalledApplicationRecord)
@@ -637,7 +639,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .identity, .identityKeyBinding: .identities
         case .identityLifecycle: .identities
         case .profileSet: .provisioning
-        case .portalSnapshot: .portal
+        case .portalAppID, .portalSnapshot: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
         case .catalogApplication: .catalog
@@ -662,6 +664,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .identityKeyBinding(let value): .identity(value.identity.identityID)
         case .identityLifecycle(let value): .identityLifecycle(value.operation)
         case .profileSet(let value): .profileSet(operation: value.operation, revision: value.revision)
+        case .portalAppID(let value): .portalAppID(value.descriptor.key)
         case .portalSnapshot(let value): .portalSnapshot(scope: value.scope.scope, kind: value.kind, revision: value.revision)
         case .device(let value): .device(value.peer.deviceID)
         case .pairing(let value): .pairing(value.identity)
@@ -741,6 +744,10 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
                   value.operation == operation else {
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
+        case .portalAppID(let value):
+            guard value.scope.scope == scope, value.scope.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
         case .portalSnapshot(let value):
             guard value.scope.scope == scope, value.scope.generations == generations else {
                 throw PersistenceContractFailure.stale(operation, scope: scope)
@@ -791,6 +798,30 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     }
 
     public var description: String { "OwnerStoreRecord(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// Reconstructible private Portal metadata. A tombstone retains the exact identity and
+/// last observation. Neither state authorizes a remote operation or a signing identity.
+public struct PortalAppIDRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let scope: AccountTeamScope
+    public let descriptor: PortalAppIDDescriptor
+    public let observedAt: Date
+    public let tombstoned: Bool
+
+    public init(scope: AccountTeamScope, descriptor: PortalAppIDDescriptor, observedAt: Date, tombstoned: Bool) throws {
+        guard let teamID = scope.teamID,
+              descriptor.key.accountTeam == AccountTeamKey(accountID: scope.accountID, appleTeamID: teamID),
+              descriptor.key.kind == .appID else {
+            throw PersistenceContractFailure.make(.invalidInput, scope: scope.scope)
+        }
+        self.scope = scope
+        self.descriptor = descriptor
+        self.observedAt = observedAt
+        self.tombstoned = tombstoned
+    }
+
+    public var description: String { "PortalAppIDRecord(<redacted>)" }
     public var debugDescription: String { description }
 }
 

@@ -111,13 +111,14 @@ public actor PrivateStore {
     /// V8 understands PKCS#12 staging bindings and protects both staged vault references.
     static let pkcs12StagingWriterSchemaVersion: UInt32 = 8
     /// Current writer protocol used by configuration and recovery mutations.
-    static let configurationWriterSchemaVersion: UInt32 = pkcs12StagingWriterSchemaVersion
+    static let portalAppIDWriterSchemaVersion: UInt32 = 9
+    static let configurationWriterSchemaVersion: UInt32 = portalAppIDWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
             || version == configurationRegistryWriterSchemaVersion || version == cleanupWriterSchemaVersion
             || version == identityBindingWriterSchemaVersion || version == identityLifecycleWriterSchemaVersion
-            || version == pkcs12StagingWriterSchemaVersion
+            || version == pkcs12StagingWriterSchemaVersion || version == portalAppIDWriterSchemaVersion
     }
 
     /// Configuration and generation-admission writes remain supported on V4-V7 stores. V5 adds
@@ -153,6 +154,8 @@ public actor PrivateStore {
     private var armedFault: PrivateStoreFault
 #if DEBUG
     private var pkcs12PublicationTestFault: PKCS12PublicationTestFault?
+    private var portalAppIDBeforeSaveForTesting: (@Sendable () -> Void)?
+    private var portalAppIDAfterCommitForTesting: (@Sendable () -> Void)?
 #endif
     private var container: NSPersistentContainer?
     private var writerContext: NSManagedObjectContext?
@@ -634,6 +637,36 @@ public actor PrivateStore {
         let providerRegistry: ProviderRegistrySnapshot?
     }
 
+    private struct PortalAppIDCommitAdmission: Sendable {
+        let storeRevision: StoreRevision
+        let registrations: [UUID]
+        let transition: PortalAppIDTransition
+    }
+
+    /// The M03 durable generation checkpoint fences M05's local cache transaction. A lease
+    /// checked by the repository alone cannot protect the interval before the writer saves.
+    func commitPortalAppIDMutation(_ plan: OwnerMutationPlan, transition: PortalAppIDTransition,
+                                   expectedRevision: StoreRevision) async throws -> CommitReceipt {
+        guard plan.owner == .portal, plan.mutations.count == 1,
+              case .upsert(.portalAppID(let record)) = plan.mutations[0],
+              record.scope.scope == plan.scope, record.scope.generations == plan.generations else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        let checkpoint = try await configurationGenerationCheckpoint()
+        guard checkpoint.state.pending == nil,
+              let account = checkpoint.committedReceipts.first(where: { $0.intent.registration.owner == .accounts }),
+              account.intent.proposed.scope == plan.scope,
+              account.intent.proposed.generations == plan.generations else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: plan.operation, scope: plan.scope)
+        }
+        let registrations = try await prepareConfigurationGenerationAdmission(
+            at: checkpoint.storeRevision, scope: plan.scope, generations: plan.generations
+        )
+        return try await commit(.ownerChanges(plan), expectedRevision: expectedRevision, configuration: nil,
+            portalAppIDAdmission: PortalAppIDCommitAdmission(storeRevision: checkpoint.storeRevision,
+                registrations: registrations, transition: transition))
+    }
+
     private func commit(
         _ batch: OwnerMutationBatch,
         expectedRevision: StoreRevision,
@@ -642,7 +675,8 @@ public actor PrivateStore {
         identityCertificateMaterialAdmission: Bool = false,
         identityImportLifecycleAdmission: Bool = false,
         identityExportLifecycleAdmission: Bool = false,
-        identityExportPolicyAdmission: Bool = false
+        identityExportPolicyAdmission: Bool = false,
+        portalAppIDAdmission: PortalAppIDCommitAdmission? = nil
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -656,6 +690,21 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         if case .ownerChanges(let plan) = batch {
+            let containsPortalAppID = plan.mutations.contains {
+                if case .portalAppID = $0.key { return true }
+                return false
+            }
+            guard !containsPortalAppID || (portalAppIDAdmission != nil && schema.version >= Self.portalAppIDWriterSchemaVersion) else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+            // Legacy App ID pages are readable, but new App ID cache writes must use the
+            // natural-key lifecycle path. Other Portal snapshot kinds keep their existing behavior.
+            if schema.version >= Self.portalAppIDWriterSchemaVersion && plan.mutations.contains(where: {
+                if case .portalSnapshot(_, .appID, _) = $0.key { return true }
+                return false
+            }) {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
             let containsImport = plan.mutations.contains {
                 if case .upsert(.identityLifecycle(let record)) = $0 { return record.kind == .pkcs12Import }
                 return false
@@ -801,15 +850,27 @@ public actor PrivateStore {
         let failAfterFirstMutation = armedFault == .failAfterFirstMutation
         if failAfterFirstMutation { armedFault = .none }
 
+#if DEBUG
+        let portalBeforeSave = portalAppIDAdmission == nil ? nil : portalAppIDBeforeSaveForTesting
+        let portalAfterCommit = portalAppIDAdmission == nil ? nil : portalAppIDAfterCommitForTesting
+        if portalAppIDAdmission != nil {
+            portalAppIDBeforeSaveForTesting = nil
+            portalAppIDAfterCommitForTesting = nil
+        }
+#endif
         let processGate = PrivateStoreProcessGate.shared
         await processGate.acquireAdmissionBarrier()
-        if let registrations = configuration?.registrations ?? generationDispatch.map({ [$0.registrationToken] }),
+        if let registrations = configuration?.registrations ?? portalAppIDAdmission?.registrations ?? generationDispatch.map({ [$0.registrationToken] }),
            !(await processGate.hasConfigurationGenerationAuthorities(registrations, store: processStoreIdentity)) {
             await processGate.release()
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
-        let outcome = await context.perform {
-            if Task.isCancelled {
+        // Core Data executes on its own queue. Carry cancellation across that boundary
+        // until the save begins, as for the generation-admission writer.
+        let portalCancellation = ConfigurationGenerationCancellation()
+        let outcome = await withTaskCancellationHandler {
+          await context.perform {
+            if Task.isCancelled || (portalAppIDAdmission != nil && portalCancellation.isCancelled) {
                 return PrivateStoreSaveOutcome.cancelled
             }
             var saveAttempted = false
@@ -823,12 +884,15 @@ public actor PrivateStore {
                 if let configuration, configuration.storeRevision.value != storeRevision {
                     return PrivateStoreSaveOutcome.stale
                 }
+                if let portalAppIDAdmission, portalAppIDAdmission.storeRevision.value != storeRevision {
+                    return .stale
+                }
                 var generationAdmission: ConfigurationGenerationAdmissionState?
-                if configuration != nil || generationDispatch != nil {
+                if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil {
                     let state = try ConfigurationGenerationAdmissionStorage.read(
                         schema: schema, installation: installationID, storeRevision: storeRevision, in: context
                     )
-                    if configuration != nil, state.pending != nil {
+                    if (configuration != nil || portalAppIDAdmission != nil), state.pending != nil {
                         throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
                     }
                     if let dispatch = generationDispatch {
@@ -886,6 +950,12 @@ public actor PrivateStore {
                         expectedScopeRevision: currentRevision,
                         in: context
                     )
+                }
+
+                var portalValidation: PortalAppIDValidatedTransition?
+                if let admission = portalAppIDAdmission, case .ownerChanges(let plan) = batch {
+                    portalValidation = try Self.validatePortalAppIDTransition(plan: plan,
+                        transition: admission.transition, schema: schema, now: monotonicClock.now(), in: context)
                 }
 
                 if case .ownerChanges(let ownerPlan) = batch {
@@ -988,17 +1058,22 @@ public actor PrivateStore {
                     schema: schema, installationID: installationID, revision: storeRevision, in: context
                 )
                 for mutation in encodedMutations.mutations where Self.supportsRecoveryProtocol(schema.version) {
-                    let existing = try Self.readValidatedRecord(
-                        key: mutation.key,
-                        fingerprint: mutation.keyFingerprint,
-                        owner: mutation.key.owner,
-                        scopeBytes: scopeBytes,
-                        generationsBytes: generationsBytes,
-                        expectedScopeRevision: currentRevision,
-                        schema: schema,
-                        accountGenerationTransition: generationDispatch?.intent,
-                        in: context
-                    )
+                    let existing: OwnerStoreRecord?
+                    if let portalValidation {
+                        existing = portalValidation.prior.map(OwnerStoreRecord.portalAppID)
+                    } else {
+                        existing = try Self.readValidatedRecord(
+                            key: mutation.key,
+                            fingerprint: mutation.keyFingerprint,
+                            owner: mutation.key.owner,
+                            scopeBytes: scopeBytes,
+                            generationsBytes: generationsBytes,
+                            expectedScopeRevision: currentRevision,
+                            schema: schema,
+                            accountGenerationTransition: generationDispatch?.intent,
+                            in: context
+                        )
+                    }
                     if let existing {
                         try Self.validateRecoveryAdmission(
                             existing.recoveryReferenceIndex,
@@ -1046,6 +1121,7 @@ public actor PrivateStore {
                         requireInsert: configuration != nil,
                         schema: schema,
                         accountGenerationTransition: generationDispatch?.intent,
+                        portalAppIDPreviousGenerations: portalValidation?.previousGenerations,
                         in: context
                     )
                     if failAfterFirstMutation && index == 0 {
@@ -1102,16 +1178,28 @@ public actor PrivateStore {
                     generationsBytes: generationsBytes,
                     in: context
                 )
-                if Task.isCancelled {
+#if DEBUG
+                portalBeforeSave?()
+#endif
+                if Task.isCancelled || (portalAppIDAdmission != nil && portalCancellation.isCancelled) {
                     context.rollback()
                     return .cancelled
                 }
                 if let generationDispatch, generationDispatch.deadline.isExpired(at: monotonicClock.now()) {
                     throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
-                if configuration != nil || generationDispatch != nil {
+                if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil {
                     // File/owner evidence and the request expire at the same writer boundary.
-                    try batch.validate(expectedRevision: expectedRevision, at: monotonicClock.now())
+                    let now = monotonicClock.now()
+                    try batch.validate(expectedRevision: expectedRevision, at: now)
+                    if let admission = portalAppIDAdmission {
+                        switch admission.transition {
+                        case .observe(let observation, _), .restore(let observation, _):
+                            try observation.snapshot.validate(query: observation.query, session: observation.session, at: now)
+                        case .tombstone(_, let authorization):
+                            try authorization.session.validate(scope: authorization.session.scope, purpose: .portalRead, at: now)
+                        }
+                    }
                 }
                 if saveFailedBeforeCommit {
                     context.rollback()
@@ -1139,7 +1227,7 @@ public actor PrivateStore {
             } catch let transactionError {
                 context.rollback()
                 context.refreshAllObjects()
-                if !saveAttempted, configuration != nil || generationDispatch != nil {
+                if !saveAttempted, configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil {
                     // A failed recheck must not be covered up by an older scope ledger entry.
                     return .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
                         .persistenceFailure, operation: batch.operation, scope: batch.scope
@@ -1202,8 +1290,14 @@ public actor PrivateStore {
                         phase: .committing
                     ))
             }
+          }
+        } onCancel: {
+            portalCancellation.cancel()
         }
 
+#if DEBUG
+        if case .committed = outcome { portalAfterCommit?() }
+#endif
         var postCommitFailure: Failure?
         switch outcome {
         case .committed, .reconciledAfterCommit:
@@ -3080,6 +3174,8 @@ public actor PrivateStore {
                        && typeCode == PrivateOwnerRecordCodec.identityKeyBindingTypeCode)
                    || (schema.version >= Self.identityLifecycleWriterSchemaVersion
                        && typeCode == PrivateOwnerRecordCodec.identityLifecycleTypeCode)
+                   || (schema.version >= Self.portalAppIDWriterSchemaVersion
+                       && typeCode == PrivateOwnerRecordCodec.portalAppIDTypeCode)
                    || (Self.supportsRecoveryProtocol(schema.version)
                        && typeCode == PrivateOwnerRecordCodec.configurationRetentionTypeCode) {
                     guard key.utf8.count == 64 else { throw StoreMigrationError.invalidSnapshot }
@@ -4314,6 +4410,162 @@ public actor PrivateStore {
     /// store-revision write share the same transaction, including the optimistic store metadata
     /// fence for a competing writer. A caller cannot turn a matching historical row into a
     /// replacement by choosing a new identity ID or generation.
+    private struct PortalAppIDValidatedTransition {
+        let prior: PortalAppIDRecord?
+        let previousGenerations: ContextGenerations?
+    }
+
+    /// The natural key, immutable UUID, row revision, lifecycle and evidence are checked in
+    /// the same writer transaction as the CAS. Historical generations are read only to
+    /// reconstruct the same logical resource after a fresh Portal observation.
+    private static func validatePortalAppIDTransition(
+        plan: OwnerMutationPlan, transition: PortalAppIDTransition, schema: StoreSchema,
+        now: MonotonicInstant, in context: NSManagedObjectContext
+    ) throws -> PortalAppIDValidatedTransition {
+        func reject(_ code: FailureCode) -> Failure {
+            PrivateStoreFailure.make(code, operation: plan.operation, scope: plan.scope)
+        }
+        guard plan.mutations.count == 1, case .upsert(.portalAppID(let proposed)) = plan.mutations[0],
+              proposed.scope.scope == plan.scope, proposed.scope.generations == plan.generations,
+              proposed.descriptor.key.kind == .appID,
+              proposed.observedAt.timeIntervalSinceReferenceDate.isFinite else { throw reject(.invalidInput) }
+        let key = proposed.descriptor.key
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "recordTypeCode == %d", PrivateOwnerRecordCodec.portalAppIDTypeCode)
+        request.fetchLimit = Self.maximumConfigurationRows + 1
+        request.fetchBatchSize = 128
+        let rows = try context.fetch(request)
+        guard rows.count <= Self.maximumConfigurationRows else { throw reject(.unavailable) }
+        var prior: PortalAppIDRecord?
+        var priorRevision: UInt64?
+        var previousGenerations: ContextGenerations?
+        var identities = Set<PortalAppIDRecordID>()
+        for row in rows {
+            guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.portal),
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let operationData = row.value(forKey: "operationData") as? Data,
+                  let operation = try? PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData),
+                  let scope = try? PrivatePersistenceKey.decode(Scope.self, from: scopeData),
+                  let generations = try? PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData),
+                  let revision = parseRevision(row.value(forKey: "recordRevision")),
+                  revision > 0, let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes,
+                  let fingerprint = row.value(forKey: "keyFingerprint") as? String,
+                  scope.installationID == plan.scope.installationID,
+                  try PrivatePersistenceKey.encode(scope) == scopeData,
+                  try PrivatePersistenceKey.encode(generations) == generationsData,
+                  try PrivatePersistenceKey.encode(operation) == operationData else { throw reject(.integrityFailure) }
+            let scopeRevision = try currentRevision(for: PrivatePersistenceKey.scope(scope, generations: generations),
+                scopeBytes: scopeData, generationsBytes: generationsData, schema: schema, in: context)
+            guard revision <= scopeRevision,
+                  case .portalAppID(let existing) = try PrivateOwnerRecordCodec.decode(
+                    typeCode: PrivateOwnerRecordCodec.portalAppIDTypeCode, version: version, payload: payload),
+                  identities.insert(existing.descriptor.recordID).inserted,
+                  fingerprint == (try PrivatePersistenceKey.record(.portalAppID(existing.descriptor.key))) else {
+                throw reject(.integrityFailure)
+            }
+            try OwnerStoreRecord.portalAppID(existing).validate(owner: .portal, operation: operation,
+                scope: scope, generations: generations)
+            if existing.descriptor.key == key {
+                guard scope == plan.scope, prior == nil else { throw reject(.conflictingIdentity) }
+                prior = existing
+                priorRevision = revision
+                if generations != plan.generations { previousGenerations = generations }
+            } else if existing.descriptor.recordID == proposed.descriptor.recordID {
+                throw reject(.conflictingIdentity)
+            }
+        }
+        if let prior, prior.descriptor.recordID != proposed.descriptor.recordID { throw reject(.conflictingIdentity) }
+
+        func validateObservation(_ observation: PortalAppIDObservation) throws {
+            guard observation.query.scope.scope == plan.scope,
+                  observation.query.scope.generations == plan.generations,
+                  observation.query.kind == .appID, observation.query.deadline == plan.deadline else {
+                throw reject(.staleGeneration)
+            }
+            try observation.snapshot.validate(query: observation.query, session: observation.session, at: now)
+            guard observation.snapshot.fetchedAt == proposed.observedAt, !proposed.tombstoned,
+                  observation.snapshot.resources.contains(.appID(proposed.descriptor)) else { throw reject(.userRejected) }
+            if let prior, prior.descriptor.registeredByEffectID != proposed.descriptor.registeredByEffectID {
+                throw reject(.conflictingIdentity)
+            }
+            if prior == nil, let effect = proposed.descriptor.registeredByEffectID {
+                try validatePortalJournalReferences(key: key, scope: plan.scope,
+                    generations: plan.generations, registration: effect, in: context)
+            }
+        }
+
+        switch transition {
+        case .observe(let observation, let expected):
+            guard expected == priorRevision, prior?.tombstoned != true else { throw reject(.staleGeneration) }
+            try validateObservation(observation)
+        case .restore(let observation, let expected):
+            guard prior?.tombstoned == true, priorRevision == expected else { throw reject(.staleGeneration) }
+            try validateObservation(observation)
+        case .tombstone(let expected, let authorization):
+            try authorization.session.validate(scope: proposed.scope, purpose: .portalRead, at: now)
+            guard let prior, !prior.tombstoned, priorRevision == expected, previousGenerations == nil,
+                  proposed.tombstoned, proposed.descriptor == prior.descriptor,
+                  proposed.observedAt == prior.observedAt else { throw reject(.staleGeneration) }
+            try validatePortalJournalReferences(key: key, scope: plan.scope, generations: plan.generations,
+                registration: nil, in: context)
+        }
+        return PortalAppIDValidatedTransition(prior: prior, previousGenerations: previousGenerations)
+    }
+
+    /// Operation journal references pin a cache entry while work or an uncertain effect remains
+    /// live. Completed historical operations retain evidence without pinning the cache.
+    private static func validatePortalJournalReferences(
+        key: PortalResourceKey, scope: Scope, generations: ContextGenerations, registration: EffectID?,
+        in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "recordTypeCode == %d AND ownerCode == %d",
+            JournalRecordKind.operation.rawValue, Int16.min)
+        request.fetchLimit = maximumConfigurationRows + 1
+        request.fetchBatchSize = 128
+        let rows = try context.fetch(request)
+        guard rows.count <= maximumConfigurationRows else { throw PrivateStoreFailure.make(.unavailable, scope: scope) }
+        var found = false
+        for row in rows {
+            guard let fingerprint = row.value(forKey: "keyFingerprint") as? String,
+                  let scopeData = row.value(forKey: "scopeData") as? Data,
+                  let generationsData = row.value(forKey: "generationsData") as? Data,
+                  let rowScope = try? PrivatePersistenceKey.decode(Scope.self, from: scopeData),
+                  let rowGenerations = try? PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData),
+                  rowScope.installationID == scope.installationID,
+                  try PrivatePersistenceKey.encode(rowScope) == scopeData,
+                  try PrivatePersistenceKey.encode(rowGenerations) == generationsData,
+                  let stored = try fetchJournalRecord(key: fingerprint, kind: .operation,
+                    as: JournalStoredOperation.self, context: context),
+                  fingerprint == JournalStorageCodec.operationKey(scope.installationID, stored.operationID),
+                  stored.scope == rowScope, stored.generations == rowGenerations else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            let snapshot = try JournalStorageCodec.snapshot(from: stored.snapshot)
+            guard snapshot.operationID == stored.operationID,
+                  stored.lockKey == conflictKey(for: snapshot.plan),
+                  try JournalStorageCodec.snapshot(snapshot) == stored.snapshot else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            try validateStoredOperation(stored, snapshot: snapshot, owner: OperationOwner.owner(for: snapshot.plan.kind),
+                scope: rowScope, generations: rowGenerations)
+            for effect in snapshot.effects where effect.intent.subjectIDs.contains(key.evidenceSubject) {
+                if let registration {
+                    if effect.intent.effectID == registration, effect.intent.kind == .portalMutation,
+                       effect.intent.scope == scope, effect.intent.generations == generations,
+                       effect.status == .observed, effect.certainty == .confirmed {
+                        found = true
+                    }
+                } else if !snapshot.state.isTerminal || effect.isUnresolved {
+                    throw PrivateStoreFailure.make(.conflictingIdentity, scope: scope)
+                }
+            }
+        }
+        if registration != nil && !found { throw PrivateStoreFailure.make(.userRejected, scope: scope) }
+    }
+
     private static func validateIdentityFingerprintUniqueness(
         _ batch: PrivateEncodedBatch, plan: OwnerMutationPlan, scopeBytes: Data,
         schema: StoreSchema, in context: NSManagedObjectContext
@@ -6891,6 +7143,7 @@ public actor PrivateStore {
         requireInsert: Bool = false,
         schema: StoreSchema,
         accountGenerationTransition: ConfigurationGenerationIntent? = nil,
+        portalAppIDPreviousGenerations: ContextGenerations? = nil,
         in context: NSManagedObjectContext
     ) throws {
         let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
@@ -6909,6 +7162,21 @@ public actor PrivateStore {
                 let storedScopeBytes = existing.value(forKey: "scopeData") as? Data
                 let storedGenerationsBytes = existing.value(forKey: "generationsData") as? Data
                 if storedScopeBytes != scopeBytes || storedGenerationsBytes != generationsBytes {
+                    if case .portalAppID = mutation.key, let previous = portalAppIDPreviousGenerations {
+                        guard storedScopeBytes == scopeBytes,
+                              storedGenerationsBytes == (try PrivatePersistenceKey.encode(previous)) else {
+                            throw PrivateStoreFailure.make(.staleGeneration)
+                        }
+                        // The transition was validated against this exact historical row and a
+                        // current Portal observation in this same transaction.
+                        existing.setValue(generationsBytes, forKey: "generationsData")
+                        existing.setValue(operationBytes, forKey: "operationData")
+                        existing.setValue("1", forKey: "recordRevision")
+                        existing.setValue(payload.recordTypeCode, forKey: "recordTypeCode")
+                        existing.setValue(payload.version, forKey: "codecVersion")
+                        existing.setValue(payload.data, forKey: "payload")
+                        return
+                    }
                     guard let accountGenerationTransition else {
                         throw PrivateStoreFailure.make(.integrityFailure)
                     }
@@ -7515,6 +7783,12 @@ extension PrivateStore {
     }
 
 #if DEBUG
+    func setPortalAppIDTestHooks(beforeSave: (@Sendable () -> Void)? = nil,
+                                 afterCommit: (@Sendable () -> Void)? = nil) {
+        portalAppIDBeforeSaveForTesting = beforeSave
+        portalAppIDAfterCommitForTesting = afterCommit
+    }
+
     enum PKCS12PublicationTestFault: Sendable {
         case unknownBeforeSave, unknownAfterSave, saveFailed, cancelAfterConsent, cancelAfterPublication
     }
@@ -11719,6 +11993,7 @@ private enum PrivateOwnerRecordCodec {
     private static let m17DatabaseMaintenanceRecordCode: Int16 = 21
     static let identityKeyBindingRecordCode: Int16 = 22
     static let identityLifecycleRecordCode: Int16 = 23
+    private static let portalAppIDRecordCode: Int16 = 24
 
     static func isConfigurationSnapshot(_ typeCode: Int16) -> Bool {
         typeCode == configurationRecordCode
@@ -11731,6 +12006,7 @@ private enum PrivateOwnerRecordCodec {
     static var identityRecordTypeCode: Int16 { identityRecordCode }
     static var identityKeyBindingTypeCode: Int16 { identityKeyBindingRecordCode }
     static var identityLifecycleTypeCode: Int16 { identityLifecycleRecordCode }
+    static var portalAppIDTypeCode: Int16 { portalAppIDRecordCode }
 
     static func validateRecordRevision(
         _ record: OwnerStoreRecord,
@@ -11899,6 +12175,12 @@ private enum PrivateOwnerRecordCodec {
                 recordTypeCode: profileSetRecordCode,
                 payload: try PrivatePersistenceKey.encode(PrivateProfileSetPayload(value))
             )
+        case .portalAppID(let value):
+            return try encoded(
+                ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: portalAppIDRecordCode,
+                payload: PrivatePersistenceKey.encode(PrivatePortalAppIDRecordPayload(value))
+            )
         case .portalSnapshot(let value):
             return try encoded(
                 ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
@@ -12056,6 +12338,10 @@ private enum PrivateOwnerRecordCodec {
             if typeCode == profileSetRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateProfileSetPayload.self, from: envelope.payload)
                 return .profileSet(try value.reconstruct())
+            }
+            if typeCode == portalAppIDRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivatePortalAppIDRecordPayload.self, from: envelope.payload)
+                return .portalAppID(try value.reconstruct())
             }
             if typeCode == portalSnapshotRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivatePortalSnapshotPayload.self, from: envelope.payload)
@@ -13325,6 +13611,27 @@ private struct PrivatePortalAppIDPayload: Codable, Sendable {
             revision: PortalResourceRevision(rawValue: revision),
             registeredByEffectID: registeredByEffectID
         )
+    }
+}
+
+private struct PrivatePortalAppIDRecordPayload: Codable, Sendable {
+    let scope: Scope
+    let generations: ContextGenerations
+    let descriptor: PrivatePortalAppIDPayload
+    let observedAt: Date
+    let tombstoned: Bool
+
+    init(_ value: PortalAppIDRecord) {
+        scope = value.scope.scope
+        generations = value.scope.generations
+        descriptor = PrivatePortalAppIDPayload(value.descriptor)
+        observedAt = value.observedAt
+        tombstoned = value.tombstoned
+    }
+
+    func reconstruct() throws -> PortalAppIDRecord {
+        try PortalAppIDRecord(scope: AccountTeamScope(scope: scope, generations: generations),
+                              descriptor: descriptor.reconstruct(), observedAt: observedAt, tombstoned: tombstoned)
     }
 }
 
@@ -15893,6 +16200,9 @@ enum PrivatePersistenceKey {
         case .identity(let value): kind = 6; components = [try encode(value)]
         case .identityLifecycle(let value): kind = 23; components = [try encode(value)]
         case .profileSet(let operation, let revision): kind = 7; components = [try encode(operation), try encode(revision)]
+        case .portalAppID(let value):
+            kind = 24
+            components = [try encode(PrivatePortalResourceKeyPayload(value))]
         case .portalSnapshot(let scope, let kindValue, let revision):
             kind = 8
             components = [try encode(scope), Data(kindValue.rawValue.utf8), try encode(revision.rawValue)]

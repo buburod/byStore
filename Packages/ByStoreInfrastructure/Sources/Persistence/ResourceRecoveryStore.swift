@@ -820,7 +820,7 @@ extension OwnerStoreRecord {
                 if let protectedFile = value.protectedFile { index.add(protectedFile) }
             }
         case .profileSet: index.uncertainFamilies.insert(.provisioningFiles)
-        case .configuration, .teamMembership, .portalSnapshot, .device, .installedApplication,
+        case .configuration, .teamMembership, .portalAppID, .portalSnapshot, .device, .installedApplication,
              .catalogApplication, .operation, .notificationProjection, .widgetProjection,
              .m17DatabaseMaintenance:
             break
