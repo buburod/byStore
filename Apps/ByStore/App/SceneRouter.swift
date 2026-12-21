@@ -32,22 +32,142 @@ struct DecisionPresentationIdentity: Hashable, Sendable {
     }
 }
 
+/// The exact active registration that initiated one protected identity action.
+struct IdentityDecisionScene: Hashable, Sendable {
+    let sceneID: ScenePresentationID
+    let registration: SceneRegistrationIdentity
+    let activitySequence: UInt64
+}
+
+enum IdentityDecisionPurpose: Hashable, Sendable {
+    case revocation, importIdentity, export, keyCopy, exportPolicy
+}
+
+enum IdentityDecisionTarget: Hashable, Sendable {
+    case revocation(IdentityCertificateRevocationRequest)
+    case importIdentity
+    case transfer(IdentityProtectedDestinationRequest)
+    case exportPolicy(IdentityExportabilityChange)
+}
+
+/// Invalidated synchronously when the initiating presentation loses its authority.
+final class IdentityDecisionValidity: @unchecked Sendable {
+    private let lock = NSLock()
+    private var valid = true
+
+    var isCurrent: Bool { lock.withLock { valid } }
+
+    func invalidate() {
+        lock.withLock { valid = false }
+    }
+}
+
+struct IdentityDecisionOrigin: Sendable {
+    @TaskLocal static var current: IdentityDecisionOrigin?
+
+    let scene: IdentityDecisionScene
+    let purpose: IdentityDecisionPurpose
+    let operation: OperationIdentity
+    let scope: Scope
+    let target: IdentityDecisionTarget
+    let validity: IdentityDecisionValidity
+    let generations: ContextGenerations
+    let deadline: MonotonicDeadline
+    let didAnswer: (@MainActor @Sendable () -> Void)?
+}
+
+/// Only the safe text needed to understand the typed owner decision reaches the view.
+enum IdentityDecisionDisclosure: Hashable, Sendable {
+    case revocation(String)
+    case importRisks(Set<IdentityImportRisk>)
+    case export(ExportProtection.Destination)
+    case keyCopy(ExportProtection.Destination)
+    case exportPolicy(IdentityKeyExportability)
+
+    var purpose: IdentityDecisionPurpose {
+        switch self {
+        case .revocation: .revocation
+        case .importRisks: .importIdentity
+        case .export: .export
+        case .keyCopy: .keyCopy
+        case .exportPolicy: .exportPolicy
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .revocation: "Revoke certificate"
+        case .importRisks: "Review identity import risks"
+        case .export: "Export protected identity"
+        case .keyCopy: "Copy key to protected recipient"
+        case .exportPolicy: "Change key export policy"
+        }
+    }
+
+    var details: [String] {
+        switch self {
+        case .revocation(let certificate):
+            ["Certificate fingerprint ending in " + certificate,
+             "Revocation can stop apps signed with this certificate from working. It cannot be undone here. The local private key is retained."]
+        case .importRisks(let risks):
+            IdentityImportRisk.allCases.filter { risks.contains($0) }.map {
+                switch $0 {
+                case .missingMacData: "The file has no integrity authenticator."
+                case .plaintextKeyBag: "The file contains an unencrypted private key."
+                case .emptyPassword: "The file uses an empty password."
+                case .sha1Protection: "The file uses legacy SHA-1 protection."
+                case .reducedProtection: "The file uses a reduced password protection work factor."
+                case .aes128Protection: "The file uses the legacy AES-128 profile."
+                case .tripleDESProtection: "The file uses legacy Triple DES protection."
+                case .rc2_40Protection: "The file uses legacy RC2 protection."
+                }
+            }
+        case .export(let destination):
+            ["Deliver an encrypted PKCS#12 identity to " + destination.identityDestinationLabel + "."]
+        case .keyCopy(let destination):
+            ["Deliver an encrypted PKCS#12 copy to " + destination.identityDestinationLabel + ". The clipboard is not used."]
+        case .exportPolicy(let policy):
+            [policy == .exportable
+                ? "Allow future protected transfers of this key with separate consent for every transfer."
+                : "Disallow future protected transfers of this key."]
+        }
+    }
+}
+
+private extension ExportProtection.Destination {
+    var identityDestinationLabel: String {
+        switch self {
+        case .documentPicker: "the selected document destination"
+        case .shareBridge: "the selected protected share destination"
+        case .helperTransfer: "the selected protected helper"
+        }
+    }
+}
+
+/// A short public certificate fingerprint suffix for comparing detail and revocation sheets.
+func identityCertificateLabel(_ certificate: CertificateID) -> String {
+    String(certificate.digest.hex.suffix(12)).uppercased()
+}
+
 struct SceneDecisionAssignment: Hashable, Sendable {
     let request: DecisionRequest
     let sceneID: ScenePresentationID
     let registration: SceneRegistrationIdentity
     let presentationID: DecisionPresentationIdentity
     let providerDisclosure: RemoteProviderDisclosure?
+    let identityDisclosure: IdentityDecisionDisclosure?
 
     init(
         request: DecisionRequest, sceneID: ScenePresentationID, registration: SceneRegistrationIdentity,
-        presentationID: DecisionPresentationIdentity, providerDisclosure: RemoteProviderDisclosure? = nil
+        presentationID: DecisionPresentationIdentity, providerDisclosure: RemoteProviderDisclosure? = nil,
+        identityDisclosure: IdentityDecisionDisclosure? = nil
     ) {
         self.request = request
         self.sceneID = sceneID
         self.registration = registration
         self.presentationID = presentationID
         self.providerDisclosure = providerDisclosure
+        self.identityDisclosure = identityDisclosure
     }
 }
 
@@ -99,6 +219,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
     private struct PendingDecision {
         let request: DecisionRequest
         let providerDisclosure: RemoteProviderDisclosure?
+        let identityDisclosure: IdentityDecisionDisclosure?
+        let identityOrigin: IdentityDecisionOrigin?
         let token: UUID
         let order: UInt64
         let continuation: CheckedContinuation<DecisionAnswer, any Error>
@@ -163,6 +285,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 return
             }
             scenes[sceneID] = scene
+            if active { assignWaitingDecisions() }
             return
         }
         if active {
@@ -226,12 +349,65 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         try await request(prompt.request, disclosure: prompt.disclosure, interaction: interaction)
     }
 
+    func request(_ prompt: IdentityCertificateRevocationPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        let selection = prompt.selection
+        return try await requestIdentity(prompt.request, target: .revocation(selection), scope: selection.identity.scope,
+            disclosure: .revocation(identityCertificateLabel(selection.certificateID)), interaction: interaction)
+    }
+
+    func request(_ prompt: IdentityImportRiskPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        try await requestIdentity(prompt.request, target: .importIdentity, scope: prompt.scope,
+            disclosure: .importRisks(prompt.risks), interaction: interaction)
+    }
+
+    func request(_ prompt: IdentityExportConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        let proposal = prompt.admission.request
+        return try await requestIdentity(prompt.request, target: .transfer(proposal), scope: proposal.identity.scope,
+            disclosure: .export(proposal.destination), interaction: interaction)
+    }
+
+    func request(_ prompt: IdentityKeyCopyConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        let proposal = prompt.admission.request
+        return try await requestIdentity(prompt.request, target: .transfer(proposal), scope: proposal.identity.scope,
+            disclosure: .keyCopy(proposal.destination), interaction: interaction)
+    }
+
+    func request(_ prompt: IdentityExportabilityConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        try await requestIdentity(prompt.request, target: .exportPolicy(prompt.change), scope: prompt.change.identity.scope,
+            disclosure: .exportPolicy(prompt.change.state), interaction: interaction)
+    }
+
+    private func requestIdentity(_ request: DecisionRequest, target: IdentityDecisionTarget, scope: Scope,
+                                 disclosure: IdentityDecisionDisclosure, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        guard let origin = IdentityDecisionOrigin.current, origin.purpose == disclosure.purpose,
+              origin.operation.operationID == request.operationID, origin.operation.attemptID == request.attemptID,
+              origin.scope == scope, origin.target == target, origin.generations == request.generations,
+              request.deadline.instant <= origin.deadline.instant else {
+            throw SceneRouterFailure.stale(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        let answer = try await self.request(request, disclosure: nil, identityDisclosure: disclosure,
+            identityOrigin: origin, interaction: interaction)
+        if answer.choice == .approve { await origin.didAnswer?() }
+        guard !Task.isCancelled, isCurrent(origin) else {
+            throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        return answer
+    }
+
+    private func isCurrent(_ origin: IdentityDecisionOrigin) -> Bool {
+        guard origin.validity.isCurrent, let scene = scenes[origin.scene.sceneID] else { return false }
+        return scene.isActive && scene.identity == origin.scene.registration
+            && scene.latestActivityTransitionSequence == origin.scene.activitySequence
+    }
+
     private func request(
         _ request: DecisionRequest,
         disclosure: RemoteProviderDisclosure?,
+        identityDisclosure: IdentityDecisionDisclosure? = nil,
+        identityOrigin: IdentityDecisionOrigin? = nil,
         interaction: InteractionPolicy
     ) async throws -> DecisionAnswer {
-        guard interaction == .foreground, activeSceneAvailable else {
+        guard interaction == .foreground, identityOrigin.map({ isCurrent($0) }) ?? activeSceneAvailable else {
             throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
         }
         guard !Task.isCancelled else {
@@ -263,7 +439,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                     ))
                     return
                 }
-                guard activeSceneAvailable, pending[request.id] == nil else {
+                guard identityOrigin.map({ isCurrent($0) }) ?? activeSceneAvailable,
+                      pending[request.id] == nil else {
                     continuation.resume(throwing: SceneRouterFailure.unavailable(
                         operationID: request.operationID,
                         attemptID: request.attemptID
@@ -275,6 +452,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 pending[request.id] = PendingDecision(
                     request: request,
                     providerDisclosure: disclosure,
+                    identityDisclosure: identityDisclosure,
+                    identityOrigin: identityOrigin,
                     token: token,
                     order: order,
                     continuation: continuation,
@@ -324,11 +503,20 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
             throw SceneRouterFailure.stale(operationID: answer.operationID, attemptID: answer.attemptID)
         }
 
+        // A scope transition can invalidate the origin before the broker's asynchronous
+        // cancellation handler runs. The synchronized validity read fences this answer.
+        if let origin = waiter.identityOrigin, !isCurrent(origin) {
+            finish(assignment.request.id, token: waiter.token, with: .failure(SceneRouterFailure.cancelled(
+                operationID: answer.operationID, attemptID: answer.attemptID
+            )))
+            throw SceneRouterFailure.stale(operationID: answer.operationID, attemptID: answer.attemptID)
+        }
         finish(assignment.request.id, token: waiter.token, with: .success(answer))
     }
 
     func dismiss(_ assignment: SceneDecisionAssignment) async -> Bool {
-        guard let waiter = currentWaiter(for: assignment) else { return false }
+        guard let waiter = currentWaiter(for: assignment),
+              waiter.identityOrigin.map({ isCurrent($0) }) ?? true else { return false }
         finish(
             assignment.request.id,
             token: waiter.token,
@@ -415,7 +603,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
     private func finish(
         _ requestID: DecisionID,
         token: UUID,
-        with result: Result<DecisionAnswer, any Error>
+        with result: Result<DecisionAnswer, any Error>,
+        reassign: Bool = true
     ) {
         guard let waiter = pending[requestID], waiter.token == token else { return }
         pending.removeValue(forKey: requestID)
@@ -431,10 +620,16 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
             scene.updates.yield(.assignment(nil))
         }
         waiter.continuation.resume(with: result)
-        assignWaitingDecisions()
+        if reassign { assignWaitingDecisions() }
     }
 
     private func assignWaitingDecisions() {
+        let expiredOrigins = pending.values.filter { $0.identityOrigin.map { !isCurrent($0) } ?? false }
+        for waiter in expiredOrigins {
+            finish(waiter.request.id, token: waiter.token, with: .failure(SceneRouterFailure.cancelled(
+                operationID: waiter.request.operationID, attemptID: waiter.request.attemptID
+            )), reassign: false)
+        }
         let waiting = pending.values
             .filter { $0.assignment == nil }
             .sorted {
@@ -446,7 +641,10 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
 
         for waiter in waiting {
             let eligibleScene = scenes
-                .filter { $0.value.isActive && $0.value.assignedDecisionID == nil }
+                .filter { entry in
+                    entry.value.isActive && entry.value.assignedDecisionID == nil
+                        && (waiter.identityOrigin.map { $0.scene.sceneID == entry.key } ?? true)
+                }
                 .sorted {
                     if $0.value.activationOrder == $1.value.activationOrder {
                         return $0.key.rawValue.uuidString > $1.key.rawValue.uuidString
@@ -462,7 +660,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 sceneID: eligibleScene,
                 registration: scene.identity,
                 presentationID: DecisionPresentationIdentity(),
-                providerDisclosure: current.providerDisclosure
+                providerDisclosure: current.providerDisclosure,
+                identityDisclosure: current.identityDisclosure
             )
             current.assignment = assignment
             scene.assignedDecisionID = waiter.request.id
@@ -704,8 +903,14 @@ final class SceneRouter: ObservableObject {
         await applySceneActivityTransition(transition)
     }
 
-    /// SwiftUI calls this synchronously for each scenePhase observation, so sequence assignment
-    /// follows observation order even if the resulting broker calls are scheduled out of order.
+    /// The current scene registration used when an injected screen starts a protected operation.
+    var identityDecisionScene: IdentityDecisionScene? {
+        guard isStarted, observedScenePhase == .active, let registrationIdentity else { return nil }
+        return IdentityDecisionScene(sceneID: sceneID, registration: registrationIdentity,
+            activitySequence: activityTransitionSequence)
+    }
+
+    /// Sequence assignment follows observation order even if broker calls are scheduled out of order.
     func observeScenePhase(_ phase: AppScenePhase) {
         guard let transition = beginSceneTransition(to: phase) else { return }
         Task { @MainActor [weak self] in
@@ -1008,18 +1213,24 @@ final class SceneRouter: ObservableObject {
 }
 
 /// MainActor UI renders fixed choices and the owner-supplied typed provider disclosure.
+typealias ScopedIdentityScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> IdentityView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
     @StateObject private var router: SceneRouter
     @State private var displayedModal: SceneRouterModal?
     private let launchReason: LaunchReason
+    private let makeIdentityScreen: ScopedIdentityScreen?
 
     init(
         appShell: any AppShellPort,
         decisionBroker: any SceneDecisionBrokerPort,
         sceneID: ScenePresentationID = ScenePresentationID(),
-        launchReason: LaunchReason = .processStart
+        launchReason: LaunchReason = .processStart,
+        makeIdentityScreen: ScopedIdentityScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1027,6 +1238,7 @@ struct SceneRouterView: View {
             broker: decisionBroker
         ))
         self.launchReason = launchReason
+        self.makeIdentityScreen = makeIdentityScreen
     }
 
     var body: some View {
@@ -1070,6 +1282,7 @@ struct SceneRouterView: View {
                 SceneDecisionView(
                     request: assignment.request,
                     providerDisclosure: assignment.providerDisclosure,
+                    identityDisclosure: assignment.identityDisclosure,
                     onAnswer: { choice in
                         Task { await router.answerHandler(for: assignment)(choice) }
                     },
@@ -1117,6 +1330,13 @@ struct SceneRouterView: View {
                 Label("Recovery requires owner review", systemImage: "arrow.clockwise.circle")
             case .failure:
                 Label("The request could not be completed", systemImage: "xmark.circle")
+            }
+
+            if let makeIdentityScreen, router.screen == .ready || router.screen == .empty {
+                NavigationLink("Signing identities", destination: makeIdentityScreen { [weak router] in
+                    router?.identityDecisionScene
+                })
+                .accessibilityIdentifier("scene-router-identities")
             }
 
             if router.screen == .unavailable || isFailure(router.screen) {
@@ -1246,6 +1466,7 @@ private struct SceneStatusView: View {
 private struct SceneDecisionView: View {
     let request: DecisionRequest
     let providerDisclosure: RemoteProviderDisclosure?
+    let identityDisclosure: IdentityDecisionDisclosure?
     let onAnswer: (DecisionChoice) -> Void
     let onDismiss: () -> Void
     @AccessibilityFocusState private var focusedChoice: DecisionChoice?
@@ -1258,10 +1479,14 @@ private struct SceneDecisionView: View {
                         .font(.system(size: 34, weight: .medium))
                         .foregroundColor(Color("BrandBlue"))
                         .accessibilityHidden(true)
-                    Text("A decision is required")
+                    Text(identityDisclosure?.title ?? "A decision is required")
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
-                    if let providerDisclosure {
+                    if let identityDisclosure {
+                        ForEach(identityDisclosure.details, id: \.self) { detail in
+                            Text(detail).multilineTextAlignment(.center)
+                        }
+                    } else if let providerDisclosure {
                         Text("Remote Anisette provider")
                             .font(.headline)
                         Text(verbatim: providerDisclosure.operatorOrigin)
@@ -1275,8 +1500,11 @@ private struct SceneDecisionView: View {
                             .foregroundColor(.secondary)
                     }
                     ForEach(request.choices, id: \.self) { choice in
-                        let label = providerDisclosure != nil && choice == .approve ? "Confirm and approve" : choice.sceneLabel
-                        Button(label) { onAnswer(choice) }
+                        let destructive = identityDisclosure?.purpose == .revocation && choice == .approve
+                        let label = choice == .approve
+                            ? (identityDisclosure?.title ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
+                            : choice.sceneLabel
+                        Button(label, role: destructive ? .destructive : nil) { onAnswer(choice) }
                             .buttonStyle(.borderedProminent)
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(label)

@@ -2117,6 +2117,31 @@ final class BSTIDN0011InfrastructureTests: XCTestCase {
         XCTAssertEqual(restricted.identityRevision.rawValue, grant.identityRevision.rawValue + 1)
     }
 
+    func testPresentationKeyCapabilityIsReadOnlyAndIndependentOfOwnerPolicy() async throws {
+        let owner = try await makeOwner(initialPolicy: nil)
+        let identity = owner.request.identity
+        let observation = IdentityCertificateMaterialRequest(identity: identity, operation: owner.request.operation,
+            deadline: owner.request.deadline)
+        let before = try await binding(owner)
+        let display = try await owner.repository.inspect(identity)
+        XCTAssertEqual(display.lifecycleStatus, .unknown)
+        XCTAssertEqual(display.keyAvailability, .unknown)
+        let initial = try await owner.repository.inspectKeyTransfer(observation)
+        XCTAssertEqual(initial.identity, identity)
+        XCTAssertEqual(initial.localLifecycle, .retainedLocalOnly)
+        XCTAssertEqual(initial.policy, .unestablished)
+        XCTAssertEqual(initial.keyState, .transferable)
+
+        owner.keychain.replaceSigningKeyForTest(Data("synthetic-nonextractable-handle".utf8))
+        let restricted = try await owner.repository.inspectKeyTransfer(observation)
+        XCTAssertEqual(restricted.policy, .unestablished)
+        XCTAssertEqual(restricted.keyState, .intrinsicallyUnsupported)
+        XCTAssertEqual(owner.recipient.count, 0)
+        let after = try await binding(owner)
+        XCTAssertEqual(after, before)
+        XCTAssertFalse(String(reflecting: restricted).contains("synthetic-nonextractable-handle"))
+    }
+
     func testIntrinsicKeyRestrictionCannotBeOverridden() async throws {
         let owner = try await makeOwner(initialPolicy: .nonExportable)
         let before = try await binding(owner)

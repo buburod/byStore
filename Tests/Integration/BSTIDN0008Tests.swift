@@ -31,6 +31,30 @@ final class BSTIDN0008Tests: XCTestCase {
         }
     }
 
+    func testPresentationEligibilityReadDoesNotRequestConsentOrReserveOrDispatch() async throws {
+        for lifecycle in [IdentityLifecycleStatus.active, .retainedLocalOnly] {
+            try await exercise(status: lifecycle) { f in
+                let before = try await f.store.revision(for: f.request.identity.scope, generations: f.request.identity.generations)
+                try await f.inspection.inspectCertificateRevocation(f.request)
+                let after = try await f.store.revision(for: f.request.identity.scope, generations: f.request.identity.generations)
+                let decisions = await f.decisions.requestCount()
+                let fenced = try await f.isFenced()
+                XCTAssertEqual(after, before)
+                XCTAssertEqual(decisions, 0)
+                XCTAssertFalse(fenced)
+                XCTAssertEqual(f.keychain.signingAccessCount, 0)
+                XCTAssertFalse(f.wire.requests.isEmpty)
+                XCTAssertTrue(f.wire.submissions.isEmpty)
+            }
+        }
+        try await exercise(program: .free) { f in
+            await self.expect(.unavailable) { try await f.inspection.inspectCertificateRevocation(f.request) }
+            let decisions = await f.decisions.requestCount()
+            XCTAssertEqual(decisions, 0)
+            XCTAssertTrue(f.wire.submissions.isEmpty)
+        }
+    }
+
     func testOtherLifecycleStatesAndMissingProtectedLeafRejectBeforePortalRead() async throws {
         for status in IdentityLifecycleStatus.allCases where !status.admitsNewCertificateRevocation {
             try await exercise(status: status) { f in
@@ -642,6 +666,9 @@ private actor RevocationDecisions: DecisionPort {
 
     private var response: Response = .approve
     private var approvalHook: (@Sendable () async -> Void)?
+    private var count = 0
+
+    func requestCount() -> Int { count }
 
     func respond(_ response: Response) { self.response = response }
     func afterApproval(_ hook: @escaping @Sendable () async -> Void) { approvalHook = hook }
@@ -651,6 +678,7 @@ private actor RevocationDecisions: DecisionPort {
     }
 
     func request(_ prompt: IdentityCertificateRevocationPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        count += 1
         let request = prompt.request
         let mode = response
         let hook = approvalHook
@@ -725,6 +753,7 @@ private struct RevocationFixture: Sendable {
     let initial: IdentityKeyBindingRecord
     let request: IdentityCertificateRevocationRequest
     let workflow: CertificateRevocation
+    let inspection: any IdentityPresentationInspectionPort
     let keyAuthorization: VaultScope
     let leaf: Data
 
@@ -861,7 +890,7 @@ private struct RevocationFixture: Sendable {
                 generations: generations, allowedActions: [.borrow, .release], allowedPurposes: [.signingKey], deadline: deadline)
             return Self(root: root, schema: schema, store: store, clock: clock, authority: authority, decisions: decisions,
                 keychain: keychain, wire: wire, adapter: adapter, vault: vault, initial: binding, request: request,
-                workflow: CertificateRevocation(identities: repository), keyAuthorization: authorization, leaf: leaf)
+                workflow: CertificateRevocation(identities: repository), inspection: repository, keyAuthorization: authorization, leaf: leaf)
         } catch {
             try? await store.close()
             try? FileManager.default.removeItem(at: root)

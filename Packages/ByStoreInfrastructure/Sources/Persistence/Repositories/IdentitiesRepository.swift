@@ -2525,14 +2525,26 @@ extension IdentitiesRepository {
     /// Reborrow the exact protected reference at the final copy boundary. Validation during
     /// serialization cannot establish that the current key is still intrinsically exportable.
     private func revalidateCopyKey(_ pending: PendingIdentityExport, certificate: Data) async throws {
-        let request = pending.admission.request, identity = request.identity, operation = request.operation
-        let scope = identity.scope, deadline = pending.admission.request.deadline
+        let request = pending.admission.request
+        try request.validate(at: Self.exportNow)
+        if let refusal = try await inspectTransferableKey(pending.binding.keyReference, certificate: certificate,
+            identity: request.identity, operation: request.operation, deadline: request.deadline) {
+            throw refusal
+        }
+    }
+
+    /// Returns only a refusal from the software-key check. Vault admission errors stay errors.
+    private func inspectTransferableKey(_ reference: SecretRef, certificate: Data,
+                                       identity: IdentityReference, operation: OperationIdentity,
+                                       deadline: MonotonicDeadline) async throws -> Failure? {
+        let scope = identity.scope
+        let request = IdentityCertificateMaterialRequest(identity: identity, operation: operation, deadline: deadline)
         try request.validate(at: Self.exportNow)
         guard let vault = certificateVault else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
         let authorization = try VaultScope(owner: .identities, operation: operation, scope: scope,
             generations: identity.generations, allowedActions: [.borrow, .release], allowedPurposes: [.signingKey],
             deadline: deadline)
-        let borrowed = try await vault.vault(.borrow(pending.binding.keyReference, operation: operation,
+        let borrowed = try await vault.vault(.borrow(reference, operation: operation,
             leaseDeadline: deadline), authorization: authorization)
         guard case .borrowed(let lease) = borrowed.outcome else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
         let computation = IdentityExportComputation()
@@ -2551,11 +2563,16 @@ extension IdentitiesRepository {
             throw error
         }
         let released = try await releaseIdentityExportKeyLease(lease)
-        guard case .released(let reference) = released.outcome, reference == pending.binding.keyReference else {
+        guard case .released(let releasedReference) = released.outcome, releasedReference == reference else {
             throw IdentitiesRepositoryFailure.unavailable(scope: scope)
         }
-        _ = try computation.take()
+        do {
+            _ = try computation.take()
+        } catch let failure as Failure where failure.code == .userRejected {
+            return failure
+        }
         try request.validate(at: Self.exportNow)
+        return nil
     }
 
     private static func exportDraft(
@@ -2834,30 +2851,8 @@ extension IdentitiesRepository {
             throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
         }
 
-        let (binding, inventory) = try await revocationBinding(request)
-        guard inventory == request.identity.inventoryRevision.rawValue else {
-            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
-        }
-        guard binding.identity.lifecycleStatus.admitsNewCertificateRevocation,
-              let leaf = binding.certificateMaterialReference,
-              let priorDigest = request.intent.priorDigest, let desiredDigest = request.intent.desiredDigest else {
-            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
-        }
-        let intent = try IdentityEffectPrecondition(operation: operation, effectID: request.intent.effectID,
-            identityID: request.identity.identityID, signingKey: binding.identity.signingKey, scope: request.owner,
-            revision: request.identity.identityRevision, priorStateDigest: priorDigest, desiredStateDigest: desiredDigest,
-            deadline: request.intent.deadline)
-        let signing = try await accounts.lease(request.owner, purpose: .signingIdentity)
-        try intent.validate(session: signing, effect: request.intent, at: services.clock.now())
-        let portal = try await accounts.lease(request.owner, purpose: .portalMutation)
-        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
-        try portal.validate(scope: request.owner, purpose: .portalMutation, at: services.clock.now())
-        let material = try await readCertificateMaterial(IdentityCertificateMaterialRequest(
-            identity: request.identity, operation: operation, deadline: request.intent.deadline))
-        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
-        let prepared = try await services.portal.prepareCertificateRevocation(request, intent: intent,
-            material: material, signingSession: signing, portalSession: portal)
-        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        let (prepared, material, signing, portal, leaf) = try await prepareCertificateRevocation(request,
+            services: services, accounts: accounts)
         let decision = try DecisionRequest(id: DecisionID(UUID()), operationID: operation.operationID,
             attemptID: operation.attemptID, generations: request.owner.generations, deadline: request.intent.deadline,
             choices: [.approve, .reject])
@@ -2894,6 +2889,39 @@ extension IdentitiesRepository {
             configurationRevision: request.configurationRevision, deadline: request.intent.deadline)
         return try await completeCertificateOwnerRevocation(record, request: request, resolution: resolution,
                                                            signing: signing, journal: journal, clock: services.clock)
+    }
+
+    private func prepareCertificateRevocation(_ request: IdentityCertificateRevocationRequest,
+        services: IdentityCertificateRevocationServices, accounts: any AccountsPort) async throws
+    -> ((PortalCertificateObservation, EffectIntent), IdentityCertificateMaterialRead, SessionLease, SessionLease, SecretRef) {
+        let operation = request.operation
+        let scope = request.identity.scope
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        let (binding, inventory) = try await revocationBinding(request)
+        guard inventory == request.identity.inventoryRevision.rawValue else {
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+        }
+        guard binding.identity.lifecycleStatus.admitsNewCertificateRevocation,
+              let leaf = binding.certificateMaterialReference,
+              let priorDigest = request.intent.priorDigest, let desiredDigest = request.intent.desiredDigest else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        let intent = try IdentityEffectPrecondition(operation: operation, effectID: request.intent.effectID,
+            identityID: request.identity.identityID, signingKey: binding.identity.signingKey, scope: request.owner,
+            revision: request.identity.identityRevision, priorStateDigest: priorDigest, desiredStateDigest: desiredDigest,
+            deadline: request.intent.deadline)
+        let signing = try await accounts.lease(request.owner, purpose: .signingIdentity)
+        try intent.validate(session: signing, effect: request.intent, at: services.clock.now())
+        let portal = try await accounts.lease(request.owner, purpose: .portalMutation)
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        try portal.validate(scope: request.owner, purpose: .portalMutation, at: services.clock.now())
+        let material = try await readCertificateMaterial(IdentityCertificateMaterialRequest(
+            identity: request.identity, operation: operation, deadline: request.intent.deadline))
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        let prepared = try await services.portal.prepareCertificateRevocation(request, intent: intent,
+            material: material, signingSession: signing, portalSession: portal)
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        return (prepared, material, signing, portal, leaf)
     }
 
     public func reconcileCertificateRevocation(_ request: IdentityCertificateRevocationRequest,
@@ -3029,5 +3057,61 @@ extension IdentitiesRepository {
         }
         return IdentityCertificateRevocationResult(operation: request.operation, identity: reference, state: state,
             portalOperation: record.identity.operation, portalEffect: record.identity.effect, claimID: record.claim?.id)
+    }
+}
+
+
+extension IdentitiesRepository: IdentityPresentationInspectionPort {
+    public func inspectCertificateRevocation(_ request: IdentityCertificateRevocationRequest) async throws {
+        guard schema.version >= PrivateStore.certificateRevocationWriterSchemaVersion,
+              let services = certificateRevocation, let accounts, decisionPort != nil else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: request.identity.scope)
+        }
+        _ = try await prepareCertificateRevocation(request, services: services, accounts: accounts)
+    }
+
+    public func inspectKeyTransfer(_ request: IdentityCertificateMaterialRequest) async throws -> IdentityKeyTransferReport {
+        let identity = request.identity, scope = identity.scope
+        try request.validate(at: Self.exportNow)
+        let report = try await inspect(identity)
+        let revision = try await store.revision(for: scope, generations: identity.generations)
+        guard Self.increment(revision.value) == identity.inventoryRevision.rawValue else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: scope)
+        }
+        let raw = try await readRaw(identityID: identity.identityID, scope: scope, generations: identity.generations)
+        try await requireCurrentStoreRevision(revision, scope: scope, generations: identity.generations, operation: request.operation)
+        try request.validate(at: Self.exportNow)
+        guard case .identityKeyBinding(let binding)? = raw?.record,
+              binding.identity.revision == identity.identityRevision else {
+            return IdentityKeyTransferReport(identity: identity, localLifecycle: nil, policy: .unestablished,
+                keyState: report.keyAvailability == .missing ? .missing : .unavailable)
+        }
+
+        // The ordinary inspection intentionally suppresses persisted positive assertions.
+        // M06 may use the exact owner row to check transfer capability, while the actual
+        // protected-key check and final operation still revalidate their own authority.
+        let local = binding.identity
+        let state: IdentityKeyTransferReport.KeyState
+        if local.lifecycleStatus != .active && local.lifecycleStatus != .retainedLocalOnly {
+            state = .ineligibleLifecycle
+        } else if local.keyAvailability == .missing {
+            state = .missing
+        } else if local.keyAvailability != .available || local.keyCorrespondence != .verified
+                    || binding.certificateMaterialReference == nil {
+            state = .unavailable
+        } else {
+            do {
+                let certificate = try await readCertificateMaterial(request)
+                let refusal = try await inspectTransferableKey(binding.keyReference, certificate: certificate.leafDER,
+                    identity: identity, operation: request.operation, deadline: request.deadline)
+                state = refusal == nil ? .transferable : .intrinsicallyUnsupported
+            } catch let failure as Failure where failure.code == .unavailable || failure.code == .userRejected {
+                state = .unavailable
+            }
+        }
+        try await requireCurrentStoreRevision(revision, scope: scope, generations: identity.generations, operation: request.operation)
+        try request.validate(at: Self.exportNow)
+        return IdentityKeyTransferReport(identity: identity, localLifecycle: local.lifecycleStatus,
+            policy: binding.exportability, keyState: state)
     }
 }
