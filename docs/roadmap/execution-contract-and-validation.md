@@ -137,6 +137,17 @@ It never cleans `/private/var/tmp`, arbitrary historical task directories, Xcode
 Classify legacy workspaces separately from their receipts and qualification state; absence of a process or an old mtime
 does not establish that an artifact is disposable.
 
+### App-hosted execution for Portal qualification
+
+For BST-POR-0009 and the affected app-hosted producer receipts, run the app's selected test plan with
+`xcodebuild test` targeting the approved concrete Simulator. The app executable and test bundle must resolve the same
+Swift package products. Read back the selected tests and their outcomes from the result bundle. A generic
+build-for-testing proves compilation. In the reconciliation run, a generic app linked a static definition of the Domain
+Failure metadata while the test bundle imported the dynamic package product. The simulator invocation from those
+artifacts failed typed-error assertions. A destination-built test action linked the same product on both sides and
+passed the same selected suite. Preserve the accepted host-only file-protection dispositions and the exact device
+qualification gates. This execution rule requires no dependency, project or deployment-target change.
+
 ### Immutable external evidence publication
 
 Write validation output to a fresh working file under `BYSTORE_TASK_TMP_ROOT`; do not redirect a command into a

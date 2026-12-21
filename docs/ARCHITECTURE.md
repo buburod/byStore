@@ -2563,6 +2563,12 @@ refine identities and deletion. Forbidden: all unlisted feature dependencies and
 **Tests:** T02,T03,T15; **RUNTIME_PENDING:** G02,G03. **Source
 baseline:** [EV-06](#ev-06), [EV-07](#ev-07), [EV-24](#ev-24), [EV-32](#ev-32).
 
+The M03 owner provides the current lease fence required by [ADR-031](DECISIONS.md#adr-031).
+Purpose-specific issuance is explicit. Revocation intent validation uses `.signingIdentity` and M05 submission uses a
+distinct `.portalMutation` lease. The final fence coordinates invalidation, logout and account/team generation changes
+with M17's synchronous handoff admission. A copied lease value and synthetic fixture establish no production authority.
+BST-ACC-0001 delivers this producer boundary. Real session composition and service qualification are separate.
+
 <a id="m04"></a>
 <a id="con-m04"></a>
 
@@ -2654,17 +2660,22 @@ protocol PortalPort: Sendable {
 }
 ```
 
-**Inputs/outputs and resource ownership:** PortalQuery enumerates device/AppID/group/certificate/profile by account+team
-and pagination. PortalCommand registers/updates/removes a device, AppID, group, association, certificate CSR or profile;
-typed commands validate team resource IDs. The typed command and write-ahead record bind the exact resource key
-and expected revision to the common `OperationEffectIntent`. Receipts retain remote IDs/status, not credentials.
-Server IDs are scoped, not global authority.
+**Inputs/outputs and resource ownership:** PortalQuery enumerates device, App ID, group, certificate and profile
+metadata by account and team with bounded pages. [ADR-032](DECISIONS.md#adr-032) distinguishes unversioned read
+metadata, any genuine server-issued CAS token, and the local P06 revision. The conditional command binds exact
+resource keys and expected server preconditions. For example, an unversioned present resource cannot satisfy
+an absence precondition. Only a selected route with verified conditional handling can use that command for dispatch.
+Creation requires its own proven uniqueness or conditional creation semantics. Portal observations describe scoped
+state. Confirmation of execution requires the exact dispatch outcome.
 
-**Concurrency, cancellation, errors, lifecycle and security:** Account/team-scoped serial mutation lane; reads may
-overlap with bounded concurrency. Cancel before request sends no mutation; sent request with lost response becomes
-outcomeUnknown and reconciles by resource key. Retry reads up to 2; do not repeat certificate issuance/deletion blindly.
-SessionExpired goes to M03 via workflow, not a reverse Portal dependency. Snapshot invalidation follows accepted
-mutation and permission/expiry errors.
+**Concurrency, cancellation, errors, lifecycle and security:** Bound reads and retry only safe reads within the
+accepted deadline. Refuse mutations whose protocol precondition or policy is missing. M05 owns scoped effect
+construction and response interpretation. [ADR-031](DECISIONS.md#adr-031) permits exact, fresh certificate observation
+for revocation with an M06-authorized intent, a distinct current M03 Portal mutation lease and single-use M17 admission.
+The local fence serializes cooperating authorities through transport handoff. Remote changes can still occur after
+observation. Lost replies remain uncertain. Reconcile from exact resource observations and recorded outcomes without
+automatic redispatch. Session expiry is handled through the injected M03 boundary. Rejected, partial and uncertain
+observations preserve the last-good cache. Cached metadata grants no mutation authority.
 
 **Dependencies:** M17. **Owned state / persistence:** P06; [domain/storage rules](#domain-model-and-identity) refine
 identities and deletion. Forbidden: all unlisted feature dependencies and shared-policy violations above.
@@ -2857,6 +2868,12 @@ identities and deletion. Forbidden: all unlisted feature dependencies and shared
 
 **Tests:** T04,T06,T15; **RUNTIME_PENDING:** G04,G13. **Source
 baseline:** [EV-10](#ev-10), [EV-11](#ev-11), [EV-16](#ev-16), [EV-24](#ev-24), [EV-30](#ev-30), [EV-32](#ev-32).
+
+[ADR-031](DECISIONS.md#adr-031) gives M06 the identity-specific revocation intent and lifecycle interpretation.
+The legacy `IdentityEffectPrecondition` names the M06 intent subjects and revisions. The distinct M05 effect targets the
+verified Portal resource and uses the separately admitted Portal lease. The typed binding joins both exact identities.
+BST-IDN-0008 owns the M06 workflow, including consent and subsequent lifecycle transitions. A Portal list or uncertain
+outcome grants neither lifecycle mutation nor key deletion.
 
 <a id="m07"></a>
 <a id="con-m07"></a>
@@ -3300,6 +3317,13 @@ plan+dedup+lock, compare-and-swaps transitions/effects, or commits outcome+insta
 OperationOwner and committed observation types. VaultReceipt returns
 opaque refs or bounded borrow lease, never secret bytes in a general DTO. FileScope grants exact root+operation+allowed
 actions; paths are validated descriptor-relative.
+
+**Certificate revocation admission:** [ADR-031](DECISIONS.md#adr-031) adds a dedicated record and admission path
+under the existing M17 private writer. It serializes exact current authority checks, consumption of the durable
+single-use claim and synchronous request handoff with cooperating writers. The reservation and effect evidence remain
+available across restart. The generic `JournalCommand` owner mapping and recovery cleanup admission remain unchanged.
+P06 unversioned read records use the existing protected owner record family. Token-bearing payloads retain legacy
+readability and the unversioned branch uses an explicit marker.
 
 **Backup child authorization:** `JournalCommand.authorizeBackupChild` issues a random 256-bit `ParentLockCapability`
 only after validating the persisted running parent attempt and lock. M17 persists only its SHA-256 proof digest and the

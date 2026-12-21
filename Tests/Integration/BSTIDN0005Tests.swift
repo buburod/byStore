@@ -200,7 +200,7 @@ private struct IDN0005PersistenceFixture {
             certificateID: identityBinding().identity.certificate.certificateID,
             publicKeyFingerprint: identityBinding().identity.certificate.publicKeyFingerprint,
             status: .unknown,
-            revision: PortalResourceRevision(rawValue: "portal-resource-1"),
+            version: .server(PortalResourceRevision(rawValue: "portal-resource-1")),
             expiresAt: nil
         )
         let snapshot = try PortalSnapshot(

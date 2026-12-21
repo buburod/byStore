@@ -343,12 +343,8 @@ public struct CertificateDiscovery: Sendable {
                 scope: request.session.scope.scope
             )
         }
-        let certificates = byKey.values.sorted { lhs, rhs in
-            if lhs.key.resourceID.rawValue != rhs.key.resourceID.rawValue {
-                return lhs.key.resourceID.rawValue < rhs.key.resourceID.rawValue
-            }
-            return lhs.revision.rawValue < rhs.revision.rawValue
-        }
+        // The exact scoped key is unique here. Remote CAS tokens carry no ordering relation.
+        let certificates = byKey.values.sorted { $0.key.resourceID.rawValue < $1.key.resourceID.rawValue }
         return (certificates, revision, pageCount)
     }
 

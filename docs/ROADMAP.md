@@ -45,12 +45,21 @@ A later qualification gate can remain open after its implementation output is av
 ## Active production sequence
 
 <!-- BEGIN ROADMAP OVERVIEW -->
-The active sequence retains committed positions 001–042 and enrolls 396 issues.
+The active sequence retains committed positions 001–042 and enrolls 398 issues.
 
-The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-POR-0008](roadmap/tasks-080-119.md#bst-por-0008) at 092.
+The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-IDN-0008](roadmap/tasks-080-119.md#bst-idn-0008) at 094.
 
-Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 395 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
+Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 397 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
 <!-- END ROADMAP OVERVIEW -->
+
+### Portal architecture reconciliation
+
+Positions 001–091 retain their checkpoints. [BST-POR-0009](roadmap/tasks-080-119.md#bst-por-0009) adds the scoped
+observation and cache foundation under [ADR-031](DECISIONS.md#adr-031) and [ADR-032](DECISIONS.md#adr-032).
+[BST-POR-0008](roadmap/tasks-080-119.md#bst-por-0008) retains bounded read transport and the certificate-only local
+admission and transport work. [BST-POR-0010](roadmap/tasks-080-119.md#bst-por-0010) retains every other mutation
+and its qualification cells. The certificate exception applies only to revocation and no external action is qualified
+by a local fixture. The task index supplies the current positions and lifecycle.
 
 [ADR-027 task allocations](roadmap/dependency-graph.md#adr-027-production-sequence) ·
 [Working-tree reconciliation](roadmap/audit-ledger.md#production-restructuring-and-worktree-reconciliation) ·

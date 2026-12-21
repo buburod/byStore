@@ -688,7 +688,7 @@ private struct ProvisioningFixture: Sendable {
             identifier: expectedDevice,
             displayName: PortalDisplayName(rawValue: "Synthetic iPhone"),
             status: status,
-            revision: PortalResourceRevision(rawValue: "device-rev-1")
+            version: .server(PortalResourceRevision(rawValue: "device-rev-1"))
         )
         return try PortalSnapshot(
             scope: owner,

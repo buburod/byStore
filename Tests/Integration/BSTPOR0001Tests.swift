@@ -156,7 +156,7 @@ private struct PortalFixture: Sendable {
         let descriptor = try PortalAppIDDescriptor(recordID: PortalAppIDRecordID(rawValue: portalID(6)), key: key,
             bundleIdentifier: PortalBundleIdentifier(rawValue: "org.example.private-sentinel"),
             displayName: PortalDisplayName(rawValue: "private-name-sentinel"), capabilities: [], appGroupKeys: [],
-            revision: PortalResourceRevision(rawValue: "r1"))
+            version: .server(PortalResourceRevision(rawValue: "r1")))
         let query = try PortalQuery(scope: scope, kind: .appID, page: PortalPageRequest(), deadline: deadline)
         let snapshot = try PortalSnapshot(scope: scope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 1),
             page: query.page, resources: [.appID(descriptor)], fetchedAt: Date(timeIntervalSince1970: 1))
@@ -280,7 +280,7 @@ final class BSTPOR0001Tests: XCTestCase {
             await expect(.staleGeneration) { _ = try await f.refresh(initial) }
             let updated = try PortalAppIDDescriptor(recordID: f.descriptor.recordID, key: f.key,
                 bundleIdentifier: f.descriptor.bundleIdentifier, displayName: PortalDisplayName(rawValue: "changed"),
-                capabilities: [], appGroupKeys: [], revision: PortalResourceRevision(rawValue: "r2"))
+                capabilities: [], appGroupKeys: [], version: .server(PortalResourceRevision(rawValue: "r2")))
             await f.portal.set(try PortalSnapshot(scope: f.scope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 2),
                 page: f.query.page, resources: [.appID(updated)], fetchedAt: Date(timeIntervalSince1970: 2)))
             _ = try await f.refresh(f.revision(), row: 1, operation: 13)
@@ -311,6 +311,81 @@ final class BSTPOR0001Tests: XCTestCase {
         await f.cleanup()
     }
 
+    func testUnversionedObservationSurvivesAuthorizedRefreshAndReopening() async throws {
+        let f = try PortalFixture()
+        do {
+            try await f.open()
+            _ = try await f.refresh(f.revision())
+            let observed = try PortalAppIDDescriptor(
+                recordID: f.descriptor.recordID, key: f.key,
+                bundleIdentifier: f.descriptor.bundleIdentifier, displayName: f.descriptor.displayName,
+                capabilities: f.descriptor.capabilities, appGroupKeys: f.descriptor.appGroupKeys, version: .unversioned
+            )
+            let snapshot = try PortalSnapshot(
+                scope: f.scope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 2), page: f.query.page,
+                resources: [.appID(observed)], fetchedAt: Date(timeIntervalSince1970: 2)
+            )
+            await f.portal.set(snapshot)
+            let before = try await f.revision()
+            _ = try await f.refresh(before, row: 1, operation: 13)
+            await expect(.staleGeneration) { _ = try await f.refresh(before, row: 1, operation: 14) }
+            try await f.store.close()
+            let reopened = PrivateStore(rootURL: f.root, installationID: f.scope.installationID, clock: f.clock)
+            guard case .ready = try await reopened.open(f.schema) else { throw portalFailure(.unavailable) }
+            let repository = PortalRepository(store: reopened, schema: f.schema, accounts: f.accounts,
+                                              portal: f.portal, clock: f.clock)
+            let record = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            XCTAssertEqual(record?.descriptor, observed)
+            XCTAssertEqual(record?.descriptor.version, .unversioned)
+            try await reopened.close()
+        } catch { await f.cleanup(); throw error }
+        await f.cleanup()
+    }
+
+    func testV9CacheReopensAndRefreshesThroughScopedTransportOnV10() async throws {
+        let f = try PortalFixture(schemaVersion: 9)
+        do {
+            try await f.open()
+            _ = try await f.refresh(f.revision())
+            let initial = try await f.read()
+            XCTAssertEqual(initial?.descriptor.version, f.descriptor.version)
+            try await f.store.close()
+            let schema = try StoreSchema(id: f.schema.id, version: 10, minimumReadableVersion: 9)
+            let store = PrivateStore(rootURL: f.root, installationID: f.scope.installationID, clock: f.clock)
+            guard case .ready = try await store.open(schema) else { throw portalFailure(.unavailable) }
+            let wire = PortalFixtureWire()
+            let body = try JSONSerialization.data(withJSONObject: [
+                "appIds": [[
+                    "appIdId": f.descriptor.key.resourceID.rawValue,
+                    "identifier": f.descriptor.bundleIdentifier.rawValue,
+                    "name": f.descriptor.displayName.rawValue,
+                ]],
+            ])
+            let json = String(decoding: body, as: UTF8.self)
+            wire.respond { _ in .json(json) }
+            let adapter = SideSignPortalAdapter(transport: wire,
+                readAuthority: { lease in
+                    PortalReadAuthority(lease: lease, configuration: ConfigurationRevision(rawValue: 0), program: .paid)
+                },
+                clock: f.clock, recordID: { candidate in
+                    guard candidate == f.key else { throw portalFailure(.userRejected) }
+                    return f.descriptor.recordID
+                })
+            _ = try await store.registerConfigurationGenerationAuthority(f.authority)
+            let repository = PortalRepository(store: store, schema: schema, accounts: f.accounts, portal: adapter, clock: f.clock)
+            let legacy = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            XCTAssertEqual(legacy, initial)
+            let revision = try await store.revision(for: f.scope.scope, generations: f.scope.generations)
+            _ = try await repository.refresh(f.key, query: f.query, expectedRecordRevision: 1,
+                                             expectedStoreRevision: revision, operation: portalOperation(93))
+            let persisted = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            XCTAssertEqual(persisted?.descriptor.version, .unversioned)
+            XCTAssertEqual(persisted?.descriptor.recordID, f.descriptor.recordID)
+            try await store.close()
+        } catch { await f.cleanup(); throw error }
+        await f.cleanup()
+    }
+
     func testGenericWritesAndConflictingIdentityAreRejected() async throws {
         let f = try PortalFixture()
         do {
@@ -330,7 +405,7 @@ final class BSTPOR0001Tests: XCTestCase {
             let otherKey = try PortalResourceKey(accountTeam: f.key.accountTeam, kind: .appID, resourceID: "different-resource")
             let duplicateID = try PortalAppIDDescriptor(recordID: f.descriptor.recordID, key: otherKey,
                 bundleIdentifier: f.descriptor.bundleIdentifier, displayName: f.descriptor.displayName,
-                capabilities: [], appGroupKeys: [], revision: f.descriptor.revision)
+                capabilities: [], appGroupKeys: [], version: f.descriptor.version)
             await f.portal.set(try PortalSnapshot(scope: f.scope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 2),
                 page: f.query.page, resources: [.appID(duplicateID)], fetchedAt: Date(timeIntervalSince1970: 2)))
             await expect(.conflictingIdentity) {
@@ -517,7 +592,7 @@ final class BSTPOR0001Tests: XCTestCase {
                     appleTeamID: XCTUnwrap(nextScope.teamID)), kind: .appID, resourceID: f.key.resourceID.rawValue)
                 let descriptor = try PortalAppIDDescriptor(recordID: PortalAppIDRecordID(rawValue: portalID(73)), key: key,
                     bundleIdentifier: f.descriptor.bundleIdentifier, displayName: f.descriptor.displayName,
-                    capabilities: [], appGroupKeys: [], revision: f.descriptor.revision)
+                    capabilities: [], appGroupKeys: [], version: f.descriptor.version)
                 let query = try PortalQuery(scope: nextScope, kind: .appID, page: f.query.page, deadline: f.deadline)
                 await f.portal.set(try PortalSnapshot(scope: nextScope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 1),
                     page: query.page, resources: [.appID(descriptor)], fetchedAt: Date(timeIntervalSince1970: 2)))

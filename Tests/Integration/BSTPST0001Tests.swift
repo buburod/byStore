@@ -3099,7 +3099,7 @@ private struct StoreFixture {
             identifier: PortalDeviceIdentifier(rawValue: "portal-device"),
             displayName: PortalDisplayName(rawValue: "Synthetic device"),
             status: .enabled,
-            revision: PortalResourceRevision(rawValue: "resource-rev-1")
+            version: .server(PortalResourceRevision(rawValue: "resource-rev-1"))
         )
         return try PortalSnapshot(
             scope: AccountTeamScope(scope: scope, generations: generations),

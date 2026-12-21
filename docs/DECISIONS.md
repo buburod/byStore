@@ -18,7 +18,7 @@ integration/redistribution can remain conditional or blocked; no license grant o
 No other ADR body was rewritten and no decision IDs were added or renumbered in Phase 1.6.
 The BST-PST-0006 contract review added ADR-027. The BST-CFG-0003 boundary review adds ADR-028. The
 BST-CFG-0006 identity, endpoint and persistence review adds ADR-029. The current register has
-**30 ACCEPTED / 0 PROPOSED / 0 PENDING**. ADR-030 is accepted as an architectural contract; qualification remains separate.
+**32 ACCEPTED / 0 PROPOSED / 0 PENDING**. Each decision records its implementation and qualification boundary.
 
 Every accepted-contract change
 follows [Structure change control](STRUCTURE.md#documentation-authority-and-contract-change-control); do not silently
@@ -59,7 +59,8 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-028 — Configuration and owner generation admission](#adr-028)       | ACCEPTED | CON-M01/M02/M03/M10/M17 writer and startup allocation |
 | [ADR-029 — Typed Anisette provider registry identity](#adr-029)           | ACCEPTED | CON-M02/M04/M17 typed registry, consent and persistence |
 | [ADR-030 — Protected identity key-copy handoff](#adr-030)              | ACCEPTED | M06-owned protected admission and one-use encrypted handoff; qualification separate |
-
+| [ADR-031 — Certificate revocation observation and admission](#adr-031) | ACCEPTED | Exact certificate target, owner authorization and durable local handoff |
+| [ADR-032 — Portal protocol evidence and operation availability](#adr-032) | ACCEPTED | Unversioned read evidence, conditional mutation policy and scoped qualification |
 <a id="adr-001"></a>
 
 ## ADR-001 — Independent byStore project
@@ -1502,3 +1503,112 @@ lifecycle, verified key/certificate correspondence, an admitted protected destin
 protection and an exact single-use ExportLease. M06 and M17 revalidate the current policy and identity at handoff.
 Separate authorities are revalidated at their respective boundaries. No key-copy, plaintext or automatic export
 authority is created.
+
+
+<a id="adr-031"></a>
+
+## ADR-031 — Certificate revocation observation and admission
+
+**Status** ACCEPTED. The owner approved residual remote concurrency risk for certificate revocation under this contract.
+Local execution and external qualification require their own evidence. ADR-032 governs other Portal operations.
+
+The pinned SideSign certificate list binds a resource ID to certificate content. The paid route exposes a status field.
+The free route inspected here lacks authoritative status evidence. The logical DELETE becomes a method-overridden
+wire POST in the pinned transport. The wrapper's serial-number fallback, empty responses and tolerant deletion decoder
+are insufficient for byStore admission or outcome attribution. No server revision or conditional delete is established.
+
+Strict server-conditional revocation would require protocol evidence unavailable for the pinned route. The accepted
+alternative uses an authenticated complete list, unique exact resource ID and M06 leaf DER SHA-256, recognized eligible
+status and an immediately refreshed observation. Missing or contradictory records, unknown status, wrong identity,
+partial pages and unqualified routes fail closed. No serial-number matching or cross-endpoint substitution is permitted.
+
+`PortalCertificateObservationDigest` uses SHA-256 over length-prefixed fields. Each length is eight unsigned
+big-endian bytes. Text is UTF-8 without normalization, UUIDs are lowercase hyphenated ASCII, integers are eight
+unsigned big-endian bytes and leaf DER SHA-256 is its 32 raw bytes. Version 1 orders fields as follows.
+
+1. Domain tag `byStore.portal.certificate.observation.v1`, leaf DER SHA-256, resource kind, exact resource ID.
+2. Installation UUID, account UUID, exact Apple team ID, observed status and listing route.
+3. Session UUID, Portal lease UUID and the literal `portalMutation`.
+4. M06 intent operation UUID, attempt UUID and effect UUID, then M05 operation UUID, attempt UUID and effect UUID.
+5. Identity UUID, identity revision, inventory revision, configuration revision, account, session and team generations.
+
+Distinct request IDs and monotonic read intervals bind the original and refresh separately from the digest. The exact
+lease and operation deadline are checked independently. The digest confirms matching facts and frozen bindings.
+Authority comes from the current M03 session and M06 intent, consent and identity, plus M17's durable admission.
+
+M03 validates distinct `.signingIdentity` and `.portalMutation` purposes. M06 owns the identity intent and current
+protected binding. M05 owns the separately identified Portal effect, authenticated listing and transport. M17 joins
+these in its existing private writer. Generic reducer admission and BST-PST-0018 cleanup dispatch retain their existing
+closed scopes. Irreversible dispatch is limited by the following ordering.
+
+1. M06 binds operation-specific consent to its exact intent, identity, revisions, generations, target and deadline.
+   M05 prepares the correlated effect and an immutable request. M17 reserves the intent under a unique natural key
+   scoped by installation and originating M06 operation. Reserving again returns the original state or a conflict.
+2. M05 refreshes the authoritative observation. A candidate may proceed only with the same digest, exact scope and
+   independent current identity and configuration evidence.
+3. M03 fences current lease authority through synchronous transport handoff. Under that fence, the M17 writer compares
+   current configuration and account/session/team generations, identity and inventory revisions, consent/intent identity,
+   exact reservation and fresh observation. It commits the single-use claim and keeps cooperating local writers fenced
+   until the prepared request is synchronously accepted by the transport or definitively refused. Fence acquisition
+   order is M03 then M17. Callbacks and response waiting occur after release. Cancellation, deadline, uncertain commit
+   and stale authority before submission suppress dispatch. An async precheck followed by an unfenced send is invalid.
+4. Only the winning in-process claim may hand off the request. An unresolved claimed row after termination is
+   possibly dispatched. A response bound to that exact effect may record confirmed success or rejection only under
+   an established response profile. Partial or unknown results retain the correlation and applicable holds, including
+   after a post-dispatch save failure. Outcome recording may preserve independently verified evidence under the
+   original binding even after current authorization has changed.
+5. Recovery reads the same reservation and may observe the exact resource. Later absence is an observed state.
+   It cannot establish that the specific effect executed. An unresolved claim grants no retry or replacement
+   authorization. M06 interprets verified outcomes and owns any subsequent lifecycle transition. Key deletion needs
+   a separate authorized operation.
+
+The schema for the future journal extension must add only a narrowly owned, versioned record and unique key to the
+existing M17 store. Preserve existing journal/outbox rows and reducer semantics. Bind durable intent and effect IDs,
+scope, revisions, generations, consent identity, observation digest, claim identity and typed outcome. Persist no
+lease bearer, raw request, certificate material or process-monotonic authorization. A restart invalidates transient
+authority and leaves a claimed effect protected. Local persistence and the external service have separate
+transaction boundaries. Remote state may change after the final observation and the protocol proves no remote
+exactly-once guarantee.
+
+BST-POR-0009 delivers value and cache foundations. BST-POR-0008 owns controlled transport and this narrow journal
+and handoff path. BST-IDN-0008 owns the M06 workflow and lifecycle interpretation. BST-ACC-0001 provides the actual
+M03 authority fence for production composition. Synthetic fault injection, restart/readback, native protected-store
+and app-hosted checks qualify the local path. Exact selected-route requests and responses require separately
+authorized service qualification. Free-team status remains unavailable until authoritative route evidence exists.
+
+<a id="adr-032"></a>
+
+## ADR-032 — Portal protocol evidence and operation availability
+
+**Status** ACCEPTED for the architecture. Non-revocation mutation risk remains reserved for the owner.
+ADR-031 supplies the only approved observation-bound mutation policy.
+
+CON-M05 previously required a server-issued token even for purely observational resource metadata. In the pinned
+SideSign device, App ID, group, certificate and profile paths, stable IDs and payloads establish identity or a state
+observation. They do not establish server-conditional processing, idempotency, status lookup or atomic read/write
+behavior. Server support outside the inspected transport remains unknown.
+
+Keep `PortalResourceRevision` as the opaque server-issued CAS token. A read descriptor uses
+`PortalResourceVersion.server` or `.unversioned`. Local P06 revisions belong to the cache stream and record writer.
+The conditional preflight type distinguishes exact presence, observed absence and unknown state. Existing-resource
+commands require a genuine matching token and independently established conditional processing for their exact route
+and operation. Creates require exact natural-key absence and established uniqueness or conditional creation;
+an empty list alone provides neither. Read reconciliation reports state and preserves uncertain effect attribution.
+A validated, exact dispatch outcome is required to confirm execution.
+
+A universal CAS contract would block established reads and unsupported routes. General observation-bound mutation would
+expand accepted remote risk. A digest or local transaction presented as server CAS would misstate the guarantee.
+The selected contract makes reads available independently, retains strict conditional semantics, and refuses unqualified
+mutation commands. Evaluate create, update, replace, association, removal and generation individually. Where the source
+does not establish an operation-specific guarantee, require the missing evidence or a separately approved policy
+before permitting that operation. This restriction does not remove any functional roadmap work.
+
+Existing token-bearing P06 payloads retain their original revision field and read as server-versioned metadata. New
+unversioned entries encode an explicit marker. Ambiguous or missing evidence fails closed. A cached token never proves
+fresh authority. No schema migration reinterprets a prior digest or cache revision.
+
+BST-POR-0009 corrects contracts and P06 decoding and tests immutable observation binding. BST-POR-0008 delivers bounded
+team and resource reads, and separately the ADR-031 certificate effect. BST-POR-0010 retains the remaining Portal mutation
+adaptations including certificate issuance and profile generation. Production account composition depends on M03's owner
+authority. The application may present scoped fixture-based paths before the real-use gates. Requalification is bound
+to actual current source and contract evidence. Distribution and licensing requirements remain with their exact scopes.

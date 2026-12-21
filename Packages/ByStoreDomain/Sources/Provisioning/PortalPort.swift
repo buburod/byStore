@@ -3,7 +3,7 @@ import Foundation
 /// M05 uses the shared journal intent and binds its typed preconditions to the same effect.
 public typealias EffectIntent = OperationEffectIntent
 
-private enum PortalContractFailure {
+enum PortalContractFailure {
     static func make(
         _ code: FailureCode,
         domain: FailureDomain = .application,
@@ -110,6 +110,13 @@ public struct PortalResourceRevision: Hashable, Sendable, CustomStringConvertibl
 
     public var description: String { "PortalResourceRevision(<redacted>)" }
     public var debugDescription: String { description }
+}
+
+/// Revision evidence carried by a read. An unversioned resource can be present without providing
+/// the server token required by an existing-resource conditional command.
+public enum PortalResourceVersion: Hashable, Sendable {
+    case server(PortalResourceRevision)
+    case unversioned
 }
 
 /// Local monotonic revision for one cached Portal snapshot stream.
@@ -384,21 +391,21 @@ public struct PortalDeviceDescriptor: Hashable, Sendable, CustomStringConvertibl
     public let identifier: PortalDeviceIdentifier
     public let displayName: PortalDisplayName
     public let status: PortalDeviceStatus
-    public let revision: PortalResourceRevision
+    public let version: PortalResourceVersion
 
     public init(
         key: PortalResourceKey,
         identifier: PortalDeviceIdentifier,
         displayName: PortalDisplayName,
         status: PortalDeviceStatus,
-        revision: PortalResourceRevision
+        version: PortalResourceVersion
     ) throws {
         guard key.kind == .device else { throw PortalContractFailure.invalid() }
         self.key = key
         self.identifier = identifier
         self.displayName = displayName
         self.status = status
-        self.revision = revision
+        self.version = version
     }
 
     public var description: String { "PortalDeviceDescriptor(<redacted>)" }
@@ -412,7 +419,7 @@ public struct PortalAppIDDescriptor: Hashable, Sendable, CustomStringConvertible
     public let displayName: PortalDisplayName
     public let capabilities: [PortalCapabilitySetting]
     public let appGroupKeys: [PortalResourceKey]
-    public let revision: PortalResourceRevision
+    public let version: PortalResourceVersion
     public let registeredByEffectID: EffectID?
 
     public init(
@@ -422,7 +429,7 @@ public struct PortalAppIDDescriptor: Hashable, Sendable, CustomStringConvertible
         displayName: PortalDisplayName,
         capabilities: [PortalCapabilitySetting],
         appGroupKeys: [PortalResourceKey],
-        revision: PortalResourceRevision,
+        version: PortalResourceVersion,
         registeredByEffectID: EffectID? = nil
     ) throws {
         let capabilityIDs = capabilities.map(\.identifier)
@@ -440,7 +447,7 @@ public struct PortalAppIDDescriptor: Hashable, Sendable, CustomStringConvertible
         self.displayName = displayName
         self.capabilities = capabilities.sorted { $0.identifier.rawValue < $1.identifier.rawValue }
         self.appGroupKeys = appGroupKeys.sorted { $0.resourceID.rawValue < $1.resourceID.rawValue }
-        self.revision = revision
+        self.version = version
         self.registeredByEffectID = registeredByEffectID
     }
 
@@ -452,19 +459,19 @@ public struct PortalAppGroupDescriptor: Hashable, Sendable, CustomStringConverti
     public let key: PortalResourceKey
     public let identifier: PortalGroupIdentifier
     public let displayName: PortalDisplayName
-    public let revision: PortalResourceRevision
+    public let version: PortalResourceVersion
 
     public init(
         key: PortalResourceKey,
         identifier: PortalGroupIdentifier,
         displayName: PortalDisplayName,
-        revision: PortalResourceRevision
+        version: PortalResourceVersion
     ) throws {
         guard key.kind == .appGroup else { throw PortalContractFailure.invalid() }
         self.key = key
         self.identifier = identifier
         self.displayName = displayName
-        self.revision = revision
+        self.version = version
     }
 
     public var description: String { "PortalAppGroupDescriptor(<redacted>)" }
@@ -483,7 +490,7 @@ public struct PortalCertificateDescriptor: Hashable, Sendable, CustomStringConve
     public let certificateID: CertificateID?
     public let publicKeyFingerprint: PublicKeyFingerprint?
     public let status: PortalCertificateStatus
-    public let revision: PortalResourceRevision
+    public let version: PortalResourceVersion
     public let expiresAt: Date?
 
     public init(
@@ -491,7 +498,7 @@ public struct PortalCertificateDescriptor: Hashable, Sendable, CustomStringConve
         certificateID: CertificateID?,
         publicKeyFingerprint: PublicKeyFingerprint?,
         status: PortalCertificateStatus,
-        revision: PortalResourceRevision,
+        version: PortalResourceVersion,
         expiresAt: Date?
     ) throws {
         guard key.kind == .certificate else { throw PortalContractFailure.invalid() }
@@ -499,7 +506,7 @@ public struct PortalCertificateDescriptor: Hashable, Sendable, CustomStringConve
         self.certificateID = certificateID
         self.publicKeyFingerprint = publicKeyFingerprint
         self.status = status
-        self.revision = revision
+        self.version = version
         self.expiresAt = expiresAt
     }
 
@@ -516,7 +523,7 @@ public struct PortalProfileDescriptor: Hashable, Sendable, CustomStringConvertib
     public let certificateKeys: [PortalResourceKey]
     public let deviceKeys: [PortalResourceKey]
     public let appGroupKeys: [PortalResourceKey]
-    public let revision: PortalResourceRevision
+    public let version: PortalResourceVersion
     public let expiresAt: Date?
 
     public init(
@@ -528,7 +535,7 @@ public struct PortalProfileDescriptor: Hashable, Sendable, CustomStringConvertib
         certificateKeys: [PortalResourceKey],
         deviceKeys: [PortalResourceKey],
         appGroupKeys: [PortalResourceKey],
-        revision: PortalResourceRevision,
+        version: PortalResourceVersion,
         expiresAt: Date?
     ) throws {
         guard key.kind == .profile,
@@ -553,7 +560,7 @@ public struct PortalProfileDescriptor: Hashable, Sendable, CustomStringConvertib
         self.certificateKeys = certificateKeys
         self.deviceKeys = deviceKeys
         self.appGroupKeys = appGroupKeys
-        self.revision = revision
+        self.version = version
         self.expiresAt = expiresAt
     }
 
@@ -657,15 +664,21 @@ public struct PortalResourcePrecondition: Hashable, Sendable {
     }
 }
 
-/// The service state read immediately before a conditional mutation. A missing revision means the
-/// exact natural key was observed absent. This value is ephemeral and is never a cache authority.
+/// Exact target evidence from a conditional protocol's preflight. Unknown and present
+/// unversioned resources are distinct from an authoritative observation of absence.
 public struct PortalResourceRevisionObservation: Hashable, Sendable {
-    public let key: PortalResourceKey
-    public let revision: PortalResourceRevision?
+    public enum State: Hashable, Sendable {
+        case present(PortalResourceVersion)
+        case absent
+        case unknown
+    }
 
-    public init(key: PortalResourceKey, revision: PortalResourceRevision?) {
+    public let key: PortalResourceKey
+    public let state: State
+
+    public init(key: PortalResourceKey, state: State) {
         self.key = key
-        self.revision = revision
+        self.state = state
     }
 }
 
@@ -930,8 +943,8 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
         }
     }
 
-    /// Adds the service-side revision check to the frozen identity check. Adapters call this with
-    /// an authoritative preflight observation before sending any mutation.
+    /// Compares an authoritative preflight result with the frozen request. The transport must
+    /// independently establish and enforce the corresponding server-side precondition at submission.
     public func validate(
         current: PortalRevisionSnapshot,
         session: SessionLease,
@@ -939,14 +952,26 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
         at now: MonotonicInstant
     ) throws {
         try validateFrozenBindings(session: session, effect: effect, at: now)
-        let expected = Dictionary(uniqueKeysWithValues: preconditions.map { ($0.key, $0.expectedRevision) })
-        let actual = Dictionary(uniqueKeysWithValues: current.resources.map { ($0.key, $0.revision) })
+        let actual = Dictionary(uniqueKeysWithValues: current.resources.map { ($0.key, $0.state) })
         guard current.scope == scope,
               current.scope.generations == session.scope.generations,
-              Set(actual.keys) == Set(expected.keys),
-              expected.allSatisfy({ actual[$0.key] == $0.value }) else {
+              Set(actual.keys) == Set(preconditions.map(\.key)),
+              preconditions.allSatisfy({ precondition in
+                  if let revision = precondition.expectedRevision {
+                      return actual[precondition.key] == .present(.server(revision))
+                  }
+                  return actual[precondition.key] == .absent
+              }) else {
             throw PortalContractFailure.stale(operation: operation, scope: scope.scope)
         }
+    }
+
+    /// The pinned transport has no established conditional request or creation uniqueness
+    /// contract for this command form. The approved certificate path uses its own binding.
+    public func validatePinnedSideSignAdmission() throws {
+        throw PortalContractFailure.make(
+            .unavailable, domain: .authorization, operation: operation, scope: scope.scope
+        )
     }
 
     public var description: String { "PortalCommand(<redacted>)" }
@@ -954,7 +979,7 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
 }
 
 public enum PortalResourceState: Hashable, Sendable {
-    case present(revision: PortalResourceRevision, stateDigest: SHA256Digest)
+    case present(version: PortalResourceVersion, stateDigest: SHA256Digest)
     case absent
     case unknown
 }
@@ -1081,8 +1106,8 @@ public struct PortalResourceObservation: Hashable, Sendable {
     }
 }
 
-/// Reconciliation evidence for one effect and exact resource set. Unknown state is not success and
-/// must not replace a last-good snapshot.
+/// State observed for the resources of a prior effect. A listing is never execution attribution.
+/// The originating dispatch receipt is the authority for confirmed execution.
 public struct PortalObservation: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let attemptID: AttemptID
     public let observation: Observation
@@ -1097,7 +1122,8 @@ public struct PortalObservation: Hashable, Sendable, CustomStringConvertible, Cu
         certainty: EffectCertainty,
         resources: [PortalResourceObservation]
     ) throws {
-        guard resources.count <= 2,
+        guard certainty != .confirmed,
+              resources.count <= 2,
               Set(resources.map(\.key)).count == resources.count,
               resources.allSatisfy({
                   if case .unknown = $0.state {
@@ -1170,8 +1196,8 @@ public struct PortalObservation: Hashable, Sendable, CustomStringConvertible, Cu
     public var debugDescription: String { description }
 }
 
-/// M05 public boundary. Implementations validate all frozen bindings before I/O, bound read
-/// concurrency, and serialize mutations per account/team. A sent mutation with a lost reply is
+/// M05 public boundary. Implementations validate all frozen bindings before I/O and bound
+/// read concurrency. The owning writer serializes local dispatch admission for an authorized policy. A sent mutation with a lost reply is
 /// reported as unknown and reconciled; it is never blindly repeated. Implementations retain the
 /// last-good snapshot until a complete validated result is available.
 public protocol PortalPort: Sendable {

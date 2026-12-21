@@ -90,7 +90,7 @@ final class BSTPOR0007Tests: XCTestCase {
             identifier: try fixture.deviceIdentifier(),
             displayName: try fixture.name(),
             status: .enabled,
-            revision: try fixture.revision()
+            version: .server(try fixture.revision())
         )) {
             XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
         }
@@ -104,7 +104,7 @@ final class BSTPOR0007Tests: XCTestCase {
                 PortalCapabilitySetting(identifier: try fixture.capability("push"), enabled: false)
             ],
             appGroupKeys: [],
-            revision: try fixture.revision()
+            version: .server(try fixture.revision())
         )) {
             XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
         }
@@ -219,7 +219,7 @@ final class BSTPOR0007Tests: XCTestCase {
             scope: command.scope,
             resources: [PortalResourceRevisionObservation(
                 key: fixture.appIDKey,
-                revision: try PortalResourceRevision(rawValue: "rev-previous")
+                state: .present(.server(try PortalResourceRevision(rawValue: "rev-previous")))
             )],
             observedAt: fixture.wallNow
         )
@@ -236,7 +236,7 @@ final class BSTPOR0007Tests: XCTestCase {
             scope: foreignScope,
             resources: [PortalResourceRevisionObservation(
                 key: foreignKey,
-                revision: try PortalResourceRevision(rawValue: "rev-expected")
+                state: .present(.server(try PortalResourceRevision(rawValue: "rev-expected")))
             )],
             observedAt: fixture.wallNow
         )
@@ -252,7 +252,7 @@ final class BSTPOR0007Tests: XCTestCase {
             scope: create.scope,
             resources: [PortalResourceRevisionObservation(
                 key: create.resourceKeys[0],
-                revision: try PortalResourceRevision(rawValue: "rev-present")
+                state: .present(.server(try PortalResourceRevision(rawValue: "rev-present")))
             )],
             observedAt: fixture.wallNow
         )
@@ -352,6 +352,43 @@ final class BSTPOR0007Tests: XCTestCase {
             expectedPriorStateDigest: nil,
             desiredStateDigest: fixture.desiredDigest
         ))
+    }
+
+    func testUnversionedAndUnknownReadsCannotSatisfyEitherConditionalPrecondition() throws {
+        let fixture = Fixture()
+        let scope = try fixture.teamScope()
+        let session = try fixture.session(purpose: .portalMutation)
+        for command in [try fixture.updateAppIDCommand(), try fixture.registerDeviceCommand()] {
+            let effect = fixture.intent(for: command)
+            let key = try XCTUnwrap(command.preconditions.first?.key)
+            for state in [PortalResourceRevisionObservation.State.present(.unversioned), .unknown] {
+                let snapshot = try PortalRevisionSnapshot(
+                    scope: scope, resources: [PortalResourceRevisionObservation(key: key, state: state)],
+                    observedAt: fixture.wallNow
+                )
+                XCTAssertThrowsError(try command.validate(current: snapshot, session: session, effect: effect, at: fixture.now)) {
+                    XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+                }
+            }
+            // Even otherwise valid conditional evidence cannot establish support in the pinned transport.
+            XCTAssertThrowsError(try command.validatePinnedSideSignAdmission()) {
+                XCTAssertEqual(($0 as? Failure)?.code, .unavailable)
+            }
+        }
+    }
+
+    func testObservedAbsenceCannotConfirmSpecificMutation() throws {
+        let fixture = Fixture()
+        let command = try fixture.updateAppIDCommand()
+        let effect = fixture.intent(for: command)
+        let resources = [PortalResourceObservation(key: fixture.appIDKey, state: .absent)]
+        XCTAssertThrowsError(try fixture.observation(intent: effect, resources: resources, certainty: .confirmed)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
+        let observation = try fixture.observation(intent: effect, resources: resources, certainty: .unknown)
+        try observation.validate(intent: effect, session: fixture.session(purpose: .portalRead), at: fixture.now)
+        XCTAssertTrue(observation.requiresReconciliation)
+        XCTAssertEqual(observation.resources.first?.state, .absent)
     }
 
     func testReceiptsAndObservationsPreserveUnknownCertaintyAndRequireExactSubjects() throws {
@@ -646,7 +683,7 @@ private struct Fixture {
             displayName: name(),
             capabilities: [PortalCapabilitySetting(identifier: capability("push"), enabled: true)],
             appGroupKeys: [],
-            revision: revision()
+            version: .server(revision())
         )
     }
 
@@ -733,7 +770,7 @@ private struct Fixture {
         try PortalRevisionSnapshot(
             scope: command.scope,
             resources: command.preconditions.map {
-                PortalResourceRevisionObservation(key: $0.key, revision: $0.expectedRevision)
+                PortalResourceRevisionObservation(key: $0.key, state: $0.expectedRevision.map { .present(.server($0)) } ?? .absent)
             },
             observedAt: wallNow
         )
@@ -863,7 +900,7 @@ private actor SyntheticPortalPort: PortalPort {
         let results = command.resourceKeys.map {
             PortalResourceResult(
                 key: $0,
-                state: .present(revision: try! fixture.revision("rev-result"), stateDigest: command.desiredStateDigest)
+                state: .present(version: .server(try! fixture.revision("rev-result")), stateDigest: command.desiredStateDigest)
             )
         }
         return try fixture.receipt(command: command, effect: effect, certainty: .confirmed, results: results)

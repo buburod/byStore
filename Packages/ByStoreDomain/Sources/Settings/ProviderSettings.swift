@@ -1009,14 +1009,36 @@ public extension ProviderSettings {
     }
 }
 
+/// Structural checking is independent of provider semantics. Callers still decode their own
+/// schema and use their own bound on bytes, collection size and total members.
+@_spi(BoundedInput)
+public enum BoundedJSONMembers {
+    public static func accepts(
+        _ data: Data, maximumBytes: Int, maximumArrayCount: Int, maximumMembers: Int
+    ) -> Bool {
+        guard data.count <= maximumBytes, maximumArrayCount > 0, maximumMembers > 0 else { return false }
+        var scanner = JSONDuplicateMemberScanner(
+            data: data, maximumArrayCount: maximumArrayCount, maximumMembers: maximumMembers
+        )
+        return (try? scanner.validate()) == true
+    }
+}
+
 /// A small bounded structural pass detects duplicate decoded object member names before Foundation's
-/// JSON object materializer can collapse them. JSONSerialization then validates JSON grammar/types.
+/// JSON object materializer can collapse them. Foundation then validates JSON grammar/types.
 private struct JSONDuplicateMemberScanner {
     private let bytes: [UInt8]
     private var index = 0
     private var memberCount = 0
+    private let maximumArrayCount: Int
+    private let maximumMembers: Int
 
-    init(data: Data) { bytes = Array(data) }
+    init(data: Data, maximumArrayCount: Int = ProviderRegistryImportLimits.maximumSourceRows,
+         maximumMembers: Int = 16_384) {
+        bytes = Array(data)
+        self.maximumArrayCount = maximumArrayCount
+        self.maximumMembers = maximumMembers
+    }
 
     mutating func validate() throws -> Bool {
         skipWhitespace()
@@ -1048,7 +1070,7 @@ private struct JSONDuplicateMemberScanner {
             guard index < bytes.count, bytes[index] == 0x22 else { throw ProviderSettingsContractFailure.invalid() }
             let name = try scanString()
             memberCount += 1
-            guard memberCount <= 16_384, names.insert(name).inserted else {
+            guard memberCount <= maximumMembers, names.insert(name).inserted else {
                 throw ProviderSettingsContractFailure.invalid()
             }
             skipWhitespace()
@@ -1068,7 +1090,7 @@ private struct JSONDuplicateMemberScanner {
         var count = 0
         while true {
             count += 1
-            guard count <= ProviderRegistryImportLimits.maximumSourceRows else {
+            guard count <= maximumArrayCount else {
                 throw ProviderSettingsContractFailure.invalid()
             }
             try scanValue(depth: depth)

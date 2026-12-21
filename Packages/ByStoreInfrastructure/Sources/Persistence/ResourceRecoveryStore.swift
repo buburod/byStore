@@ -13,6 +13,7 @@ enum RecoveryRecordKind: Int16, Codable, CaseIterable, Sendable {
     // 117 and 118 are already owned by generation-admission state and receipt rows.
     // Keep recovery journal kinds outside that private owner-record type-code range.
     case cleanupDispatch = 119
+    case portalCertificateDispatch = 120
 }
 
 /// A stable key for metadata describing one immutable journal row. Event sequence is part of

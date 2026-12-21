@@ -747,7 +747,7 @@ private struct DiscoveryFixture {
             certificateID: digest.map(CertificateID.init(digest:)),
             publicKeyFingerprint: fingerprint.map(PublicKeyFingerprint.init(digest:)),
             status: status,
-            revision: PortalResourceRevision(rawValue: "portal-resource-rev-1"),
+            version: .unversioned,
             expiresAt: nil
         )
     }
