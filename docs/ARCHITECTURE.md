@@ -2875,6 +2875,18 @@ verified Portal resource and uses the separately admitted Portal lease. The type
 BST-IDN-0008 owns the M06 workflow, including consent and subsequent lifecycle transitions. A Portal list or uncertain
 outcome grants neither lifecycle mutation nor key deletion.
 
+For a new revocation the current M06 lifecycle must be `active` or `retainedLocalOnly`. M06 verifies the
+exact protected leaf and uses operation-specific DecisionPort consent bound to the M05 observation.
+The live signing-identity and Portal mutation leases have distinct purposes. Availability and exportability
+of the private key are independent of revocation. A persisted historical effect may still be read and
+exactly reconciled when new initiation is prohibited. It grants no replacement authorization.
+
+For confirmed success M06 proposes the revoked lifecycle for the exact original identity and current
+local owner context. The V11 private writer commits it with exact claim settlement. The temporary
+fence closes only with this commit. Revoked-key admission remains unavailable through the same M17 gate.
+Protected certificate and key material, references and export policy are retained. The transport result,
+local owner transition and subsequent observed certificate state remain distinct.
+
 <a id="m07"></a>
 <a id="con-m07"></a>
 
@@ -3322,6 +3334,10 @@ actions; paths are validated descriptor-relative.
 under the existing M17 private writer. It serializes exact current authority checks, consumption of the durable
 single-use claim and synchronous request handoff with cooperating writers. The reservation and effect evidence remain
 available across restart. The generic `JournalCommand` owner mapping and recovery cleanup admission remain unchanged.
+The V11 certificate settlement is one revision-checked identity/journal transaction. It keeps temporary
+protection on a confirmed reply until the correlated owner transition commits. The same admission snapshot
+then denies signing-key borrowing for the settled identity. Claim reconciliation and borrower draining
+use the existing M17 barrier. A failed or uncertain save leaves no unfenced signing interval.
 P06 unversioned read records use the existing protected owner record family. Token-bearing payloads retain legacy
 readability and the unversioned branch uses an explicit marker.
 

@@ -1576,6 +1576,33 @@ M03 authority fence for production composition. Synthetic fault injection, resta
 and app-hosted checks qualify the local path. Exact selected-route requests and responses require separately
 authorized service qualification. Free-team status remains unavailable until authoritative route evidence exists.
 
+**Accepted lifecycle amendment for BST-IDN-0008.** The owner authorized new revocation only for current
+`active` and `retainedLocalOnly` identities. M06 requires an authoritative protected leaf binding, exact
+certificate/resource association, frozen revisions, current M03 authority and one-use consent. This local
+condition is independent of M05 remote eligibility. Missing, unusable or nonexportable private-key bytes
+do not disqualify the operation. M06 never borrows the signing key for revocation.
+
+The new-operation allowlist is separate from historical readback and settlement. Under current independent
+M03 signing-identity authority, M06 can settle a verified success for the original identity revision and
+exact protected references. It rechecks current scoped inventory and configuration in the M17 writer. A
+different account/team generation or replaced identity leaves the original confirmation recoverable.
+Reconciliation issues no Portal request and confers no new consent.
+
+The existing M17 V11 writer commits the exact revoked identity and correlated owner settlement on the same
+certificate-journal row in one transaction. M17 publishes the replacement admission snapshot before the
+writer barrier opens. It removes the temporary reservation only when the exact transition and claim commit.
+The settled identity's signing key remains nonborrowable through the same admission gate, including at the
+point an earlier lease attempts to access bytes. A callback already inside the borrowing boundary drains
+under the existing rule. Release of a process-local borrow remains available. Uncertain local saves close
+admission until exact readback. The durable marker restores admission after reopening. Earlier writer
+versions cannot open the V11 format. The existing journal remains the only outcome store.
+
+Verified rejection and proven non-dispatch close only their original reservations. An unclaimed reservation
+can record non-dispatch by exact CAS. A concurrent winning claim defeats that CAS. Possible dispatch, partial
+outcomes and unknown outcomes retain their holds. An independent owner operation is required to remove
+protected material. The free route remains a read capability pending authoritative resource and leaf
+eligibility evidence from M05. Selected live route and device qualification remain under G04.
+
 <a id="adr-032"></a>
 
 ## ADR-032 — Portal protocol evidence and operation availability

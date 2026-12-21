@@ -123,6 +123,38 @@ final class BSTPOR0008Tests: XCTestCase {
         XCTAssertEqual(f.wire.submissions.count, 0)
     }
 
+    func testConfirmedPortalOutcomePreservesSigningFenceUntilOwnerSettlement() async throws {
+        try await withStore { f in
+            let authorization = try await f.authorizedRequest()
+            f.wire.setOutcome(.json(#"{"resultCode":0}"#))
+            let record = try await f.adapter.revokeCertificate(authorization, material: f.material, journal: f.journal)
+            XCTAssertEqual(record.outcome, .confirmedSuccess)
+            let owner = try await f.store.read(owner: .identities, key: .identity(f.material.identity.identityID),
+                scope: f.material.identity.scope, generations: f.material.identity.generations)
+            XCTAssertEqual(owner, .identityKeyBinding(f.keyBinding))
+            let resource = try XCTUnwrap(RecoveryPhysicalResourceIdentity.from(f.keyBinding.keyReference))
+            func verifyFence() async throws {
+                let isFenced = try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                    scope: f.material.identity.scope, requireLoaded: true
+                ) { admission in
+                    admission.isReserved(resource)
+                }
+                XCTAssertTrue(isFenced)
+            }
+            XCTAssertTrue(record.retainsProtection)
+            try await verifyFence()
+
+            try await f.store.close()
+            let reopened = try await f.reopen()
+            let journal = PortalCertificateJournalAdmission(store: reopened, schema: f.schema, authority: f.fence)
+            let replay = try await journal.read(authorization.identity)
+            XCTAssertEqual(replay, record)
+            try await verifyFence()
+            XCTAssertEqual(f.wire.submissions.count, 1)
+            try await reopened.close()
+        }
+    }
+
     func testSuccessfulHandoffPreservesIdentityAndReplaySurvivesReopening() async throws {
         try await withStore { f in
             let authorization = try await f.authorizedRequest()

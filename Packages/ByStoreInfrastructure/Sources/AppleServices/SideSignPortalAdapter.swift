@@ -734,6 +734,29 @@ extension SideSignPortalAdapter {
 }
 
 extension SideSignPortalAdapter {
+    /// M05 assigns its own operation and effect after M06 pins the exact identity.
+    func prepareCertificateRevocation(_ request: IdentityCertificateRevocationRequest,
+                                      intent: IdentityEffectPrecondition,
+                                      material: IdentityCertificateMaterialRead,
+                                      signingSession: SessionLease, portalSession: SessionLease) async throws
+    -> (PortalCertificateObservation, EffectIntent) {
+        let operation = OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID()))
+        let effectID = EffectID(rawValue: UUID())
+        let binding = try PortalCertificateRevocationBinding(intent: intent, identityEffect: request.intent,
+            identity: request.identity, configurationRevision: request.configurationRevision, operation: operation,
+            effectID: effectID, route: .developerPortal, signingSession: signingSession, portalSession: portalSession,
+            at: clock.now())
+        let observation = try await observeCertificate(binding, resource: request.resource, material: material,
+                                                       session: portalSession)
+        let effect = EffectIntent(operationID: operation.operationID, effectID: effectID,
+            attemptID: operation.attemptID, planVersion: request.intent.planVersion, kind: .portalMutation,
+            scope: request.owner.scope, generations: request.owner.generations,
+            subjectIDs: [.team(request.resource.accountTeam), request.resource.evidenceSubject],
+            desiredDigest: intent.desiredStateDigest, priorDigest: observation.digest.digest,
+            deadline: intent.deadline, requiresObservation: true)
+        return (observation, effect)
+    }
+
     /// This entry point receives an exact owner intent and a certificate made available through
     /// the M06 material boundary. Generic PortalPort mutation and recovery issue no submission.
     func revokeCertificate(
@@ -770,9 +793,20 @@ extension SideSignPortalAdapter {
         case .reserved(let reserved): reservation = reserved
         case .refused, .submitted: throw PortalTransportFailure.make(.invariantViolation, scope: scope)
         }
-        let fresh = try await observeCertificate(binding, resource: original.resource, material: material,
-                                                 session: authorization.portalSession)
-        switch try await journal.submit(authorization, fresh: fresh, expected: reservation, prepared: prepared) {
+        let claim: PortalCertificateAdmissionResult
+        do {
+            let fresh = try await observeCertificate(binding, resource: original.resource, material: material,
+                                                     session: authorization.portalSession)
+            claim = try await journal.submit(authorization, fresh: fresh, expected: reservation, prepared: prepared)
+        } catch {
+            // The writer can prove non-dispatch only by consuming this same unclaimed row.
+            if authorization.ownerLeafReference != nil,
+               let record = try? await journal.closeUnclaimed(reservation) {
+                return record
+            }
+            throw error
+        }
+        switch claim {
         case .reserved: throw PortalTransportFailure.make(.invariantViolation, scope: scope)
         case .existing(let existing): return existing
         case .refused(let record): return try await journal.record(delivery: record, outcome: .notDispatched)

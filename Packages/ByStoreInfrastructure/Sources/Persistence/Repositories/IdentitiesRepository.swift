@@ -152,7 +152,45 @@ private struct PendingIdentityExport: Sendable {
 
 /// M06's revision-bound identity repository over the existing M17 private store.
 /// It adds no storage authority: writes use the existing scoped owner batch and compare-and-swap.
-public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedExportPort {
+struct IdentityCertificateRevocationServices: Sendable {
+    let portal: SideSignPortalAdapter
+    let authority: any PortalCertificateAuthorityFence
+    let clock: any MonotonicClock
+}
+
+/// Minted only after M06 validates the answer against the exact foreground prompt.
+struct IdentityCertificateRevocationConsent: Sendable {
+    private let decision: DecisionID
+    private let observation: PortalCertificateObservation
+    private let signingSession: SessionLease
+    private let portalSession: SessionLease
+    private let identityEffect: EffectIntent
+    private let portalEffect: EffectIntent
+    private let leaf: SecretRef
+    private let configurationScope: SettingScope
+
+    fileprivate init(decision: DecisionID, observation: PortalCertificateObservation, signingSession: SessionLease,
+                     portalSession: SessionLease, identityEffect: EffectIntent, portalEffect: EffectIntent,
+                     leaf: SecretRef, configurationScope: SettingScope) {
+        self.decision = decision
+        self.observation = observation
+        self.signingSession = signingSession
+        self.portalSession = portalSession
+        self.identityEffect = identityEffect
+        self.portalEffect = portalEffect
+        self.leaf = leaf
+        self.configurationScope = configurationScope
+    }
+
+    func matches(_ authorization: PortalCertificateAuthorization) -> Bool {
+        decision.rawValue == authorization.consentID && observation == authorization.original
+            && signingSession == authorization.signingSession && portalSession == authorization.portalSession
+            && identityEffect == authorization.identityEffect && portalEffect == authorization.portalEffect
+            && leaf == authorization.ownerLeafReference && configurationScope == authorization.configurationScope
+    }
+}
+
+public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedExportPort, IdentityCertificateRevocationPort {
     private static let certificateMaterialLeaseCleanupNanoseconds: UInt64 = 5_000_000_000
     private let store: PrivateStore
     private let schema: StoreSchema
@@ -161,6 +199,11 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
     private let exportFiles: ProtectedFileStore?
     private let exportInput: (any VaultSecretInputAccess)?
     private let accounts: (any AccountsPort)?
+    private let certificateRevocation: IdentityCertificateRevocationServices?
+    private var activeCertificateRevocations: Set<OperationID> = []
+    // Holds exact verified replies that could not yet be written to the M17 journal. Each
+    // pending value belongs to a durable claim and grants only an outcome-save retry.
+    private var pendingCertificateReplies: [OperationID: PortalCertificateOutcomePending] = [:]
     private var pendingExports: [UUID: PendingIdentityExport] = [:]
 #if DEBUG
     enum ExportTestPoint: Sendable, Equatable { case serialized, leaseBound, handoffAuthorized }
@@ -175,6 +218,15 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
     public init(store: PrivateStore, schema: StoreSchema, certificateVault: ScopedVault? = nil,
                 decisionPort: (any DecisionPort)? = nil, exportFiles: ProtectedFileStore? = nil,
                 exportInput: (any VaultSecretInputAccess)? = nil, accounts: (any AccountsPort)? = nil) {
+        self.init(store: store, schema: schema, certificateVault: certificateVault, decisionPort: decisionPort,
+                  exportFiles: exportFiles, exportInput: exportInput, accounts: accounts, certificateRevocation: nil)
+    }
+
+    init(store: PrivateStore, schema: StoreSchema, certificateVault: ScopedVault?,
+         decisionPort: (any DecisionPort)?, exportFiles: ProtectedFileStore? = nil,
+         exportInput: (any VaultSecretInputAccess)? = nil, accounts: (any AccountsPort)?,
+         certificateRevocation: IdentityCertificateRevocationServices?) {
+        self.certificateRevocation = certificateRevocation
         self.accounts = accounts
         self.store = store
         self.schema = schema
@@ -2758,5 +2810,224 @@ extension IdentitiesRepository {
         Failure(classification: FailureClassification(domain: .security, code: partial ? .partialEffect : .unknownOutcome,
             phase: .committing, retry: .afterReconciliation, effectCertainty: partial ? .partial : .unknown,
             recoveryAction: .reconcileEffect), operationID: operation.operationID, attemptID: operation.attemptID, scope: scope)
+    }
+}
+
+// MARK: - Certificate revocation
+
+extension IdentitiesRepository {
+    public func revokeCertificate(_ request: IdentityCertificateRevocationRequest,
+                                  interaction: InteractionPolicy) async throws -> IdentityCertificateRevocationResult {
+        let operation = request.operation
+        let scope = request.identity.scope
+        guard schema.version >= PrivateStore.certificateRevocationWriterSchemaVersion,
+              let services = certificateRevocation, let accounts, let decisionPort else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
+        }
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        guard interaction == .foreground, activeCertificateRevocations.insert(operation.operationID).inserted else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        defer { activeCertificateRevocations.remove(operation.operationID) }
+        let journal = PortalCertificateJournalAdmission(store: store, schema: schema, authority: services.authority)
+        if try await journal.read(request) != nil {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+
+        let (binding, inventory) = try await revocationBinding(request)
+        guard inventory == request.identity.inventoryRevision.rawValue else {
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+        }
+        guard binding.identity.lifecycleStatus.admitsNewCertificateRevocation,
+              let leaf = binding.certificateMaterialReference,
+              let priorDigest = request.intent.priorDigest, let desiredDigest = request.intent.desiredDigest else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+        let intent = try IdentityEffectPrecondition(operation: operation, effectID: request.intent.effectID,
+            identityID: request.identity.identityID, signingKey: binding.identity.signingKey, scope: request.owner,
+            revision: request.identity.identityRevision, priorStateDigest: priorDigest, desiredStateDigest: desiredDigest,
+            deadline: request.intent.deadline)
+        let signing = try await accounts.lease(request.owner, purpose: .signingIdentity)
+        try intent.validate(session: signing, effect: request.intent, at: services.clock.now())
+        let portal = try await accounts.lease(request.owner, purpose: .portalMutation)
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        try portal.validate(scope: request.owner, purpose: .portalMutation, at: services.clock.now())
+        let material = try await readCertificateMaterial(IdentityCertificateMaterialRequest(
+            identity: request.identity, operation: operation, deadline: request.intent.deadline))
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        let prepared = try await services.portal.prepareCertificateRevocation(request, intent: intent,
+            material: material, signingSession: signing, portalSession: portal)
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        let decision = try DecisionRequest(id: DecisionID(UUID()), operationID: operation.operationID,
+            attemptID: operation.attemptID, generations: request.owner.generations, deadline: request.intent.deadline,
+            choices: [.approve, .reject])
+        let prompt = try IdentityCertificateRevocationPrompt(request: decision, selection: request, observation: prepared.0)
+        let answer = try await decisionPort.request(prompt, interaction: interaction)
+        try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
+        let choice: DecisionChoice
+        do {
+            choice = try decision.validate(answer, in: DecisionValidationContext(operationID: operation.operationID,
+                attemptID: operation.attemptID, generations: request.owner.generations), at: services.clock.now())
+        } catch { throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope) }
+        guard choice == .approve else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
+        }
+
+        let consent = IdentityCertificateRevocationConsent(decision: decision.id, observation: prepared.0,
+            signingSession: signing, portalSession: portal, identityEffect: request.intent, portalEffect: prepared.1,
+            leaf: leaf, configurationScope: request.configurationScope)
+        let authorization = PortalCertificateAuthorization(consentID: decision.id.rawValue, original: prepared.0,
+            signingSession: signing, portalSession: portal, identityEffect: request.intent, portalEffect: prepared.1,
+            configurationScope: request.configurationScope, ownerLeafReference: leaf, ownerConsent: consent)
+        let record: PortalCertificateJournalRecord
+        do {
+            record = try await services.portal.revokeCertificate(authorization, material: material, journal: journal)
+        } catch let pending as PortalCertificateOutcomePending {
+            pendingCertificateReplies[operation.operationID] = pending
+            record = try await restoreCertificateReply(request, journal: journal)
+        } catch {
+            // A failed call after writer admission may have left an exact protected row.
+            if let current = try? await journal.read(request) { return try revocationResult(current, request: request) }
+            throw error
+        }
+        let resolution = IdentityCertificateRevocationResolution(owner: request.owner,
+            configurationRevision: request.configurationRevision, deadline: request.intent.deadline)
+        return try await completeCertificateOwnerRevocation(record, request: request, resolution: resolution,
+                                                           signing: signing, journal: journal, clock: services.clock)
+    }
+
+    public func reconcileCertificateRevocation(_ request: IdentityCertificateRevocationRequest,
+                                               resolution: IdentityCertificateRevocationResolution) async throws
+    -> IdentityCertificateRevocationResult {
+        let scope = request.identity.scope
+        guard let services = certificateRevocation, let accounts, resolution.owner.scope == scope else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
+        }
+        guard !activeCertificateRevocations.contains(request.operation.operationID) else {
+            throw IdentitiesRepositoryFailure.make(.userRejected, operation: request.operation, scope: scope)
+        }
+        try checkRevocation(resolution.deadline, request: request, clock: services.clock)
+        let signing = try await accounts.lease(resolution.owner, purpose: .signingIdentity)
+        try checkRevocation(resolution.deadline, request: request, clock: services.clock)
+        try signing.validate(scope: resolution.owner, purpose: .signingIdentity, at: services.clock.now())
+        let journal = PortalCertificateJournalAdmission(store: store, schema: schema, authority: services.authority)
+
+        let record = try await services.authority.withCurrentSigningAuthority(signing) {
+            guard let stored = try await journal.read(request) else { return nil as PortalCertificateJournalRecord? }
+            if stored.claim == nil, stored.outcome == nil, stored.ownerLeafReference != nil {
+                // A restart or stopped caller can settle just the exact unclaimed reservation.
+                // The M17 CAS decides whether another caller has already won the claim.
+                return try await journal.closeUnclaimed(stored)
+            }
+            return stored
+        }
+        guard let record else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
+        let current = pendingCertificateReplies[request.operation.operationID] == nil
+            ? record : try await restoreCertificateReply(request, journal: journal)
+        return try await completeCertificateOwnerRevocation(current, request: request, resolution: resolution,
+                                                           signing: signing, journal: journal, clock: services.clock)
+    }
+
+    private func restoreCertificateReply(_ request: IdentityCertificateRevocationRequest,
+                                         journal: PortalCertificateJournalAdmission) async throws
+    -> PortalCertificateJournalRecord {
+        if let pending = pendingCertificateReplies[request.operation.operationID],
+           pending.evidence.exactIdentity.matches(request) {
+            if let restored = try? await journal.reconcile(pending) {
+                pendingCertificateReplies.removeValue(forKey: request.operation.operationID)
+                return restored
+            }
+            if let existing = try? await journal.read(request), let outcome = existing.outcome {
+                guard existing.claim == pending.evidence.exactClaim, outcome == pending.evidence.verifiedOutcome else {
+                    throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: request.operation, scope: request.identity.scope)
+                }
+                pendingCertificateReplies.removeValue(forKey: request.operation.operationID)
+                return existing
+            }
+            // While still in this process, preserve the stronger verified acknowledgement
+            // and its exact save token. The journal's claim stays protective across restart.
+            throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: request.operation, scope: request.identity.scope)
+        }
+        guard let known = try await journal.read(request) else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: request.identity.scope)
+        }
+        return known
+    }
+
+    private func completeCertificateOwnerRevocation(_ record: PortalCertificateJournalRecord,
+                                                    request: IdentityCertificateRevocationRequest,
+                                                    resolution: IdentityCertificateRevocationResolution,
+                                                    signing: SessionLease, journal: PortalCertificateJournalAdmission,
+                                                    clock: any MonotonicClock) async throws
+    -> IdentityCertificateRevocationResult {
+        let known = try revocationResult(record, request: request)
+        guard known.state == .confirmedSuccessPendingOwner else { return known }
+        do {
+            try checkRevocation(resolution.deadline, request: request, clock: clock)
+            let (binding, inventory) = try await revocationBinding(request)
+            let revoked = try PortalCertificateOwnerTransition.bindingAfterRevocation(binding)
+            let transition = PortalCertificateOwnerTransition(record: record, prior: binding, revoked: revoked,
+                session: signing, resolution: resolution, expectedInventoryRevision: inventory)
+            return try revocationResult(await journal.settle(transition), request: request)
+        } catch {
+            // A past confirmed remote fact survives cancellation, changed live authority,
+            // and failed or uncertain owner writes. Only exact M17 readback releases it.
+            return known
+        }
+    }
+
+    private func revocationBinding(_ request: IdentityCertificateRevocationRequest) async throws
+    -> (IdentityKeyBindingRecord, UInt64) {
+        let reference = request.identity
+        guard let raw = try await readRaw(identityID: reference.identityID, scope: reference.scope,
+                                          generations: reference.generations),
+              case .identityKeyBinding(let binding)? = raw.record,
+              binding.identity.revision == reference.identityRevision,
+              binding.identity.certificate.certificateID == request.certificateID,
+              binding.identity.signingKey.accountTeam == request.resource.accountTeam else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: reference.scope)
+        }
+        let revision = try await store.revision(for: reference.scope, generations: reference.generations)
+        let (inventory, overflow) = revision.value.addingReportingOverflow(1)
+        guard !overflow else { throw IdentitiesRepositoryFailure.invalid(operation: request.operation, scope: reference.scope) }
+        return (binding, inventory)
+    }
+
+    private func checkRevocation(_ deadline: MonotonicDeadline, request: IdentityCertificateRevocationRequest,
+                                  clock: any MonotonicClock) throws {
+        if Task.isCancelled {
+            throw IdentitiesRepositoryFailure.cancelled(operation: request.operation, scope: request.identity.scope)
+        }
+        guard !deadline.isExpired(at: clock.now()) else {
+            throw IdentitiesRepositoryFailure.make(.deadlineExceeded, operation: request.operation, scope: request.identity.scope)
+        }
+    }
+
+    private func revocationResult(_ record: PortalCertificateJournalRecord, request: IdentityCertificateRevocationRequest)
+    throws -> IdentityCertificateRevocationResult {
+        guard record.identity.matches(request) else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: request.operation, scope: request.identity.scope)
+        }
+        let state: IdentityCertificateRevocationResult.State
+        let reference: IdentityReference
+        if let settlement = record.ownerSettlement {
+            state = .revoked
+            reference = try IdentityReference(identityID: request.identity.identityID, scope: request.identity.scope,
+                generations: request.identity.generations,
+                inventoryRevision: IdentityInventoryRevision(rawValue: settlement.inventoryRevision),
+                identityRevision: IdentityRevision(rawValue: settlement.identityRevision))
+        } else {
+            reference = request.identity
+            switch record.outcome {
+            case .none: state = record.claim == nil ? .reserved : .possiblyDispatched
+            case .notDispatched: state = .notDispatched
+            case .confirmedSuccess: state = .confirmedSuccessPendingOwner
+            case .confirmedRejection: state = .confirmedRejection
+            case .partial: state = .partial
+            case .unknown: state = .unknown
+            }
+        }
+        return IdentityCertificateRevocationResult(operation: request.operation, identity: reference, state: state,
+            portalOperation: record.identity.operation, portalEffect: record.identity.effect, claimID: record.claim?.id)
     }
 }

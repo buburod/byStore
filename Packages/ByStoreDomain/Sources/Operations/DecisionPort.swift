@@ -11,11 +11,19 @@ public protocol DecisionPort: Sendable {
     func request(_ prompt: IdentityExportConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// A key-copy disclosure cannot be satisfied by an identity-export decision.
     func request(_ prompt: IdentityKeyCopyConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    /// Presents the exact M06 revocation subject and verified Portal binding.
+    func request(_ prompt: IdentityCertificateRevocationPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// Separate disclosure for changing the persisted key policy.
     func request(_ prompt: IdentityExportabilityConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
 }
 
 public extension DecisionPort {
+    func request(_ prompt: IdentityCertificateRevocationPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw Failure(classification: FailureClassification(domain: .userInteraction, code: .unavailable,
+            phase: .awaitingDecision, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),
+            operationID: prompt.request.operationID, attemptID: prompt.request.attemptID)
+    }
+
     func request(_ prompt: IdentityKeyCopyConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         throw Failure(classification: FailureClassification(domain: .userInteraction, code: .unavailable,
             phase: .awaitingDecision, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),

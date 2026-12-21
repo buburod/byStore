@@ -10,6 +10,21 @@ protocol PortalCertificateAuthorityFence: Sendable {
         _ request: PortalCertificateAuthorization,
         _ body: @Sendable () async throws -> Result
     ) async throws -> Result
+
+    /// A current M03 signing-identity lease fences local owner settlement only.
+    func withCurrentSigningAuthority<Result: Sendable>(
+        _ session: SessionLease,
+        _ body: @Sendable () async throws -> Result
+    ) async throws -> Result
+}
+
+extension PortalCertificateAuthorityFence {
+    func withCurrentSigningAuthority<Result: Sendable>(
+        _ session: SessionLease,
+        _ body: @Sendable () async throws -> Result
+    ) async throws -> Result {
+        throw PortalTransportFailure.make(.unavailable, scope: session.scope.scope)
+    }
 }
 
 /// The authorization is a request to the owner fence. Constructing it grants no authority.
@@ -21,6 +36,8 @@ struct PortalCertificateAuthorization: Sendable, CustomStringConvertible, Custom
     let identityEffect: EffectIntent
     let portalEffect: EffectIntent
     let configurationScope: SettingScope
+    var ownerLeafReference: SecretRef? = nil
+    var ownerConsent: IdentityCertificateRevocationConsent? = nil
 
     var description: String { "PortalCertificateAuthorization(<redacted>)" }
     var debugDescription: String { description }
@@ -48,7 +65,16 @@ enum PortalCertificateOutcome: String, Codable, Hashable, Sendable {
     case partial
     case unknown
 
-    var retainsProtection: Bool { self == .partial || self == .unknown }
+    var retainsProtection: Bool {
+        switch self {
+        case .notDispatched, .confirmedRejection:
+            return false
+        case .confirmedSuccess, .partial, .unknown:
+            // A successful Portal effect has no M06 lifecycle authority. Keep the key
+            // fenced until the exact owner transition can be reconciled.
+            return true
+        }
+    }
 }
 
 /// Stable journal identity. Lease references, deadlines and private material are transient.
@@ -75,6 +101,12 @@ struct PortalCertificateJournalIdentity: Codable, Hashable, Sendable,
     let identityPriorDigest: SHA256Digest
     let identityDesiredDigest: SHA256Digest
     let effectDesiredDigest: SHA256Digest?
+    let ownerPlan: OwnerPlan?
+
+    struct OwnerPlan: Codable, Hashable, Sendable {
+        let revision: UInt64
+        let digest: SHA256Digest
+    }
 
     init(_ authorization: PortalCertificateAuthorization) {
         let observation = authorization.original
@@ -98,13 +130,37 @@ struct PortalCertificateJournalIdentity: Codable, Hashable, Sendable,
         identityPriorDigest = binding.intent.priorStateDigest
         identityDesiredDigest = binding.intent.desiredStateDigest
         effectDesiredDigest = authorization.portalEffect.desiredDigest
+        if authorization.ownerLeafReference != nil {
+            ownerPlan = OwnerPlan(revision: authorization.identityEffect.planVersion.revision,
+                                  digest: authorization.identityEffect.planVersion.digest)
+        } else {
+            ownerPlan = nil
+        }
+    }
+
+    func matches(_ request: IdentityCertificateRevocationRequest) -> Bool {
+        intent == request.operation && intentEffect == request.intent.effectID
+            && identityID == request.identity.identityID
+            && signingKey.certificateID == request.certificateID
+            && resource == request.resource.identity
+            && scope == request.identity.scope && generations == request.owner.generations
+            && identityGenerations == request.identity.generations
+            && identityRevision == request.identity.identityRevision.rawValue
+            && inventoryRevision == request.identity.inventoryRevision.rawValue
+            && configurationScope == request.configurationScope
+            && configurationRevision == request.configurationRevision
+            && ownerPlan == OwnerPlan(revision: request.intent.planVersion.revision, digest: request.intent.planVersion.digest)
+            && request.intent.priorDigest == identityPriorDigest
+            && request.intent.desiredDigest == identityDesiredDigest
     }
 
     static let zeroUUID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
-    var key: String {
+    var key: String { Self.journalKey(installationID: scope.installationID, operationID: intent.operationID) }
+
+    static func journalKey(installationID: InstallationID, operationID: OperationID) -> String {
         RecoveryRecordCodec.key(kind: .portalCertificateDispatch,
-            identity: "\(scope.installationID.rawValue.uuidString.lowercased()):\(intent.operationID.rawValue.uuidString.lowercased())")
+            identity: "\(installationID.rawValue.uuidString.lowercased()):\(operationID.rawValue.uuidString.lowercased())")
     }
 
     func validate() throws {
@@ -137,18 +193,28 @@ struct PortalCertificateJournalRecord: Codable, Hashable, Sendable,
         let requestID: RequestID
     }
 
+    struct OwnerSettlement: Codable, Hashable, Sendable {
+        let claimID: UUID
+        let outcomeRevision: UInt64
+        let identityRevision: UInt64
+        let inventoryRevision: UInt64
+    }
+
     let identity: PortalCertificateJournalIdentity
     let reservedRevision: UInt64
     let protectedResources: [RecoveryPhysicalResourceIdentity]
     var revision: UInt64
     var claim: Claim?
     var outcome: PortalCertificateOutcome?
+    var ownerLeafReference: SecretRef? = nil
+    var ownerSettlement: OwnerSettlement? = nil
 
-    var retainsProtection: Bool { outcome?.retainsProtection ?? true }
+    var retainsProtection: Bool { ownerSettlement == nil && (outcome?.retainsProtection ?? true) }
 
     func validate(rowRevision: UInt64, maximumRevision: UInt64) throws {
         try identity.validate()
         guard reservedRevision > 0, revision == rowRevision, revision <= maximumRevision,
+              (ownerLeafReference == nil) == (identity.ownerPlan == nil),
               protectedResources.count == 1, protectedResources.allSatisfy({
                   $0.family == .signingKeys && $0.storage == .vault && $0.owner == .identities
                       && $0.scope == identity.scope && $0.generations == identity.identityGenerations
@@ -160,13 +226,49 @@ struct PortalCertificateJournalRecord: Codable, Hashable, Sendable,
                   claim.requestID.rawValue != PortalCertificateJournalIdentity.zeroUUID, reservedRevision < revision else {
                 throw PortalTransportFailure.make(.integrityFailure, scope: identity.scope)
             }
-        } else if outcome != nil || revision != reservedRevision {
+        } else if !(outcome == nil && revision == reservedRevision)
+                    && !(outcome == .notDispatched && ownerLeafReference != nil && revision > reservedRevision) {
             throw PortalTransportFailure.make(.integrityFailure, scope: identity.scope)
+        }
+        try ownerLeafReference?.validate(owner: .identities, purpose: .identityCertificateMaterial,
+            scope: identity.scope, generations: identity.identityGenerations, protectionClass: .identityCertificateMaterial)
+        if let settlement = ownerSettlement {
+            let (nextIdentity, identityOverflow) = identity.identityRevision.addingReportingOverflow(1)
+            guard ownerLeafReference != nil, outcome == .confirmedSuccess, settlement.claimID == claim?.id,
+                  settlement.outcomeRevision > reservedRevision, settlement.outcomeRevision < revision,
+                  !identityOverflow, settlement.identityRevision == nextIdentity,
+                  settlement.inventoryRevision > identity.inventoryRevision else {
+                throw PortalTransportFailure.make(.integrityFailure, scope: identity.scope)
+            }
         }
     }
 
     var description: String { "PortalCertificateJournalRecord(<redacted>)" }
     var debugDescription: String { description }
+}
+
+/// M06's exact owner proposal. M17 consumes it only with the recorded successful claim,
+/// the unchanged owner binding and an independently fenced current signing-identity lease.
+struct PortalCertificateOwnerTransition: Sendable {
+    let record: PortalCertificateJournalRecord
+    let prior: IdentityKeyBindingRecord
+    let revoked: IdentityKeyBindingRecord
+    let session: SessionLease
+    let resolution: IdentityCertificateRevocationResolution
+    let expectedInventoryRevision: UInt64
+
+    static func bindingAfterRevocation(_ binding: IdentityKeyBindingRecord) throws -> IdentityKeyBindingRecord {
+        let report = binding.identity
+        let (revision, overflow) = report.revision.rawValue.addingReportingOverflow(1)
+        guard !overflow else { throw PortalTransportFailure.make(.invariantViolation, scope: report.scope) }
+        let updated = try IdentityReport(identityID: report.identityID, signingKey: report.signingKey,
+            keyOwner: report.keyOwner, scope: report.scope, generations: report.generations,
+            revision: IdentityRevision(rawValue: revision), lifecycleStatus: .revoked,
+            keyAvailability: report.keyAvailability, keyCorrespondence: report.keyCorrespondence,
+            certificate: report.certificate, profileMembership: report.profileMembership, observedAt: report.observedAt)
+        return try IdentityKeyBindingRecord(identity: updated, keyReference: binding.keyReference,
+            certificateMaterialReference: binding.certificateMaterialReference, exportPolicy: binding.exportPolicy)
+    }
 }
 
 enum PortalCertificateAdmissionResult: Sendable {
@@ -203,6 +305,20 @@ struct PortalCertificateJournalAdmission: Sendable {
 
     func read(_ identity: PortalCertificateJournalIdentity) async throws -> PortalCertificateJournalRecord? {
         try await store.readPortalCertificateRecord(identity, schema: schema)
+    }
+
+    func read(_ original: IdentityCertificateRevocationRequest) async throws -> PortalCertificateJournalRecord? {
+        try await store.readPortalCertificateRecord(original, schema: schema)
+    }
+
+    func closeUnclaimed(_ reservation: PortalCertificateJournalRecord) async throws -> PortalCertificateJournalRecord {
+        try await store.closeUnclaimedPortalCertificate(reservation, schema: schema)
+    }
+
+    func settle(_ transition: PortalCertificateOwnerTransition) async throws -> PortalCertificateJournalRecord {
+        try await authority.withCurrentSigningAuthority(transition.session) {
+            try await store.settlePortalCertificateOwnerTransition(transition, schema: schema)
+        }
     }
 
     func reserve(_ request: PortalCertificateAuthorization) async throws -> PortalCertificateAdmissionResult {

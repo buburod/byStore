@@ -1,6 +1,6 @@
 import Foundation
 
-private enum IdentityContractFailure {
+enum IdentityContractFailure {
     static func make(
         _ code: FailureCode,
         domain: FailureDomain = .security,
@@ -2380,7 +2380,7 @@ public struct OwnerApprovedIdentityBatch: Hashable, Sendable, CustomStringConver
 
 /// M06 public boundary. Implementations serialize key mutations, validate frozen bindings before
 /// effects and retain last-good state until a complete, validated result is available.
-public protocol IdentitiesPort: IdentityProtectedExportPort {
+public protocol IdentitiesPort: IdentityProtectedExportPort, IdentityCertificateRevocationPort {
     /// Enumerates one exact account/team/installation partition in bounded pages. The owner pins
     /// every page to the same collection revision and durable generations.
     func enumerate(_ request: IdentityInventoryRequest) async throws -> IdentityInventoryPage

@@ -114,18 +114,20 @@ public actor PrivateStore {
     static let portalAppIDWriterSchemaVersion: UInt32 = 9
     /// V10 recognizes the narrow certificate journal and its durable physical-resource holds.
     static let portalCertificateWriterSchemaVersion: UInt32 = 10
-    static let configurationWriterSchemaVersion: UInt32 = portalCertificateWriterSchemaVersion
+    /// V11 atomically settles M06 revocation and preserves the signing denial across reopen.
+    static let certificateRevocationWriterSchemaVersion: UInt32 = 11
+    static let configurationWriterSchemaVersion: UInt32 = certificateRevocationWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
             || version == configurationRegistryWriterSchemaVersion || version == cleanupWriterSchemaVersion
             || version == identityBindingWriterSchemaVersion || version == identityLifecycleWriterSchemaVersion
             || version == pkcs12StagingWriterSchemaVersion || version == portalAppIDWriterSchemaVersion
-            || version == portalCertificateWriterSchemaVersion
+            || version == portalCertificateWriterSchemaVersion || version == certificateRevocationWriterSchemaVersion
     }
 
-    /// Configuration and generation-admission writes remain supported on V4-V7 stores. V5 adds
-    /// cleanup receipts; V6 adds identity-key bindings; V7 adds M06 lifecycle records.
+    /// Configuration and generation-admission remain available to every supported writer
+    /// from the V4 registry through the current writer protocol.
     static func supportsConfigurationRegistry(_ version: UInt32) -> Bool {
         version >= configurationRegistryWriterSchemaVersion && version <= configurationWriterSchemaVersion
     }
@@ -1092,6 +1094,20 @@ public actor PrivateStore {
                             version: payload.version,
                             payload: payload.data
                         )
+                        if case .identity(let id) = mutation.key, let retired = recovery.settledPortalIdentities[id] {
+                            let report: IdentityReport
+                            switch proposed {
+                            case .identity(let value): report = value
+                            case .identityKeyBinding(let value): report = value.identity
+                            default:
+                                throw PrivateStoreFailure.make(.invariantViolation, operation: batch.operation, scope: batch.scope)
+                            }
+                            guard report.signingKey == retired.signingKey,
+                                  report.scope == retired.scope, report.generations == retired.identityGenerations,
+                                  report.lifecycleStatus == .revoked || report.lifecycleStatus == .deleted else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                            }
+                        }
                         proposedReferences = proposed.recoveryReferenceIndex
                         try Self.validateRecoveryAdmission(
                             proposedReferences,
@@ -3018,12 +3034,13 @@ public actor PrivateStore {
                     }
                     return try Self.readRecoveryRows(
                         schema: schema, installationID: installationID, revision: durableRevision, in: context
-                    ).identities
+                    )
                 }
                 await PrivateStoreProcessGate.shared.restoreReservations(
                     for: installationID,
                     authority: migrationAuthority,
-                    identities: reservations
+                    identities: reservations.identities,
+                    revokedSigningKeys: reservations.revokedSigningKeys
                 )
                 container = persistentContainer
                 writerContext = context
@@ -4153,6 +4170,8 @@ public actor PrivateStore {
         var portalCertificateRecords: [String: PortalCertificateJournalRecord] = [:]
         var portalEffectIDs = Set<EffectID>()
         var portalClaimIDs = Set<UUID>()
+        var revokedSigningKeys: [RecoveryPhysicalResourceIdentity] = []
+        var settledPortalIdentities: [IdentityID: PortalCertificateJournalIdentity] = [:]
     }
 
     /// Validates all persisted recovery rows before admitting a write or reopening a V2
@@ -4352,13 +4371,22 @@ public actor PrivateStore {
                 guard schema.version >= Self.portalCertificateWriterSchemaVersion,
                       key == value.identity.key, value.identity.scope == scope,
                       value.identity.generations == generations, value.identity.operation == operation,
-                      result.portalEffectIDs.insert(value.identity.effect).inserted else {
+                      result.portalEffectIDs.insert(value.identity.effect).inserted,
+                      schema.version >= Self.certificateRevocationWriterSchemaVersion
+                          || (value.ownerLeafReference == nil && value.ownerSettlement == nil) else {
                     throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                 }
                 if let claim = value.claim, !result.portalClaimIDs.insert(claim.id).inserted {
                     throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                 }
                 result.portalCertificateRecords[key] = value
+                if let settlement = value.ownerSettlement {
+                    guard result.settledPortalIdentities.updateValue(value.identity, forKey: value.identity.identityID) == nil else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                    }
+                    try validateRevocationReadback(value, settlement: settlement, schema: schema, in: context)
+                    result.revokedSigningKeys.append(contentsOf: value.protectedResources)
+                }
                 if value.retainsProtection {
                     for identity in value.protectedResources {
                         guard physicalIDs[identity.storage, default: []].insert(identity.resourceID).inserted else {
@@ -11069,6 +11097,7 @@ enum PrivateStoreCleanupInvocationResult<Value: Sendable>: Sendable {
 struct PrivateStoreResourceAdmission: Sendable {
     fileprivate let authority: StoreMigrationAuthority?
     fileprivate let fences: [RecoveryPhysicalResourceIdentity]
+    fileprivate let revokedSigningKeys: [RecoveryPhysicalResourceIdentity]
     /// Only a PrivateStore-issued cleanup admission can name this exception. A generic
     /// resource admission never receives one, so ordinary writers remain fenced.
     fileprivate let reservedCleanupIdentity: RecoveryPhysicalResourceIdentity?
@@ -11089,6 +11118,16 @@ struct PrivateStoreResourceAdmission: Sendable {
         }
         if conflicts {
             throw PrivateStoreFailure.make(.userRejected, scope: scope, phase: .validating)
+        }
+    }
+
+    func validateSigningKeyAccess(_ reference: SecretRef) throws {
+        // The vault accepts some legacy signing scopes outside recovery inventory. Match the
+        // physical key even when that scope does not produce a RecoveryPhysicalResourceIdentity.
+        guard !revokedSigningKeys.contains(where: {
+            $0.installationID == reference.scope.installationID && $0.resourceID == reference.id
+        }) else {
+            throw PrivateStoreFailure.make(.userRejected, scope: reference.scope, phase: .acquiring)
         }
     }
 
@@ -11113,6 +11152,7 @@ actor PrivateStoreProcessGate {
     private struct ReservationState {
         var authorities: [StoreMigrationAuthority]
         var fences: [RecoveryPhysicalResourceIdentity]
+        var revokedSigningKeys: [RecoveryPhysicalResourceIdentity]
         var isVerified: Bool
     }
 
@@ -11237,7 +11277,8 @@ actor PrivateStoreProcessGate {
         }
         activeResourceAdmissions += 1
         return PrivateStoreResourceAdmission(
-            authority: lease, fences: state?.fences ?? [], reservedCleanupIdentity: nil
+            authority: lease, fences: state?.fences ?? [], revokedSigningKeys: state?.revokedSigningKeys ?? [],
+            reservedCleanupIdentity: nil
         )
     }
 
@@ -11263,7 +11304,8 @@ actor PrivateStoreProcessGate {
         }
         activeResourceAdmissions += 1
         return PrivateStoreResourceAdmission(
-            authority: retained, fences: state.fences, reservedCleanupIdentity: identity
+            authority: retained, fences: state.fences, revokedSigningKeys: state.revokedSigningKeys,
+            reservedCleanupIdentity: identity
         )
     }
 
@@ -11333,13 +11375,18 @@ actor PrivateStoreProcessGate {
     func restoreReservations(
         for installationID: InstallationID,
         authority: StoreMigrationAuthority,
-        identities: [RecoveryPhysicalResourceIdentity]
+        identities: [RecoveryPhysicalResourceIdentity],
+        revokedSigningKeys: [RecoveryPhysicalResourceIdentity]? = nil
     ) {
+        let priorRevocations = reservationStates[installationID].flatMap { state in
+            state.authorities.contains(where: { $0.rootURL == authority.rootURL }) ? state.revokedSigningKeys : nil
+        } ?? []
         var authorities = reservationStates[installationID]?.authorities.filter {
             $0 !== authority && $0.isHeld && $0.rootURL == authority.rootURL
         } ?? []
         authorities.append(authority)
-        reservationStates[installationID] = ReservationState(authorities: authorities, fences: identities, isVerified: true)
+        reservationStates[installationID] = ReservationState(authorities: authorities, fences: identities,
+            revokedSigningKeys: revokedSigningKeys ?? priorRevocations, isVerified: true)
     }
 
     func removeReservationAuthority(_ authority: StoreMigrationAuthority, for installationID: InstallationID) {
@@ -16328,27 +16375,52 @@ extension PrivateStore {
         case reserve(PortalCertificateAuthorization)
         case claim(PortalCertificateAuthorization, PortalCertificateObservation, PortalCertificateJournalRecord, RequestID)
         case outcome(PortalCertificateOutcomeEvidence)
+        case closeUnclaimed(PortalCertificateJournalRecord)
+        case ownerSettlement(PortalCertificateOwnerTransition)
     }
 
     private struct PortalCertificateChangeResult: Sendable {
         let record: PortalCertificateJournalRecord
         let changed: Bool
         let fences: [RecoveryPhysicalResourceIdentity]
+        var revokedSigningKeys: [RecoveryPhysicalResourceIdentity]? = nil
     }
 
     func readPortalCertificateRecord(_ identity: PortalCertificateJournalIdentity, schema: StoreSchema) async throws
     -> PortalCertificateJournalRecord? {
+        try identity.validate()
+        return try await readPortalCertificate(scope: identity.scope, schema: schema) {
+            try Self.exactPortalCertificateRecord(identity, in: $0)
+        }
+    }
+
+    func readPortalCertificateRecord(_ request: IdentityCertificateRevocationRequest, schema: StoreSchema) async throws
+    -> PortalCertificateJournalRecord? {
+        try await readPortalCertificate(scope: request.identity.scope, schema: schema) { rows in
+            let key = PortalCertificateJournalIdentity.journalKey(
+                installationID: request.identity.scope.installationID, operationID: request.operation.operationID)
+            guard let record = rows.portalCertificateRecords[key] else { return nil }
+            guard record.identity.matches(request) else {
+                throw PortalTransportFailure.make(.userRejected, scope: request.identity.scope)
+            }
+            return record
+        }
+    }
+
+    private func readPortalCertificate(scope: Scope, schema: StoreSchema,
+        resolve: @escaping @Sendable (RecoveryRows) throws -> PortalCertificateJournalRecord?
+    ) async throws -> PortalCertificateJournalRecord? {
         let gate = PrivateStoreProcessGate.shared
         await gate.acquire()
         do {
-            let (context, _) = try portalCertificateWriter(identity, schema: schema)
+            let (context, _) = try portalCertificateWriter(scope: scope, schema: schema)
             let installation = installationID
             let result = try await context.perform {
                 context.refreshAllObjects()
                 let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
                 let rows = try Self.readRecoveryRows(schema: schema, installationID: installation,
                                                      revision: revision, in: context)
-                return try Self.exactPortalCertificateRecord(identity, in: rows)
+                return try resolve(rows)
             }
             await gate.release()
             return result
@@ -16356,6 +16428,28 @@ extension PrivateStore {
             await gate.release()
             throw error
         }
+    }
+
+    func closeUnclaimedPortalCertificate(_ reservation: PortalCertificateJournalRecord, schema: StoreSchema) async throws
+    -> PortalCertificateJournalRecord {
+        try await certificateResolution(.closeUnclaimed(reservation), identity: reservation.identity, schema: schema)
+    }
+
+    func settlePortalCertificateOwnerTransition(_ transition: PortalCertificateOwnerTransition, schema: StoreSchema)
+    async throws -> PortalCertificateJournalRecord {
+        try await certificateResolution(.ownerSettlement(transition), identity: transition.record.identity, schema: schema)
+    }
+
+    private func certificateResolution(_ change: PortalCertificateChange, identity: PortalCertificateJournalIdentity,
+                                       schema: StoreSchema) async throws -> PortalCertificateJournalRecord {
+        guard schema.version >= Self.certificateRevocationWriterSchemaVersion else {
+            throw PortalTransportFailure.make(.unavailable, scope: identity.scope)
+        }
+        let result = try await mutatePortalCertificate(change, identity: identity, schema: schema)
+        guard case .existing(let record) = result else {
+            throw PortalTransportFailure.make(.invariantViolation, scope: identity.scope)
+        }
+        return record
     }
 
     func reservePortalCertificate(_ request: PortalCertificateAuthorization, schema: StoreSchema) async throws
@@ -16385,14 +16479,13 @@ extension PrivateStore {
         }
     }
 
-    private func portalCertificateWriter(_ identity: PortalCertificateJournalIdentity, schema: StoreSchema) throws
+    private func portalCertificateWriter(scope: Scope, schema: StoreSchema) throws
     -> (NSManagedObjectContext, StoreMigrationAuthority) {
-        try identity.validate()
-        guard writerAuthorized, identity.scope.installationID == installationID,
-              schema.version == Self.portalCertificateWriterSchemaVersion, case .ready = readiness,
+        guard writerAuthorized, scope.installationID == installationID,
+              schema.version >= Self.portalCertificateWriterSchemaVersion, case .ready = readiness,
               openedSchema?.id == schema.id, openedSchema?.version == schema.version,
               let context = writerContext, let storeAuthority, storeAuthority.isHeld else {
-            throw PrivateStoreFailure.make(.unavailable, operation: identity.operation, scope: identity.scope)
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
         }
         return (context, storeAuthority)
     }
@@ -16424,7 +16517,8 @@ extension PrivateStore {
         let gate = PrivateStoreProcessGate.shared
         await gate.acquireAdmissionBarrier()
         do {
-            let (context, storeAuthority) = try portalCertificateWriter(identity, schema: schema)
+            try identity.validate()
+            let (context, storeAuthority) = try portalCertificateWriter(scope: identity.scope, schema: schema)
             try await gate.requireReservationState(for: installationID, authority: storeAuthority)
             try applyFileProtectionIfPresent(phase: .beforeCommit)
             let clock = self.clock
@@ -16447,7 +16541,8 @@ extension PrivateStore {
                     throw PrivateStoreFailure.make(.unknownOutcome, operation: identity.operation, scope: identity.scope,
                                                    certainty: .unknown, phase: .committing)
                 }
-                await gate.restoreReservations(for: installationID, authority: storeAuthority, identities: result.fences)
+                await gate.restoreReservations(for: installationID, authority: storeAuthority, identities: result.fences,
+                                               revokedSigningKeys: result.revokedSigningKeys)
             }
             // The M03 fence encloses this entire call. The M17 barrier is held over the
             // confirmed claim and synchronous request acceptance. The response is awaited outside both.
@@ -16498,6 +16593,10 @@ extension PrivateStore {
             switch change {
             case .reserve(let request):
                 if let current { return PortalCertificateChangeResult(record: current, changed: false, fences: rows.identities) }
+                guard rows.count < 100_000,
+                      request.ownerLeafReference == nil || schema.version >= certificateRevocationWriterSchemaVersion else {
+                    throw PortalTransportFailure.make(.unavailable, scope: identity.scope)
+                }
                 let physical = try validatePortalCertificateAdmission(request, fresh: nil, identity: identity,
                     revision: revision, schema: schema, clock: clock, cancellation: cancellation, context: context)
                 guard !rows.portalEffectIDs.contains(identity.effect),
@@ -16510,13 +16609,14 @@ extension PrivateStore {
                     throw PortalTransportFailure.make(.userRejected, scope: identity.scope)
                 }
                 next = PortalCertificateJournalRecord(identity: identity, reservedRevision: nextRevision,
-                    protectedResources: [physical], revision: nextRevision, claim: nil, outcome: nil)
+                    protectedResources: [physical], revision: nextRevision, claim: nil, outcome: nil,
+                    ownerLeafReference: request.ownerLeafReference)
                 deadline = request.original.binding.intent.deadline
             case .claim(let request, let fresh, let expected, let requestID):
                 guard let current, expected.identity == identity else {
                     throw PortalTransportFailure.make(.unavailable, scope: identity.scope)
                 }
-                if current.claim != nil {
+                if current.claim != nil || current.outcome != nil {
                     return PortalCertificateChangeResult(record: current, changed: false, fences: rows.identities)
                 }
                 guard current == expected else {
@@ -16524,7 +16624,7 @@ extension PrivateStore {
                 }
                 let physical = try validatePortalCertificateAdmission(request, fresh: fresh, identity: identity,
                     revision: revision, schema: schema, clock: clock, cancellation: cancellation, context: context)
-                guard current.protectedResources == [physical] else {
+                guard current.protectedResources == [physical], current.ownerLeafReference == request.ownerLeafReference else {
                     throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
                 }
                 var claimed = current
@@ -16547,6 +16647,40 @@ extension PrivateStore {
                 settled.revision = nextRevision
                 next = settled
                 deadline = nil
+            case .closeUnclaimed(let reserved):
+                guard let current, current.identity == reserved.identity else {
+                    throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+                }
+                if current.claim != nil || current.outcome != nil {
+                    return PortalCertificateChangeResult(record: current, changed: false, fences: rows.identities)
+                }
+                guard current == reserved, current.ownerLeafReference != nil else {
+                    throw PortalTransportFailure.make(.userRejected, scope: identity.scope)
+                }
+                var closed = current
+                closed.outcome = .notDispatched
+                closed.revision = nextRevision
+                next = closed
+                deadline = nil
+            case .ownerSettlement(let transition):
+                guard let current, current.outcome == .confirmedSuccess,
+                      current.claim == transition.record.claim, let claim = current.claim else {
+                    throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+                }
+                if current.ownerSettlement != nil {
+                    return PortalCertificateChangeResult(record: current, changed: false, fences: rows.identities)
+                }
+                guard current == transition.record else {
+                    throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+                }
+                let committedInventory = try applyRevokedIdentity(transition, identity: identity, revision: revision,
+                    schema: schema, clock: clock, cancellation: cancellation, context: context)
+                var completed = current
+                completed.ownerSettlement = .init(claimID: claim.id, outcomeRevision: current.revision,
+                    identityRevision: transition.revoked.identity.revision.rawValue, inventoryRevision: committedInventory)
+                completed.revision = nextRevision
+                next = completed
+                deadline = transition.resolution.deadline
             }
             try next.validate(rowRevision: nextRevision, maximumRevision: nextRevision)
             try writeJournalRecoveryRecord(next, kind: .portalCertificateDispatch, key: identity.key,
@@ -16564,8 +16698,8 @@ extension PrivateStore {
                                                certainty: .unknown, phase: .committing)
             default: break
             }
-            let fences = try readRecoveryRows(schema: schema, installationID: installation,
-                                             revision: nextRevision, in: context).identities
+            let admission = try readRecoveryRows(schema: schema, installationID: installation,
+                                                 revision: nextRevision, in: context)
             // Check after all pre-save work. A claimed row alone never authorizes a submission.
             if let deadline {
                 try checkPortalCertificateDeadline(deadline, cancellation: cancellation, clock: clock, scope: identity.scope)
@@ -16576,7 +16710,8 @@ extension PrivateStore {
                 throw PrivateStoreFailure.make(.unknownOutcome, operation: identity.operation, scope: identity.scope,
                                                certainty: .unknown, phase: .committing)
             }
-            return PortalCertificateChangeResult(record: next, changed: true, fences: fences)
+            return PortalCertificateChangeResult(record: next, changed: true, fences: admission.identities,
+                                                 revokedSigningKeys: admission.revokedSigningKeys)
         } catch {
             context.rollback()
             context.refreshAllObjects()
@@ -16613,27 +16748,17 @@ extension PrivateStore {
         try checkPortalCertificateDeadline(binding.intent.deadline, cancellation: cancellation, clock: clock,
                                            scope: identity.scope)
         try binding.intent.validate(session: request.signingSession, effect: request.identityEffect, at: now)
+        if schema.version >= certificateRevocationWriterSchemaVersion {
+            guard request.ownerLeafReference != nil, request.ownerConsent?.matches(request) == true else {
+                throw PortalTransportFailure.make(.userRejected, scope: identity.scope)
+            }
+        }
         guard request.signingSession.reference == binding.sessionReference,
               request.signingSession.leaseID != binding.sessionLeaseID, binding.route == .developerPortal else {
             throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
         }
-        let configScope = identity.configurationScope
-        let currentConfig = try latestConfigurationInWriter(configScope, schema: schema,
-            installationID: identity.scope.installationID,
-            scopeBytes: PrivatePersistenceKey.encode(configScope.identity), context: context)
-        let configRevision = currentConfig?.revision ?? ConfigurationRevision(rawValue: 0)
-        let generationState = try ConfigurationGenerationAdmissionStorage.read(schema: schema,
-            installation: identity.scope.installationID, storeRevision: revision, in: context)
-        guard generationState.pending == nil else {
-            throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
-        }
-        let receipts = try ConfigurationGenerationAdmissionStorage.committedReceipts(in: generationState,
-                                                                                     schema: schema, context: context)
-        for receipt in receipts where receipt.intent.registration.owner == .accounts {
-            guard receipt.intent.proposed.corroborates(identity.generations, in: identity.scope, owner: .accounts) else {
-                throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
-            }
-        }
+        let configRevision = try currentRevocationConfiguration(identity, generations: identity.generations,
+            revision: revision, schema: schema, context: context)
         let scopeBytes = try PrivatePersistenceKey.encode(identity.scope)
         let generationBytes = try PrivatePersistenceKey.encode(identity.identityGenerations)
         let scopeKey = try PrivatePersistenceKey.scope(identity.scope, generations: identity.identityGenerations)
@@ -16646,7 +16771,9 @@ extension PrivateStore {
                   expectedScopeRevision: scopeRevision, schema: schema, in: context),
               current.identity.revision.rawValue == identity.identityRevision,
               current.identity.signingKey == identity.signingKey,
-              current.certificateMaterialReference != nil,
+              current.identity.lifecycleStatus.admitsNewCertificateRevocation,
+              let materialReference = current.certificateMaterialReference,
+              request.ownerLeafReference.map({ $0 == materialReference }) ?? true,
               let hold = RecoveryPhysicalResourceIdentity.from(current.keyReference) else {
             throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
         }
@@ -16661,6 +16788,113 @@ extension PrivateStore {
                 currentIdentity: currentIdentity, currentConfigurationRevision: configRevision, at: clock.now())
         }
         return hold
+    }
+
+    private static func currentRevocationConfiguration(
+        _ identity: PortalCertificateJournalIdentity, generations: ContextGenerations,
+        revision: UInt64, schema: StoreSchema, context: NSManagedObjectContext
+    ) throws -> ConfigurationRevision {
+        let configScope = identity.configurationScope
+        let currentConfig = try latestConfigurationInWriter(configScope, schema: schema,
+            installationID: identity.scope.installationID,
+            scopeBytes: PrivatePersistenceKey.encode(configScope.identity), context: context)
+        let configRevision = currentConfig?.revision ?? ConfigurationRevision(rawValue: 0)
+        let generationState = try ConfigurationGenerationAdmissionStorage.read(schema: schema,
+            installation: identity.scope.installationID, storeRevision: revision, in: context)
+        guard generationState.pending == nil else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+        }
+        let receipts = try ConfigurationGenerationAdmissionStorage.committedReceipts(in: generationState,
+                                                                                     schema: schema, context: context)
+        for receipt in receipts where receipt.intent.registration.owner == .accounts {
+            guard receipt.intent.proposed.corroborates(generations, in: identity.scope, owner: .accounts) else {
+                throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+            }
+        }
+        return configRevision
+    }
+
+    private static func applyRevokedIdentity(
+        _ transition: PortalCertificateOwnerTransition, identity: PortalCertificateJournalIdentity,
+        revision: UInt64, schema: StoreSchema, clock: any MonotonicClock,
+        cancellation: PortalHandoffCancellation, context: NSManagedObjectContext
+    ) throws -> UInt64 {
+        let resolution = transition.resolution
+        let owner = resolution.owner
+        let now = clock.now()
+        try checkPortalCertificateDeadline(resolution.deadline, cancellation: cancellation, clock: clock, scope: identity.scope)
+        try transition.session.validate(scope: owner, purpose: .signingIdentity, at: now)
+        guard resolution.deadline.instant <= transition.session.deadline.instant,
+              owner.scope == identity.scope,
+              owner.generations.account == identity.identityGenerations.account,
+              owner.generations.team == identity.identityGenerations.team,
+              try currentRevocationConfiguration(identity, generations: owner.generations,
+                  revision: revision, schema: schema, context: context) == resolution.configurationRevision else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+        }
+        let scopeBytes = try PrivatePersistenceKey.encode(identity.scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(identity.identityGenerations)
+        let scopeKey = try PrivatePersistenceKey.scope(identity.scope, generations: identity.identityGenerations)
+        let scopedRevision = try currentRevision(for: scopeKey, scopeBytes: scopeBytes, generationsBytes: generationsBytes,
+                                                  schema: schema, in: context)
+        let key = StoreRecordKey.identity(identity.identityID)
+        let expected = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: identity.scope,
+                                         generations: identity.identityGenerations, value: scopedRevision)
+        let next = try expected.successor()
+        let (nextInventory, overflow) = next.value.addingReportingOverflow(1)
+        guard !overflow, next.value == transition.expectedInventoryRevision,
+              case .identityKeyBinding(let current)? = try readValidatedRecord(key: key, owner: .identities,
+                  scopeBytes: scopeBytes, generationsBytes: generationsBytes, expectedScopeRevision: scopedRevision,
+                  schema: schema, in: context),
+              current == transition.prior, current.identity.identityID == identity.identityID,
+              current.identity.revision.rawValue == identity.identityRevision,
+              current.identity.signingKey == identity.signingKey,
+              let admittedLeaf = transition.record.ownerLeafReference,
+              current.certificateMaterialReference == admittedLeaf,
+              let physical = RecoveryPhysicalResourceIdentity.from(current.keyReference),
+              transition.record.protectedResources == [physical],
+              try PortalCertificateOwnerTransition.bindingAfterRevocation(current) == transition.revoked else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+        }
+        let proposed = OwnerStoreRecord.identityKeyBinding(transition.revoked)
+        try proposed.validate(owner: .identities, operation: identity.intent, scope: identity.scope,
+                              generations: identity.identityGenerations)
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        try apply(PrivateEncodedMutation(keyFingerprint: fingerprint, ownerCode: PrivatePersistenceKey.ownerCode(.identities),
+            key: key, action: .upsert(PrivateOwnerRecordCodec.encode(proposed))), scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes, operationBytes: PrivatePersistenceKey.encode(identity.intent),
+            expectedScopeRevision: scopedRevision, schema: schema, in: context)
+        try writeRevision(next, key: scopeKey, scopeBytes: scopeBytes, generationsBytes: generationsBytes, in: context)
+        return nextInventory
+    }
+
+    private static func validateRevocationReadback(_ record: PortalCertificateJournalRecord,
+        settlement: PortalCertificateJournalRecord.OwnerSettlement, schema: StoreSchema, in context: NSManagedObjectContext
+    ) throws {
+        let identity = record.identity
+        let scopeBytes = try PrivatePersistenceKey.encode(identity.scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(identity.identityGenerations)
+        let scopeKey = try PrivatePersistenceKey.scope(identity.scope, generations: identity.identityGenerations)
+        let scopedRevision = try currentRevision(for: scopeKey, scopeBytes: scopeBytes, generationsBytes: generationsBytes,
+                                                 schema: schema, in: context)
+        // The atomic receipt remains historical after an authorized later retirement.
+        if let current = try readValidatedRecord(key: .identity(identity.identityID), owner: .identities,
+            scopeBytes: scopeBytes, generationsBytes: generationsBytes, expectedScopeRevision: scopedRevision,
+            schema: schema, in: context) {
+            let report: IdentityReport
+            switch current {
+            case .identity(let value): report = value
+            case .identityKeyBinding(let value): report = value.identity
+            default: throw PortalTransportFailure.make(.integrityFailure, scope: identity.scope)
+            }
+            guard report.revision.rawValue >= settlement.identityRevision, report.signingKey == identity.signingKey,
+                  report.lifecycleStatus == .revoked || report.lifecycleStatus == .deleted else {
+                throw PortalTransportFailure.make(.integrityFailure, scope: identity.scope)
+            }
+        }
+        guard scopedRevision >= settlement.inventoryRevision - 1 else {
+            throw PortalTransportFailure.make(.integrityFailure, scope: identity.scope)
+        }
     }
 
     private static func checkPortalCertificateDeadline(

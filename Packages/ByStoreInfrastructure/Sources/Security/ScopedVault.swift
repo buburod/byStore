@@ -268,7 +268,11 @@ public actor ScopedVault {
                     return try store(input, protectionClass: protectionClass, command: command,
                                      authorization: authorization, admission: admission)
                 case let .borrow(reference, operation, requestedDeadline):
-                    try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+                    let identity = RecoveryPhysicalResourceIdentity.from(reference)
+                    try admission.validate(identity, scope: reference.scope, storage: .vault)
+                    if reference.purpose == .signingKey {
+                        try admission.validateSigningKeyAccess(reference)
+                    }
                     return try issueBorrow(
                         reference, operation: operation, requestedDeadline: requestedDeadline,
                         command: command, authorization: authorization
@@ -425,7 +429,11 @@ public actor ScopedVault {
             try await PrivateStoreProcessGate.shared.withResourceAdmission(
                 scope: authorization.scope, requireLoaded: requiresReservationFence
             ) { admission in
-                try admission.validate(RecoveryPhysicalResourceIdentity.from(lease.reference), scope: lease.scope, storage: .vault)
+                let identity = RecoveryPhysicalResourceIdentity.from(lease.reference)
+                try admission.validate(identity, scope: lease.scope, storage: .vault)
+                if lease.reference.purpose == .signingKey {
+                    try admission.validateSigningKeyAccess(lease.reference)
+                }
                 try lend(lease, authorization: authorization, using: body)
             }
         } catch let failure as Failure {
