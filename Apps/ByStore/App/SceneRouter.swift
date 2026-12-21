@@ -1217,6 +1217,10 @@ typealias ScopedIdentityScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
 ) -> IdentityView
 
+typealias ScopedPortalResourcesScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> PortalResourcesView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1224,13 +1228,15 @@ struct SceneRouterView: View {
     @State private var displayedModal: SceneRouterModal?
     private let launchReason: LaunchReason
     private let makeIdentityScreen: ScopedIdentityScreen?
+    private let makePortalResourcesScreen: ScopedPortalResourcesScreen?
 
     init(
         appShell: any AppShellPort,
         decisionBroker: any SceneDecisionBrokerPort,
         sceneID: ScenePresentationID = ScenePresentationID(),
         launchReason: LaunchReason = .processStart,
-        makeIdentityScreen: ScopedIdentityScreen? = nil
+        makeIdentityScreen: ScopedIdentityScreen? = nil,
+        makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1239,6 +1245,7 @@ struct SceneRouterView: View {
         ))
         self.launchReason = launchReason
         self.makeIdentityScreen = makeIdentityScreen
+        self.makePortalResourcesScreen = makePortalResourcesScreen
     }
 
     var body: some View {
@@ -1337,6 +1344,13 @@ struct SceneRouterView: View {
                     router?.identityDecisionScene
                 })
                 .accessibilityIdentifier("scene-router-identities")
+            }
+
+            if let makePortalResourcesScreen, router.screen == .ready || router.screen == .empty {
+                NavigationLink("Developer Portal", destination: makePortalResourcesScreen { [weak router] in
+                    router?.identityDecisionScene
+                })
+                .accessibilityIdentifier("scene-router-developer-portal")
             }
 
             if router.screen == .unavailable || isFailure(router.screen) {
