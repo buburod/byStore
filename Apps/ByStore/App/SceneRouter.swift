@@ -62,6 +62,11 @@ final class IdentityDecisionValidity: @unchecked Sendable {
     }
 }
 
+private struct SceneDecisionFence: Sendable {
+    let scene: IdentityDecisionScene
+    let validity: IdentityDecisionValidity
+}
+
 struct IdentityDecisionOrigin: Sendable {
     @TaskLocal static var current: IdentityDecisionOrigin?
 
@@ -156,11 +161,12 @@ struct SceneDecisionAssignment: Hashable, Sendable {
     let presentationID: DecisionPresentationIdentity
     let providerDisclosure: RemoteProviderDisclosure?
     let identityDisclosure: IdentityDecisionDisclosure?
+    let catalogDisclosure: CatalogDecisionDisclosure?
 
     init(
         request: DecisionRequest, sceneID: ScenePresentationID, registration: SceneRegistrationIdentity,
         presentationID: DecisionPresentationIdentity, providerDisclosure: RemoteProviderDisclosure? = nil,
-        identityDisclosure: IdentityDecisionDisclosure? = nil
+        identityDisclosure: IdentityDecisionDisclosure? = nil, catalogDisclosure: CatalogDecisionDisclosure? = nil
     ) {
         self.request = request
         self.sceneID = sceneID
@@ -168,6 +174,7 @@ struct SceneDecisionAssignment: Hashable, Sendable {
         self.presentationID = presentationID
         self.providerDisclosure = providerDisclosure
         self.identityDisclosure = identityDisclosure
+        self.catalogDisclosure = catalogDisclosure
     }
 }
 
@@ -220,7 +227,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         let request: DecisionRequest
         let providerDisclosure: RemoteProviderDisclosure?
         let identityDisclosure: IdentityDecisionDisclosure?
-        let identityOrigin: IdentityDecisionOrigin?
+        let catalogDisclosure: CatalogDecisionDisclosure?
+        let fence: SceneDecisionFence?
         let token: UUID
         let order: UInt64
         let continuation: CheckedContinuation<DecisionAnswer, any Error>
@@ -385,29 +393,45 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
               request.deadline.instant <= origin.deadline.instant else {
             throw SceneRouterFailure.stale(operationID: request.operationID, attemptID: request.attemptID)
         }
+        let fence = SceneDecisionFence(scene: origin.scene, validity: origin.validity)
         let answer = try await self.request(request, disclosure: nil, identityDisclosure: disclosure,
-            identityOrigin: origin, interaction: interaction)
+            fence: fence, interaction: interaction)
         if answer.choice == .approve { await origin.didAnswer?() }
-        guard !Task.isCancelled, isCurrent(origin) else {
+        guard !Task.isCancelled, isCurrent(fence) else {
             throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
         }
         return answer
     }
 
-    private func isCurrent(_ origin: IdentityDecisionOrigin) -> Bool {
-        guard origin.validity.isCurrent, let scene = scenes[origin.scene.sceneID] else { return false }
-        return scene.isActive && scene.identity == origin.scene.registration
-            && scene.latestActivityTransitionSequence == origin.scene.activitySequence
+    func requestCatalog(_ request: DecisionRequest, disclosure: CatalogDecisionDisclosure, scene: IdentityDecisionScene,
+                        validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        let fence = SceneDecisionFence(scene: scene, validity: validity)
+        let answer = try await self.request(request, disclosure: nil, catalogDisclosure: disclosure,
+            fence: fence, interaction: .foreground)
+        guard !Task.isCancelled, isCurrent(fence) else {
+            throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        guard !request.deadline.isExpired(at: clock.now()) else {
+            throw SceneRouterFailure.deadline(operationID: request.operationID, attemptID: request.attemptID)
+        }
+        return answer
+    }
+
+    private func isCurrent(_ fence: SceneDecisionFence) -> Bool {
+        guard fence.validity.isCurrent, let scene = scenes[fence.scene.sceneID] else { return false }
+        return scene.isActive && scene.identity == fence.scene.registration
+            && scene.latestActivityTransitionSequence == fence.scene.activitySequence
     }
 
     private func request(
         _ request: DecisionRequest,
         disclosure: RemoteProviderDisclosure?,
         identityDisclosure: IdentityDecisionDisclosure? = nil,
-        identityOrigin: IdentityDecisionOrigin? = nil,
+        catalogDisclosure: CatalogDecisionDisclosure? = nil,
+        fence: SceneDecisionFence? = nil,
         interaction: InteractionPolicy
     ) async throws -> DecisionAnswer {
-        guard interaction == .foreground, identityOrigin.map({ isCurrent($0) }) ?? activeSceneAvailable else {
+        guard interaction == .foreground, fence.map({ isCurrent($0) }) ?? activeSceneAvailable else {
             throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
         }
         guard !Task.isCancelled else {
@@ -439,7 +463,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                     ))
                     return
                 }
-                guard identityOrigin.map({ isCurrent($0) }) ?? activeSceneAvailable,
+                guard fence.map({ isCurrent($0) }) ?? activeSceneAvailable,
                       pending[request.id] == nil else {
                     continuation.resume(throwing: SceneRouterFailure.unavailable(
                         operationID: request.operationID,
@@ -453,7 +477,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                     request: request,
                     providerDisclosure: disclosure,
                     identityDisclosure: identityDisclosure,
-                    identityOrigin: identityOrigin,
+                    catalogDisclosure: catalogDisclosure,
+                    fence: fence,
                     token: token,
                     order: order,
                     continuation: continuation,
@@ -505,7 +530,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
 
         // A scope transition can invalidate the origin before the broker's asynchronous
         // cancellation handler runs. The synchronized validity read fences this answer.
-        if let origin = waiter.identityOrigin, !isCurrent(origin) {
+        if let fence = waiter.fence, !isCurrent(fence) {
             finish(assignment.request.id, token: waiter.token, with: .failure(SceneRouterFailure.cancelled(
                 operationID: answer.operationID, attemptID: answer.attemptID
             )))
@@ -516,7 +541,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
 
     func dismiss(_ assignment: SceneDecisionAssignment) async -> Bool {
         guard let waiter = currentWaiter(for: assignment),
-              waiter.identityOrigin.map({ isCurrent($0) }) ?? true else { return false }
+              waiter.fence.map({ isCurrent($0) }) ?? true else { return false }
         finish(
             assignment.request.id,
             token: waiter.token,
@@ -624,7 +649,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
     }
 
     private func assignWaitingDecisions() {
-        let expiredOrigins = pending.values.filter { $0.identityOrigin.map { !isCurrent($0) } ?? false }
+        let expiredOrigins = pending.values.filter { $0.fence.map { !isCurrent($0) } ?? false }
         for waiter in expiredOrigins {
             finish(waiter.request.id, token: waiter.token, with: .failure(SceneRouterFailure.cancelled(
                 operationID: waiter.request.operationID, attemptID: waiter.request.attemptID
@@ -643,7 +668,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
             let eligibleScene = scenes
                 .filter { entry in
                     entry.value.isActive && entry.value.assignedDecisionID == nil
-                        && (waiter.identityOrigin.map { $0.scene.sceneID == entry.key } ?? true)
+                        && (waiter.fence.map { $0.scene.sceneID == entry.key } ?? true)
                 }
                 .sorted {
                     if $0.value.activationOrder == $1.value.activationOrder {
@@ -661,7 +686,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 registration: scene.identity,
                 presentationID: DecisionPresentationIdentity(),
                 providerDisclosure: current.providerDisclosure,
-                identityDisclosure: current.identityDisclosure
+                identityDisclosure: current.identityDisclosure,
+                catalogDisclosure: current.catalogDisclosure
             )
             current.assignment = assignment
             scene.assignedDecisionID = waiter.request.id
@@ -1221,6 +1247,10 @@ typealias ScopedPortalResourcesScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
 ) -> PortalResourcesView
 
+typealias ScopedCatalogScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> CatalogView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1229,6 +1259,7 @@ struct SceneRouterView: View {
     private let launchReason: LaunchReason
     private let makeIdentityScreen: ScopedIdentityScreen?
     private let makePortalResourcesScreen: ScopedPortalResourcesScreen?
+    private let makeCatalogScreen: ScopedCatalogScreen?
 
     init(
         appShell: any AppShellPort,
@@ -1236,7 +1267,8 @@ struct SceneRouterView: View {
         sceneID: ScenePresentationID = ScenePresentationID(),
         launchReason: LaunchReason = .processStart,
         makeIdentityScreen: ScopedIdentityScreen? = nil,
-        makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil
+        makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil,
+        makeCatalogScreen: ScopedCatalogScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1246,6 +1278,7 @@ struct SceneRouterView: View {
         self.launchReason = launchReason
         self.makeIdentityScreen = makeIdentityScreen
         self.makePortalResourcesScreen = makePortalResourcesScreen
+        self.makeCatalogScreen = makeCatalogScreen
     }
 
     var body: some View {
@@ -1290,6 +1323,7 @@ struct SceneRouterView: View {
                     request: assignment.request,
                     providerDisclosure: assignment.providerDisclosure,
                     identityDisclosure: assignment.identityDisclosure,
+                    catalogDisclosure: assignment.catalogDisclosure,
                     onAnswer: { choice in
                         Task { await router.answerHandler(for: assignment)(choice) }
                     },
@@ -1351,6 +1385,13 @@ struct SceneRouterView: View {
                     router?.identityDecisionScene
                 })
                 .accessibilityIdentifier("scene-router-developer-portal")
+            }
+
+            if let makeCatalogScreen, router.screen == .ready || router.screen == .empty {
+                NavigationLink("Browse", destination: makeCatalogScreen { [weak router] in
+                    router?.identityDecisionScene
+                })
+                .accessibilityIdentifier("scene-router-catalog")
             }
 
             if router.screen == .unavailable || isFailure(router.screen) {
@@ -1481,6 +1522,7 @@ private struct SceneDecisionView: View {
     let request: DecisionRequest
     let providerDisclosure: RemoteProviderDisclosure?
     let identityDisclosure: IdentityDecisionDisclosure?
+    let catalogDisclosure: CatalogDecisionDisclosure?
     let onAnswer: (DecisionChoice) -> Void
     let onDismiss: () -> Void
     @AccessibilityFocusState private var focusedChoice: DecisionChoice?
@@ -1493,12 +1535,16 @@ private struct SceneDecisionView: View {
                         .font(.system(size: 34, weight: .medium))
                         .foregroundColor(Color("BrandBlue"))
                         .accessibilityHidden(true)
-                    Text(identityDisclosure?.title ?? "A decision is required")
+                    Text(identityDisclosure?.title ?? catalogDisclosure?.title ?? "A decision is required")
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     if let identityDisclosure {
                         ForEach(identityDisclosure.details, id: \.self) { detail in
                             Text(detail).multilineTextAlignment(.center)
+                        }
+                    } else if let catalogDisclosure {
+                        ForEach(catalogDisclosure.details, id: \.self) { detail in
+                            Text(verbatim: detail).multilineTextAlignment(.center)
                         }
                     } else if let providerDisclosure {
                         Text("Remote Anisette provider")
@@ -1514,9 +1560,10 @@ private struct SceneDecisionView: View {
                             .foregroundColor(.secondary)
                     }
                     ForEach(request.choices, id: \.self) { choice in
-                        let destructive = identityDisclosure?.purpose == .revocation && choice == .approve
+                        let destructive = choice == .approve
+                            && (identityDisclosure?.purpose == .revocation || catalogDisclosure?.isDestructive == true)
                         let label = choice == .approve
-                            ? (identityDisclosure?.title ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
+                            ? (identityDisclosure?.title ?? catalogDisclosure?.title ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
                             : choice.sceneLabel
                         Button(label, role: destructive ? .destructive : nil) { onAnswer(choice) }
                             .buttonStyle(.borderedProminent)
