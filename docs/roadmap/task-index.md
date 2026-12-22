@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2570 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 255 DRAFT, 35 READY, 0 IN_PROGRESS, 104 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 255 DRAFT, 34 READY, 0 IN_PROGRESS, 105 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 72 NOT_RUN, 0 IN_PROGRESS, 24 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 24.
+Validation totals are 71 NOT_RUN, 0 IN_PROGRESS, 25 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 25.
 
-42 committed historical positions. 35 tasks are READY. 38 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 34 tasks are READY. 37 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -129,7 +129,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 102 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 103 | [BST-APP-0009](tasks-001-038.md#bst-app-0009) | [RUN-022](execution.md#run-022) | Onboarding pages and replay | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 104 | [BST-APP-0010](tasks-001-038.md#bst-app-0010) | [RUN-022](execution.md#run-022) | Deep-link installation | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 105 | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [RUN-023](execution.md#run-023) | Present per-bundle customization and profile editors | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 105 | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [RUN-023](execution.md#run-023) | Present per-bundle customization and profile editors | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 106 | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [RUN-023](execution.md#run-023) | Present pairing, route and backend readiness tools | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 107 | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [RUN-023](execution.md#run-023) | Present backup/restore, activation and transfer recovery | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 108 | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [RUN-023](execution.md#run-023) | Present JIT, DDI and server diagnostics | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -327,7 +327,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | WAITING | N/A | N/A |
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |
-| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | N/A | N/A | N/A |
+| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
 | 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |

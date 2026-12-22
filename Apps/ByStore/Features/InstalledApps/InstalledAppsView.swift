@@ -5,10 +5,16 @@ struct InstalledAppsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: InstalledAppsModel
     private let context: InstalledAppsContext?
+    private let customization: BundleCustomizationAccess?
+    private let scene: @MainActor @Sendable () -> IdentityDecisionScene?
+    @State private var customizationSubject: BundleEditorSubject?
 
     init(context: InstalledAppsContext?, access: InstalledAppsAccess?, decide: InstalledOperationDecision? = nil,
+         customization: BundleCustomizationAccess? = nil,
          scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?) {
         self.context = context
+        self.customization = customization
+        self.scene = scene
         _model = StateObject(wrappedValue: InstalledAppsModel(access: access, decide: decide, scene: scene))
     }
 
@@ -18,6 +24,9 @@ struct InstalledAppsView: View {
                 inventoryStatus
                 if let slot = model.selectedSlot {
                     InstalledSlotDetail(slot: slot, model: model, operations: model.operations)
+                    if customization != nil, let subject = subject(for: slot) {
+                        Button("Bundle Customization") { customizationSubject = subject }
+                    }
                     Button("Back to Installed Apps") { model.closeDetail() }
                 } else {
                     InstalledSlotList(model: model, operations: model.operations)
@@ -39,6 +48,32 @@ struct InstalledAppsView: View {
             else { model.disappear() }
         }
         .onDisappear { model.disappear() }
+        .sheet(item: $customizationSubject) { subject in
+            if let customization {
+                NavigationView {
+                    BundleCustomizationView(subject: subject, access: customization) {
+                        guard let slot = model.selectedSlot, self.subject(for: slot) == subject else { return nil }
+                        return scene()
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { customizationSubject = nil }
+                        }
+                    }
+                }
+                .navigationViewStyle(.stack)
+            }
+        }
+    }
+
+    private func subject(for slot: InstalledSlot) -> BundleEditorSubject? {
+        guard model.status == .ready, let context, model.context == context, slot.hasCurrentRecord,
+              !model.operations.blocks([slot]), let record = slot.record,
+              record.manifestID != nil, record.artifactID != nil else { return nil }
+        return try? BundleEditorSubject(
+            scope: SettingScope(identity: record.scope), configurationRevision: context.configurationRevision,
+            generations: context.generations, installed: record
+        )
     }
 
     @ViewBuilder
