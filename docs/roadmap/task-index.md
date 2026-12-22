@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2570 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 255 DRAFT, 38 READY, 0 IN_PROGRESS, 101 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 255 DRAFT, 37 READY, 0 IN_PROGRESS, 102 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 73 NOT_RUN, 0 IN_PROGRESS, 23 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 23.
+Validation totals are 72 NOT_RUN, 0 IN_PROGRESS, 24 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 24.
 
-42 committed historical positions. 38 tasks are READY. 41 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 37 tasks are READY. 40 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -126,7 +126,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 099 | [BST-APP-0022](tasks-001-038.md#bst-app-0022) | [RUN-019](execution.md#run-019) | Present installed slots, updates and operation outcomes | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 100 | [BST-APP-0007](tasks-001-038.md#bst-app-0007) | [RUN-020](execution.md#run-020) | First-launch identity hygiene | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 101 | [BST-APP-0008](tasks-001-038.md#bst-app-0008) | [RUN-020](execution.md#run-020) | Implement ordered startup dependencies and bounded recovery seam | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 102 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 102 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 103 | [BST-APP-0009](tasks-001-038.md#bst-app-0009) | [RUN-022](execution.md#run-022) | Onboarding pages and replay | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 104 | [BST-APP-0010](tasks-001-038.md#bst-app-0010) | [RUN-022](execution.md#run-022) | Deep-link installation | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 105 | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [RUN-023](execution.md#run-023) | Present per-bundle customization and profile editors | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -202,8 +202,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 175 | [BST-ART-0006](tasks-120-157.md#bst-art-0006) | [RUN-055](execution.md#run-055) | Implement independent full signed-output verification | M08 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | N/A | WAITING |
 | 176 | [BST-ART-0005](tasks-120-157.md#bst-art-0005) | [RUN-055](execution.md#run-055) | Repair contained nested resource signing and transactional output | M08 | DRAFT | BLOCKED | false | 4 | NOT_RUN | N/A | N/A | WAITING |
 | 177 | [BST-CAT-0001](tasks-120-157.md#bst-cat-0001) | [RUN-056](execution.md#run-056) | Implement Sources and catalog owner repository and lifecycle | M09 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 178 | [BST-APP-0057](tasks-001-038.md#bst-app-0057) | [RUN-057](execution.md#run-057) | Compose artifact and catalog recovery registrations | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
-| 179 | [BST-VAL-0045](tasks-314-351.md#bst-val-0045) | [RUN-058](execution.md#run-058) | Qualify one real preservation-only recovery evidence chain | M01 | DRAFT | BLOCKED | false | 5 | NOT_RUN | WAITING | N/A | N/A |
+| 178 | [BST-APP-0057](tasks-001-038.md#bst-app-0057) | [RUN-057](execution.md#run-057) | Compose artifact and catalog recovery registrations | M01 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | N/A | N/A | N/A |
+| 179 | [BST-VAL-0045](tasks-314-351.md#bst-val-0045) | [RUN-058](execution.md#run-058) | Qualify one real preservation-only recovery evidence chain | M01 | DRAFT | BLOCKED | false | 4 | NOT_RUN | WAITING | N/A | N/A |
 | 180 | [BST-CAT-0004](tasks-120-157.md#bst-cat-0004) | [RUN-059](execution.md#run-059) | Source discovery registry | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 181 | [BST-CAT-0008](tasks-120-157.md#bst-cat-0008) | [RUN-059](execution.md#run-059) | Legacy and modern source formats | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 182 | [BST-CAT-0011](tasks-120-157.md#bst-cat-0011) | [RUN-059](execution.md#run-059) | Screenshots and preview | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
@@ -401,9 +401,9 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 374 | [BST-VAL-0032](tasks-314-351.md#bst-val-0032) | [RUN-170](execution.md#run-170) | Qualify G06: Device backend | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
 | 375 | [BST-VAL-0030](tasks-314-351.md#bst-val-0030) | [RUN-171](execution.md#run-171) | Qualify G04: Identity and output | M08 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
 | 376 | [BST-APP-0047](tasks-001-038.md#bst-app-0047) | [RUN-172](execution.md#run-172) | Bind the optional EMProxy route without replacing peer proof | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
-| 377 | [BST-APP-0049](tasks-001-038.md#bst-app-0049) | [RUN-172](execution.md#run-172) | Compose credential and provisioning recovery registrations | M01 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | N/A | N/A | N/A |
-| 378 | [BST-APP-0050](tasks-001-038.md#bst-app-0050) | [RUN-172](execution.md#run-172) | Compose device and application recovery registrations | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
-| 379 | [BST-APP-0056](tasks-001-038.md#bst-app-0056) | [RUN-172](execution.md#run-172) | Compose transfer and event-consumer recovery registrations | M01 | DRAFT | NOT_RUN | false | 17 | NOT_RUN | N/A | N/A | N/A |
+| 377 | [BST-APP-0049](tasks-001-038.md#bst-app-0049) | [RUN-172](execution.md#run-172) | Compose credential and provisioning recovery registrations | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
+| 378 | [BST-APP-0050](tasks-001-038.md#bst-app-0050) | [RUN-172](execution.md#run-172) | Compose device and application recovery registrations | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
+| 379 | [BST-APP-0056](tasks-001-038.md#bst-app-0056) | [RUN-172](execution.md#run-172) | Compose transfer and event-consumer recovery registrations | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |
 | 380 | [BST-VAL-0053](tasks-314-351.md#bst-val-0053) | [RUN-173](execution.md#run-173) | Qualify all required recovery authorities and partition coverage | M01 | DRAFT | BLOCKED | false | 5 | NOT_RUN | WAITING | WAITING | N/A |
 | 381 | [BST-VAL-0010](tasks-314-351.md#bst-val-0010) | [RUN-174](execution.md#run-174) | Assemble exact pre-sign notices, SBOM and corresponding source | M17 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
 | 382 | [BST-VAL-0052](tasks-314-351.md#bst-val-0052) | [RUN-175](execution.md#run-175) | Assemble exact signed release candidate identities and evidence | M01 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | N/A | WAITING |
@@ -420,7 +420,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 393 | [BST-VAL-0036](tasks-314-351.md#bst-val-0036) | [RUN-184](execution.md#run-184) | Qualify G10: JIT/DDI | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
 | 394 | [BST-VAL-0037](tasks-314-351.md#bst-val-0037) | [RUN-184](execution.md#run-184) | Qualify G11: Background/lifecycle | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
 | 395 | [BST-VAL-0047](tasks-314-351.md#bst-val-0047) | [RUN-185](execution.md#run-185) | Qualify accessibility and localization across integrated routes | M01 | DRAFT | BLOCKED | false | 16 | NOT_RUN | WAITING | WAITING | N/A |
-| 396 | [BST-VAL-0051](tasks-314-351.md#bst-val-0051) | [RUN-185](execution.md#run-185) | Qualify integrated workload performance and storage bounds | M01 | DRAFT | BLOCKED | false | 13 | NOT_RUN | WAITING | WAITING | N/A |
+| 396 | [BST-VAL-0051](tasks-314-351.md#bst-val-0051) | [RUN-185](execution.md#run-185) | Qualify integrated workload performance and storage bounds | M01 | DRAFT | BLOCKED | false | 12 | NOT_RUN | WAITING | WAITING | N/A |
 | 397 | [BST-VAL-0042](tasks-314-351.md#bst-val-0042) | [RUN-186](execution.md#run-186) | Inspect exact candidate IPA and verify clean-install/update continuity | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 398 | [BST-VAL-0043](tasks-314-351.md#bst-val-0043) | [RUN-187](execution.md#run-187) | Demonstrate complete retained functionality and qualified distribution | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 <!-- END ROADMAP SEQUENCE -->

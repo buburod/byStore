@@ -706,7 +706,8 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
                     mutation,
                     expectedRevision: expectedStoreRevision,
                     observedStoreRevision: observedStoreRevision,
-                    requestDigest: requestDigest
+                    requestDigest: requestDigest,
+                    applicationMetadataOnly: allowsM01LaunchState
                 )
             }
             switch receipt.disposition {
@@ -1269,6 +1270,20 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
                 scope: plan.scope.identity
             )
         }
+        if let launchState = plan.validation.applicationLaunchStateCandidate {
+            guard plan.validation.changes.isEmpty, plan.providerRegistryCandidate == nil else {
+                throw ConfigurationRepositoryFailure.invalid(
+                    operation: plan.validation.context.operationID, scope: plan.scope.identity
+                )
+            }
+            // The authorized P01 metadata update does not materialize preferences. It
+            // preserves the committed scalar settings and provider registry exactly.
+            return try ConfigSnapshot(
+                id: plan.proposedSnapshotID, scope: plan.scope, settings: current.settings,
+                compatibilityEntries: current.compatibilityEntries, applicationLaunchState: launchState,
+                providerRegistry: current.providerRegistry
+            )
+        }
         var settings = current.settings
         for change in plan.validation.changes {
             guard let descriptor = settingSchema.registry.descriptor(for: change.identity.id),
@@ -1329,7 +1344,7 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
             scope: plan.scope,
             settings: settings,
             compatibilityEntries: current.compatibilityEntries,
-            applicationLaunchState: plan.validation.applicationLaunchStateCandidate ?? current.applicationLaunchState,
+            applicationLaunchState: current.applicationLaunchState,
             providerRegistry: plan.providerRegistryCandidate ?? current.providerRegistry
         )
     }
@@ -1382,7 +1397,8 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
               let planSnapshot = try? materialize(plan: plan, current: current),
               schemaSnapshot.id == planSnapshot.id,
               schemaSnapshot.scope == planSnapshot.scope,
-              schemaSnapshot.settings == planSnapshot.settings,
+              planSnapshot.settings == (plan.validation.applicationLaunchStateCandidate == nil
+                  ? schemaSnapshot.settings : current.settings),
               schemaSnapshot.compatibilityEntries == planSnapshot.compatibilityEntries,
               schemaSnapshot.applicationLaunchState == current.applicationLaunchState,
               planSnapshot.applicationLaunchState

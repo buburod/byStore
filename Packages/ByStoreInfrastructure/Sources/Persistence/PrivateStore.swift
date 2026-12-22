@@ -147,6 +147,9 @@ public actor PrivateStore {
     static let currentJournalProcessIncarnation = UUID()
 
     private let installationID: InstallationID
+    private let requiresApplicationOwnerAdmission: Bool
+    private var startupAuthority: StoreMigrationAuthority?
+    private var applicationStoreMustExist: Bool
     private let injectedRootURL: URL?
     private let fileManager: FileManager
     private let clock: any MonotonicClock
@@ -195,6 +198,8 @@ public actor PrivateStore {
     /// Creates a store rooted in this application installation's Application Support container.
     public init(installationID: InstallationID) {
         self.installationID = installationID
+        self.requiresApplicationOwnerAdmission = true
+        self.applicationStoreMustExist = false
         self.injectedRootURL = nil
         self.fileManager = .default
         self.clock = PrivateStoreSystemClock()
@@ -227,9 +232,14 @@ public actor PrivateStore {
         journalProcessIncarnation: UUID = PrivateStore.currentJournalProcessIncarnation,
         migrationFaults: StoreMigrationFaultPlan = .none,
         afterReservationSave: (@Sendable () async throws -> Void)? = nil,
-        afterJournalRecoveryRead: (@Sendable (PrivateJournalRecoveryRow) async -> Void)? = nil
+        afterJournalRecoveryRead: (@Sendable (PrivateJournalRecoveryRow) async -> Void)? = nil,
+        applicationStartupAuthority: StoreMigrationAuthority? = nil,
+        applicationStoreMustExist: Bool = false
     ) {
         self.installationID = installationID
+        self.requiresApplicationOwnerAdmission = applicationStartupAuthority != nil
+        self.startupAuthority = applicationStartupAuthority
+        self.applicationStoreMustExist = applicationStoreMustExist
         self.injectedRootURL = rootURL
         self.fileManager = fileManager
         self.clock = clock
@@ -240,6 +250,56 @@ public actor PrivateStore {
         self.afterReservationSave = afterReservationSave
         self.afterJournalRecoveryRead = afterJournalRecoveryRead
         self.armedFault = fault
+    }
+
+    @_spi(PrivateStore) public struct ApplicationBinding: Sendable {
+        public let store: PrivateStore
+        public let schema: StoreSchema
+        public let installationID: InstallationID
+    }
+
+    /// The app's only production writer bootstrap. The app supplies no path, installation ID,
+    /// schema revision, or Keychain value. The existing private row owns the installation identity.
+    @_spi(PrivateStore) public static func applicationStartup(clock: any MonotonicClock) throws -> ApplicationBinding {
+        guard writerRoleIsAuthorized(in: Bundle.main.infoDictionary) else {
+            throw PrivateStoreFailure.make(.userRejected, phase: .acquiring)
+        }
+        guard let root = applicationSupportURL(fileManager: .default) else {
+            throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
+        }
+        return try applicationStartup(rootURL: root, clock: clock)
+    }
+
+    /// The root overload is used by isolated fixtures only. The existing M17 lease is retained
+    /// until open consumes it, including across identity read and writer migration.
+    static func applicationStartup(
+        rootURL: URL, clock: any MonotonicClock, openBarrier: PrivateStoreOpenBarrier? = nil
+    ) throws -> ApplicationBinding {
+        do {
+            try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true,
+                                                     attributes: directoryAttributes)
+            let authority = try StoreMigrator.acquireApplicationAuthority(in: rootURL)
+            let identity = try StoreMigrator.applicationStoreIdentity(authority: authority, model: makeModel())
+            let installation = identity?.installation ?? InstallationID(UUID())
+            let schemaID = identity?.schema ?? StoreSchemaID(rawValue:
+                UUID(uuid: (0x8e, 0x62, 0x77, 0x92, 0x61, 0xc6, 0x48, 0xb9, 0xad, 0x13, 0x7d, 0x95, 0xfa, 0x9a, 0x10, 0x56)))
+            let schema = try StoreSchema(id: schemaID, version: configurationWriterSchemaVersion, minimumReadableVersion: 1)
+            let store = PrivateStore(rootURL: rootURL, installationID: installation, clock: clock,
+                                     openBarrier: openBarrier, applicationStartupAuthority: authority,
+                                     applicationStoreMustExist: identity != nil)
+            return ApplicationBinding(store: store, schema: schema, installationID: installation)
+        } catch StoreMigrationError.lockUnavailable {
+            throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
+        } catch StoreMigrationError.corruptStore {
+            throw PrivateStoreFailure.make(.integrityFailure, phase: .acquiring)
+        } catch StoreMigrationError.invalidSnapshot {
+            throw PrivateStoreFailure.make(.integrityFailure, phase: .acquiring)
+        } catch {
+            switch readiness(for: error, existingStore: true) {
+            case .locked(let failure), .corrupt(let failure), .unavailable(let failure): throw failure
+            default: throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
+            }
+        }
     }
 
     /// Opens the v1 private store. Existing incompatible or unreadable files are never reset.
@@ -601,7 +661,8 @@ public actor PrivateStore {
         _ plan: OwnerMutationPlan,
         expectedRevision: StoreRevision,
         observedStoreRevision: StoreRevision,
-        requestDigest: String
+        requestDigest: String,
+        applicationMetadataOnly: Bool = false
     ) async throws -> CommitReceipt {
         let snapshots = plan.mutations.compactMap { mutation -> ConfigSnapshot? in
             guard case .upsert(.configuration(let snapshot)) = mutation else { return nil }
@@ -618,18 +679,22 @@ public actor PrivateStore {
               (snapshots[0].scope.kind == .global) == (snapshots[0].providerRegistry != nil),
               plan.operation.attemptID.rawValue == plan.id,
               retained.allSatisfy({ $0.id == plan.id && $0.state == .retained }),
+              !applicationMetadataOnly || (retained.isEmpty && snapshots.first?.scope.kind == .global
+                  && snapshots.first?.applicationLaunchState != nil),
               PrivatePersistenceKey.isFingerprint(requestDigest) else {
             throw PrivateStoreFailure.make(.invalidInput, operation: plan.operation, scope: plan.scope)
         }
         let registrations = try await prepareConfigurationGenerationAdmission(
-            at: observedStoreRevision, scope: plan.scope, generations: plan.generations
+            at: observedStoreRevision, scope: plan.scope, generations: plan.generations,
+            requireBothOwners: requiresApplicationOwnerAdmission && !applicationMetadataOnly
         )
         return try await commit(
             .ownerChanges(plan),
             expectedRevision: expectedRevision,
             configuration: ConfigurationCommitAdmission(
                 storeRevision: observedStoreRevision, requestDigest: requestDigest, registrations: registrations,
-                snapshotID: snapshots[0].id, providerRegistry: snapshots[0].providerRegistry
+                snapshotID: snapshots[0].id, providerRegistry: snapshots[0].providerRegistry,
+                applicationMetadataSnapshot: applicationMetadataOnly ? snapshots[0] : nil
             )
         )
     }
@@ -640,6 +705,7 @@ public actor PrivateStore {
         let registrations: [UUID]
         let snapshotID: ConfigSnapshotID
         let providerRegistry: ProviderRegistrySnapshot?
+        let applicationMetadataSnapshot: ConfigSnapshot?
     }
 
     private struct PortalAppIDCommitAdmission: Sendable {
@@ -891,6 +957,19 @@ public actor PrivateStore {
                 }
                 if let portalAppIDAdmission, portalAppIDAdmission.storeRevision.value != storeRevision {
                     return .stale
+                }
+                if let proposed = configuration?.applicationMetadataSnapshot {
+                    // The M01 launch-state path may preserve existing preferences while owner
+                    // admission is unavailable. Check this against the committed base under CAS.
+                    let saved = try Self.latestConfigurationInWriter(
+                        proposed.scope, schema: schema, installationID: installationID,
+                        scopeBytes: scopeBytes, context: context
+                    )
+                    guard proposed.settings == (saved?.settings ?? []),
+                          proposed.compatibilityEntries == (saved?.compatibilityEntries ?? []),
+                          proposed.providerRegistry == (saved?.providerRegistry ?? .empty) else {
+                        throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                    }
                 }
                 var generationAdmission: ConfigurationGenerationAdmissionState?
                 if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil {
@@ -2764,10 +2843,20 @@ public actor PrivateStore {
         }
 
         let migrationAuthority: StoreMigrationAuthority
-        do {
-            migrationAuthority = try StoreMigrator.acquireExclusiveAuthority(in: rootURL)
-        } catch {
-            return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+        if let startupAuthority {
+            self.startupAuthority = nil
+            guard startupAuthority.isHeld, startupAuthority.rootURL == rootURL.standardizedFileURL else {
+                return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+            }
+            migrationAuthority = startupAuthority
+        } else {
+            do {
+                migrationAuthority = try requiresApplicationOwnerAdmission
+                    ? StoreMigrator.acquireApplicationAuthority(in: rootURL)
+                    : StoreMigrator.acquireExclusiveAuthority(in: rootURL)
+            } catch {
+                return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+            }
         }
         let coordinators = StoreMigrationCoordinatorRegistry.shared
         var coordinatorAdmitted = false
@@ -2786,6 +2875,10 @@ public actor PrivateStore {
         if !mainExists && sidecarExists {
             return .corrupt(PrivateStoreFailure.make(.integrityFailure))
         }
+        guard mainExists || !applicationStoreMustExist else {
+            return .unavailable(PrivateStoreFailure.make(.unavailable, phase: .acquiring))
+        }
+        if requiresApplicationOwnerAdmission && mainExists { applicationStoreMustExist = true }
         if mainExists {
             do {
                 // A prior startup may have created the SQLite file and then failed while
@@ -2999,6 +3092,7 @@ public actor PrivateStore {
         case .migrationRequired(let actual):
             return .migrationRequired(actualVersion: actual)
         case .compatible, .initialized:
+            if requiresApplicationOwnerAdmission { applicationStoreMustExist = true }
             if !mainExists {
                 do {
                     try applyFileProtectionIfPresent(phase: .duringOpen)
@@ -3048,6 +3142,7 @@ public actor PrivateStore {
                 activeStoreURL = storeURL
                 coordinatorTransferred = true
                 authorityTransferred = true
+                if requiresApplicationOwnerAdmission { applicationStoreMustExist = true }
                 return .ready(revision)
             } catch {
                 if let failure = error as? Failure {
@@ -10627,6 +10722,16 @@ private extension ConfigurationGenerationCommitWitness {
     }
 }
 
+/// M03 and M10 issue the handle inside Infrastructure. App composition can forward it
+/// to the shared writer but cannot construct an authority or a generation readback.
+@_spi(PrivateStore) public struct ApplicationGenerationOwnerRegistration: Sendable {
+    let authority: any ConfigurationGenerationOwnerAuthority
+
+    init(authority: any ConfigurationGenerationOwnerAuthority) {
+        self.authority = authority
+    }
+}
+
 struct ConfigurationGenerationCheckpoint: Sendable {
     let storeRevision: StoreRevision
     let state: ConfigurationGenerationAdmissionState
@@ -10710,6 +10815,25 @@ extension PrivateStore {
         )
         await gate.release()
         return token
+    }
+
+    /// Restore the durable generation lane and revalidate the exact producer receipts for
+    /// startup. An unresolved intent is observed, never submitted or replayed here.
+    @_spi(PrivateStore) public func observeApplicationWriterAdmission(schema: StoreSchema) async throws -> Bool {
+        let revision = try await recoveryStoreRevision(schema: schema)
+        do {
+            _ = try await prepareConfigurationGenerationAdmission(at: revision, scope: revision.scope,
+                generations: revision.generations, requireBothOwners: true)
+            return true
+        } catch let failure as Failure where [.unavailable, .staleGeneration, .unknownOutcome, .userRejected].contains(failure.code) {
+            return false
+        }
+    }
+
+    @_spi(PrivateStore) public func registerApplicationGenerationOwner(
+        _ registration: ApplicationGenerationOwnerRegistration
+    ) async throws -> UUID {
+        try await registerConfigurationGenerationAuthority(registration.authority)
     }
 
     func configurationGenerationCheckpoint() async throws -> ConfigurationGenerationCheckpoint {
@@ -10912,7 +11036,8 @@ extension PrivateStore {
     }
 
     private func prepareConfigurationGenerationAdmission(
-        at observedStoreRevision: StoreRevision, scope: Scope, generations: ContextGenerations
+        at observedStoreRevision: StoreRevision, scope: Scope, generations: ContextGenerations,
+        requireBothOwners: Bool = false
     ) async throws -> [UUID] {
         let checkpoint = try await configurationGenerationCheckpoint()
         guard checkpoint.storeRevision == observedStoreRevision else {
@@ -10920,6 +11045,12 @@ extension PrivateStore {
         }
         guard checkpoint.state.pending == nil else {
             throw ConfigurationGenerationAdmissionStorage.failure(.unavailable)
+        }
+        if requireBothOwners {
+            let owners = Set(checkpoint.committedReceipts.map { $0.intent.registration.owner })
+            guard owners == Set([.accounts, .devices]) else {
+                throw ConfigurationGenerationAdmissionStorage.failure(.unavailable)
+            }
         }
         var registrations: [UUID] = []
         for receipt in checkpoint.committedReceipts {

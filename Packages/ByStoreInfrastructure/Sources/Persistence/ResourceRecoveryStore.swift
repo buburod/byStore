@@ -1851,6 +1851,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
     private var retiredOwnerAuthorityIDs = Set<UUID>()
     private var retiredOwnerAuthorityInstances = Set<UUID>()
     private var ownerAuthorityRevisionHighWater: [String: UInt64] = [:]
+    private let observesPartialStartupCatalog: Bool
     private var ownerAuthorityCatalogSealed = false
     private var partitionScans: [UUID: RecoveryPartitionPageScan] = [:]
     private var partitionCursorToScan: [UUID: UUID] = [:]
@@ -1885,7 +1886,8 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         schema: StoreSchema,
         clock: any MonotonicClock,
         vault: ScopedVault? = nil,
-        protectedFiles: ProtectedFileStore? = nil
+        protectedFiles: ProtectedFileStore? = nil,
+        observesPartialStartupCatalog: Bool = false
     ) throws {
         guard PrivateStore.supportsRecoveryProtocol(schema.version) else {
             throw ResourceRecoveryStoreFailure.make(.unavailable)
@@ -1895,6 +1897,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         self.clock = clock
         self.vault = vault
         self.protectedFiles = protectedFiles
+        self.observesPartialStartupCatalog = observesPartialStartupCatalog
         discoveryRowsPerPage = Self.maximumDiscoveryRowsPerPage
         vaultRowsScannedPerRequest = Self.maximumVaultRowsScannedPerRequest
     }
@@ -1916,6 +1919,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         self.clock = clock
         self.vault = vault
         self.protectedFiles = protectedFiles
+        self.observesPartialStartupCatalog = false
         self.discoveryRowsPerPage = discoveryRowsPerPage
         self.vaultRowsScannedPerRequest = vaultBudget
     }
@@ -1956,6 +1960,11 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         }
         for (key, _) in revisionKeys { ownerAuthorityRevisionHighWater[key] = registration.registrationRevision }
         ownerAuthorities[registration.id] = registration
+    }
+
+    /// Reuse the registered original producers in the app's read-only startup coordinator.
+    @_spi(PrivateStore) public func startupOwnerParticipants() -> [any ResourceOwnerRecoveryPort] {
+        ownerAuthorities.values.map(\.port)
     }
 
     /// Marks the injected owner registrations as the complete partition catalog for this
@@ -2116,7 +2125,7 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         }
         let view = request.query.view
         try validate(view)
-        guard ownerAuthorityCatalogSealed else {
+        guard ownerAuthorityCatalogSealed || (observesPartialStartupCatalog && !ownerAuthorities.isEmpty) else {
             return try RecoveryInventoryPage(request: request, entries: [], end: .incomplete(.unavailable))
         }
         discoveryInProgress = true
@@ -2206,6 +2215,9 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
                 id: UUID(), query: request.query, scannedCount: endOffset
             )
             return try RecoveryInventoryPage(request: request, entries: pageEntries, end: .next(cursor))
+        }
+        guard ownerAuthorityCatalogSealed, !scan.entries.isEmpty else {
+            return try RecoveryInventoryPage(request: request, entries: pageEntries, end: .incomplete(.partial))
         }
         let attestation = RecoveryInventoryAttestation(
             id: UUID(), query: request.query,

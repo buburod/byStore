@@ -5,6 +5,7 @@ import ByStoreDomain
 enum BootDependencyResult: Sendable, CustomStringConvertible {
     case storageBlocked(StoreReadiness)
     case observed(store: StoreRevision, lifecycle: AppShellLifecycleSnapshot)
+    case admissionBlocked(store: StoreRevision, lifecycle: AppShellLifecycleSnapshot)
 
     var launchSnapshot: LaunchSnapshot {
         switch self {
@@ -12,20 +13,33 @@ enum BootDependencyResult: Sendable, CustomStringConvertible {
             return LaunchSnapshot(schemaReadiness: .notReady, configurationReadiness: .notReady,
                                   interruptedOperationIDs: [], onboardingSteps: [])
         case .observed(_, let lifecycle):
-            let restorationAvailable: Bool
-            switch lifecycle.restoration {
-            case .available, .none: restorationAvailable = true
-            case .stale, .unavailable: restorationAvailable = false
-            }
-            let ready = lifecycle.recovery == .complete && !lifecycle.recoveryReport.isPendingRecovery
-                && restorationAvailable
-            // A preservation report is not an authoritative list of interrupted business jobs.
-            return LaunchSnapshot(schemaReadiness: .ready, configurationReadiness: ready ? .ready : .notReady,
-                                  interruptedOperationIDs: [], onboardingSteps: lifecycle.onboardingSteps)
+            return Self.snapshot(for: lifecycle, writerAdmitted: true)
+        case .admissionBlocked(_, let lifecycle):
+            return Self.snapshot(for: lifecycle, writerAdmitted: false)
         }
     }
 
+    private static func snapshot(for lifecycle: AppShellLifecycleSnapshot, writerAdmitted: Bool) -> LaunchSnapshot {
+        let restorationAvailable: Bool
+        switch lifecycle.restoration {
+        case .available, .none: restorationAvailable = true
+        case .stale, .unavailable: restorationAvailable = false
+        }
+        let ready = writerAdmitted && lifecycle.recovery == .complete && !lifecycle.recoveryReport.isPendingRecovery
+            && restorationAvailable
+        // A preservation report is not an authoritative list of interrupted business jobs.
+        return LaunchSnapshot(schemaReadiness: .ready, configurationReadiness: ready ? .ready : .notReady,
+                              interruptedOperationIDs: [], onboardingSteps: lifecycle.onboardingSteps)
+    }
+
     var description: String { "BootDependencyResult(<redacted>)" }
+}
+
+/// M17 supplies the installation binding at storage admission in the production composition.
+enum BootDependencyLoad: Sendable {
+    case storageBlocked(StoreReadiness)
+    case opened(StoreRevision, schema: StoreSchema, lifecycle: AppShellLifecycle,
+                verifyAdmission: (@Sendable (AppShellLifecycleSnapshot) async throws -> Bool)? = nil)
 }
 
 /// M01 owns one startup attempt per installation composition. All dependency calls are ordered.
@@ -46,10 +60,8 @@ actor BootDependencyInitialization {
         var timer: Task<Void, Never>?
     }
 
-    private let openStore: @Sendable (StoreSchema) async throws -> StoreReadiness
-    private let schema: StoreSchema
-    private let lifecycle: AppShellLifecycle
-    private let scope: Scope
+    private let load: @Sendable (MonotonicDeadline) async throws -> BootDependencyLoad
+    private let scope: Scope?
     private let clock: any MonotonicClock
     private let timeoutNanoseconds: UInt64
     private let waitForDeadline: @Sendable (MonotonicDeadline, any MonotonicClock) async throws -> Void
@@ -61,20 +73,36 @@ actor BootDependencyInitialization {
         schema: StoreSchema,
         lifecycle: AppShellLifecycle,
         timeoutNanoseconds: UInt64 = 30_000_000_000,
-        waitForDeadline: @escaping @Sendable (MonotonicDeadline, any MonotonicClock) async throws -> Void = { deadline, clock in
-            let now = clock.now().uptimeNanoseconds
-            let limit = deadline.instant.uptimeNanoseconds
-            if now < limit { try await Task.sleep(nanoseconds: limit - now) }
-        }
+        waitForDeadline: @escaping @Sendable (MonotonicDeadline, any MonotonicClock) async throws -> Void = BootDependencyInitialization.sleep
     ) throws {
-        scope = try Scope(installationID: lifecycle.installationID)
+        let scope = try Scope(installationID: lifecycle.installationID)
+        try self.init(clock: lifecycle.clock, scope: scope, timeoutNanoseconds: timeoutNanoseconds,
+                      waitForDeadline: waitForDeadline) { _ in
+            let readiness = try await openStore(schema)
+            guard let revision = readiness.revision else { return .storageBlocked(readiness) }
+            return .opened(revision, schema: schema, lifecycle: lifecycle)
+        }
+    }
+
+    init(
+        clock: any MonotonicClock,
+        scope: Scope? = nil,
+        timeoutNanoseconds: UInt64 = 30_000_000_000,
+        waitForDeadline: @escaping @Sendable (MonotonicDeadline, any MonotonicClock) async throws -> Void = BootDependencyInitialization.sleep,
+        load: @escaping @Sendable (MonotonicDeadline) async throws -> BootDependencyLoad
+    ) throws {
         guard timeoutNanoseconds > 0 else { throw Self.failure(.invalidInput, scope: scope) }
-        self.openStore = openStore
-        self.schema = schema
-        self.lifecycle = lifecycle
-        clock = lifecycle.clock
+        self.scope = scope
+        self.load = load
+        self.clock = clock
         self.timeoutNanoseconds = timeoutNanoseconds
         self.waitForDeadline = waitForDeadline
+    }
+
+    private nonisolated static func sleep(_ deadline: MonotonicDeadline, _ clock: any MonotonicClock) async throws {
+        let now = clock.now().uptimeNanoseconds
+        let limit = deadline.instant.uptimeNanoseconds
+        if now < limit { try await Task.sleep(nanoseconds: limit - now) }
     }
 
     /// Duplicate observations of the same input share the attempt. Only the newest callback
@@ -147,13 +175,21 @@ actor BootDependencyInitialization {
 
     private func run(_ launch: LaunchInput, before deadline: MonotonicDeadline) async throws -> BootDependencyResult {
         try check(deadline)
-        let readiness = try await openStore(schema)
+        let loaded = try await load(deadline)
         try check(deadline)
-        guard case .ready(let revision) = readiness else { return .storageBlocked(readiness) }
-        try revision.validate(schema: schema, scope: scope, generations: ContextGenerations())
-        let observed = try await lifecycle.bootstrap(launch, before: deadline)
-        try check(deadline)
-        return .observed(store: revision, lifecycle: observed)
+        switch loaded {
+        case .storageBlocked(let readiness):
+            return .storageBlocked(readiness)
+        case .opened(let revision, let schema, let lifecycle, let verifyAdmission):
+            let installation = try Scope(installationID: lifecycle.installationID)
+            try revision.validate(schema: schema, scope: installation, generations: ContextGenerations())
+            let observed = try await lifecycle.bootstrap(launch, before: deadline)
+            try check(deadline)
+            let writerAdmitted = try await verifyAdmission?(observed) ?? true
+            try check(deadline)
+            return writerAdmitted ? .observed(store: revision, lifecycle: observed)
+                : .admissionBlocked(store: revision, lifecycle: observed)
+        }
     }
 
     private func check(_ deadline: MonotonicDeadline) throws {
@@ -192,7 +228,7 @@ actor BootDependencyInitialization {
     }
     #endif
 
-    private static func failure(_ code: FailureCode, scope: Scope) -> Failure {
+    private static func failure(_ code: FailureCode, scope: Scope?) -> Failure {
         Failure(classification: FailureClassification(
             domain: code == .cancelled ? .cancellation : .application,
             code: code,

@@ -1,5 +1,6 @@
 import SwiftUI
 import ByStoreDomain
+import ByStoreWorkflows
 
 /// Exact owner-facing services created for one selected logical scope.
 /// The app root retains only the currently selected scope's read-only observer.
@@ -52,6 +53,13 @@ public struct AppRecoveryPorts: Sendable, CustomStringConvertible, CustomDebugSt
             return .missing(partition.owner)
         }
         return .registered(participant)
+    }
+
+    func preservationCoordinator(clock: any MonotonicClock) throws -> ResourceRecoveryCoordinator {
+        try ResourceRecoveryCoordinator(
+            persistence: persistence, owners: ownerParticipants,
+            journal: journalDiscovery, outbox: outboxDiscovery, clock: clock
+        )
     }
 
     public var description: String { "AppRecoveryPorts(<redacted>)" }

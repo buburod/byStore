@@ -289,7 +289,7 @@ final class StoreMigrationAuthority: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard !closed else { throw StoreMigrationError.lockUnavailable }
-        return try registry.acquire(for: rootURL)
+        return try registry.acquire(for: rootURL, as: .retainedResource)
     }
 
     func close() {
@@ -312,17 +312,20 @@ final class StoreMigrationAuthority: @unchecked Sendable {
 fileprivate final class StoreMigrationAuthorityRegistry: @unchecked Sendable {
     static let shared = StoreMigrationAuthorityRegistry()
 
+    enum Use { case sharedCoordinator, applicationWriter, retainedResource }
+
     private struct Entry {
         let descriptor: Int32
         let device: dev_t
         let inode: ino_t
         var leases: Int
+        let hasApplicationWriter: Bool
     }
 
     private let lock = NSLock()
     private var entries: [String: Entry] = [:]
 
-    func acquire(for rootURL: URL) throws -> StoreMigrationAuthority {
+    func acquire(for rootURL: URL, as use: Use) throws -> StoreMigrationAuthority {
         let normalized = rootURL.standardizedFileURL
         let path = normalized.path
         lock.lock()
@@ -341,8 +344,11 @@ fileprivate final class StoreMigrationAuthorityRegistry: @unchecked Sendable {
         }
 
         if var entry = entries[path] {
+            // Production bootstrap admits one coordinator, including while its identity is
+            // being discovered. A borrowed Vault/File effect may retain the same OS lease.
             guard entry.device == rootMetadata.st_dev,
-                  entry.inode == rootMetadata.st_ino else {
+                  entry.inode == rootMetadata.st_ino,
+                  use == .retainedResource || (use == .sharedCoordinator && !entry.hasApplicationWriter) else {
                 throw StoreMigrationError.lockUnavailable
             }
             entry.leases += 1
@@ -350,6 +356,7 @@ fileprivate final class StoreMigrationAuthorityRegistry: @unchecked Sendable {
             return StoreMigrationAuthority(registry: self, rootURL: normalized)
         }
 
+        guard use != .retainedResource else { throw StoreMigrationError.lockUnavailable }
         let descriptor = openat(
             rootFD,
             "ByStore.migration.lock",
@@ -374,7 +381,8 @@ fileprivate final class StoreMigrationAuthorityRegistry: @unchecked Sendable {
             descriptor: descriptor,
             device: rootMetadata.st_dev,
             inode: rootMetadata.st_ino,
-            leases: 1
+            leases: 1,
+            hasApplicationWriter: use == .applicationWriter
         )
         return StoreMigrationAuthority(registry: self, rootURL: normalized)
     }
@@ -759,7 +767,11 @@ enum StoreMigrator {
     }
 
     static func acquireExclusiveAuthority(in rootURL: URL) throws -> StoreMigrationAuthority {
-        try StoreMigrationAuthorityRegistry.shared.acquire(for: rootURL)
+        try StoreMigrationAuthorityRegistry.shared.acquire(for: rootURL, as: .sharedCoordinator)
+    }
+
+    static func acquireApplicationAuthority(in rootURL: URL) throws -> StoreMigrationAuthority {
+        try StoreMigrationAuthorityRegistry.shared.acquire(for: rootURL, as: .applicationWriter)
     }
 
     private static func validateAuthority(
@@ -773,6 +785,38 @@ enum StoreMigrator {
               store.map({ $0.standardizedFileURL.path == root.appendingPathComponent(storeFileName).path }) ?? true else {
             throw StoreMigrationError.lockUnavailable
         }
+    }
+
+    /// Discover an existing installation under the same authority that will open the writer.
+    /// Missing primary storage with surviving private state is an incomplete installation.
+    static func applicationStoreIdentity(
+        authority: StoreMigrationAuthority, model: NSManagedObjectModel
+    ) throws -> (schema: StoreSchemaID, installation: InstallationID)? {
+        let root = authority.rootURL
+        let storeURL = root.appendingPathComponent(storeFileName, isDirectory: false)
+        let migrations = root.appendingPathComponent(snapshotDirectoryName, isDirectory: true)
+        try validateAuthority(authority, migrationDirectory: migrations, store: storeURL)
+        if try startupEntryExists(storeURL) {
+            let identity = try privateStoreIdentity(at: storeURL, model: model)
+            return (StoreSchemaID(rawValue: identity.schemaID), InstallationID(identity.installationID))
+        }
+        let remnants = [
+            URL(fileURLWithPath: storeURL.path + "-wal"),
+            URL(fileURLWithPath: storeURL.path + "-shm"),
+            migrations,
+            root.appendingPathComponent("ProtectedFiles", isDirectory: true)
+        ]
+        for entry in remnants where try startupEntryExists(entry) {
+            throw StoreMigrationError.corruptStore
+        }
+        return nil
+    }
+
+    private static func startupEntryExists(_ url: URL) throws -> Bool {
+        var info = stat()
+        if lstat(url.path, &info) == 0 { return true }
+        guard errno == ENOENT else { throw StoreMigrationError.lockUnavailable }
+        return false
     }
 
     static func inspect(
