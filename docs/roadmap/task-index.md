@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2570 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 255 DRAFT, 31 READY, 0 IN_PROGRESS, 108 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 255 DRAFT, 30 READY, 0 IN_PROGRESS, 109 IMPLEMENTED, 4 BLOCKED.
 
 Validation totals are 68 NOT_RUN, 0 IN_PROGRESS, 28 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 28.
 
-42 committed historical positions. 31 tasks are READY. 34 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 30 tasks are READY. 33 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -133,7 +133,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 106 | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [RUN-023](execution.md#run-023) | Present pairing, route and backend readiness tools | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 107 | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [RUN-023](execution.md#run-023) | Present backup/restore, activation and transfer recovery | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 108 | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [RUN-023](execution.md#run-023) | Present JIT, DDI and server diagnostics | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 109 | [BST-APP-0011](tasks-001-038.md#bst-app-0011) | [RUN-024](execution.md#run-024) | View app and shortcut donation | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 109 | [BST-APP-0011](tasks-001-038.md#bst-app-0011) | [RUN-024](execution.md#run-024) | View app and shortcut donation | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 110 | [BST-APP-0012](tasks-001-038.md#bst-app-0012) | [RUN-024](execution.md#run-024) | Themes and alternate byStore icon | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 111 | [BST-APP-0013](tasks-001-038.md#bst-app-0013) | [RUN-024](execution.md#run-024) | Support, feedback and licenses | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 112 | [BST-APP-0014](tasks-001-038.md#bst-app-0014) | [RUN-024](execution.md#run-024) | Configure isolated app-hosted device qualification | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -385,7 +385,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 34 | NOT_RUN | N/A | N/A | N/A |
 | 359 | [BST-APP-0041](tasks-001-038.md#bst-app-0041) | [RUN-163](execution.md#run-163) | Compose the direct and explicit server developer-tool routes | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
-| 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
+| 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |

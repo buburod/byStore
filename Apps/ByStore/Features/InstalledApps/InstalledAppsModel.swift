@@ -119,6 +119,21 @@ final class InstalledAppsModel: ObservableObject {
         actionIssue = nil
     }
 
+    /// Shortcuts use the same detail selection as a tap, fenced to the authorized scene and row.
+    func showFromShortcut(_ command: ViewAppCommand) throws -> ViewAppNavigationReceipt {
+        guard isVisible(viewToken), activeScene == command.scene.registration, status == .ready,
+              context == command.scene.context, command.route.host == .action,
+              let slot = slots.first(where: { $0.id == command.target.key }),
+              slot.hasCurrentRecord, let record = slot.state.currentRecord, record.scope == command.scope,
+              record.installedApplicationID == command.target.installedApplicationID,
+              record.revision == command.target.revision, record.activity == .active else {
+            throw viewAppFailure(.staleGeneration, command: command)
+        }
+        select(slot)
+        guard isVisible(viewToken), selectedSlot == slot else { throw viewAppFailure(.unavailable, command: command) }
+        return ViewAppNavigationReceipt(command: command)
+    }
+
     func closeDetail() {
         closeReview()
         detail = nil
