@@ -11,6 +11,8 @@ struct ByStoreApp: App {
     private let deepLinkInstallation = DeepLinkInstallation()
     // Owner cohorts register with this retained composition for the app's entire lifetime.
     static let recoveryStartup = try? RecoveryStartupComposition.application()
+    private static let appearanceTheme = AppearanceThemeProjection()
+    private static let appearanceIcons = AppearanceIconController(port: .application())
 
     private static var appShell: any AppShellPort {
         if let recoveryStartup { return recoveryStartup }
@@ -23,13 +25,21 @@ struct ByStoreApp: App {
             if ProcessInfo.processInfo.arguments.contains(AccountAccessibilityRuntimeFixture.launchArgument) {
                 AccountAccessibilityRuntimeFixture()
             } else {
-                SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
-                                onboardingCompletion: Self.recoveryStartup, deepLinkInstallation: deepLinkInstallation)
+                applicationScene
             }
 #else
-            SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
-                            onboardingCompletion: Self.recoveryStartup, deepLinkInstallation: deepLinkInstallation)
+            applicationScene
 #endif
         }
+    }
+
+    private var applicationScene: some View {
+        let theme = Self.appearanceTheme
+        let load: AppearanceConfigurationLoader? = Self.recoveryStartup.map { startup in
+            { @Sendable in try await startup.appearanceConfiguration(using: theme) }
+        }
+        return SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
+                               onboardingCompletion: Self.recoveryStartup, deepLinkInstallation: deepLinkInstallation,
+                               appearanceTheme: theme, appearanceIcons: Self.appearanceIcons, loadAppearance: load)
     }
 }

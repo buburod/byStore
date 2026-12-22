@@ -33,6 +33,11 @@
 		A01100000000000000000002 /* ViewAppIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000006 /* ViewAppIntent.swift */; };
 		A01100000000000000000003 /* ByStoreShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000007 /* ByStoreShortcuts.swift */; };
 		A01100000000000000000004 /* BSTAPP0011Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000008 /* BSTAPP0011Tests.swift */; };
+		A01200000000000000000001 /* ThemesAndAlternateBystoreIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000004 /* ThemesAndAlternateBystoreIcon.swift */; };
+		A01200000000000000000002 /* AppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000005 /* AppearanceSettingsView.swift */; };
+		A01200000000000000000007 /* AlternateAppIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000008 /* AlternateAppIcon.swift */; };
+		A01200000000000000000009 /* byStore-grayscale-1024.png in Resources */ = {isa = PBXBuildFile; fileRef = A0120000000000000000000A /* byStore-grayscale-1024.png */; };
+		A01200000000000000000003 /* BSTAPP0012Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000006 /* BSTAPP0012Tests.swift */; };
 		A09D00000000000000000001 /* OnboardingPagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09D00000000000000000003 /* OnboardingPagesView.swift */; };
 		A07C00000000000000000002 /* BSTAPP0007Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07C00000000000000000004 /* BSTAPP0007Tests.swift */; };
 		A08C00000000000000000002 /* BSTAPP0008Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08C00000000000000000004 /* BSTAPP0008Tests.swift */; };
@@ -169,6 +174,11 @@
 		A01100000000000000000006 /* ViewAppIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ViewAppIntent.swift; sourceTree = "<group>"; };
 		A01100000000000000000007 /* ByStoreShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ByStoreShortcuts.swift; sourceTree = "<group>"; };
 		A01100000000000000000008 /* BSTAPP0011Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0011Tests.swift; sourceTree = "<group>"; };
+		A01200000000000000000004 /* ThemesAndAlternateBystoreIcon.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThemesAndAlternateBystoreIcon.swift; sourceTree = "<group>"; };
+		A01200000000000000000005 /* AppearanceSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppearanceSettingsView.swift; sourceTree = "<group>"; };
+		A01200000000000000000008 /* AlternateAppIcon.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlternateAppIcon.swift; sourceTree = "<group>"; };
+		A0120000000000000000000A /* byStore-grayscale-1024.png */ = {isa = PBXFileReference; explicitFileType = file; name = "byStore-grayscale-1024.png"; path = "Assets.xcassets/AppIconGrayscale.appiconset/byStore-grayscale-1024.png"; sourceTree = "<group>"; };
+		A01200000000000000000006 /* BSTAPP0012Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0012Tests.swift; sourceTree = "<group>"; };
 		A09D00000000000000000003 /* OnboardingPagesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingPagesView.swift; sourceTree = "<group>"; };
 		A07C00000000000000000004 /* BSTAPP0007Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0007Tests.swift; sourceTree = "<group>"; };
 		A08C00000000000000000004 /* BSTAPP0008Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0008Tests.swift; sourceTree = "<group>"; };
@@ -406,6 +416,7 @@
 				A09C00000000000000000004 /* BSTAPP0009Tests.swift */,
 				A10C00000000000000000004 /* BSTAPP0010Tests.swift */,
 				A01100000000000000000008 /* BSTAPP0011Tests.swift */,
+				A01200000000000000000006 /* BSTAPP0012Tests.swift */,
 				A03800000000000000000008 /* BSTAPP0038Tests.swift */,
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
 				CF6000300000000000000002 /* BSTCFG0003Tests.swift */,
@@ -456,6 +467,9 @@
 				A09C00000000000000000003 /* OnboardingPagesAndReplay.swift */,
 				A10C00000000000000000003 /* DeepLinkInstallation.swift */,
 				A01100000000000000000005 /* ViewAppAndShortcutDonation.swift */,
+				A01200000000000000000004 /* ThemesAndAlternateBystoreIcon.swift */,
+				A01200000000000000000005 /* AppearanceSettingsView.swift */,
+				A01200000000000000000008 /* AlternateAppIcon.swift */,
 				A09D00000000000000000003 /* OnboardingPagesView.swift */,
 				A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */,
 			);
@@ -567,6 +581,7 @@
 			isa = PBXGroup;
 			children = (
 				A03800000000000000000001 /* Assets.xcassets */,
+				A0120000000000000000000A /* byStore-grayscale-1024.png */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -780,6 +795,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A03800000000000000000201 /* Assets.xcassets in Resources */,
+				A01200000000000000000009 /* byStore-grayscale-1024.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -867,6 +883,7 @@
 				A02300000000000000000008 /* BSTAPP0023Tests.swift in Sources */,
 				A02600000000000000000008 /* BSTAPP0026Tests.swift in Sources */,
 				A01100000000000000000004 /* BSTAPP0011Tests.swift in Sources */,
+				A01200000000000000000003 /* BSTAPP0012Tests.swift in Sources */,
 				A02500000000000000000008 /* BSTAPP0025Tests.swift in Sources */,
 				A0240000000000000000000A /* BSTAPP0024Tests.swift in Sources */,
 			);
@@ -924,6 +941,9 @@
 				A01100000000000000000001 /* ViewAppAndShortcutDonation.swift in Sources */,
 				A01100000000000000000002 /* ViewAppIntent.swift in Sources */,
 				A01100000000000000000003 /* ByStoreShortcuts.swift in Sources */,
+				A01200000000000000000001 /* ThemesAndAlternateBystoreIcon.swift in Sources */,
+				A01200000000000000000002 /* AppearanceSettingsView.swift in Sources */,
+				A01200000000000000000007 /* AlternateAppIcon.swift in Sources */,
 				A09D00000000000000000001 /* OnboardingPagesView.swift in Sources */,
 				A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */,
 			);

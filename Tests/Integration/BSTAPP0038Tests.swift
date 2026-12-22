@@ -30,7 +30,7 @@ final class BSTAPP0038Tests: XCTestCase {
         let catalog = repositoryRoot.appendingPathComponent("Apps/ByStore/Resources/Assets.xcassets")
         let children = try FileManager.default.contentsOfDirectory(atPath: catalog.path).sorted()
         let expectedChildren = Set([
-            "AccentColor.colorset", "AppIcon.appiconset", "Contents.json",
+            "AccentColor.colorset", "Primary.colorset", "AppIcon.appiconset", "AppIconGrayscale.appiconset", "Contents.json",
             "BrandCyan.colorset", "BrandBlue.colorset", "BrandDarkBlue.colorset",
             "VeryLightGray.colorset", "LightGray.colorset", "Gray.colorset", "DarkGray.colorset"
         ])
@@ -55,6 +55,18 @@ final class BSTAPP0038Tests: XCTestCase {
         let pngData = try Data(contentsOf: imageURL)
         XCTAssertEqual(pngData[pngData.index(pngData.startIndex, offsetBy: 25)], 2, "The App Store icon resource must be an RGB PNG without an alpha channel.")
         XCTAssertEqual(try sha256(at: imageURL), "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7")
+
+        let grayscale = catalog.appendingPathComponent("AppIconGrayscale.appiconset")
+        let alternate = try json(at: grayscale.appendingPathComponent("Contents.json"))
+        XCTAssertEqual(alternate["images"] as? [[String: String]], [[
+            "filename": "byStore-grayscale-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"
+        ]])
+        XCTAssertEqual(try sha256(at: grayscale.appendingPathComponent("byStore-grayscale-1024.png")),
+                       "899bff6d2c96ca98c39cb60a4fb70941a567595ecebb7884a42d4025d0f636f5")
+
+        let primary = catalog.appendingPathComponent("Primary.colorset/Contents.json")
+        let accent = catalog.appendingPathComponent("AccentColor.colorset/Contents.json")
+        XCTAssertEqual(try Data(contentsOf: primary), try Data(contentsOf: accent))
     }
 
     func testAccentColorIsAnExplicitOpaqueSRGBColor() throws {
@@ -367,6 +379,8 @@ final class BSTAPP0038Tests: XCTestCase {
             "Configuration/Targets/ByStore.xcconfig"
         ), encoding: .utf8)
         XCTAssertTrue(appConfig.contains("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon"))
+        XCTAssertTrue(appConfig.components(separatedBy: .newlines)
+            .contains("ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconGrayscale"))
         XCTAssertTrue(appConfig.contains("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor"))
         let helperConfig = try String(contentsOf: repositoryRoot.appendingPathComponent(
             "Configuration/Targets/ByStoreBackupHelper.xcconfig"
@@ -376,6 +390,7 @@ final class BSTAPP0038Tests: XCTestCase {
         ), encoding: .utf8)
         for config in [helperConfig, widgetConfig] {
             XCTAssertFalse(config.contains("ASSETCATALOG_COMPILER_APPICON_NAME"))
+            XCTAssertFalse(config.contains("ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES"))
             XCTAssertFalse(config.contains("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"))
         }
         XCTAssertFalse(project.contains("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon"))

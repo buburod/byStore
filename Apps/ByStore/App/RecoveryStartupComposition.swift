@@ -73,6 +73,11 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
                                     isComplete: saved.launchState.hasCompletedOnboarding)
     }
 
+    func appearanceConfiguration(using projection: AppearanceThemeProjection) async throws
+        -> AppearanceThemeConfiguration {
+        try await storage.appearanceConfiguration(using: projection)
+    }
+
     /// The owner cohorts supply their own authenticated registrations to these hooks.
     func registerRecoveryOwner(_ registration: RecoveryOwnerAuthorityRegistration) async throws {
         try await storage.registerRecoveryOwner(registration)
@@ -91,6 +96,7 @@ private actor RecoveryStartupStorage {
     private struct Assembly {
         let binding: PrivateStore.ApplicationBinding
         let configuration: ConfigurationRepository
+        let settingSchema: SettingSchema
         let recovery: StartupPreservation
         let lifecycle: AppShellLifecycle
     }
@@ -102,6 +108,7 @@ private actor RecoveryStartupStorage {
     private let checkProtection: @MainActor @Sendable () -> Bool
     private var binding: PrivateStore.ApplicationBinding?
     private var assembly: Assembly?
+    private var appearance: AppearanceThemeConfiguration?
     private var phase: AppScenePhase = .inactive
 
     init(clock: any MonotonicClock, makeStore: @escaping @Sendable () throws -> PrivateStore.ApplicationBinding,
@@ -160,8 +167,9 @@ private actor RecoveryStartupStorage {
                                                    vault: vault, protectedFiles: files, observesPartialStartupCatalog: true)
         let recovery = StartupPreservation(installation: installation, inventory: inventory, clock: clock)
         let fence = ConfigurationGenerationFenceCoordinator(initial: [scope.identity: ContextGenerations()], clock: clock)
+        let settingSchema = try Self.settingSchema()
         let configuration = ConfigurationRepository(
-            store: store, schema: schema, settingSchema: try Self.settingSchema(),
+            store: store, schema: schema, settingSchema: settingSchema,
             currentGenerations: { request in
                 // The startup owner supplies only the installation scope. Later original owner
                 // cohorts establish current account, team and device evidence.
@@ -172,7 +180,8 @@ private actor RecoveryStartupStorage {
         let lifecycle = try AppShellLifecycle(installationID: installation, configuration: configuration,
                                               launchStatePersistence: configuration, launchVault: vault,
                                               recoveryCoordinator: recovery, clock: clock)
-        return Assembly(binding: binding, configuration: configuration, recovery: recovery, lifecycle: lifecycle)
+        return Assembly(binding: binding, configuration: configuration, settingSchema: settingSchema,
+                        recovery: recovery, lifecycle: lifecycle)
     }
 
     private static func settingSchema() throws -> SettingSchema {
@@ -190,6 +199,21 @@ private actor RecoveryStartupStorage {
     func onboardingLifecycle() throws -> AppShellLifecycle {
         guard let assembly else { throw startupFailure(.unavailable) }
         return assembly.lifecycle
+    }
+
+    func appearanceConfiguration(using projection: AppearanceThemeProjection) async throws
+        -> AppearanceThemeConfiguration {
+        guard await checkProtection(), let assembly else { throw startupFailure(.unavailable) }
+        try Task.checkCancellation()
+        if let appearance {
+            guard appearance.projection === projection else { throw startupFailure(.staleGeneration) }
+            return appearance
+        }
+        let scope = try SettingScope(installationID: assembly.binding.installationID)
+        let owner = try AppearanceThemeConfiguration(scope: scope, repository: assembly.configuration,
+            schema: assembly.settingSchema, projection: projection, clock: clock)
+        appearance = owner
+        return owner
     }
 
     func transition(_ phase: AppScenePhase) async {

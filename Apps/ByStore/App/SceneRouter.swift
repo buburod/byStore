@@ -225,6 +225,8 @@ protocol SceneDecisionBrokerPort: Sendable {
                        scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
     func requestDeveloperTools(_ request: DecisionRequest, disclosure: DeveloperToolsDisclosure,
                                scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
+    func requestAppearance(_ request: DecisionRequest, scene: IdentityDecisionScene,
+                           validity: IdentityDecisionValidity) async throws -> DecisionAnswer
 }
 
 extension SceneDecisionBrokerPort {
@@ -240,6 +242,11 @@ extension SceneDecisionBrokerPort {
 
     func requestDeveloperTools(_ request: DecisionRequest, disclosure: DeveloperToolsDisclosure,
                                scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
+    }
+
+    func requestAppearance(_ request: DecisionRequest, scene: IdentityDecisionScene,
+                           validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
     }
 }
@@ -465,6 +472,11 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
     func requestDeveloperTools(_ request: DecisionRequest, disclosure: DeveloperToolsDisclosure,
                                scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         try await requestScopedScreen(request, developerTools: disclosure, scene: scene, validity: validity)
+    }
+
+    func requestAppearance(_ request: DecisionRequest, scene: IdentityDecisionScene,
+                           validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        try await requestScopedScreen(request, scene: scene, validity: validity)
     }
 
     private func requestScopedScreen(_ request: DecisionRequest, catalog: CatalogDecisionDisclosure? = nil,
@@ -1492,6 +1504,7 @@ struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
     @StateObject private var router: SceneRouter
+    @ObservedObject private var appearanceTheme: AppearanceThemeProjection
     @State private var displayedModal: SceneRouterModal?
     private let launchReason: LaunchReason
     private let makeIdentityScreen: ScopedIdentityScreen?
@@ -1503,6 +1516,9 @@ struct SceneRouterView: View {
     private let backupDecision: BackupManagementDecision
     private let makeDeveloperToolsScreen: ScopedDeveloperToolsScreen?
     private let developerToolsDecision: DeveloperToolsDecision
+    private let loadAppearance: AppearanceConfigurationLoader?
+    private let appearanceIcons: AppearanceIconController?
+    private let appearanceDecisions: any SceneDecisionBrokerPort
 
     init(
         appShell: any AppShellPort,
@@ -1518,7 +1534,10 @@ struct SceneRouterView: View {
         makeInstalledAppsScreen: ScopedInstalledAppsScreen? = nil,
         makeDeviceSetupScreen: ScopedDeviceSetupScreen? = nil,
         makeBackupManagementScreen: ScopedBackupManagementScreen? = nil,
-        makeDeveloperToolsScreen: ScopedDeveloperToolsScreen? = nil
+        makeDeveloperToolsScreen: ScopedDeveloperToolsScreen? = nil,
+        appearanceTheme: AppearanceThemeProjection? = nil,
+        appearanceIcons: AppearanceIconController? = nil,
+        loadAppearance: AppearanceConfigurationLoader? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1541,6 +1560,14 @@ struct SceneRouterView: View {
         developerToolsDecision = { request, disclosure, scene, validity in
             try await decisionBroker.requestDeveloperTools(request, disclosure: disclosure, scene: scene, validity: validity)
         }
+        _appearanceTheme = ObservedObject(wrappedValue: appearanceTheme ?? AppearanceThemeProjection())
+        self.appearanceIcons = appearanceIcons
+        self.loadAppearance = loadAppearance
+        appearanceDecisions = decisionBroker
+    }
+
+    private var showsAppearance: Bool {
+        loadAppearance != nil && (router.screen == .ready || router.screen == .empty)
     }
 
     var body: some View {
@@ -1568,7 +1595,13 @@ struct SceneRouterView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(StackNavigationViewStyle())
-        .tint(Color("AccentColor"))
+        .tint(appearanceTheme.color)
+        .task(id: showsAppearance && scenePhase == .active) {
+            guard showsAppearance, scenePhase == .active, let loadAppearance else { return }
+            // The editor can surface an unavailable reader. Existing scenes retain their last
+            // accepted tint if protected storage or the observation stream becomes unavailable.
+            try? await loadAppearance().watch()
+        }
         .sheet(
             item: Binding(
                 get: { router.modal },
@@ -1705,6 +1738,18 @@ struct SceneRouterView: View {
                     router?.identityDecisionScene
                 }, developerToolsDecision))
                 .accessibilityIdentifier("scene-router-developer-tools")
+            }
+
+            if showsAppearance, let loadAppearance {
+                NavigationLink("Appearance", destination: AppearanceSettingsView(
+                    icons: appearanceIcons, loadConfiguration: loadAppearance,
+                    scene: { [weak router] in
+                        guard let router, router.screen == .ready || router.screen == .empty else { return nil }
+                        return router.identityDecisionScene
+                    }, decide: { request, scene, validity in
+                        try await appearanceDecisions.requestAppearance(request, scene: scene, validity: validity)
+                    }))
+                    .accessibilityIdentifier("scene-router-appearance")
             }
 
             if router.screen == .unavailable || isFailure(router.screen) {
