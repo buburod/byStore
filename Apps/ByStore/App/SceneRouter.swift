@@ -165,6 +165,7 @@ struct SceneDecisionAssignment: Hashable, Sendable {
     let installedDisclosure: InstalledOperationDisclosure?
     let deepLinkDisclosure: DeepLinkInstallDisclosure?
     let backupDisclosure: BackupDecisionDisclosure?
+    let developerToolsDisclosure: DeveloperToolsDisclosure?
 
     init(
         request: DecisionRequest, sceneID: ScenePresentationID, registration: SceneRegistrationIdentity,
@@ -172,7 +173,8 @@ struct SceneDecisionAssignment: Hashable, Sendable {
         identityDisclosure: IdentityDecisionDisclosure? = nil, catalogDisclosure: CatalogDecisionDisclosure? = nil,
         installedDisclosure: InstalledOperationDisclosure? = nil,
         deepLinkDisclosure: DeepLinkInstallDisclosure? = nil,
-        backupDisclosure: BackupDecisionDisclosure? = nil
+        backupDisclosure: BackupDecisionDisclosure? = nil,
+        developerToolsDisclosure: DeveloperToolsDisclosure? = nil
     ) {
         self.request = request
         self.sceneID = sceneID
@@ -184,6 +186,7 @@ struct SceneDecisionAssignment: Hashable, Sendable {
         self.installedDisclosure = installedDisclosure
         self.deepLinkDisclosure = deepLinkDisclosure
         self.backupDisclosure = backupDisclosure
+        self.developerToolsDisclosure = developerToolsDisclosure
     }
 }
 
@@ -220,6 +223,8 @@ protocol SceneDecisionBrokerPort: Sendable {
                                 scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
     func requestBackup(_ request: DecisionRequest, disclosure: BackupDecisionDisclosure,
                        scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
+    func requestDeveloperTools(_ request: DecisionRequest, disclosure: DeveloperToolsDisclosure,
+                               scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
 }
 
 extension SceneDecisionBrokerPort {
@@ -230,6 +235,11 @@ extension SceneDecisionBrokerPort {
 
     func requestBackup(_ request: DecisionRequest, disclosure: BackupDecisionDisclosure,
                        scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
+    }
+
+    func requestDeveloperTools(_ request: DecisionRequest, disclosure: DeveloperToolsDisclosure,
+                               scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
     }
 }
@@ -256,6 +266,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         let installedDisclosure: InstalledOperationDisclosure?
         let deepLinkDisclosure: DeepLinkInstallDisclosure?
         let backupDisclosure: BackupDecisionDisclosure?
+        let developerToolsDisclosure: DeveloperToolsDisclosure?
         let fence: SceneDecisionFence?
         let token: UUID
         let order: UInt64
@@ -451,14 +462,20 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         try await requestScopedScreen(request, backup: disclosure, scene: scene, validity: validity)
     }
 
+    func requestDeveloperTools(_ request: DecisionRequest, disclosure: DeveloperToolsDisclosure,
+                               scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        try await requestScopedScreen(request, developerTools: disclosure, scene: scene, validity: validity)
+    }
+
     private func requestScopedScreen(_ request: DecisionRequest, catalog: CatalogDecisionDisclosure? = nil,
                                      installed: InstalledOperationDisclosure? = nil, deepLink: DeepLinkInstallDisclosure? = nil,
-                                     backup: BackupDecisionDisclosure? = nil, scene: IdentityDecisionScene,
+                                     backup: BackupDecisionDisclosure? = nil, developerTools: DeveloperToolsDisclosure? = nil,
+                                     scene: IdentityDecisionScene,
                                      validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         let fence = SceneDecisionFence(scene: scene, validity: validity)
         let answer = try await self.request(request, disclosure: nil, catalogDisclosure: catalog,
             installedDisclosure: installed, deepLinkDisclosure: deepLink, backupDisclosure: backup,
-            fence: fence, interaction: .foreground)
+            developerToolsDisclosure: developerTools, fence: fence, interaction: .foreground)
         guard !Task.isCancelled, isCurrent(fence) else {
             throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
         }
@@ -482,6 +499,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         installedDisclosure: InstalledOperationDisclosure? = nil,
         deepLinkDisclosure: DeepLinkInstallDisclosure? = nil,
         backupDisclosure: BackupDecisionDisclosure? = nil,
+        developerToolsDisclosure: DeveloperToolsDisclosure? = nil,
         fence: SceneDecisionFence? = nil,
         interaction: InteractionPolicy
     ) async throws -> DecisionAnswer {
@@ -535,6 +553,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                     installedDisclosure: installedDisclosure,
                     deepLinkDisclosure: deepLinkDisclosure,
                     backupDisclosure: backupDisclosure,
+                    developerToolsDisclosure: developerToolsDisclosure,
                     fence: fence,
                     token: token,
                     order: order,
@@ -747,7 +766,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 catalogDisclosure: current.catalogDisclosure,
                 installedDisclosure: current.installedDisclosure,
                 deepLinkDisclosure: current.deepLinkDisclosure,
-                backupDisclosure: current.backupDisclosure
+                backupDisclosure: current.backupDisclosure,
+                developerToolsDisclosure: current.developerToolsDisclosure
             )
             current.assignment = assignment
             scene.assignedDecisionID = waiter.request.id
@@ -1463,6 +1483,11 @@ typealias ScopedBackupManagementScreen = @MainActor (
     _ decide: BackupManagementDecision
 ) -> BackupManagementView
 
+typealias ScopedDeveloperToolsScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?,
+    _ decide: DeveloperToolsDecision
+) -> DeveloperToolsView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1476,6 +1501,8 @@ struct SceneRouterView: View {
     private let makeDeviceSetupScreen: ScopedDeviceSetupScreen?
     private let makeBackupManagementScreen: ScopedBackupManagementScreen?
     private let backupDecision: BackupManagementDecision
+    private let makeDeveloperToolsScreen: ScopedDeveloperToolsScreen?
+    private let developerToolsDecision: DeveloperToolsDecision
 
     init(
         appShell: any AppShellPort,
@@ -1490,7 +1517,8 @@ struct SceneRouterView: View {
         makeCatalogScreen: ScopedCatalogScreen? = nil,
         makeInstalledAppsScreen: ScopedInstalledAppsScreen? = nil,
         makeDeviceSetupScreen: ScopedDeviceSetupScreen? = nil,
-        makeBackupManagementScreen: ScopedBackupManagementScreen? = nil
+        makeBackupManagementScreen: ScopedBackupManagementScreen? = nil,
+        makeDeveloperToolsScreen: ScopedDeveloperToolsScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1508,6 +1536,10 @@ struct SceneRouterView: View {
         self.makeBackupManagementScreen = makeBackupManagementScreen
         backupDecision = { request, disclosure, scene, validity in
             try await decisionBroker.requestBackup(request, disclosure: disclosure, scene: scene, validity: validity)
+        }
+        self.makeDeveloperToolsScreen = makeDeveloperToolsScreen
+        developerToolsDecision = { request, disclosure, scene, validity in
+            try await decisionBroker.requestDeveloperTools(request, disclosure: disclosure, scene: scene, validity: validity)
         }
     }
 
@@ -1563,6 +1595,7 @@ struct SceneRouterView: View {
                     installedDisclosure: assignment.installedDisclosure,
                     deepLinkDisclosure: assignment.deepLinkDisclosure,
                     backupDisclosure: assignment.backupDisclosure,
+                    developerToolsDisclosure: assignment.developerToolsDisclosure,
                     onAnswer: { choice in
                         Task { await router.answerHandler(for: assignment)(choice) }
                     },
@@ -1665,6 +1698,13 @@ struct SceneRouterView: View {
                     router?.identityDecisionScene
                 }, backupDecision))
                 .accessibilityIdentifier("scene-router-backups")
+            }
+
+            if let makeDeveloperToolsScreen, router.screen == .ready || router.screen == .empty {
+                NavigationLink("Developer Tools", destination: makeDeveloperToolsScreen({ [weak router] in
+                    router?.identityDecisionScene
+                }, developerToolsDecision))
+                .accessibilityIdentifier("scene-router-developer-tools")
             }
 
             if router.screen == .unavailable || isFailure(router.screen) {
@@ -1837,6 +1877,7 @@ private struct SceneDecisionView: View {
     let installedDisclosure: InstalledOperationDisclosure?
     let deepLinkDisclosure: DeepLinkInstallDisclosure?
     let backupDisclosure: BackupDecisionDisclosure?
+    let developerToolsDisclosure: DeveloperToolsDisclosure?
     let onAnswer: (DecisionChoice) -> Void
     let onDismiss: () -> Void
     @AccessibilityFocusState private var focusedChoice: DecisionChoice?
@@ -1850,7 +1891,8 @@ private struct SceneDecisionView: View {
                         .foregroundColor(Color("BrandBlue"))
                         .accessibilityHidden(true)
                     Text(identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title
-                        ?? deepLinkDisclosure?.title ?? backupDisclosure?.title ?? "A decision is required")
+                        ?? deepLinkDisclosure?.title ?? backupDisclosure?.title ?? developerToolsDisclosure?.title
+                        ?? "A decision is required")
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     if let identityDisclosure {
@@ -1873,6 +1915,10 @@ private struct SceneDecisionView: View {
                         ForEach(backupDisclosure.details, id: \.self) { detail in
                             Text(verbatim: detail).multilineTextAlignment(.center)
                         }
+                    } else if let developerToolsDisclosure {
+                        ForEach(developerToolsDisclosure.details, id: \.self) { detail in
+                            Text(verbatim: detail).multilineTextAlignment(.center).privacySensitive()
+                        }
                     } else if let providerDisclosure {
                         Text("Remote Anisette provider")
                             .font(.headline)
@@ -1893,6 +1939,7 @@ private struct SceneDecisionView: View {
                         let label = choice == .approve
                             ? (identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title
                                ?? deepLinkDisclosure?.approvalTitle ?? backupDisclosure?.title
+                               ?? developerToolsDisclosure?.approvalTitle
                                ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
                             : choice.sceneLabel
                         Button(label, role: destructive ? .destructive : nil) { onAnswer(choice) }
