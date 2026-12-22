@@ -163,12 +163,14 @@ struct SceneDecisionAssignment: Hashable, Sendable {
     let identityDisclosure: IdentityDecisionDisclosure?
     let catalogDisclosure: CatalogDecisionDisclosure?
     let installedDisclosure: InstalledOperationDisclosure?
+    let deepLinkDisclosure: DeepLinkInstallDisclosure?
 
     init(
         request: DecisionRequest, sceneID: ScenePresentationID, registration: SceneRegistrationIdentity,
         presentationID: DecisionPresentationIdentity, providerDisclosure: RemoteProviderDisclosure? = nil,
         identityDisclosure: IdentityDecisionDisclosure? = nil, catalogDisclosure: CatalogDecisionDisclosure? = nil,
-        installedDisclosure: InstalledOperationDisclosure? = nil
+        installedDisclosure: InstalledOperationDisclosure? = nil,
+        deepLinkDisclosure: DeepLinkInstallDisclosure? = nil
     ) {
         self.request = request
         self.sceneID = sceneID
@@ -178,6 +180,7 @@ struct SceneDecisionAssignment: Hashable, Sendable {
         self.identityDisclosure = identityDisclosure
         self.catalogDisclosure = catalogDisclosure
         self.installedDisclosure = installedDisclosure
+        self.deepLinkDisclosure = deepLinkDisclosure
     }
 }
 
@@ -210,6 +213,15 @@ protocol SceneDecisionBrokerPort: Sendable {
     func unregisterScene(_ sceneID: ScenePresentationID, stoppedAt generation: UInt64) async
     func submitAnswer(_ assignment: SceneDecisionAssignment, answer: DecisionAnswer) async throws
     func dismiss(_ assignment: SceneDecisionAssignment) async -> Bool
+    func requestDeepLinkInstall(_ request: DecisionRequest, disclosure: DeepLinkInstallDisclosure,
+                                scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
+}
+
+extension SceneDecisionBrokerPort {
+    func requestDeepLinkInstall(_ request: DecisionRequest, disclosure: DeepLinkInstallDisclosure,
+                                scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
+    }
 }
 
 /// Bridges the one DecisionPort to currently active scenes. Requests stay in memory, are bound to
@@ -232,6 +244,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         let identityDisclosure: IdentityDecisionDisclosure?
         let catalogDisclosure: CatalogDecisionDisclosure?
         let installedDisclosure: InstalledOperationDisclosure?
+        let deepLinkDisclosure: DeepLinkInstallDisclosure?
         let fence: SceneDecisionFence?
         let token: UUID
         let order: UInt64
@@ -417,12 +430,18 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         try await requestScopedScreen(request, installed: disclosure, scene: scene, validity: validity)
     }
 
+    func requestDeepLinkInstall(_ request: DecisionRequest, disclosure: DeepLinkInstallDisclosure,
+                                scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        try await requestScopedScreen(request, deepLink: disclosure, scene: scene, validity: validity)
+    }
+
     private func requestScopedScreen(_ request: DecisionRequest, catalog: CatalogDecisionDisclosure? = nil,
-                                     installed: InstalledOperationDisclosure? = nil, scene: IdentityDecisionScene,
+                                     installed: InstalledOperationDisclosure? = nil, deepLink: DeepLinkInstallDisclosure? = nil,
+                                     scene: IdentityDecisionScene,
                                      validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         let fence = SceneDecisionFence(scene: scene, validity: validity)
         let answer = try await self.request(request, disclosure: nil, catalogDisclosure: catalog,
-            installedDisclosure: installed, fence: fence, interaction: .foreground)
+            installedDisclosure: installed, deepLinkDisclosure: deepLink, fence: fence, interaction: .foreground)
         guard !Task.isCancelled, isCurrent(fence) else {
             throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
         }
@@ -444,6 +463,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         identityDisclosure: IdentityDecisionDisclosure? = nil,
         catalogDisclosure: CatalogDecisionDisclosure? = nil,
         installedDisclosure: InstalledOperationDisclosure? = nil,
+        deepLinkDisclosure: DeepLinkInstallDisclosure? = nil,
         fence: SceneDecisionFence? = nil,
         interaction: InteractionPolicy
     ) async throws -> DecisionAnswer {
@@ -495,6 +515,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                     identityDisclosure: identityDisclosure,
                     catalogDisclosure: catalogDisclosure,
                     installedDisclosure: installedDisclosure,
+                    deepLinkDisclosure: deepLinkDisclosure,
                     fence: fence,
                     token: token,
                     order: order,
@@ -705,7 +726,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 providerDisclosure: current.providerDisclosure,
                 identityDisclosure: current.identityDisclosure,
                 catalogDisclosure: current.catalogDisclosure,
-                installedDisclosure: current.installedDisclosure
+                installedDisclosure: current.installedDisclosure,
+                deepLinkDisclosure: current.deepLinkDisclosure
             )
             current.assignment = assignment
             scene.assignedDecisionID = waiter.request.id
@@ -777,10 +799,12 @@ enum SceneRouteDestination: Hashable {
 struct SceneRouteInstance: Hashable, Identifiable {
     let id: UUID
     let destination: SceneRouteDestination
+    let isDeepLinkInstall: Bool
 
-    init(destination: SceneRouteDestination) {
+    init(destination: SceneRouteDestination, isDeepLinkInstall: Bool = false) {
         id = UUID()
         self.destination = destination
+        self.isDeepLinkInstall = isDeepLinkInstall
     }
 }
 
@@ -854,6 +878,7 @@ final class SceneRouter: ObservableObject {
 
     let sceneID: ScenePresentationID
     let onboarding: OnboardingPagesAndReplay?
+    private let installation: DeepLinkInstallation?
     private let shell: SceneBoundAppShell
     private let broker: any SceneDecisionBrokerPort
     private var eventTask: Task<Void, Never>?
@@ -871,14 +896,21 @@ final class SceneRouter: ObservableObject {
     private var answerInFlight: DecisionPresentationIdentity?
     private var isStarted = false
     private var hasAcceptedLaunchSnapshot = false
+    private var installReady = false
+    private var installIngress: Result<UntrustedRoute, Failure>?
+    private var installTask: Task<Void, Never>?
+    private var installPresentation: DeepLinkInstallation.Presentation?
+    private var installStatus: SceneStatusPresentation?
+    private var installActiveScene: IdentityDecisionScene?
 
     init(
         sceneID: ScenePresentationID, appShell: any AppShellPort, broker: any SceneDecisionBrokerPort,
-        onboarding: OnboardingPagesAndReplay? = nil
+        onboarding: OnboardingPagesAndReplay? = nil, installation: DeepLinkInstallation? = nil
     ) {
         self.sceneID = sceneID
         self.broker = broker
         self.onboarding = onboarding
+        self.installation = installation
         shell = SceneBoundAppShell(base: appShell, broker: broker, sceneID: sceneID)
     }
 
@@ -937,6 +969,11 @@ final class SceneRouter: ObservableObject {
         activeRoute = nil
         screen = .loading
         hasAcceptedLaunchSnapshot = false
+        installReady = false
+        installActiveScene = nil
+        if case .success(let route) = installIngress { installation?.discard(route, in: sceneID) }
+        installIngress = nil
+        retireInstallPresentation()
         onboarding?.stopScene()
         answerInFlight = nil
         registrationIdentity = nil
@@ -972,6 +1009,8 @@ final class SceneRouter: ObservableObject {
         guard isStarted,
               activityTransitionSequence < UInt64.max else { return nil }
         observedScenePhase = phase
+        installActiveScene = nil
+        retireInstallPresentation()
         onboarding?.setSceneActive(phase == .active)
         if phase != .active {
             pendingDecision = nil
@@ -1013,6 +1052,10 @@ final class SceneRouter: ObservableObject {
                 transitionSequence: transition.sequence,
                 active: true
             )
+            if isCurrentTransition(transition.id, lifecycleID: transition.lifecycleID) {
+                installActiveScene = identityDecisionScene
+                presentPendingInstall()
+            }
         }
     }
 
@@ -1021,6 +1064,8 @@ final class SceneRouter: ObservableObject {
         let requestID = UUID()
         let expectedLifecycleID = lifecycleID
         latestBootstrapID = requestID
+        installReady = false
+        retireInstallPresentation()
         if !hasAcceptedLaunchSnapshot { screen = .loading }
         let loadingPresentation = setStatus(.loading)
         do {
@@ -1030,6 +1075,8 @@ final class SceneRouter: ObservableObject {
                   lifecycleID == expectedLifecycleID,
                   latestBootstrapID == requestID else { return }
             hasAcceptedLaunchSnapshot = true
+            installReady = snapshot.schemaReadiness == .ready && snapshot.configurationReadiness == .ready
+                && snapshot.interruptedOperationIDs.isEmpty
             onboarding?.startupDidFinish(schemaReady: snapshot.schemaReadiness == .ready)
             if !snapshot.interruptedOperationIDs.isEmpty {
                 screen = .recovery
@@ -1046,6 +1093,7 @@ final class SceneRouter: ObservableObject {
                 screen = .empty
                 replaceStatus(loadingPresentation, with: onboarding == nil ? .empty : nil)
             }
+            presentPendingInstall()
         } catch is CancellationError {
             guard isStarted,
                   lifecycleID == expectedLifecycleID,
@@ -1071,30 +1119,123 @@ final class SceneRouter: ObservableObject {
         }
     }
 
+    /// SwiftUI calls this on the receiving scene, including before its bootstrap has returned.
+    /// Retain a single bounded input and present it only after that scene becomes active.
+    func receiveInstallLink(_ raw: String) {
+        guard let installation, installIngress == nil, installTask == nil else { return }
+        do {
+            installIngress = .success(try installation.stage(raw, in: sceneID))
+        } catch {
+            installIngress = .failure((error as? Failure) ?? SceneRouterFailure.generic)
+        }
+        presentPendingInstall()
+    }
+
+    private func presentPendingInstall() {
+        guard isStarted, let scene = installActiveScene, scene == identityDecisionScene, hasAcceptedLaunchSnapshot,
+              let ingress = installIngress, installTask == nil else { return }
+        installIngress = nil
+        if screen == .recovery {
+            if case .success(let route) = ingress { installation?.discard(route, in: sceneID) }
+            return
+        }
+        switch ingress {
+        case .failure(let failure): apply(failure)
+        case .success(let route):
+            guard installReady else {
+                installation?.discard(route, in: sceneID)
+                apply(SceneRouterFailure.unavailable(operationID: nil, attemptID: nil))
+                return
+            }
+            installTask = Task { @MainActor [weak self] in
+                guard let self else { return }
+                defer {
+                    self.installation?.discard(route, in: self.sceneID)
+                    self.installTask = nil
+                    self.presentPendingInstall()
+                }
+                _ = await self.route(route)
+            }
+        }
+    }
+
+    private func retireInstallPresentation() {
+        if let installPresentation {
+            installPresentation.validity.invalidate()
+            if !installPresentation.submitted { installTask?.cancel() }
+        } else {
+            installTask?.cancel()
+        }
+        if let installStatus { replaceStatus(installStatus, with: nil) }
+    }
+
+    func installProgress(_ id: OperationID) -> DeepLinkInstallation.Progress? { installation?.progress(id) }
+
+    func refreshInstall(_ id: OperationID) async throws -> DeepLinkInstallation.Progress? {
+        guard let installation, let scene = identityDecisionScene, let route = activeRoute,
+              route.isDeepLinkInstall, route.destination == .operation(id) else { return nil }
+        do {
+            let progress = try await installation.refresh(id)
+            guard !Task.isCancelled, identityDecisionScene == scene, activeRoute == route else { return nil }
+            return progress
+        } catch {
+            guard !Task.isCancelled, identityDecisionScene == scene, activeRoute == route else { return nil }
+            throw error
+        }
+    }
+
     @discardableResult
     func route(_ input: UntrustedRoute, interaction: InteractionPolicy = .foreground) async -> RouteDecision? {
         guard isStarted else { return nil }
+        let installation = input.host == .install ? self.installation : nil
+        let presentation: DeepLinkInstallation.Presentation?
+        if let installation {
+            guard !Task.isCancelled, installReady, let scene = installActiveScene, scene == identityDecisionScene,
+                  installPresentation == nil else {
+                installation.discard(input, in: sceneID)
+                return nil
+            }
+            presentation = DeepLinkInstallation.Presentation(scene: scene)
+            installPresentation = presentation
+        } else {
+            retireInstallPresentation()
+            presentation = nil
+        }
         let requestID = UUID()
         let expectedLifecycleID = lifecycleID
         latestRouteID = requestID
         isRouting = true
         let loadingPresentation = setStatus(.loading)
+        if presentation != nil { installStatus = loadingPresentation }
         defer {
             if latestRouteID == requestID { isRouting = false }
+            if let presentation, installPresentation === presentation {
+                installPresentation = nil
+                installStatus = nil
+            }
         }
         do {
-            let decision = try await shell.route(input, interaction: interaction)
+            let decision: RouteDecision
+            if let installation, let presentation {
+                let broker = self.broker
+                decision = try await installation.route(input, interaction: interaction, presentation: presentation) { request, disclosure, scene, validity in
+                    try await broker.requestDeepLinkInstall(request, disclosure: disclosure, scene: scene, validity: validity)
+                }
+            } else {
+                decision = try await shell.route(input, interaction: interaction)
+            }
             guard !Task.isCancelled,
                   isStarted,
                   lifecycleID == expectedLifecycleID,
-                  latestRouteID == requestID else { return nil }
+                  latestRouteID == requestID,
+                  presentation.map({ $0.validity.isCurrent && identityDecisionScene == $0.scene }) ?? true else { return nil }
             let destination: SceneRouteDestination
             switch decision {
             case .preview(let reference): destination = .preview(reference)
             case .confirmation(let reference): destination = .confirmation(reference)
             case .operationNavigation(let operationID): destination = .operation(operationID)
             }
-            activeRoute = SceneRouteInstance(destination: destination)
+            activeRoute = SceneRouteInstance(destination: destination, isDeepLinkInstall: presentation != nil)
             replaceStatus(loadingPresentation, with: nil)
             return decision
         } catch is CancellationError {
@@ -1107,20 +1248,30 @@ final class SceneRouter: ObservableObject {
             guard !Task.isCancelled,
                   isStarted,
                   lifecycleID == expectedLifecycleID,
-                  latestRouteID == requestID else { return nil }
-            apply(failure, expectedStatus: loadingPresentation)
+                  latestRouteID == requestID,
+                  presentation.map({ $0.validity.isCurrent && identityDecisionScene == $0.scene }) ?? true else { return nil }
+            if presentation != nil, let id = failure.operationID, installation?.progress(id) == .recoveryRequired {
+                activeRoute = SceneRouteInstance(destination: .operation(id), isDeepLinkInstall: true)
+                replaceStatus(loadingPresentation, with: nil)
+            } else if presentation != nil && (failure.code == .userRejected || failure.code == .cancelled) {
+                replaceStatus(loadingPresentation, with: nil)
+            } else {
+                apply(failure, expectedStatus: loadingPresentation)
+            }
             return nil
         } catch {
             guard !Task.isCancelled,
                   isStarted,
                   lifecycleID == expectedLifecycleID,
-                  latestRouteID == requestID else { return nil }
+                  latestRouteID == requestID,
+                  presentation.map({ $0.validity.isCurrent && identityDecisionScene == $0.scene }) ?? true else { return nil }
             apply(SceneRouterFailure.generic, expectedStatus: loadingPresentation)
             return nil
         }
     }
 
     func navigateBack() {
+        retireInstallPresentation()
         latestRouteID = UUID()
         activeRoute = nil
         isRouting = false
@@ -1301,6 +1452,7 @@ struct SceneRouterView: View {
         launchReason: LaunchReason = .processStart,
         onboardingCompletion: (any OnboardingCompletionPort)? = nil,
         onboardingOwners: OnboardingOwnerPresentation? = nil,
+        deepLinkInstallation: DeepLinkInstallation? = nil,
         makeIdentityScreen: ScopedIdentityScreen? = nil,
         makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil,
         makeCatalogScreen: ScopedCatalogScreen? = nil,
@@ -1310,7 +1462,8 @@ struct SceneRouterView: View {
             sceneID: sceneID,
             appShell: appShell,
             broker: decisionBroker,
-            onboarding: onboardingCompletion.map { OnboardingPagesAndReplay(completion: $0, owners: onboardingOwners) }
+            onboarding: onboardingCompletion.map { OnboardingPagesAndReplay(completion: $0, owners: onboardingOwners) },
+            installation: deepLinkInstallation
         ))
         self.launchReason = launchReason
         self.makeIdentityScreen = makeIdentityScreen
@@ -1328,7 +1481,9 @@ struct SceneRouterView: View {
                     rootContent
                 }
                 NavigationLink(
-                    destination: router.activeRoute.map { SceneDestinationView(route: $0.destination) },
+                    destination: router.activeRoute.map { route in
+                        routeDestination(route)
+                    },
                     isActive: Binding(
                         get: { router.activeRoute != nil },
                         set: { if !$0 { router.navigateBack() } }
@@ -1367,6 +1522,7 @@ struct SceneRouterView: View {
                     identityDisclosure: assignment.identityDisclosure,
                     catalogDisclosure: assignment.catalogDisclosure,
                     installedDisclosure: assignment.installedDisclosure,
+                    deepLinkDisclosure: assignment.deepLinkDisclosure,
                     onAnswer: { choice in
                         Task { await router.answerHandler(for: assignment)(choice) }
                     },
@@ -1381,10 +1537,23 @@ struct SceneRouterView: View {
         .onChange(of: scenePhase) { phase in
             router.observeScenePhase(Self.map(phase))
         }
+        .onOpenURL { url in
+            router.receiveInstallLink(url.absoluteString)
+        }
         .onDisappear {
             Task { await router.stop() }
         }
         .accessibilityIdentifier("scene-router-root")
+    }
+
+    @ViewBuilder
+    private func routeDestination(_ route: SceneRouteInstance) -> some View {
+        if route.isDeepLinkInstall, case .operation(let id) = route.destination, let progress = router.installProgress(id) {
+            DeepLinkOperationView(initialProgress: progress) { try await router.refreshInstall(id) }
+                .id(route.id)
+        } else {
+            SceneDestinationView(route: route.destination)
+        }
     }
 
     @ViewBuilder
@@ -1512,6 +1681,44 @@ private struct SceneDestinationView: View {
     }
 }
 
+private struct DeepLinkOperationView: View {
+    @State private var progress: DeepLinkInstallation.Progress
+    @State private var reading = false
+    @State private var message: String?
+    let read: () async throws -> DeepLinkInstallation.Progress?
+
+    init(initialProgress: DeepLinkInstallation.Progress, read: @escaping () async throws -> DeepLinkInstallation.Progress?) {
+        _progress = State(initialValue: initialProgress)
+        self.read = read
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Installation status").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(progress.message)
+                if let message { Text(message).foregroundColor(.secondary) }
+                Button("Check original operation") {
+                    reading = true
+                    Task { @MainActor in
+                        defer { reading = false }
+                        do {
+                            guard let observation = try await read() else { return }
+                            progress = observation
+                            message = nil
+                        } catch {
+                            message = "The original operation could not be verified. Its last known status is shown."
+                        }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(reading)
+            }
+            .padding(24)
+        }
+    }
+}
+
 private struct SceneStatusView: View {
     let status: SceneStatusSheet
     let onClose: () -> Void
@@ -1574,6 +1781,7 @@ private struct SceneDecisionView: View {
     let identityDisclosure: IdentityDecisionDisclosure?
     let catalogDisclosure: CatalogDecisionDisclosure?
     let installedDisclosure: InstalledOperationDisclosure?
+    let deepLinkDisclosure: DeepLinkInstallDisclosure?
     let onAnswer: (DecisionChoice) -> Void
     let onDismiss: () -> Void
     @AccessibilityFocusState private var focusedChoice: DecisionChoice?
@@ -1586,7 +1794,8 @@ private struct SceneDecisionView: View {
                         .font(.system(size: 34, weight: .medium))
                         .foregroundColor(Color("BrandBlue"))
                         .accessibilityHidden(true)
-                    Text(identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title ?? "A decision is required")
+                    Text(identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title
+                        ?? deepLinkDisclosure?.title ?? "A decision is required")
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     if let identityDisclosure {
@@ -1599,6 +1808,10 @@ private struct SceneDecisionView: View {
                         }
                     } else if let installedDisclosure {
                         ForEach(installedDisclosure.details, id: \.self) { detail in
+                            Text(verbatim: detail).multilineTextAlignment(.center)
+                        }
+                    } else if let deepLinkDisclosure {
+                        ForEach(deepLinkDisclosure.details, id: \.self) { detail in
                             Text(verbatim: detail).multilineTextAlignment(.center)
                         }
                     } else if let providerDisclosure {
@@ -1619,7 +1832,8 @@ private struct SceneDecisionView: View {
                             && (identityDisclosure?.purpose == .revocation || catalogDisclosure?.isDestructive == true
                                 || installedDisclosure?.isDestructive == true)
                         let label = choice == .approve
-                            ? (identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
+                            ? (identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title
+                               ?? deepLinkDisclosure?.approvalTitle ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
                             : choice.sceneLabel
                         Button(label, role: destructive ? .destructive : nil) { onAnswer(choice) }
                             .buttonStyle(.borderedProminent)

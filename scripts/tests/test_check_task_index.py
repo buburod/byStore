@@ -1151,7 +1151,12 @@ class InfoPlistRelocationContractTests(unittest.TestCase):
         old, new = plistlib.loads(old_bytes), plistlib.loads(new_bytes)
         self.assertEqual(set(old) - set(new), set())
         self.assertEqual({key: new[key] for key in old}, old)
-        self.assertEqual(set(new) - set(old), {"ByStoreBuildVariant", "ByStoreProductRole"})
+        self.assertEqual(set(new) - set(old), {"ByStoreBuildVariant", "ByStoreProductRole", "CFBundleURLTypes"})
+        self.assertEqual(new["CFBundleURLTypes"], [{
+            "CFBundleTypeRole": "Viewer",
+            "CFBundleURLName": "$(PRODUCT_BUNDLE_IDENTIFIER).install",
+            "CFBundleURLSchemes": ["bystore"],
+        }])
         self.assertIs(new["ByStorePrivateStoreWriter"], True)
         config = (root / "Configuration/Targets/ByStore.xcconfig").read_text()
         self.assertIn("INFOPLIST_FILE = $(SRCROOT)/Apps/ByStore/Configuration/Info.plist", config)
