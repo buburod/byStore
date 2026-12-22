@@ -1,10 +1,84 @@
 import ByStoreDomain
 @testable import ByStoreInfrastructure
 import Foundation
+import LocalAuthentication
 import Security
 import XCTest
 
 final class BSTPST0002Tests: XCTestCase {
+    func testLaunchPresenceIsAnAttributesFreeNoninteractiveServiceProbe() async throws {
+        let fixture = Fixture()
+        let service = fixture.keychain.policy.serviceIdentifier
+        let query = ScopedVaultKeychainInventoryQuery.noninteractivePresence(policy: fixture.keychain.policy)
+        XCTAssertEqual(query[kSecAttrService as String] as? String, service)
+        XCTAssertEqual(query[kSecMatchLimit as String] as? String, kSecMatchLimitOne as String)
+        XCTAssertEqual(query[kSecAttrSynchronizable as String] as? Bool, false)
+        XCTAssertEqual((query[kSecUseAuthenticationContext as String] as? LAContext)?.interactionNotAllowed, true)
+        for key in [kSecReturnAttributes, kSecReturnData, kSecReturnRef, kSecReturnPersistentRef, kSecAttrAccessGroup, kSecAttrAccount] {
+            XCTAssertNil(query[key as String])
+        }
+
+        let scope = try Scope(installationID: fixture.scope.installationID)
+        let request = try LaunchVaultRequest(
+            operationID: OperationID(uuid(90)),
+            configurationSnapshotID: ConfigSnapshotID(scope: scope, schemaVersion: 1, revision: ConfigurationRevision(rawValue: 0)),
+            requestedAt: fixture.clock.now(), deadline: fixture.deadline(500)
+        )
+        let empty = try await fixture.vault.observeLaunchVault(request)
+        XCTAssertEqual(empty.presence, .empty)
+        let expected = Data("vault-launch-fixture-only".utf8)
+        let input = fixture.input(secret: expected)
+        _ = try await fixture.vault.vault(.store(input, protectionClass: .accountCredential),
+                                          authorization: fixture.authorization(for: input, actions: [.store]))
+        let readsAfterStore = fixture.keychain.copyCount
+        let secretReadsAfterStore = fixture.keychain.secretReadCount
+        let inherited = try await fixture.vault.observeLaunchVault(request)
+        XCTAssertEqual(inherited.presence, .itemsPresent)
+        XCTAssertEqual(inherited.request, request)
+        XCTAssertEqual(fixture.keychain.itemCount, 1)
+        XCTAssertEqual(fixture.keychain.storedSecret, expected)
+        XCTAssertEqual(fixture.keychain.copyCount, readsAfterStore)
+        XCTAssertEqual(fixture.keychain.secretReadCount, secretReadsAfterStore)
+    }
+
+    func testLaunchPresenceRejectsProtectedDataErrorsAndProtectionChanges() async throws {
+        let fixture = Fixture()
+        let scope = try Scope(installationID: fixture.scope.installationID)
+        let request = try LaunchVaultRequest(
+            operationID: OperationID(uuid(91)),
+            configurationSnapshotID: ConfigSnapshotID(scope: scope, schemaVersion: 1, revision: ConfigurationRevision(rawValue: 0)),
+            requestedAt: fixture.clock.now(), deadline: fixture.deadline(500)
+        )
+        fixture.keychain.setLaunchPresence(errSecItemNotFound, protectedDataAvailable: false)
+        do {
+            _ = try await fixture.vault.observeLaunchVault(request)
+            XCTFail("Locked protected data must not be reported as an empty vault")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .unavailable)
+        }
+        XCTAssertEqual(fixture.keychain.launchQueries, 0)
+        for (status, expected) in [(errSecInteractionNotAllowed, FailureCode.unavailable),
+                                   (errSecMissingEntitlement, .userRejected), (errSecDecode, .integrityFailure)] {
+            fixture.keychain.setLaunchPresence(status)
+            do {
+                _ = try await fixture.vault.observeLaunchVault(request)
+                XCTFail("A Keychain failure must not become an observation")
+            } catch let failure as Failure {
+                XCTAssertEqual(failure.code, expected)
+                XCTAssertEqual(failure.operationID, request.operationID)
+            }
+        }
+        fixture.keychain.setLaunchPresence(errSecSuccess, changeProtectionDuringRead: true)
+        do {
+            _ = try await fixture.vault.observeLaunchVault(request)
+            XCTFail("An observation across a protection change is stale")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .staleGeneration)
+        }
+        XCTAssertEqual(fixture.keychain.addCount, 0)
+        XCTAssertEqual(fixture.keychain.secretReadCount, 0)
+    }
+
     func testScopedStoreBorrowReleaseAndSecurityPolicy() async throws {
         let fixture = Fixture()
         let secret = Data("synthetic-password-039".utf8)
@@ -1640,8 +1714,34 @@ private final class FakeVaultKeychain: ScopedVaultKeychainClient, @unchecked Sen
     private(set) var addCount = 0
     private(set) var copyCount = 0
     private(set) var secretReadCount = 0
+    private var launchStatus: OSStatus?
+    private var dataAvailableForLaunch = true
+    private var changeProtectionDuringLaunchRead = false
+    private var launchProtectionEpoch: UInt64 = 0
+    private var launchQueryCount = 0
 
     init(policy: ScopedVaultKeychainPolicy) { self.policy = policy }
+
+    var launchQueries: Int { lock.withLock { launchQueryCount } }
+    var protectionEpoch: UInt64 { lock.withLock { launchProtectionEpoch } }
+
+    @MainActor func launchProtectedDataAvailable() -> Bool { lock.withLock { dataAvailableForLaunch } }
+
+    func setLaunchPresence(_ status: OSStatus, protectedDataAvailable: Bool = true, changeProtectionDuringRead: Bool = false) {
+        lock.withLock {
+            launchStatus = status
+            dataAvailableForLaunch = protectedDataAvailable
+            changeProtectionDuringLaunchRead = changeProtectionDuringRead
+        }
+    }
+
+    func launchPresenceStatus() -> OSStatus {
+        lock.withLock {
+            launchQueryCount += 1
+            if changeProtectionDuringLaunchRead { launchProtectionEpoch += 1 }
+            return launchStatus ?? (records.isEmpty ? errSecItemNotFound : errSecSuccess)
+        }
+    }
 
     var itemCount: Int {
         lock.lock(); defer { lock.unlock() }

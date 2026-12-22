@@ -29,6 +29,7 @@ public struct AppShellLifecycleSnapshot: Hashable, Sendable,
     public let launchReason: LaunchReason
     public let configurationSnapshotID: ConfigSnapshotID
     public let launchState: M01LaunchState
+    public let firstLaunchIdentity: FirstLaunchIdentityObservation
     public let onboardingSteps: [OnboardingStep]
     public let restoration: AppShellRestorationStatus
     public let recovery: AppShellRecoveryStatus
@@ -39,6 +40,7 @@ public struct AppShellLifecycleSnapshot: Hashable, Sendable,
         launchReason: LaunchReason,
         configurationSnapshotID: ConfigSnapshotID,
         launchState: M01LaunchState,
+        firstLaunchIdentity: FirstLaunchIdentityObservation,
         onboardingSteps: [OnboardingStep],
         restoration: AppShellRestorationStatus,
         recovery: AppShellRecoveryStatus,
@@ -48,6 +50,7 @@ public struct AppShellLifecycleSnapshot: Hashable, Sendable,
         self.launchReason = launchReason
         self.configurationSnapshotID = configurationSnapshotID
         self.launchState = launchState
+        self.firstLaunchIdentity = firstLaunchIdentity
         self.onboardingSteps = onboardingSteps
         self.restoration = restoration
         self.recovery = recovery
@@ -82,6 +85,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
     private let installationScope: SettingScope
     private let configuration: any ConfigurationPort
     private let launchStatePersistence: any M01LaunchStatePersistencePort
+    private let identityHygiene: FirstLaunchIdentityHygiene
     private let recoveryCoordinator: any ResourceRecoveryCoordinatorPort
     private let clock: any MonotonicClock
     private let now: @Sendable () -> Date
@@ -95,6 +99,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         installationID: InstallationID,
         configuration: any ConfigurationPort,
         launchStatePersistence: any M01LaunchStatePersistencePort,
+        launchVault: any LaunchVaultObservationPort,
         recoveryCoordinator: any ResourceRecoveryCoordinatorPort,
         clock: (any MonotonicClock)? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
@@ -111,19 +116,19 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         self.configuration = configuration
         self.launchStatePersistence = launchStatePersistence
         self.recoveryCoordinator = recoveryCoordinator
-        self.clock = clock ?? AppShellLifecycleClock()
+        let clock = clock ?? AppShellLifecycleClock()
+        self.clock = clock
+        identityHygiene = FirstLaunchIdentityHygiene(vault: launchVault, clock: clock,
+                                                    lifetimeNanoseconds: recoveryLifetimeNanoseconds)
         self.now = now
         self.makeOperationID = makeOperationID
         self.operationLifetime = operationLifetime
         self.recoveryLifetimeNanoseconds = recoveryLifetimeNanoseconds
     }
 
-    /// Reads the exact installation-global M02 snapshot, initializes absent SET-001/002 state,
-    /// reconciles the bounded recovery report, and then independently validates the last-good
-    /// scope revision. The immutable snapshot is the existing installation evidence: M02 only
-    /// returns it after opening/migrating its installation-bound store and validating the scope,
-    /// schema, revision and complete settings snapshot. The ID passed at construction is the
-    /// expected binding, not evidence by itself. No onboarding completion implies readiness.
+    /// Reads installation-bound M02 state and observes the private M17 vault before initializing
+    /// an absent first-launch marker. Recovery and exact last-good validation run independently
+    /// on each boot. Onboarding completion never confers readiness.
     public func bootstrap(_ launch: LaunchInput) async throws -> AppShellLifecycleSnapshot {
         let operationID = try beginBootstrapOperation()
         let snapshot = try await performBootstrap(launch, operationID: operationID)
@@ -150,16 +155,18 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         try checkBootstrapOperation(operationID)
         try validateInstallationSnapshot(current)
 
-        if current.applicationLaunchState == nil {
+        let identity = try await identityHygiene.observe(current, operationID: OperationID(operationID))
+        try checkBootstrapOperation(operationID)
+
+        if identity.isFirstLaunch {
+            let previous = current.applicationLaunchState
             let initial = try M01LaunchState(
                 firstLaunch: now(),
-                hasCompletedOnboarding: false
+                hasCompletedOnboarding: previous?.hasCompletedOnboarding ?? false,
+                lastGoodScope: previous?.lastGoodScope
             )
             current = try await persist(initial, basedOn: current.id)
-            // M02 returns the durable committed snapshot. Do not mask it as cancellation after
-            // the commit boundary; validate the committed value, then stop cancelled or stale
-            // observers before starting recovery. The committed state remains durable.
-            try validateCommitted(current, expectedState: initial)
+            // A committed marker remains durable if this observer retires before recovery.
             try checkBootstrapOperation(operationID)
         }
 
@@ -183,6 +190,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
             return try lifecycleSnapshot(
                 launch,
                 current: fresh,
+                identity: identity,
                 restoration: .unavailable(failure.code),
                 recovery: .unavailable(failure.code),
                 report: try emptyRecoveryReport(coverage: .incomplete(.unavailable))
@@ -195,6 +203,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
             return try lifecycleSnapshot(
                 launch,
                 current: fresh,
+                identity: identity,
                 restoration: .unavailable(.unavailable),
                 recovery: .unavailable(.unavailable),
                 report: try emptyRecoveryReport(coverage: .incomplete(.unavailable))
@@ -239,6 +248,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         return try lifecycleSnapshot(
             launch,
             current: fresh,
+            identity: identity,
             restoration: restoration,
             recovery: recoveryStatus,
             report: report
@@ -256,12 +266,11 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         try checkSameSnapshot(expectedSnapshotID, current)
         let previous = current.applicationLaunchState
         let next = try M01LaunchState(
-            firstLaunch: previous?.firstLaunch ?? now(),
+            firstLaunch: previous?.firstLaunch,
             hasCompletedOnboarding: true,
             lastGoodScope: previous?.lastGoodScope
         )
         let committed = try await persist(next, basedOn: current.id)
-        try validateCommitted(committed, expectedState: next)
         return AppShellLifecycleMutation(configurationSnapshotID: committed.id, launchState: next)
     }
 
@@ -297,12 +306,11 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
             revision: target.revision
         )
         let next = try M01LaunchState(
-            firstLaunch: previous?.firstLaunch ?? now(),
+            firstLaunch: previous?.firstLaunch,
             hasCompletedOnboarding: previous?.hasCompletedOnboarding ?? false,
             lastGoodScope: reference
         )
         let committed = try await persist(next, basedOn: current.id)
-        try validateCommitted(committed, expectedState: next)
         return AppShellLifecycleMutation(configurationSnapshotID: committed.id, launchState: next)
     }
 
@@ -313,6 +321,12 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
 
     private func persist(_ state: M01LaunchState, basedOn snapshotID: ConfigSnapshotID) async throws -> ConfigSnapshot {
         try checkCancellation()
+        let expectedRevision: ConfigurationRevision
+        do {
+            expectedRevision = try snapshotID.revision.successor()
+        } catch {
+            throw AppShellLifecycleFailure.make(.invariantViolation, scope: installationScope.identity)
+        }
         let currentDate = now()
         guard currentDate.timeIntervalSinceReferenceDate.isFinite else {
             throw AppShellLifecycleFailure.make(.invalidInput, scope: installationScope.identity)
@@ -331,7 +345,11 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
             expectedSnapshotID: snapshotID,
             context: context
         )
-        try validateCommitted(committed, expectedState: state)
+        try validateInstallationSnapshot(committed)
+        guard committed.schemaVersion == snapshotID.schemaVersion, committed.revision == expectedRevision,
+              committed.applicationLaunchState == state else {
+            throw AppShellLifecycleFailure.make(.integrityFailure, scope: installationScope.identity)
+        }
         return committed
     }
 
@@ -359,6 +377,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
     private func lifecycleSnapshot(
         _ launch: LaunchInput,
         current: ConfigSnapshot,
+        identity: FirstLaunchIdentityObservation,
         restoration: AppShellRestorationStatus,
         recovery: AppShellRecoveryStatus,
         report: ResourceRecoveryReport
@@ -371,6 +390,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
             launchReason: launch.sceneReason,
             configurationSnapshotID: current.id,
             launchState: state,
+            firstLaunchIdentity: identity,
             onboardingSteps: steps,
             restoration: restoration,
             recovery: recovery,
@@ -382,14 +402,6 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
     private func validateInstallationSnapshot(_ snapshot: ConfigSnapshot) throws {
         guard snapshot.scope == installationScope,
               snapshot.id.scope == installationScope.identity else {
-            throw AppShellLifecycleFailure.make(.integrityFailure, scope: installationScope.identity)
-        }
-    }
-
-    private func validateCommitted(_ snapshot: ConfigSnapshot, expectedState: M01LaunchState) throws {
-        guard snapshot.scope == installationScope,
-              snapshot.id.scope == installationScope.identity,
-              snapshot.applicationLaunchState == expectedState else {
             throw AppShellLifecycleFailure.make(.integrityFailure, scope: installationScope.identity)
         }
     }

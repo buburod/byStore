@@ -3,6 +3,7 @@ import CoreFoundation
 import CryptoKit
 import Dispatch
 import Foundation
+import LocalAuthentication
 import Security
 #if canImport(UIKit)
 import UIKit
@@ -143,7 +144,7 @@ public enum ScopedVaultConfigurationError: Error, Equatable, Sendable {
 ///
 /// Secret bytes are lent only through `withBorrowedSecret` and never appear in Domain values.
 /// The callback is synchronous and nonescaping; actor isolation makes removal wait until it drains.
-public actor ScopedVault {
+public actor ScopedVault: LaunchVaultObservationPort {
     public static let maximumSecretBytes = 1_048_576
     public static let maximumBorrowDurationNanoseconds: UInt64 = 300_000_000_000
 
@@ -248,6 +249,40 @@ public actor ScopedVault {
         self.exportLeaseAccess = nil
         self.maximumBorrowDuration = maximumBorrowDurationNanoseconds
         self.requiresReservationFence = false
+    }
+
+    /// Reads only the presence of items in the existing private service under the exact M17
+    /// installation admission. A surviving item does not grant access or establish ownership.
+    public func observeLaunchVault(_ request: LaunchVaultRequest) async throws -> LaunchVaultObservation {
+        try request.validate(at: clock.now())
+        let protectionEpoch = keychain.protectionEpoch
+        let initiallyAvailable = await keychain.launchProtectedDataAvailable()
+        try request.validate(at: clock.now())
+        guard initiallyAvailable else { throw request.failure(.unavailable) }
+
+        let observation = try await PrivateStoreProcessGate.shared.withResourceAdmission(
+            scope: request.scope, requireLoaded: requiresReservationFence
+        ) { _ in
+            try request.validate(at: clock.now())
+            guard keychain.protectionEpoch == protectionEpoch else { throw request.failure(.staleGeneration) }
+            let status = keychain.launchPresenceStatus()
+            let presence: LaunchVaultObservation.Presence
+            switch status {
+            case errSecSuccess: presence = .itemsPresent
+            case errSecItemNotFound: presence = .empty
+            case errSecDecode: throw request.failure(.integrityFailure)
+            case errSecAuthFailed, errSecMissingEntitlement, errSecNoAccessForItem, errSecUserCanceled:
+                throw request.failure(.userRejected)
+            default: throw request.failure(.unavailable)
+            }
+            return try LaunchVaultObservation(request: request, presence: presence, observedAt: clock.now())
+        }
+
+        let stillAvailable = await keychain.launchProtectedDataAvailable()
+        try observation.validate(for: request, at: clock.now())
+        guard stillAvailable else { throw request.failure(.unavailable) }
+        guard keychain.protectionEpoch == protectionEpoch else { throw request.failure(.staleGeneration) }
+        return observation
     }
 
     /// Executes exactly one accepted vault command. Security queries and mutations are synchronous
@@ -2015,10 +2050,15 @@ protocol ScopedVaultKeychainClient: Sendable {
     func copy(account: String, includeSecret: Bool) -> ScopedVaultKeychainResult
     func delete(account: String) -> OSStatus
     func inventoryMetadata(afterAccount: String?, limit: Int) -> ScopedVaultKeychainInventoryResult
+    @MainActor func launchProtectedDataAvailable() -> Bool
+    func launchPresenceStatus() -> OSStatus
 }
 
 extension ScopedVaultKeychainClient {
     var protectionEpoch: UInt64 { 0 }
+
+    @MainActor func launchProtectedDataAvailable() -> Bool { true }
+    func launchPresenceStatus() -> OSStatus { errSecUnimplemented }
 
     func inventoryMetadata(afterAccount: String?, limit: Int) -> ScopedVaultKeychainInventoryResult {
         .failure(errSecUnimplemented)
@@ -2039,6 +2079,19 @@ private struct SystemScopedVaultKeychain: ScopedVaultKeychainClient {
     private let protectionEpochSource = SystemVaultProtectionEpoch.shared
 
     var protectionEpoch: UInt64 { protectionEpochSource.current() }
+
+    @MainActor func launchProtectedDataAvailable() -> Bool {
+        #if canImport(UIKit)
+        UIApplication.shared.isProtectedDataAvailable
+        #else
+        true
+        #endif
+    }
+
+    func launchPresenceStatus() -> OSStatus {
+        let query = ScopedVaultKeychainInventoryQuery.noninteractivePresence(policy: policy)
+        return SecItemCopyMatching(query as CFDictionary, nil)
+    }
 
     func add(account: String, metadata: Data, secret: UnsafeRawBufferPointer) -> ScopedVaultKeychainAddResult {
         guard let secretData = CFDataCreate(
@@ -2064,14 +2117,18 @@ private struct SystemScopedVaultKeychain: ScopedVaultKeychainClient {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         guard status == errSecSuccess else { return .failure(status) }
+        let requestedClass = kSecClassGenericPassword as String
+        // The exact Security query supplies the class when the attribute dictionary omits it.
+        // An explicitly returned class must still agree with the query.
         guard let attributes = result as? [String: Any],
+              attributes[kSecClass as String] == nil || attributes[kSecClass as String] as? String == requestedClass,
               let metadata = attributes[kSecAttrGeneric as String] as? Data else {
             return .failure(errSecDecode)
         }
         let secret = attributes[kSecValueData as String] as? Data
         if includeSecret && secret == nil { return .failure(errSecDecode) }
         let returnedAttributes = ScopedVaultKeychainAttributes(
-            itemClass: attributes[kSecClass as String] as? String ?? "",
+            itemClass: requestedClass,
             serviceIdentifier: attributes[kSecAttrService as String] as? String ?? "",
             account: attributes[kSecAttrAccount as String] as? String ?? "",
             accessibility: attributes[kSecAttrAccessible as String] as? String,
@@ -2123,12 +2180,25 @@ private struct SystemScopedVaultKeychain: ScopedVaultKeychainClient {
 
 enum ScopedVaultKeychainInventoryQuery {
     static func attributesOnly(policy: ScopedVaultKeychainPolicy) -> [String: Any] {
+        var query = privateService(policy: policy)
+        query[kSecReturnAttributes as String] = kCFBooleanTrue
+        return query
+    }
+
+    static func noninteractivePresence(policy: ScopedVaultKeychainPolicy) -> [String: Any] {
+        var query = privateService(policy: policy)
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        query[kSecUseAuthenticationContext as String] = context
+        return query
+    }
+
+    private static func privateService(policy: ScopedVaultKeychainPolicy) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: policy.serviceIdentifier,
             kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecReturnAttributes as String: kCFBooleanTrue as Any
+            kSecMatchLimit as String: kSecMatchLimitOne
         ]
         #if os(macOS)
         query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue

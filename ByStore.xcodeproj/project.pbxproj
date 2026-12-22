@@ -24,6 +24,8 @@
 		A05C00000000000000000006 /* BSTAPP0005Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05C00000000000000000016 /* BSTAPP0005Tests.swift */; };
 		A06C00000000000000000001 /* AppShellLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A06C00000000000000000003 /* AppShellLifecycle.swift */; };
 		A06C00000000000000000002 /* BSTAPP0006Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A06C00000000000000000004 /* BSTAPP0006Tests.swift */; };
+		A07C00000000000000000001 /* FirstLaunchIdentityHygiene.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07C00000000000000000003 /* FirstLaunchIdentityHygiene.swift */; };
+		A07C00000000000000000002 /* BSTAPP0007Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07C00000000000000000004 /* BSTAPP0007Tests.swift */; };
 		B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */; };
 		B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */; };
 		CF6000300000000000000001 /* BSTCFG0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6000300000000000000002 /* BSTCFG0003Tests.swift */; };
@@ -126,6 +128,8 @@
 		A05C00000000000000000016 /* BSTAPP0005Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0005Tests.swift; sourceTree = "<group>"; };
 		A06C00000000000000000003 /* AppShellLifecycle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppShellLifecycle.swift; sourceTree = "<group>"; };
 		A06C00000000000000000004 /* BSTAPP0006Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0006Tests.swift; sourceTree = "<group>"; };
+		A07C00000000000000000003 /* FirstLaunchIdentityHygiene.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FirstLaunchIdentityHygiene.swift; sourceTree = "<group>"; };
+		A07C00000000000000000004 /* BSTAPP0007Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0007Tests.swift; sourceTree = "<group>"; };
 		0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0001Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0004Tests.swift; sourceTree = "<group>"; };
 		B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeterministicOperationFixtures.swift; sourceTree = "<group>"; };
@@ -332,6 +336,7 @@
 				B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */,
 				A05C00000000000000000016 /* BSTAPP0005Tests.swift */,
 				A06C00000000000000000004 /* BSTAPP0006Tests.swift */,
+				A07C00000000000000000004 /* BSTAPP0007Tests.swift */,
 				A03800000000000000000008 /* BSTAPP0038Tests.swift */,
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
 				CF6000300000000000000002 /* BSTCFG0003Tests.swift */,
@@ -376,6 +381,7 @@
 				F015AA020000000000000002 /* SceneRouter.swift */,
 				A05C00000000000000000015 /* AppComposition.swift */,
 				A06C00000000000000000003 /* AppShellLifecycle.swift */,
+				A07C00000000000000000003 /* FirstLaunchIdentityHygiene.swift */,
 				A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */,
 			);
 			name = App;
@@ -734,6 +740,7 @@
 				B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */,
 				A05C00000000000000000006 /* BSTAPP0005Tests.swift in Sources */,
 				A06C00000000000000000002 /* BSTAPP0006Tests.swift in Sources */,
+				A07C00000000000000000002 /* BSTAPP0007Tests.swift in Sources */,
 				B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */,
 				CF6000300000000000000001 /* BSTCFG0003Tests.swift in Sources */,
 				B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */,
@@ -788,6 +795,7 @@
 				B016A0000000000000000001 /* AccountView.swift in Sources */,
 				A05C00000000000000000005 /* AppComposition.swift in Sources */,
 				A06C00000000000000000001 /* AppShellLifecycle.swift in Sources */,
+				A07C00000000000000000001 /* FirstLaunchIdentityHygiene.swift in Sources */,
 				A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

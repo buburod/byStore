@@ -4,6 +4,41 @@ import XCTest
 @testable import ByStoreDomain
 
 final class BSTAPP0006Tests: XCTestCase {
+    func testOnboardingAndLastGoodWritesDoNotSetTheFirstLaunchMarker() async throws {
+        let fixture = try Fixture()
+        let lifecycle = try fixture.lifecycle(recovery: FixedRecovery(report: try fixture.report()))
+        let target = try fixture.snapshot(fixture.accountScope(), revision: 3)
+        await fixture.configuration.seed(target)
+        let installation = try await fixture.configuration.snapshot(fixture.installationScope)
+
+        let saved = try await lifecycle.recordLastGoodScope(
+            target.scope,
+            expectedTargetSnapshotID: target.id,
+            expectedInstallationSnapshotID: installation.id
+        )
+        XCTAssertNil(saved.launchState.firstLaunch)
+        let completed = try await lifecycle.completeOnboarding(expectedSnapshotID: saved.configurationSnapshotID)
+        XCTAssertNil(completed.launchState.firstLaunch)
+        XCTAssertTrue(completed.launchState.hasCompletedOnboarding)
+        XCTAssertEqual(completed.launchState.lastGoodScope?.snapshotID, target.id)
+    }
+
+    func testBootstrapInitializesAbsentMarkerWithoutResettingExistingMetadata() async throws {
+        let fixture = try Fixture()
+        let target = try fixture.snapshot(fixture.accountScope(), revision: 3)
+        let reference = try M01LastGoodScope(settingScope: target.scope, schemaVersion: target.schemaVersion, revision: target.revision)
+        let previous = try M01LaunchState(firstLaunch: nil, hasCompletedOnboarding: true, lastGoodScope: reference)
+        await fixture.configuration.seed(target)
+        await fixture.configuration.seed(try fixture.snapshot(fixture.installationScope, revision: 2, state: previous))
+        let lifecycle = try fixture.lifecycle(recovery: FixedRecovery(report: try fixture.report()))
+
+        let boot = try await lifecycle.bootstrap(LaunchInput(sceneReason: .processStart))
+        XCTAssertEqual(boot.launchState.firstLaunch, fixture.date)
+        XCTAssertTrue(boot.launchState.hasCompletedOnboarding)
+        XCTAssertEqual(boot.launchState.lastGoodScope, reference)
+        XCTAssertEqual(boot.configurationSnapshotID.revision.rawValue, 3)
+    }
+
     func testBootstrapInitializesDurableOnboardingAndDoesNotConvertItIntoReadiness() async throws {
         let fixture = try Fixture()
         let lifecycle = try fixture.lifecycle(recovery: FixedRecovery(report: try fixture.report()))
@@ -535,6 +570,7 @@ private struct Fixture {
             installationID: installationID,
             configuration: configuration,
             launchStatePersistence: configuration,
+            launchVault: EmptyLifecycleVault(),
             recoveryCoordinator: recovery,
             clock: LifecycleClock(),
             now: { date },
@@ -565,6 +601,12 @@ private struct Fixture {
         ))
     }
 
+}
+
+private struct EmptyLifecycleVault: LaunchVaultObservationPort {
+    func observeLaunchVault(_ request: LaunchVaultRequest) async throws -> LaunchVaultObservation {
+        try LaunchVaultObservation(request: request, presence: .empty, observedAt: request.requestedAt)
+    }
 }
 
 private actor LifecycleConfigurationFake: ConfigurationPort, M01LaunchStatePersistencePort {
