@@ -215,11 +215,13 @@ enum CatalogActionStatus: Equatable, CustomStringConvertible {
 enum CatalogDecisionDisclosure: Hashable, Sendable, CustomStringConvertible {
     case add(origin: String, trust: SourceTrustChoice)
     case remove(CatalogText)
+    case visitExternal(origin: String)
 
     var title: String {
         switch self {
         case .add: "Add source"
         case .remove: "Remove source"
+        case .visitExternal: "Open external link"
         }
     }
 
@@ -231,6 +233,8 @@ enum CatalogDecisionDisclosure: Hashable, Sendable, CustomStringConvertible {
         case .remove(let name):
             [name.value, "Installed apps stay installed. They can no longer receive automatic updates from this source.",
              "An already selected release remains bound to its original download."]
+        case .visitExternal(let origin):
+            [origin, "This opens a web destination outside byStore."]
         }
     }
 
@@ -516,6 +520,14 @@ final class CatalogPresentationModel: ObservableObject {
                   let key = self.selected, self.track != track else { return }
             self.loadApplication(key, track: track)
         }
+    }
+
+    func mediaPresentation(for presentation: CatalogApplicationPresentation) -> AppMediaPresentation? {
+        guard applicationPresentation == presentation, let lifetime, let context, let app = selectedApplication,
+              let source = snapshot?.source(app.key.sourceID), source.trust != .blocked else { return nil }
+        return AppMediaPresentation(id: presentation.id, scene: lifetime.scene, context: context,
+            application: app, releases: releases.filter { $0.catalogRevision == app.revision },
+            trust: source.trust, isCurrent: phase == .ready && source.observation.freshness == .current)
     }
 
     func closeApplication() {

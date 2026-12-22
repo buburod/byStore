@@ -8,15 +8,50 @@ struct CatalogView: View {
     @State private var sourceURL = ""
     @State private var trust: SourceTrustChoice = .metadataOnly
     private let context: CatalogBrowseContext?
+    private let access: CatalogBrowseAccess?
+    private let media: AppMediaAccess?
+    private let decide: CatalogDecisionRequest?
 
     init(context: CatalogBrowseContext?, access: CatalogBrowseAccess?, decide: CatalogDecisionRequest? = nil,
-         scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?) {
+         media: AppMediaAccess? = nil, scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?) {
         self.context = context
+        self.access = access
+        self.media = media
+        self.decide = decide
         _model = StateObject(wrappedValue: CatalogPresentationModel(access: access, scene: scene, decide: decide))
     }
 
     var body: some View {
-        let presented = model.applicationPresentation
+        Group {
+            if let presented = model.applicationPresentation, context == model.context {
+                // Keep the detail beneath the originating scene's decision presenter.
+                CatalogApplicationDetail(model: model, presentation: presented, access: access, media: media, decide: decide)
+                    .id(presented.id)
+                    .navigationTitle("App Details")
+                    .navigationBarTitleDisplayMode(.inline)
+            } else {
+                browse
+            }
+        }
+        .task(id: context) {
+            if scenePhase == .active { model.appear(context) }
+        }
+        .onChange(of: context) { _ in
+            search = ""
+            sourceURL = ""
+            trust = .metadataOnly
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { model.appear(context) }
+            else { model.disappear() }
+        }
+        .onDisappear {
+            model.disappear()
+            sourceURL = ""
+        }
+    }
+
+    private var browse: some View {
         List {
             if context == nil {
                 Label("The catalog is unavailable.", systemImage: "books.vertical")
@@ -46,37 +81,6 @@ struct CatalogView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, prompt: "Search apps")
         .accessibilityIdentifier("catalog-browse")
-        .task(id: context) {
-            if scenePhase == .active { model.appear(context) }
-        }
-        .onChange(of: context) { _ in
-            search = ""
-            sourceURL = ""
-            trust = .metadataOnly
-        }
-        .onChange(of: search) { text in
-            guard context == model.context else { return }
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            var criteria = model.criteria
-            criteria.search = trimmed.isEmpty ? nil : try? CatalogText(trimmed)
-            if trimmed.isEmpty || criteria.search != nil { model.queryAction()(criteria) }
-        }
-        .onChange(of: scenePhase) { phase in
-            if phase == .active { model.appear(context) }
-            else { model.disappear() }
-        }
-        .onDisappear {
-            model.disappear()
-            sourceURL = ""
-        }
-        .sheet(item: Binding(
-            get: { context == model.context ? model.applicationPresentation : nil },
-            set: { value in
-                if value == nil, let presented { model.closeApplication(presented) }
-            }
-        )) { presentation in
-            CatalogApplicationDetail(model: model, presentation: presentation)
-        }
     }
 
     private var browseControls: some View {
@@ -260,6 +264,15 @@ struct CatalogView: View {
 private struct CatalogApplicationDetail: View {
     @ObservedObject var model: CatalogPresentationModel
     let presentation: CatalogApplicationPresentation
+    @StateObject private var mediaModel: AppMediaModel
+
+    init(model: CatalogPresentationModel, presentation: CatalogApplicationPresentation,
+         access: CatalogBrowseAccess?, media: AppMediaAccess?, decide: CatalogDecisionRequest?) {
+        self.model = model
+        self.presentation = presentation
+        _mediaModel = StateObject(wrappedValue: AppMediaModel(catalog: access, access: media, decide: decide,
+            current: { [weak model] in model?.mediaPresentation(for: presentation) }))
+    }
 
     var body: some View {
         List {
@@ -290,10 +303,15 @@ private struct CatalogApplicationDetail: View {
                     }
                     ForEach(model.releases, id: \.id) { release in releaseRow(release) }
                 }
+                if model.mediaPresentation(for: presentation) == mediaModel.presentation {
+                    AppMediaView(media: mediaModel)
+                }
             }
             Button("Close Details") { model.closeApplication(presentation) }
         }
         .accessibilityIdentifier("catalog-app-details")
+        .task(id: model.mediaPresentation(for: presentation)) { mediaModel.synchronize() }
+        .onDisappear { mediaModel.disappear() }
     }
 
     private func releaseRow(_ release: ReleaseDescriptor) -> some View {
