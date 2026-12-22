@@ -8,7 +8,7 @@ import UIKit
 
 /// The app entry point retains one composition across scene creation and retries. The only
 /// production storage root and installation identity are supplied by M17.
-struct RecoveryStartupComposition: AppShellPort {
+struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
     private let storage: RecoveryStartupStorage
     private let boot: BootDependencyInitialization
 
@@ -57,6 +57,20 @@ struct RecoveryStartupComposition: AppShellPort {
 
     func transition(_ phase: AppScenePhase) async {
         await storage.transition(phase)
+    }
+
+    func readOnboardingCompletion() async throws -> OnboardingCompletion {
+        try await storage.onboardingLifecycle().readOnboardingCompletion()
+    }
+
+    func writeOnboardingCompletion(
+        _ isComplete: Bool, expected: ConfigSnapshotID, before deadline: MonotonicDeadline
+    ) async throws -> OnboardingCompletion {
+        let saved = try await storage.onboardingLifecycle().changeOnboardingCompletion(
+            isComplete, expectedSnapshotID: expected, before: deadline
+        )
+        return OnboardingCompletion(snapshotID: saved.configurationSnapshotID,
+                                    isComplete: saved.launchState.hasCompletedOnboarding)
     }
 
     /// The owner cohorts supply their own authenticated registrations to these hooks.
@@ -171,6 +185,11 @@ private actor RecoveryStartupStorage {
             M13Settings.configurationDescriptors, M14Settings.configurationDescriptors, M18Settings.configurationDescriptors
         ]
         return try SettingSchema(descriptors: contributors.flatMap { try $0() })
+    }
+
+    func onboardingLifecycle() throws -> AppShellLifecycle {
+        guard let assembly else { throw startupFailure(.unavailable) }
+        return assembly.lifecycle
     }
 
     func transition(_ phase: AppScenePhase) async {

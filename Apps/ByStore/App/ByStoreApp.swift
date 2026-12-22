@@ -21,10 +21,12 @@ struct ByStoreApp: App {
             if ProcessInfo.processInfo.arguments.contains(AccountAccessibilityRuntimeFixture.launchArgument) {
                 AccountAccessibilityRuntimeFixture()
             } else {
-                SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker)
+                SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
+                                onboardingCompletion: Self.recoveryStartup)
             }
 #else
-            SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker)
+            SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
+                                onboardingCompletion: Self.recoveryStartup)
 #endif
         }
     }

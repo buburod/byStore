@@ -853,6 +853,7 @@ final class SceneRouter: ObservableObject {
     @Published private(set) var isRouting = false
 
     let sceneID: ScenePresentationID
+    let onboarding: OnboardingPagesAndReplay?
     private let shell: SceneBoundAppShell
     private let broker: any SceneDecisionBrokerPort
     private var eventTask: Task<Void, Never>?
@@ -871,9 +872,13 @@ final class SceneRouter: ObservableObject {
     private var isStarted = false
     private var hasAcceptedLaunchSnapshot = false
 
-    init(sceneID: ScenePresentationID, appShell: any AppShellPort, broker: any SceneDecisionBrokerPort) {
+    init(
+        sceneID: ScenePresentationID, appShell: any AppShellPort, broker: any SceneDecisionBrokerPort,
+        onboarding: OnboardingPagesAndReplay? = nil
+    ) {
         self.sceneID = sceneID
         self.broker = broker
+        self.onboarding = onboarding
         shell = SceneBoundAppShell(base: appShell, broker: broker, sceneID: sceneID)
     }
 
@@ -932,6 +937,7 @@ final class SceneRouter: ObservableObject {
         activeRoute = nil
         screen = .loading
         hasAcceptedLaunchSnapshot = false
+        onboarding?.stopScene()
         answerInFlight = nil
         registrationIdentity = nil
         eventTask?.cancel()
@@ -966,6 +972,7 @@ final class SceneRouter: ObservableObject {
         guard isStarted,
               activityTransitionSequence < UInt64.max else { return nil }
         observedScenePhase = phase
+        onboarding?.setSceneActive(phase == .active)
         if phase != .active {
             pendingDecision = nil
             answerInFlight = nil
@@ -1023,18 +1030,21 @@ final class SceneRouter: ObservableObject {
                   lifecycleID == expectedLifecycleID,
                   latestBootstrapID == requestID else { return }
             hasAcceptedLaunchSnapshot = true
+            onboarding?.startupDidFinish(schemaReady: snapshot.schemaReadiness == .ready)
             if !snapshot.interruptedOperationIDs.isEmpty {
                 screen = .recovery
                 replaceStatus(loadingPresentation, with: .recovery)
             } else if snapshot.schemaReadiness != .ready || snapshot.configurationReadiness != .ready {
                 screen = .unavailable
-                replaceStatus(loadingPresentation, with: .unavailable)
-            } else if !snapshot.onboardingSteps.isEmpty {
+                // Keep the blocked service status visible without covering the walkthrough
+                // once the private store is able to supply committed onboarding metadata.
+                replaceStatus(loadingPresentation, with: onboarding != nil && snapshot.schemaReadiness == .ready ? nil : .unavailable)
+            } else if !snapshot.onboardingSteps.isEmpty, onboarding == nil {
                 screen = .onboarding
                 replaceStatus(loadingPresentation, with: .onboarding)
             } else {
                 screen = .empty
-                replaceStatus(loadingPresentation, with: .empty)
+                replaceStatus(loadingPresentation, with: onboarding == nil ? .empty : nil)
             }
         } catch is CancellationError {
             guard isStarted,
@@ -1289,6 +1299,8 @@ struct SceneRouterView: View {
         decisionBroker: any SceneDecisionBrokerPort,
         sceneID: ScenePresentationID = ScenePresentationID(),
         launchReason: LaunchReason = .processStart,
+        onboardingCompletion: (any OnboardingCompletionPort)? = nil,
+        onboardingOwners: OnboardingOwnerPresentation? = nil,
         makeIdentityScreen: ScopedIdentityScreen? = nil,
         makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil,
         makeCatalogScreen: ScopedCatalogScreen? = nil,
@@ -1297,7 +1309,8 @@ struct SceneRouterView: View {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
             appShell: appShell,
-            broker: decisionBroker
+            broker: decisionBroker,
+            onboarding: onboardingCompletion.map { OnboardingPagesAndReplay(completion: $0, owners: onboardingOwners) }
         ))
         self.launchReason = launchReason
         self.makeIdentityScreen = makeIdentityScreen
@@ -1309,7 +1322,11 @@ struct SceneRouterView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                rootContent
+                if let onboarding = router.onboarding {
+                    OnboardingSceneContent(model: onboarding) { rootContent }
+                } else {
+                    rootContent
+                }
                 NavigationLink(
                     destination: router.activeRoute.map { SceneDestinationView(route: $0.destination) },
                     isActive: Binding(

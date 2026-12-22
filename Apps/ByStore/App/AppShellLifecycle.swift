@@ -245,17 +245,36 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
     public func completeOnboarding(
         expectedSnapshotID: ConfigSnapshotID
     ) async throws -> AppShellLifecycleMutation {
+        try await changeOnboardingCompletion(true, expectedSnapshotID: expectedSnapshotID, before: nil)
+    }
+
+    /// Reads P01 in isolation. Returning to the flow must not call bootstrap, observe the
+    /// Vault, or run the recovery coordinator a second time.
+    func readOnboardingCompletion() async throws -> OnboardingCompletion {
         try checkCancellation()
         let current = try await configuration.snapshot(installationScope)
         try checkCancellation()
+        try validateInstallationSnapshot(current)
+        guard let state = current.applicationLaunchState else {
+            throw AppShellLifecycleFailure.make(.unavailable, scope: installationScope.identity)
+        }
+        return OnboardingCompletion(snapshotID: current.id, isComplete: state.hasCompletedOnboarding)
+    }
+
+    func changeOnboardingCompletion(
+        _ isComplete: Bool, expectedSnapshotID: ConfigSnapshotID, before deadline: MonotonicDeadline?
+    ) async throws -> AppShellLifecycleMutation {
+        try checkLifecycleDeadline(deadline)
+        let current = try await configuration.snapshot(installationScope)
+        try checkLifecycleDeadline(deadline)
         try checkSameSnapshot(expectedSnapshotID, current)
         let previous = current.applicationLaunchState
         let next = try M01LaunchState(
             firstLaunch: previous?.firstLaunch,
-            hasCompletedOnboarding: true,
+            hasCompletedOnboarding: isComplete,
             lastGoodScope: previous?.lastGoodScope
         )
-        let committed = try await persist(next, basedOn: current.id)
+        let committed = try await persist(next, basedOn: current.id, before: deadline)
         return AppShellLifecycleMutation(configurationSnapshotID: committed.id, launchState: next)
     }
 
@@ -304,8 +323,20 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         scenePhase = phase
     }
 
-    private func persist(_ state: M01LaunchState, basedOn snapshotID: ConfigSnapshotID) async throws -> ConfigSnapshot {
+    private func persist(
+        _ state: M01LaunchState, basedOn snapshotID: ConfigSnapshotID, before deadline: MonotonicDeadline? = nil
+    ) async throws -> ConfigSnapshot {
         try checkCancellation()
+        let lifetime: TimeInterval
+        if let deadline {
+            let time = clock.now().uptimeNanoseconds
+            guard time < deadline.instant.uptimeNanoseconds else {
+                throw AppShellLifecycleFailure.make(.deadlineExceeded, scope: installationScope.identity)
+            }
+            lifetime = min(operationLifetime, TimeInterval(deadline.instant.uptimeNanoseconds - time) / 1_000_000_000)
+        } else {
+            lifetime = operationLifetime
+        }
         let expectedRevision: ConfigurationRevision
         do {
             expectedRevision = try snapshotID.revision.successor()
@@ -321,7 +352,7 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
             scope: installationScope.identity,
             configurationRevision: snapshotID.revision,
             generations: ContextGenerations(),
-            deadline: OperationDeadline(instant: currentDate.addingTimeInterval(operationLifetime)),
+            deadline: OperationDeadline(instant: currentDate.addingTimeInterval(lifetime)),
             interactionPolicy: .backgroundReadOnly
         )
         let committed = try await launchStatePersistence.persistApplicationLaunchState(
@@ -388,6 +419,13 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         guard snapshot.scope == installationScope,
               snapshot.id.scope == installationScope.identity else {
             throw AppShellLifecycleFailure.make(.integrityFailure, scope: installationScope.identity)
+        }
+    }
+
+    private func checkLifecycleDeadline(_ deadline: MonotonicDeadline?) throws {
+        try checkCancellation()
+        if let deadline, deadline.isExpired(at: clock.now()) {
+            throw AppShellLifecycleFailure.make(.deadlineExceeded, scope: installationScope.identity)
         }
     }
 
