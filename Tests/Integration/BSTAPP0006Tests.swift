@@ -287,6 +287,42 @@ final class BSTAPP0006Tests: XCTestCase {
         XCTAssertEqual(unchanged.id, boot.configurationSnapshotID)
     }
 
+    func testRecoveryDoesNotPublishAReportReturnedAfterItsDeadline() async throws {
+        let fixture = try Fixture()
+        let clock = AdjustableLifecycleClock()
+        let recovery = RecoveryGate(report: try fixture.report())
+        let lifecycle = try fixture.lifecycle(recovery: recovery, clock: clock)
+        let boot = Task { try await lifecycle.resume() }
+        await recovery.waitUntilEntered()
+        clock.set(30_000_000_010)
+        await recovery.release()
+
+        let result = try await boot.value
+        XCTAssertEqual(result.recovery, .unavailable(.deadlineExceeded))
+        XCTAssertTrue(result.recoveryReport.isPendingRecovery)
+        XCTAssertNotNil(result.launchState.firstLaunch)
+    }
+
+    func testSavedScopeIsObservedBeforeRecoveryBegins() async throws {
+        let fixture = try Fixture()
+        let target = try fixture.snapshot(fixture.accountScope(), revision: 3)
+        let reference = try M01LastGoodScope(settingScope: target.scope, schemaVersion: 1, revision: target.revision)
+        let state = try M01LaunchState(firstLaunch: fixture.date, hasCompletedOnboarding: true, lastGoodScope: reference)
+        await fixture.configuration.seed(try fixture.snapshot(fixture.installationScope, revision: 4, state: state))
+        await fixture.configuration.seed(target)
+        let recovery = RecoveryGate(report: try fixture.report())
+        let lifecycle = try fixture.lifecycle(recovery: recovery)
+        let boot = Task { try await lifecycle.resume() }
+        await recovery.waitUntilEntered()
+        let readsBeforeRecovery = await fixture.configuration.snapshotReadCount()
+        await recovery.release()
+
+        XCTAssertGreaterThanOrEqual(readsBeforeRecovery, 2)
+        let result = try await boot.value
+        XCTAssertEqual(result.restoration, .available(target.id))
+        XCTAssertEqual(result.launchState, state)
+    }
+
     func testRecoveryPendingIsReportedSeparatelyFromOnboardingCompletion() async throws {
         let fixture = try Fixture()
         let pendingReport = try fixture.report(coverage: .incomplete(.unavailable))
@@ -565,14 +601,15 @@ private struct Fixture {
         )
     }
 
-    func lifecycle(recovery: any ResourceRecoveryCoordinatorPort) throws -> AppShellLifecycle {
+    func lifecycle(recovery: any ResourceRecoveryCoordinatorPort,
+                   clock: any MonotonicClock = LifecycleClock()) throws -> AppShellLifecycle {
         try AppShellLifecycle(
             installationID: installationID,
             configuration: configuration,
             launchStatePersistence: configuration,
             launchVault: EmptyLifecycleVault(),
             recoveryCoordinator: recovery,
-            clock: LifecycleClock(),
+            clock: clock,
             now: { date },
             makeOperationID: { ids.next() }
         )
@@ -820,6 +857,14 @@ private final class UUIDSequence: @unchecked Sendable {
 
 private struct LifecycleClock: MonotonicClock {
     func now() -> MonotonicInstant { MonotonicInstant(uptimeNanoseconds: 10) }
+}
+
+private final class AdjustableLifecycleClock: MonotonicClock, @unchecked Sendable {
+    private let lock = NSLock()
+    private var uptime: UInt64 = 10
+
+    func set(_ value: UInt64) { lock.withLock { uptime = value } }
+    func now() -> MonotonicInstant { lock.withLock { MonotonicInstant(uptimeNanoseconds: uptime) } }
 }
 
 private func lifecycleFailure(_ code: FailureCode, scope: Scope) -> Failure {

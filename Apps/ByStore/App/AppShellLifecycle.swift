@@ -81,13 +81,13 @@ public struct AppShellLifecycleMutation: Hashable, Sendable,
 /// M01 lifecycle owner over the immutable M02 configuration port and its narrow launch-state
 /// persistence operation. It does not own routes, UI, recovery registration, or recovery effects.
 public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConvertible {
-    private let installationID: InstallationID
+    nonisolated let installationID: InstallationID
     private let installationScope: SettingScope
     private let configuration: any ConfigurationPort
     private let launchStatePersistence: any M01LaunchStatePersistencePort
     private let identityHygiene: FirstLaunchIdentityHygiene
     private let recoveryCoordinator: any ResourceRecoveryCoordinatorPort
-    private let clock: any MonotonicClock
+    nonisolated let clock: any MonotonicClock
     private let now: @Sendable () -> Date
     private let makeOperationID: @Sendable () -> UUID
     private let operationLifetime: TimeInterval
@@ -130,33 +130,35 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
     /// an absent first-launch marker. Recovery and exact last-good validation run independently
     /// on each boot. Onboarding completion never confers readiness.
     public func bootstrap(_ launch: LaunchInput) async throws -> AppShellLifecycleSnapshot {
-        let operationID = try beginBootstrapOperation()
-        let snapshot = try await performBootstrap(launch, operationID: operationID)
-        try checkBootstrapOperation(operationID)
-        return snapshot
+        try await bootstrap(launch, before: nil)
     }
 
     public func resume() async throws -> AppShellLifecycleSnapshot {
-        let operationID = try beginBootstrapOperation()
-        let snapshot = try await performBootstrap(
-            LaunchInput(sceneReason: .sceneConnection),
-            operationID: operationID
-        )
-        try checkBootstrapOperation(operationID)
+        try await bootstrap(LaunchInput(sceneReason: .sceneConnection))
+    }
+
+    /// The startup owner supplies the same absolute deadline across storage and lifecycle reads.
+    func bootstrap(_ launch: LaunchInput, before deadline: MonotonicDeadline?) async throws -> AppShellLifecycleSnapshot {
+        try checkCancellation()
+        let operationID = UUID()
+        activeBootstrapOperationID = operationID
+        let snapshot = try await performBootstrap(launch, operationID: operationID, deadline: deadline)
+        try checkBootstrapOperation(operationID, before: deadline)
         return snapshot
     }
 
     private func performBootstrap(
         _ launch: LaunchInput,
-        operationID: UUID
+        operationID: UUID,
+        deadline: MonotonicDeadline?
     ) async throws -> AppShellLifecycleSnapshot {
-        try checkBootstrapOperation(operationID)
+        try checkBootstrapOperation(operationID, before: deadline)
         var current = try await configuration.snapshot(installationScope)
-        try checkBootstrapOperation(operationID)
+        try checkBootstrapOperation(operationID, before: deadline)
         try validateInstallationSnapshot(current)
 
         let identity = try await identityHygiene.observe(current, operationID: OperationID(operationID))
-        try checkBootstrapOperation(operationID)
+        try checkBootstrapOperation(operationID, before: deadline)
 
         if identity.isFirstLaunch {
             let previous = current.applicationLaunchState
@@ -167,82 +169,65 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
             )
             current = try await persist(initial, basedOn: current.id)
             // A committed marker remains durable if this observer retires before recovery.
-            try checkBootstrapOperation(operationID)
+            try checkBootstrapOperation(operationID, before: deadline)
+        }
+
+        // Resolve the historical reference before recovery, then revalidate it before delivery.
+        let reference = current.applicationLaunchState?.lastGoodScope
+        if let reference {
+            _ = try await restorationStatus(for: reference)
+            try checkBootstrapOperation(operationID, before: deadline)
+            let confirmed = try await configuration.snapshot(installationScope)
+            try checkBootstrapOperation(operationID, before: deadline)
+            try checkUnchangedBootstrapSnapshot(current, confirmed)
         }
 
         let report: ResourceRecoveryReport
         do {
-            let deadline = try MonotonicDeadline.after(
-                nanoseconds: recoveryLifetimeNanoseconds,
-                using: clock
-            )
+            let recoveryLimit = try MonotonicDeadline.after(nanoseconds: recoveryLifetimeNanoseconds, using: clock)
+            let recoveryDeadline = deadline.map { $0.instant < recoveryLimit.instant ? $0 : recoveryLimit }
+                ?? recoveryLimit
+            try checkBootstrapOperation(operationID, before: recoveryDeadline)
             report = try await recoveryCoordinator.recover(
-                ResourceRecoveryRequest(installationID: installationID, deadline: deadline)
+                ResourceRecoveryRequest(installationID: installationID, deadline: recoveryDeadline)
             )
-        } catch let failure as Failure where failure.code == .cancelled {
-            try checkBootstrapOperation(operationID)
-            throw failure
-        } catch let failure as Failure {
-            try checkBootstrapOperation(operationID)
-            let fresh = try await configuration.snapshot(installationScope)
-            try checkBootstrapOperation(operationID)
-            try checkSameSnapshot(current.id, fresh)
-            return try lifecycleSnapshot(
-                launch,
-                current: fresh,
-                identity: identity,
-                restoration: .unavailable(failure.code),
-                recovery: .unavailable(failure.code),
-                report: try emptyRecoveryReport(coverage: .incomplete(.unavailable))
-            )
+            try checkBootstrapOperation(operationID, before: recoveryDeadline)
         } catch {
-            try checkBootstrapOperation(operationID)
+            // A stale or cancelled bootstrap must not use a recovery result or start another read.
+            try checkBootstrapOperation(operationID, before: deadline)
+            if let failure = error as? Failure, failure.code == .cancelled { throw failure }
+            if error is CancellationError {
+                throw AppShellLifecycleFailure.make(.cancelled, scope: installationScope.identity)
+            }
+            let code = (error as? Failure)?.code ?? .unavailable
             let fresh = try await configuration.snapshot(installationScope)
-            try checkBootstrapOperation(operationID)
-            try checkSameSnapshot(current.id, fresh)
+            try checkBootstrapOperation(operationID, before: deadline)
+            try checkUnchangedBootstrapSnapshot(current, fresh)
             return try lifecycleSnapshot(
                 launch,
                 current: fresh,
                 identity: identity,
-                restoration: .unavailable(.unavailable),
-                recovery: .unavailable(.unavailable),
+                restoration: .unavailable(code),
+                recovery: .unavailable(code),
                 report: try emptyRecoveryReport(coverage: .incomplete(.unavailable))
             )
         }
 
-        try checkBootstrapOperation(operationID)
         guard report.installationID == installationID else {
-            throw AppShellLifecycleFailure.make(.integrityFailure, operationID: nil, scope: installationScope.identity)
+            throw AppShellLifecycleFailure.make(.integrityFailure, scope: installationScope.identity)
         }
         let recoveryStatus: AppShellRecoveryStatus = report.isPendingRecovery ? .pending : .complete
 
         var fresh = try await configuration.snapshot(installationScope)
-        try checkBootstrapOperation(operationID)
-        try checkSameSnapshot(current.id, fresh)
-        var restoration = try await restorationStatus(for: current.applicationLaunchState?.lastGoodScope)
-        try checkBootstrapOperation(operationID)
-
-        // A suspension during scope read may coincide with a global configuration edit. Do not
-        // publish a lifecycle projection whose launch state came from an obsolete revision.
-        fresh = try await configuration.snapshot(installationScope)
-        try checkBootstrapOperation(operationID)
-        try checkSameSnapshot(current.id, fresh)
-        if fresh.applicationLaunchState?.lastGoodScope != current.applicationLaunchState?.lastGoodScope {
-            restoration = .stale
-        } else if let reference = fresh.applicationLaunchState?.lastGoodScope {
-            // The global read above is an asynchronous suspension during which the target scope
-            // could advance. Revalidate it after that read. Availability is an observation at
-            // this exact M02 target snapshot, not an indefinitely valid restoration capability.
-            restoration = try await restorationStatus(for: reference)
-            try checkBootstrapOperation(operationID)
-
-            // The target read above is also an asynchronous suspension. Confirm that the
-            // installation snapshot is still the same immutable revision after it, so this
-            // projection cannot combine the earlier launch metadata with a later scope result.
-            // A change after this observation boundary belongs to a later lifecycle read.
+        try checkBootstrapOperation(operationID, before: deadline)
+        try checkUnchangedBootstrapSnapshot(current, fresh)
+        let restoration = try await restorationStatus(for: reference)
+        try checkBootstrapOperation(operationID, before: deadline)
+        if reference != nil {
+            // The target read suspended. Confirm the installation snapshot still binds this result.
             let confirmed = try await configuration.snapshot(installationScope)
-            try checkBootstrapOperation(operationID)
-            try checkSameSnapshot(current.id, confirmed)
+            try checkBootstrapOperation(operationID, before: deadline)
+            try checkUnchangedBootstrapSnapshot(current, confirmed)
             fresh = confirmed
         }
         return try lifecycleSnapshot(
@@ -406,17 +391,20 @@ public actor AppShellLifecycle: CustomStringConvertible, CustomDebugStringConver
         }
     }
 
-    private func beginBootstrapOperation() throws -> UUID {
-        try checkCancellation()
-        let operationID = UUID()
-        activeBootstrapOperationID = operationID
-        return operationID
-    }
-
-    private func checkBootstrapOperation(_ operationID: UUID) throws {
+    private func checkBootstrapOperation(_ operationID: UUID, before deadline: MonotonicDeadline?) throws {
         try checkCancellation()
         guard activeBootstrapOperationID == operationID else {
             throw AppShellLifecycleFailure.make(.staleGeneration, scope: installationScope.identity)
+        }
+        if let deadline, deadline.isExpired(at: clock.now()) {
+            throw AppShellLifecycleFailure.make(.deadlineExceeded, scope: installationScope.identity)
+        }
+    }
+
+    private func checkUnchangedBootstrapSnapshot(_ expected: ConfigSnapshot, _ actual: ConfigSnapshot) throws {
+        try checkSameSnapshot(expected.id, actual)
+        guard actual == expected else {
+            throw AppShellLifecycleFailure.make(.integrityFailure, scope: installationScope.identity)
         }
     }
 
