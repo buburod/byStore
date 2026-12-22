@@ -1434,6 +1434,10 @@ typealias ScopedInstalledAppsScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
 ) -> InstalledAppsView
 
+typealias ScopedDeviceSetupScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> DeviceSetupView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1444,6 +1448,7 @@ struct SceneRouterView: View {
     private let makePortalResourcesScreen: ScopedPortalResourcesScreen?
     private let makeCatalogScreen: ScopedCatalogScreen?
     private let makeInstalledAppsScreen: ScopedInstalledAppsScreen?
+    private let makeDeviceSetupScreen: ScopedDeviceSetupScreen?
 
     init(
         appShell: any AppShellPort,
@@ -1456,7 +1461,8 @@ struct SceneRouterView: View {
         makeIdentityScreen: ScopedIdentityScreen? = nil,
         makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil,
         makeCatalogScreen: ScopedCatalogScreen? = nil,
-        makeInstalledAppsScreen: ScopedInstalledAppsScreen? = nil
+        makeInstalledAppsScreen: ScopedInstalledAppsScreen? = nil,
+        makeDeviceSetupScreen: ScopedDeviceSetupScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1470,6 +1476,7 @@ struct SceneRouterView: View {
         self.makePortalResourcesScreen = makePortalResourcesScreen
         self.makeCatalogScreen = makeCatalogScreen
         self.makeInstalledAppsScreen = makeInstalledAppsScreen
+        self.makeDeviceSetupScreen = makeDeviceSetupScreen
     }
 
     var body: some View {
@@ -1611,6 +1618,13 @@ struct SceneRouterView: View {
                     router?.identityDecisionScene
                 })
                 .accessibilityIdentifier("scene-router-installed-apps")
+            }
+
+            if let makeDeviceSetupScreen, router.screen == .ready || router.screen == .empty || router.screen == .unavailable {
+                NavigationLink("Device Setup", destination: makeDeviceSetupScreen { [weak router] in
+                    router?.identityDecisionScene
+                })
+                .accessibilityIdentifier("scene-router-device-setup")
             }
 
             if router.screen == .unavailable || isFailure(router.screen) {

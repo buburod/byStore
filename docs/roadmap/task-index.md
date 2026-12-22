@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2570 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 255 DRAFT, 34 READY, 0 IN_PROGRESS, 105 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 255 DRAFT, 33 READY, 0 IN_PROGRESS, 106 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 71 NOT_RUN, 0 IN_PROGRESS, 25 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 25.
+Validation totals are 70 NOT_RUN, 0 IN_PROGRESS, 26 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 26.
 
-42 committed historical positions. 34 tasks are READY. 37 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 33 tasks are READY. 36 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -130,7 +130,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 103 | [BST-APP-0009](tasks-001-038.md#bst-app-0009) | [RUN-022](execution.md#run-022) | Onboarding pages and replay | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 104 | [BST-APP-0010](tasks-001-038.md#bst-app-0010) | [RUN-022](execution.md#run-022) | Deep-link installation | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 105 | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [RUN-023](execution.md#run-023) | Present per-bundle customization and profile editors | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 106 | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [RUN-023](execution.md#run-023) | Present pairing, route and backend readiness tools | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 106 | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [RUN-023](execution.md#run-023) | Present pairing, route and backend readiness tools | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 107 | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [RUN-023](execution.md#run-023) | Present backup/restore, activation and transfer recovery | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 108 | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [RUN-023](execution.md#run-023) | Present JIT, DDI and server diagnostics | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 109 | [BST-APP-0011](tasks-001-038.md#bst-app-0011) | [RUN-024](execution.md#run-024) | View app and shortcut donation | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -374,7 +374,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 347 | [BST-PRV-0007](tasks-120-157.md#bst-prv-0007) | [RUN-154](execution.md#run-154) | Profile dump/install/remove | M07 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 348 | [BST-DIA-0009](tasks-274-313.md#bst-dia-0009) | [RUN-155](execution.md#run-155) | Profile diagnostics export | M18 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 349 | [BST-VAL-0023](tasks-314-351.md#bst-val-0023) | [RUN-156](execution.md#run-156) | Budget, cellular and notification regressions | M14 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | WAITING | N/A | N/A |
-| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 22 | NOT_RUN | N/A | N/A | N/A |
+| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 21 | NOT_RUN | N/A | N/A | N/A |
 | 351 | [BST-BAK-0004](tasks-197-233.md#bst-bak-0004) | [RUN-158](execution.md#run-158) | Implement isolated helper launch and foreground continuation | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | N/A | WAITING |
 | 352 | [BST-BAK-0008](tasks-234-273.md#bst-bak-0008) | [RUN-159](execution.md#run-159) | App-data manual backup | M12 | DRAFT | BLOCKED | false | 8 | NOT_RUN | N/A | WAITING | N/A |
 | 353 | [BST-BAK-0011](tasks-234-273.md#bst-bak-0011) | [RUN-159](execution.md#run-159) | Manual app-data restore | M12 | DRAFT | BLOCKED | false | 7 | NOT_RUN | N/A | WAITING | N/A |
