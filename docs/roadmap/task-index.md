@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2570 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 255 DRAFT, 33 READY, 0 IN_PROGRESS, 106 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 255 DRAFT, 32 READY, 0 IN_PROGRESS, 107 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 70 NOT_RUN, 0 IN_PROGRESS, 26 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 26.
+Validation totals are 69 NOT_RUN, 0 IN_PROGRESS, 27 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 27.
 
-42 committed historical positions. 33 tasks are READY. 36 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 32 tasks are READY. 35 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -131,7 +131,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 104 | [BST-APP-0010](tasks-001-038.md#bst-app-0010) | [RUN-022](execution.md#run-022) | Deep-link installation | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 105 | [BST-APP-0023](tasks-001-038.md#bst-app-0023) | [RUN-023](execution.md#run-023) | Present per-bundle customization and profile editors | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 106 | [BST-APP-0024](tasks-001-038.md#bst-app-0024) | [RUN-023](execution.md#run-023) | Present pairing, route and backend readiness tools | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 107 | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [RUN-023](execution.md#run-023) | Present backup/restore, activation and transfer recovery | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 107 | [BST-APP-0025](tasks-001-038.md#bst-app-0025) | [RUN-023](execution.md#run-023) | Present backup/restore, activation and transfer recovery | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 108 | [BST-APP-0026](tasks-001-038.md#bst-app-0026) | [RUN-023](execution.md#run-023) | Present JIT, DDI and server diagnostics | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 109 | [BST-APP-0011](tasks-001-038.md#bst-app-0011) | [RUN-024](execution.md#run-024) | View app and shortcut donation | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 110 | [BST-APP-0012](tasks-001-038.md#bst-app-0012) | [RUN-024](execution.md#run-024) | Themes and alternate byStore icon | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -390,7 +390,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
-| 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 18 | NOT_RUN | N/A | N/A | N/A |
+| 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 17 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
 | 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | WAITING | N/A |
 | 369 | [BST-VAL-0029](tasks-314-351.md#bst-val-0029) | [RUN-167](execution.md#run-167) | Qualify G03: Anisette | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |

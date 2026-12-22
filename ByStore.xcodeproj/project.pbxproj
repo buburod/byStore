@@ -96,6 +96,10 @@
 		A02300000000000000000006 /* BundleCustomizationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02300000000000000000002 /* BundleCustomizationModel.swift */; };
 		A02300000000000000000007 /* BundleEditorDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02300000000000000000003 /* BundleEditorDocument.swift */; };
 		A02300000000000000000008 /* BSTAPP0023Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02300000000000000000004 /* BSTAPP0023Tests.swift */; };
+		A02500000000000000000005 /* BackupManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02500000000000000000001 /* BackupManagementView.swift */; };
+		A02500000000000000000006 /* BackupManagementModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02500000000000000000002 /* BackupManagementModel.swift */; };
+		A02500000000000000000007 /* BackupManagementContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02500000000000000000003 /* BackupManagementContracts.swift */; };
+		A02500000000000000000008 /* BSTAPP0025Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02500000000000000000004 /* BSTAPP0025Tests.swift */; };
 		A02400000000000000000006 /* DeviceSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02400000000000000000001 /* DeviceSetupView.swift */; };
 		A02400000000000000000007 /* DeviceSetupModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02400000000000000000002 /* DeviceSetupModel.swift */; };
 		A02400000000000000000008 /* DeviceSetupContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02400000000000000000003 /* DeviceSetupContracts.swift */; };
@@ -237,6 +241,10 @@
 		A02300000000000000000002 /* BundleCustomizationModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BundleCustomizationModel.swift; sourceTree = "<group>"; };
 		A02300000000000000000003 /* BundleEditorDocument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BundleEditorDocument.swift; sourceTree = "<group>"; };
 		A02300000000000000000004 /* BSTAPP0023Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0023Tests.swift; sourceTree = "<group>"; };
+		A02500000000000000000001 /* BackupManagementView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupManagementView.swift; sourceTree = "<group>"; };
+		A02500000000000000000002 /* BackupManagementModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupManagementModel.swift; sourceTree = "<group>"; };
+		A02500000000000000000003 /* BackupManagementContracts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupManagementContracts.swift; sourceTree = "<group>"; };
+		A02500000000000000000004 /* BSTAPP0025Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0025Tests.swift; sourceTree = "<group>"; };
 		A02400000000000000000001 /* DeviceSetupView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceSetupView.swift; sourceTree = "<group>"; };
 		A02400000000000000000002 /* DeviceSetupModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceSetupModel.swift; sourceTree = "<group>"; };
 		A02400000000000000000003 /* DeviceSetupContracts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceSetupContracts.swift; sourceTree = "<group>"; };
@@ -480,6 +488,7 @@
 				A02100000000000000000003 /* BSTAPP0021Tests.swift */,
 				A02200000000000000000005 /* BSTAPP0022Tests.swift */,
 				A02300000000000000000004 /* BSTAPP0023Tests.swift */,
+				A02500000000000000000004 /* BSTAPP0025Tests.swift */,
 				A02400000000000000000005 /* BSTAPP0024Tests.swift */,
 			);
 			name = UI;
@@ -496,6 +505,7 @@
 				A02000000000000000000007 /* Browse */,
 				A0220000000000000000000B /* InstalledApps */,
 				A02300000000000000000009 /* AppCustomization */,
+				A02500000000000000000009 /* Backups */,
 				A0240000000000000000000B /* DeviceSetup */,
 				A03800000000000000000102 /* Configuration */,
 				A03800000000000000000103 /* Resources */,
@@ -571,6 +581,7 @@
 		};
 		A0220000000000000000000B /* InstalledApps */ = {isa = PBXGroup; children = (A02200000000000000000001 /* InstalledAppsView.swift */, A02200000000000000000002 /* InstalledAppsPresentation.swift */, A02200000000000000000003 /* InstalledAppsModel.swift */, A02200000000000000000004 /* InstalledOperationsModel.swift */, ); name = InstalledApps; path = Features/InstalledApps; sourceTree = "<group>"; };
 		A02300000000000000000009 /* AppCustomization */ = {isa = PBXGroup; children = (A02300000000000000000001 /* BundleCustomizationView.swift */, A02300000000000000000002 /* BundleCustomizationModel.swift */, A02300000000000000000003 /* BundleEditorDocument.swift */, ); name = AppCustomization; path = Features/AppCustomization; sourceTree = "<group>"; };
+		A02500000000000000000009 /* Backups */ = {isa = PBXGroup; children = (A02500000000000000000001 /* BackupManagementView.swift */, A02500000000000000000002 /* BackupManagementModel.swift */, A02500000000000000000003 /* BackupManagementContracts.swift */, ); name = Backups; path = Features/Backups; sourceTree = "<group>"; };
 		A0240000000000000000000B /* DeviceSetup */ = {isa = PBXGroup; children = (A02400000000000000000001 /* DeviceSetupView.swift */, A02400000000000000000002 /* DeviceSetupModel.swift */, A02400000000000000000003 /* DeviceSetupContracts.swift */, A02400000000000000000004 /* DeviceSetupPairing.swift */, ); name = DeviceSetup; path = Features/Onboarding; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
@@ -823,6 +834,7 @@
 				A02100000000000000000006 /* BSTAPP0021Tests.swift in Sources */,
 				A0220000000000000000000A /* BSTAPP0022Tests.swift in Sources */,
 				A02300000000000000000008 /* BSTAPP0023Tests.swift in Sources */,
+				A02500000000000000000008 /* BSTAPP0025Tests.swift in Sources */,
 				A0240000000000000000000A /* BSTAPP0024Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -854,6 +866,9 @@
 				A02300000000000000000007 /* BundleEditorDocument.swift in Sources */,
 				A02300000000000000000006 /* BundleCustomizationModel.swift in Sources */,
 				A02300000000000000000005 /* BundleCustomizationView.swift in Sources */,
+				A02500000000000000000005 /* BackupManagementView.swift in Sources */,
+				A02500000000000000000006 /* BackupManagementModel.swift in Sources */,
+				A02500000000000000000007 /* BackupManagementContracts.swift in Sources */,
 				A02400000000000000000009 /* DeviceSetupPairing.swift in Sources */,
 				A02400000000000000000008 /* DeviceSetupContracts.swift in Sources */,
 				A02400000000000000000007 /* DeviceSetupModel.swift in Sources */,
