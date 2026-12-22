@@ -74,6 +74,11 @@
 		A02100000000000000000004 /* AppMediaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02100000000000000000001 /* AppMediaView.swift */; };
 		A02100000000000000000005 /* AppMediaModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02100000000000000000002 /* AppMediaModel.swift */; };
 		A02100000000000000000006 /* BSTAPP0021Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02100000000000000000003 /* BSTAPP0021Tests.swift */; };
+		A02200000000000000000006 /* InstalledAppsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02200000000000000000001 /* InstalledAppsView.swift */; };
+		A02200000000000000000007 /* InstalledAppsPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02200000000000000000002 /* InstalledAppsPresentation.swift */; };
+		A02200000000000000000008 /* InstalledAppsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02200000000000000000003 /* InstalledAppsModel.swift */; };
+		A02200000000000000000009 /* InstalledOperationsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02200000000000000000004 /* InstalledOperationsModel.swift */; };
+		A0220000000000000000000A /* BSTAPP0022Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02200000000000000000005 /* BSTAPP0022Tests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -188,6 +193,11 @@
 		A02100000000000000000001 /* AppMediaView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppMediaView.swift; sourceTree = "<group>"; };
 		A02100000000000000000002 /* AppMediaModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppMediaModel.swift; sourceTree = "<group>"; };
 		A02100000000000000000003 /* BSTAPP0021Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0021Tests.swift; sourceTree = "<group>"; };
+		A02200000000000000000001 /* InstalledAppsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstalledAppsView.swift; sourceTree = "<group>"; };
+		A02200000000000000000002 /* InstalledAppsPresentation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstalledAppsPresentation.swift; sourceTree = "<group>"; };
+		A02200000000000000000003 /* InstalledAppsModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstalledAppsModel.swift; sourceTree = "<group>"; };
+		A02200000000000000000004 /* InstalledOperationsModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstalledOperationsModel.swift; sourceTree = "<group>"; };
+		A02200000000000000000005 /* BSTAPP0022Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0022Tests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -411,6 +421,7 @@
 				A01900000000000000000003 /* BSTAPP0019Tests.swift */,
 				A02000000000000000000003 /* BSTAPP0020Tests.swift */,
 				A02100000000000000000003 /* BSTAPP0021Tests.swift */,
+				A02200000000000000000005 /* BSTAPP0022Tests.swift */,
 			);
 			name = UI;
 			path = UI;
@@ -424,6 +435,7 @@
 				D017A0000000000000000003 /* Settings */,
 				A01800000000000000000007 /* PortalTools */,
 				A02000000000000000000007 /* Browse */,
+				A0220000000000000000000B /* InstalledApps */,
 				A03800000000000000000102 /* Configuration */,
 				A03800000000000000000103 /* Resources */,
 			);
@@ -496,6 +508,7 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		A0220000000000000000000B /* InstalledApps */ = {isa = PBXGroup; children = (A02200000000000000000001 /* InstalledAppsView.swift */, A02200000000000000000002 /* InstalledAppsPresentation.swift */, A02200000000000000000003 /* InstalledAppsModel.swift */, A02200000000000000000004 /* InstalledOperationsModel.swift */, ); name = InstalledApps; path = Features/InstalledApps; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -740,6 +753,7 @@
 				A01900000000000000000006 /* BSTAPP0019Tests.swift in Sources */,
 				A02000000000000000000006 /* BSTAPP0020Tests.swift in Sources */,
 				A02100000000000000000006 /* BSTAPP0021Tests.swift in Sources */,
+				A0220000000000000000000A /* BSTAPP0022Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -766,6 +780,10 @@
 				A02000000000000000000004 /* CatalogView.swift in Sources */,
 				A02100000000000000000004 /* AppMediaView.swift in Sources */,
 				A02100000000000000000005 /* AppMediaModel.swift in Sources */,
+				A02200000000000000000006 /* InstalledAppsView.swift in Sources */,
+				A02200000000000000000007 /* InstalledAppsPresentation.swift in Sources */,
+				A02200000000000000000008 /* InstalledAppsModel.swift in Sources */,
+				A02200000000000000000009 /* InstalledOperationsModel.swift in Sources */,
 				A02000000000000000000005 /* CatalogPresentationModel.swift in Sources */,
 				B016A0000000000000000001 /* AccountView.swift in Sources */,
 				A05C00000000000000000005 /* AppComposition.swift in Sources */,

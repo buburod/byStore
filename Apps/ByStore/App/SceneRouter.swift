@@ -162,11 +162,13 @@ struct SceneDecisionAssignment: Hashable, Sendable {
     let providerDisclosure: RemoteProviderDisclosure?
     let identityDisclosure: IdentityDecisionDisclosure?
     let catalogDisclosure: CatalogDecisionDisclosure?
+    let installedDisclosure: InstalledOperationDisclosure?
 
     init(
         request: DecisionRequest, sceneID: ScenePresentationID, registration: SceneRegistrationIdentity,
         presentationID: DecisionPresentationIdentity, providerDisclosure: RemoteProviderDisclosure? = nil,
-        identityDisclosure: IdentityDecisionDisclosure? = nil, catalogDisclosure: CatalogDecisionDisclosure? = nil
+        identityDisclosure: IdentityDecisionDisclosure? = nil, catalogDisclosure: CatalogDecisionDisclosure? = nil,
+        installedDisclosure: InstalledOperationDisclosure? = nil
     ) {
         self.request = request
         self.sceneID = sceneID
@@ -175,6 +177,7 @@ struct SceneDecisionAssignment: Hashable, Sendable {
         self.providerDisclosure = providerDisclosure
         self.identityDisclosure = identityDisclosure
         self.catalogDisclosure = catalogDisclosure
+        self.installedDisclosure = installedDisclosure
     }
 }
 
@@ -228,6 +231,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         let providerDisclosure: RemoteProviderDisclosure?
         let identityDisclosure: IdentityDecisionDisclosure?
         let catalogDisclosure: CatalogDecisionDisclosure?
+        let installedDisclosure: InstalledOperationDisclosure?
         let fence: SceneDecisionFence?
         let token: UUID
         let order: UInt64
@@ -405,9 +409,20 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
 
     func requestCatalog(_ request: DecisionRequest, disclosure: CatalogDecisionDisclosure, scene: IdentityDecisionScene,
                         validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        try await requestScopedScreen(request, catalog: disclosure, scene: scene, validity: validity)
+    }
+
+    func requestInstalled(_ request: DecisionRequest, disclosure: InstalledOperationDisclosure, scene: IdentityDecisionScene,
+                          validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        try await requestScopedScreen(request, installed: disclosure, scene: scene, validity: validity)
+    }
+
+    private func requestScopedScreen(_ request: DecisionRequest, catalog: CatalogDecisionDisclosure? = nil,
+                                     installed: InstalledOperationDisclosure? = nil, scene: IdentityDecisionScene,
+                                     validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         let fence = SceneDecisionFence(scene: scene, validity: validity)
-        let answer = try await self.request(request, disclosure: nil, catalogDisclosure: disclosure,
-            fence: fence, interaction: .foreground)
+        let answer = try await self.request(request, disclosure: nil, catalogDisclosure: catalog,
+            installedDisclosure: installed, fence: fence, interaction: .foreground)
         guard !Task.isCancelled, isCurrent(fence) else {
             throw SceneRouterFailure.cancelled(operationID: request.operationID, attemptID: request.attemptID)
         }
@@ -428,6 +443,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         disclosure: RemoteProviderDisclosure?,
         identityDisclosure: IdentityDecisionDisclosure? = nil,
         catalogDisclosure: CatalogDecisionDisclosure? = nil,
+        installedDisclosure: InstalledOperationDisclosure? = nil,
         fence: SceneDecisionFence? = nil,
         interaction: InteractionPolicy
     ) async throws -> DecisionAnswer {
@@ -478,6 +494,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                     providerDisclosure: disclosure,
                     identityDisclosure: identityDisclosure,
                     catalogDisclosure: catalogDisclosure,
+                    installedDisclosure: installedDisclosure,
                     fence: fence,
                     token: token,
                     order: order,
@@ -687,7 +704,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 presentationID: DecisionPresentationIdentity(),
                 providerDisclosure: current.providerDisclosure,
                 identityDisclosure: current.identityDisclosure,
-                catalogDisclosure: current.catalogDisclosure
+                catalogDisclosure: current.catalogDisclosure,
+                installedDisclosure: current.installedDisclosure
             )
             current.assignment = assignment
             scene.assignedDecisionID = waiter.request.id
@@ -1251,6 +1269,10 @@ typealias ScopedCatalogScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
 ) -> CatalogView
 
+typealias ScopedInstalledAppsScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> InstalledAppsView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1260,6 +1282,7 @@ struct SceneRouterView: View {
     private let makeIdentityScreen: ScopedIdentityScreen?
     private let makePortalResourcesScreen: ScopedPortalResourcesScreen?
     private let makeCatalogScreen: ScopedCatalogScreen?
+    private let makeInstalledAppsScreen: ScopedInstalledAppsScreen?
 
     init(
         appShell: any AppShellPort,
@@ -1268,7 +1291,8 @@ struct SceneRouterView: View {
         launchReason: LaunchReason = .processStart,
         makeIdentityScreen: ScopedIdentityScreen? = nil,
         makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil,
-        makeCatalogScreen: ScopedCatalogScreen? = nil
+        makeCatalogScreen: ScopedCatalogScreen? = nil,
+        makeInstalledAppsScreen: ScopedInstalledAppsScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1279,6 +1303,7 @@ struct SceneRouterView: View {
         self.makeIdentityScreen = makeIdentityScreen
         self.makePortalResourcesScreen = makePortalResourcesScreen
         self.makeCatalogScreen = makeCatalogScreen
+        self.makeInstalledAppsScreen = makeInstalledAppsScreen
     }
 
     var body: some View {
@@ -1324,6 +1349,7 @@ struct SceneRouterView: View {
                     providerDisclosure: assignment.providerDisclosure,
                     identityDisclosure: assignment.identityDisclosure,
                     catalogDisclosure: assignment.catalogDisclosure,
+                    installedDisclosure: assignment.installedDisclosure,
                     onAnswer: { choice in
                         Task { await router.answerHandler(for: assignment)(choice) }
                     },
@@ -1392,6 +1418,13 @@ struct SceneRouterView: View {
                     router?.identityDecisionScene
                 })
                 .accessibilityIdentifier("scene-router-catalog")
+            }
+
+            if let makeInstalledAppsScreen, router.screen == .ready || router.screen == .empty {
+                NavigationLink("Installed Apps", destination: makeInstalledAppsScreen { [weak router] in
+                    router?.identityDecisionScene
+                })
+                .accessibilityIdentifier("scene-router-installed-apps")
             }
 
             if router.screen == .unavailable || isFailure(router.screen) {
@@ -1523,6 +1556,7 @@ private struct SceneDecisionView: View {
     let providerDisclosure: RemoteProviderDisclosure?
     let identityDisclosure: IdentityDecisionDisclosure?
     let catalogDisclosure: CatalogDecisionDisclosure?
+    let installedDisclosure: InstalledOperationDisclosure?
     let onAnswer: (DecisionChoice) -> Void
     let onDismiss: () -> Void
     @AccessibilityFocusState private var focusedChoice: DecisionChoice?
@@ -1535,7 +1569,7 @@ private struct SceneDecisionView: View {
                         .font(.system(size: 34, weight: .medium))
                         .foregroundColor(Color("BrandBlue"))
                         .accessibilityHidden(true)
-                    Text(identityDisclosure?.title ?? catalogDisclosure?.title ?? "A decision is required")
+                    Text(identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title ?? "A decision is required")
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     if let identityDisclosure {
@@ -1544,6 +1578,10 @@ private struct SceneDecisionView: View {
                         }
                     } else if let catalogDisclosure {
                         ForEach(catalogDisclosure.details, id: \.self) { detail in
+                            Text(verbatim: detail).multilineTextAlignment(.center)
+                        }
+                    } else if let installedDisclosure {
+                        ForEach(installedDisclosure.details, id: \.self) { detail in
                             Text(verbatim: detail).multilineTextAlignment(.center)
                         }
                     } else if let providerDisclosure {
@@ -1561,9 +1599,10 @@ private struct SceneDecisionView: View {
                     }
                     ForEach(request.choices, id: \.self) { choice in
                         let destructive = choice == .approve
-                            && (identityDisclosure?.purpose == .revocation || catalogDisclosure?.isDestructive == true)
+                            && (identityDisclosure?.purpose == .revocation || catalogDisclosure?.isDestructive == true
+                                || installedDisclosure?.isDestructive == true)
                         let label = choice == .approve
-                            ? (identityDisclosure?.title ?? catalogDisclosure?.title ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
+                            ? (identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
                             : choice.sceneLabel
                         Button(label, role: destructive ? .destructive : nil) { onAnswer(choice) }
                             .buttonStyle(.borderedProminent)

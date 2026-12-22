@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2570 implementation, 391 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 256 DRAFT, 40 READY, 0 IN_PROGRESS, 98 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 256 DRAFT, 39 READY, 0 IN_PROGRESS, 99 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 74 NOT_RUN, 0 IN_PROGRESS, 22 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 22.
+Validation totals are 73 NOT_RUN, 0 IN_PROGRESS, 23 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 23.
 
-42 committed historical positions. 40 tasks are READY. 43 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 39 tasks are READY. 42 unfinished tasks have zero pending named implementation outputs.
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -123,7 +123,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 096 | [BST-APP-0019](tasks-001-038.md#bst-app-0019) | [RUN-199](execution.md#run-199) | Present Developer Portal resource tools | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 097 | [BST-APP-0020](tasks-001-038.md#bst-app-0020) | [RUN-019](execution.md#run-019) | Present browse, search, categories and featured releases | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 098 | [BST-APP-0021](tasks-001-038.md#bst-app-0021) | [RUN-019](execution.md#run-019) | Present screenshots, release notes, news and outbound links | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 099 | [BST-APP-0022](tasks-001-038.md#bst-app-0022) | [RUN-019](execution.md#run-019) | Present installed slots, updates and operation outcomes | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 099 | [BST-APP-0022](tasks-001-038.md#bst-app-0022) | [RUN-019](execution.md#run-019) | Present installed slots, updates and operation outcomes | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 100 | [BST-APP-0007](tasks-001-038.md#bst-app-0007) | [RUN-020](execution.md#run-020) | First-launch identity hygiene | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 101 | [BST-APP-0008](tasks-001-038.md#bst-app-0008) | [RUN-020](execution.md#run-020) | Implement ordered startup dependencies and bounded recovery seam | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 102 | [BST-APP-0037](tasks-001-038.md#bst-app-0037) | [RUN-021](execution.md#run-021) | Compose recovery-aware startup and the physical storage authorities | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
@@ -382,7 +382,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 355 | [BST-BAK-0010](tasks-234-273.md#bst-bak-0010) | [RUN-160](execution.md#run-160) | Activation with restore | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 356 | [BST-BAK-0018](tasks-234-273.md#bst-bak-0018) | [RUN-160](execution.md#run-160) | Previous backup recovery and deletion | M12 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 357 | [BST-VAL-0021](tasks-314-351.md#bst-val-0021) | [RUN-161](execution.md#run-161) | Backup/helper/restore and previous-generation regressions | M12 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | WAITING | N/A | N/A |
-| 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 35 | NOT_RUN | N/A | N/A | N/A |
+| 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 34 | NOT_RUN | N/A | N/A | N/A |
 | 359 | [BST-APP-0041](tasks-001-038.md#bst-app-0041) | [RUN-163](execution.md#run-163) | Compose the direct and explicit server developer-tool routes | M01 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | N/A | N/A | N/A |
 | 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
