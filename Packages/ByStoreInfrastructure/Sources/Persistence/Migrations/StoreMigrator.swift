@@ -503,6 +503,12 @@ enum StoreMigrator {
         guard schema.canRead(version: identity.schemaVersion) else {
             return .pending(sourceVersion: identity.schemaVersion)
         }
+        if case .recoveryRequired(_, let sourceVersion) = try reconcilePreservationSnapshotBeforeUpgrade(
+            storeURL: storeURL, migrationDirectoryURL: migrationDirectoryURL, schema: schema,
+            storedVersion: identity.schemaVersion, installationID: installationID, model: model, authority: authority
+        ) {
+            return .pending(sourceVersion: sourceVersion)
+        }
         if identity.schemaVersion == schema.version {
             return try upgradeAdjacentWriterProtocol(
                 from: schema.version - 1, storeURL: storeURL, migrationDirectoryURL: migrationDirectoryURL,
@@ -1980,7 +1986,8 @@ enum StoreMigrator {
            attempt.sourceVersion == attempt.destinationVersion,
            attempt.sourceVersion == schema.version,
            let name = attempt.snapshotName,
-           let digest = attempt.snapshotDigest {
+           name == "snapshot-\(attempt.attemptID.uuidString.lowercased()).sqlite",
+           let digest = attempt.snapshotDigest, digest == attempt.sourceFamilyDigest {
             let snapshotURL = migrationDirectoryURL.appendingPathComponent(name, isDirectory: false)
             let snapshot = StoreMigrationSnapshot(
                 attemptID: attempt.attemptID,
@@ -1992,7 +1999,12 @@ enum StoreMigrator {
             )
             try verifySnapshot(snapshot, schema: schema, installationID: installationID, model: model)
             let snapshotIdentity = try privateStoreIdentity(at: snapshotURL, model: model)
-            guard snapshotIdentity == currentIdentity else {
+            let snapshotContent = try storeContentDigest(at: snapshotURL, model: model)
+            guard attempt.sourceContentDigest.map({ $0 == snapshotContent }) ?? true,
+                  snapshotIdentity == currentIdentity,
+                  sourceStoreMatches(
+                    storeURL, expected: snapshotIdentity, expectedContentDigest: snapshotContent, model: model
+                  ) else {
                 return .recoveryRequired(attemptID: attempt.attemptID, sourceVersion: attempt.sourceVersion)
             }
             _ = try record(attempt, phase: .completed, under: migrationDirectoryURL, authority: authority)
