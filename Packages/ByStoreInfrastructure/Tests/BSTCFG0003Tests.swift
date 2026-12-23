@@ -3427,9 +3427,14 @@ private extension ConfigurationRepositoryFixture {
                 accountID: try XCTUnwrap(state.scope.accountID), revision: AccountRecordRevision(rawValue: state.ownerRevision),
                 generation: try XCTUnwrap(state.generations.account)
             )
+            let identity = try AppleAccountIdentityClaim(
+                realmID: AppleRealmID(rawValue: "synthetic-configuration-tests"),
+                dsid: AppleDSID(rawValue: reference.accountID.rawValue.uuidString)
+            )
             record = try .account(AccountRecord(
                 reference: reference, installationID: installationID, emailLocator: AccountEmailLocator(rawValue: "cfg-fixture@example.invalid"),
-                displayName: "Synthetic Account", verifiedIdentity: nil, status: .unverified, selectedMembership: nil, credentialReference: nil
+                displayName: "Synthetic Account", verifiedIdentity: VerifiedAppleAccountIdentity(claim: identity),
+                status: .verified, selectedMembership: nil, credentialReference: nil
             ))
         case .devices:
             owner = .devices

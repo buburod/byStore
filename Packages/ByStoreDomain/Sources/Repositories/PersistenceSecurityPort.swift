@@ -910,7 +910,7 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
     public let destinationGenerations: ContextGenerations
     /// Store CAS revision frozen when the owner approvals were gathered.
     public let expectedStoreRevision: StoreRevision
-    public let protectedInput: ProtectedTransferInput
+    public let source: AccountTransferPublicationSource
     public let account: OwnerApprovedAccountBatch
     public let provider: OwnerApprovedProviderBatch
     public let identity: OwnerApprovedIdentityBatch
@@ -919,7 +919,7 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
     public let requiredFileReceipts: [FileReceipt]
 
     /// Stable one-use transfer identity. This is distinct from operation and attempt identity.
-    public var transferID: UUID { protectedInput.id }
+    public var transferID: UUID { source.transferID }
 
     public init(
         operation: OperationIdentity,
@@ -927,6 +927,27 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
         destinationGenerations: ContextGenerations,
         expectedStoreRevision: StoreRevision,
         protectedInput: ProtectedTransferInput,
+        account: OwnerApprovedAccountBatch,
+        provider: OwnerApprovedProviderBatch,
+        identity: OwnerApprovedIdentityBatch,
+        requiredVaultReceipts: [VaultReceipt],
+        requiredFileReferences: [ProtectedFileReference] = [],
+        requiredFileReceipts: [FileReceipt] = []
+    ) throws {
+        try self.init(
+            operation: operation, destinationScope: destinationScope, destinationGenerations: destinationGenerations,
+            expectedStoreRevision: expectedStoreRevision, source: .input(protectedInput), account: account,
+            provider: provider, identity: identity, requiredVaultReceipts: requiredVaultReceipts,
+            requiredFileReferences: requiredFileReferences, requiredFileReceipts: requiredFileReceipts
+        )
+    }
+
+    public init(
+        operation: OperationIdentity,
+        destinationScope: Scope,
+        destinationGenerations: ContextGenerations,
+        expectedStoreRevision: StoreRevision,
+        source: AccountTransferPublicationSource,
         account: OwnerApprovedAccountBatch,
         provider: OwnerApprovedProviderBatch,
         identity: OwnerApprovedIdentityBatch,
@@ -947,7 +968,8 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
                   account.scope.generations,
                   destinationGenerations
               ),
-              identity.generations == account.scope.generations,
+              identity.generations == (source.pendingReference == nil ? account.scope.generations : destinationGenerations),
+              account.pendingImport == source.pendingReference,
               identity.scope == destinationScope,
               provider.destinationScope.installationID == destinationScope.installationID,
               provider.destinationScope.owner == .account(destinationAccountID),
@@ -970,7 +992,7 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
         self.destinationScope = destinationScope
         self.destinationGenerations = destinationGenerations
         self.expectedStoreRevision = expectedStoreRevision
-        self.protectedInput = protectedInput
+        self.source = source
         self.account = account
         self.provider = provider
         self.identity = identity
@@ -988,12 +1010,21 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
               expectedStoreRevision.generations == destinationGenerations else {
             throw PersistenceContractFailure.stale(operation, scope: destinationScope)
         }
-        try protectedInput.validate(
-            operation: operation,
-            scope: destinationScope,
-            generations: account.scope.generations,
-            at: now
-        )
+        switch source {
+        case .input(let protectedInput):
+            try protectedInput.validate(operation: operation, scope: destinationScope,
+                                        generations: account.scope.generations, at: now)
+        case .pending(let reference, let deadline):
+            guard !deadline.isExpired(at: now) else {
+                throw PersistenceContractFailure.expired(operation, scope: destinationScope)
+            }
+            guard reference.operation == operation, reference.matchesDestination(account.scope),
+                  reference.candidateID == account.candidateID,
+                  reference.candidateRevision == account.candidateRevision,
+                  account.account.verifiedIdentity != nil, account.account.status == .verified else {
+                throw PersistenceContractFailure.stale(operation, scope: destinationScope)
+            }
+        }
         try account.validate(at: now)
         try provider.validate(at: now)
         try identity.validate(at: now)
@@ -1005,7 +1036,8 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
                   account.scope.generations,
                   destinationGenerations
               ),
-              identity.generations == account.scope.generations,
+              identity.generations == (source.pendingReference == nil ? account.scope.generations : destinationGenerations),
+              account.pendingImport == source.pendingReference,
               identity.scope == destinationScope,
               provider.destinationState.scope == provider.destinationScope,
               provider.destinationState.protectedGenerations == destinationGenerations,
@@ -1018,7 +1050,7 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
 
         let requiredReferences = Set(
             [account.stagedMaterial, identity.stagedKey]
-                + [identity.stagedCertificateMaterial].compactMap { $0 }
+                + [identity.stagedCertificateMaterial, account.account.credentialReference].compactMap { $0 }
                 + [provider.destinationState.adiIdentifierReference, provider.destinationState.adiBlobReference]
                     .compactMap { $0 }
         )

@@ -1107,6 +1107,7 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
     public let memberships: [TeamMembershipSnapshot]
     public let expectedAccountRevision: AccountRecordRevision?
     public let stagedMaterial: SecretRef
+    public let pendingImport: PendingAccountImportReference?
     public let deadline: MonotonicDeadline
 
     public init(
@@ -1119,7 +1120,8 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
         memberships: [TeamMembershipSnapshot],
         expectedAccountRevision: AccountRecordRevision?,
         stagedMaterial: SecretRef,
-        deadline: MonotonicDeadline
+        deadline: MonotonicDeadline,
+        pendingImport: PendingAccountImportReference? = nil
     ) throws {
         guard account.reference.accountID == scope.accountID,
               account.reference.generation == scope.generations.account,
@@ -1140,11 +1142,18 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
            !memberships.contains(where: { $0.reference == selectedMembership }) {
             throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
         }
+        if let pendingImport {
+            guard pendingImport.operation == operation, pendingImport.candidateID == candidateID,
+                  pendingImport.candidateRevision == candidateRevision, pendingImport.matchesDestination(scope),
+                  account.verifiedIdentity != nil, account.status == .verified else {
+                throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+            }
+        }
         try stagedMaterial.validate(
             owner: .accountTransfer,
             purpose: .accountTransfer,
-            scope: scope.scope,
-            generations: scope.generations,
+            scope: pendingImport?.scope ?? scope.scope,
+            generations: pendingImport?.generations ?? scope.generations,
             protectionClass: .transferMaterial
         )
         self.id = id
@@ -1158,6 +1167,7 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
         }
         self.expectedAccountRevision = expectedAccountRevision
         self.stagedMaterial = stagedMaterial
+        self.pendingImport = pendingImport
         self.deadline = deadline
     }
 
@@ -1202,11 +1212,18 @@ public struct OwnerApprovedAccountBatch: Hashable, Sendable, CustomStringConvert
         } else if account.reference.revision.rawValue != 1 {
             throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
         }
+        if let pendingImport {
+            guard pendingImport.operation == operation, pendingImport.candidateID == candidateID,
+                  pendingImport.candidateRevision == candidateRevision, pendingImport.matchesDestination(scope),
+                  account.verifiedIdentity != nil, account.status == .verified else {
+                throw AccountsContractFailure.staleContext(operation: operation, scope: scope.scope)
+            }
+        }
         try stagedMaterial.validate(
             owner: .accountTransfer,
             purpose: .accountTransfer,
-            scope: scope.scope,
-            generations: scope.generations,
+            scope: pendingImport?.scope ?? scope.scope,
+            generations: pendingImport?.generations ?? scope.generations,
             protectionClass: .transferMaterial
         )
     }

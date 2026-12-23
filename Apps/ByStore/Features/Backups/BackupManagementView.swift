@@ -146,7 +146,7 @@ struct BackupManagementView: View {
             case .awaitingOwner:
                 ProgressView("Preparing protected account candidate")
             case .staged:
-                Text("A protected candidate is ready for owner review. Your current account stays in place.")
+                Text("The transfer is pending Apple account verification. Your current account stays in place.")
             case .recoveryRequired:
                 Text("The transfer outcome needs verification. Keep the original operation for owner review.")
                 if model.canInspectTransfer {

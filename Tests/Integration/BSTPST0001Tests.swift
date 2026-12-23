@@ -6,7 +6,7 @@ import XCTest
 final class BSTPST0001Tests: XCTestCase {
     func testTransferPromotionPublishesOwnerApprovedDestinationStateAtomicallyAndReopens() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
-        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let schema = try fixture.makeSchema(version: PrivateStore.certificateRevocationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore()
         _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
@@ -87,11 +87,11 @@ final class BSTPST0001Tests: XCTestCase {
         XCTAssertEqual(reopenedRevision.value, 1)
     }
 
-    func testCurrentWriterTransferUsesOnlyTheExactAdmittedOwnerAttempt() async throws {
+    func testV11TransferUsesOnlyTheExactAdmittedOwnerAttempt() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
         let store = fixture.makeStore()
         let schema = try StoreSchema(
-            id: fixture.schema.id, version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1
+            id: fixture.schema.id, version: PrivateStore.certificateRevocationWriterSchemaVersion, minimumReadableVersion: 1
         )
         guard case .ready = try await store.open(schema) else { return XCTFail("V3 writer did not open.") }
         let checkpoint = try await store.configurationGenerationCheckpoint()
@@ -100,7 +100,7 @@ final class BSTPST0001Tests: XCTestCase {
         let batch = OwnerMutationBatch.transfer(transfer)
 
         let registration = ConfigurationGenerationRegistration(
-            owner: .accounts, authorityID: StoreFixture.uuid(191), instanceID: StoreFixture.uuid(192)
+            owner: .accounts, authorityID: PST0001StoreFixture.uuid(191), instanceID: PST0001StoreFixture.uuid(192)
         )
         let intent = try ConfigurationGenerationIntent(
             schemaID: schema.id.rawValue, writerVersion: schema.version, registration: registration,
@@ -147,7 +147,7 @@ final class BSTPST0001Tests: XCTestCase {
 
     func testTransferFailureAfterFirstRowRollsBackAllRowsAndStoreRevision() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
-        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let schema = try fixture.makeSchema(version: PrivateStore.certificateRevocationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore(fault: .failAfterFirstMutation)
         _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
@@ -189,7 +189,7 @@ final class BSTPST0001Tests: XCTestCase {
 
     func testTransferRejectedWhenApprovedAccountRevisionIsMissing() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
-        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let schema = try fixture.makeSchema(version: PrivateStore.certificateRevocationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore()
         _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
@@ -233,22 +233,22 @@ final class BSTPST0001Tests: XCTestCase {
 
     func testConcurrentUnadmittedTransfersCannotBypassTheAccountGenerationFence() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
-        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let schema = try fixture.makeSchema(version: PrivateStore.certificateRevocationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore()
         _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let first = try fixture.transferPromotion(
             expectedStoreRevision: initial,
-            transferID: StoreFixture.uuid(170),
-            providerStateID: ProviderStateID(rawValue: StoreFixture.uuid(172)),
-            identityID: IdentityID(rawValue: StoreFixture.uuid(173)),
+            transferID: PST0001StoreFixture.uuid(170),
+            providerStateID: ProviderStateID(rawValue: PST0001StoreFixture.uuid(172)),
+            identityID: IdentityID(rawValue: PST0001StoreFixture.uuid(173)),
             accountDisplayName: "First transfer"
         )
         let second = try fixture.transferPromotion(
             expectedStoreRevision: initial,
-            transferID: StoreFixture.uuid(171),
-            providerStateID: ProviderStateID(rawValue: StoreFixture.uuid(174)),
-            identityID: IdentityID(rawValue: StoreFixture.uuid(175)),
+            transferID: PST0001StoreFixture.uuid(171),
+            providerStateID: ProviderStateID(rawValue: PST0001StoreFixture.uuid(174)),
+            identityID: IdentityID(rawValue: PST0001StoreFixture.uuid(175)),
             accountDisplayName: "Second transfer"
         )
 
@@ -296,7 +296,7 @@ final class BSTPST0001Tests: XCTestCase {
 
     func testTransferUnknownAfterSaveRequiresExactLedgerReconciliation() async throws {
         let fixture = try makeFixture(generations: ContextGenerations(account: AccountGeneration(rawValue: 1)))
-        let schema = try fixture.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let schema = try fixture.makeSchema(version: PrivateStore.certificateRevocationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = fixture.makeStore()
         _ = try await store.open(schema)
         let initial = try await store.revision(for: fixture.scope, generations: fixture.generations)
@@ -349,7 +349,7 @@ final class BSTPST0001Tests: XCTestCase {
             providerStateID: promotion.provider.destinationState.stateID,
             identityID: promotion.identity.destinationReport.identityID,
             accountDisplayName: promotion.account.account.displayName,
-            promotedFileID: StoreFixture.uuid(162)
+            promotedFileID: PST0001StoreFixture.uuid(162)
         )
         let incompatibleVaultReceipt = try fixture.transferPromotion(
             expectedStoreRevision: initial,
@@ -361,7 +361,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let incompatibleAttempt = OperationIdentity(
             operationID: promotion.operation.operationID,
-            attemptID: AttemptID(rawValue: StoreFixture.uuid(201)),
+            attemptID: AttemptID(rawValue: PST0001StoreFixture.uuid(201)),
             requestID: promotion.operation.requestID
         )
         let incompatibleOperation = try fixture.transferPromotion(
@@ -496,7 +496,7 @@ final class BSTPST0001Tests: XCTestCase {
 
         let otherScope = try Scope(
             installationID: fixture.installationID,
-            accountID: AccountID(rawValue: StoreFixture.uuid(22))
+            accountID: AccountID(rawValue: PST0001StoreFixture.uuid(22))
         )
         do {
             _ = try await store.read(
@@ -550,8 +550,8 @@ final class BSTPST0001Tests: XCTestCase {
         let store = fixture.makeStore()
         _ = try await store.open(fixture.schema)
         let revision = try await store.revision(for: fixture.scope, generations: fixture.generations)
-        let first = try fixture.batch(record: .artifact(fixture.artifact(byte: 31)), id: StoreFixture.uuid(125))
-        let second = try fixture.batch(record: .artifact(fixture.artifact(byte: 32)), id: StoreFixture.uuid(126))
+        let first = try fixture.batch(record: .artifact(fixture.artifact(byte: 31)), id: PST0001StoreFixture.uuid(125))
+        let second = try fixture.batch(record: .artifact(fixture.artifact(byte: 32)), id: PST0001StoreFixture.uuid(126))
 
         async let firstResult = commitCode(store, batch: first, revision: revision)
         async let secondResult = commitCode(store, batch: second, revision: revision)
@@ -577,8 +577,8 @@ final class BSTPST0001Tests: XCTestCase {
 
         let firstArtifact = try fixture.artifact(byte: 41)
         let secondArtifact = try fixture.artifact(byte: 42)
-        let firstBatch = try fixture.batch(record: .artifact(firstArtifact), id: StoreFixture.uuid(127))
-        let secondBatch = try fixture.batch(record: .artifact(secondArtifact), id: StoreFixture.uuid(128))
+        let firstBatch = try fixture.batch(record: .artifact(firstArtifact), id: PST0001StoreFixture.uuid(127))
+        let secondBatch = try fixture.batch(record: .artifact(secondArtifact), id: PST0001StoreFixture.uuid(128))
         async let firstResult = commitCode(firstStore, batch: firstBatch, revision: firstRevision)
         async let secondResult = commitCode(secondStore, batch: secondBatch, revision: secondRevision)
         let results = await [firstResult, secondResult]
@@ -970,7 +970,7 @@ final class BSTPST0001Tests: XCTestCase {
         let currentRevision = try await store.revision(for: fixture.scope, generations: fixture.generations)
         do {
             _ = try await store.commit(
-                fixture.batch(record: .artifact(replacement), id: StoreFixture.uuid(129)),
+                fixture.batch(record: .artifact(replacement), id: PST0001StoreFixture.uuid(129)),
                 expectedRevision: currentRevision
             )
             XCTFail("A write must not erase a corrupt committed record before reconciliation")
@@ -1162,7 +1162,7 @@ final class BSTPST0001Tests: XCTestCase {
         let config = try fixture.configurationRecord()
         let configRevision = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let configReceipt = try await store.commit(
-            fixture.batch(record: .configuration(config), id: StoreFixture.uuid(130)),
+            fixture.batch(record: .configuration(config), id: PST0001StoreFixture.uuid(130)),
             expectedRevision: configRevision
         )
         XCTAssertEqual(configReceipt.disposition, .committed)
@@ -1242,13 +1242,16 @@ final class BSTPST0001Tests: XCTestCase {
         let account = try accountFixture.accountRecord()
         let accountRevision = try await accountStore.revision(for: accountFixture.scope, generations: accountFixture.generations)
         _ = try await accountStore.commit(accountFixture.batch(record: .account(account)), expectedRevision: accountRevision)
-        let accountRead = try await accountStore.read(
+        let accountRead = try await accountStore.readHistorical(
             owner: .accounts,
             key: .account(account.reference.accountID),
             scope: accountFixture.scope,
             generations: accountFixture.generations
         )
-        XCTAssertEqual(accountRead, .account(account))
+        XCTAssertEqual(accountRead?.historicalRecord, .account(account))
+        XCTAssertThrowsError(try XCTUnwrap(accountRead).valueForCurrentWork()) {
+            XCTAssertEqual(($0 as? Failure)?.code, .unavailable)
+        }
 
         let sessionFixture = try makeFixture(generations: ContextGenerations(
             account: accountGeneration,
@@ -1270,33 +1273,42 @@ final class BSTPST0001Tests: XCTestCase {
         let team = try accountFixture.teamMembership()
         let teamRevision = try await accountStore.revision(for: accountFixture.scope, generations: accountFixture.generations)
         _ = try await accountStore.commit(
-            accountFixture.batch(record: .teamMembership(team), id: StoreFixture.uuid(131)),
+            accountFixture.batch(record: .teamMembership(team), id: PST0001StoreFixture.uuid(131)),
             expectedRevision: teamRevision
         )
-        let teamRead = try await accountStore.read(
+        let teamRead = try await accountStore.readHistorical(
             owner: .accounts,
             key: .teamMembership(team.reference.membershipID),
             scope: accountFixture.scope,
             generations: accountFixture.generations
         )
-        XCTAssertEqual(teamRead, .teamMembership(team))
+        XCTAssertEqual(teamRead?.historicalRecord, .teamMembership(team))
+        XCTAssertThrowsError(try XCTUnwrap(teamRead).valueForCurrentWork()) {
+            XCTAssertEqual(($0 as? Failure)?.code, .unavailable)
+        }
 
         let reopened = accountFixture.makeStore()
         _ = try await reopened.open(accountFixture.schema)
-        let reopenedAccount = try await reopened.read(
+        let reopenedAccount = try await reopened.readHistorical(
             owner: .accounts,
             key: .account(account.reference.accountID),
             scope: accountFixture.scope,
             generations: accountFixture.generations
         )
-        let reopenedTeam = try await reopened.read(
+        let reopenedTeam = try await reopened.readHistorical(
             owner: .accounts,
             key: .teamMembership(team.reference.membershipID),
             scope: accountFixture.scope,
             generations: accountFixture.generations
         )
-        XCTAssertEqual(reopenedAccount, .account(account))
-        XCTAssertEqual(reopenedTeam, .teamMembership(team))
+        XCTAssertEqual(reopenedAccount?.historicalRecord, .account(account))
+        XCTAssertThrowsError(try XCTUnwrap(reopenedAccount).valueForCurrentWork()) {
+            XCTAssertEqual(($0 as? Failure)?.code, .unavailable)
+        }
+        XCTAssertEqual(reopenedTeam?.historicalRecord, .teamMembership(team))
+        XCTAssertThrowsError(try XCTUnwrap(reopenedTeam).valueForCurrentWork()) {
+            XCTAssertEqual(($0 as? Failure)?.code, .unavailable)
+        }
     }
 
     func testIdentityDevicePairingAndCatalogRecordsRoundTripAcrossStoreInstances() async throws {
@@ -1307,7 +1319,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         XCTAssertEqual(identityRead, .identity(identity))
 
-        let deviceID = DeviceID(rawValue: StoreFixture.uuid(77))
+        let deviceID = DeviceID(rawValue: PST0001StoreFixture.uuid(77))
         let deviceGenerations = ContextGenerations(
             device: DeviceGeneration(rawValue: 13),
             pairing: PairingGeneration(rawValue: 14)
@@ -1322,11 +1334,11 @@ final class BSTPST0001Tests: XCTestCase {
         let pairing = try deviceFixture.pairingRecord()
         let pairingRead = try await persistAndReopen(
             .pairing(pairing), owner: .devices, key: .pairing(pairing.identity), fixture: deviceFixture,
-            batchID: StoreFixture.uuid(132)
+            batchID: PST0001StoreFixture.uuid(132)
         )
         XCTAssertEqual(pairingRead, .pairing(pairing))
 
-        let sourceID = SourceID(rawValue: StoreFixture.uuid(78))
+        let sourceID = SourceID(rawValue: PST0001StoreFixture.uuid(78))
         let catalogFixture = try makeFixture(sourceID: sourceID)
         let application = try catalogFixture.catalogApplication()
         let catalogRead = try await persistAndReopen(
@@ -1358,7 +1370,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         XCTAssertEqual(profileRead, .profileSet(profileSet))
 
-        let installedDeviceID = DeviceID(rawValue: StoreFixture.uuid(86))
+        let installedDeviceID = DeviceID(rawValue: PST0001StoreFixture.uuid(86))
         let installedFixture = try makeFixture(deviceID: installedDeviceID, installedBundleID: "org.example.synthetic")
         let installed = try installedFixture.installedApplication()
         let installedRead = try await persistAndReopen(
@@ -1369,7 +1381,7 @@ final class BSTPST0001Tests: XCTestCase {
     }
 
     func testNotificationAndWidgetProjectionsRoundTripTheirBoundedPublicFields() async throws {
-        let deviceID = DeviceID(rawValue: StoreFixture.uuid(91))
+        let deviceID = DeviceID(rawValue: PST0001StoreFixture.uuid(91))
         let generations = ContextGenerations(
             account: AccountGeneration(rawValue: 31),
             device: DeviceGeneration(rawValue: 32),
@@ -1385,7 +1397,7 @@ final class BSTPST0001Tests: XCTestCase {
             generations: generations,
             notificationGeneration: NotificationGeneration(rawValue: 34)
         )
-        let notificationRequestID = RequestID(rawValue: StoreFixture.uuid(92))
+        let notificationRequestID = RequestID(rawValue: PST0001StoreFixture.uuid(92))
         let authorizationRequest = try AuthorizationRequest(
             requestID: notificationRequestID,
             context: notificationContext,
@@ -1407,7 +1419,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let request = try NotificationRequest(
             id: notificationID,
-            idempotencyKey: RequestID(rawValue: StoreFixture.uuid(93)),
+            idempotencyKey: RequestID(rawValue: PST0001StoreFixture.uuid(93)),
             context: notificationContext,
             subject: .device(deviceID),
             kind: .backgroundRefreshTip,
@@ -1420,7 +1432,7 @@ final class BSTPST0001Tests: XCTestCase {
             deadline: fixture.deadline
         )
         let notification = try NotificationProjection(
-            idempotencyKey: RequestID(rawValue: StoreFixture.uuid(94)),
+            idempotencyKey: RequestID(rawValue: PST0001StoreFixture.uuid(94)),
             context: notificationContext,
             revision: ProjectionRevision(rawValue: 35),
             authorizationRequest: authorizationRequest,
@@ -1448,7 +1460,7 @@ final class BSTPST0001Tests: XCTestCase {
             effectiveBundleID: EffectiveBundleID(rawValue: "org.example.widget")
         )
         let application = try WidgetApplicationSnapshot(
-            installedApplicationID: InstalledAppID(rawValue: StoreFixture.uuid(95)),
+            installedApplicationID: InstalledAppID(rawValue: PST0001StoreFixture.uuid(95)),
             key: applicationKey,
             revision: InstalledApplicationRevision(rawValue: 38),
             displayName: WidgetPresentationText("Synthetic app"),
@@ -1468,7 +1480,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let generatedAt = Date(timeIntervalSince1970: 100)
         let reloadIntent = try WidgetReloadIntent(
-            requestID: RequestID(rawValue: StoreFixture.uuid(96)),
+            requestID: RequestID(rawValue: PST0001StoreFixture.uuid(96)),
             context: widgetContext,
             projectionIdentity: widgetIdentity,
             reason: .projectionChanged,
@@ -1490,7 +1502,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let widgetRead = try await persistAndReopen(
             .widgetProjection(widget), owner: .widgets,
-            key: .widget(widget.identity), fixture: fixture, batchID: StoreFixture.uuid(133)
+            key: .widget(widget.identity), fixture: fixture, batchID: PST0001StoreFixture.uuid(133)
         )
         XCTAssertEqual(widgetRead, .widgetProjection(widget))
 
@@ -1502,7 +1514,7 @@ final class BSTPST0001Tests: XCTestCase {
         ]
         let wrongScope = try Scope(
             installationID: fixture.installationID,
-            accountID: AccountID(rawValue: StoreFixture.uuid(97)),
+            accountID: AccountID(rawValue: PST0001StoreFixture.uuid(97)),
             deviceID: deviceID,
             appID: .installed(applicationKey)
         )
@@ -1575,7 +1587,7 @@ final class BSTPST0001Tests: XCTestCase {
             operationID: operationIdentity.operationID,
             attemptID: operationIdentity.attemptID,
             planVersion: OperationPlanVersion(revision: 1, digest: digest),
-            observedEffectIDs: [EffectID(rawValue: StoreFixture.uuid(98))],
+            observedEffectIDs: [EffectID(rawValue: PST0001StoreFixture.uuid(98))],
             outcomeDigest: digest,
             committedAt: Date(timeIntervalSince1970: 100)
         )
@@ -1619,8 +1631,8 @@ final class BSTPST0001Tests: XCTestCase {
         _ record: OwnerStoreRecord,
         owner: StoreOwner,
         key: StoreRecordKey,
-        fixture: StoreFixture,
-        batchID: UUID = StoreFixture.uuid(7)
+        fixture: PST0001StoreFixture,
+        batchID: UUID = PST0001StoreFixture.uuid(7)
     ) async throws -> OwnerStoreRecord? {
         let store = fixture.makeStore()
         _ = try await store.open(fixture.schema)
@@ -1650,7 +1662,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         XCTAssertEqual(signedRead, .signingArtifact(signed))
 
-        let backupDeviceID = DeviceID(rawValue: StoreFixture.uuid(111))
+        let backupDeviceID = DeviceID(rawValue: PST0001StoreFixture.uuid(111))
         let backupFixture = try makeFixture(deviceID: backupDeviceID)
         let backup = try backupFixture.backupManifest()
         let backupRead = try await persistAndReopen(
@@ -1679,13 +1691,13 @@ final class BSTPST0001Tests: XCTestCase {
     func testNewOwnerRecordKindsRejectWrongOwnerAndCorruptPersistedOwner() async throws {
         let signingFixture = try makeFixture()
         let signing = try signingFixture.signingArtifact()
-        let backupFixture = try makeFixture(deviceID: DeviceID(rawValue: StoreFixture.uuid(141)))
+        let backupFixture = try makeFixture(deviceID: DeviceID(rawValue: PST0001StoreFixture.uuid(141)))
         let backup = try backupFixture.backupManifest()
         let operationFixture = try makeFixture()
         let operation = try operationFixture.operationSnapshot()
         let widgetFixture = try makeFixture()
         let widget = try widgetFixture.widgetProjection()
-        let cases: [(StoreFixture, OwnerStoreRecord)] = [
+        let cases: [(PST0001StoreFixture, OwnerStoreRecord)] = [
             (signingFixture, .signingArtifact(signing)),
             (backupFixture, .backup(backup)),
             (operationFixture, .operation(operation)),
@@ -1730,13 +1742,13 @@ final class BSTPST0001Tests: XCTestCase {
     func testNewOwnerRecordKindsRejectMalformedPersistedPayloads() async throws {
         let signingFixture = try makeFixture()
         let signing = try signingFixture.signingArtifact()
-        let backupFixture = try makeFixture(deviceID: DeviceID(rawValue: StoreFixture.uuid(142)))
+        let backupFixture = try makeFixture(deviceID: DeviceID(rawValue: PST0001StoreFixture.uuid(142)))
         let backup = try backupFixture.backupManifest()
         let operationFixture = try makeFixture()
         let operation = try operationFixture.operationSnapshot()
         let widgetFixture = try makeFixture()
         let widget = try widgetFixture.widgetProjection()
-        let cases: [(StoreFixture, OwnerStoreRecord)] = [
+        let cases: [(PST0001StoreFixture, OwnerStoreRecord)] = [
             (signingFixture, .signingArtifact(signing)),
             (backupFixture, .backup(backup)),
             (operationFixture, .operation(operation)),
@@ -1771,7 +1783,7 @@ final class BSTPST0001Tests: XCTestCase {
                 account: AccountGeneration(rawValue: 1),
                 device: DeviceGeneration(rawValue: 1)
             ),
-            deviceID: DeviceID(rawValue: StoreFixture.uuid(121))
+            deviceID: DeviceID(rawValue: PST0001StoreFixture.uuid(121))
         )
         let projection = try fixture.notificationProjection()
         let store = fixture.makeStore()
@@ -1877,14 +1889,14 @@ final class BSTPST0001Tests: XCTestCase {
         let store = fixture.makeStore()
         _ = try await store.open(fixture.schema)
         let initialRevision = try await store.revision(for: fixture.scope, generations: fixture.generations)
-        let initialBatch = try fixture.batch(record: .session(initialRecord), id: StoreFixture.uuid(203))
+        let initialBatch = try fixture.batch(record: .session(initialRecord), id: PST0001StoreFixture.uuid(203))
         _ = try await store.commit(initialBatch, expectedRevision: initialRevision)
 
         let afterCreate = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let replacement = try fixture.sessionRecord(acquiredAt: Date(timeIntervalSinceReferenceDate: 222_333.75))
         let staleReplacement = try fixture.sessionRecord(acquiredAt: Date(timeIntervalSinceReferenceDate: 222_333.875))
-        let replacementBatch = try fixture.batch(record: .session(replacement), id: StoreFixture.uuid(204))
-        let staleReplacementBatch = try fixture.batch(record: .session(staleReplacement), id: StoreFixture.uuid(205))
+        let replacementBatch = try fixture.batch(record: .session(replacement), id: PST0001StoreFixture.uuid(204))
+        let staleReplacementBatch = try fixture.batch(record: .session(staleReplacement), id: PST0001StoreFixture.uuid(205))
         _ = try await store.commit(replacementBatch, expectedRevision: afterCreate)
 
         do {
@@ -1904,7 +1916,7 @@ final class BSTPST0001Tests: XCTestCase {
         let failedStore = fixture.makeStore(fault: .failAfterFirstMutation)
         _ = try await failedStore.open(fixture.schema)
         let rolledBackRecord = try fixture.sessionRecord(acquiredAt: Date(timeIntervalSinceReferenceDate: 222_334.0))
-        let rolledBackBatch = try fixture.batch(record: .session(rolledBackRecord), id: StoreFixture.uuid(206))
+        let rolledBackBatch = try fixture.batch(record: .session(rolledBackRecord), id: PST0001StoreFixture.uuid(206))
         do {
             _ = try await failedStore.commit(
                 rolledBackBatch,
@@ -1924,7 +1936,7 @@ final class BSTPST0001Tests: XCTestCase {
         XCTAssertEqual(afterRollbackFreshness, .currentProcess)
 
         let deletePlan = try OwnerMutationPlan(
-            id: StoreFixture.uuid(202),
+            id: PST0001StoreFixture.uuid(202),
             owner: owner,
             operation: fixture.operationIdentity(),
             scope: fixture.scope,
@@ -1947,7 +1959,7 @@ final class BSTPST0001Tests: XCTestCase {
         XCTAssertNil(afterDeleteCurrent)
 
         let afterDelete = try await store.revision(for: fixture.scope, generations: fixture.generations)
-        let recreateBatch = try fixture.batch(record: .session(initialRecord), id: StoreFixture.uuid(207))
+        let recreateBatch = try fixture.batch(record: .session(initialRecord), id: PST0001StoreFixture.uuid(207))
         _ = try await store.commit(recreateBatch, expectedRevision: afterDelete)
         let recreated = try await store.readHistorical(
             owner: owner, key: key, scope: fixture.scope, generations: fixture.generations
@@ -1964,7 +1976,7 @@ final class BSTPST0001Tests: XCTestCase {
 
         let afterRecreate = try await store.revision(for: fixture.scope, generations: fixture.generations)
         let uncertainRecord = try fixture.sessionRecord(acquiredAt: Date(timeIntervalSinceReferenceDate: 222_334.25))
-        let uncertainBatch = try fixture.batch(record: .session(uncertainRecord), id: StoreFixture.uuid(208))
+        let uncertainBatch = try fixture.batch(record: .session(uncertainRecord), id: PST0001StoreFixture.uuid(208))
         let uncertainStore = fixture.makeStore(fault: .unknownAfterSave)
         _ = try await uncertainStore.open(fixture.schema)
         let uncertainReceipt = try await uncertainStore.commit(uncertainBatch, expectedRevision: afterRecreate)
@@ -2025,7 +2037,7 @@ final class BSTPST0001Tests: XCTestCase {
 
         let competingBatch = try fixture.batch(
             record: .artifact(fixture.artifact(byte: 0x62)),
-            id: StoreFixture.uuid(134)
+            id: PST0001StoreFixture.uuid(134)
         )
         _ = try await reopened.commit(competingBatch, expectedRevision: afterReconcile)
         let advanced = try await reopened.revision(for: fixture.scope, generations: fixture.generations)
@@ -2072,18 +2084,18 @@ final class BSTPST0001Tests: XCTestCase {
 
     private func admitTransfer(
         _ promotion: TransferPromotion,
-        fixture: StoreFixture,
+        fixture: PST0001StoreFixture,
         store: PrivateStore
     ) async throws -> TransferAdmissionFixture {
         let schema = try fixture.makeSchema(
-            version: PrivateStore.configurationWriterSchemaVersion,
+            version: PrivateStore.certificateRevocationWriterSchemaVersion,
             minimumReadableVersion: 1
         )
         let checkpoint = try await store.configurationGenerationCheckpoint()
         let registration = ConfigurationGenerationRegistration(
             owner: .accounts,
-            authorityID: StoreFixture.uuid(191),
-            instanceID: StoreFixture.uuid(192)
+            authorityID: PST0001StoreFixture.uuid(191),
+            instanceID: PST0001StoreFixture.uuid(192)
         )
         let intent = try ConfigurationGenerationIntent(
             schemaID: schema.id.rawValue,
@@ -2122,8 +2134,8 @@ final class BSTPST0001Tests: XCTestCase {
         sourceID: SourceID? = nil,
         teamID: AppleTeamID? = nil,
         installedBundleID: String? = nil
-    ) throws -> StoreFixture {
-        let fixture = try StoreFixture(
+    ) throws -> PST0001StoreFixture {
+        let fixture = try PST0001StoreFixture(
             now: now, deadline: deadline, generations: generations, deviceID: deviceID, sourceID: sourceID,
             teamID: teamID, installedBundleID: installedBundleID
         )
@@ -2156,7 +2168,7 @@ final class BSTPST0001Tests: XCTestCase {
 
 }
 
-private struct StoreFixture {
+struct PST0001StoreFixture: Sendable {
     let rootURL: URL
     let installationID: InstallationID
     let scope: Scope
@@ -2508,7 +2520,10 @@ private struct StoreFixture {
         approvalNonce: UInt8 = 0,
         accountApprovalSessionGeneration: UInt64? = nil,
         promotedFileID: UUID = Self.uuid(161),
-        includeExtraVaultReceipt: Bool = false
+        includeExtraVaultReceipt: Bool = false,
+        pendingImport: PendingAccountImportReference? = nil,
+        verified: Bool = true,
+        memberships: [TeamMembershipSnapshot] = []
     ) throws -> TransferPromotion {
         let accountID = try XCTUnwrap(scope.accountID)
         let operation = suppliedOperation ?? operationIdentity()
@@ -2533,7 +2548,7 @@ private struct StoreFixture {
             owner: .accountTransfer,
             purpose: .accountTransfer,
             scope: scope,
-            generations: accountApprovalGenerations,
+            generations: pendingImport?.generations ?? accountApprovalGenerations,
             protectionClass: .transferMaterial
         )
         let accountCandidate = AccountTransferCandidate(
@@ -2555,8 +2570,8 @@ private struct StoreFixture {
             installationID: installationID,
             emailLocator: accountCandidate.emailLocator,
             displayName: accountDisplayName,
-            verifiedIdentity: nil,
-            status: .unverified,
+            verifiedIdentity: verified ? try Self.verifiedIdentity() : nil,
+            status: verified ? .verified : .unverified,
             selectedMembership: nil,
             credentialReference: nil
         )
@@ -2567,19 +2582,21 @@ private struct StoreFixture {
             operation: operation,
             scope: accountScope,
             account: account,
-            memberships: [],
+            memberships: memberships,
             expectedAccountRevision: expectedAccountRevision,
             stagedMaterial: stagedAccountMaterial,
-            deadline: deadline
+            deadline: deadline,
+            pendingImport: pendingImport
         )
 
+        let identityGenerations = pendingImport == nil ? accountApprovalGenerations : generations
         let sourceProviderScope = ProviderScope(
             installationID: installationID,
             owner: .loginAttempt(operation.attemptID),
             revision: ProviderRevision(
                 providerID: ProviderID(rawValue: "synthetic-provider"),
-                configurationRevision: ProviderConfigurationRevision(rawValue: 1),
-                generation: ProviderGeneration(rawValue: 1)
+                configurationRevision: ProviderConfigurationRevision(rawValue: pendingImport == nil ? 1 : 2),
+                generation: ProviderGeneration(rawValue: pendingImport == nil ? 1 : 2)
             )
         )
         let sourceStorageScope = try Scope(installationID: installationID)
@@ -2652,7 +2669,7 @@ private struct StoreFixture {
             owner: .identities,
             purpose: .signingKey,
             scope: scope,
-            generations: accountApprovalGenerations,
+            generations: identityGenerations,
             protectionClass: .signingKey
         )
         let identityCandidate = try IdentityCandidate(
@@ -2660,7 +2677,7 @@ private struct StoreFixture {
             revision: IdentityCandidateRevision(rawValue: 1),
             operation: operation,
             scope: scope,
-            generations: accountApprovalGenerations,
+            generations: identityGenerations,
             signingKey: identity.signingKey,
             stagedKey: stagedIdentityKey,
             importEvidence: IdentityImportEvidence(
@@ -2678,7 +2695,7 @@ private struct StoreFixture {
             candidateID: identityCandidate.id,
             candidateRevision: identityCandidate.revision,
             scope: scope,
-            generations: accountApprovalGenerations,
+            generations: identityGenerations,
             keyOwner: identity.keyOwner,
             explicitApproval: true,
             expectedIdentityRevision: nil,
@@ -2790,7 +2807,7 @@ private struct StoreFixture {
             destinationScope: scope,
             destinationGenerations: generations,
             expectedStoreRevision: expectedStoreRevision,
-            protectedInput: protectedInput,
+            source: pendingImport.map { .pending($0, deadline: deadline) } ?? .input(protectedInput),
             account: accountApproval,
             provider: providerApproval,
             identity: identityApproval,
@@ -3187,6 +3204,12 @@ private struct StoreFixture {
         )
     }
 
+    static func verifiedIdentity(dsid: String = "1420098765") throws -> VerifiedAppleAccountIdentity {
+        VerifiedAppleAccountIdentity(claim: try AppleAccountIdentityClaim(
+            realmID: AppleRealmID(rawValue: "fixture-realm"), dsid: AppleDSID(rawValue: dsid)
+        ))
+    }
+
     static func uuid(_ lastByte: UInt8) -> UUID {
         UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, lastByte))
     }
@@ -3194,7 +3217,7 @@ private struct StoreFixture {
 
 private enum StoreFixtureError: Error { case emptyBatch, missingDevice, missingSource, missingTeam, revisionOverflow }
 
-private struct FixedStoreClock: MonotonicClock {
+struct FixedStoreClock: MonotonicClock {
     let instant: MonotonicInstant
     func now() -> MonotonicInstant { instant }
 }

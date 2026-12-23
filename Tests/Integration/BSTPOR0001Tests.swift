@@ -214,9 +214,14 @@ private struct PortalFixture: Sendable {
         } else {
             let reference = AccountReference(accountID: account, revision: AccountRecordRevision(rawValue: state.ownerRevision),
                                              generation: generation)
+            let proof = try AppleAccountIdentityClaim(
+                realmID: AppleRealmID(rawValue: "synthetic-portal-tests"),
+                dsid: AppleDSID(rawValue: account.rawValue.uuidString)
+            )
             record = .account(try AccountRecord(reference: reference, installationID: state.scope.installationID,
                 emailLocator: AccountEmailLocator(rawValue: "fixture@example.invalid"), displayName: "Synthetic",
-                verifiedIdentity: nil, status: .unverified, selectedMembership: nil, credentialReference: nil))
+                verifiedIdentity: VerifiedAppleAccountIdentity(claim: proof), status: .verified,
+                selectedMembership: nil, credentialReference: nil))
         }
         let plan = try OwnerMutationPlan(id: intent.operation.attemptID.rawValue, owner: .accounts, operation: intent.operation,
             scope: state.scope, generations: state.generations, deadline: deadline, mutations: [.upsert(record)])

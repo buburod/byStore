@@ -372,6 +372,12 @@ ordinary DTO persistence and widget/helper targets.
 The configuration checkpoint and scoped CAS must be verified in the save transaction. Keep the full setting scope
 when looking up saved revisions or commit evidence. Production transition state is durable, and incompatible
 writers must be excluded before activation. M01 restores and registers exact owner evidence before enabling writes.
+
+For [ADR-033](DECISIONS.md#adr-033), M12 coordinates the protected pending transfer. M03 owns current Apple
+identity proof and live session admission, M04 and M06 own their exact associations, and M17 restores holds and
+executes the publication CAS. The pending journal is private M17 state. Keep credentials, challenge answers and
+live leases out of its records and keep the original attempt available for readback after interruption. Only a
+confirmed publication permits bootstrap suppression.
 An injected fixture coordinator may verify the local contract and cannot qualify production generation admission.
 
 Security rules are mandatory:

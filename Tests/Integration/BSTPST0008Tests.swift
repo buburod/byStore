@@ -17,7 +17,8 @@ final class BSTPST0008Tests: XCTestCase {
             return XCTFail("An unchanged protected snapshot must be reconciled before the writer upgrade.")
         }
         XCTAssertEqual(upgraded.schemaVersion, PrivateStore.configurationWriterSchemaVersion)
-        XCTAssertEqual(upgraded.value, revision.value + 1)
+        let steps = UInt64(upgraded.schemaVersion - fixture.schema.version)
+        XCTAssertEqual(upgraded.value, revision.value + steps)
         let projection = try await binding.store.read(
             owner: .widgets, key: fixture.record.key, scope: fixture.scope, generations: fixture.generations
         )
@@ -63,7 +64,8 @@ final class BSTPST0008Tests: XCTestCase {
 
         let binding = try PrivateStore.applicationStartup(rootURL: fixture.root, clock: fixture.clock)
         let restored = try await binding.store.open(binding.schema)
-        XCTAssertEqual(restored.revision?.value, initial.value + 1)
+        let steps = UInt64(destination.version - fixture.schema.version)
+        XCTAssertEqual(restored.revision?.value, initial.value + steps)
         XCTAssertEqual(restored.revision?.scope, fixture.scope)
         XCTAssertEqual(restored.revision?.schemaVersion, destination.version)
         XCTAssertEqual(try StoreMigrator.readAttempt(under: fixture.migrationDirectory)?.phase, .completed)

@@ -62,6 +62,10 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
     let proposed: ConfigurationGenerationOwnerState
     let expectedStoreRevision: UInt64
     let expectedAdmissionRevision: UInt64
+    var localAccountCAS: Bool? = nil
+    var pendingImportOperation: OperationIdentity? = nil
+
+    var mutationOperation: OperationIdentity { pendingImportOperation ?? operation }
 
     var debugDescription: String { "ConfigurationGenerationIntent(<redacted>)" }
 
@@ -90,7 +94,12 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
               previous.fits(registration, installation: installation),
               proposed.fits(registration, installation: installation),
               proposed.ownerRevision > previous.ownerRevision,
-              previous.scope != proposed.scope || previous.generations != proposed.generations,
+              localAccountCAS == nil || (localAccountCAS == true && registration.owner == .accounts
+                  && writerVersion >= PrivateStore.accountImportWriterSchemaVersion),
+              pendingImportOperation == nil || (localAccountCAS == true
+                  && pendingImportOperation?.operationID == operation.operationID
+                  && pendingImportOperation?.attemptID != operation.attemptID),
+              previous.scope != proposed.scope || previous.generations != proposed.generations || localAccountCAS == true,
               accountGenerationDoesNotRegress,
               expectedAdmissionRevision <= expectedStoreRevision else {
             throw ConfigurationGenerationAdmissionStorage.failure(.invalidInput)
@@ -104,7 +113,10 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
     }
 
     func permits(_ batch: OwnerMutationBatch) -> Bool {
-        operation == batch.operation && ConfigurationGenerationOwner.responsible(for: batch) == registration.owner
+        if pendingImportOperation != nil {
+            guard case .transfer(let transfer) = batch, transfer.source.pendingReference != nil else { return false }
+        }
+        return mutationOperation == batch.operation && ConfigurationGenerationOwner.responsible(for: batch) == registration.owner
             && [(previous.scope, previous.generations), (proposed.scope, proposed.generations)].contains {
                 $0.0 == batch.scope && $0.1 == batch.generations
             }

@@ -18,7 +18,7 @@ integration/redistribution can remain conditional or blocked; no license grant o
 No other ADR body was rewritten and no decision IDs were added or renumbered in Phase 1.6.
 The BST-PST-0006 contract review added ADR-027. The BST-CFG-0003 boundary review adds ADR-028. The
 BST-CFG-0006 identity, endpoint and persistence review adds ADR-029. The current register has
-**32 ACCEPTED / 0 PROPOSED / 0 PENDING**. Each decision records its implementation and qualification boundary.
+**33 ACCEPTED / 0 PROPOSED / 0 PENDING**. Each decision records its implementation and qualification boundary.
 
 Every accepted-contract change
 follows [Structure change control](STRUCTURE.md#documentation-authority-and-contract-change-control); do not silently
@@ -61,6 +61,7 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-030 — Protected identity key-copy handoff](#adr-030)              | ACCEPTED | M06-owned protected admission and one-use encrypted handoff; qualification separate |
 | [ADR-031 — Certificate revocation observation and admission](#adr-031) | ACCEPTED | Exact certificate target, owner authorization and durable local handoff |
 | [ADR-032 — Portal protocol evidence and operation availability](#adr-032) | ACCEPTED | Unversioned read evidence, conditional mutation policy and scoped qualification |
+| [ADR-033 — Verified publication of pending account imports](#adr-033) | ACCEPTED | M03 authentication, M12 pending state and atomic M17 publication |
 <a id="adr-001"></a>
 
 ## ADR-001 — Independent byStore project
@@ -1639,3 +1640,39 @@ team and resource reads, and separately the ADR-031 certificate effect. BST-POR-
 adaptations including certificate issuance and profile generation. Production account composition depends on M03's owner
 authority. The application may present scoped fixture-based paths before the real-use gates. Requalification is bound
 to actual current source and contract evidence. Distribution and licensing requirements remain with their exact scopes.
+
+
+<a id="adr-033"></a>
+
+## ADR-033 — Verified publication of pending account imports
+
+**Status:** ACCEPTED by the project owner for BST-ACC-0001. Real authentication, provider, device, delivery and
+compatibility qualification retain their existing gates.
+
+The legacy SideStore envelope can omit the Apple password and supplies neither a verified realm/DSID nor an authenticated
+session. SideStore restores the locator, ADI and certificate before a separate sign-in. byStore preserves both input modes
+and allows authentication with explicitly scoped candidate inputs. An included password is an input to M03 only.
+
+M12 validates the exact artifact and obtains operation-bound approval before storing protected pending material. M03
+authenticates the live attempt and verifies the exact Apple realm/DSID. For an existing destination, the verified identity
+must agree with the committed account. A legacy locator without trusted origin may proceed only with explicit approval of
+the verified destination identity. M04 verifies the applicable provider and ADI association and M06 independently approves
+the signing identity and key association. A candidate, password, cached token, file checksum, email or certificate serial
+cannot grant account, Portal or key-use authority.
+
+M17 records pending and terminal evidence through the existing private recovery journal and enforces the shared ADR-028
+registration, preconditions and scoped CAS in the publication transaction. Publication includes the original pending
+candidate, the approved destination and the approved owner records. Only their committed evidence may suppress a repeat
+bootstrap. The previous account and owner records remain active until publication. Core Data publication and its receipt
+are one transaction. Vault, files and external services retain separate receipt and reconciliation boundaries.
+
+The protected pending state survives restart under the original operation, artifact, scope, provider revision and hold.
+Resume verifies the current candidate and owner state and requires fresh attempt authority. A proven-unstarted publication
+may use a fresh, consent-bound writer attempt under the same retained transfer. Challenges, codes, input leases and
+live session grants remain transient. Retention uses the M12 owner's finite expiry, which limits use without itself
+deleting protected material. Cancellation and an uncertain result preserve exact evidence for owner cleanup or readback.
+V12 keeps the old records readable for history. A legacy unverified account row is quarantined from current account work,
+without activation, reassignment, deletion or credential retirement.
+
+This supersedes only the login-after-publication account-import sequence in ADR-017 and CON-M12. CON-M03, P02, ENT-01,
+WF-35 and SET-003 follow this ordering. Existing independent M06 import decisions and protected export rules still apply.

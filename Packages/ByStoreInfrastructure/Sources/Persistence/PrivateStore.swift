@@ -116,7 +116,9 @@ public actor PrivateStore {
     static let portalCertificateWriterSchemaVersion: UInt32 = 10
     /// V11 atomically settles M06 revocation and preserves the signing denial across reopen.
     static let certificateRevocationWriterSchemaVersion: UInt32 = 11
-    static let configurationWriterSchemaVersion: UInt32 = certificateRevocationWriterSchemaVersion
+    /// V12 records protected pending account imports and atomically settles them with publication.
+    static let accountImportWriterSchemaVersion: UInt32 = 12
+    static let configurationWriterSchemaVersion: UInt32 = accountImportWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -124,6 +126,7 @@ public actor PrivateStore {
             || version == identityBindingWriterSchemaVersion || version == identityLifecycleWriterSchemaVersion
             || version == pkcs12StagingWriterSchemaVersion || version == portalAppIDWriterSchemaVersion
             || version == portalCertificateWriterSchemaVersion || version == certificateRevocationWriterSchemaVersion
+            || version == accountImportWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -160,6 +163,9 @@ public actor PrivateStore {
     private let afterReservationSave: (@Sendable () async throws -> Void)?
     private let afterJournalRecoveryRead: (@Sendable (PrivateJournalRecoveryRow) async -> Void)?
     private var armedFault: PrivateStoreFault
+#if DEBUG
+    private var accountImportPublicationFault: PrivateStoreFault?
+#endif
 #if DEBUG
     private var pkcs12PublicationTestFault: PKCS12PublicationTestFault?
     private var portalAppIDBeforeSaveForTesting: (@Sendable () -> Void)?
@@ -747,7 +753,8 @@ public actor PrivateStore {
         identityImportLifecycleAdmission: Bool = false,
         identityExportLifecycleAdmission: Bool = false,
         identityExportPolicyAdmission: Bool = false,
-        portalAppIDAdmission: PortalAppIDCommitAdmission? = nil
+        portalAppIDAdmission: PortalAppIDCommitAdmission? = nil,
+        accountImportAdmission: AccountImportAdmission? = nil
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -840,9 +847,33 @@ public actor PrivateStore {
         } else if generationDispatch != nil {
             throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
         }
-        if case .transfer(let promotion) = batch,
-           promotion.expectedStoreRevision != expectedRevision {
-            throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+        if case .transfer(let promotion) = batch {
+            guard promotion.account.account.status == .verified,
+                  promotion.account.account.verifiedIdentity != nil else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+            guard promotion.expectedStoreRevision == expectedRevision else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+            }
+            if schema.version >= Self.accountImportWriterSchemaVersion {
+                guard let admission = accountImportAdmission,
+                      promotion.source.pendingReference == admission.candidate,
+                      promotion.account.account.verifiedIdentity == admission.authenticatedIdentity,
+                      promotion.account.scope == admission.authenticatedScope,
+                      promotion.provider.destinationScope.revision == admission.provider else {
+                    throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                }
+            } else if accountImportAdmission != nil || promotion.source.pendingReference != nil {
+                throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+        } else if accountImportAdmission != nil {
+            throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+        } else if schema.version >= Self.accountImportWriterSchemaVersion, case .ownerChanges(let plan) = batch,
+                  plan.owner == .accounts, plan.mutations.contains(where: {
+                      guard case .upsert(.account(let record)) = $0 else { return false }
+                      return record.status == .unverified || record.verifiedIdentity == nil
+                  }) {
+            throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
         }
         if Task.isCancelled {
             throw PrivateStoreFailure.make(.cancelled, operation: batch.operation, scope: batch.scope)
@@ -904,6 +935,12 @@ public actor PrivateStore {
             )
         }
 
+#if DEBUG
+        if accountImportAdmission != nil, let fault = accountImportPublicationFault {
+            accountImportPublicationFault = nil
+            armedFault = fault
+        }
+#endif
         if armedFault == .diskFullBeforeSave {
             armedFault = .none
             throw PrivateStoreFailure.make(
@@ -1026,16 +1063,45 @@ public actor PrivateStore {
                     throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
                 try batch.validate(expectedRevision: expectedRevision, at: monotonicClock.now())
+                var accountImportRecord: AccountImportRecord?
+                if let admission = accountImportAdmission, let intent = generationDispatch?.intent,
+                   case .transfer(let promotion) = batch {
+                    guard !admission.deadline.isExpired(at: monotonicClock.now()),
+                          intent.pendingImportOperation == promotion.operation,
+                          intent.operation.attemptID.rawValue == admission.destinationDecision.rawValue,
+                          intent.expectedStoreRevision == admission.observedStoreRevision.value,
+                          admission.observedStoreRevision.schemaID == schema.id,
+                          admission.observedStoreRevision.schemaVersion == schema.version,
+                          admission.observedStoreRevision.scope == (try Scope(installationID: installationID)),
+                          admission.observedStoreRevision.generations == ContextGenerations(),
+                          intent.proposed.generations == promotion.destinationGenerations,
+                          intent.proposed.scope == promotion.destinationScope else {
+                        throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                    }
+                    accountImportRecord = try Self.requirePendingAccountImport(
+                        admission: admission, promotion: promotion, maximumRevision: storeRevision, in: context
+                    )
+                }
                 if case .transfer(let promotion) = batch {
                     try Self.validateTransferExpectedRecords(
                         promotion,
                         scopeBytes: scopeBytes,
                         generationsBytes: generationsBytes,
                         expectedScopeRevision: currentRevision,
+                        schema: schema,
+                        accountGenerationTransition: generationDispatch?.intent,
                         in: context
                     )
                 }
 
+                if generationDispatch?.intent.localAccountCAS == true {
+                    try Self.validateAccountChanges(encodedMutations.mutations, batch: batch, in: context)
+                }
+                if accountImportRecord != nil {
+                    try Self.validateIdentityFingerprintUniqueness(
+                        encodedMutations, batch: batch, scopeBytes: scopeBytes, schema: schema, in: context
+                    )
+                }
                 var portalValidation: PortalAppIDValidatedTransition?
                 if let admission = portalAppIDAdmission, case .ownerChanges(let plan) = batch {
                     portalValidation = try Self.validatePortalAppIDTransition(plan: plan,
@@ -1045,7 +1111,7 @@ public actor PrivateStore {
                 if case .ownerChanges(let ownerPlan) = batch {
                     if ownerPlan.owner == .identities {
                         try Self.validateIdentityFingerprintUniqueness(
-                            encodedMutations, plan: ownerPlan, scopeBytes: scopeBytes, schema: schema, in: context
+                            encodedMutations, batch: batch, scopeBytes: scopeBytes, schema: schema, in: context
                         )
                     }
                     for mutation in encodedMutations.mutations where mutation.key.owner == .identities {
@@ -1141,6 +1207,18 @@ public actor PrivateStore {
                 let recovery = try Self.readRecoveryRows(
                     schema: schema, installationID: installationID, revision: storeRevision, in: context
                 )
+                if generationDispatch?.intent.localAccountCAS == true,
+                   encodedMutations.mutations.contains(where: { mutation in
+                       guard case .account(let id) = mutation.key, case .remove = mutation.action else { return false }
+                       return recovery.accountImports.values.contains {
+                           $0.scope.accountID == id && ($0.phase == .preparing || $0.phase == .pending)
+                       }
+                   }) {
+                    throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                }
+                let pendingImportKeys = recovery.accountImports.values.compactMap { record in
+                    record.phase == .published ? nil : record.stagedSigningKey.flatMap(RecoveryPhysicalResourceIdentity.from)
+                }
                 for mutation in encodedMutations.mutations where Self.supportsRecoveryProtocol(schema.version) {
                     let existing: OwnerStoreRecord?
                     if let portalValidation {
@@ -1188,6 +1266,12 @@ public actor PrivateStore {
                             }
                         }
                         proposedReferences = proposed.recoveryReferenceIndex
+                        if case .identity = mutation.key, accountImportRecord == nil,
+                           proposedReferences.references.contains(where: { proposed in
+                               pendingImportKeys.contains { $0.conflicts(with: proposed) }
+                           }) {
+                            throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                        }
                         try Self.validateRecoveryAdmission(
                             proposedReferences,
                             reservations: recovery.identities,
@@ -1263,6 +1347,13 @@ public actor PrivateStore {
                     state.pending = pending
                     try state.advance(to: revision)
                     try ConfigurationGenerationAdmissionStorage.write(state, in: context)
+                    if var accountImportRecord {
+                        accountImportRecord.phase = .published
+                        accountImportRecord.publication = pending.ownerCommit
+                        accountImportRecord.publicationDecisionID = accountImportAdmission?.destinationDecision
+                        accountImportRecord.revision = revision
+                        try Self.writeAccountImport(accountImportRecord, in: context)
+                    }
                 }
                 try Self.incrementStoreRevision(
                     schema: schema,
@@ -1397,6 +1488,13 @@ public actor PrivateStore {
         if case .committed = outcome { portalAfterCommit?() }
 #endif
         var postCommitFailure: Failure?
+        if accountImportAdmission != nil, let authority = storeAuthority {
+            do {
+                try await refreshAccountImportAdmission(context: context, schema: schema, authority: authority)
+            } catch {
+                postCommitFailure = AccountRepositoryFailure.make(.unknownOutcome, operation: batch.operation, scope: batch.scope)
+            }
+        }
         switch outcome {
         case .committed, .reconciledAfterCommit:
             do {
@@ -1634,8 +1732,13 @@ public actor PrivateStore {
                     scope: scope,
                     generations: generations
                 )
+                let needsAccountProof = owner == .accounts || owner == .anisette || owner == .identities
+                let quarantined = try needsAccountProof && scope.accountID.map {
+                    try Self.legacyUnverifiedAccount($0, installation: installationID, in: context)
+                } == true
                 return PrivateOwnerReadSnapshot(
                     record: record,
+                    quarantined: quarantined,
                     temporalIncarnation: PrivateTemporalRecordIncarnation(
                         keyFingerprint: keyFingerprint,
                         ownerCode: PrivatePersistenceKey.ownerCode(owner),
@@ -1666,7 +1769,8 @@ public actor PrivateStore {
             return PrivateOwnerRecordRead(
                 historicalRecord: readSnapshot.record,
                 freshness: freshness,
-                recordRevision: readSnapshot.temporalIncarnation.recordRevision
+                recordRevision: readSnapshot.temporalIncarnation.recordRevision,
+                quarantined: readSnapshot.quarantined
             )
         } catch {
             await PrivateStoreProcessGate.shared.release()
@@ -4263,6 +4367,8 @@ public actor PrivateStore {
         var cleanupApprovalIDs = Set<UUID>()
         var completedCleanupIdentities = Set<RecoveryPhysicalResourceIdentity>()
         var portalCertificateRecords: [String: PortalCertificateJournalRecord] = [:]
+        var accountImports: [UUID: AccountImportRecord] = [:]
+        var accountImportDecisionIDs = Set<DecisionID>()
         var portalEffectIDs = Set<EffectID>()
         var portalClaimIDs = Set<UUID>()
         var revokedSigningKeys: [RecoveryPhysicalResourceIdentity] = []
@@ -4458,6 +4564,31 @@ public actor PrivateStore {
                 if value.phase == .completed {
                     result.completedCleanupIdentities.insert(physical)
                 }
+            case .accountImport:
+                let value = try RecoveryRecordCodec.decode(AccountImportRecord.self, from: bytes, kind: kind, key: key)
+                try value.validate(maximumRevision: storeRevision)
+                guard schema.version >= Self.accountImportWriterSchemaVersion,
+                      value.key == key, value.scope == scope, value.generations == generations,
+                      value.operation == operation, value.revision == revision,
+                      result.accountImports.updateValue(value, forKey: value.transferID) == nil,
+                      result.accountImportDecisionIDs.insert(value.decisionID).inserted,
+                      let resource = RecoveryPhysicalResourceIdentity.from(value.material) else {
+                    throw AccountRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                if let approval = value.publicationDecisionID,
+                   !result.accountImportDecisionIDs.insert(approval).inserted {
+                    throw AccountRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                result.inventoryIdentities.append(resource)
+                if value.phase == .preparing || value.phase == .pending {
+                    result.bindings.append(resource)
+                }
+                if value.phase != .published, let key = value.stagedSigningKey,
+                   let physical = RecoveryPhysicalResourceIdentity.from(key) {
+                    result.revokedSigningKeys.append(physical)
+                    if value.phase == .pending { result.bindings.append(physical) }
+                    result.inventoryIdentities.append(physical)
+                }
             case .portalCertificateDispatch:
                 let value = try RecoveryRecordCodec.decode(
                     PortalCertificateJournalRecord.self, from: bytes, kind: kind, key: key
@@ -4491,6 +4622,20 @@ public actor PrivateStore {
                         result.inventoryIdentities.append(identity)
                     }
                 }
+            }
+        }
+        if schema.version >= Self.accountImportWriterSchemaVersion {
+            // Earlier writers could associate key material before identity was verified.
+            // Keep those bindings and withhold key use until the owning account is proven.
+            var checkedAccounts = Set<AccountID>()
+            var quarantined = Set<AccountID>()
+            for binding in result.ownerBindings where binding.identity.family == .signingKeys {
+                guard let account = binding.identity.scope.accountID else { continue }
+                if checkedAccounts.insert(account).inserted,
+                   try legacyUnverifiedAccount(account, installation: installationID, in: context) {
+                    quarantined.insert(account)
+                }
+                if quarantined.contains(account) { result.revokedSigningKeys.append(binding.identity) }
             }
         }
         let currentOwnerBindings = Set(result.bindings)
@@ -4734,11 +4879,11 @@ public actor PrivateStore {
     }
 
     private static func validateIdentityFingerprintUniqueness(
-        _ batch: PrivateEncodedBatch, plan: OwnerMutationPlan, scopeBytes: Data,
+        _ encoded: PrivateEncodedBatch, batch: OwnerMutationBatch, scopeBytes: Data,
         schema: StoreSchema, in context: NSManagedObjectContext
     ) throws {
         var proposals: [IdentityReport] = []
-        for mutation in batch.mutations {
+        for mutation in encoded.mutations {
             guard case .identity = mutation.key, case .upsert(let payload) = mutation.action else { continue }
             let record = try PrivateOwnerRecordCodec.decode(
                 typeCode: payload.recordTypeCode, version: payload.version, payload: payload.data
@@ -4750,19 +4895,25 @@ public actor PrivateStore {
             }
         }
         guard !proposals.isEmpty else { return }
-        let isImport = plan.mutations.contains {
-            guard case .upsert(.identityLifecycle(let lifecycle)) = $0 else { return false }
-            return lifecycle.kind == .pkcs12Import && lifecycle.state == .terminalConfirmed
+        let isImport: Bool
+        switch batch {
+        case .transfer:
+            isImport = true
+        case .ownerChanges(let plan):
+            isImport = plan.mutations.contains {
+                guard case .upsert(.identityLifecycle(let lifecycle)) = $0 else { return false }
+                return lifecycle.kind == .pkcs12Import && lifecycle.state == .terminalConfirmed
+            }
         }
         func reject(_ code: FailureCode) -> Failure {
-            PrivateStoreFailure.make(code, operation: plan.operation, scope: plan.scope)
+            PrivateStoreFailure.make(code, operation: batch.operation, scope: batch.scope)
         }
         func matches(_ lhs: IdentityReport, _ rhs: IdentityReport) -> Bool {
             lhs.signingKey.publicKeyFingerprint == rhs.signingKey.publicKeyFingerprint
                 || lhs.signingKey.certificateID == rhs.signingKey.certificateID
         }
         for (index, proposal) in proposals.enumerated() {
-            guard proposal.scope == plan.scope, proposal.generations == plan.generations else {
+            guard proposal.scope == batch.scope, proposal.generations == batch.generations else {
                 throw reject(.staleGeneration)
             }
             if proposals.prefix(index).contains(where: { matches($0, proposal) }) {
@@ -4801,15 +4952,15 @@ public actor PrivateStore {
                 scopeRevision = cached
             } else {
                 scopeRevision = try Self.currentRevision(
-                    for: PrivatePersistenceKey.scope(plan.scope, generations: rowGenerations),
+                    for: PrivatePersistenceKey.scope(batch.scope, generations: rowGenerations),
                     scopeBytes: scopeBytes, generationsBytes: generationsData, schema: schema, in: context
                 )
                 revisions[rowGenerations] = scopeRevision
             }
             guard rowRevision <= scopeRevision else { throw reject(.integrityFailure) }
             let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: version, payload: payload)
-            try PrivateOwnerRecordCodec.validateRecordRevision(record, recordRevision: rowRevision, scope: plan.scope)
-            try record.validate(owner: .identities, operation: rowOperation, scope: plan.scope, generations: rowGenerations)
+            try PrivateOwnerRecordCodec.validateRecordRevision(record, recordRevision: rowRevision, scope: batch.scope)
+            try record.validate(owner: .identities, operation: rowOperation, scope: batch.scope, generations: rowGenerations)
             guard keyFingerprint == (try PrivatePersistenceKey.record(record.key)) else { throw reject(.integrityFailure) }
             let existing: IdentityReport
             let hasKeyBinding: Bool
@@ -7004,6 +7155,8 @@ public actor PrivateStore {
         scopeBytes: Data,
         generationsBytes: Data,
         expectedScopeRevision: UInt64,
+        schema: StoreSchema,
+        accountGenerationTransition: ConfigurationGenerationIntent?,
         in context: NSManagedObjectContext
     ) throws {
         let accountID = promotion.account.account.reference.accountID
@@ -7014,6 +7167,8 @@ public actor PrivateStore {
             scopeBytes: scopeBytes,
             generationsBytes: generationsBytes,
             expectedScopeRevision: expectedScopeRevision,
+            schema: schema,
+            accountGenerationTransition: accountGenerationTransition,
             in: context
         )
         switch promotion.account.expectedAccountRevision {
@@ -7023,7 +7178,8 @@ public actor PrivateStore {
             }
         case .some(let expected):
             guard case .account(let current)? = currentAccount,
-                  current.reference.revision == expected else {
+                  current.reference.revision == expected,
+                  current.verifiedIdentity == promotion.account.account.verifiedIdentity else {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: promotion.operation, scope: promotion.destinationScope)
             }
         }
@@ -7123,7 +7279,7 @@ public actor PrivateStore {
                 row,
                 key: key,
                 owner: owner,
-                operation: accountGenerationTransition.operation,
+                operation: accountGenerationTransition.mutationOperation,
                 proposedScopeBytes: scopeBytes,
                 proposedGenerationsBytes: generationsBytes,
                 intent: accountGenerationTransition,
@@ -7162,7 +7318,7 @@ public actor PrivateStore {
         guard case .account(let accountID) = key,
               owner == .accounts,
               intent.registration.owner == .accounts,
-              intent.operation == operation,
+              intent.mutationOperation == operation,
               row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.accounts),
               let storedScopeBytes = row.value(forKey: "scopeData") as? Data,
               let storedGenerationsBytes = row.value(forKey: "generationsData") as? Data,
@@ -7181,17 +7337,23 @@ public actor PrivateStore {
         let storedGenerations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: storedGenerationsBytes)
         guard intent.proposed.scope == proposedScope,
               intent.proposed.generations == proposedGenerations,
-              storedScope == proposedScope,
               storedScope.installationID == intent.proposed.scope.installationID,
               storedScope.accountID == accountID,
               proposedScope.accountID == accountID,
               let previousAccountGeneration = storedGenerations.account,
-              let proposedAccountGeneration = proposedGenerations.account,
-              previousAccountGeneration.rawValue < proposedAccountGeneration.rawValue,
-              storedGenerations.session == proposedGenerations.session,
-              storedGenerations.team == proposedGenerations.team,
-              storedGenerations.device == proposedGenerations.device,
-              storedGenerations.pairing == proposedGenerations.pairing else {
+              let proposedAccountGeneration = proposedGenerations.account else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: proposedScope)
+        }
+        let exactLocalTransition = intent.localAccountCAS == true
+            && intent.previous.scope == storedScope && intent.previous.generations == storedGenerations
+            && previousAccountGeneration.rawValue <= proposedAccountGeneration.rawValue
+        let establishedAccountAdvance = storedScope == proposedScope
+            && previousAccountGeneration.rawValue < proposedAccountGeneration.rawValue
+            && storedGenerations.session == proposedGenerations.session
+            && storedGenerations.team == proposedGenerations.team
+            && storedGenerations.device == proposedGenerations.device
+            && storedGenerations.pairing == proposedGenerations.pairing
+        guard exactLocalTransition || establishedAccountAdvance else {
             throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: proposedScope)
         }
 
@@ -8767,6 +8929,12 @@ extension PrivateStore {
     func armFaultForTesting(_ fault: PrivateStoreFault) {
         armedFault = fault
     }
+
+#if DEBUG
+    func armAccountImportPublicationFaultForTesting(_ fault: PrivateStoreFault) {
+        accountImportPublicationFault = fault
+    }
+#endif
 
     /// Simulates a separately authorized retention pruner in integration tests only.
     func removeCommittedEventForTesting(operationID: OperationID, revision: EventSequence) async throws {
@@ -10944,9 +11112,11 @@ extension PrivateStore {
     }
 
     func commitConfigurationGenerationOwner(
-        _ batch: OwnerMutationBatch, expectedRevision: StoreRevision, dispatch: ConfigurationGenerationDispatch
+        _ batch: OwnerMutationBatch, expectedRevision: StoreRevision, dispatch: ConfigurationGenerationDispatch,
+        accountImport: AccountImportAdmission? = nil
     ) async throws -> CommitReceipt {
-        try await commit(batch, expectedRevision: expectedRevision, configuration: nil, generationDispatch: dispatch)
+        try await commit(batch, expectedRevision: expectedRevision, configuration: nil,
+                         generationDispatch: dispatch, accountImportAdmission: accountImport)
     }
 
     func markConfigurationGenerationUnknown(
@@ -10999,7 +11169,8 @@ extension PrivateStore {
             let observation: String
             switch evidence {
             case .notStarted(let observedIntent, let previous, let observedDigest)
-                    where current.phase == .pending && observedIntent == digest && previous == intent.previous:
+                    where (current.phase == .pending || (intent.localAccountCAS == true && current.ownerCommit == nil))
+                        && observedIntent == digest && previous == intent.previous:
                 witness = nil
                 observation = observedDigest
             case .committed(let observedIntent, let proposed, let commit, let observedDigest)
@@ -11632,6 +11803,7 @@ actor PrivateStoreProcessGate {
 
 private struct PrivateOwnerReadSnapshot: Sendable {
     let record: OwnerStoreRecord
+    let quarantined: Bool
     let temporalIncarnation: PrivateTemporalRecordIncarnation
 }
 
@@ -11689,8 +11861,11 @@ struct PrivateOwnerRecordRead: Sendable {
     let historicalRecord: OwnerStoreRecord
     let freshness: PrivateOwnerRecordFreshness
     let recordRevision: UInt64
+    var quarantined = false
 
     func valueForCurrentWork() throws -> OwnerStoreRecord {
+        // Preserve the historical row and bindings without granting current authority.
+        guard !quarantined else { throw PrivateStoreFailure.make(.unavailable) }
         guard freshness != .requiresRevalidation else {
             throw PrivateStoreFailure.make(.staleGeneration)
         }
@@ -11835,6 +12010,8 @@ private struct PrivateTransferCommitEvidence: Codable, Sendable {
     let protectedInputOperation: OperationIdentity
     let protectedInputScope: Scope
     let protectedInputGenerations: ContextGenerations
+    let pendingInputDigest: ByStoreDomain.SHA256Digest?
+    let pendingInputRevision: UInt64?
     let accountApproval: PrivateAccountApprovalIdentity
     let providerApproval: PrivateProviderApprovalIdentity
     let identityApproval: PrivateIdentityApprovalIdentity
@@ -12072,10 +12249,12 @@ private enum PrivateCommitIdentityBuilder {
         }.sorted { $0.stableSortKey < $1.stableSortKey }
 
         return PrivateTransferCommitEvidence(
-            protectedInputID: promotion.protectedInput.id,
-            protectedInputOperation: promotion.protectedInput.operation,
-            protectedInputScope: promotion.protectedInput.scope,
-            protectedInputGenerations: promotion.protectedInput.generations,
+            protectedInputID: promotion.source.transferID,
+            protectedInputOperation: promotion.source.operation,
+            protectedInputScope: promotion.source.scope,
+            protectedInputGenerations: promotion.source.generations,
+            pendingInputDigest: promotion.source.pendingReference?.digest,
+            pendingInputRevision: promotion.source.pendingReference?.revision,
             accountApproval: PrivateAccountApprovalIdentity(
                 id: account.id,
                 candidateID: account.candidateID.rawValue,
@@ -17047,5 +17226,612 @@ extension PrivateStore {
         guard !deadline.isExpired(at: clock.now()) else {
             throw PortalTransportFailure.make(.deadlineExceeded, scope: scope)
         }
+    }
+}
+
+extension PrivateStore {
+    /// Stage and cancel in the M17 recovery journal. A prepared reference is held
+    /// before the vault write, and does not become an authenticatable input until it is confirmed.
+    enum AccountImportChange: Sendable {
+        case reserve(AccountImportRecord)
+        case confirm(PendingAccountImportReference, VaultReceipt)
+        case bindSigningKey(PendingAccountImportReference, SecretRef)
+        case cancel(PendingAccountImportReference)
+
+        var scope: Scope {
+            switch self {
+            case .reserve(let record): record.scope
+            case .confirm(let reference, _), .bindSigningKey(let reference, _), .cancel(let reference): reference.scope
+            }
+        }
+
+        var operation: OperationIdentity {
+            switch self {
+            case .reserve(let record): record.operation
+            case .confirm(let reference, _), .bindSigningKey(let reference, _), .cancel(let reference): reference.operation
+            }
+        }
+    }
+
+    func accountImportRecord(reference: PendingAccountImportReference, schema: StoreSchema) async throws -> AccountImportRecord? {
+        try await inspectAccountImports(scope: reference.scope, schema: schema) { records in
+            guard let stored = records[reference.transferID] else { return nil }
+            guard stored.operation == reference.operation, stored.candidateID == reference.candidateID,
+                  stored.candidateRevision == reference.candidateRevision, stored.digest == reference.digest,
+                  stored.scope == reference.scope, stored.generations == reference.generations else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: reference.operation, scope: reference.scope)
+            }
+            return stored
+        }
+    }
+
+    func accountImportRecord(input: ProtectedTransferInput, schema: StoreSchema) async throws -> AccountImportRecord? {
+        try await inspectAccountImports(scope: input.scope, schema: schema) { records in
+            guard let stored = records[input.id] else { return nil }
+            guard stored.operation == input.operation, stored.scope == input.scope, stored.generations == input.generations else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: input.operation, scope: input.scope)
+            }
+            return stored
+        }
+    }
+
+    /// The file fingerprint suppresses bootstrap only with a committed publication in
+    /// the exact account scope. Interrupted and cancelled entries have no such authority.
+    func accountImportWasPublished(digest: ByStoreDomain.SHA256Digest, scope: Scope, schema: StoreSchema) async throws -> Bool {
+        try await inspectAccountImports(scope: scope, schema: schema) { records in
+            records.values.first { $0.phase == .published && $0.scope == scope && $0.digest == digest }
+        } != nil
+    }
+
+    private func inspectAccountImports(
+        scope: Scope, schema: StoreSchema,
+        resolve: @escaping @Sendable ([UUID: AccountImportRecord]) throws -> AccountImportRecord?
+    ) async throws -> AccountImportRecord? {
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        let result: AccountImportRecord?
+        do {
+            let context = try accountImportWriter(scope: scope, schema: schema)
+            let installation = installationID
+            result = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                let rows = try Self.readRecoveryRows(schema: schema, installationID: installation, revision: revision, in: context)
+                return try resolve(rows.accountImports)
+            }
+        } catch {
+            await gate.release()
+            throw error
+        }
+        await gate.release()
+        guard !Task.isCancelled else { throw AccountRepositoryFailure.make(.cancelled, scope: scope) }
+        return result
+    }
+
+    private func accountImportWriter(scope: Scope, schema: StoreSchema) throws -> NSManagedObjectContext {
+        guard writerAuthorized, scope.installationID == installationID,
+              schema.version >= Self.accountImportWriterSchemaVersion, case .ready = readiness,
+              openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              let context = writerContext, let storeAuthority, storeAuthority.isHeld else {
+            throw AccountRepositoryFailure.make(.unavailable, scope: scope)
+        }
+        return context
+    }
+
+    func changeAccountImport(
+        _ change: AccountImportChange, schema: StoreSchema, deadline: MonotonicDeadline,
+        expectedStoreRevision: StoreRevision? = nil
+    ) async throws -> AccountImportRecord {
+        let gate = PrivateStoreProcessGate.shared
+        let cancellation = ConfigurationGenerationCancellation()
+        return try await withTaskCancellationHandler {
+            await gate.acquireAdmissionBarrier()
+            do {
+                let context = try accountImportWriter(scope: change.scope, schema: schema)
+                try applyFileProtectionIfPresent(phase: .beforeCommit)
+                let installation = installationID
+                let clock = self.clock
+                let fault = armedFault
+                switch fault {
+                case .diskFullBeforeSave, .failAfterFirstMutation, .unknownBeforeSave, .saveFailedBeforeCommit, .unknownAfterSave:
+                    armedFault = .none
+                default: break
+                }
+                let result = try await context.perform {
+                    context.refreshAllObjects()
+                    func checkAuthority() throws {
+                        if cancellation.isCancelled {
+                            throw AccountRepositoryFailure.make(.cancelled, operation: change.operation, scope: change.scope)
+                        }
+                        if deadline.isExpired(at: clock.now()) {
+                            throw AccountRepositoryFailure.make(.deadlineExceeded, operation: change.operation, scope: change.scope)
+                        }
+                    }
+                    try checkAuthority()
+                    let current = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                    if let expectedStoreRevision {
+                        try expectedStoreRevision.validate(schema: schema, scope: Scope(installationID: installation),
+                                                           generations: ContextGenerations())
+                        guard expectedStoreRevision.value == current else {
+                            throw AccountRepositoryFailure.make(.staleGeneration, operation: change.operation, scope: change.scope)
+                        }
+                    }
+                    let (next, overflow) = current.addingReportingOverflow(1)
+                    guard !overflow else { throw AccountRepositoryFailure.make(.invariantViolation, scope: change.scope) }
+                    let rows = try Self.readRecoveryRows(schema: schema, installationID: installation, revision: current, in: context)
+                    let record = try Self.applyAccountImportChange(change, next: next, rows: rows)
+                    if record.revision <= current { return record }
+                    var saveStarted = false
+                    do {
+                        try Self.writeAccountImport(record, in: context)
+                        try Self.incrementStoreRevision(schema: schema, installationID: installation, in: context)
+                        try checkAuthority()
+                        switch fault {
+                        case .diskFullBeforeSave, .failAfterFirstMutation, .saveFailedBeforeCommit:
+                            throw AccountRepositoryFailure.make(.persistenceFailure, operation: change.operation, scope: change.scope)
+                        case .unknownBeforeSave:
+                            throw AccountRepositoryFailure.make(.unknownOutcome, operation: change.operation, scope: change.scope)
+                        default: break
+                        }
+                        saveStarted = true
+                        try context.save()
+                        if fault == .unknownAfterSave {
+                            throw AccountRepositoryFailure.make(.unknownOutcome, operation: change.operation, scope: change.scope)
+                        }
+                        return record
+                    } catch {
+                        context.rollback()
+                        context.refreshAllObjects()
+                        if saveStarted {
+                            throw AccountRepositoryFailure.make(.unknownOutcome, operation: change.operation, scope: change.scope)
+                        }
+                        throw error
+                    }
+                }
+                if case .bindSigningKey = change, let authority = storeAuthority {
+                    try await refreshAccountImportAdmission(context: context, schema: schema, authority: authority)
+                }
+                await gate.release()
+                return result
+            } catch {
+                if case .bindSigningKey = change, let authority = storeAuthority, let context = writerContext {
+                    try? await refreshAccountImportAdmission(context: context, schema: schema, authority: authority)
+                }
+                await gate.release()
+                throw error
+            }
+        } onCancel: {
+            cancellation.cancel()
+        }
+    }
+
+    private func refreshAccountImportAdmission(
+        context: NSManagedObjectContext, schema: StoreSchema, authority: StoreMigrationAuthority
+    ) async throws {
+        let gate = PrivateStoreProcessGate.shared
+        let installation = installationID
+        do {
+            let security = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                let rows = try Self.readRecoveryRows(schema: schema, installationID: installation, revision: revision, in: context)
+                return (rows.identities, rows.revokedSigningKeys)
+            }
+            await gate.restoreReservations(for: installation, authority: authority, identities: security.0,
+                                           revokedSigningKeys: security.1)
+        } catch {
+            await gate.suspendReservations(for: installation)
+            throw error
+        }
+    }
+
+    private static func applyAccountImportChange(
+        _ change: AccountImportChange, next: UInt64, rows: RecoveryRows
+    ) throws -> AccountImportRecord {
+        func exact(_ reference: PendingAccountImportReference) throws -> AccountImportRecord {
+            guard let row = rows.accountImports[reference.transferID], row.reference == reference else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: reference.operation, scope: reference.scope)
+            }
+            return row
+        }
+
+        switch change {
+        case .reserve(var requested):
+            guard requested.revision == 0, requested.phase == .preparing, requested.publication == nil,
+                  requested.retainedUntil > Date(),
+                  let physical = RecoveryPhysicalResourceIdentity.from(requested.material) else {
+                throw AccountRepositoryFailure.make(.invalidInput, operation: requested.operation, scope: requested.scope)
+            }
+            guard rows.accountImports[requested.transferID] == nil,
+                  !rows.inventoryIdentities.contains(where: { $0.conflicts(with: physical) }),
+                  !rows.accountImportDecisionIDs.contains(requested.decisionID),
+                  !rows.accountImports.values.contains(where: {
+                      $0.operation.operationID == requested.operation.operationID
+                          || (($0.phase == .preparing || $0.phase == .pending)
+                              && ($0.scope.accountID == requested.scope.accountID || $0.digest == requested.digest))
+                  }) else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: requested.operation, scope: requested.scope)
+            }
+            try validateRecoveryAdmission(RecoveryOwnerReferenceIndex(references: [physical]),
+                                          reservations: rows.identities, operation: requested.operation, scope: requested.scope)
+            requested.revision = next
+            return requested
+        case .confirm(let reference, let receipt):
+            var row = try exact(reference)
+            guard row.phase == .preparing, row.retainedUntil > Date(),
+                  receipt.operation == row.operation, receipt.owner == .accountTransfer,
+                  receipt.scope == row.scope, receipt.generations == row.generations,
+                  receipt.certainty == .confirmed, receipt.outcome == .stored(row.material) else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: row.operation, scope: row.scope)
+            }
+            row.phase = .pending
+            row.revision = next
+            return row
+        case .bindSigningKey(let reference, let key):
+            var row = try exact(reference)
+            guard row.phase == .pending, row.retainedUntil > Date(),
+                  let physical = RecoveryPhysicalResourceIdentity.from(key),
+                  physical.family == .signingKeys else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: row.operation, scope: row.scope)
+            }
+            if row.stagedSigningKey == key { return row }
+            guard row.stagedSigningKey == nil,
+                  !rows.bindings.contains(where: { $0.conflicts(with: physical) }),
+                  !rows.revokedSigningKeys.contains(where: { $0.conflicts(with: physical) }) else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: row.operation, scope: row.scope)
+            }
+            try validateRecoveryAdmission(RecoveryOwnerReferenceIndex(references: [physical]),
+                                          reservations: rows.identities, operation: row.operation, scope: row.scope)
+            row.stagedSigningKey = key
+            row.revision = next
+            return row
+        case .cancel(let reference):
+            var row = try exact(reference)
+            if row.phase == .cancelled { return row }
+            guard row.phase != .published else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: row.operation, scope: row.scope)
+            }
+            row.phase = .cancelled
+            row.revision = next
+            return row
+        }
+    }
+
+    private static func writeAccountImport(_ record: AccountImportRecord, in context: NSManagedObjectContext) throws {
+        try record.validate(maximumRevision: record.revision)
+        try writeJournalRecoveryRecord(
+            record, kind: .accountImport, key: record.key, scope: record.scope,
+            generations: record.generations, operation: record.operation, revision: record.revision, context: context
+        )
+    }
+
+    private static func requirePendingAccountImport(
+        admission: AccountImportAdmission, promotion: TransferPromotion, maximumRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> AccountImportRecord {
+        let candidate = admission.candidate
+        let key = RecoveryRecordCodec.key(kind: .accountImport, identity: "\(candidate.scope.installationID.rawValue):\(candidate.transferID)")
+        guard let row = try fetchJournalRecoveryRecord(
+            AccountImportRecord.self, kind: .accountImport, key: key, scope: candidate.scope,
+            generations: candidate.generations, operation: candidate.operation, maximumRevision: maximumRevision,
+            context: context
+        ), row.phase == .pending, row.reference == candidate, row.retainedUntil > Date(),
+              row.decisionID != admission.destinationDecision,
+              row.material == promotion.account.stagedMaterial,
+              row.claimedIdentity == nil || row.claimedIdentity == AccountImportRecord.IdentityClaim(admission.authenticatedIdentity.claim),
+              row.stagedSigningKey == promotion.identity.stagedKey,
+              row.provider == admission.provider,
+              promotion.provider.source.scope.installationID == row.scope.installationID,
+              promotion.provider.source.scope.owner == .loginAttempt(row.operation.attemptID),
+              promotion.provider.source.scope.revision == row.provider else {
+            throw AccountRepositoryFailure.make(.userRejected, operation: candidate.operation, scope: candidate.scope)
+        }
+        if let team = admission.authenticatedScope.teamID {
+            let association = AccountTeamKey(accountID: admission.authenticatedScope.accountID, appleTeamID: team)
+            guard promotion.account.memberships.contains(where: { $0.reference.accountTeam == association }),
+                  promotion.identity.signingKey.accountTeam == association,
+                  promotion.identity.keyOwner == .team(association) else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: candidate.operation, scope: candidate.scope)
+            }
+        } else {
+            guard promotion.identity.signingKey.accountTeam == nil,
+                  promotion.identity.keyOwner == .account(admission.authenticatedScope.accountID) else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: candidate.operation, scope: candidate.scope)
+            }
+        }
+        return row
+    }
+}
+
+extension PrivateStore {
+    /// M03 reads the durable owner CAS witness through the same writer. Neither an
+    /// accepted login callback nor a reconstructed value can manufacture this receipt.
+    func accountGenerationReadback(_ intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback {
+        guard intent.registration.owner == .accounts, intent.localAccountCAS == true else { return .unavailable }
+        let checkpoint = try await configurationGenerationCheckpoint()
+        if let receipt = checkpoint.committedReceipts.first(where: { $0.intent == intent }),
+           let witness = receipt.ownerCommit {
+            return try .committed(intentDigest: intent.digest(), state: intent.proposed, witness: witness,
+                                  observationDigest: receipt.observationDigest)
+        }
+        let previous = try checkpoint.committedReceipts.first { $0.intent.registration.owner == .accounts }?.intent.proposed
+            ?? ConfigurationGenerationOwnerState(scope: Scope(installationID: installationID),
+                                                generations: ContextGenerations(), ownerRevision: 0)
+        guard previous == intent.previous else { return .unavailable }
+        let digest = try intent.digest()
+        if let pending = checkpoint.state.pending {
+            guard pending.intent == intent else { return .unavailable }
+            if let witness = pending.ownerCommit {
+                guard witness.scope == intent.proposed.scope, witness.generations == intent.proposed.generations else {
+                    return .partial
+                }
+                let observation = PrivatePersistenceKey.fingerprint(try PrivatePersistenceKey.encode(witness))
+                return .committed(intentDigest: digest, state: intent.proposed, witness: witness, observationDigest: observation)
+            }
+        }
+        // A local-account intent cannot dispatch external work. A successful owner
+        // transaction and its witness share one save, so this exact read proves no save.
+        let observation = PrivatePersistenceKey.fingerprint(try PrivatePersistenceKey.encode(previous))
+        return .notStarted(intentDigest: digest, state: previous, observationDigest: observation)
+    }
+}
+
+private extension PrivateStore {
+    static func legacyUnverifiedAccount(
+        _ id: AccountID, installation: InstallationID, in context: NSManagedObjectContext
+    ) throws -> Bool {
+        let key = try PrivatePersistenceKey.record(.account(id))
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        request.fetchLimit = 2
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw AccountRepositoryFailure.make(.integrityFailure) }
+        guard let row = rows.first else { return false }
+        guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.accounts),
+              let code = row.value(forKey: "recordTypeCode") as? Int16,
+              let version = row.value(forKey: "codecVersion") as? Int64,
+              let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes,
+              case .account(let value) = try PrivateOwnerRecordCodec.decode(typeCode: code, version: version, payload: payload),
+              value.reference.accountID == id, value.installationID == installation else {
+            throw AccountRepositoryFailure.make(.integrityFailure)
+        }
+        return value.status == .unverified || value.verifiedIdentity == nil
+    }
+
+    /// Natural keys and stable account proof are checked in the writer, including
+    /// simultaneous admissions and records in other generation or team scopes.
+    static func validateAccountChanges(
+        _ changes: [PrivateEncodedMutation], batch: OwnerMutationBatch, in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "ownerCode == %d", PrivatePersistenceKey.ownerCode(.accounts))
+        request.fetchLimit = maximumConfigurationRows + 1
+        let rows = try context.fetch(request)
+        guard rows.count <= maximumConfigurationRows else {
+            throw AccountRepositoryFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+        }
+        var values: [StoreRecordKey: OwnerStoreRecord] = [:]
+        for row in rows {
+            guard let type = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data,
+                  let fingerprint = row.value(forKey: "keyFingerprint") as? String else {
+                throw AccountRepositoryFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+            }
+            let record = try PrivateOwnerRecordCodec.decode(typeCode: type, version: version, payload: payload)
+            guard record.owner == .accounts, try PrivatePersistenceKey.record(record.key) == fingerprint,
+                  values.updateValue(record, forKey: record.key) == nil else {
+                throw AccountRepositoryFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+            }
+        }
+        var proposed = values
+        var affectedAccounts = Set<AccountID>()
+        for change in changes where change.key.owner == .accounts {
+            switch change.key {
+            case .account(let id): affectedAccounts.insert(id)
+            case .teamMembership, .session:
+                if let account = batch.scope.accountID { affectedAccounts.insert(account) }
+            default:
+                throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
+            switch change.action {
+            case .upsert(let encoded):
+                let record = try PrivateOwnerRecordCodec.decode(
+                    typeCode: encoded.recordTypeCode, version: encoded.version, payload: encoded.data
+                )
+                guard record.key == change.key else {
+                    throw AccountRepositoryFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+                }
+                let previous = values[change.key]
+                switch (record, previous) {
+                case (.account(let replacement), .account(let original)?):
+                    guard replacement.verifiedIdentity != nil,
+                          replacement.verifiedIdentity == original.verifiedIdentity,
+                          replacement.status != .unverified,
+                          isSuccessor(replacement.reference.revision.rawValue, of: original.reference.revision.rawValue) else {
+                        throw AccountRepositoryFailure.make(.conflictingIdentity, operation: batch.operation, scope: batch.scope)
+                    }
+                case (.account(let replacement), nil):
+                    guard replacement.verifiedIdentity != nil, replacement.status != .unverified,
+                          replacement.reference.revision.rawValue == 1 else {
+                        throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                    }
+                case (.teamMembership(let replacement), .teamMembership(let original)?):
+                    guard replacement.reference.accountTeam == original.reference.accountTeam,
+                          isSuccessor(replacement.reference.revision.rawValue, of: original.reference.revision.rawValue) else {
+                        throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                    }
+                case (.teamMembership(let replacement), nil):
+                    guard replacement.reference.revision.rawValue == 1 else {
+                        throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                    }
+                case (.session(let replacement), .session(let original)?):
+                    guard replacement.reference == original.reference, replacement.verifiedIdentity == original.verifiedIdentity,
+                          replacement.credentialReference == original.credentialReference else {
+                        throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                    }
+                case (.session, nil):
+                    break
+                default:
+                    throw AccountRepositoryFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+                }
+                proposed[record.key] = record
+            case .remove:
+                if case .account(let record)? = proposed[change.key] {
+                    guard record.status == .signedOut, record.credentialReference == nil else {
+                        throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                    }
+                }
+                proposed.removeValue(forKey: change.key)
+            }
+        }
+
+        var identities = Set<VerifiedAppleAccountIdentity>()
+        var teams = Set<AccountTeamKey>()
+        for record in proposed.values {
+            switch record {
+            case .account(let value):
+                if let identity = value.verifiedIdentity, !identities.insert(identity).inserted {
+                    throw AccountRepositoryFailure.make(.duplicateIdentity, operation: batch.operation, scope: batch.scope)
+                }
+                if affectedAccounts.contains(value.reference.accountID), let selected = value.selectedMembership {
+                    guard case .teamMembership(let member)? = proposed[.teamMembership(selected.membershipID)],
+                          member.reference == selected else {
+                        throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                    }
+                }
+            case .teamMembership(let membership):
+                let team = membership.reference.accountTeam
+                guard affectedAccounts.contains(team.accountID) else { continue }
+                guard teams.insert(team).inserted,
+                      case .account(let account)? = proposed[.account(team.accountID)], account.verifiedIdentity != nil else {
+                    throw AccountRepositoryFailure.make(.conflictingIdentity, operation: batch.operation, scope: batch.scope)
+                }
+            case .session(let session):
+                guard affectedAccounts.contains(session.reference.accountID) else { continue }
+                guard case .account(let account)? = proposed[.account(session.reference.accountID)],
+                      account.verifiedIdentity == session.verifiedIdentity,
+                      account.reference.generation.rawValue >= session.reference.accountGeneration.rawValue else {
+                    throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                }
+            default:
+                throw AccountRepositoryFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+            }
+        }
+    }
+
+    static func isSuccessor(_ value: UInt64, of previous: UInt64) -> Bool {
+        let (next, overflow) = previous.addingReportingOverflow(1)
+        return !overflow && value == next
+    }
+}
+
+extension PrivateStore {
+    /// M03 enumerates record-derived links at the exact installation revision.
+    /// A legacy row without its write-derived binding keeps coverage incomplete.
+    func accountCredentialInventory(
+        _ partition: RecoveryPartition, view: ResourceRecoveryView, schema: StoreSchema
+    ) async throws -> (entries: [RecoveryOwnerReference], incomplete: Bool) {
+        try view.validate(at: clock.now())
+        try view.revision.validate(schema: schema, scope: Scope(installationID: installationID), generations: ContextGenerations())
+        guard partition.family == .accountCredentials, partition.storage == .vault,
+              partition.scope.accountID != nil else {
+            throw AccountRepositoryFailure.make(.invalidInput, scope: partition.scope)
+        }
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        let result: (entries: [RecoveryOwnerReference], incomplete: Bool)
+        do {
+            let context = try accountImportWriter(scope: partition.scope, schema: schema)
+            let installation = installationID
+            let namespace = try ScopedVault.recoveryNamespaceDigestForUnnamespacedReference()
+            result = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                guard revision == view.revision.value else {
+                    throw AccountRepositoryFailure.make(.staleGeneration, scope: partition.scope)
+                }
+                let recovery = try Self.readRecoveryRows(schema: schema, installationID: installation, revision: revision, in: context)
+                let bindings = recovery.ownerBindings.filter {
+                    $0.holder == .accounts && $0.identity.family == .accountCredentials && $0.identity.scope == partition.scope
+                }
+                let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                request.predicate = NSPredicate(format: "ownerCode == %d", PrivatePersistenceKey.ownerCode(.accounts))
+                request.fetchLimit = Self.maximumConfigurationRows + 1
+                let rows = try context.fetch(request)
+                guard rows.count <= Self.maximumConfigurationRows else { return ([], true) }
+                var matched = Set<RecoveryBindingPayload>()
+                var entries: [RecoveryOwnerReference] = []
+                var incomplete = false
+                for row in rows {
+                    let result = try Self.accountCredentialReference(row, schema: schema, partition: partition,
+                                                                    namespace: namespace, bindings: bindings)
+                    if let reference = result.reference { entries.append(reference) }
+                    if let link = result.binding { matched.insert(link) }
+                    incomplete = incomplete || result.incomplete
+                }
+                return (entries, incomplete || matched.count != bindings.count)
+            }
+        } catch {
+            await gate.release()
+            throw error
+        }
+        await gate.release()
+        try view.validate(at: clock.now())
+        if Task.isCancelled { throw AccountRepositoryFailure.make(.cancelled, scope: partition.scope) }
+        return result
+    }
+
+    private static func accountCredentialReference(
+        _ row: NSManagedObject, schema: StoreSchema, partition: RecoveryPartition, namespace: ByStoreDomain.SHA256Digest,
+        bindings: [RecoveryBindingPayload]
+    ) throws -> (reference: RecoveryOwnerReference?, binding: RecoveryBindingPayload?, incomplete: Bool) {
+        guard let scopeData = row.value(forKey: "scopeData") as? Data,
+              let scope = try? PrivatePersistenceKey.decode(Scope.self, from: scopeData) else { return (nil, nil, true) }
+        guard scope.accountID == partition.scope.accountID, scope.installationID == partition.scope.installationID else {
+            return (nil, nil, false)
+        }
+        guard let type = row.value(forKey: "recordTypeCode") as? Int16,
+              let version = row.value(forKey: "codecVersion") as? Int64,
+              let payload = row.value(forKey: "payload") as? Data,
+              let record = try? PrivateOwnerRecordCodec.decode(typeCode: type, version: version, payload: payload),
+              let generationsData = row.value(forKey: "generationsData") as? Data,
+              let generations = try? PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData),
+              let operationData = row.value(forKey: "operationData") as? Data,
+              let operation = try? PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData),
+              let revision = parseRevision(row.value(forKey: "recordRevision")),
+              let key = row.value(forKey: "keyFingerprint") as? String,
+              try PrivatePersistenceKey.record(record.key) == key else { return (nil, nil, true) }
+        try record.validate(owner: .accounts, operation: operation, scope: scope, generations: generations)
+        let token: SecretRef?
+        let source: RecoveryOwnerReference.Source
+        switch record {
+        case .account(let value):
+            if value.status == .unverified { return (nil, nil, true) }
+            token = value.credentialReference
+            source = .committed(record.key)
+        case .session(let value):
+            token = value.credentialReference
+            // A restore descriptor holds material for M03 revalidation, including
+            // suspended sessions. It never grants a current lease.
+            source = .retained(record.key)
+        case .teamMembership:
+            return (nil, nil, false)
+        default:
+            return (nil, nil, true)
+        }
+        guard let token, token.scope == partition.scope else { return (nil, nil, false) }
+        let matches = bindings.filter {
+            $0.sourceRecordDigest == key && $0.sourceRevision == revision && $0.operation == operation
+                && $0.identity == RecoveryPhysicalResourceIdentity.from(token)
+        }
+        guard matches.count == 1, let binding = matches.first else { return (nil, nil, true) }
+        let ref = try RecoveryOwnerReference(
+            resource: RecoveryResource(partition: partition, reference: .vault(token, namespaceDigest: namespace)),
+            holder: .accounts, source: source,
+            committedRevision: StoreRevision(schemaID: schema.id, schemaVersion: schema.version,
+                                             scope: scope, generations: generations, value: revision)
+        )
+        return (ref, binding, false)
     }
 }
