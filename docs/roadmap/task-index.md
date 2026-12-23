@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2569 implementation, 392 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 233 DRAFT, 41 READY, 0 IN_PROGRESS, 120 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 233 DRAFT, 40 READY, 0 IN_PROGRESS, 121 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 61 NOT_RUN, 0 IN_PROGRESS, 35 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 35.
+Validation totals are 60 NOT_RUN, 0 IN_PROGRESS, 36 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 36.
 
-42 committed historical positions. 41 tasks are READY. 44 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 40 tasks are READY. 43 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -161,7 +161,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 118 | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [RUN-029](execution.md#run-029) | Keychain maintenance | M17 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 119 | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [RUN-029](execution.md#run-029) | Persistent migrations and shared state | M17 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 120 | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [RUN-030](execution.md#run-030) | Pure domain and operation invariants | M01 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
-| 121 | [BST-VAL-0026](tasks-314-351.md#bst-val-0026) | [RUN-030](execution.md#run-030) | Build, target and release compliance regressions | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 121 | [BST-VAL-0026](tasks-314-351.md#bst-val-0026) | [RUN-030](execution.md#run-030) | Build, target and release compliance regressions | M01 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 122 | [BST-ACC-0001](tasks-039-079.md#bst-acc-0001) | [RUN-031](execution.md#run-031) | Implement Accounts owner repository and lifecycle | M03 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 123 | [BST-ACC-0008](tasks-039-079.md#bst-acc-0008) | [RUN-032](execution.md#run-032) | Account switching | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 124 | [BST-ACC-0009](tasks-039-079.md#bst-acc-0009) | [RUN-032](execution.md#run-032) | Logout retention | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |

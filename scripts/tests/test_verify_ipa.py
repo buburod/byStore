@@ -453,6 +453,38 @@ class IPAInspectionTests(unittest.TestCase):
         self.change_receipt("notices", resources={NOTICE: "c" * 64})
         self.rejected("notice_mismatch")
 
+    def test_each_missing_release_receipt_fails_before_signature_assessment(self):
+        complete = dict(self.manifest["receipts"])
+        original_artifact = self.candidate.read_bytes()
+        for missing in ("linkage", "sources", "notices"):
+            with self.subTest(missing=missing):
+                self.manifest["receipts"] = {name: record for name, record in complete.items() if name != missing}
+                self.rejected("receipt_inventory_mismatch")
+        self.manifest["receipts"] = complete
+        self.assertEqual(self.inspect()["status"], "verified_inspection")
+        self.assertEqual(self.candidate.read_bytes(), original_artifact)
+
+    def test_bound_source_receipt_requires_revision_and_inputs_identity(self):
+        for key, value in (("revision", "unverified-source"), ("inputs_sha256", None)):
+            with self.subTest(key=key):
+                self.replace_archive(contents(), bind=True)
+                self.change_receipt("sources", **{key: value})
+                self.rejected("invalid_source_receipt")
+
+    def test_release_inventory_cannot_admit_the_opt_in_device_runner(self):
+        bundled_test_info = f"{ROOT}/PlugIns/ByStoreDeviceAcceptanceTests.xctest/Info.plist"
+        self.replace_archive({**contents(), bundled_test_info: b"synthetic test metadata"}, bind=True)
+        self.rejected("protected_material")
+
+    def test_image_floor_is_independent_of_an_unchanged_ios_15_plist(self):
+        for major in (15, 16, 17):
+            with self.subTest(major=major):
+                self.replace_archive({**contents(), MAIN: thin_image(minimum=major << 16)}, bind=True)
+                if major == 15:
+                    self.assertEqual(self.inspect()["code"][MAIN][0]["minimum_os"], "15.0.0")
+                else:
+                    self.rejected("deployment_floor_mismatch")
+
     def test_unsigned_bytes_fail_before_any_apple_signature_inspection(self):
         for claimed in ("ad-hoc", "apple"):
             self.manifest["mode"] = claimed

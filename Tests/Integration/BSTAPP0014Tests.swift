@@ -215,7 +215,9 @@ final class BSTAPP0014Tests: XCTestCase {
     }
 }
 
-private struct Cell: Sendable {
+private typealias Cell = DeviceAcceptanceFixtureCell
+
+struct DeviceAcceptanceFixtureCell: Sendable {
     typealias P = DeviceAcceptancePreflight
     let ids = DeterministicTestIdentifiers(namespace: 14)
     let now = Date(timeIntervalSince1970: 1_700_000_000)

@@ -72,6 +72,8 @@
 		A12000000000000000000001 /* T01ContractAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12000000000000000000011 /* T01ContractAcceptanceTests.swift */; };
 		A12000000000000000000002 /* BSTVAL0011Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12000000000000000000012 /* BSTVAL0011Tests.swift */; };
 		A12000000000000000000003 /* BSTOPS0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12000000000000000000013 /* BSTOPS0001Tests.swift */; };
+		A12100000000000000000001 /* T16ContractAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12100000000000000000011 /* T16ContractAcceptanceTests.swift */; };
+		A12100000000000000000002 /* BSTVAL0026Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12100000000000000000012 /* BSTVAL0026Tests.swift */; };
 		CF6000300000000000000001 /* BSTCFG0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6000300000000000000002 /* BSTCFG0003Tests.swift */; };
 		B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000009 /* BSTPST0001Tests.swift */; };
 		D00100000000000000000001 /* BSTIDN0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00100000000000000000002 /* BSTIDN0001Tests.swift */; };
@@ -246,6 +248,8 @@
 		A12000000000000000000011 /* T01ContractAcceptanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = T01ContractAcceptanceTests.swift; sourceTree = "<group>"; };
 		A12000000000000000000012 /* BSTVAL0011Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0011Tests.swift; sourceTree = "<group>"; };
 		A12000000000000000000013 /* BSTOPS0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BSTOPS0001Tests.swift; path = Packages/ByStoreDomain/Tests/BSTOPS0001Tests.swift; sourceTree = SOURCE_ROOT; };
+		A12100000000000000000011 /* T16ContractAcceptanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = T16ContractAcceptanceTests.swift; sourceTree = "<group>"; };
+		A12100000000000000000012 /* BSTVAL0026Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0026Tests.swift; sourceTree = "<group>"; };
 		CF6000300000000000000002 /* BSTCFG0003Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BSTCFG0003Tests.swift; path = Packages/ByStoreInfrastructure/Tests/BSTCFG0003Tests.swift; sourceTree = SOURCE_ROOT; };
 		B1B1A0000000000000000009 /* BSTPST0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0001Tests.swift; sourceTree = "<group>"; };
 		D00100000000000000000002 /* BSTIDN0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTIDN0001Tests.swift; sourceTree = "<group>"; };
@@ -495,6 +499,8 @@
 				A12000000000000000000011 /* T01ContractAcceptanceTests.swift */,
 				A12000000000000000000012 /* BSTVAL0011Tests.swift */,
 				A12000000000000000000013 /* BSTOPS0001Tests.swift */,
+				A12100000000000000000011 /* T16ContractAcceptanceTests.swift */,
+				A12100000000000000000012 /* BSTVAL0026Tests.swift */,
 				CF6000300000000000000002 /* BSTCFG0003Tests.swift */,
 				B1B1A0000000000000000009 /* BSTPST0001Tests.swift */,
 				D00100000000000000000002 /* BSTIDN0001Tests.swift */,
@@ -981,6 +987,8 @@
 				A12000000000000000000001 /* T01ContractAcceptanceTests.swift in Sources */,
 				A12000000000000000000002 /* BSTVAL0011Tests.swift in Sources */,
 				A12000000000000000000003 /* BSTOPS0001Tests.swift in Sources */,
+				A12100000000000000000001 /* T16ContractAcceptanceTests.swift in Sources */,
+				A12100000000000000000002 /* BSTVAL0026Tests.swift in Sources */,
 				CF6000300000000000000001 /* BSTCFG0003Tests.swift in Sources */,
 				B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */,
 				D00100000000000000000001 /* BSTIDN0001Tests.swift in Sources */,
