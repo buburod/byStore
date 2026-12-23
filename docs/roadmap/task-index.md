@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2569 implementation, 392 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 233 DRAFT, 46 READY, 0 IN_PROGRESS, 115 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 233 DRAFT, 45 READY, 0 IN_PROGRESS, 116 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 64 NOT_RUN, 0 IN_PROGRESS, 32 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 32.
+Validation totals are 63 NOT_RUN, 0 IN_PROGRESS, 33 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 33.
 
-42 committed historical positions. 46 tasks are READY. 49 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 45 tasks are READY. 48 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -156,7 +156,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 113 | [BST-VAL-0048](tasks-314-351.md#bst-val-0048) | [RUN-025](execution.md#run-025) | Build the recursive IPA and signed-product inspection tool | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 114 | [BST-APP-0027](tasks-001-038.md#bst-app-0027) | [RUN-026](execution.md#run-026) | Present typed settings, compatibility and personalization | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 115 | [BST-VAL-0049](tasks-314-351.md#bst-val-0049) | [RUN-027](execution.md#run-027) | Implement reproducible unsigned and approved QA build recipes | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 116 | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [RUN-028](execution.md#run-028) | Present health, logs, resources and scoped maintenance | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 116 | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [RUN-028](execution.md#run-028) | Present health, logs, resources and scoped maintenance | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 117 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [RUN-028](execution.md#run-028) | Implement localization and accessibility foundations for independent UI | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 118 | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [RUN-029](execution.md#run-029) | Keychain maintenance | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 119 | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [RUN-029](execution.md#run-029) | Persistent migrations and shared state | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -404,7 +404,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
-| 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 15 | NOT_RUN | N/A | N/A | N/A |
+| 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
 | 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 17 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |

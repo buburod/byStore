@@ -10,14 +10,17 @@ struct SettingsView: View {
     private let appearance: (() -> AppearanceSettingsView)?
     private let providers: (() -> ProviderSettingsView)?
     private let deviceSetup: (() -> DeviceSetupView)?
+    private let diagnostics: (() -> DiagnosticsView)?
 
     init(load: @escaping SettingsConfigurationLoader, scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?,
          decide: @escaping SettingsChangeDecision, appearance: (() -> AppearanceSettingsView)? = nil,
-         providers: (() -> ProviderSettingsView)? = nil, deviceSetup: (() -> DeviceSetupView)? = nil) {
+         providers: (() -> ProviderSettingsView)? = nil, deviceSetup: (() -> DeviceSetupView)? = nil,
+         diagnostics: (() -> DiagnosticsView)? = nil) {
         _model = StateObject(wrappedValue: SettingsPresentation(load: load, scene: scene, decide: decide))
         self.appearance = appearance
         self.providers = providers
         self.deviceSetup = deviceSetup
+        self.diagnostics = diagnostics
     }
 
     var body: some View {
@@ -104,6 +107,10 @@ struct SettingsView: View {
             }
 
             Section("Support") {
+                NavigationLink(destination: diagnostics?() ?? DiagnosticsView()) {
+                    Label("Diagnostics", systemImage: "stethoscope")
+                }
+                .accessibilityIdentifier("settings-diagnostics")
                 NavigationLink(destination: SupportFeedbackAndLicensesView()) {
                     Label("Support, Feedback & Licenses", systemImage: "questionmark.circle")
                 }

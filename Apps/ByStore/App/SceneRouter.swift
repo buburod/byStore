@@ -1504,6 +1504,10 @@ typealias ScopedProviderSettingsScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
 ) -> ProviderSettingsView
 
+typealias ScopedDiagnosticsScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> DiagnosticsView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1525,6 +1529,7 @@ struct SceneRouterView: View {
     private let preferenceDecisions: any SceneDecisionBrokerPort
     private let loadSettings: SettingsConfigurationLoader?
     private let makeProviderSettingsScreen: ScopedProviderSettingsScreen?
+    private let makeDiagnosticsScreen: ScopedDiagnosticsScreen?
 
     init(
         appShell: any AppShellPort,
@@ -1545,7 +1550,8 @@ struct SceneRouterView: View {
         appearanceIcons: AppearanceIconController? = nil,
         loadAppearance: AppearanceConfigurationLoader? = nil,
         loadSettings: SettingsConfigurationLoader? = nil,
-        makeProviderSettingsScreen: ScopedProviderSettingsScreen? = nil
+        makeProviderSettingsScreen: ScopedProviderSettingsScreen? = nil,
+        makeDiagnosticsScreen: ScopedDiagnosticsScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1574,6 +1580,7 @@ struct SceneRouterView: View {
         preferenceDecisions = decisionBroker
         self.loadSettings = loadSettings
         self.makeProviderSettingsScreen = makeProviderSettingsScreen
+        self.makeDiagnosticsScreen = makeDiagnosticsScreen
     }
 
     private var showsAppearance: Bool {
@@ -1804,7 +1811,8 @@ struct SceneRouterView: View {
         SettingsView(load: load, scene: settingsScene, decide: preferenceDecision,
                      appearance: showsAppearance ? loadAppearance.map { loader in { appearanceScreen(loader) } } : nil,
                      providers: makeProviderSettingsScreen.map { editor in { editor(settingsScene) } },
-                     deviceSetup: makeDeviceSetupScreen.map { make in { make(settingsScene) } })
+                     deviceSetup: makeDeviceSetupScreen.map { make in { make(settingsScene) } },
+                     diagnostics: makeDiagnosticsScreen.map { make in { make(settingsScene) } })
     }
 
     private static func map(_ phase: ScenePhase) -> AppScenePhase {
