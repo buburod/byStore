@@ -38,6 +38,12 @@
 		A01200000000000000000007 /* AlternateAppIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000008 /* AlternateAppIcon.swift */; };
 		A01200000000000000000009 /* byStore-grayscale-1024.png in Resources */ = {isa = PBXBuildFile; fileRef = A0120000000000000000000A /* byStore-grayscale-1024.png */; };
 		A01200000000000000000003 /* BSTAPP0012Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000006 /* BSTAPP0012Tests.swift */; };
+		A01300000000000000000001 /* SupportFeedbackAndLicenses.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000011 /* SupportFeedbackAndLicenses.swift */; };
+		A01300000000000000000002 /* BSTAPP0013Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000012 /* BSTAPP0013Tests.swift */; };
+		A01300000000000000000003 /* BSTAPP0013AccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000013 /* BSTAPP0013AccessibilityUITests.swift */; };
+		A01300000000000000000004 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000014 /* LICENSE */; };
+		A01300000000000000000005 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */; };
+		A01300000000000000000006 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000016 /* LICENSE.txt */; };
 		A09D00000000000000000001 /* OnboardingPagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09D00000000000000000003 /* OnboardingPagesView.swift */; };
 		A07C00000000000000000002 /* BSTAPP0007Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07C00000000000000000004 /* BSTAPP0007Tests.swift */; };
 		A08C00000000000000000002 /* BSTAPP0008Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08C00000000000000000004 /* BSTAPP0008Tests.swift */; };
@@ -179,6 +185,12 @@
 		A01200000000000000000008 /* AlternateAppIcon.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlternateAppIcon.swift; sourceTree = "<group>"; };
 		A0120000000000000000000A /* byStore-grayscale-1024.png */ = {isa = PBXFileReference; explicitFileType = file; name = "byStore-grayscale-1024.png"; path = "Assets.xcassets/AppIconGrayscale.appiconset/byStore-grayscale-1024.png"; sourceTree = "<group>"; };
 		A01200000000000000000006 /* BSTAPP0012Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0012Tests.swift; sourceTree = "<group>"; };
+		A01300000000000000000011 /* SupportFeedbackAndLicenses.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SupportFeedbackAndLicenses.swift; path = SupportFeedbackAndLicenses.swift; sourceTree = "<group>"; };
+		A01300000000000000000012 /* BSTAPP0013Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BSTAPP0013Tests.swift; path = BSTAPP0013Tests.swift; sourceTree = "<group>"; };
+		A01300000000000000000013 /* BSTAPP0013AccessibilityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BSTAPP0013AccessibilityUITests.swift; path = BSTAPP0013AccessibilityUITests.swift; sourceTree = "<group>"; };
+		A01300000000000000000014 /* LICENSE */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = LICENSE; path = LICENSE; sourceTree = "SOURCE_ROOT"; };
+		A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = THIRD_PARTY_NOTICES.md; path = THIRD_PARTY_NOTICES.md; sourceTree = "SOURCE_ROOT"; };
+		A01300000000000000000016 /* LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = LICENSE.txt; path = Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt; sourceTree = "SOURCE_ROOT"; };
 		A09D00000000000000000003 /* OnboardingPagesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingPagesView.swift; sourceTree = "<group>"; };
 		A07C00000000000000000004 /* BSTAPP0007Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0007Tests.swift; sourceTree = "<group>"; };
 		A08C00000000000000000004 /* BSTAPP0008Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0008Tests.swift; sourceTree = "<group>"; };
@@ -417,6 +429,7 @@
 				A10C00000000000000000004 /* BSTAPP0010Tests.swift */,
 				A01100000000000000000008 /* BSTAPP0011Tests.swift */,
 				A01200000000000000000006 /* BSTAPP0012Tests.swift */,
+				A01300000000000000000012 /* BSTAPP0013Tests.swift */,
 				A03800000000000000000008 /* BSTAPP0038Tests.swift */,
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
 				CF6000300000000000000002 /* BSTCFG0003Tests.swift */,
@@ -470,6 +483,7 @@
 				A01200000000000000000004 /* ThemesAndAlternateBystoreIcon.swift */,
 				A01200000000000000000005 /* AppearanceSettingsView.swift */,
 				A01200000000000000000008 /* AlternateAppIcon.swift */,
+				A01300000000000000000011 /* SupportFeedbackAndLicenses.swift */,
 				A09D00000000000000000003 /* OnboardingPagesView.swift */,
 				A03800000000000000000007 /* BuildVariantsAndEntitlements.swift */,
 			);
@@ -502,6 +516,7 @@
 			isa = PBXGroup;
 			children = (
 				C160A0000000000000000002 /* BSTAPP0016AccessibilityUITests.swift */,
+				A01300000000000000000013 /* BSTAPP0013AccessibilityUITests.swift */,
 				A09AC0000000000000000002 /* BSTAPP0009AccessibilityUITests.swift */,
 				A10AC0000000000000000002 /* BSTAPP0010AccessibilityUITests.swift */,
 			);
@@ -582,6 +597,9 @@
 			children = (
 				A03800000000000000000001 /* Assets.xcassets */,
 				A0120000000000000000000A /* byStore-grayscale-1024.png */,
+				A01300000000000000000014 /* LICENSE */,
+				A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */,
+				A01300000000000000000016 /* LICENSE.txt */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -796,6 +814,9 @@
 			files = (
 				A03800000000000000000201 /* Assets.xcassets in Resources */,
 				A01200000000000000000009 /* byStore-grayscale-1024.png in Resources */,
+				A01300000000000000000004 /* LICENSE in Resources */,
+				A01300000000000000000005 /* THIRD_PARTY_NOTICES.md in Resources */,
+				A01300000000000000000006 /* LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -884,6 +905,7 @@
 				A02600000000000000000008 /* BSTAPP0026Tests.swift in Sources */,
 				A01100000000000000000004 /* BSTAPP0011Tests.swift in Sources */,
 				A01200000000000000000003 /* BSTAPP0012Tests.swift in Sources */,
+				A01300000000000000000002 /* BSTAPP0013Tests.swift in Sources */,
 				A02500000000000000000008 /* BSTAPP0025Tests.swift in Sources */,
 				A0240000000000000000000A /* BSTAPP0024Tests.swift in Sources */,
 			);
@@ -944,6 +966,7 @@
 				A01200000000000000000001 /* ThemesAndAlternateBystoreIcon.swift in Sources */,
 				A01200000000000000000002 /* AppearanceSettingsView.swift in Sources */,
 				A01200000000000000000007 /* AlternateAppIcon.swift in Sources */,
+				A01300000000000000000001 /* SupportFeedbackAndLicenses.swift in Sources */,
 				A09D00000000000000000001 /* OnboardingPagesView.swift in Sources */,
 				A03800000000000000000202 /* BuildVariantsAndEntitlements.swift in Sources */,
 			);
@@ -954,6 +977,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C160A0000000000000000001 /* BSTAPP0016AccessibilityUITests.swift in Sources */,
+				A01300000000000000000003 /* BSTAPP0013AccessibilityUITests.swift in Sources */,
 				A09AC0000000000000000001 /* BSTAPP0009AccessibilityUITests.swift in Sources */,
 				A10AC0000000000000000001 /* BSTAPP0010AccessibilityUITests.swift in Sources */,
 			);

@@ -1593,6 +1593,12 @@ struct SceneRouterView: View {
             }
             .navigationTitle("byStore")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    NavigationLink("Support", destination: SupportFeedbackAndLicensesView())
+                        .accessibilityIdentifier("scene-router-support")
+                }
+            }
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .tint(appearanceTheme.color)
