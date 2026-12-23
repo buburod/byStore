@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2569 implementation, 392 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 238 DRAFT, 44 READY, 0 IN_PROGRESS, 112 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 235 DRAFT, 46 READY, 0 IN_PROGRESS, 113 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 67 NOT_RUN, 0 IN_PROGRESS, 29 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 29.
+Validation totals are 66 NOT_RUN, 0 IN_PROGRESS, 30 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 30.
 
-42 committed historical positions. 44 tasks are READY. 47 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 46 tasks are READY. 49 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -153,9 +153,9 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 110 | [BST-APP-0012](tasks-001-038.md#bst-app-0012) | [RUN-024](execution.md#run-024) | Themes and alternate byStore icon | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 111 | [BST-APP-0013](tasks-001-038.md#bst-app-0013) | [RUN-024](execution.md#run-024) | Support, feedback and licenses | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 112 | [BST-APP-0014](tasks-001-038.md#bst-app-0014) | [RUN-024](execution.md#run-024) | Configure isolated app-hosted device qualification | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 113 | [BST-VAL-0048](tasks-314-351.md#bst-val-0048) | [RUN-025](execution.md#run-025) | Build the recursive IPA and signed-product inspection tool | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 113 | [BST-VAL-0048](tasks-314-351.md#bst-val-0048) | [RUN-025](execution.md#run-025) | Build the recursive IPA and signed-product inspection tool | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 114 | [BST-APP-0027](tasks-001-038.md#bst-app-0027) | [RUN-026](execution.md#run-026) | Present typed settings, compatibility and personalization | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 115 | [BST-VAL-0049](tasks-314-351.md#bst-val-0049) | [RUN-027](execution.md#run-027) | Implement reproducible unsigned and approved QA build recipes | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
+| 115 | [BST-VAL-0049](tasks-314-351.md#bst-val-0049) | [RUN-027](execution.md#run-027) | Implement reproducible unsigned and approved QA build recipes | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 116 | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [RUN-028](execution.md#run-028) | Present health, logs, resources and scoped maintenance | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 117 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [RUN-028](execution.md#run-028) | Implement localization and accessibility foundations for independent UI | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 118 | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [RUN-029](execution.md#run-029) | Keychain maintenance | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -423,7 +423,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 380 | [BST-VAL-0053](tasks-314-351.md#bst-val-0053) | [RUN-173](execution.md#run-173) | Qualify all required recovery authorities and partition coverage | M01 | DRAFT | BLOCKED | false | 4 | NOT_RUN | WAITING | WAITING | N/A |
 | 381 | [BST-VAL-0010](tasks-314-351.md#bst-val-0010) | [RUN-174](execution.md#run-174) | Assemble exact pre-sign notices, SBOM and corresponding source | M17 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
 | 382 | [BST-VAL-0052](tasks-314-351.md#bst-val-0052) | [RUN-175](execution.md#run-175) | Assemble exact signed release candidate identities and evidence | M01 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | N/A | WAITING |
-| 383 | [BST-VAL-0041](tasks-314-351.md#bst-val-0041) | [RUN-176](execution.md#run-176) | Qualify main app, helper and widget as distinct release targets | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
+| 383 | [BST-VAL-0041](tasks-314-351.md#bst-val-0041) | [RUN-176](execution.md#run-176) | Qualify main app, helper and widget as distinct release targets | M01 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | N/A | WAITING |
 | 384 | [BST-VAL-0027](tasks-314-351.md#bst-val-0027) | [RUN-177](execution.md#run-177) | Qualify G01: Platform/toolchain | M01 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | WAITING |
 | 385 | [BST-VAL-0040](tasks-314-351.md#bst-val-0040) | [RUN-177](execution.md#run-177) | Qualify G14: Distribution/compatibility | M01 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | WAITING |
 | 386 | [BST-VAL-0033](tasks-314-351.md#bst-val-0033) | [RUN-178](execution.md#run-178) | Qualify G07: Refresh and expiration | M11 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
@@ -437,6 +437,6 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 394 | [BST-VAL-0037](tasks-314-351.md#bst-val-0037) | [RUN-184](execution.md#run-184) | Qualify G11: Background/lifecycle | M14 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 395 | [BST-VAL-0047](tasks-314-351.md#bst-val-0047) | [RUN-185](execution.md#run-185) | Qualify accessibility and localization across integrated routes | M01 | DRAFT | BLOCKED | false | 15 | NOT_RUN | WAITING | WAITING | N/A |
 | 396 | [BST-VAL-0051](tasks-314-351.md#bst-val-0051) | [RUN-185](execution.md#run-185) | Qualify integrated workload performance and storage bounds | M01 | DRAFT | BLOCKED | false | 12 | NOT_RUN | WAITING | WAITING | N/A |
-| 397 | [BST-VAL-0042](tasks-314-351.md#bst-val-0042) | [RUN-186](execution.md#run-186) | Inspect exact candidate IPA and verify clean-install/update continuity | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | PENDING_CODE | N/A | WAITING |
-| 398 | [BST-VAL-0043](tasks-314-351.md#bst-val-0043) | [RUN-187](execution.md#run-187) | Demonstrate complete retained functionality and qualified distribution | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | PENDING_CODE | N/A | WAITING |
+| 397 | [BST-VAL-0042](tasks-314-351.md#bst-val-0042) | [RUN-186](execution.md#run-186) | Inspect exact candidate IPA and verify clean-install/update continuity | M01 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
+| 398 | [BST-VAL-0043](tasks-314-351.md#bst-val-0043) | [RUN-187](execution.md#run-187) | Demonstrate complete retained functionality and qualified distribution | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 <!-- END ROADMAP SEQUENCE -->

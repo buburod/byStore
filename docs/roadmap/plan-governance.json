@@ -119087,6 +119087,34 @@
           "requires": {}
         }
       ]
+    },
+    "bst-val-0048-t16-p113-b9fac927": {
+      "kind": "execution",
+      "owner": "BST-VAL-0048",
+      "result": "PASS",
+      "revision": "290a3047adfab94d4a492970231e5ccc1e70491a1abdc12a0aebe1b25ed524ac",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131), arm64, Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0048",
+      "evidence_id": "BST-VAL-0048-T16-P113-B9FAC927",
+      "method": "Bound exact test files, observed pure and native host fixtures, and independently reviewed generated unsigned product bytes.",
+      "observation": "Thirty-two focused Python cases and five macOS Swift CLI integration cases passed. Native ad-hoc integrity and tampered-resource refusal were observed with Apple codesign. Two generic unsigned iOS Release builds passed. The main IPA and loose app, widget and helper matched exact native iOS 15 link, source and notice data. The pinned device XCTest libraries report a separate iOS 17 minimum. Install, update and distribution were not run.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "scripts/tests/test_verify_ipa.py": "86f593b51ede037fa368fef649bf5b75e7403ba39ad7ee82440f45531b5decd9",
+        "scripts/verify_ipa.py": "bf61b557dbbd0184b37ac635e4063460604b377645808e25587efbf0e5e98618"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0048/T16",
+          "scope": "36ecf7c4c5ce862f2079cc0fec7b9a355387d52df7d8fac55fdbf67b700d423f",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
     }
   },
   "version": 2
