@@ -604,6 +604,7 @@ def check_target_release_policy(root, row):
         "Support source and recipes": "matching-source-and-build-inputs",
         "ByStoreIntegrationTests": "test-only",
         "ByStoreAccessibilityUITests": "test-only",
+        "ByStoreDeviceAcceptanceTests": "test-only",
     }
     require(profile.get("target_roles") == expected_roles, "BST-VAL-0050: unmatched target or artifact role")
     project = (root / "ByStore.xcodeproj/project.pbxproj").read_text()
@@ -613,10 +614,14 @@ def check_target_release_policy(root, row):
                       re.findall(r'^\s*name = (?:"([^"]+)"|([^;]+));$', native_section, re.M)]
     current_roles = {
         "ByStore", "ByStoreWidgets", "ByStoreBackupHelper", "ByStoreIntegrationTests",
-        "ByStoreAccessibilityUITests",
+        "ByStoreAccessibilityUITests", "ByStoreDeviceAcceptanceTests",
     }
     require(begin and end and len(native_targets) == len(current_roles) and set(native_targets) == current_roles,
             "BST-VAL-0050: current Xcode targets differ from the reviewed roles")
+    device_target = next((body for body in re.findall(r"\{([^{}]*)\};", native_section)
+                          if re.search(r'^\s*name = "?ByStoreDeviceAcceptanceTests"?;', body, re.M)), "")
+    require(re.search(r'^\s*productType = "com\.apple\.product-type\.bundle\.unit-test";', device_target, re.M),
+            "BST-VAL-0050: device acceptance must remain a unit-test bundle")
     require(profile.get("source_delivery") == {
         "access": "public matching source with every covered release",
         "notices": "retain applicable license, copyright and modification notices",

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="2700" version="1.7">
+   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
+      <BuildActionEntries>
+         <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="82985A4B45DAFDB3318ABDD6" BuildableName="ByStore.app" BlueprintName="ByStore" ReferencedContainer="container:ByStore.xcodeproj"/>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="NO">
+      <MacroExpansion>
+         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="82985A4B45DAFDB3318ABDD6" BuildableName="ByStore.app" BlueprintName="ByStore" ReferencedContainer="container:ByStore.xcodeproj"/>
+      </MacroExpansion>
+      <TestPlans>
+         <TestPlanReference reference="container:ByStore.xcodeproj/../Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan" default="YES"/>
+      </TestPlans>
+      <Testables>
+         <TestableReference skipped="NO" parallelizable="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A01400000000000000000015" BuildableName="ByStoreDeviceAcceptanceTests.xctest" BlueprintName="ByStoreDeviceAcceptanceTests" ReferencedContainer="container:ByStore.xcodeproj"/>
+         </TestableReference>
+      </Testables>
+   </TestAction>
+</Scheme>

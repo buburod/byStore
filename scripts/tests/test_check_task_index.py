@@ -749,6 +749,11 @@ class TargetReleasePolicyTests(unittest.TestCase):
             "  name = ByStoreWidgets;\n"
             "  name = ByStoreIntegrationTests;\n"
             '  name = "ByStoreAccessibilityUITests";\n'
+            "  A01400000000000000000015 = {\n"
+            "    isa = PBXNativeTarget;\n"
+            "    name = ByStoreDeviceAcceptanceTests;\n"
+            '    productType = "com.apple.product-type.bundle.unit-test";\n'
+            "  };\n"
             "/* End PBXNativeTarget section */\n"
         )
         self.profile = {
@@ -769,6 +774,7 @@ class TargetReleasePolicyTests(unittest.TestCase):
                 "Support source and recipes": "matching-source-and-build-inputs",
                 "ByStoreIntegrationTests": "test-only",
                 "ByStoreAccessibilityUITests": "test-only",
+                "ByStoreDeviceAcceptanceTests": "test-only",
             },
             "source_delivery": {
                 "access": "public matching source with every covered release",
@@ -819,6 +825,12 @@ class TargetReleasePolicyTests(unittest.TestCase):
             '  name = "UnreviewedTarget";\n/* End PBXNativeTarget section */',
         ))
         with self.assertRaisesRegex(roadmap.PlanError, "current Xcode targets differ"):
+            self.check()
+
+    def test_device_acceptance_target_cannot_be_a_shipped_app(self):
+        self.project.write_text(self.project.read_text().replace(
+            '"com.apple.product-type.bundle.unit-test"', '"com.apple.product-type.application"'))
+        with self.assertRaisesRegex(roadmap.PlanError, "must remain a unit-test bundle"):
             self.check()
 
     def test_matching_source_commitment_is_required(self):

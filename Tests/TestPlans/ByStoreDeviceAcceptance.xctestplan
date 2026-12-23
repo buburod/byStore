@@ -1,0 +1,25 @@
+{
+  "configurations": [
+    {
+      "id": "918CDF3F-412C-40D0-A5C8-669199DC425C",
+      "name": "Device Acceptance",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "defaultTestExecutionTimeAllowance": 120,
+    "maximumTestExecutionTimeAllowance": 180,
+    "testTimeoutsEnabled": true
+  },
+  "testTargets": [
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:ByStore.xcodeproj",
+        "identifier": "A01400000000000000000015",
+        "name": "ByStoreDeviceAcceptanceTests"
+      }
+    }
+  ],
+  "version": 1
+}

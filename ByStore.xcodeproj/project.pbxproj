@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A01400000000000000000001 /* DeviceAcceptanceHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01400000000000000000011 /* DeviceAcceptanceHarness.swift */; };
+		A01400000000000000000002 /* DeviceAcceptancePreflight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01400000000000000000012 /* DeviceAcceptancePreflight.swift */; };
+		A01400000000000000000003 /* DeviceAcceptancePreflight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01400000000000000000012 /* DeviceAcceptancePreflight.swift */; };
+		A01400000000000000000004 /* BSTAPP0014Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01400000000000000000013 /* BSTAPP0014Tests.swift */; };
+		A01400000000000000000005 /* ByStoreDomain in Frameworks */ = {isa = PBXBuildFile; productRef = A01400000000000000000024 /* ByStoreDomain */; };
 		037EBCD906C7415A4BF6E9CD /* ByStoreWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDDA657BD370586D7101EFF2 /* ByStoreWidgetBundle.swift */; };
 		2EBBB645FFCCEE92D4145D1A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B8D67A9F1D1B7A68E0F8BE06 /* Foundation.framework */; };
 		35F368F7C0B0C09AE9562AF4 /* ByStoreDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 554CCA9010746B07D6D8D0E3 /* ByStoreDomain */; };
@@ -127,6 +132,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		A01400000000000000000023 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0F92D9305451056A15BFDBF2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 82985A4B45DAFDB3318ABDD6;
+			remoteInfo = ByStore;
+		};
 		159B3B959EDF4AC2EA32B2ED /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0F92D9305451056A15BFDBF2 /* Project object */;
@@ -165,6 +177,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A01400000000000000000011 /* DeviceAcceptanceHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeviceAcceptanceHarness.swift; path = "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift"; sourceTree = SOURCE_ROOT; };
+		A01400000000000000000012 /* DeviceAcceptancePreflight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeviceAcceptancePreflight.swift; path = "Tests/Fixtures/DeviceAcceptancePreflight.swift"; sourceTree = SOURCE_ROOT; };
+		A01400000000000000000013 /* BSTAPP0014Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTAPP0014Tests.swift; sourceTree = "<group>"; };
+		A01400000000000000000014 /* ByStoreDeviceAcceptanceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ByStoreDeviceAcceptanceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		00A8CC69E574AA181333DA23 /* ByStoreLocal.xctestplan */ = {isa = PBXFileReference; includeInIndex = 1; path = ByStoreLocal.xctestplan; sourceTree = "<group>"; };
 		0AD1789D6953DAE1A8B5CEBA /* ByStoreApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ByStoreApp.swift; sourceTree = "<group>"; };
 		A05C00000000000000000015 /* AppComposition.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppComposition.swift; sourceTree = "<group>"; };
@@ -291,6 +307,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A01400000000000000000021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A01400000000000000000005 /* ByStoreDomain in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		090D209556B588B4EAB0CEF5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -430,6 +454,9 @@
 				A01100000000000000000008 /* BSTAPP0011Tests.swift */,
 				A01200000000000000000006 /* BSTAPP0012Tests.swift */,
 				A01300000000000000000012 /* BSTAPP0013Tests.swift */,
+				A01400000000000000000013 /* BSTAPP0014Tests.swift */,
+				A01400000000000000000012 /* DeviceAcceptancePreflight.swift */,
+				A01400000000000000000011 /* DeviceAcceptanceHarness.swift */,
 				A03800000000000000000008 /* BSTAPP0038Tests.swift */,
 				B1B1A0000000000000000007 /* DeterministicOperationFixtures.swift */,
 				CF6000300000000000000002 /* BSTCFG0003Tests.swift */,
@@ -638,6 +665,7 @@
 				F017EEE511BCBACC2A481F3F /* ByStoreWidgets.appex */,
 				1B1CD1E36038D092DF051CAD /* ByStoreIntegrationTests.xctest */,
 				C160A0000000000000000005 /* ByStoreAccessibilityUITests.xctest */,
+				A01400000000000000000014 /* ByStoreDeviceAcceptanceTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -757,6 +785,26 @@
 			productReference = 5B0E1768135AD5B7ABAA6F03 /* ByStoreBackupHelper.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A01400000000000000000015 /* ByStoreDeviceAcceptanceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A01400000000000000000025 /* Build configuration list for PBXNativeTarget "ByStoreDeviceAcceptanceTests" */;
+			buildPhases = (
+				A01400000000000000000020 /* Sources */,
+				A01400000000000000000021 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A01400000000000000000022 /* PBXTargetDependency */,
+			);
+			name = ByStoreDeviceAcceptanceTests;
+			packageProductDependencies = (
+				A01400000000000000000024 /* ByStoreDomain */,
+			);
+			productName = ByStoreDeviceAcceptanceTests;
+			productReference = A01400000000000000000014 /* ByStoreDeviceAcceptanceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -793,6 +841,7 @@
 				A5AEB0793F16CE4F2B97CB04 /* ByStoreWidgets */,
 				32730B1978D7166E3C0F554E /* ByStoreIntegrationTests */,
 				C160A0000000000000000004 /* ByStoreAccessibilityUITests */,
+				A01400000000000000000015 /* ByStoreDeviceAcceptanceTests */,
 			);
 		};
 		A03800000000000000000101 /* Variants */ = {
@@ -906,6 +955,8 @@
 				A01100000000000000000004 /* BSTAPP0011Tests.swift in Sources */,
 				A01200000000000000000003 /* BSTAPP0012Tests.swift in Sources */,
 				A01300000000000000000002 /* BSTAPP0013Tests.swift in Sources */,
+				A01400000000000000000003 /* DeviceAcceptancePreflight.swift in Sources */,
+				A01400000000000000000004 /* BSTAPP0014Tests.swift in Sources */,
 				A02500000000000000000008 /* BSTAPP0025Tests.swift in Sources */,
 				A0240000000000000000000A /* BSTAPP0024Tests.swift in Sources */,
 			);
@@ -990,6 +1041,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A01400000000000000000020 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A01400000000000000000001 /* DeviceAcceptanceHarness.swift in Sources */,
+				A01400000000000000000002 /* DeviceAcceptancePreflight.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1008,6 +1068,11 @@
 			isa = PBXTargetDependency;
 			target = 82985A4B45DAFDB3318ABDD6 /* ByStore */;
 			targetProxy = C160A0000000000000000006 /* PBXContainerItemProxy */;
+		};
+		A01400000000000000000022 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 82985A4B45DAFDB3318ABDD6 /* ByStore */;
+			targetProxy = A01400000000000000000023 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1307,6 +1372,50 @@
 			};
 			name = Release;
 		};
+		A01400000000000000000026 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DC089D6F5F6CA96172896259 /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.bystore.local.device-acceptance-tests;
+				PRODUCT_NAME = ByStoreDeviceAcceptanceTests;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ByStore.app/ByStore";
+				TEST_TARGET_NAME = ByStore;
+			};
+			name = Debug;
+		};
+		A01400000000000000000027 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DC089D6F5F6CA96172896259 /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.bystore.local.device-acceptance-tests;
+				PRODUCT_NAME = ByStoreDeviceAcceptanceTests;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ByStore.app/ByStore";
+				TEST_TARGET_NAME = ByStore;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1363,6 +1472,15 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
+		};
+		A01400000000000000000025 /* Build configuration list for PBXNativeTarget "ByStoreDeviceAcceptanceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A01400000000000000000026 /* Debug */,
+				A01400000000000000000027 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 
@@ -1435,6 +1553,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 6441EF17C6572A42ABA5B18B /* XCLocalSwiftPackageReference "ByStoreWidgetShared" */;
 			productName = ByStoreWidgetShared;
+		};
+		A01400000000000000000024 /* ByStoreDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F6C060061A4779C524DF5AE3 /* XCLocalSwiftPackageReference "ByStoreDomain" */;
+			productName = ByStoreDomain;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
