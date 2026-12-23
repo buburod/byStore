@@ -38,8 +38,12 @@ struct ByStoreApp: App {
         let load: AppearanceConfigurationLoader? = Self.recoveryStartup.map { startup in
             { @Sendable in try await startup.appearanceConfiguration(using: theme) }
         }
+        let settings: SettingsConfigurationLoader? = Self.recoveryStartup.map { startup in
+            { @Sendable in try await startup.settingsConfiguration() }
+        }
         return SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
                                onboardingCompletion: Self.recoveryStartup, deepLinkInstallation: deepLinkInstallation,
-                               appearanceTheme: theme, appearanceIcons: Self.appearanceIcons, loadAppearance: load)
+                               appearanceTheme: theme, appearanceIcons: Self.appearanceIcons, loadAppearance: load,
+                               loadSettings: settings)
     }
 }

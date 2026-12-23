@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A02700000000000000000003 /* BSTAPP0027Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02700000000000000000013 /* BSTAPP0027Tests.swift */; };
+		A02700000000000000000004 /* BSTAPP0027AccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02700000000000000000014 /* BSTAPP0027AccessibilityUITests.swift */; };
+		A02700000000000000000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02700000000000000000011 /* SettingsView.swift */; };
+		A02700000000000000000002 /* SettingsPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02700000000000000000012 /* SettingsPresentation.swift */; };
 		A01400000000000000000001 /* DeviceAcceptanceHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01400000000000000000011 /* DeviceAcceptanceHarness.swift */; };
 		A01400000000000000000002 /* DeviceAcceptancePreflight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01400000000000000000012 /* DeviceAcceptancePreflight.swift */; };
 		A01400000000000000000003 /* DeviceAcceptancePreflight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01400000000000000000012 /* DeviceAcceptancePreflight.swift */; };
@@ -177,6 +181,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A02700000000000000000013 /* BSTAPP0027Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTAPP0027Tests.swift; path = "Tests/UI/BSTAPP0027Tests.swift"; sourceTree = SOURCE_ROOT; };
+		A02700000000000000000014 /* BSTAPP0027AccessibilityUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTAPP0027AccessibilityUITests.swift; sourceTree = "<group>"; };
+		A02700000000000000000011 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A02700000000000000000012 /* SettingsPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPresentation.swift; sourceTree = "<group>"; };
 		A01400000000000000000011 /* DeviceAcceptanceHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeviceAcceptanceHarness.swift; path = "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift"; sourceTree = SOURCE_ROOT; };
 		A01400000000000000000012 /* DeviceAcceptancePreflight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeviceAcceptancePreflight.swift; path = "Tests/Fixtures/DeviceAcceptancePreflight.swift"; sourceTree = SOURCE_ROOT; };
 		A01400000000000000000013 /* BSTAPP0014Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTAPP0014Tests.swift; sourceTree = "<group>"; };
@@ -455,6 +463,7 @@
 				A01200000000000000000006 /* BSTAPP0012Tests.swift */,
 				A01300000000000000000012 /* BSTAPP0013Tests.swift */,
 				A01400000000000000000013 /* BSTAPP0014Tests.swift */,
+				A02700000000000000000013 /* BSTAPP0027Tests.swift */,
 				A01400000000000000000012 /* DeviceAcceptancePreflight.swift */,
 				A01400000000000000000011 /* DeviceAcceptanceHarness.swift */,
 				A03800000000000000000008 /* BSTAPP0038Tests.swift */,
@@ -544,6 +553,7 @@
 			children = (
 				C160A0000000000000000002 /* BSTAPP0016AccessibilityUITests.swift */,
 				A01300000000000000000013 /* BSTAPP0013AccessibilityUITests.swift */,
+				A02700000000000000000014 /* BSTAPP0027AccessibilityUITests.swift */,
 				A09AC0000000000000000002 /* BSTAPP0009AccessibilityUITests.swift */,
 				A10AC0000000000000000002 /* BSTAPP0010AccessibilityUITests.swift */,
 			);
@@ -604,6 +614,8 @@
 			isa = PBXGroup;
 			children = (
 				D017A0000000000000000001 /* ProviderSettingsView.swift */,
+				A02700000000000000000011 /* SettingsView.swift */,
+				A02700000000000000000012 /* SettingsPresentation.swift */,
 				D017A0000000000000000006 /* ProviderSettingsPresentationModel.swift */,
 			);
 			name = Settings;
@@ -952,6 +964,7 @@
 				A0220000000000000000000A /* BSTAPP0022Tests.swift in Sources */,
 				A02300000000000000000008 /* BSTAPP0023Tests.swift in Sources */,
 				A02600000000000000000008 /* BSTAPP0026Tests.swift in Sources */,
+				A02700000000000000000003 /* BSTAPP0027Tests.swift in Sources */,
 				A01100000000000000000004 /* BSTAPP0011Tests.swift in Sources */,
 				A01200000000000000000003 /* BSTAPP0012Tests.swift in Sources */,
 				A01300000000000000000002 /* BSTAPP0013Tests.swift in Sources */,
@@ -977,6 +990,8 @@
 				6F2528527544DAA1101502D8 /* ByStoreApp.swift in Sources */,
 				F015AA010000000000000001 /* SceneRouter.swift in Sources */,
 				D017A0000000000000000002 /* ProviderSettingsView.swift in Sources */,
+				A02700000000000000000001 /* SettingsView.swift in Sources */,
+				A02700000000000000000002 /* SettingsPresentation.swift in Sources */,
 				D017A0000000000000000007 /* ProviderSettingsPresentationModel.swift in Sources */,
 				A01800000000000000000004 /* IdentityView.swift in Sources */,
 				A01800000000000000000005 /* IdentityPresentationModel.swift in Sources */,
@@ -1029,6 +1044,7 @@
 			files = (
 				C160A0000000000000000001 /* BSTAPP0016AccessibilityUITests.swift in Sources */,
 				A01300000000000000000003 /* BSTAPP0013AccessibilityUITests.swift in Sources */,
+				A02700000000000000000004 /* BSTAPP0027AccessibilityUITests.swift in Sources */,
 				A09AC0000000000000000001 /* BSTAPP0009AccessibilityUITests.swift in Sources */,
 				A10AC0000000000000000001 /* BSTAPP0010AccessibilityUITests.swift in Sources */,
 			);

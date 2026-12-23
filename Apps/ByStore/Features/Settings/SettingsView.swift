@@ -1,0 +1,194 @@
+import SwiftUI
+import ByStoreDomain
+import ByStoreWorkflows
+
+@MainActor
+struct SettingsView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var model: SettingsPresentation
+    @State private var action: Task<Void, Never>?
+    private let appearance: (() -> AppearanceSettingsView)?
+    private let providers: (() -> ProviderSettingsView)?
+    private let deviceSetup: (() -> DeviceSetupView)?
+
+    init(load: @escaping SettingsConfigurationLoader, scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?,
+         decide: @escaping SettingsChangeDecision, appearance: (() -> AppearanceSettingsView)? = nil,
+         providers: (() -> ProviderSettingsView)? = nil, deviceSetup: (() -> DeviceSetupView)? = nil) {
+        _model = StateObject(wrappedValue: SettingsPresentation(load: load, scene: scene, decide: decide))
+        self.appearance = appearance
+        self.providers = providers
+        self.deviceSetup = deviceSetup
+    }
+
+    var body: some View {
+        Form {
+            Section("Personalization") {
+                if let appearance {
+                    NavigationLink(destination: appearance()) {
+                        Label("Appearance & App Icon", systemImage: "paintbrush")
+                    }
+                    .accessibilityIdentifier("settings-appearance")
+                } else {
+                    unavailable("Appearance & App Icon", reason: "Available after startup.")
+                }
+            }
+
+            Section("Configuration") {
+                if let providers {
+                    NavigationLink(destination: providers()) {
+                        Label("Anisette & SideSign", systemImage: "slider.horizontal.3")
+                    }
+                    .accessibilityIdentifier("settings-provider-editors")
+                } else {
+                    unavailable("Anisette & SideSign", reason: "Requires a verified account and provider configuration.")
+                        .accessibilityIdentifier("settings-provider-editors-unavailable")
+                }
+
+                if let deviceSetup {
+                    NavigationLink(destination: deviceSetup()) {
+                        Label("Device & Connection Setup", systemImage: "network")
+                    }
+                    .accessibilityIdentifier("settings-device-setup")
+                } else {
+                    unavailable("WireGuard Configuration",
+                                reason: "A verified connection owner is required to manage protected network settings.")
+                        .accessibilityIdentifier("settings-wireguard-unavailable")
+                }
+            }
+
+            if let review = model.review { changeReview(review) }
+            if let saved = model.saved {
+                Section("Developer Options") {
+                    ForEach(saved.rows.filter { $0.group == .visibility }, content: preference)
+                    if saved.showsDeveloperOptions {
+                        DisclosureGroup("Logging") {
+                            ForEach(saved.rows.filter { $0.group == .logging }, content: preference)
+                            Button("Preview Logging Reset") { perform { await model.preview(.resetLogging) } }
+                                .disabled(!model.canEdit)
+                                .accessibilityIdentifier("settings-preview-reset")
+                        }
+                        DisclosureGroup("Per-Operation Logging") {
+                            if !saved.operationsLoggingEnabled {
+                                Text("Enable verbose operations logging to apply these saved preferences.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            ForEach(saved.rows.filter { $0.group == .operation }, content: preference)
+                        }
+                        DisclosureGroup("Experimental Features") {
+                            Text("Device and service experiments require approval from their owning workflow.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("Show developer options to review advanced logging and experimental availability.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            compatibilitySection(model.saved)
+
+            if model.isBusy || model.status != nil || model.needsReadback {
+                Section("Settings Status") {
+                    if model.isBusy { ProgressView("Checking settings") }
+                    if let status = model.status {
+                        Text(status.message).accessibilityIdentifier("settings-status")
+                    }
+                    if model.needsReadback {
+                        Button("Reload Settings") { perform { await model.reload() } }
+                            .disabled(model.isBusy)
+                            .accessibilityIdentifier("settings-reload")
+                    }
+                }
+            }
+
+            Section("Support") {
+                NavigationLink(destination: SupportFeedbackAndLicensesView()) {
+                    Label("Support, Feedback & Licenses", systemImage: "questionmark.circle")
+                }
+                .accessibilityIdentifier("settings-support")
+            }
+        }
+        .navigationTitle("Settings")
+        .accessibilityIdentifier("settings-screen")
+        .task(id: scenePhase) {
+            if scenePhase == .active { await model.reload() }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase != .active { suspend() }
+        }
+        .onDisappear(perform: suspend)
+    }
+
+    private func preference(_ row: SettingsPreferenceRow) -> some View {
+        Toggle(row.title, isOn: Binding(get: { row.isOn }, set: { value in
+            perform { await model.preview(.set(row.id, value)) }
+        }))
+        .disabled(!model.canEdit)
+        .accessibilityIdentifier("settings-preference-\(row.id.rawValue)")
+    }
+
+    private func changeReview(_ review: SettingsReview) -> some View {
+        Section("Review Changes") {
+            ForEach(review.changes) { change in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(change.title)
+                    Text(change.after ? "Turn on" : "Turn off")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Button("Confirm Settings Change") { perform { await model.save(reviewID: review.id) } }
+                .disabled(model.isBusy)
+                .accessibilityIdentifier("settings-confirm")
+            Button("Cancel Review", action: model.discardReview)
+                .disabled(model.isBusy)
+                .accessibilityIdentifier("settings-cancel-preview")
+        }
+    }
+
+    private func compatibilitySection(_ saved: SettingsSavedPreferences?) -> some View {
+        Section("Compatibility") {
+            compatibilityRow("Legacy Anisette Server Menu", id: "SET-011", in: saved)
+            compatibilityRow("Legacy Free-Account App ID Deletion", id: "SET-037", in: saved)
+            if let saved, saved.otherCompatibilityCount > 0 {
+                Text("Other legacy entries retained: \(saved.otherCompatibilityCount)")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func compatibilityRow(_ title: String, id: String, in saved: SettingsSavedPreferences?) -> some View {
+        let retained = saved?.compatibility.contains { $0.id.rawValue == id } == true
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            Text(retained ? "Retained for compatibility. No effect." : "Unused legacy option.")
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings-compatibility-\(id)")
+    }
+
+    private func unavailable(_ title: String, reason: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            Text(reason).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func perform(_ work: @escaping @MainActor () async -> Void) {
+        guard action == nil else { return }
+        action = Task {
+            await work()
+            if !Task.isCancelled { action = nil }
+        }
+    }
+
+    private func suspend() {
+        action?.cancel()
+        action = nil
+        model.suspend()
+    }
+}

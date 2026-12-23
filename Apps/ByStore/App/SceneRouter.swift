@@ -225,7 +225,7 @@ protocol SceneDecisionBrokerPort: Sendable {
                        scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
     func requestDeveloperTools(_ request: DecisionRequest, disclosure: DeveloperToolsDisclosure,
                                scene: IdentityDecisionScene, validity: IdentityDecisionValidity) async throws -> DecisionAnswer
-    func requestAppearance(_ request: DecisionRequest, scene: IdentityDecisionScene,
+    func requestConfigurationChange(_ request: DecisionRequest, scene: IdentityDecisionScene,
                            validity: IdentityDecisionValidity) async throws -> DecisionAnswer
 }
 
@@ -245,7 +245,7 @@ extension SceneDecisionBrokerPort {
         throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
     }
 
-    func requestAppearance(_ request: DecisionRequest, scene: IdentityDecisionScene,
+    func requestConfigurationChange(_ request: DecisionRequest, scene: IdentityDecisionScene,
                            validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         throw SceneRouterFailure.unavailable(operationID: request.operationID, attemptID: request.attemptID)
     }
@@ -474,7 +474,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         try await requestScopedScreen(request, developerTools: disclosure, scene: scene, validity: validity)
     }
 
-    func requestAppearance(_ request: DecisionRequest, scene: IdentityDecisionScene,
+    func requestConfigurationChange(_ request: DecisionRequest, scene: IdentityDecisionScene,
                            validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         try await requestScopedScreen(request, scene: scene, validity: validity)
     }
@@ -1500,6 +1500,10 @@ typealias ScopedDeveloperToolsScreen = @MainActor (
     _ decide: DeveloperToolsDecision
 ) -> DeveloperToolsView
 
+typealias ScopedProviderSettingsScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> ProviderSettingsView
+
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var originFocused: Bool
@@ -1518,7 +1522,9 @@ struct SceneRouterView: View {
     private let developerToolsDecision: DeveloperToolsDecision
     private let loadAppearance: AppearanceConfigurationLoader?
     private let appearanceIcons: AppearanceIconController?
-    private let appearanceDecisions: any SceneDecisionBrokerPort
+    private let preferenceDecisions: any SceneDecisionBrokerPort
+    private let loadSettings: SettingsConfigurationLoader?
+    private let makeProviderSettingsScreen: ScopedProviderSettingsScreen?
 
     init(
         appShell: any AppShellPort,
@@ -1537,7 +1543,9 @@ struct SceneRouterView: View {
         makeDeveloperToolsScreen: ScopedDeveloperToolsScreen? = nil,
         appearanceTheme: AppearanceThemeProjection? = nil,
         appearanceIcons: AppearanceIconController? = nil,
-        loadAppearance: AppearanceConfigurationLoader? = nil
+        loadAppearance: AppearanceConfigurationLoader? = nil,
+        loadSettings: SettingsConfigurationLoader? = nil,
+        makeProviderSettingsScreen: ScopedProviderSettingsScreen? = nil
     ) {
         _router = StateObject(wrappedValue: SceneRouter(
             sceneID: sceneID,
@@ -1563,7 +1571,9 @@ struct SceneRouterView: View {
         _appearanceTheme = ObservedObject(wrappedValue: appearanceTheme ?? AppearanceThemeProjection())
         self.appearanceIcons = appearanceIcons
         self.loadAppearance = loadAppearance
-        appearanceDecisions = decisionBroker
+        preferenceDecisions = decisionBroker
+        self.loadSettings = loadSettings
+        self.makeProviderSettingsScreen = makeProviderSettingsScreen
     }
 
     private var showsAppearance: Bool {
@@ -1594,7 +1604,15 @@ struct SceneRouterView: View {
             .navigationTitle("byStore")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    if let loadSettings {
+                        NavigationLink(destination: settingsScreen(loadSettings)) {
+                            Label("Settings", systemImage: "gearshape")
+                                .labelStyle(.iconOnly)
+                        }
+                        .accessibilityLabel("Settings")
+                        .accessibilityIdentifier("scene-router-settings")
+                    }
                     NavigationLink("Support", destination: SupportFeedbackAndLicensesView())
                         .accessibilityIdentifier("scene-router-support")
                 }
@@ -1747,14 +1765,7 @@ struct SceneRouterView: View {
             }
 
             if showsAppearance, let loadAppearance {
-                NavigationLink("Appearance", destination: AppearanceSettingsView(
-                    icons: appearanceIcons, loadConfiguration: loadAppearance,
-                    scene: { [weak router] in
-                        guard let router, router.screen == .ready || router.screen == .empty else { return nil }
-                        return router.identityDecisionScene
-                    }, decide: { request, scene, validity in
-                        try await appearanceDecisions.requestAppearance(request, scene: scene, validity: validity)
-                    }))
+                NavigationLink("Appearance", destination: appearanceScreen(loadAppearance))
                     .accessibilityIdentifier("scene-router-appearance")
             }
 
@@ -1769,6 +1780,31 @@ struct SceneRouterView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
         .background(Color(uiColor: .systemGroupedBackground))
+    }
+
+    private var settingsScene: @MainActor @Sendable () -> IdentityDecisionScene? {
+        { [weak router] in
+            guard let router, router.screen == .ready || router.screen == .empty else { return nil }
+            return router.identityDecisionScene
+        }
+    }
+
+    private var preferenceDecision: SettingsChangeDecision {
+        { request, scene, validity in
+            try await preferenceDecisions.requestConfigurationChange(request, scene: scene, validity: validity)
+        }
+    }
+
+    private func appearanceScreen(_ load: @escaping AppearanceConfigurationLoader) -> AppearanceSettingsView {
+        AppearanceSettingsView(icons: appearanceIcons, loadConfiguration: load,
+                               scene: settingsScene, decide: preferenceDecision)
+    }
+
+    private func settingsScreen(_ load: @escaping SettingsConfigurationLoader) -> SettingsView {
+        SettingsView(load: load, scene: settingsScene, decide: preferenceDecision,
+                     appearance: showsAppearance ? loadAppearance.map { loader in { appearanceScreen(loader) } } : nil,
+                     providers: makeProviderSettingsScreen.map { editor in { editor(settingsScene) } },
+                     deviceSetup: makeDeviceSetupScreen.map { make in { make(settingsScene) } })
     }
 
     private static func map(_ phase: ScenePhase) -> AppScenePhase {

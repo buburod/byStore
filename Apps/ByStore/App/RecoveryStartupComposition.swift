@@ -78,6 +78,10 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
         try await storage.appearanceConfiguration(using: projection)
     }
 
+    func settingsConfiguration() async throws -> SettingsConfigurationAccess {
+        try await storage.settingsConfiguration()
+    }
+
     /// The owner cohorts supply their own authenticated registrations to these hooks.
     func registerRecoveryOwner(_ registration: RecoveryOwnerAuthorityRegistration) async throws {
         try await storage.registerRecoveryOwner(registration)
@@ -214,6 +218,13 @@ private actor RecoveryStartupStorage {
             schema: assembly.settingSchema, projection: projection, clock: clock)
         appearance = owner
         return owner
+    }
+
+    func settingsConfiguration() async throws -> SettingsConfigurationAccess {
+        guard await checkProtection(), let assembly else { throw startupFailure(.unavailable) }
+        try Task.checkCancellation()
+        let scope = try SettingScope(installationID: assembly.binding.installationID)
+        return SettingsConfigurationAccess(scope: scope, configuration: assembly.configuration, schema: assembly.settingSchema)
     }
 
     func transition(_ phase: AppScenePhase) async {
