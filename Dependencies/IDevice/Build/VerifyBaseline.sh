@@ -66,10 +66,13 @@ def source_tree_sha256(root):
     encoded = json.dumps(entries, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
-def run(args, *, check=True, cwd=None):
-    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+def run(args, *, check=True, cwd=None, umask=-1):
+    try:
+        result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace", umask=umask)
+    except OSError as error:
+        fail(f"{args[0]} could not start (filesystem error {error.errno})")
     if check and result.returncode:
-        fail(f"command failed ({result.returncode}): {' '.join(map(str, args))}\n{result.stderr[-1600:]}")
+        fail(f"{args[0]} exited {result.returncode}")
     return result
 
 def source_entries(root):
@@ -95,7 +98,7 @@ archive_result = subprocess.run(
     capture_output=True,
 )
 if archive_result.returncode:
-    fail(f"unable to export pinned source: {archive_result.stderr.decode(errors='replace')[-1000:]}")
+    fail(f"pinned source archive command exited {archive_result.returncode}")
 archive_sha = hashlib.sha256(archive_result.stdout).hexdigest()
 if archive_sha != expected_archive:
     fail(f"pinned Git archive digest mismatch: {archive_sha}")
@@ -103,7 +106,13 @@ with tempfile.TemporaryDirectory(prefix="bst-dev-0002-source-check-") as temp:
     extracted = pathlib.Path(temp) / "upstream"
     extracted.mkdir()
     extract_source_archive = runpy.run_path(str(manifest_path.parent / "IDevicePython.py"))["extract_source_archive"]
-    extract_source_archive(__import__("io").BytesIO(archive_result.stdout), extracted)
+    # macOS applies the umask when creating symbolic links. Reconstruct the
+    # pinned projection's modes inside the private temporary directory.
+    caller_umask = os.umask(0o022)
+    try:
+        extract_source_archive(__import__("io").BytesIO(archive_result.stdout), extracted)
+    finally:
+        os.umask(caller_umask)
     for patch in manifest.get("sourcePatches", []):
         patch_path = repository_root / patch["path"]
         if patch.get("baseRevision") != expected_source:
@@ -124,9 +133,12 @@ with tempfile.TemporaryDirectory(prefix="bst-dev-0002-source-check-") as temp:
             fail(f"source patch changedPaths differ from manifest: {patch['id']}")
         if digest(patch_path) != patch["sha256"]:
             fail(f"source patch digest mismatch: {patch['path']}")
-        result = run(["patch", "--batch", "--forward", "-p1", "-i", str(patch_path)], cwd=extracted, check=False)
+        # patch rewrites files under the caller's umask. Use the same source
+        # mode convention as the pinned checkout inside this private tree.
+        result = run(["patch", "--batch", "--forward", "-p1", "-i", str(patch_path)],
+                     cwd=extracted, check=False, umask=0o022)
         if result.returncode:
-            fail(f"unable to apply {patch['id']} to pinned source:\n{result.stdout}{result.stderr}")
+            fail(f"patch {patch['id']} exited {result.returncode}")
         actual_tree_sha = source_tree_sha256(extracted)
         if actual_tree_sha != patch.get("resultTreeSHA256"):
             fail(f"patched source tree digest mismatch for {patch['id']}: {actual_tree_sha}")
@@ -188,7 +200,7 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
     }
     for key, expected in required_receipt.items():
         if receipt.get(key) != expected:
-            fail(f"{target_name} receipt {key} mismatch: {receipt.get(key)!r} != {expected!r}")
+            fail(f"{target_name} receipt {key} differs from the required value")
     compiled_source = output_root / receipt["compiledSourceDirectoryRelativePath"]
     cargo_manifest = output_root / receipt["cargoManifestRelativePath"]
     cargo_target = output_root / receipt["cargoTargetDirectoryRelativePath"]
@@ -204,7 +216,7 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
         except ValueError:
             fail(f"{target_name} {name} path escapes the verified output root")
         if not path.exists():
-            fail(f"{target_name} is missing {name}: {path}")
+            fail(f"{target_name} is missing {name}")
     if source_tree_sha256(compiled_source) != expected_source_tree_sha:
         fail(f"{target_name} compiled source tree has changed since the archive was built")
     if source_entries(compiled_source) != source_entries(staged_root):
@@ -287,7 +299,7 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
 
     lipo = run(["lipo", "-info", str(archive)]).stdout.strip()
     if not re.search(r"architecture: arm64$|are: arm64$", lipo):
-        fail(f"{target_name} archive is not arm64: {lipo}")
+        fail(f"{target_name} archive is not arm64")
     member_names = run(["ar", "-t", str(archive)]).stdout.splitlines()
     member_names = [name for name in member_names if name and not name.startswith("__.SYMDEF")]
     if not member_names or len(member_names) != len(set(member_names)):
@@ -305,7 +317,7 @@ for target_name, rust_target, clang_target, sdk_name, platform_name, sdk_platfor
         for line in file_result:
             path_text, sep, description = line.partition(": ")
             if not sep or "Mach-O 64-bit object arm64" not in description:
-                fail(f"{target_name} contains a non-arm64 Mach-O archive member: {line[:300]}")
+                fail(f"{target_name} contains a non-arm64 Mach-O archive member")
         for path in member_files:
             metadata = run(["xcrun", "vtool", "-show-build", str(path)]).stdout
             if "cmd LC_VERSION_MIN_IPHONEOS" in metadata:

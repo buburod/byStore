@@ -2674,7 +2674,10 @@ construction and response interpretation. [ADR-031](DECISIONS.md#adr-031) permit
 for revocation with an M06-authorized intent, a distinct current M03 Portal mutation lease and single-use M17 admission.
 The local fence serializes cooperating authorities through transport handoff. Remote changes can still occur after
 observation. Lost replies remain uncertain. Reconcile from exact resource observations and recorded outcomes without
-automatic redispatch. Session expiry is handled through the injected M03 boundary. Rejected, partial and uncertain
+automatic redispatch. Composition or the calling workflow obtains the purpose-specific lease from M03. M05 accepts that exact lease
+for Portal transport and P06 cache work. The injected validation-only M03 check confirms the same lease, scope,
+purpose and generations before and after suspended reads and immediately before M17 admission. It cannot issue,
+renew or substitute a lease. M17 independently guards the durable generation at save. Rejected, partial and uncertain
 observations preserve the last-good cache. Cached metadata grants no mutation authority.
 
 **Dependencies:** M17. **Owned state / persistence:** P06; [domain/storage rules](#domain-model-and-identity) refine

@@ -449,7 +449,7 @@ final class BSTIDN0008Tests: XCTestCase {
                     XCTAssertEqual(Data(bytes), RevocationKeychain.signingFixture)
                 }
             }
-            guard callback.waitForEntry() else {
+            guard await XCTWaiter.fulfillment(of: [callback.entered], timeout: 10) == .completed else {
                 callback.open()
                 await decision.resume()
                 revocation.cancel()
@@ -562,15 +562,14 @@ private actor RevocationLatch {
 }
 
 private final class RevocationCallbackBarrier: Sendable {
-    private let entered = DispatchSemaphore(value: 0)
+    let entered = XCTestExpectation(description: "The signing callback has entered")
     private let release = DispatchSemaphore(value: 0)
 
     func enterAndWait() {
-        entered.signal()
+        entered.fulfill()
         XCTAssertEqual(release.wait(timeout: .now() + 10), .success)
     }
 
-    func waitForEntry() -> Bool { entered.wait(timeout: .now() + 10) == .success }
     func open() { release.signal() }
 }
 

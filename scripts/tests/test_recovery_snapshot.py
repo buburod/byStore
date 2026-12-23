@@ -70,7 +70,7 @@ class RecoverySnapshotTests(unittest.TestCase):
         for name, content in files.items():
             path = self.repo / name
             path.write_bytes(content)
-        (self.repo / "mode.sh").chmod(0o644)
+            path.chmod(0o644)
         git(self.repo, "add", "--all")
         git(self.repo, "commit", "-qm", "fixture baseline")
 
@@ -704,6 +704,29 @@ class RecoverySnapshotTests(unittest.TestCase):
         self.assertTrue(restored_path.is_symlink())
         self.assertEqual(os.readlink(restored_path), "binary.dat")
 
+    @unittest.skipUnless(hasattr(os, "lchmod"), "Host cannot restore symbolic-link permissions")
+    def test_symlink_modes_survive_strict_umask_without_touching_target(self):
+        target = self.repo / "tracked.txt"
+        mode = stat.S_IMODE(target.stat().st_mode)
+        for name in ("committed-link", "untracked-link"):
+            link = self.repo / name
+            link.symlink_to(target.name)
+            os.lchmod(link, 0o755)
+        git(self.repo, "add", "committed-link")
+        git(self.repo, "commit", "-qm", "record symbolic link")
+
+        original = os.umask(0o077)
+        try:
+            result = self._create()
+        finally:
+            os.umask(original)
+        restored = Path(result["rehearsal_path"])
+        for name in ("committed-link", "untracked-link"):
+            self.assertEqual(os.readlink(restored / name), target.name)
+            self.assertEqual(stat.S_IMODE((restored / name).lstat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((restored / target.name).stat().st_mode), mode)
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode), mode)
+
     def test_external_filter_attribute_fails_closed_without_executing_filter(self):
         marker = self.root / "filter-was-executed"
         (self.repo / ".gitattributes").write_text("tracked.txt filter=sentinel\n")
@@ -1287,6 +1310,35 @@ class RecoverySnapshotTests(unittest.TestCase):
         git(self.repo, "config", "--local", "core.autocrlf", "true")
         with self.assertRaisesRegex(recovery_snapshot.SnapshotError, "worktree state"):
             recovery_snapshot.verify_current_state(snapshot, self.repo)
+
+    def test_recovery_failure_record_redacts_exception_payload(self):
+        private_value = "synthetic-private-diagnostic-from-a-filesystem-failure"
+        destination = self._destination("private-failure")
+
+        def inject(point, _path):
+            if point == "after_artifacts":
+                raise OSError(errno.ENOSPC, private_value, private_value)
+
+        with self.assertRaisesRegex(recovery_snapshot.SnapshotError, str(errno.ENOSPC)) as error:
+            self._create(destination, inject)
+        self.assertNotIn(private_value, str(error.exception))
+        incomplete = list(self.snapshots.glob(".private-failure-*.incomplete-*"))
+        self.assertEqual(len(incomplete), 1)
+        receipt = (incomplete[0] / "failure.json").read_text()
+        self.assertNotIn(private_value, receipt)
+        self.assertEqual(json.loads(receipt), {
+            "state": "incomplete", "error_type": "OSError", "errno": errno.ENOSPC,
+        })
+
+    def test_git_recovery_child_does_not_inherit_credentials(self):
+        with patch.dict(os.environ, {"BYSTORE_TEST_CREDENTIAL": "synthetic-inherited-credential",
+                                     "GIT_TRACE": "1", "DEVELOPER_DIR": "/synthetic/Xcode"}, clear=True):
+            live = recovery_snapshot._environment()
+            isolated = recovery_snapshot._environment(isolate_config=True)
+        for environment in (live, isolated):
+            self.assertNotIn("BYSTORE_TEST_CREDENTIAL", environment)
+            self.assertNotIn("GIT_TRACE", environment)
+            self.assertEqual(environment["GIT_OPTIONAL_LOCKS"], "0")
 
     def test_isolated_git_environment_removes_external_configuration_selectors(self):
         injected = {

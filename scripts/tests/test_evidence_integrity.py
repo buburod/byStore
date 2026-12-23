@@ -114,7 +114,7 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
             selected = [receipt for item in successors if item
                         for key, receipt in [item] if key == obligation]
             self.assertEqual(current[obligation].receipt,
-                             selected[0] if selected else "bst-cfg-0023-20261129-corrective-final")
+                             selected[-1] if selected else "bst-cfg-0023-20261129-corrective-final")
 
     def test_transition_successors_do_not_modify_the_preserved_inventory(self):
         import os
@@ -132,25 +132,54 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
             os.close(fd)
 
     def test_transition_successor_requires_exact_independent_binding(self):
-        records = self.cards["BST-CFG-0023"].row["toolchain_transition_evidence"]
-        self.assertEqual(len(records), 2)
-        for record in records:
-            self.assertIsNotNone(integrity._toolchain_successor("BST-CFG-0023", record, self.policy))
-        for mutate in (
-            lambda r: r["replaces_selected_receipts"].clear(),
-            lambda r: r["external_artifacts"].clear(),
-            lambda r: r.update(evidence_id="UNRELATED-EVIDENCE"),
-            lambda r: r.update(receipt_ids=["unrelated"]),
-        ):
-            cards = dict(self.cards)
-            card = deepcopy(cards["BST-CFG-0023"])
-            cards[card.id] = card
-            mutate(card.row["toolchain_transition_evidence"][0])
-            self.assertTrue(integrity.validate_registry(cards, self.policy).errors)
+        task = "BST-CFG-0023"
+        records = self.cards[task].row["toolchain_transition_evidence"]
+        self.assertTrue(integrity._valid_transition_chain(task, records, self.policy))
+        for index, record in enumerate(records):
+            with self.subTest(evidence=record["evidence_id"]):
+                self.assertIsNotNone(integrity._toolchain_successor(task, record, self.policy))
+                for mutate in (
+                    lambda r: r["replaces_selected_receipts"].clear(),
+                    lambda r: r["external_artifacts"].clear(),
+                    lambda r: r.update(evidence_id="UNRELATED-EVIDENCE"),
+                    lambda r: r.update(receipt_ids=["unrelated"]),
+                ):
+                    cards = dict(self.cards)
+                    card = deepcopy(cards[task])
+                    cards[task] = card
+                    mutate(card.row["toolchain_transition_evidence"][index])
+                    self.assertTrue(integrity.validate_registry(cards, self.policy).errors)
+                policy = deepcopy(self.policy)
+                receipt_id = record["receipt_ids"][0]
+                policy["validation_evidence"][receipt_id]["claims"][0]["requires"] = {"other": "receipt"}
+                self.assertIsNone(integrity._toolchain_successor(task, record, policy))
+
+    def test_later_successor_must_extend_exact_independent_chain(self):
+        task = "BST-CFG-0023"
+        records = deepcopy(self.cards[task].row["toolchain_transition_evidence"])
         policy = deepcopy(self.policy)
-        receipt_id = records[0]["receipt_ids"][0]
-        policy["validation_evidence"][receipt_id]["claims"][0]["requires"] = {"other": "receipt"}
-        self.assertIsNone(integrity._toolchain_successor("BST-CFG-0023", records[0], policy))
+        previous = records[-1]
+        previous_id = previous["receipt_ids"][0]
+        receipt = deepcopy(policy["validation_evidence"][previous_id])
+        claim = receipt["claims"][0]
+        evidence_id = "CFG0023-EXACT-REQUALIFICATION-FIXTURE"
+        current_id = "cfg0023-exact-requalification-fixture"
+        receipt["evidence_id"] = evidence_id
+        claim["generation"] += 1
+        policy["validation_evidence"][current_id] = receipt
+        current = {
+            "evidence_id": evidence_id, "receipt_ids": [current_id],
+            "replaces_selected_receipts": {claim["obligation"]: previous_id},
+            "external_artifacts": [{"id": current_id, "path": "fixture/independent-current.json",
+                                    "sha256": "a" * 64}],
+        }
+        self.assertTrue(integrity._valid_transition_chain(task, [*records, current], policy))
+        self.assertFalse(integrity._valid_transition_chain(task, [current, *records], policy))
+        fork = deepcopy(current)
+        fork["replaces_selected_receipts"][claim["obligation"]] = records[0]["receipt_ids"][0]
+        self.assertFalse(integrity._valid_transition_chain(task, [*records, fork], policy))
+        current["external_artifacts"][0]["path"] = previous["external_artifacts"][0]["path"]
+        self.assertFalse(integrity._valid_transition_chain(task, [*records, current], policy))
 
     def test_scope_mutations_fail_closed(self):
         mutations = {

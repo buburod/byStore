@@ -7790,9 +7790,8 @@ extension PrivateStore {
                 var entries: [PrivateJournalRecoveryEntry] = []
                 let incomplete: Bool
                 if isJournal {
-                    guard let stored = try Self.fetchJournalRecord(
-                        key: key, kind: .operation, as: JournalStoredOperation.self, context: context
-                    ) else { throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope) }
+                    let stored = try Self.decodeJournalPayload(row, kind: .operation,
+                                                              as: JournalStoredOperation.self)
                     let snapshot = try JournalStorageCodec.snapshot(from: stored.snapshot)
                     guard key == JournalStorageCodec.operationKey(self.installationID, stored.operationID),
                           stored.operationID == rowOperation.operationID,
@@ -7847,9 +7846,8 @@ extension PrivateStore {
                     }
                     incomplete = false
                 } else {
-                    guard let stored = try Self.fetchJournalRecord(
-                        key: key, kind: .committedEvent, as: JournalStoredCommittedEvent.self, context: context
-                    ) else { throw PrivateStoreFailure.make(.integrityFailure, operation: rowOperation, scope: rowScope) }
+                    let stored = try Self.decodeJournalPayload(row, kind: .committedEvent,
+                                                              as: JournalStoredCommittedEvent.self)
                     let event = try JournalStorageCodec.committedEvent(from: stored.archive)
                     let eventOperation = OperationIdentity(operationID: event.operationID, attemptID: event.attemptID)
                     guard key == JournalStorageCodec.eventKey(event.operationID, event.committedRevision),
@@ -10006,15 +10004,19 @@ extension PrivateStore {
         let rows = try context.fetch(request)
         guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
         guard let row = rows.first else { return nil }
+        return try validateJournalStorageRow(row, key: key, kind: kind, as: type)
+    }
+
+    private static func validateJournalStorageRow<T: Codable & Sendable>(
+        _ row: NSManagedObject, key: String, kind: JournalRecordKind, as type: T.Type
+    ) throws -> T {
         guard row.value(forKey: "keyFingerprint") as? String == key,
               row.value(forKey: "ownerCode") as? Int16 == Int16.min,
               row.value(forKey: "recordTypeCode") as? Int16 == kind.rawValue,
               row.value(forKey: "codecVersion") as? Int64 == JournalStorageEnvelope.currentVersion,
               let revision = PrivateStore.parseRevision(row.value(forKey: "recordRevision")), revision > 0,
               let scopeData = row.value(forKey: "scopeData") as? Data,
-              let generationsData = row.value(forKey: "generationsData") as? Data,
-              let payload = row.value(forKey: "payload") as? Data,
-              payload.count <= PrivateStore.maximumEncodedRecordBytes else {
+              let generationsData = row.value(forKey: "generationsData") as? Data else {
             throw PrivateStoreFailure.make(.integrityFailure)
         }
         let scope = try PrivatePersistenceKey.decode(Scope.self, from: scopeData)
@@ -10024,6 +10026,16 @@ extension PrivateStore {
               let operationData = row.value(forKey: "operationData") as? Data,
               let operation = try? PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData),
               try PrivatePersistenceKey.encode(operation) == operationData else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        return try decodeJournalPayload(row, kind: kind, as: type)
+    }
+
+    private static func decodeJournalPayload<T: Codable & Sendable>(
+        _ row: NSManagedObject, kind: JournalRecordKind, as type: T.Type
+    ) throws -> T {
+        guard let payload = row.value(forKey: "payload") as? Data,
+              payload.count <= maximumEncodedRecordBytes else {
             throw PrivateStoreFailure.make(.integrityFailure)
         }
         let envelope = try JournalStorageCodec.decode(JournalStorageEnvelope.self, from: payload)
@@ -10091,19 +10103,17 @@ extension PrivateStore {
         context: NSManagedObjectContext
     ) throws {
         let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchBatchSize = 128
         request.predicate = NSPredicate(format: "recordTypeCode == %d", JournalRecordKind.parentLockCapability.rawValue)
         for row in try context.fetch(request) {
             guard let key = row.value(forKey: "keyFingerprint") as? String else {
                 throw PrivateStoreFailure.make(.integrityFailure)
             }
-            guard let capability = try fetchJournalRecord(
-                key: key,
-                kind: .parentLockCapability,
-                as: JournalStoredParentLockCapability.self,
-                context: context
-            ) else { throw PrivateStoreFailure.make(.integrityFailure) }
+            let capability = try validateJournalStorageRow(
+                row, key: key, kind: .parentLockCapability, as: JournalStoredParentLockCapability.self
+            )
             if capability.parentOperationID == parentOperationID && !capability.consumed {
-                try deleteJournalRecord(key: key, kind: .parentLockCapability, context: context)
+                context.delete(row)
             }
         }
     }

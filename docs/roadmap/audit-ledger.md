@@ -605,9 +605,11 @@ applied in the review. No production recovery authority was activated.
 ### Position 043 isolation and shelf verification
 
 The later isolation pass preserved eight archives and removed their future-issue slices from the active checkout.
-The [issue shelf registry](issue-shelves.json) supersedes the proposed file lists above for actual archive ownership.
-It records the shared immutable base, each archive's exact fragments and prerequisite shelves, and the procedure
-for locating, verifying and rehearsing a restore outside the checkout. The
+The historical registry at `9034c6e978457ad60fbcc4f3b2f9ce588752208b:docs/roadmap/issue-shelves.json` records
+the shared base, archive digests, exact fragments and reconstruction order. Checkpoint 110 verified and
+rehearsed all eight archives and retired the registry and restore tooling from active development. The original
+archives remain in protected external custody as testable historical source evidence. Current task cards and
+verified implementation outputs govern execution. The
 [BST-PST-0006 canonical task](tasks-274-313.md#bst-pst-0006) carries the scoped migration acceptance and inline
 evidence ID, artifact digests, host results and build evidence. Production schema, cutover and resource qualification
 remain with their assigned issues.

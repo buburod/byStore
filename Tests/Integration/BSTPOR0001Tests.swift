@@ -24,22 +24,17 @@ private func portalFailure(_ code: FailureCode) -> Failure {
         retry: .newAttempt, effectCertainty: .unavailable, recoveryAction: .startNewAttempt))
 }
 
-private actor PortalTestAccounts: AccountsPort {
+private actor PortalSessionAuthority {
     private var current: SessionLease?
+    private var checked: [SessionLease] = []
+
     init(_ session: SessionLease) { current = session }
     func set(_ session: SessionLease?) { current = session }
-    func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease {
-        guard let current, current.scope == scope, purpose == .portalRead else { throw portalFailure(.staleGeneration) }
-        return current
+    func validatedLeases() -> [SessionLease] { checked }
+    func validate(_ session: SessionLease) throws {
+        checked.append(session)
+        guard current == session else { throw portalFailure(.staleGeneration) }
     }
-    func login(_ input: LoginInput, decisions: DecisionPort) async throws -> AccountSnapshot { throw portalFailure(.userRejected) }
-    func answerChallenge(_ challenge: ChallengeID, answer: SecretInput) async throws -> AccountChallengeProgress { throw portalFailure(.userRejected) }
-    func restore(_ account: AccountID) async throws -> SessionStatus { throw portalFailure(.userRejected) }
-    func selectTeam(_ membership: TeamMembershipID, expectedGeneration: UInt64) async throws { throw portalFailure(.userRejected) }
-    func invalidate(_ account: AccountID, reason: SessionInvalidation) async { current = nil }
-    func switchAccount(_ account: AccountID, policy: DrainPolicy) async throws { throw portalFailure(.userRejected) }
-    func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch { throw portalFailure(.userRejected) }
-    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt { throw portalFailure(.userRejected) }
 }
 
 private actor PortalTestPort: PortalPort {
@@ -123,7 +118,7 @@ private struct PortalFixture: Sendable {
     let schema: StoreSchema
     let store: PrivateStore
     let session: SessionLease
-    let accounts: PortalTestAccounts
+    let sessions: PortalSessionAuthority
     let portal: PortalTestPort
     let authority: PortalGenerationAuthority
     let clock: PortalTestClock
@@ -165,14 +160,14 @@ private struct PortalFixture: Sendable {
             version: schemaVersion, minimumReadableVersion: 1)
         let clock = PortalTestClock()
         let store = PrivateStore(rootURL: root, installationID: installation, clock: clock)
-        let accounts = PortalTestAccounts(session)
+        let sessions = PortalSessionAuthority(session)
         let portal = PortalTestPort(snapshot)
         self.root = root
         self.scope = scope
         self.schema = schema
         self.store = store
         self.session = session
-        self.accounts = accounts
+        self.sessions = sessions
         self.portal = portal
         self.authority = PortalGenerationAuthority()
         self.clock = clock
@@ -180,7 +175,7 @@ private struct PortalFixture: Sendable {
         self.descriptor = descriptor
         self.query = query
         self.deadline = deadline
-        self.repository = PortalRepository(store: store, schema: schema, accounts: accounts, portal: portal, clock: clock)
+        self.repository = PortalRepository(store: store, schema: schema, validateCurrentSession: { try await sessions.validate($0) }, portal: portal, clock: clock)
     }
 
     func open() async throws {
@@ -237,18 +232,18 @@ private struct PortalFixture: Sendable {
 
     func revision() async throws -> StoreRevision { try await store.revision(for: scope.scope, generations: scope.generations) }
     func refresh(_ revision: StoreRevision, row: UInt64? = nil, operation: UInt8 = 10) async throws -> CommitReceipt {
-        try await repository.refresh(key, query: query, expectedRecordRevision: row,
+        try await repository.refresh(key, query: query, session: session, expectedRecordRevision: row,
             expectedStoreRevision: revision, operation: portalOperation(operation))
     }
     func retire(_ revision: StoreRevision, row: UInt64, operation: UInt8 = 11) async throws -> CommitReceipt {
-        try await repository.tombstone(key, scope: scope, expectedRecordRevision: row,
+        try await repository.tombstone(key, scope: scope, session: session, expectedRecordRevision: row,
             expectedStoreRevision: revision, operation: portalOperation(operation), deadline: deadline)
     }
     func restore(_ revision: StoreRevision, row: UInt64, operation: UInt8 = 12) async throws -> CommitReceipt {
-        try await repository.restore(key, query: query, expectedRecordRevision: row,
+        try await repository.restore(key, query: query, session: session, expectedRecordRevision: row,
             expectedStoreRevision: revision, operation: portalOperation(operation))
     }
-    func read() async throws -> PortalAppIDRecord? { try await repository.read(key, scope: scope, deadline: deadline) }
+    func read() async throws -> PortalAppIDRecord? { try await repository.read(key, scope: scope, session: session, deadline: deadline) }
     func cleanup() async {
         try? await store.close()
         try? FileManager.default.removeItem(at: root)
@@ -266,6 +261,39 @@ final class BSTPOR0001Tests: XCTestCase {
                 XCTAssertFalse(String(reflecting: failure).contains(value), file: file, line: line)
             }
         } catch { XCTFail("Unexpected error type", file: file, line: line) }
+    }
+
+    func testPortalRejectsOtherPurposesAndReplacementLease() async throws {
+        let f = try PortalFixture()
+        do {
+            try await f.open()
+            let base = try await f.revision()
+            for purpose in [ApplePurpose.signingIdentity, .portalMutation] {
+                let wrongPurpose = try SessionLease(leaseID: f.session.leaseID, reference: f.session.reference,
+                    scope: f.scope, purpose: purpose, credentialReference: f.session.credentialReference,
+                    deadline: f.deadline, issuedAt: f.clock.now())
+                await expect(.staleGeneration) {
+                    _ = try await f.repository.refresh(f.key, query: f.query, session: wrongPurpose,
+                        expectedRecordRevision: nil, expectedStoreRevision: base, operation: portalOperation(96))
+                }
+            }
+            let substituted = try SessionLease(leaseID: portalID(97), reference: f.session.reference,
+                scope: f.scope, purpose: .portalRead, credentialReference: f.session.credentialReference,
+                deadline: f.deadline, issuedAt: f.clock.now())
+            await f.sessions.set(substituted)
+            await expect(.staleGeneration) { _ = try await f.refresh(base, operation: 98) }
+            let rejectedReads = await f.portal.readCount()
+            XCTAssertEqual(rejectedReads, 0)
+            let unchanged = try await f.revision()
+            XCTAssertEqual(unchanged, base)
+
+            let receipt = try await f.repository.refresh(f.key, query: f.query, session: substituted,
+                expectedRecordRevision: nil, expectedStoreRevision: base, operation: portalOperation(99))
+            XCTAssertEqual(receipt.certainty, .confirmed)
+            let checks = await f.sessions.validatedLeases()
+            XCTAssertEqual(checks, [f.session, substituted, substituted, substituted])
+        } catch { await f.cleanup(); throw error }
+        await f.cleanup()
     }
 
     func testLifecycleRequiresFreshAuthorityAndReopens() async throws {
@@ -303,8 +331,8 @@ final class BSTPOR0001Tests: XCTestCase {
             try await f.store.close()
             let reopened = PrivateStore(rootURL: f.root, installationID: f.scope.installationID, clock: PortalTestClock())
             guard case .ready = try await reopened.open(f.schema) else { throw portalFailure(.unavailable) }
-            let repository = PortalRepository(store: reopened, schema: f.schema, accounts: f.accounts, portal: f.portal, clock: PortalTestClock())
-            let persisted = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            let repository = PortalRepository(store: reopened, schema: f.schema, validateCurrentSession: { try await f.sessions.validate($0) }, portal: f.portal, clock: PortalTestClock())
+            let persisted = try await repository.read(f.key, scope: f.scope, session: f.session, deadline: f.deadline)
             XCTAssertEqual(persisted, restored)
             try await reopened.close()
         } catch { await f.cleanup(); throw error }
@@ -332,9 +360,9 @@ final class BSTPOR0001Tests: XCTestCase {
             try await f.store.close()
             let reopened = PrivateStore(rootURL: f.root, installationID: f.scope.installationID, clock: f.clock)
             guard case .ready = try await reopened.open(f.schema) else { throw portalFailure(.unavailable) }
-            let repository = PortalRepository(store: reopened, schema: f.schema, accounts: f.accounts,
+            let repository = PortalRepository(store: reopened, schema: f.schema, validateCurrentSession: { try await f.sessions.validate($0) },
                                               portal: f.portal, clock: f.clock)
-            let record = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            let record = try await repository.read(f.key, scope: f.scope, session: f.session, deadline: f.deadline)
             XCTAssertEqual(record?.descriptor, observed)
             XCTAssertEqual(record?.descriptor.version, .unversioned)
             try await reopened.close()
@@ -372,13 +400,13 @@ final class BSTPOR0001Tests: XCTestCase {
                     return f.descriptor.recordID
                 })
             _ = try await store.registerConfigurationGenerationAuthority(f.authority)
-            let repository = PortalRepository(store: store, schema: schema, accounts: f.accounts, portal: adapter, clock: f.clock)
-            let legacy = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            let repository = PortalRepository(store: store, schema: schema, validateCurrentSession: { try await f.sessions.validate($0) }, portal: adapter, clock: f.clock)
+            let legacy = try await repository.read(f.key, scope: f.scope, session: f.session, deadline: f.deadline)
             XCTAssertEqual(legacy, initial)
             let revision = try await store.revision(for: f.scope.scope, generations: f.scope.generations)
-            _ = try await repository.refresh(f.key, query: f.query, expectedRecordRevision: 1,
+            _ = try await repository.refresh(f.key, query: f.query, session: f.session, expectedRecordRevision: 1,
                                              expectedStoreRevision: revision, operation: portalOperation(93))
-            let persisted = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            let persisted = try await repository.read(f.key, scope: f.scope, session: f.session, deadline: f.deadline)
             XCTAssertEqual(persisted?.descriptor.version, .unversioned)
             XCTAssertEqual(persisted?.descriptor.recordID, f.descriptor.recordID)
             try await store.close()
@@ -409,7 +437,7 @@ final class BSTPOR0001Tests: XCTestCase {
             await f.portal.set(try PortalSnapshot(scope: f.scope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 2),
                 page: f.query.page, resources: [.appID(duplicateID)], fetchedAt: Date(timeIntervalSince1970: 2)))
             await expect(.conflictingIdentity) {
-                _ = try await f.repository.refresh(otherKey, query: f.query, expectedRecordRevision: nil,
+                _ = try await f.repository.refresh(otherKey, query: f.query, session: f.session, expectedRecordRevision: nil,
                     expectedStoreRevision: f.revision(), operation: portalOperation(22))
             }
             let original = try await f.read()
@@ -465,7 +493,7 @@ final class BSTPOR0001Tests: XCTestCase {
             XCTAssertNil(missing)
             let dispatch = try await f.store.dispatchConfigurationGenerationTransition(preparation)
             try await f.finish(intent, dispatch: dispatch, token: token)
-            await f.accounts.set(nil)
+            await f.sessions.set(nil)
             await expect(.staleGeneration) { _ = try await f.refresh(base, operation: 42) }
         } catch { await f.cleanup(); throw error }
         await f.cleanup()
@@ -486,8 +514,8 @@ final class BSTPOR0001Tests: XCTestCase {
             let reopened = PrivateStore(rootURL: f.root, installationID: f.scope.installationID, clock: f.clock)
             guard case .ready = try await reopened.open(schema) else { throw portalFailure(.unavailable) }
             _ = try await reopened.registerConfigurationGenerationAuthority(f.authority)
-            let repository = PortalRepository(store: reopened, schema: schema, accounts: f.accounts, portal: f.portal, clock: f.clock)
-            let cached = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            let repository = PortalRepository(store: reopened, schema: schema, validateCurrentSession: { try await f.sessions.validate($0) }, portal: f.portal, clock: f.clock)
+            let cached = try await repository.read(f.key, scope: f.scope, session: f.session, deadline: f.deadline)
             XCTAssertNil(cached)
             let old = try await reopened.readHistorical(owner: .portal,
                 key: .portalSnapshot(scope: f.scope.scope, kind: .appID, revision: legacy.revision),
@@ -495,9 +523,9 @@ final class BSTPOR0001Tests: XCTestCase {
             guard case .some(.portalSnapshot(let oldPage)) = try old?.valueForCurrentWork() else { throw portalFailure(.integrityFailure) }
             XCTAssertEqual(oldPage, legacy)
             let revision = try await reopened.revision(for: f.scope.scope, generations: f.scope.generations)
-            _ = try await repository.refresh(f.key, query: f.query, expectedRecordRevision: nil,
+            _ = try await repository.refresh(f.key, query: f.query, session: f.session, expectedRecordRevision: nil,
                 expectedStoreRevision: revision, operation: portalOperation(91))
-            let restored = try await repository.read(f.key, scope: f.scope, deadline: f.deadline)
+            let restored = try await repository.read(f.key, scope: f.scope, session: f.session, deadline: f.deadline)
             XCTAssertEqual(restored?.descriptor, f.descriptor)
             try await reopened.close()
         } catch { await f.cleanup(); throw error }
@@ -533,19 +561,19 @@ final class BSTPOR0001Tests: XCTestCase {
                 protectionClass: .accountCredential)
             let session = try SessionLease(leaseID: portalID(5), reference: reference, scope: nextScope, purpose: .portalRead,
                 credentialReference: credential, deadline: f.deadline, issuedAt: f.clock.now())
-            await f.accounts.set(session)
+            await f.sessions.set(session)
             await expect(.staleGeneration) { _ = try await f.refresh(f.revision(), row: 1, operation: 44) }
             let query = try PortalQuery(scope: nextScope, kind: .appID, page: f.query.page, deadline: f.deadline)
             await f.portal.set(try PortalSnapshot(scope: nextScope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 2),
                 page: query.page, resources: [.appID(f.descriptor)], fetchedAt: Date(timeIntervalSince1970: 2)))
             let revision = try await f.store.revision(for: nextScope.scope, generations: nextScope.generations)
             await expect(.staleGeneration) {
-                _ = try await f.repository.refresh(f.key, query: query, expectedRecordRevision: nil,
+                _ = try await f.repository.refresh(f.key, query: query, session: session, expectedRecordRevision: nil,
                     expectedStoreRevision: revision, operation: portalOperation(45))
             }
-            _ = try await f.repository.refresh(f.key, query: query, expectedRecordRevision: 1,
+            _ = try await f.repository.refresh(f.key, query: query, session: session, expectedRecordRevision: 1,
                 expectedStoreRevision: revision, operation: portalOperation(46))
-            let rebound = try await f.repository.read(f.key, scope: nextScope, deadline: f.deadline)
+            let rebound = try await f.repository.read(f.key, scope: nextScope, session: session, deadline: f.deadline)
             XCTAssertEqual(rebound?.scope, nextScope)
             XCTAssertEqual(rebound?.descriptor.recordID, f.descriptor.recordID)
             await expect(.staleGeneration) { _ = try await f.store.readHistorical(owner: .portal, key: .portalAppID(f.key),
@@ -587,7 +615,7 @@ final class BSTPOR0001Tests: XCTestCase {
                     protectionClass: .accountCredential)
                 let session = try SessionLease(leaseID: portalID(5), reference: reference, scope: nextScope, purpose: .portalRead,
                     credentialReference: credential, deadline: f.deadline, issuedAt: f.clock.now())
-                await f.accounts.set(session)
+                await f.sessions.set(session)
                 let key = try PortalResourceKey(accountTeam: AccountTeamKey(accountID: nextScope.accountID,
                     appleTeamID: XCTUnwrap(nextScope.teamID)), kind: .appID, resourceID: f.key.resourceID.rawValue)
                 let descriptor = try PortalAppIDDescriptor(recordID: PortalAppIDRecordID(rawValue: portalID(73)), key: key,
@@ -597,9 +625,9 @@ final class BSTPOR0001Tests: XCTestCase {
                 await f.portal.set(try PortalSnapshot(scope: nextScope, kind: .appID, revision: PortalSnapshotRevision(rawValue: 1),
                     page: query.page, resources: [.appID(descriptor)], fetchedAt: Date(timeIntervalSince1970: 2)))
                 let revision = try await f.store.revision(for: nextScope.scope, generations: nextScope.generations)
-                _ = try await f.repository.refresh(key, query: query, expectedRecordRevision: nil,
+                _ = try await f.repository.refresh(key, query: query, session: session, expectedRecordRevision: nil,
                     expectedStoreRevision: revision, operation: portalOperation(74))
-                let current = try await f.repository.read(key, scope: nextScope, deadline: f.deadline)
+                let current = try await f.repository.read(key, scope: nextScope, session: session, deadline: f.deadline)
                 XCTAssertEqual(current?.descriptor, descriptor)
                 await expect(.staleGeneration) { _ = try await f.read() }
                 let historical = try await f.store.readHistorical(owner: .portal, key: .portalAppID(f.key),
@@ -647,7 +675,7 @@ final class BSTPOR0001Tests: XCTestCase {
             let expired = try PortalQuery(scope: f.scope, kind: .appID, page: f.query.page,
                 deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: 99)))
             await expect(.deadlineExceeded) {
-                _ = try await f.repository.refresh(f.key, query: expired, expectedRecordRevision: 1,
+                _ = try await f.repository.refresh(f.key, query: expired, session: f.session, expectedRecordRevision: 1,
                     expectedStoreRevision: base, operation: portalOperation(51))
             }
             await f.store.armFaultForTesting(.failAfterFirstMutation)
@@ -659,7 +687,7 @@ final class BSTPOR0001Tests: XCTestCase {
             XCTAssertEqual(unknown.certainty, .unknown)
             let afterUnknown = try await f.read()
             XCTAssertEqual(afterUnknown?.descriptor, f.descriptor)
-            await f.accounts.set(nil)
+            await f.sessions.set(nil)
             await expect(.staleGeneration) { _ = try await f.refresh(f.revision(), row: 2, operation: 54) }
         } catch { await f.cleanup(); throw error }
         await f.cleanup()
@@ -787,7 +815,7 @@ final class BSTPOR0001Tests: XCTestCase {
             let foreign = try AccountTeamScope(installationID: f.scope.installationID, accountID: f.scope.accountID,
                 accountGeneration: AccountGeneration(rawValue: 1), sessionGeneration: SessionGeneration(rawValue: 1),
                 teamID: AppleTeamID(rawValue: "OTHER12345"), teamGeneration: TeamGeneration(rawValue: 1))
-            await expect(.staleGeneration) { _ = try await f.repository.read(f.key, scope: foreign, deadline: f.deadline) }
+            await expect(.staleGeneration) { _ = try await f.repository.read(f.key, scope: foreign, session: f.session, deadline: f.deadline) }
             for value in [String(describing: record), String(reflecting: record),
                           String(describing: f.descriptor), String(reflecting: f.query)] {
                 XCTAssertFalse(value.contains("private-resource-sentinel"))

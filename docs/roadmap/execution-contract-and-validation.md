@@ -6,9 +6,7 @@ A scoped implementation request names exact BST task IDs. Follow this repeatable
 
 1. Read the complete canonical task and its prerequisites, acceptance criteria, current status and validation gates.
 2. Read its architecture/structure/decision contracts and verify exact named implementation outputs.
-3. Check `issue-shelves.json`; when relevant, verify and restore only the needed preserved fragments in a disposable
-   checkout, in prerequisite order.
-4. Recheck branch, HEAD, references, staged and unstaged changes, non-ignored untracked files, linked worktrees and
+3. Recheck branch, HEAD, references, staged and unstaged changes, non-ignored untracked files, linked worktrees and
    pins. Before the first production or governance edit, create an external recovery snapshot with
    `scripts/recovery_snapshot.py create`, independently run `verify`, then run `verify-current` against the active
    repository immediately before accepting the baseline. Require artifact verification, the isolated recovery
@@ -16,15 +14,15 @@ A scoped implementation request names exact BST task IDs. Follow this repeatable
    protected baseline-acceptance interval. Stop if relevant state is excluded, unsupported, incomplete or stale. Then
    implement only the task's concrete paths and behavior. Establish fixtures/oracles before specialized adaptation
    and repair unsafe paths before real use.
-5. Run authorized applicable checks. Record exact inputs, commands, results, environment and concise acceptance
+4. Run authorized applicable checks. Record exact inputs, commands, results, environment and concise acceptance
    evidence in the task's `implementation_and_validation_evidence` section under a stable evidence ID. Keep raw logs
    outside Git as external artifacts with relative paths and SHA-256 values; resolve their local parent through
    `BYSTORE_EVIDENCE_ROOT` rather than recording a workstation path.
-6. When a task records external artifacts, set the root named by its evidence record and run
+5. When a task records external artifacts, set the root named by its evidence record and run
    `python3 scripts/check_task_index.py --check-external-evidence`. A changed or missing artifact invalidates the
    linked receipt and reopens only its claimed obligations; include the same flag when applying `--write` to
    materialize the recalculated state.
-7. Update only the structured lifecycle receipt in `plan-governance.json`, pointing to the canonical task anchor and
+6. Update only the structured lifecycle receipt in `plan-governance.json`, pointing to the canonical task anchor and
    matching evidence ID. Before accepting closure, compare changed source and build inputs with previously delivered
    outputs and their receipts. Revalidate only receipts whose bound inputs changed, register current evidence for
    legitimate invalidations, and recalculate named-output availability and dependent implementation inputs. Inspect
@@ -32,7 +30,7 @@ A scoped implementation request names exact BST task IDs. Follow this repeatable
    or a completed task does not by itself establish downstream readiness; this check does not require unrelated tasks
    or future qualification gates to pass. Regenerate the task index/roadmap views, then run the integrity and regression
    checks.
-8. Inspect the full diff and `git diff --check`. Never derive DONE from code delivery or a prose PASS claim alone.
+7. Inspect the full diff and `git diff --check`. Never derive DONE from code delivery or a prose PASS claim alone.
 
 ### Lifecycle continuity across interventions
 
@@ -103,19 +101,19 @@ path to tools such as Xcode and SwiftPM because they do not move all of their ou
 ```sh
 export BYSTORE_RECOVERY_SNAPSHOT_ROOT="${BYSTORE_RECOVERY_SNAPSHOT_ROOT:?Set the canonical recovery snapshot root}"
 export BYSTORE_EVIDENCE_ROOT="${BYSTORE_EVIDENCE_ROOT:?Set the canonical evidence root}"
-export BYSTORE_SHELF_ROOT="${BYSTORE_SHELF_ROOT:?Set the canonical issue shelf root}"
 export BYSTORE_TASK_TMP_ROOT="${BYSTORE_TASK_TMP_ROOT:?Set the approved external task temporary root}"
 export TMPDIR="$BYSTORE_TASK_TMP_ROOT"
 workspace_record=$(python3 scripts/task_workspace.py create --task-id "${TASK_ID:?Set the current BST task id}") || exit 1
 task_workspace=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["workspace"])' <<<"$workspace_record")
 ```
 
+Use a separate parent directory per incompatible build mode, with an exact `DerivedData` child in each.
 Keep all disposable task outputs below that unique workspace. Use `--scratch-path "$task_workspace/swiftpm"` for
 SwiftPM and `-derivedDataPath "$task_workspace/DerivedData"` plus a task-owned `-resultBundlePath` for Xcode. Do not
 put temporary output in the checkout, a linked worktree, canonical support storage or a shared build directory.
 
 After validation finishes, collect required diagnostics, publish and verify immutable evidence, regenerate the roadmap,
-check current-source receipts, audit active evidence/recovery/shelf references, and identify artifacts needed for any
+check current-source receipts, audit active evidence and recovery references, and identify artifacts needed for any
 open qualification. Then run `scripts/task_workspace.py seal` with the matching closure flags and the observed task
 outcome (`completed`, `failed` or `cancelled`). Run `cleanup` first without `--apply`; inspect its allocated-byte
 estimate and safety result. Add `--apply` only when the dry run is correct. If a log or other required artifact remains
@@ -414,33 +412,12 @@ extra planning documents. Update the same four authorities through established c
 changes. Recompute both crosswalks and DAG after dependency changes; preserve original IDs/status history and
 distinguish new source facts from observations.
 
-### Preserved issue work
+### Historical preserved issue work
 
-Check the [issue shelf registry](issue-shelves.json) before implementing any issue. Each `issue_shelf` entry
-names a preserved archive and its owned source and test fragments. `PRESERVED` means recovery is available.
-Record `INTEGRATED` only after the recovered work has been reconciled and accepted for that issue. A shelf
-does not satisfy any readiness, delivery or validation obligation.
-
-The registry keeps each archive's location relative to the configured external shelf root and names
-`BYSTORE_SHELF_ROOT` as the only persistent root setting. No workstation default is stored. Set that variable or pass
-`--shelf-root` for explicit archive operations. Keep the issue directories and shared set directory together. The
-ordinary roadmap check reads only repository metadata. Verify external archives explicitly with:
-
-```sh
-BYSTORE_SHELF_ROOT="$BYSTORE_SHELF_ROOT" python3 scripts/check_task_index.py --check-shelf-archives
-python3 scripts/check_task_index.py --restore-shelf-reference adr-027-isolation-v1 "$BYSTORE_SHELF_REVIEW_ROOT"
-```
-
-Before recovery, verify the issue's current named inputs and use `prerequisite_shelves` and the set's
-`restoration_order` to identify any earlier preserved work that still needs review. The restore command uses the
-recorded Git commit and frozen migration overlay to reconstruct the archived reference into a new directory.
-It checks the archive, manifest and fragment SHA-256 digests and restores recorded modes. Several original
-edits span multiple issues, so the reconstructed reference contains all eight shelves and may contain code
-scheduled later. Use the active issue's manifest to select its exact symbols and spans in a disposable checkout
-of the current issue base. Compare archived base and current preimages, and resolve any overlap, changed
-prerequisite or Xcode membership there. Check the resulting diff for conflicts and unowned changes, then run
-the issue's scoped tests before incorporating the reviewed slice into the working tree. Keep the archive and
-backup after restoration until acceptance is recorded.
+The ADR-027 reconstruction set recorded an earlier recovery of positions 044–050 and 080. The current task
+records and source-bound receipts carry the active obligations. The original registry and verifier are available
+at Git revision `9034c6e978457ad60fbcc4f3b2f9ce588752208b`. Historical archive integrity and restoring the original
+authoring tree remain distinct from the current recovery snapshot.
 
 ## Canonical roadmap validation
 
@@ -450,13 +427,21 @@ declared output and local evidence before any consumer can use that receipt. Rec
 artifact identity when the implementation starts. Do not substitute a delivered public port for a live
 repository, an inventory for permission, a build for independent device readback, or declared readiness for PASS.
 
+Run `python3 scripts/tools.py --check --json` before building. The current dependency authority admits checked-in
+local Swift packages and the verified native inputs. A package lock alone cannot authorize a remote package.
+Use `--disable-automatic-resolution` in SwiftPM and `-disableAutomaticPackageResolution`,
+`-onlyUsePackageVersionsFromResolvedFile` and `-skipPackageUpdates` in Xcode. Verify native locks, patch inputs and
+produced artifacts through their applicable provenance check. Run validation in a minimal environment, keep raw build
+diagnostics private, and review the bounded structured results before publishing evidence.
+
 Use `python3 scripts/check_task_index.py --obligations <task>` for the exact expected receipt scopes and current results.
 Record real evidence before applying `--write`. The checker recalculates the original task's validation, DONE and
 affected downstream readiness from the same obligations. It verifies canonical enrollment, position and stage
 integrity, split acceptance transfer, current evidence, protected historical positions and terminal closure.
-Run `python3 -m unittest discover -s scripts/tests` and `git diff --check`. The optional
-`python3 scripts/tools.py --check --json` verifies environment and pinned build-input facts independently of
-execution or device results.
+Run `python3 -m unittest discover -s scripts/tests` with isolated fixture roots and `git diff --check`.
+Keep the host, app-hosted Simulator, device and distribution cells separate. One finalized execution may support
+several exact claims when each one identifies the assertions that ran, the selected environment, and current input
+digests. Keep the existing binding when the affected source or configuration closure is uncertain.
 
 The test runner belongs to BST-APP-0014, unsigned variant inputs and original resources belong to BST-APP-0038,
 and exact product namespace approval belongs to BST-APP-0030. BST-VAL-0049 provides the controlled build recipe.

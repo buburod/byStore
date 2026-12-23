@@ -249,23 +249,61 @@ def _toolchain_successor(task_id, record, policy):
             or not isinstance(artifacts, list) or not any(a.get("id") == receipt_ids[0] for a in artifacts)):
         return None
     obligation, previous = next(iter(replacements.items()))
-    if obligation not in {"BST-CFG-0023/T01", "BST-CFG-0023/T15"} or previous != "bst-cfg-0023-20261129-corrective-final":
+    if obligation not in {"BST-CFG-0023/T01", "BST-CFG-0023/T15"}:
         return None
+    original_key = "bst-cfg-0023-20261129-corrective-final"
     receipt = receipts.get(receipt_ids[0], {})
-    original = receipts.get(previous, {})
+    prior = receipts.get(previous, {})
+    original_claims = {c.get("obligation"): c for c in receipts.get(original_key, {}).get("claims", [])}
     claims = receipt.get("claims", [])
-    original_claims = {c.get("obligation"): c for c in original.get("claims", [])}
+    floor = floors.get(obligation)
+    if not isinstance(floor, int) or floor <= 3 or len(claims) != 1:
+        return None
+    claim = claims[0]
+    generation = claim.get("generation")
+    if type(generation) is not int or generation < floor:
+        return None
+    if generation == floor:
+        if previous != original_key:
+            return None
+    else:
+        prior_claims = prior.get("claims", [])
+        if (len(prior_claims) != 1 or prior.get("owner") != task_id or prior.get("kind") != "execution"
+                or prior.get("result") != "PASS" or prior_claims[0].get("obligation") != obligation
+                or prior_claims[0].get("generation") != generation - 1
+                or prior.get("environment", {}).get("toolchain_sha256") != transition.get("pin_sha256")):
+            return None
     if (not transition.get("pin_sha256") or receipt.get("kind") != "execution"
             or receipt.get("owner") != task_id or receipt.get("result") != "PASS"
             or receipt.get("evidence_id") != record.get("evidence_id")
             or receipt.get("environment", {}).get("toolchain_sha256") != transition["pin_sha256"]
-            or len(claims) != 1 or claims[0].get("obligation") != obligation
-            or claims[0].get("generation") != floors.get(obligation)
-            or not isinstance(floors.get(obligation), int) or floors[obligation] <= 3
-            or claims[0].get("requires") != {}
-            or claims[0].get("scope") != original_claims.get(obligation, {}).get("scope")):
+            or claim.get("obligation") != obligation or claim.get("requires") != {}
+            or claim.get("scope") != original_claims.get(obligation, {}).get("scope")):
         return None
     return obligation, receipt_ids[0]
+
+
+def _valid_transition_chain(task_id, records, policy):
+    if not isinstance(records, list):
+        return False
+    original = "bst-cfg-0023-20261129-corrective-final"
+    previous = {"BST-CFG-0023/T01": original, "BST-CFG-0023/T15": original}
+    seen_bindings = set()
+    for record in records:
+        successor = _toolchain_successor(task_id, record, policy)
+        if successor is None:
+            return False
+        obligation, receipt_id = successor
+        if record["replaces_selected_receipts"][obligation] != previous[obligation]:
+            return False
+        # The two original transition records and every subsequent observation
+        # retain independent artifact paths for their specific claim.
+        paths = {a["path"] for a in record["external_artifacts"] if _portable_relative(a.get("path"))}
+        if len(paths) != len(record["external_artifacts"]) or seen_bindings.intersection(paths):
+            return False
+        seen_bindings.update(paths)
+        previous[obligation] = receipt_id
+    return all(receipt_id != original for receipt_id in previous.values())
 
 
 def validate_registry(cards, policy):
@@ -289,11 +327,8 @@ def validate_registry(cards, policy):
         result.errors.append("historical_evidence_integrity: registry exceeds the two-artifact authorization")
     for task_id, card in cards.items():
         extra = card.row.get("toolchain_transition_evidence", [])
-        if extra:
-            successors = [_toolchain_successor(task_id, record, policy) for record in extra] if isinstance(extra, list) else []
-            if (task_id != "BST-CFG-0023" or len(successors) != 2 or not all(successors)
-                    or {item[0] for item in successors} != {"BST-CFG-0023/T01", "BST-CFG-0023/T15"}):
-                result.errors.append(f"{task_id}: invalid toolchain transition evidence")
+        if extra and not _valid_transition_chain(task_id, extra, policy):
+            result.errors.append(f"{task_id}: invalid toolchain transition evidence")
     evidence_index, receipt_index = _receipt_index(cards, policy)
     result.evidence_index = evidence_index
     result.receipt_index = receipt_index
@@ -984,7 +1019,7 @@ def _finalize_current_qualification(report, cards, policy, registry, artifact_re
             for record in records:
                 if _toolchain_successor(task_id, record, policy) != (obligation, selected.receipt):
                     continue
-                generation = policy["toolchain_transition"]["first_generation"][obligation]
+                generation = policy["validation_evidence"][selected.receipt]["claims"][0]["generation"]
                 artifacts = record.get("external_artifacts", [])
                 return bool(artifacts) and all(artifact_results.get(
                     _artifact_identity(task_id, record["evidence_id"], generation, artifact)

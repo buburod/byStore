@@ -741,7 +741,12 @@ final class BSTPST0002Tests: XCTestCase {
                 observed.value = [beforeRemoval, afterRemovalRequest]
             }
         }
-        XCTAssertTrue(gate.waitUntilEntered(), "Borrow callback must start deterministically")
+        guard await XCTWaiter.fulfillment(of: [gate.entered], timeout: 5) == .completed else {
+            gate.open()
+            borrower.cancel()
+            _ = await borrower.result
+            return XCTFail("Borrow callback must start deterministically")
+        }
         let remover = Task {
             try await vault.vault(.remove(reference, operation: input.operation), authorization: removalAuthorization)
         }
@@ -1394,18 +1399,30 @@ final class BSTPST0002Tests: XCTestCase {
                 observedBytes.value = [beforeWait, afterWait]
             }
         }
-        XCTAssertTrue(gate.waitUntilEntered(), "Borrow callback must stay active at the expiry boundary")
+        guard await XCTWaiter.fulfillment(of: [gate.entered], timeout: 5) == .completed else {
+            gate.open()
+            borrower.cancel()
+            _ = await borrower.result
+            return XCTFail("Borrow callback must stay active at the expiry boundary")
+        }
         fixture.clock.set(20)
-        let requestStarted = DispatchSemaphore(value: 0)
+        let requestStarted = XCTestExpectation(description: "The competing borrower is ready to request a lease")
         let competingDeadline = fixture.deadline(500)
         let competingBorrow = Task.detached {
-            requestStarted.signal()
+            requestStarted.fulfill()
             return try await vault.vault(
                 .borrow(reference, operation: input.operation, leaseDeadline: competingDeadline),
                 authorization: auth
             )
         }
-        XCTAssertEqual(requestStarted.wait(timeout: .now() + 5), .success)
+        guard await XCTWaiter.fulfillment(of: [requestStarted], timeout: 5) == .completed else {
+            gate.open()
+            borrower.cancel()
+            competingBorrow.cancel()
+            _ = await borrower.result
+            _ = await competingBorrow.result
+            return XCTFail("The competing borrow request must start")
+        }
         gate.open()
         do {
             try await borrower.value
@@ -1968,17 +1985,16 @@ private final class LockedValue<Value>: @unchecked Sendable {
     }
 }
 
-private final class SynchronousGate: @unchecked Sendable {
-    private let entered = DispatchSemaphore(value: 0)
-    private let continuation = DispatchSemaphore(value: 0)
+private final class SynchronousGate: Sendable {
+    let entered = XCTestExpectation(description: "The borrow callback has entered")
+    private let release = DispatchSemaphore(value: 0)
 
     func enterAndWait() {
-        entered.signal()
-        _ = continuation.wait(timeout: .now() + 5)
+        entered.fulfill()
+        XCTAssertEqual(release.wait(timeout: .now() + 5), .success)
     }
 
-    func waitUntilEntered() -> Bool { entered.wait(timeout: .now() + 5) == .success }
-    func open() { continuation.signal() }
+    func open() { release.signal() }
 }
 
 private enum SyntheticInputError: Error { case alreadyConsumed }

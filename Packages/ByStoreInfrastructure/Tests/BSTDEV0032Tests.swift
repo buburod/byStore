@@ -76,7 +76,7 @@ final class BSTDEV0032Tests: XCTestCase {
         let verifier = root.appendingPathComponent("Dependencies/IDevice/Build/VerifyBaseline.sh")
         let result = try runProcess(
             executable: "/bin/bash",
-            arguments: [verifier.path],
+            arguments: ["-c", #"umask 077; exec /bin/bash "$1""#, "verify-native-fixture", verifier.path],
             currentDirectory: root
         )
         XCTAssertEqual(result.status, 0, result.output)

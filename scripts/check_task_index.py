@@ -11,9 +11,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
-import tarfile
 
-import issue_shelves
 import roadmap_lifecycle as lifecycle
 import evidence_integrity
 from roadmap_lifecycle import PlanError, require
@@ -479,6 +477,7 @@ def reconcile_historical_file_deliveries(root, cards, outputs, policy, results):
 def check_card(root, card, file_owners, output_owners, receipts, decisions):
     row = card.row
     key = card.id
+    require("issue_shelf" not in row, f"{key}: issue shelves are retired historical evidence")
     require(TASK_ID.fullmatch(key), f"Invalid task ID {key}")
     require(MODULE.fullmatch(card.owner), f"{key}: missing or invalid primary implementation owner")
     for name in ("objective", "implementation_requirements", "outputs", "expected_files",
@@ -490,6 +489,18 @@ def check_card(root, card, file_owners, output_owners, receipts, decisions):
             f"{key}: invalid canonical position")
     require(type(card.schedule["historical"]) is bool, f"{key}: invalid history classification")
     require(re.fullmatch(r"(?:BATCH|RUN)-\d+", card.schedule["batch"]), f"{key}: invalid execution group")
+    if "review_checkpoint" in row:
+        checkpoint = row["review_checkpoint"]
+        require(isinstance(checkpoint, dict) and set(checkpoint) == {"type", "criterion", "gates"}
+                and checkpoint["type"] in ("integration", "parity", "release"),
+                f"{key}: invalid review checkpoint")
+        criterion = checkpoint["criterion"]
+        require(isinstance(criterion, str) and any(c.startswith(criterion + ": ") for c in row["acceptance_criteria"]),
+                f"{key}: review checkpoint needs a concrete acceptance criterion")
+        mandatory = {g["id"] for g in row["validation_gates"] if g["mandatory"] and g["applicable"]}
+        gates = checkpoint["gates"]
+        require(isinstance(gates, list) and gates and len(set(gates)) == len(gates) and set(gates) <= mandatory,
+                f"{key}: review checkpoint needs applicable mandatory validation")
     path_expectations = row["expected_files"]
     declared_paths = [*path_expectations["create"], *path_expectations["modify"]]
     require(declared_paths, f"{key}: missing expected file paths")
@@ -911,11 +922,12 @@ def check_transfers(cards, policy, release_scope):
                         f"{key}/{item['id']}: no applicable qualification scope at {qual}")
 
 
-def validate(root, cards, policy, old, positions, sources, decisions, *, refresh=False, shelves=None,
+def validate(root, cards, policy, old, positions, sources, decisions, *, refresh=False,
              external_evidence_failures=None, external_evidence_audit=None):
     validate_portable_documentation(root)
     validate_task_evidence_metadata(cards)
     require(policy["version"] == 2, "Unsupported roadmap governance schema")
+    require("issue_shelf_registry" not in policy, "Issue shelves are retired historical evidence")
     outputs = {}
     file_owners, output_owners, receipts = {}, {}, {}
     for key, card in cards.items():
@@ -934,7 +946,6 @@ def validate(root, cards, policy, old, positions, sources, decisions, *, refresh
                     f"{key}: expected modification has no existing or earlier created file: {path}")
     graph, _ = check_inputs(cards, outputs)
     check_order(cards, graph, order)
-    issue_shelves.validate_registry(cards, shelves)
     if "BST-VAL-0050" in cards:
         check_target_release_policy(root, cards["BST-VAL-0050"].row)
     check_requirements(cards, policy["requirements"], sources)
@@ -1052,6 +1063,13 @@ def render(cards, policy, order, graph, missing, readiness, ancestors):
         f"Terminal acceptance {link(cards[order[-1]], 'roadmap/')} reaches all {len(ancestors)} preceding issues. "
         "The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.",
     ])
+    checkpoint_rows = [
+        (f"{cards[k].schedule['position']:03d}", link(cards[k]), item["type"], item["criterion"], ", ".join(item["gates"]))
+        for k in order if (item := cards[k].row.get("review_checkpoint"))
+    ]
+    if checkpoint_rows:
+        totals.extend(("", "### Formal review checkpoints", "",
+                       markdown_table(("Position", "Task", "Review", "Criterion", "Mandatory gates"), checkpoint_rows)))
     generated = {
         f"{ROADMAP}/task-index.md": {"COUNTS":"\n\n".join(totals), "SEQUENCE":markdown_table(
             ("P.","Task","Group","Title","Owner","Implementation","Validation","DONE","Pending implementation outputs",
@@ -1138,21 +1156,11 @@ def main():
     parser.add_argument("--write", action="store_true", help="Regenerate views after validating canonical inputs")
     parser.add_argument("--json", action="store_true", help="Emit structured validation totals")
     parser.add_argument("--obligations", metavar="TASK", help="Show exact current obligation scopes and receipt states")
-    shelf_operation = parser.add_mutually_exclusive_group()
-    shelf_operation.add_argument("--check-shelf-archives", action="store_true", help="Verify the external shelf files")
-    shelf_operation.add_argument("--restore-shelf-reference", nargs=2, metavar=("SET", "OUTPUT"),
-                                 help="Reconstruct one shelf set in a new external directory for review")
-    parser.add_argument("--shelf-root", type=Path, help="Override BYSTORE_SHELF_ROOT for explicit shelf operations")
     parser.add_argument("--check-external-evidence", action="store_true",
                         help="Verify task evidence artifacts under their configured external root")
     parser.add_argument("--external-evidence-root", type=Path,
                         help="Override the task's BYSTORE_EVIDENCE_ROOT for explicit evidence verification")
     args = parser.parse_args()
-    inspect_shelves = args.check_shelf_archives or args.restore_shelf_reference
-    if inspect_shelves and (args.write or args.obligations):
-        parser.error("Use explicit shelf operations separately from --write and --obligations.")
-    if args.shelf_root and not inspect_shelves:
-        parser.error("--shelf-root requires an explicit shelf operation.")
     if args.external_evidence_root and not args.check_external_evidence:
         parser.error("--external-evidence-root requires --check-external-evidence.")
     try:
@@ -1167,15 +1175,10 @@ def main():
         else:
             external_artifact_count, external_evidence_failures, external_evidence_audit = None, None, None
             policy = decode((root / GOVERNANCE).read_text())
-        shelf_registry = root / issue_shelves.REGISTRY
-        if "issue_shelf_registry" in policy:
-            require(policy["issue_shelf_registry"] == issue_shelves.REGISTRY and shelf_registry.is_file(),
-                    "Missing canonical issue shelf registry")
-        shelves = decode(shelf_registry.read_text()) if shelf_registry.is_file() else None
         old, positions = baseline(root)
         order, graph, missing, readiness, ancestors = validate(
             root, cards, policy, old, positions, required_sources(root), accepted_decisions(root),
-            refresh=args.write, shelves=shelves, external_evidence_failures=external_evidence_failures,
+            refresh=args.write, external_evidence_failures=external_evidence_failures,
             external_evidence_audit=external_evidence_audit)
         if args.write:
             write_cards(root, cards)
@@ -1193,32 +1196,20 @@ def main():
                    "unfinished_with_delivered_implementation_inputs":waiting,
                    "ready":[{"position":cards[k].schedule["position"],"task":k}
                             for k in order if readiness[k]["implementation"] == "READY"]}
-        if shelves is not None:
-            results["registered_shelves"] = len(shelves["shelves"])
+        checkpoints = [{"task":key, "position":cards[key].schedule["position"], **cards[key].row["review_checkpoint"]}
+                       for key in order if "review_checkpoint" in cards[key].row]
+        if checkpoints:
+            results["review_checkpoints"] = checkpoints
         if external_artifact_count is not None:
             results["verified_external_evidence_artifacts"] = external_artifact_count
             results["external_evidence_integrity"] = external_evidence_audit.as_json()
-        if inspect_shelves:
-            require(shelves is not None, "Missing canonical issue shelf registry")
-            shelf_root = issue_shelves.configured_root(shelves, args.shelf_root)
-            require(not shelf_root.is_relative_to(root), "Locate archives outside the Git checkout")
-            if args.restore_shelf_reference:
-                name, output = args.restore_shelf_reference
-                results["restored_shelf_reference"] = issue_shelves.restore_reference(root, shelves, shelf_root, name, Path(output))
-            else:
-                results["verified_shelf_archives"] = {}
-                for name in shelves["sets"]:
-                    _, archives, paths, fragments = issue_shelves.inspect_set(shelves, shelf_root, name)
-                    results["verified_shelf_archives"][name] = {
-                        "archives": list(archives), "paths": paths, "fragments": fragments,
-                    }
         if args.obligations:
             require(args.obligations in cards, f"Unknown issue {args.obligations}")
             evidence = lifecycle.evaluate(root, cards, old, obligations, policy["validation_evidence"],
                                           toolchain_transition=policy.get("toolchain_transition"))
             print(json.dumps([o.describe() | evidence[k].__dict__ for k, o in obligations.items()
                               if o.task == args.obligations], indent=2))
-        elif args.json or inspect_shelves or args.check_external_evidence:
+        elif args.json or args.check_external_evidence:
             print(json.dumps(results, indent=2))
         else:
             print(f"Roadmap OK: {len(cards)} tasks, {sum(edges.values()):,} staged edges, {results['requirements']} requirements, "
@@ -1230,10 +1221,11 @@ def main():
             print("External evidence integrity policy failed", file=sys.stderr)
             return 1
         return 0
-    except (PlanError, KeyError, TypeError, AttributeError, OSError, subprocess.CalledProcessError,
-            json.JSONDecodeError, tarfile.TarError) as exc:
-        detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else str(exc)
-        print(f"Roadmap check failed: {detail}", file=sys.stderr)
+    except subprocess.CalledProcessError as exc:
+        print(f"Roadmap check failed: repository input command exited {exc.returncode}", file=sys.stderr)
+        return 1
+    except (PlanError, KeyError, TypeError, AttributeError, OSError, json.JSONDecodeError) as exc:
+        print(f"Roadmap check failed: {exc}", file=sys.stderr)
         return 1
 
 

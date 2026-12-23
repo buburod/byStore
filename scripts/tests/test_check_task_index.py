@@ -570,6 +570,21 @@ class RoadmapValidatorTests(unittest.TestCase):
         self.validate(refresh=True)
         self.assertFalse(self.row(BASE)["derived_done"])
 
+    def test_checkpoint_retains_mandatory_evidence_and_existing_task_scope(self):
+        row = self.row(REPAIR)
+        row["acceptance_criteria"].append("AC42: Observe the composed failure and recovery.")
+        row["review_checkpoint"] = {"type": "integration", "criterion": "AC42", "gates": ["T01"]}
+        self.validate(refresh=True)
+        row["review_checkpoint"]["gates"] = ["G99"]
+        self.fails("review checkpoint needs applicable mandatory validation")
+        row["review_checkpoint"]["gates"] = ["T01"]
+        row["review_checkpoint"]["criterion"] = "AC43"
+        self.fails("review checkpoint needs a concrete acceptance criterion")
+
+    def test_retired_shelf_metadata_cannot_return_to_active_execution(self):
+        self.row(BASE)["issue_shelf"] = BASE
+        self.fails("issue shelves are retired historical evidence")
+
     def test_authorized_toolchain_requires_new_exactly_bound_receipts(self):
         pins = {"xcode_build": "fixture-current"}
         script = self.root / "scripts/tools.py"

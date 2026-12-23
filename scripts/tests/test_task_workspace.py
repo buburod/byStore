@@ -33,7 +33,6 @@ class TaskWorkspaceTests(unittest.TestCase):
             {
                 "BYSTORE_TASK_TMP_ROOT": str(self.root),
                 "BYSTORE_EVIDENCE_ROOT": str(self.protected / "licensing-history" / "evidence-root"),
-                "BYSTORE_SHELF_ROOT": str(self.protected / "issue-shelves"),
                 "BYSTORE_RECOVERY_SNAPSHOT_ROOT": str(self.protected / "recovery-snapshots"),
             },
             clear=True,
@@ -288,8 +287,8 @@ class TaskWorkspaceTests(unittest.TestCase):
             task_workspace.create_workspace("BST-CFG-0015")
 
     def test_missing_protected_root_fails_closed(self):
-        del os.environ["BYSTORE_SHELF_ROOT"]
-        with self.assertRaisesRegex(task_workspace.WorkspaceError, "Set BYSTORE_SHELF_ROOT"):
+        del os.environ["BYSTORE_RECOVERY_SNAPSHOT_ROOT"]
+        with self.assertRaisesRegex(task_workspace.WorkspaceError, "Set BYSTORE_RECOVERY_SNAPSHOT_ROOT"):
             task_workspace.create_workspace("BST-CFG-0015")
 
     def test_workspace_symlink_path_is_rejected(self):

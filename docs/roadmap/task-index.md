@@ -3,13 +3,29 @@
 ## Task index and current counts
 
 <!-- BEGIN ROADMAP COUNTS -->
-**398 tasks** and **3,060 staged task edges** (2570 implementation, 391 qualification, 24 real use, 75 distribution).
+**398 tasks** and **3,060 staged task edges** (2569 implementation, 392 qualification, 24 real use, 75 distribution).
 
 Implementation totals are 255 DRAFT, 29 READY, 0 IN_PROGRESS, 110 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 68 NOT_RUN, 0 IN_PROGRESS, 28 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 28.
+Validation totals are 67 NOT_RUN, 0 IN_PROGRESS, 29 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 29.
 
 42 committed historical positions. 29 tasks are READY. 32 unfinished tasks have zero pending named implementation outputs.
+
+
+
+### Formal review checkpoints
+
+
+
+| Position | Task | Review | Criterion | Mandatory gates |
+| --- | --- | --- | --- | --- |
+| 117 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | parity | AC4 | T14 |
+| 178 | [BST-APP-0057](tasks-001-038.md#bst-app-0057) | integration | AC4 | T15 |
+| 271 | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | parity | AC6 | T14 |
+| 307 | [BST-APP-0051](tasks-001-038.md#bst-app-0051) | integration | AC4 | T04 |
+| 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | integration | AC5 | T14 |
+| 380 | [BST-VAL-0053](tasks-314-351.md#bst-val-0053) | integration | AC5 | T15, G13 |
+| 398 | [BST-VAL-0043](tasks-314-351.md#bst-val-0043) | release | AC5 | T14, T16 |
 <!-- END ROADMAP COUNTS -->
 
 Each task record declares its scope. Current status is derived from its delivery and obligation evidence. The local
@@ -30,8 +46,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 003 | [BST-APP-0003](tasks-001-038.md#bst-app-0003) | [BATCH-001](execution.md#batch-001) | Implement typed failures, deadlines and interaction decisions | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | N/A |
 | 004 | [BST-OPS-0001](tasks-197-233.md#bst-ops-0001) | [BATCH-001](execution.md#batch-001) | Implement the complete operation reducer and effect model | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | N/A |
 | 005 | [BST-APP-0004](tasks-001-038.md#bst-app-0004) | [BATCH-001](execution.md#batch-001) | Wire deterministic fixtures and fault-injection test plans | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | N/A |
-| 006 | [BST-VAL-0002](tasks-274-313.md#bst-val-0002) | [BATCH-002](execution.md#batch-002) | Qualify exact copied/adapted grants and notices | M01 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | WAITING | N/A | WAITING |
-| 007 | [BST-VAL-0008](tasks-314-351.md#bst-val-0008) | [BATCH-002](execution.md#batch-002) | Inventory planned assets, external apps and IPA handling | M01 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | WAITING | N/A | WAITING |
+| 006 | [BST-VAL-0002](tasks-274-313.md#bst-val-0002) | [BATCH-002](execution.md#batch-002) | Qualify exact copied/adapted grants and notices | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
+| 007 | [BST-VAL-0008](tasks-314-351.md#bst-val-0008) | [BATCH-002](execution.md#batch-002) | Inventory planned assets, external apps and IPA handling | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
 | 008 | [BST-VAL-0009](tasks-314-351.md#bst-val-0009) | [BATCH-002](execution.md#batch-002) | Inventory and pin build tooling and generated inputs | M17 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
 | 009 | [BST-APP-0031](tasks-001-038.md#bst-app-0031) | [BATCH-003](execution.md#batch-003) | Implement AppShell public values and ports | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | N/A |
 | 010 | [BST-PST-0010](tasks-274-313.md#bst-pst-0010) | [BATCH-003](execution.md#batch-003) | Publish shared protected input, reference and export lease values | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
@@ -56,10 +72,10 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 029 | [BST-DEV-0030](tasks-158-196.md#bst-dev-0030) | [BATCH-009](execution.md#batch-009) | Bound RPK packet, RSD and service parsing | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
 | 030 | [BST-DEV-0031](tasks-158-196.md#bst-dev-0031) | [BATCH-009](execution.md#batch-009) | Repair RPK TLS negotiation, ABI errors and reader shutdown | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
 | 031 | [BST-DEV-0032](tasks-158-196.md#bst-dev-0032) | [BATCH-009](execution.md#batch-009) | Repair selected IDevice peer trust and strict service completion | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
-| 032 | [BST-ANI-0003](tasks-039-079.md#bst-ani-0003) | [BATCH-010](execution.md#batch-010) | Investigate local emulator capability and GPL combination evidence | M04 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | WAITING | N/A | WAITING |
-| 033 | [BST-ANI-0005](tasks-080-119.md#bst-ani-0005) | [BATCH-010](execution.md#batch-010) | Investigate ADI provenance and use rights | M04 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | WAITING | N/A | WAITING |
-| 034 | [BST-VAL-0001](tasks-274-313.md#bst-val-0001) | [BATCH-011](execution.md#batch-011) | Record final source/license and release profile | M01 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | WAITING | N/A | WAITING |
-| 035 | [BST-VAL-0006](tasks-274-313.md#bst-val-0006) | [BATCH-011](execution.md#batch-011) | Qualify ADI rights and integrity evidence per mode | M01 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | WAITING | ELIGIBLE | WAITING |
+| 032 | [BST-ANI-0003](tasks-039-079.md#bst-ani-0003) | [BATCH-010](execution.md#batch-010) | Investigate local emulator capability and GPL combination evidence | M04 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
+| 033 | [BST-ANI-0005](tasks-080-119.md#bst-ani-0005) | [BATCH-010](execution.md#batch-010) | Investigate ADI provenance and use rights | M04 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | WAITING |
+| 034 | [BST-VAL-0001](tasks-274-313.md#bst-val-0001) | [BATCH-011](execution.md#batch-011) | Record final source/license and release profile | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | VERIFIED |
+| 035 | [BST-VAL-0006](tasks-274-313.md#bst-val-0006) | [BATCH-011](execution.md#batch-011) | Qualify ADI rights and integrity evidence per mode | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | ELIGIBLE | WAITING |
 | 036 | [BST-PST-0009](tasks-274-313.md#bst-pst-0009) | [BATCH-012](execution.md#batch-012) | Implement PersistenceSecurity public values and ports | M17 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | N/A |
 | 037 | [BST-DIA-0016](tasks-274-313.md#bst-dia-0016) | [BATCH-012](execution.md#batch-012) | Implement Diagnostics public values and ports | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | WAITING | N/A |
 | 038 | [BST-PST-0001](tasks-274-313.md#bst-pst-0001) | [BATCH-007](execution.md#batch-007) | Open a private independent versioned Core Data store | M17 | IMPLEMENTED | BLOCKED | false | 0 | PASS | WAITING | N/A | N/A |
@@ -74,7 +90,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 047 | [BST-PST-0014](tasks-274-313.md#bst-pst-0014) | [RUN-002](execution.md#run-002) | Inventory registered protected file roots and staged leases | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 048 | [BST-PST-0015](tasks-274-313.md#bst-pst-0015) | [RUN-002](execution.md#run-002) | Persist exact owner approval, hold resolution and reservations | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 049 | [BST-PST-0016](tasks-274-313.md#bst-pst-0016) | [RUN-002](execution.md#run-002) | Classify historical resource relationships without rewriting history | M17 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 050 | [BST-VAL-0050](tasks-314-351.md#bst-val-0050) | [RUN-003](execution.md#run-003) | Record owner-approved target licensing, source delivery and channel | M01 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | WAITING |
+| 050 | [BST-VAL-0050](tasks-314-351.md#bst-val-0050) | [RUN-003](execution.md#run-003) | Record owner-approved target licensing, source delivery and channel | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | VERIFIED |
 | 051 | [BST-CFG-0001](tasks-001-038.md#bst-cfg-0001) | [RUN-004](execution.md#run-004) | Implement typed CFG-v1 schemas and accepted default overrides | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 052 | [BST-CFG-0003](tasks-039-079.md#bst-cfg-0003) | [RUN-004](execution.md#run-004) | Implement Configuration owner repository and lifecycle | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
 | 053 | [BST-CFG-0002](tasks-001-038.md#bst-cfg-0002) | [RUN-005](execution.md#run-005) | Apply scoped configuration change plans with drain and reprobe | M02 | IMPLEMENTED | BLOCKED | false | 0 | BLOCKED | N/A | N/A | N/A |
@@ -330,7 +346,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | WAITING | N/A |
-| 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
+| 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 7 | NOT_RUN | WAITING | N/A | N/A |
 | 307 | [BST-APP-0051](tasks-001-038.md#bst-app-0051) | [RUN-131](execution.md#run-131) | Compose identity and provisioning behind the scoped Portal facade | M01 | DRAFT | NOT_RUN | false | 15 | NOT_RUN | N/A | N/A | N/A |
 | 308 | [BST-DEV-0037](tasks-197-233.md#bst-dev-0037) | [RUN-132](execution.md#run-132) | Produce the final repaired IDevice source/artifact/ABI bundle | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 309 | [BST-DEV-0006](tasks-158-196.md#bst-dev-0006) | [RUN-133](execution.md#run-133) | Factor Minimuxer selected products and preserve capability gateway | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | N/A | WAITING |

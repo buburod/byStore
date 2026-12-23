@@ -1,18 +1,18 @@
 [Roadmap index](../ROADMAP.md) · [Previous](task-index.md) · [Next](dependency-graph.md)
 
 
-## Active production integration checkpoints
+## Review checkpoints
 
-| Checkpoint | Required outputs and receipt owners |
-| --- | --- |
-| Independent state migration | BST-PST-0006 covers migration and local fixture evidence. BST-VAL-0046 owns genuine model/writer and protected continuity. |
-| Preservation-only recovery | BST-PST-0011–0017, BST-APP-0037/0049/0050/0056/0057 and the business owners deliver admission, inventory, replay, approval and startup. BST-VAL-0045/0053 qualify the evidence chain and all required partitions. |
-| Scoped dispatch and recovery | BST-PST-0018 provides isolated execution and durable unknown-outcome reconciliation. BST-VAL-0054 qualifies protected execution and separate activation evidence. |
-| Selected native gateway | DEV-0032 source repair feeds BST-DEV-0037 and selected ABI consumers. BST-VAL-0017/0031/0032/0033 qualify native, route, install and profile-only cells. |
-| Production routes | BST-APP-0032–0036 and BST-APP-0039–0048/0051–0055 consume actual scoped owner adapters. BST-VAL-0047/0051 qualify integrated UX and capacity. |
-| Product and distribution | BST-VAL-0049 builds declared target inputs. BST-VAL-0010 checks pre-sign closure. BST-VAL-0052 binds signed candidate identity. BST-VAL-0041/0042 independently inspect and exercise the candidate. BST-VAL-0043 owns final release acceptance. |
+The [canonical task index](task-index.md#formal-review-checkpoints) derives the schedule from the existing task
+cards. Each card names its criterion, mandatory evidence cells and producer outputs. Exercise scoped composition
+through the existing app root and original owners. Record the observed paths, exact sources and results, compare
+against the pinned reference and review architecture, authority and accumulated debt. Resolve a confirmed defect
+within scope or identify its exact blocking owner and task before completing the checkpoint.
 
-The original milestone table below retains its historical context. Active requirements and owners are in the generated crosswalks.
+Use the existing staged lifecycle. A verified scoped implementation can supply later local work while its
+separate live or release qualification remains open. Broad architecture or product reviews present material
+decisions for owner approval before corrective changes. Release checkpoints require separate owner authorization
+and exact candidate qualification.
 
 ## Integration milestones
 
@@ -437,7 +437,6 @@ per execution. The package tests use the host macOS SDK and never substitute for
 ```sh
 export BYSTORE_RECOVERY_SNAPSHOT_ROOT="${BYSTORE_RECOVERY_SNAPSHOT_ROOT:?Set the canonical recovery snapshot root}"
 export BYSTORE_EVIDENCE_ROOT="${BYSTORE_EVIDENCE_ROOT:?Set the canonical evidence root}"
-export BYSTORE_SHELF_ROOT="${BYSTORE_SHELF_ROOT:?Set the canonical issue shelf root}"
 export BYSTORE_TASK_TMP_ROOT="${BYSTORE_TASK_TMP_ROOT:?Set the approved external task temporary root}"
 export TMPDIR="$BYSTORE_TASK_TMP_ROOT"
 workspace_record=$(python3 scripts/task_workspace.py create --task-id "${TASK_ID:?Set the current BST task id}") || exit 1

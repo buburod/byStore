@@ -14,11 +14,11 @@ third-party license, attribution, separately granted rights or trademark terms.
 | **RemotePairingKit** staged C++ candidate | [mahee96/RemotePairingKit at `e3f70d16c0c551540a533a39d540e78e5b0a60a8`](https://github.com/mahee96/RemotePairingKit/tree/e3f70d16c0c551540a533a39d540e78e5b0a60a8). The staged [GNU AGPL v3 text](Dependencies/RemotePairingKit/LICENSE), [license declaration](Dependencies/RemotePairingKit/README.md) and Magesh K.'s 2026 file notices are preserved. The different OpenSSL inputs used by the upstream manifest and the host harness are separately licensed. | **Modified by byStore on 2026-11-10 and 2026-11-11.** BST-DEV-0029 changed peer proof and handshake completion (`04d479a`), BST-DEV-0030 bounded packet/service processing (`ebf2a7d`), and BST-DEV-0031 changed TLS, the C ABI and reader lifetime (`c8b173d`). Comparing the staged tracked files to the pin shows 15 matching and 17 modified, with the same paths. Include this modification notice and the upstream license and file notices in any export of this source. Exact selected binary, OpenSSL linkage and source closure require separate review. |
 | **OpenSSL 3.5.10 `libcrypto` XCFramework**, selected for M06 PKCS#12 | The [OpenSSL source release](https://github.com/openssl/openssl/tree/938b2b47eb2a7c2d12fd0f23aa14b560249883ca) is pinned to commit `938b2b47eb2a7c2d12fd0f23aa14b560249883ca`; source archive SHA-256 `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`; release signature SHA-256 `4e5d2a47208b18db1859b1c612bdb09b57a53c2941b643ace215081a0582798d`, verified against the OpenSSL release signing key. The carried [Apache-2.0 license](Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt) is from that exact source archive. | byStore builds a static `libcrypto` XCFramework for iOS arm64, iOS Simulator arm64/x86_64 and macOS arm64/x86_64 using [`build_openssl_xcframework.sh`](scripts/build_openssl_xcframework.sh); the app does not link `libssl` or use OpenSSL TLS. The C shim is original byStore code. Preserve the license and any applicable attribution/patent notices, the exact source archive/signature/build inputs and the byStore modifications. This source integration does not pass DG distribution or release qualification; record final linked bytes and provide exact matching build/relink/source materials before any public artifact. |
 
-Neither candidate is linked into the current byStore app, helper or widget. The current
-Xcode project references four byStore Swift packages and platform SDKs. The native
-source and local validation artifacts are still inputs to the historical host checks.
-Treat each source redistribution, including a public repository export containing
-vendor source, as its own compliance check.
+IDevice and RemotePairingKit are staged inputs for local verification and planned device
+composition. The main app uses the selected OpenSSL artifact through the Infrastructure
+package. The backup helper and widget carry their own target inputs and notices. Review
+each source redistribution, including a repository export with vendored source, against
+the selected product and channel.
 
 ## Project acknowledgements and separately delivered software
 

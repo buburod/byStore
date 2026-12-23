@@ -82,16 +82,20 @@ ROOT_BUILD_INPUT_NAMES = {
     ".tool-versions",
 }
 SKIP_DIRECTORY_NAMES = {".build", ".git", "DerivedData", "build", "ref"}
-SETTING_KEYS = (
-    "CONFIGURATION",
-    "EFFECTIVE_SWIFT_VERSION",
-    "SWIFT_VERSION",
-    "SWIFT_STRICT_CONCURRENCY",
-    "IPHONEOS_DEPLOYMENT_TARGET",
-    "SDK_VERSION",
-    "GENERATE_INFOPLIST_FILE",
-    "INFOPLIST_FILE",
-)
+VERSION = r"[0-9]{1,6}(?:\.[0-9]{1,6}){0,6}"
+APPLE_BUILD = r"[0-9]{1,3}[A-Z][0-9]{1,6}[a-z]?"
+REVISION = r"[0-9a-f]{40}"
+SETTING_PATTERNS = {
+    "CONFIGURATION": r"Debug|Release",
+    "EFFECTIVE_SWIFT_VERSION": VERSION,
+    "SWIFT_VERSION": VERSION,
+    "SWIFT_STRICT_CONCURRENCY": r"minimal|targeted|complete",
+    "IPHONEOS_DEPLOYMENT_TARGET": VERSION,
+    "SDK_VERSION": VERSION,
+    "GENERATE_INFOPLIST_FILE": r"YES|NO",
+}
+REMOTE_PACKAGE = re.compile(r"\.package\s*\([^)]*?\b(?:url|id)\s*:")
+REMOTE_XCODE_PACKAGE = re.compile(r"\bisa\s*=\s*XCRemoteSwiftPackageReference\s*;")
 EXPECTED_TARGET_SETTINGS = {
     "EFFECTIVE_SWIFT_VERSION": "6",
     "SWIFT_VERSION": "6.0",
@@ -102,6 +106,11 @@ EXPECTED_TARGET_SETTINGS = {
 
 
 def run(argv: list[str], cwd: Path = ROOT) -> tuple[int, str, str]:
+    # These probes require tool lookup, the selected Apple developer directory and
+    # standard user/scratch paths. They do not need credentials or build overrides.
+    environment = {key: os.environ[key] for key in ("PATH", "HOME", "DEVELOPER_DIR", "TMPDIR")
+                   if key in os.environ}
+    environment.update(LC_ALL="C", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", HOMEBREW_NO_AUTO_UPDATE="1")
     try:
         result = subprocess.run(
             argv,
@@ -109,10 +118,14 @@ def run(argv: list[str], cwd: Path = ROOT) -> tuple[int, str, str]:
             check=False,
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=60,
+            env=environment,
         )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return 127, "", str(error)
+    except subprocess.TimeoutExpired:
+        return 124, "", ""
+    except OSError:
+        return 127, "", ""
     return result.returncode, result.stdout.strip(), result.stderr.strip()
 
 
@@ -123,19 +136,27 @@ def command_text(argv: list[str]) -> str | None:
     return stdout or stderr or None
 
 
+def matching(value: object, pattern: str) -> str | None:
+    return value if isinstance(value, str) and re.fullmatch(pattern, value) else None
+
+
+def version_capture(text: str, prefix: str, pattern: str = VERSION) -> str | None:
+    match = re.search(prefix + f"({pattern})(?![a-zA-Z0-9._-])", text)
+    return match.group(1) if match else None
+
+
 def parse_sdk(sdk: str) -> dict[str, str | None]:
     output = command_text(["xcodebuild", "-version", "-sdk", sdk])
     if output is None:
-        return {"version": None, "build": None, "evidence": None}
+        return {"version": None, "build": None}
     values: dict[str, str] = {}
     for line in output.splitlines():
         if ":" in line:
             key, value = line.split(":", 1)
             values[key.strip()] = value.strip()
     return {
-        "version": values.get("ProductVersion"),
-        "build": values.get("ProductBuildVersion"),
-        "evidence": output.splitlines()[0] if output.splitlines() else None,
+        "version": matching(values.get("ProductVersion"), VERSION),
+        "build": matching(values.get("ProductBuildVersion"), APPLE_BUILD),
     }
 
 
@@ -143,61 +164,50 @@ def parse_ios_runtime() -> dict[str, str | None]:
     """Find the available iOS runtime for the pinned version, independently of the SDK."""
     output = command_text(["xcrun", "simctl", "list", "-j", "runtimes"])
     try:
-        runtimes = json.loads(output or "{}").get("runtimes", [])
-    except (ValueError, AttributeError):
-        runtimes = []
-    matching = [r for r in runtimes if r.get("isAvailable") and
-                r.get("identifier", "").startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and
-                r.get("version") == PINNED_TOOLCHAIN["simulator_runtime_version"]]
-    if len(matching) != 1:
+        decoded = json.loads(output or "{}")
+    except ValueError:
+        decoded = {}
+    runtimes = decoded.get("runtimes") if isinstance(decoded, dict) else None
+    if not isinstance(runtimes, list):
         return {"version": None, "build": None}
-    return {"version": matching[0].get("version"), "build": matching[0].get("buildversion")}
+    matching_runtimes = [r for r in runtimes if isinstance(r, dict) and r.get("isAvailable") is True
+                         and matching(r.get("identifier"), r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+")
+                         and r.get("version") == PINNED_TOOLCHAIN["simulator_runtime_version"]]
+    if len(matching_runtimes) != 1:
+        return {"version": None, "build": None}
+    runtime = matching_runtimes[0]
+    return {"version": matching(runtime.get("version"), VERSION),
+            "build": matching(runtime.get("buildversion"), APPLE_BUILD)}
 
 
 def parse_toolchain() -> dict[str, Any]:
-    xcode_output = command_text(["xcodebuild", "-version"])
-    xcode_lines = xcode_output.splitlines() if xcode_output else []
-    xcode_version = None
-    xcode_build = None
-    if len(xcode_lines) >= 2:
-        xcode_version = xcode_lines[0].removeprefix("Xcode ")
-        xcode_build = xcode_lines[1].removeprefix("Build version ")
-
+    xcode_output = command_text(["xcodebuild", "-version"]) or ""
     swift_status, swift_stdout, swift_stderr = run(["xcrun", "swift", "--version"])
-    swift_output = "\n".join(value for value in (swift_stdout, swift_stderr) if value) if swift_status == 0 else None
-    swift_driver_match = re.search(r"swift-driver version: ([^\s]+)", swift_output or "")
-    swift_version_match = re.search(r"Apple Swift version ([^\s]+)", swift_output or "")
-    swiftlang_match = re.search(r"swiftlang-([^\s)]+)", swift_output or "")
-    clang_match = re.search(r"clang-([^\s)]+)", swift_output or "")
-    iphoneos = parse_sdk("iphoneos")
-    simulator = parse_sdk("iphonesimulator")
+    swift_output = "\n".join((swift_stdout, swift_stderr)) if swift_status == 0 else ""
     return {
         "macos": {
-            "version": command_text(["sw_vers", "-productVersion"]),
-            "build": command_text(["sw_vers", "-buildVersion"]),
-            "architecture": command_text(["uname", "-m"]),
+            "version": matching(command_text(["sw_vers", "-productVersion"]), VERSION),
+            "build": matching(command_text(["sw_vers", "-buildVersion"]), APPLE_BUILD),
+            "architecture": matching(command_text(["uname", "-m"]), r"arm64|x86_64"),
         },
-        "developer_directory": command_text(["xcode-select", "-p"]),
         "xcode": {
-            "version": xcode_version,
-            "build": xcode_build,
-            "evidence": xcode_output,
+            "version": version_capture(xcode_output, r"(?m)^Xcode "),
+            "build": version_capture(xcode_output, r"(?m)^Build version ", APPLE_BUILD),
         },
         "swift": {
-            "driver": swift_driver_match.group(1) if swift_driver_match else None,
-            "version": swift_version_match.group(1) if swift_version_match else None,
-            "swiftlang_version": swiftlang_match.group(1) if swiftlang_match else None,
-            "clang_build": clang_match.group(1) if clang_match else None,
-            "evidence": swift_output,
+            "driver": version_capture(swift_output, r"swift-driver version: "),
+            "version": version_capture(swift_output, r"Apple Swift version "),
+            "swiftlang_version": version_capture(swift_output, r"swiftlang-"),
+            "clang_build": version_capture(swift_output, r"clang-"),
         },
-        "iphoneos_sdk": iphoneos,
-        "iphonesimulator_sdk": simulator,
+        "iphoneos_sdk": parse_sdk("iphoneos"),
+        "iphonesimulator_sdk": parse_sdk("iphonesimulator"),
         "ios_simulator_runtime": parse_ios_runtime(),
     }
 
 
 def parse_build_settings(target: str, configuration: str) -> dict[str, str]:
-    status, stdout, stderr = run(
+    status, stdout, _ = run(
         [
             "xcodebuild",
             "-project",
@@ -206,32 +216,69 @@ def parse_build_settings(target: str, configuration: str) -> dict[str, str]:
             target,
             "-configuration",
             configuration,
+            "-disableAutomaticPackageResolution",
+            "-onlyUsePackageVersionsFromResolvedFile",
+            "-skipPackageUpdates",
             "-showBuildSettings",
         ]
     )
     if status != 0:
-        return {"_error": stderr or f"xcodebuild exited {status}"}
+        return {"_error": f"xcodebuild exited {status}"}
     settings: dict[str, str] = {}
     for line in stdout.splitlines():
         match = re.match(r"\s*([A-Z0-9_]+) = (.*)$", line)
-        if match and match.group(1) in SETTING_KEYS:
-            settings[match.group(1)] = match.group(2).strip()
-    sdk_root = settings.get("SDKROOT")
-    if sdk_root:
-        settings["SDKROOT"] = Path(sdk_root).name
+        if not match:
+            continue
+        key, value = match.groups()
+        if key in SETTING_PATTERNS:
+            observed = matching(value, SETTING_PATTERNS[key])
+            if observed is not None:
+                settings[key] = observed
+        elif key == "INFOPLIST_FILE" and matching(value, r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.plist"):
+            path = ROOT / value
+            if path.resolve().is_relative_to(ROOT) and path.is_file():
+                settings[key] = value
     return settings
 
 
-def tracked_and_untracked_files() -> list[str]:
-    status, stdout, _ = run(["git", "ls-files", "--cached", "--others", "--exclude-standard"])
+def git_paths(*options: str, root: Path = ROOT) -> list[str]:
+    status, stdout, _ = run(["git", "ls-files", "-z", *options], cwd=root)
     if status != 0:
-        return []
-    return sorted(set(stdout.splitlines()))
+        raise InventoryError("Git build input inventory failed")
+    return sorted(set(stdout.split("\0")) - {""})
 
 
-def tracked_files() -> list[str]:
-    status, stdout, _ = run(["git", "ls-files"])
-    return sorted(stdout.splitlines()) if status == 0 else []
+class InventoryError(ValueError):
+    """The selected inputs could not be enumerated."""
+
+
+def remote_dependencies(root: Path, files: list[str], project_text: str) -> tuple[int, list[str]]:
+    manifests = [path for path in files if re.fullmatch(r"Package(?:@swift-[0-9.]+)?\.swift", Path(path).name)
+                 and Path(path).parts[0] != "ref" and (root / path).is_file()]
+    remote_manifests = [path for path in manifests if REMOTE_PACKAGE.search((root / path).read_text(errors="replace"))]
+    return len(REMOTE_XCODE_PACKAGE.findall(project_text)), remote_manifests
+
+
+def project_package_paths() -> list[str] | None:
+    encoded = command_text(["plutil", "-convert", "json", "-o", "-", "ByStore.xcodeproj/project.pbxproj"])
+    try:
+        project = json.loads(encoded or "")
+        objects = project["objects"]
+        package_ids = objects[project["rootObject"]].get("packageReferences", [])
+        packages = [objects[identifier] for identifier in package_ids]
+        if all(package["isa"] == "XCLocalSwiftPackageReference" for package in packages):
+            paths = [package["relativePath"] for package in packages]
+            return paths if all(isinstance(path, str) for path in paths) else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return None
+
+
+def local_package_paths_are_admitted(root: Path, paths: list[str] | None) -> bool:
+    expected = {str(Path(manifest).parent) for manifest in LOCAL_PACKAGES}
+    return paths is not None and len(paths) == len(expected) and set(paths) == expected and all(
+        (root / path).resolve() == root / path and (root / path / "Package.swift").is_file() for path in paths
+    )
 
 
 def package_lockfiles() -> list[str]:
@@ -279,34 +326,26 @@ def build_input_hashes(files: list[str], lockfiles: list[str]) -> list[dict[str,
 def observe_host_tool(command: str, version_args: tuple[str, ...]) -> dict[str, str | None]:
     executable = shutil.which(command)
     if not executable:
-        return {"status": "NOT_INSTALLED", "path": None, "version": None}
-    version = command_text([executable, *version_args])
-    version_lines = version.splitlines() if version else []
-    if command == "zip":
-        first_line = next((line.strip() for line in version_lines if line.strip().startswith("This is Zip ")), None)
-    else:
-        first_line = version_lines[0] if version_lines else None
-    return {"status": "OBSERVED_UNSELECTED", "path": executable, "version": first_line}
+        return {"status": "NOT_INSTALLED", "version": None}
+    output = command_text([executable, *version_args]) or ""
+    # Unselected tool paths and raw version banners have no pin authority.
+    version = version_capture(output, rf"(?im)^(?:This is )?{re.escape(command)}(?: version)? ")
+    return {"status": "OBSERVED_UNSELECTED", "version": version}
 
 
-def selected_toolchain_commands() -> dict[str, str | None]:
+def selected_toolchain_commands() -> dict[str, bool]:
     commands = ("swift", "swiftc", "clang", "actool", "ibtool", "ld", "libtool")
-    selected = {name: command_text(["xcrun", "--find", name]) for name in commands}
-    for name in ("xcodebuild", "codesign", "plutil"):
-        selected[name] = shutil.which(name)
-    return selected
+    available = {name: bool(command_text(["xcrun", "--find", name])) for name in commands}
+    available.update({name: shutil.which(name) is not None for name in ("xcodebuild", "codesign", "plutil")})
+    return available
 
 
 def collect_inventory() -> dict[str, Any]:
-    files = tracked_and_untracked_files()
+    files = git_paths("--cached", "--others", "--exclude-standard")
     lockfiles = package_lockfiles()
-    manifests = [ROOT / path for path in files if path.endswith("Package.swift")]
-    remote_manifest_inputs = [
-        str(path.relative_to(ROOT))
-        for path in manifests
-        if re.search(r"\.package\s*\(\s*url\s*:", path.read_text(errors="replace"))
-    ]
     project_text = (ROOT / "ByStore.xcodeproj/project.pbxproj").read_text(errors="replace")
+    remote_project_references, remote_manifest_inputs = remote_dependencies(ROOT, files, project_text)
+    admitted_local_packages = local_package_paths_are_admitted(ROOT, project_package_paths())
     foundation_reference_is_sdk_relative = bool(
         re.search(
             r"name = Foundation\.framework; path = System/Library/Frameworks/Foundation\.framework; sourceTree = SDKROOT;",
@@ -315,7 +354,6 @@ def collect_inventory() -> dict[str, Any]:
     )
     has_versioned_sdk_path = bool(re.search(r"iPhoneOS\d+\.\d+\.sdk", project_text))
     local_package_references = len(re.findall(r"isa = XCLocalSwiftPackageReference;", project_text))
-    remote_project_references = len(re.findall(r"isa = XCRemoteSwiftPackageReference;", project_text))
     custom_build_phases = len(re.findall(r"isa = PBXShellScriptBuildPhase;", project_text))
     custom_build_rules = len(re.findall(r"isa = PBXBuildRule;", project_text))
     asset_catalogs = sorted(
@@ -331,39 +369,42 @@ def collect_inventory() -> dict[str, Any]:
         or ".xcframework/" in filename
     )
     package_names = [Path(path).parent.name for path in LOCAL_PACKAGES if (ROOT / path).is_file()]
-    all_tracked_files = tracked_files()
+    all_tracked_files = git_paths()
     tracked_lockfiles = sorted(path for path in all_tracked_files if Path(path).name == "Package.resolved")
 
-    settings: dict[str, dict[str, dict[str, str]]] = {}
-    for target in TARGETS:
-        settings[target] = {}
-        for configuration in CONFIGURATIONS:
-            settings[target][configuration] = parse_build_settings(target, configuration)
+    admission_error = None
+    if remote_project_references or remote_manifest_inputs:
+        admission_error = "unapproved remote Swift package declaration"
+    elif not admitted_local_packages:
+        admission_error = "local Swift package path substitution"
+    settings = {
+        target: {
+            configuration: {"_error": admission_error} if admission_error
+            else parse_build_settings(target, configuration)
+            for configuration in CONFIGURATIONS
+        }
+        for target in TARGETS
+    }
 
     reference_revisions: dict[str, dict[str, str | None]] = {}
     for path, expected in PINNED_REFERENCE_REVISIONS.items():
         status, revision, _ = run(["git", "-C", path, "rev-parse", "HEAD"])
         reference_revisions[path] = {
             "expected": expected,
-            "observed": revision if status == 0 else None,
+            "observed": matching(revision, REVISION) if status == 0 else None,
         }
 
     try:
-        root_revision = command_text(["git", "rev-parse", "HEAD"])
+        root_revision = matching(command_text(["git", "rev-parse", "HEAD"]), REVISION)
         worktree_status, worktree_text, _ = run(["git", "status", "--porcelain", "--untracked-files=normal"])
         dirty = bool(worktree_text) if worktree_status == 0 else None
     except Exception:
         root_revision = None
         dirty = None
 
-    simulator_output = command_text(["xcrun", "simctl", "list", "runtimes"])
-    simulator_runtimes = []
-    if simulator_output:
-        simulator_runtimes = [
-            line.strip()
-            for line in simulator_output.splitlines()
-            if re.match(r"\s*(iOS|tvOS|watchOS|visionOS)\s+\d", line)
-        ]
+    toolchain = parse_toolchain()
+    runtime = toolchain["ios_simulator_runtime"]
+    simulator_runtimes = [f'iOS {runtime["version"]} ({runtime["build"]})'] if all(runtime.values()) else []
 
     host_tools = {
         "ldid": observe_host_tool("ldid", ("-V",)),
@@ -399,7 +440,7 @@ def collect_inventory() -> dict[str, Any]:
         "schema": "bystore-build-input-inventory/v1",
         "repository": {"revision": root_revision, "worktree_dirty": dirty},
         "toolchain_pin": PINNED_TOOLCHAIN,
-        "observed_toolchain": parse_toolchain(),
+        "observed_toolchain": toolchain,
         "selected_toolchain_commands": selected_toolchain_commands(),
         "effective_target_settings": settings,
         "project": {
@@ -410,9 +451,10 @@ def collect_inventory() -> dict[str, Any]:
             "remote_swift_package_reference_count": remote_project_references,
             "remote_package_manifest_inputs": remote_manifest_inputs,
             "swift_packages": package_names,
+            "selected_local_package_paths_verified": admitted_local_packages,
             "package_resolved_files": lockfiles,
             "tracked_package_resolved_files": tracked_lockfiles,
-            "package_lock_required_if_remote_dependencies_are_added": True,
+            "remote_swift_packages_authorized": False,
             "foundation_reference_is_sdk_relative": foundation_reference_is_sdk_relative,
             "has_versioned_sdk_path": has_versioned_sdk_path,
         },
@@ -499,9 +541,12 @@ def evaluate_checks(inventory: dict[str, Any]) -> list[dict[str, str]]:
 
     project = inventory["project"]
     remote_count = project["remote_swift_package_reference_count"] + len(project["remote_package_manifest_inputs"])
-    tracked_lockfiles = project["tracked_package_resolved_files"]
-    add("dependencies.noUnpinnedRemotePackages", remote_count == 0 or bool(tracked_lockfiles), str(remote_count), "0 remote packages or a tracked Package.resolved lockfile")
-    add("dependencies.fourLocalPackages", project["swift_packages"] == [Path(path).parent.name for path in LOCAL_PACKAGES], str(project["swift_packages"]), "four declared local packages")
+    add("dependencies.noUnpinnedRemotePackages", remote_count == 0, str(remote_count),
+        "0 remote Swift packages under the current dependency policy")
+    add("dependencies.fourLocalPackages",
+        project["swift_packages"] == [Path(path).parent.name for path in LOCAL_PACKAGES]
+        and project["selected_local_package_paths_verified"],
+        str(project["swift_packages"]), "four approved project-local Swift package paths")
 
     generated = inventory["generated_inputs"]
     project = inventory["project"]
@@ -520,7 +565,11 @@ def main() -> int:
     parser.add_argument("--json", action="store_true", help="emit the complete inventory as JSON")
     arguments = parser.parse_args()
 
-    inventory = collect_inventory()
+    try:
+        inventory = collect_inventory()
+    except (OSError, InventoryError):
+        print(json.dumps({"error": "build input inventory unavailable"}), file=sys.stderr)
+        return 1
     checks = evaluate_checks(inventory) if arguments.check else []
     inventory["checks"] = checks
     if arguments.json or arguments.check:

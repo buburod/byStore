@@ -28,15 +28,18 @@ enum PortalAppIDTransition: Sendable {
 public actor PortalRepository {
     private let store: PrivateStore
     private let schema: StoreSchema
-    private let accounts: any AccountsPort
+    private let validateCurrentSession: @Sendable (SessionLease) async throws -> Void
     private let portal: any PortalPort
     private let clock: any MonotonicClock
 
-    public init(store: PrivateStore, schema: StoreSchema, accounts: any AccountsPort,
+    /// Composition supplies M03's admission check for an already-issued, exact lease.
+    /// The check must reject revoked or replaced leases and must never acquire a replacement.
+    public init(store: PrivateStore, schema: StoreSchema,
+                validateCurrentSession: @escaping @Sendable (SessionLease) async throws -> Void,
                 portal: any PortalPort, clock: any MonotonicClock) {
         self.store = store
         self.schema = schema
-        self.accounts = accounts
+        self.validateCurrentSession = validateCurrentSession
         self.portal = portal
         self.clock = clock
     }
@@ -47,24 +50,31 @@ public actor PortalRepository {
             recoveryAction: code == .staleGeneration ? .startNewAttempt : .none), scope: scope.scope)
     }
 
-    private func authorize(_ scope: AccountTeamScope, deadline: MonotonicDeadline) async throws -> SessionLease {
-        guard !Task.isCancelled else { throw failure(.cancelled, scope: scope) }
-        guard !deadline.isExpired(at: clock.now()) else { throw failure(.deadlineExceeded, scope: scope) }
-        guard scope.teamID != nil else { throw failure(.invalidInput, scope: scope) }
-        let lease = try await accounts.lease(scope, purpose: .portalRead)
-        guard !Task.isCancelled else { throw failure(.cancelled, scope: scope) }
-        guard !deadline.isExpired(at: clock.now()) else { throw failure(.deadlineExceeded, scope: scope) }
-        try lease.validate(scope: scope, purpose: .portalRead, at: clock.now())
-        return lease
+    private func requireCurrent(_ session: SessionLease, scope: AccountTeamScope,
+                                deadline: MonotonicDeadline) async throws {
+        try validate(session, scope: scope, deadline: deadline)
+        try await validateCurrentSession(session)
+        try validate(session, scope: scope, deadline: deadline)
     }
 
-    public func read(_ key: PortalResourceKey, scope: AccountTeamScope,
+    private func validate(_ session: SessionLease, scope: AccountTeamScope,
+                          deadline: MonotonicDeadline) throws {
+        let now = clock.now()
+        guard !Task.isCancelled else { throw failure(.cancelled, scope: scope) }
+        guard !deadline.isExpired(at: now) else { throw failure(.deadlineExceeded, scope: scope) }
+        guard scope.teamID != nil, deadline.instant <= session.deadline.instant else {
+            throw failure(.invalidInput, scope: scope)
+        }
+        try session.validate(scope: scope, purpose: .portalRead, at: now)
+    }
+
+    public func read(_ key: PortalResourceKey, scope: AccountTeamScope, session: SessionLease,
                      deadline: MonotonicDeadline) async throws -> PortalAppIDRecord? {
-        _ = try await authorize(scope, deadline: deadline)
+        try await requireCurrent(session, scope: scope, deadline: deadline)
         try validate(key, scope: scope)
         let result = try await store.readHistorical(owner: .portal, key: .portalAppID(key),
             scope: scope.scope, generations: scope.generations)
-        _ = try await authorize(scope, deadline: deadline)
+        try await requireCurrent(session, scope: scope, deadline: deadline)
         guard let result else { return nil }
         guard case .portalAppID(let record) = try result.valueForCurrentWork(), record.scope == scope,
               record.descriptor.key == key else { throw failure(.integrityFailure, scope: scope) }
@@ -73,37 +83,34 @@ public actor PortalRepository {
 
     /// The caller selects an exact resource and page. Only the current Portal read can supply
     /// the observation; a missing resource never implies deletion.
-    public func refresh(_ key: PortalResourceKey, query: PortalQuery, expectedRecordRevision: UInt64?,
+    public func refresh(_ key: PortalResourceKey, query: PortalQuery, session: SessionLease, expectedRecordRevision: UInt64?,
                  expectedStoreRevision: StoreRevision, operation: OperationIdentity) async throws -> CommitReceipt {
-        try await observe(key, query: query, expectedRecordRevision: expectedRecordRevision,
+        try await observe(key, query: query, session: session, expectedRecordRevision: expectedRecordRevision,
             expectedStoreRevision: expectedStoreRevision, operation: operation, restore: false)
     }
 
     /// Reconstruction requires a fresh authoritative read and the exact tombstone revision.
-    public func restore(_ key: PortalResourceKey, query: PortalQuery, expectedRecordRevision: UInt64,
+    public func restore(_ key: PortalResourceKey, query: PortalQuery, session: SessionLease, expectedRecordRevision: UInt64,
                  expectedStoreRevision: StoreRevision, operation: OperationIdentity) async throws -> CommitReceipt {
-        try await observe(key, query: query, expectedRecordRevision: expectedRecordRevision,
+        try await observe(key, query: query, session: session, expectedRecordRevision: expectedRecordRevision,
             expectedStoreRevision: expectedStoreRevision, operation: operation, restore: true)
     }
 
-    private func observe(_ key: PortalResourceKey, query: PortalQuery, expectedRecordRevision: UInt64?,
+    private func observe(_ key: PortalResourceKey, query: PortalQuery, session: SessionLease, expectedRecordRevision: UInt64?,
                          expectedStoreRevision: StoreRevision, operation: OperationIdentity,
                          restore: Bool) async throws -> CommitReceipt {
         let scope = query.scope
         try validate(key, scope: scope)
         try expectedStoreRevision.validate(schema: schema, scope: scope.scope, generations: scope.generations)
-        let session = try await authorize(scope, deadline: query.deadline)
+        try await requireCurrent(session, scope: scope, deadline: query.deadline)
         try query.validate(session: session, at: clock.now())
         let snapshot = try await portal.resources(query, session: session)
-        let current = try await authorize(scope, deadline: query.deadline)
-        guard current.reference == session.reference, current.credentialReference == session.credentialReference else {
-            throw failure(.staleGeneration, scope: scope)
-        }
-        try snapshot.validate(query: query, session: current, at: clock.now())
+        try await requireCurrent(session, scope: scope, deadline: query.deadline)
+        try snapshot.validate(query: query, session: session, at: clock.now())
         guard query.kind == .appID, let resource = snapshot.resources.first(where: { $0.key == key }),
               case .appID(let descriptor) = resource else { throw failure(.unavailable, scope: scope) }
         let record = try PortalAppIDRecord(scope: scope, descriptor: descriptor, observedAt: snapshot.fetchedAt, tombstoned: false)
-        let observation = PortalAppIDObservation(query: query, snapshot: snapshot, session: current)
+        let observation = PortalAppIDObservation(query: query, snapshot: snapshot, session: session)
         let transition: PortalAppIDTransition
         if restore {
             guard let expectedRecordRevision else { throw failure(.invalidInput, scope: scope) }
@@ -116,10 +123,10 @@ public actor PortalRepository {
     }
 
     /// Local retirement retains private metadata and never issues a Portal delete.
-    public func tombstone(_ key: PortalResourceKey, scope: AccountTeamScope, expectedRecordRevision: UInt64,
+    public func tombstone(_ key: PortalResourceKey, scope: AccountTeamScope, session: SessionLease, expectedRecordRevision: UInt64,
                    expectedStoreRevision: StoreRevision, operation: OperationIdentity,
                    deadline: MonotonicDeadline) async throws -> CommitReceipt {
-        let session = try await authorize(scope, deadline: deadline)
+        try await requireCurrent(session, scope: scope, deadline: deadline)
         try validate(key, scope: scope)
         try expectedStoreRevision.validate(schema: schema, scope: scope.scope, generations: scope.generations)
         guard let current = try await store.readHistorical(owner: .portal, key: .portalAppID(key),
@@ -136,19 +143,14 @@ public actor PortalRepository {
 
     private func commit(_ record: PortalAppIDRecord, transition: PortalAppIDTransition, expected: StoreRevision,
                         operation: OperationIdentity, deadline: MonotonicDeadline) async throws -> CommitReceipt {
-        let current = try await authorize(record.scope, deadline: deadline)
+        let session: SessionLease
         switch transition {
         case .observe(let observation, _), .restore(let observation, _):
-            guard current.reference == observation.session.reference,
-                  current.credentialReference == observation.session.credentialReference else {
-                throw failure(.staleGeneration, scope: record.scope)
-            }
+            session = observation.session
         case .tombstone(_, let authorization):
-            guard current.reference == authorization.session.reference,
-                  current.credentialReference == authorization.session.credentialReference else {
-                throw failure(.staleGeneration, scope: record.scope)
-            }
+            session = authorization.session
         }
+        try await requireCurrent(session, scope: record.scope, deadline: deadline)
         let plan = try OwnerMutationPlan(id: UUID(), owner: .portal, operation: operation,
             scope: record.scope.scope, generations: record.scope.generations, deadline: deadline,
             mutations: [.upsert(.portalAppID(record))])

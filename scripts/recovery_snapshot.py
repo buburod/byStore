@@ -36,13 +36,10 @@ LINUX_RENAME_NOREPLACE = 0x00000001
 PATCH_OPTIONS = (
     "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"
 )
-EXCLUDED_GIT_ENV = {
-    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX",
-    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CEILING_DIRECTORIES",
-    "GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_TEMPLATE_DIR",
-    "GIT_ATTR_SOURCE", "GIT_ATTR_NOSYSTEM", "GIT_DIFF_OPTS",
-}
-EXCLUDED_GIT_ENV_PREFIXES = ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+GIT_ENVIRONMENT = (
+    "PATH", "HOME", "XDG_CONFIG_HOME", "TMPDIR",
+    "GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
+)
 FaultHook = Callable[[str, Path | None], None]
 SENSITIVE_UNTRACKED_NAMES = {
     ".env", ".env.local", ".env.production", "credentials.json", "credentials.plist",
@@ -65,11 +62,10 @@ class SnapshotError(Exception):
 
 
 def _environment(*, isolate_config: bool = False) -> dict[str, str]:
-    env = {
-        key: value for key, value in os.environ.items()
-        if key not in EXCLUDED_GIT_ENV and not key.startswith(EXCLUDED_GIT_ENV_PREFIXES)
-    }
-    env.update({"GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"})
+    # Git inspects local paths and the source's ordinary configuration. It does
+    # not need credentials, trace settings, repository redirects, or lazy fetches.
+    env = {key: os.environ[key] for key in GIT_ENVIRONMENT if key in os.environ}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     if isolate_config:
         env.pop("GIT_CONFIG_SYSTEM", None)
         env.update({
@@ -1097,6 +1093,18 @@ def _safe_recovery_destination(root: Path, raw_relative: bytes) -> Path:
     return target
 
 
+def _restore_symbolic_link(payload: bytes, target: Path, mode: int) -> None:
+    try:
+        os.symlink(os.fsdecode(payload), target)
+        if stat.S_IMODE(os.lstat(target).st_mode) != mode:
+            if not hasattr(os, "lchmod"):
+                raise SnapshotError("host cannot restore the symbolic-link mode")
+            # A different umask changes link mode on Darwin. Never chmod the link target.
+            os.lchmod(target, mode)
+    except OSError as error:
+        raise SnapshotError(f"could not restore symbolic link ({error.errno})") from None
+
+
 def _write_untracked(snapshot: Path, record: dict[str, Any], destination: Path) -> None:
     for entry in record["untracked"]:
         raw_path = _path_bytes(entry["path_b64"])
@@ -1106,13 +1114,10 @@ def _write_untracked(snapshot: Path, record: dict[str, Any], destination: Path) 
         if entry["type"] == "regular":
             _copy_artifact_to_file(snapshot, entry["artifact"], target, entry["mode"], entry)
         else:
-            try:
-                content = _read_artifact(snapshot, entry["artifact"])
-                if len(content) != entry["size"] or _sha256(content) != entry["sha256"]:
-                    raise SnapshotError("symbolic-link payload digest or size mismatch")
-                os.symlink(os.fsdecode(content), target)
-            except OSError as error:
-                raise SnapshotError(f"could not restore symbolic link ({error.errno})") from None
+            content = _read_artifact(snapshot, entry["artifact"])
+            if len(content) != entry["size"] or _sha256(content) != entry["sha256"]:
+                raise SnapshotError("symbolic-link payload digest or size mismatch")
+            _restore_symbolic_link(content, target, entry["mode"])
 
 
 def _copy_artifact_to_file(
@@ -1170,7 +1175,7 @@ def _path_overlaps(first: Path, second: Path) -> bool:
 
 def _configured_protected_roots() -> list[Path]:
     roots = []
-    for key in ("BYSTORE_EVIDENCE_ROOT", "BYSTORE_SHELF_ROOT", "BYSTORE_RECOVERY_SNAPSHOT_ROOT"):
+    for key in ("BYSTORE_EVIDENCE_ROOT", "BYSTORE_RECOVERY_SNAPSHOT_ROOT"):
         value = os.environ.get(key)
         if value:
             roots.append(Path(value).expanduser().resolve(strict=False))
@@ -1485,10 +1490,7 @@ def _apply_tracked_physical_state(snapshot: Path, entry: dict[str, Any], destina
     content = _read_artifact(snapshot, artifact)
     if len(content) != entry["size"] or _sha256(content) != entry["sha256"]:
         raise SnapshotError("tracked symbolic-link payload digest or size mismatch")
-    try:
-        os.symlink(os.fsdecode(content), target)
-    except OSError as error:
-        raise SnapshotError(f"could not restore tracked symbolic link ({error.errno})") from None
+    _restore_symbolic_link(content, target, entry["mode"])
 
 
 def _replay_snapshot_into(
@@ -1804,10 +1806,10 @@ def create_snapshot(
     common_dir = Path(_git(repository, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip())
     if _path_overlaps(destination, common_dir):
         raise SnapshotError("snapshot destination overlaps the active Git common directory")
-    for key in ("BYSTORE_EVIDENCE_ROOT", "BYSTORE_SHELF_ROOT"):
+    for key in ("BYSTORE_EVIDENCE_ROOT",):
         protected_value = os.environ.get(key)
         if protected_value and _path_overlaps(destination, Path(protected_value).expanduser().resolve(strict=False)):
-            raise SnapshotError("snapshot destination overlaps protected evidence or issue-shelf storage")
+            raise SnapshotError("snapshot destination overlaps protected evidence storage")
     configured_snapshot_root = os.environ.get("BYSTORE_RECOVERY_SNAPSHOT_ROOT")
     if configured_snapshot_root:
         snapshot_root = _absolute_without_symlink_components(Path(configured_snapshot_root), allow_missing=False)
@@ -2068,7 +2070,11 @@ def create_snapshot(
         try:
             if failed_path is not None and not (failed_path / "INCOMPLETE").exists():
                 _write_new(failed_path / "INCOMPLETE", b"Snapshot creation or verification failed; do not use as a recovery baseline.\n")
-            failure = {"state": "incomplete", "error_type": type(error).__name__, "reason": str(error)}
+            failure: dict[str, Any] = {"state": "incomplete", "error_type": "UnexpectedError"}
+            if isinstance(error, SnapshotError):
+                failure["error_type"] = "SnapshotError"
+            elif isinstance(error, OSError):
+                failure.update(error_type="OSError", errno=error.errno)
             if failed_path is not None and not (failed_path / "failure.json").exists():
                 _write_json(failed_path / "failure.json", failure)
         except Exception:
@@ -2077,7 +2083,7 @@ def create_snapshot(
             raise
         if isinstance(error, OSError):
             raise SnapshotError(f"snapshot filesystem operation failed ({error.errno})") from None
-        raise SnapshotError(f"snapshot creation failed ({type(error).__name__})") from None
+        raise SnapshotError("snapshot creation failed unexpectedly") from None
     finally:
         if not (successful and preserve_rehearsal):
             for path, identity in reversed(list(zip(probe_paths, probe_identities))):

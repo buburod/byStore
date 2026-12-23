@@ -44,13 +44,13 @@ PORTS = """dependencies: [
             ]"""
 
 
-def build_writer(output, version, revision, fixture):
+def build_writer(output, version, revision, fixture, environment):
     legacy = output / f"writer-v{version}"
     fixture_dir = legacy / "Sources/LegacyWriter"
     fixture_dir.mkdir(parents=True)
     with subprocess.Popen(
         ["git", "-C", str(ROOT), "archive", revision, *(f"Packages/{p}" for p in PACKAGES)],
-        stdout=subprocess.PIPE,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=environment,
     ) as git:
         with tarfile.open(fileobj=git.stdout, mode="r|") as archive:
             archive.extractall(legacy, filter="data")
@@ -59,8 +59,8 @@ def build_writer(output, version, revision, fixture):
     shutil.copy2(ROOT / "Tests/Fixtures/Persistence" / fixture, fixture_dir)
     make_package(legacy, legacy / "Packages", f'.executableTarget(name: "LegacyWriter", {PORTS})')
     build = ["swift", "build", "--package-path", str(legacy), "-Xswiftc", "-enable-testing"]
-    subprocess.run([*build, "--product", "LegacyWriter"], check=True, timeout=600)
-    bin_dir = subprocess.check_output([*build, "--show-bin-path"], text=True).strip()
+    subprocess.run([*build, "--product", "LegacyWriter"], env=environment, check=True, timeout=600)
+    bin_dir = subprocess.check_output([*build, "--show-bin-path"], env=environment, text=True).strip()
     probe = Path(bin_dir) / "LegacyWriter"
     print(f"Pinned V{version} writer {revision}, executable SHA-256 {hashlib.sha256(probe.read_bytes()).hexdigest()}", flush=True)
     return probe
@@ -77,10 +77,13 @@ def main():
     if sys.platform != "darwin" or output.is_relative_to(ROOT):
         parser.error("Use macOS and an output directory outside the checkout.")
     output.mkdir(mode=0o700)
-    probe = build_writer(output, 1, LEGACY_REVISION, "BSTPST0006LegacyWriterProbe.swift")
-    environment = {**os.environ, "BYSTORE_PST0006_LEGACY_WRITER": str(probe)}
+    environment = {key: os.environ[key] for key in ("PATH", "HOME", "DEVELOPER_DIR", "TMPDIR", "LANG")
+                   if key in os.environ}
+    environment.update(GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0")
+    probe = build_writer(output, 1, LEGACY_REVISION, "BSTPST0006LegacyWriterProbe.swift", environment)
+    environment["BYSTORE_PST0006_LEGACY_WRITER"] = str(probe)
     if args.configuration_writer:
-        recovery_writer = build_writer(output, 2, RECOVERY_V2_REVISION, "BSTCFG0003V2WriterProbe.swift")
+        recovery_writer = build_writer(output, 2, RECOVERY_V2_REVISION, "BSTCFG0003V2WriterProbe.swift", environment)
         environment["BYSTORE_CFG0003_V2_WRITER"] = str(recovery_writer)
 
     host = output / "host"

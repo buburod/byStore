@@ -27,7 +27,6 @@ CLEANUP_JOURNAL = re.compile(r"\.bystore-task-cleanup-[0-9a-f-]{36}\.json\Z")
 ROOT_ENV = "BYSTORE_TASK_TMP_ROOT"
 PROTECTED_ENV = (
     "BYSTORE_EVIDENCE_ROOT",
-    "BYSTORE_SHELF_ROOT",
     "BYSTORE_RECOVERY_SNAPSHOT_ROOT",
 )
 REQUIRED_CLOSURE = (
@@ -142,11 +141,10 @@ def _protected_paths() -> list[Path]:
         paths.append(protected)
     canonical_roots = {
         configured["BYSTORE_EVIDENCE_ROOT"].parents[1],
-        configured["BYSTORE_SHELF_ROOT"].parent,
         configured["BYSTORE_RECOVERY_SNAPSHOT_ROOT"].parent,
     }
     if len(canonical_roots) != 1:
-        raise WorkspaceError("evidence, shelf, and recovery roots do not share one canonical support root")
+        raise WorkspaceError("evidence and recovery roots do not share one canonical support root")
     support_root = canonical_roots.pop()
     try:
         support_info = os.lstat(support_root)
