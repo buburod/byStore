@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2569 implementation, 392 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 233 DRAFT, 44 READY, 0 IN_PROGRESS, 117 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 233 DRAFT, 43 READY, 0 IN_PROGRESS, 118 IMPLEMENTED, 4 BLOCKED.
 
 Validation totals are 62 NOT_RUN, 0 IN_PROGRESS, 34 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 34.
 
-42 committed historical positions. 44 tasks are READY. 47 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 43 tasks are READY. 46 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -158,7 +158,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 115 | [BST-VAL-0049](tasks-314-351.md#bst-val-0049) | [RUN-027](execution.md#run-027) | Implement reproducible unsigned and approved QA build recipes | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 116 | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [RUN-028](execution.md#run-028) | Present health, logs, resources and scoped maintenance | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 117 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [RUN-028](execution.md#run-028) | Implement localization and accessibility foundations for independent UI | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 118 | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [RUN-029](execution.md#run-029) | Keychain maintenance | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 118 | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [RUN-029](execution.md#run-029) | Keychain maintenance | M17 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 119 | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [RUN-029](execution.md#run-029) | Persistent migrations and shared state | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 120 | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [RUN-030](execution.md#run-030) | Pure domain and operation invariants | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 121 | [BST-VAL-0026](tasks-314-351.md#bst-val-0026) | [RUN-030](execution.md#run-030) | Build, target and release compliance regressions | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
@@ -405,7 +405,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
-| 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
+| 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 17 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | WAITING | N/A |
@@ -428,7 +428,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 385 | [BST-VAL-0040](tasks-314-351.md#bst-val-0040) | [RUN-177](execution.md#run-177) | Qualify G14: Distribution/compatibility | M01 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | WAITING |
 | 386 | [BST-VAL-0033](tasks-314-351.md#bst-val-0033) | [RUN-178](execution.md#run-178) | Qualify G07: Refresh and expiration | M11 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 387 | [BST-VAL-0046](tasks-314-351.md#bst-val-0046) | [RUN-179](execution.md#run-179) | Qualify supported schema transitions and continuity of stored identity | M17 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
-| 388 | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [RUN-180](execution.md#run-180) | Persistence, security and redaction regressions | M17 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | WAITING | N/A | N/A |
+| 388 | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [RUN-180](execution.md#run-180) | Persistence, security and redaction regressions | M17 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | WAITING | N/A | N/A |
 | 389 | [BST-VAL-0039](tasks-314-351.md#bst-val-0039) | [RUN-181](execution.md#run-181) | Qualify G13: Input/security | M17 | DRAFT | BLOCKED | false | 4 | NOT_RUN | WAITING | WAITING | N/A |
 | 390 | [BST-VAL-0054](tasks-314-351.md#bst-val-0054) | [RUN-182](execution.md#run-182) | Qualify authorized protected cleanup dispatch and unknown outcomes | M17 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 391 | [BST-VAL-0034](tasks-314-351.md#bst-val-0034) | [RUN-183](execution.md#run-183) | Qualify G08: Self-update/continuity | M11 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |

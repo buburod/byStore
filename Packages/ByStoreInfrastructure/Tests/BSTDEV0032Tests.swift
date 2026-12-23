@@ -303,10 +303,10 @@ final class BSTDEV0032Tests: XCTestCase {
         try compiledOriginal.write(to: compiledSource)
 
         let missingStagedSource = fixtureDependencies.appendingPathComponent("idevice/src/provider.rs")
-        let missingStagedOriginal = try Data(contentsOf: missingStagedSource)
-        try FileManager.default.removeItem(at: missingStagedSource)
+        let savedStagedSource = scratch.appendingPathComponent("missing-staged-provider.rs")
+        try FileManager.default.moveItem(at: missingStagedSource, to: savedStagedSource)
         try expectFailure("missing staged source", containing: "staged source differs")
-        try missingStagedOriginal.write(to: missingStagedSource)
+        try FileManager.default.moveItem(at: savedStagedSource, to: missingStagedSource)
 
         let deviceArchive = fixtureOutput.appendingPathComponent("artifacts/ios-device/libidevice_ffi.a")
         let archiveOriginal = try Data(contentsOf: deviceArchive)

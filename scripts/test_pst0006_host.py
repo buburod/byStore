@@ -69,7 +69,7 @@ def build_writer(output, version, revision, fixture, environment):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="New directory outside the checkout")
-    parser.add_argument("--filter", default="BSTPST000[1-6]Tests", help="XCTest filter passed to swift test")
+    parser.add_argument("--filter", default="BSTPST000[1-7]Tests", help="XCTest filter passed to swift test")
     parser.add_argument("--configuration-writer", action="store_true",
                         help="Build the pinned recovery V2 writer and include BSTCFG0003Tests")
     args = parser.parse_args()
@@ -89,7 +89,7 @@ def main():
     host = output / "host"
     tests = host / "Tests/PersistenceIntegration"
     tests.mkdir(parents=True)
-    for task_number in range(1, 7):
+    for task_number in range(1, 8):
         shutil.copy2(ROOT / f"Tests/Integration/BSTPST{task_number:04}Tests.swift", tests)
     shutil.copy2(ROOT / "Tests/Integration/DeterministicOperationFixtures.swift", tests)
     if args.configuration_writer:

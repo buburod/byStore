@@ -640,8 +640,15 @@ public actor ScopedVault: LaunchVaultObservationPort {
                 issue = .unknownOwner
                 continue
             }
+            let samePhysicalBindings = registeredBindings.filter { $0.conflicts(with: actualIdentity) }
+            let hasConflictingBinding = samePhysicalBindings.contains {
+                $0.family != family || $0.owner != reference.owner || $0.scope != reference.scope
+                    || ($0.namespaceDigest != nil && $0.namespaceDigest != namespaceDigest)
+            }
             if reference.owner != partition.owner || family != partition.family || reference.scope != partition.scope {
-                if registeredBindings.contains(where: { $0.conflicts(with: actualIdentity) && $0 != actualIdentity }) {
+                // A retained owner binding can omit the namespace digest. That still protects
+                // the exact ID and scope and supplies no evidence of a conflicting namespace.
+                if hasConflictingBinding || samePhysicalBindings.contains(where: { $0.generations != reference.generations }) {
                     issue = .conflicting
                 }
                 continue
@@ -651,7 +658,6 @@ public actor ScopedVault: LaunchVaultObservationPort {
                 issue = .conflicting
                 continue
             }
-            let samePhysicalBindings = registeredBindings.filter { $0.conflicts(with: actualIdentity) }
             let exactBindings = samePhysicalBindings.filter {
                 $0.family == family && $0.owner == reference.owner && $0.scope == reference.scope
                     && $0.generations == reference.generations
@@ -675,10 +681,7 @@ public actor ScopedVault: LaunchVaultObservationPort {
                 lease = .unavailable
                 issue = .unknownOwner
             }
-            if samePhysicalBindings.contains(where: {
-                $0.family != family || $0.owner != reference.owner || $0.scope != reference.scope
-                    || ($0.namespaceDigest != nil && $0.namespaceDigest != namespaceDigest)
-            }) {
+            if hasConflictingBinding {
                 issue = .conflicting
             }
             do {
