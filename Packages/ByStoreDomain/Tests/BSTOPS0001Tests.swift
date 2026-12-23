@@ -795,7 +795,7 @@ final class BSTOPS0001Tests: XCTestCase {
         XCTAssertEqual(expiredFailure.failure?.code, .deadlineExceeded)
     }
 
-    private struct Fixture {
+    struct Fixture {
         let reducer = OperationReducer()
         let now = MonotonicInstant(uptimeNanoseconds: 50)
         let deadline = MonotonicInstant(uptimeNanoseconds: 100)
