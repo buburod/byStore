@@ -1562,16 +1562,16 @@ enum AccountControlAccessibility {
     static let logoutOpen = "account.logout.open"
     static let logoutConfirm = "account.logout.confirm"
 
-    static let signInOpenLabel = "Sign in"
-    static let signInSubmitLabel = "Continue with Apple Account"
-    static let passwordFieldLabel = "Password"
-    static let challengeFieldLabel = "Verification code"
-    static let challengeSubmitLabel = "Verify account"
-    static let challengeDismissLabel = "Cancel verification"
-    static let repairDismissLabel = "Return to accounts"
-    static let logoutOpenLabel = "Sign out"
-    static let logoutConfirmLabel = "Confirm sign out"
-    static let emailFieldLabel = "Apple Account email"
+    static let signInOpenLabel = String(localized: "Sign in")
+    static let signInSubmitLabel = String(localized: "Continue with Apple Account")
+    static let passwordFieldLabel = String(localized: "Password")
+    static let challengeFieldLabel = String(localized: "Verification code")
+    static let challengeSubmitLabel = String(localized: "Verify account")
+    static let challengeDismissLabel = String(localized: "Cancel verification")
+    static let repairDismissLabel = String(localized: "Return to accounts")
+    static let logoutOpenLabel = String(localized: "Sign out")
+    static let logoutConfirmLabel = String(localized: "Confirm sign out")
+    static let emailFieldLabel = String(localized: "Apple Account email")
 
     static let labels: [String: String] = [
         signInOpen: signInOpenLabel,
@@ -1877,15 +1877,15 @@ struct AccountView: View {
                 } else {
                     ForEach(model.accountSnapshots, id: \.reference.accountID) { account in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(account.displayName ?? "Apple Account")
+                            Text(account.displayName ?? String(localized: "Apple Account"))
                                 .font(.body.weight(.medium))
-                                .foregroundColor(Color("BrandDarkBlue"))
+                                .foregroundStyle(.primary)
                             Text(accountStatus(account.status))
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(account.displayName ?? "Apple Account"), \(accountStatus(account.status))")
+                        .accessibilityLabel("\(account.displayName ?? String(localized: "Apple Account")), \(accountStatus(account.status))")
                         .accessibilityIdentifier("account.snapshot")
                     }
                 }

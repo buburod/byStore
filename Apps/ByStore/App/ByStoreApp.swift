@@ -21,16 +21,31 @@ struct ByStoreApp: App {
 
     var body: some Scene {
         WindowGroup {
-#if DEBUG
-            if ProcessInfo.processInfo.arguments.contains(AccountAccessibilityRuntimeFixture.launchArgument) {
-                AccountAccessibilityRuntimeFixture()
+#if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains(DecisionPresentationRuntimeFixture.launchArgument) {
+                DecisionPresentationRuntimeFixture()
+            } else if ProcessInfo.processInfo.arguments.contains(CatalogSearchRuntimeFixture.launchArgument) {
+                CatalogSearchRuntimeFixture()
             } else {
-                applicationScene
+                normalScene
             }
 #else
-            applicationScene
+            normalScene
 #endif
         }
+    }
+
+    @ViewBuilder
+    private var normalScene: some View {
+#if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(AccountAccessibilityRuntimeFixture.launchArgument) {
+            AccountAccessibilityRuntimeFixture()
+        } else {
+            applicationScene
+        }
+#else
+        applicationScene
+#endif
     }
 
     private var applicationScene: some View {

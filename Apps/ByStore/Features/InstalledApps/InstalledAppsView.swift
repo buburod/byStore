@@ -230,7 +230,7 @@ private struct InstalledOperationReview: View {
             if let release = review.slots.first?.update?.release, review.action == .update {
                 InstalledTextRow("Selected release", release.key.version.rawValue)
             }
-            Button("Confirm with Operation Owner") { model.submit(review) }
+            DecisionOriginButton("Confirm with Operation Owner") { model.submit(review) }
                 .disabled(!model.canSubmit(review))
             Button("Close Review") { model.closeReview() }
         }
@@ -278,7 +278,7 @@ private struct InstalledOperationProgress: View {
                 Text("Waiting for the in-flight device call to finish.")
             }
             if row.canCancel {
-                Button("Request Cancellation", role: .destructive) { model.cancel(row.id) }
+                DecisionOriginButton("Request Cancellation", role: .destructive) { model.cancel(row.id) }
                     .disabled(model.working.contains(row.id))
             }
             Button("Read Operation State") { model.observe(row.id) }

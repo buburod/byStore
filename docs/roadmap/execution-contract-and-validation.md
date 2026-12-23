@@ -497,6 +497,50 @@ device procedure, before/after observations and subsequent launch or readback. A
 or pre-action success cannot qualify that step. Use the separately planned tvOS target and its platform runner for
 tvOS delivery evidence. The iOS target can exercise only its own slice of G14.
 
+### iOS 15 physical floor
+
+Keep the deployed app, widget and helper floor at iOS 15.0. For every physical lane, derive the test runner floor
+from the actual pinned device XCTest and XCTestSwiftSupport Mach-O slices and retain the member/SDK identity.
+The current SDK libraries declare iOS 17.0. Use the existing isolated device XCTest plan on a compatible
+approved runtime. For iOS 15, use the signed native observer lane below whenever the pinned runner cannot load.
+Apply the same procedure to any separately enrolled older runtime with incompatible test libraries. Retain the native
+device observations and distinct XCTest execution evidence for the compatible cells.
+
+1. Before touching a device, authorize one fixed cell and its fixture or disposable state, case list, permitted
+   actions, interruption/relaunch steps, observer, expiry, original owner and permitted cleanup. Bind the cell to
+   the device identity, model/architecture, OS version/build, product role, configuration, approved signed
+   namespace and grants, scopes/generations and artifact SHA-256. Use the bound old/new pair for G08. Keep
+   identifying values and authorization proofs in restricted custody and use correlated redacted public labels.
+2. Build the controlled product under [BST-VAL-0049](tasks-314-351.md#bst-val-0049). After authorized signing and
+   before installation, independently inspect the exact candidate using the
+   [BST-VAL-0048](tasks-314-351.md#bst-val-0048) verifier with its artifact manifest and selected receipts.
+   Record archive digest, role bundles, executable and signature identities, expected profile/group or
+   Keychain grants, minimum OS, excluded test code and protected-data exclusions. Verify the installed target
+   and product identity through the authorized installation receipt and independent device readback.
+3. **G01 · BST-VAL-0027.** On the approved iOS 15 floor device, install and cold-launch the exact product,
+   observe the protected startup result and native navigation, exercise the enrolled availability branches,
+   background/relaunch and observe widget/helper roles and behavior where selected. Exercise denied or
+   unavailable inputs and assert actionable, redacted outcomes. Report device observations per artifact role and
+   case. An app opening alone cannot qualify an enrolled widget, helper or feature.
+4. **G08 · BST-VAL-0034.** On the same authorized subject, observe an explicitly created benign baseline under
+   the old signed app's active namespace. Record canonical metadata, synthetic App Group and protected
+   Keychain readback without exporting secrets. Apply only the specifically approved update mechanism; exercise
+   interrupted handoff and approved kill/reboot/relaunch cases. Observe the exact new product and verify
+   independent group, vault and metadata readback, preserved last-good state, rejected stale/replayed handoff
+   and reconciliation without duplicate effects. If an enrolled case has no safe native observation surface,
+   leave that case BLOCKED until its owner supplies independently verifiable evidence. Do not mark the entire
+   gate from a subset of roles or cases.
+5. For each case record the authorized cell and product identities, predicate, expected versus observed result,
+   time, method, compatible-runner status and artifact/log/capture digests in the existing qualification
+   receipt. Record PASS, FAIL, BLOCKED or applicable unsupported with reason. Keep the two device lanes
+   separate and apply the existing G01/G08 stage rules before aggregate acceptance. Rerun candidate-specific
+   observations against exact release bytes where required.
+
+Use product-native interfaces and pre-existing independent owner readback. This procedure requires no QA
+executable in Release and creates no separate permission or source of device truth. Applicable G12 iOS 15
+Shortcut and BST-VAL-0047 physical accessibility cells use the same signed provenance and observed method,
+with their own case requirements and tested runtime.
+
 | Device suite and owner task                                                           | Requires live evidence                                                                                                                                    | Local deterministic coverage                                                                   |
 |---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
 | `G01AcceptanceTests.swift` · [BST-VAL-0027](tasks-314-351.md#bst-val-0027)            | Signed launch on the iOS deployment floor and required OS/device/team cells.                                                                              | SDK compiles, target settings and availability predicates.                                     |

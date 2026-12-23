@@ -10,16 +10,16 @@ enum SupportDestination: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .website: "SideStore Website"
-        case .pairingHelp: "Pairing File Help"
-        case .errorCodes: "Error Codes"
-        case .project: "SideStore on GitHub"
-        case .patreon: "Support SideStore on Patreon"
-        case .twitter: "SideStore on X"
-        case .instagram: "SideStore on Instagram"
-        case .issues: "GitHub Issues"
-        case .discord: "Discord"
-        case .email: "Send Email"
+        case .website: String(localized: "SideStore Website")
+        case .pairingHelp: String(localized: "Pairing File Help")
+        case .errorCodes: String(localized: "Error Codes")
+        case .project: String(localized: "SideStore on GitHub")
+        case .patreon: String(localized: "Support SideStore on Patreon")
+        case .twitter: String(localized: "SideStore on X")
+        case .instagram: String(localized: "SideStore on Instagram")
+        case .issues: String(localized: "GitHub Issues")
+        case .discord: String(localized: "Discord")
+        case .email: String(localized: "Send Email")
         }
     }
 
@@ -62,9 +62,9 @@ enum SupportNoticeDocument: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .projectLicense: "byStore License"
-        case .notices: "Third-Party Notices"
-        case .openSSL: "OpenSSL License"
+        case .projectLicense: String(localized: "byStore License")
+        case .notices: String(localized: "Third-Party Notices")
+        case .openSSL: String(localized: "OpenSSL License")
         }
     }
 
@@ -112,6 +112,12 @@ private struct SupportClock: MonotonicClock {
 final class SupportFeedbackModel: ObservableObject {
     typealias OpenWebsite = @MainActor (URL, @escaping @MainActor @Sendable (Bool) -> Void) -> Void
 
+    enum Handoff: Equatable {
+        case openingBrowser, browserAccepted, openingMail, mailOpened, mailClosed, cancelled
+    }
+
+    @Published private(set) var handoff: Handoff?
+    private(set) var handoffDestination: SupportDestination?
     @Published private(set) var review: SupportReview?
     @Published private(set) var mail: SupportReview?
     @Published private(set) var failure: Failure?
@@ -123,6 +129,8 @@ final class SupportFeedbackModel: ObservableObject {
     private var openingTimer: Task<Void, Never>?
     private var mailPresented = false
 
+    var canPrepare: Bool { review == nil && opening == nil && mail == nil }
+
     init(clock: (any MonotonicClock)? = nil,
          wait: @escaping @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }) {
         self.clock = clock ?? SupportClock()
@@ -132,19 +140,18 @@ final class SupportFeedbackModel: ObservableObject {
     func setForeground(_ active: Bool) {
         foreground = active
         if !active {
+            if let review { observe(.cancelled, for: review.destination) }
             review = nil
-            if !mailPresented { mail = nil }
+            if !mailPresented, mail != nil {
+                mail = nil
+                observe(.cancelled, for: .email)
+            }
         }
     }
 
     func leave() {
         setForeground(false)
-        openingTimer?.cancel()
-        openingTimer = nil
-        opening = nil
-        mail = nil
-        mailPresented = false
-        failure = nil
+        // Departure retires unclaimed consent. A dispatched handoff stays with this scene.
     }
 
     func prepare(_ destination: SupportDestination) throws -> SupportReview {
@@ -157,6 +164,7 @@ final class SupportFeedbackModel: ObservableObject {
                                           deadline: deadline, choices: [.approve, .reject])
         let review = SupportReview(destination: destination, request: request)
         failure = nil
+        handoff = nil
         self.review = review
         return review
     }
@@ -180,15 +188,20 @@ final class SupportFeedbackModel: ObservableObject {
             throw supportFailure(.staleGeneration, review: review)
         }
         self.review = nil
-        guard choice == .approve else { return }
+        guard choice == .approve else {
+            observe(.cancelled, for: review.destination)
+            return
+        }
         if review.destination == .email {
             guard canComposeMail() else { throw supportFailure(.unavailable, review: review) }
             mail = review
+            observe(.openingMail, for: review.destination)
         } else {
             guard let address = review.destination.webAddress, let url = URL(string: address) else {
                 throw supportFailure(.invalidInput, review: review)
             }
             opening = review
+            observe(.openingBrowser, for: review.destination)
             let remaining = request.deadline.instant.uptimeNanoseconds - now.uptimeNanoseconds
             openingTimer = Task { [weak self, wait] in
                 do { try await wait(remaining) } catch { return }
@@ -214,6 +227,7 @@ final class SupportFeedbackModel: ObservableObject {
         openingTimer?.cancel()
         openingTimer = nil
         if let failure { report(failure, for: review.destination) }
+        else { observe(.browserAccepted, for: review.destination) }
     }
 
     func claimMail(_ id: DecisionID, available: Bool, version: String?) throws -> SupportMailDraft {
@@ -226,17 +240,34 @@ final class SupportFeedbackModel: ObservableObject {
         }
         guard available else { throw supportFailure(.unavailable, review: review) }
         mailPresented = true
+        observe(.mailOpened, for: .email)
         return SupportMailDraft(version: version)
     }
 
-    func finishMail(_ id: DecisionID, failure: Failure? = nil) {
+    func finishMail(_ id: DecisionID, cancelled: Bool = false, failure: Failure? = nil) {
         guard mail?.id == id else { return }
         mail = nil
         mailPresented = false
         if let failure { report(failure, for: .email) }
+        else { observe(cancelled ? .cancelled : .mailClosed, for: .email) }
+    }
+
+    func dismissMail(_ id: DecisionID) {
+        guard let review = mail, review.id == id else { return }
+        if mailPresented {
+            finishMail(id, failure: supportFailure(.unknownOutcome, review: review, unknown: true))
+        } else {
+            finishMail(id, cancelled: true)
+        }
+    }
+
+    private func observe(_ status: Handoff, for destination: SupportDestination) {
+        handoffDestination = destination
+        handoff = status
     }
 
     func report(_ failure: Failure, for destination: SupportDestination) {
+        if destination == handoffDestination, opening == nil && mail == nil { handoff = nil }
         failedDestination = destination
         self.failure = failure
     }
@@ -257,8 +288,10 @@ import SwiftUI
 struct SupportFeedbackAndLicensesView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var model = SupportFeedbackModel()
+    @ObservedObject var model: SupportFeedbackModel
     @State private var showsReview = false
+    @State private var visible = false
+    @State private var presentedMail: SupportReview?
 
     private let help: [SupportDestination] = [.website, .pairingHelp, .errorCodes, .project]
     private let community: [SupportDestination] = [.patreon, .twitter, .instagram]
@@ -277,12 +310,19 @@ struct SupportFeedbackAndLicensesView: View {
             }
         }
         .navigationTitle("Support")
-        .onAppear { model.setForeground(scenePhase == .active) }
+        .onAppear {
+            visible = true
+            model.setForeground(scenePhase == .active)
+        }
         .onChange(of: scenePhase) { phase in
             if phase != .active { showsReview = false }
-            model.setForeground(phase == .active)
+            if visible { model.setForeground(phase == .active) }
         }
-        .onDisappear { model.leave() }
+        .onDisappear {
+            visible = false
+            showsReview = false
+            model.leave()
+        }
         .alert("Continue to SideStore support?", isPresented: $showsReview, presenting: model.review) { review in
             Button(review.destination == .email ? "Compose Email" : "Open Website") { answer(.approve, review) }
             Button("Cancel", role: .cancel) { answer(.reject, review) }
@@ -293,10 +333,14 @@ struct SupportFeedbackAndLicensesView: View {
                 Text("Mail will prepare a draft to \(SupportMailDraft.recipient). You choose what to send.")
             }
         }
-        .sheet(item: Binding(get: { model.mail }, set: { value in
-            if value == nil, let id = model.mail?.id { model.finishMail(id) }
+        .sheet(item: Binding(get: { presentedMail }, set: { value in
+            if value == nil, let id = presentedMail?.id { model.dismissMail(id) }
+            presentedMail = value
         })) { review in
             SupportMailComposer(model: model, review: review)
+        }
+        .onChange(of: model.mail?.id) { id in
+            if id == nil { presentedMail = nil }
         }
     }
 
@@ -310,15 +354,21 @@ struct SupportFeedbackAndLicensesView: View {
                 model.report((error as? Failure) ?? supportFailure(.unavailable), for: destination)
             }
         }
+        .disabled(!model.canPrepare)
         .accessibilityIdentifier("support.action.\(destination.rawValue)")
         .accessibilityHint(destination == .email ? "Review the email recipient." : "Review the website before opening.")
-        if model.failedDestination == destination, let failure = model.failure {
+        if model.failedDestination == destination, let failure = model.failure,
+           model.handoffDestination != destination || model.handoff == nil {
             Text(message(for: failure))
+                .accessibilityIdentifier("support.status")
+        } else if model.handoffDestination == destination, let handoff = model.handoff {
+            Text(message(for: handoff))
                 .accessibilityIdentifier("support.status")
         }
     }
 
     private func answer(_ choice: DecisionChoice, _ review: SupportReview) {
+        guard visible else { return }
         model.setForeground(scenePhase == .active)
         do {
             try model.answer(review.answer(choice), canComposeMail: MFMailComposeViewController.canSendMail) { url, completion in
@@ -326,12 +376,24 @@ struct SupportFeedbackAndLicensesView: View {
                     Task { @MainActor in completion(accepted) }
                 }
             }
+            if model.mail?.id == review.id { presentedMail = review }
         } catch {
             model.report((error as? Failure) ?? supportFailure(.unavailable), for: review.destination)
         }
     }
 
-    private func message(for failure: Failure) -> String {
+    private func message(for handoff: SupportFeedbackModel.Handoff) -> LocalizedStringKey {
+        switch handoff {
+        case .openingBrowser: "Waiting for the browser to accept the link."
+        case .browserAccepted: "The system accepted the link."
+        case .openingMail: "Preparing a Mail draft."
+        case .mailOpened: "Mail opened the draft."
+        case .mailClosed: "Mail closed the draft."
+        case .cancelled: "The support action was cancelled."
+        }
+    }
+
+    private func message(for failure: Failure) -> LocalizedStringKey {
         switch failure.code {
         case .deadlineExceeded where failure.effectCertainty == .unknown:
             "Check your browser before opening the link again."
@@ -410,10 +472,10 @@ private struct SupportMailComposer: UIViewControllerRepresentable {
         nonisolated func mailComposeController(_ controller: MFMailComposeViewController,
                                                didFinishWith result: MFMailComposeResult, error: (any Error)?) {
             let finished = error == nil && (result == .cancelled || result == .saved || result == .sent)
-            Task { @MainActor [weak self] in
-                guard let self else { return }
+            let cancelled = result == .cancelled
+            Task { @MainActor in
                 let failure = finished ? nil : supportFailure(.unknownOutcome, review: review, unknown: true)
-                model.finishMail(review.id, failure: failure)
+                model.finishMail(review.id, cancelled: cancelled, failure: failure)
             }
         }
     }

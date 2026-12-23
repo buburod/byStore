@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,060 staged task edges** (2569 implementation, 392 qualification, 24 real use, 75 distribution).
 
-Implementation totals are 233 DRAFT, 45 READY, 0 IN_PROGRESS, 116 IMPLEMENTED, 4 BLOCKED.
+Implementation totals are 233 DRAFT, 44 READY, 0 IN_PROGRESS, 117 IMPLEMENTED, 4 BLOCKED.
 
-Validation totals are 63 NOT_RUN, 0 IN_PROGRESS, 33 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 33.
+Validation totals are 62 NOT_RUN, 0 IN_PROGRESS, 34 PASS, 0 FAIL, 302 BLOCKED. Derived DONE is 34.
 
-42 committed historical positions. 45 tasks are READY. 48 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 44 tasks are READY. 47 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -157,7 +157,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 114 | [BST-APP-0027](tasks-001-038.md#bst-app-0027) | [RUN-026](execution.md#run-026) | Present typed settings, compatibility and personalization | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 115 | [BST-VAL-0049](tasks-314-351.md#bst-val-0049) | [RUN-027](execution.md#run-027) | Implement reproducible unsigned and approved QA build recipes | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 116 | [BST-APP-0028](tasks-001-038.md#bst-app-0028) | [RUN-028](execution.md#run-028) | Present health, logs, resources and scoped maintenance | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 117 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [RUN-028](execution.md#run-028) | Implement localization and accessibility foundations for independent UI | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 117 | [BST-APP-0029](tasks-001-038.md#bst-app-0029) | [RUN-028](execution.md#run-028) | Implement localization and accessibility foundations for independent UI | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 118 | [BST-PST-0007](tasks-274-313.md#bst-pst-0007) | [RUN-029](execution.md#run-029) | Keychain maintenance | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 119 | [BST-PST-0008](tasks-274-313.md#bst-pst-0008) | [RUN-029](execution.md#run-029) | Persistent migrations and shared state | M17 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 120 | [BST-VAL-0011](tasks-314-351.md#bst-val-0011) | [RUN-030](execution.md#run-030) | Pure domain and operation invariants | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
@@ -435,7 +435,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 392 | [BST-VAL-0035](tasks-314-351.md#bst-val-0035) | [RUN-184](execution.md#run-184) | Qualify G09: Backup and helper | M12 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 393 | [BST-VAL-0036](tasks-314-351.md#bst-val-0036) | [RUN-184](execution.md#run-184) | Qualify G10: JIT/DDI | M13 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 394 | [BST-VAL-0037](tasks-314-351.md#bst-val-0037) | [RUN-184](execution.md#run-184) | Qualify G11: Background/lifecycle | M14 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
-| 395 | [BST-VAL-0047](tasks-314-351.md#bst-val-0047) | [RUN-185](execution.md#run-185) | Qualify accessibility and localization across integrated routes | M01 | DRAFT | BLOCKED | false | 15 | NOT_RUN | WAITING | WAITING | N/A |
+| 395 | [BST-VAL-0047](tasks-314-351.md#bst-val-0047) | [RUN-185](execution.md#run-185) | Qualify accessibility and localization across integrated routes | M01 | DRAFT | BLOCKED | false | 14 | NOT_RUN | WAITING | WAITING | N/A |
 | 396 | [BST-VAL-0051](tasks-314-351.md#bst-val-0051) | [RUN-185](execution.md#run-185) | Qualify integrated workload performance and storage bounds | M01 | DRAFT | BLOCKED | false | 12 | NOT_RUN | WAITING | WAITING | N/A |
 | 397 | [BST-VAL-0042](tasks-314-351.md#bst-val-0042) | [RUN-186](execution.md#run-186) | Inspect exact candidate IPA and verify clean-install/update continuity | M01 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 398 | [BST-VAL-0043](tasks-314-351.md#bst-val-0043) | [RUN-187](execution.md#run-187) | Demonstrate complete retained functionality and qualified distribution | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |

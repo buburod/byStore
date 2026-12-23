@@ -2261,7 +2261,10 @@ protocol AppShellPort: Sendable {
 ```
 
 **Inputs/outputs and resource ownership:** LaunchInput: scene reason + pending action reference; LaunchSnapshot:
-schema/config readiness, interrupted operation IDs, onboarding steps. UntrustedRoute parses only registered
+schema/config readiness, interrupted operation IDs, onboarding steps and a redacted recovery observation. Incomplete
+inventory alone leaves owner actions unavailable and permits read-only route discovery and onboarding metadata.
+Observed unresolved work requires owner review, and preservation never invents a business operation ID. A scene's
+explicit recheck submits a fresh observation through the original bounded startup seam. UntrustedRoute parses only registered
 install/source/pairing/certificate/backup-response/action hosts, bounded parameters and expected one-use nonce; returns
 preview/confirmation/operation navigation, never executes a secret export merely because a URL arrived.
 `AppScenePhase` is a Domain value with active, inactive and background cases. The app adapter maps SwiftUI scene

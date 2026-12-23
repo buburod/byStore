@@ -92,11 +92,12 @@ struct DiagnosticsHealthModel: CustomDebugStringConvertible {
             let status: String
             switch reading.outcome {
             case .confirmed(let condition, _, let until):
-                status = now < until ? (condition == .satisfied ? "Confirmed" : "Needs attention") : "Out of date"
-            case .unavailable: status = "Unavailable"
-            case .stale: status = "Out of date"
-            case .partial: status = "Partial result"
-            case .unknown: status = "Outcome unknown"
+                if now >= until { status = String(localized: "Out of date") }
+                else { status = condition == .satisfied ? String(localized: "Confirmed") : String(localized: "Needs attention") }
+            case .unavailable: status = String(localized: "Unavailable")
+            case .stale: status = String(localized: "Out of date")
+            case .partial: status = String(localized: "Partial result")
+            case .unknown: status = String(localized: "Outcome unknown")
             }
             return (reading.probe, status)
         } ?? []
@@ -157,7 +158,15 @@ struct DiagnosticsLogModel: CustomDebugStringConvertible {
     }
 
     func label(for event: SanitizedEvent) -> String {
-        "\(event.category.rawValue.capitalized) · Event \(event.code.rawValue)"
+        let category: String
+        switch event.category {
+        case .operation: category = String(localized: "Operation")
+        case .health: category = String(localized: "Health")
+        case .maintenance: category = String(localized: "Maintenance")
+        case .storage: category = String(localized: "Storage")
+        }
+        return String(localized: "\(category) · Event \(Int(event.code.rawValue))",
+                      comment: "Diagnostic category and its public numeric event code.")
     }
 
     var debugDescription: String { "DiagnosticsLogModel(<redacted>)" }

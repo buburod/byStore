@@ -60,18 +60,18 @@ struct SettingsSavedPreferences: Sendable, CustomStringConvertible, CustomDebugS
         }
 
         let main: [(String, String, SettingsPreferenceRow.Group, Bool)] = [
-            (M18Settings.debugModeSettingID, "Show developer options", .visibility, preferences.isDebugModeEnabled),
-            (M18Settings.rotateLogsOnStartupSettingID, "Rotate logs on startup", .logging,
+            (M18Settings.debugModeSettingID, String(localized: "Show developer options"), .visibility, preferences.isDebugModeEnabled),
+            (M18Settings.rotateLogsOnStartupSettingID, String(localized: "Rotate logs on startup"), .logging,
              preferences.isRotateLogsOnStartupEnabled),
-            (M18Settings.verboseOperationsLoggingSettingID, "Verbose operations logging", .logging,
+            (M18Settings.verboseOperationsLoggingSettingID, String(localized: "Verbose operations logging"), .logging,
              preferences.isVerboseOperationsLoggingEnabled),
-            (M18Settings.altSignVerboseLoggingSettingID, "Verbose signing logs", .logging,
+            (M18Settings.altSignVerboseLoggingSettingID, String(localized: "Verbose signing logs"), .logging,
              preferences.isAltSignVerboseLoggingEnabled),
-            (M18Settings.sideStoreVerboseLoggingSettingID, "Verbose app logs", .logging,
+            (M18Settings.sideStoreVerboseLoggingSettingID, String(localized: "Verbose app logs"), .logging,
              preferences.isSideStoreVerboseLoggingEnabled),
-            (M18Settings.minimuxerVerboseLoggingSettingID, "Verbose device connection logs", .logging,
+            (M18Settings.minimuxerVerboseLoggingSettingID, String(localized: "Verbose device connection logs"), .logging,
              preferences.isMinimuxerVerboseLoggingEnabled),
-            (M18Settings.altWidgetVerboseLoggingSettingID, "Verbose widget logs", .logging,
+            (M18Settings.altWidgetVerboseLoggingSettingID, String(localized: "Verbose widget logs"), .logging,
              preferences.isAltWidgetVerboseLoggingEnabled),
         ]
         let operations = try LoggingSettings.configurationDescriptors().map { descriptor in
@@ -79,15 +79,16 @@ struct SettingsSavedPreferences: Sendable, CustomStringConvertible, CustomDebugS
                   let step = M18OperationLoggingStep(rawValue: String(alias.dropFirst(5))) else {
                 throw settingsFailure(.integrityFailure)
             }
-            let name = step.rawValue.replacingOccurrences(of: "([a-z0-9])([A-Z])", with: "$1 $2",
-                                                          options: .regularExpression)
-            let title = step == .unknown ? "Other operations" : name.prefix(1).uppercased() + name.dropFirst()
-            return try row(descriptor.id, title, .operation, preferences.operationLogging.enabledSteps.contains(step))
+            return try row(descriptor.id, step.settingsTitle, .operation, preferences.operationLogging.enabledSteps.contains(step))
         }
         let rows = try main.map { try row(SettingID($0.0), $0.1, $0.2, $0.3) }
         return Self(id: snapshot.id, rows: rows + operations, compatibility: compatibility.settings,
                     otherCompatibilityCount: compatibility.unrelatedCompatibilityEntryCount)
     }
+}
+
+enum SettingsCompatibilityStatus: Equatable {
+    case notRead, reading, unavailable, needsReadback, unused, retained
 }
 
 enum SettingsPreferenceEdit {
@@ -115,17 +116,17 @@ enum SettingsPresentationStatus: Equatable {
 
     var message: String {
         switch self {
-        case .saved: "Preferences saved."
-        case .savedNeedsReload: "Preferences saved. Reload to check the latest values."
-        case .noChanges: "The saved preferences already match."
-        case .failed(.userRejected), .failed(.cancelled): "Change cancelled."
-        case .failed(.deadlineExceeded): "The review expired. Reload the current settings before continuing."
-        case .failed(.staleGeneration): "The saved settings or active scene changed. Reload and review them."
-        case .failed(.unknownOutcome), .failed(.partialEffect): "The result needs verification. Reload the saved settings."
-        case .failed(.invalidInput): "This change was rejected. Check the setting and try again."
-        case .failed(.persistenceFailure): "The settings could not be saved."
-        case .failed(.unavailable): "Settings are unavailable. Unlock the device or finish startup, then reload."
-        case .failed: "The settings operation could not be completed."
+        case .saved: String(localized: "Preferences saved.")
+        case .savedNeedsReload: String(localized: "Preferences saved. Reload to check the latest values.")
+        case .noChanges: String(localized: "The saved preferences already match.")
+        case .failed(.userRejected), .failed(.cancelled): String(localized: "Change cancelled.")
+        case .failed(.deadlineExceeded): String(localized: "The review expired. Reload the current settings before continuing.")
+        case .failed(.staleGeneration): String(localized: "The saved settings or active scene changed. Reload and review them.")
+        case .failed(.unknownOutcome), .failed(.partialEffect): String(localized: "The result needs verification. Reload the saved settings.")
+        case .failed(.invalidInput): String(localized: "This change was rejected. Check the setting and try again.")
+        case .failed(.persistenceFailure): String(localized: "The settings could not be saved.")
+        case .failed(.unavailable): String(localized: "Settings are unavailable. Unlock the device or finish startup, then reload.")
+        case .failed: String(localized: "The settings operation could not be completed.")
         }
     }
 }
@@ -147,6 +148,17 @@ final class SettingsPresentation: ObservableObject {
     @Published private(set) var status: SettingsPresentationStatus?
     @Published private(set) var isBusy = false
     @Published private(set) var needsReadback = true
+
+    func compatibilityStatus(for id: String) -> SettingsCompatibilityStatus {
+        if needsReadback {
+            if isBusy { return .reading }
+            if case .failed(.unavailable) = status { return .unavailable }
+            if saved != nil || status != nil { return .needsReadback }
+            return .notRead
+        }
+        guard let saved else { return .notRead }
+        return saved.compatibility.contains { $0.id.rawValue == id } ? .retained : .unused
+    }
 
     private struct Operation {
         let id: UUID
@@ -368,5 +380,52 @@ final class SettingsPresentation: ObservableObject {
             needsReadback = true
         }
         status = .failed(uncertain && code != .partialEffect ? .unknownOutcome : code)
+    }
+}
+
+private extension M18OperationLoggingStep {
+    var settingsTitle: String {
+        switch self {
+        case .backupAppData: String(localized: "Backup App Data")
+        case .cacheApp: String(localized: "Cache App")
+        case .cleanStagedApp: String(localized: "Clean Staged App")
+        case .deactivateApp: String(localized: "Deactivate App")
+        case .downloadApp: String(localized: "Download App")
+        case .exportResignedIPA: String(localized: "Export Resigned IPA")
+        case .fetchProvisioningProfiles: String(localized: "Fetch Provisioning Profiles")
+        case .installApp: String(localized: "Install App")
+        case .markAppInactive: String(localized: "Mark App Inactive")
+        case .stageBackupApp: String(localized: "Stage Backup App")
+        case .changeAppIcon: String(localized: "Change App Icon")
+        case .prepareAppExtensionBundleIDs: String(localized: "Prepare App Extension Bundle IDs")
+        case .preflightChecks: String(localized: "Preflight Checks")
+        case .refreshApp: String(localized: "Refresh App")
+        case .removeApp: String(localized: "Remove App")
+        case .removeBackupData: String(localized: "Remove Backup Data")
+        case .removeAppExtensions: String(localized: "Remove App Extensions")
+        case .resignApp: String(localized: "Resign App")
+        case .restoreAppData: String(localized: "Restore App Data")
+        case .sendApp: String(localized: "Send App")
+        case .stageApp: String(localized: "Stage App")
+        case .uninstallApp: String(localized: "Uninstall App")
+        case .userCustomization: String(localized: "User Customization")
+        case .verifyApp: String(localized: "Verify App")
+        case .verifyCertificate: String(localized: "Verify Certificate")
+        case .updateAppCertificate: String(localized: "Update App Certificate")
+        case .embedSigningCert: String(localized: "Embed Signing Cert")
+        case .cacheSigningCert: String(localized: "Cache Signing Cert")
+        case .cacheResignedMetadata: String(localized: "Cache Resigned Metadata")
+        case .patchInfoPlist: String(localized: "Patch Info Plist")
+        case .createIPA: String(localized: "Create IPA")
+        case .signIn: String(localized: "Sign In")
+        case .backgroundRefreshApps: String(localized: "Background Refresh Apps")
+        case .clearAppCache: String(localized: "Clear App Cache")
+        case .enableJIT: String(localized: "Enable JIT")
+        case .syncAppIDs: String(localized: "Sync App IDs")
+        case .fetchSource: String(localized: "Fetch Source")
+        case .scheduleExpirationWarningNotification: String(localized: "Schedule Expiration Warning Notification")
+        case .injectBatchProfiles: String(localized: "Inject Batch Profiles")
+        case .unknown: String(localized: "Other operations")
+        }
     }
 }

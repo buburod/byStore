@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @MainActor
 struct DiagnosticsView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .body) private var eventFontSize = 12.0
     @StateObject private var model: DiagnosticsPresentation
     @State private var work: Task<Void, Never>?
@@ -48,7 +49,7 @@ struct DiagnosticsView: View {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         ForEach(model.healthReadings(), id: \.probe) { reading in
                             VStack(alignment: .leading) {
-                                Text(reading.probe.rawValue.capitalized)
+                                Text(probeLabel(reading.probe))
                                 Text(reading.status).foregroundStyle(.secondary)
                             }
                             .accessibilityElement(children: .combine)
@@ -155,7 +156,9 @@ struct DiagnosticsView: View {
                         let event = snapshot.events[index]
                         VStack(alignment: .leading) {
                             Text(model.logs.label(for: event))
-                            if model.logs.settings.showTimestamp { Text(event.occurredAt, style: .time) }
+                            if model.logs.settings.showTimestamp {
+                                Text(PresentationFormatting.time(event.occurredAt, locale: locale))
+                            }
                         }
                         .id(index)
                         .font(.system(size: eventFontSize * model.logs.settings.fontSize / 12, design: .monospaced))
@@ -186,17 +189,25 @@ struct DiagnosticsView: View {
                     .disabled(model.busy)
                 if let manifest = model.resources.manifest {
                     Section("Bundle Manifest") {
-                        Text("\(manifest.targets.count) bundle targets")
-                        Text("\(manifest.expandedByteCount.formatted()) expanded bytes")
+                        Text(PresentationFormatting.bundleComponents(manifest.targets.count, locale: locale))
+                        Text("\(PresentationFormatting.bytes(manifest.expandedByteCount, locale: locale)) expanded bytes")
                         ForEach(manifest.targets, id: \.path) { target in
-                            DisclosureGroup("\(target.kind.rawValue) · \(target.resources.count) resources") {
+                            DisclosureGroup {
                                 ForEach(target.resources, id: \.path) { resource in
                                     VStack(alignment: .leading) {
                                         Text(resource.path.rawValue)
-                                        Text("\(resource.byteCount.formatted()) bytes").foregroundStyle(.secondary)
+                                        Text("\(PresentationFormatting.bytes(resource.byteCount, locale: locale)) bytes")
+                                            .foregroundStyle(.secondary)
                                     }
                                     .accessibilityElement(children: .combine)
                                 }
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(componentLabel(target.kind))
+                                    Text(PresentationFormatting.resources(target.resources.count, locale: locale))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                                .accessibilityElement(children: .combine)
                             }
                         }
                     }
@@ -302,13 +313,17 @@ struct DiagnosticsView: View {
                 }
             }
         } header: {
-            Text(model.explorer.directories.last?.name.value ?? "Protected Files")
+            if let directory = model.explorer.directories.last {
+                Text(verbatim: directory.name.value)
+            } else {
+                Text("Protected Files")
+            }
         }
     }
 
     private var fileActions: some View {
         Section("Selected Items") {
-            Text("\(model.explorer.selected.count) selected")
+            Text(PresentationFormatting.selectedItems(model.explorer.selected.count, locale: locale))
             if model.explorer.selected.count == 1 {
                 TextField("New Name", text: $proposedName)
                     .textInputAutocapitalization(.never)
@@ -342,7 +357,7 @@ struct DiagnosticsView: View {
         }
     }
 
-    private func unavailable(_ details: String, id: String) -> some View {
+    private func unavailable(_ details: LocalizedStringKey, id: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("Unavailable", systemImage: "info.circle")
             Text(details).foregroundStyle(.secondary)
@@ -351,7 +366,27 @@ struct DiagnosticsView: View {
         .accessibilityIdentifier(id)
     }
 
-    private func message(_ failure: FailureCode) -> String {
+    private func componentLabel(_ kind: ArtifactTargetKind) -> LocalizedStringKey {
+        switch kind {
+        case .mainApplication: "Application"
+        case .appExtension: "App Extension"
+        case .nestedCode: "Nested code"
+        }
+    }
+
+    private func probeLabel(_ probe: HealthProbe) -> LocalizedStringKey {
+        switch probe {
+        case .account: "Account"
+        case .certificate: "Certificate"
+        case .device: "Device"
+        case .route: "Connection route"
+        case .backend: "Backend"
+        case .storage: "Storage"
+        case .configuration: "Configuration"
+        }
+    }
+
+    private func message(_ failure: FailureCode) -> LocalizedStringKey {
         switch failure {
         case .cancelled, .userRejected: "The action was cancelled."
         case .staleGeneration: "The selected scope or revision changed. Read the current owner state."
@@ -364,7 +399,7 @@ struct DiagnosticsView: View {
         }
     }
 
-    private func resultLabel(_ outcome: MaintenanceActionOutcome) -> String {
+    private func resultLabel(_ outcome: MaintenanceActionOutcome) -> LocalizedStringKey {
         switch outcome {
         case .committed: "Confirmed"
         case .failed(let failure): message(failure.code)

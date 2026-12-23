@@ -84,7 +84,7 @@ final class BSTAPP0009AccessibilityUITests: XCTestCase {
     private func heading(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["onboarding.heading"] }
 
     private func unavailableStatus(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)["scene-router-unavailable"].firstMatch
+        app.descendants(matching: .any)["scene-router-recovery-blocked"].firstMatch
     }
 
     private func assertHeading(_ text: String, in app: XCUIApplication) {

@@ -7,10 +7,10 @@ enum CatalogSort: String, CaseIterable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .feed: "Default"
-        case .name: "Name"
-        case .developer: "Developer"
-        case .recentlyUpdated: "Last Updated"
+        case .feed: String(localized: "Default")
+        case .name: String(localized: "Name")
+        case .developer: String(localized: "Developer")
+        case .recentlyUpdated: String(localized: "Last Updated")
         }
     }
 }
@@ -179,17 +179,17 @@ enum CatalogScreenIssue: Error, Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .invalid: "The catalog returned invalid data or the input could not be accepted."
-        case .stale: "The catalog changed. Refresh before choosing again."
-        case .offline: "The source could not be reached. You may be offline."
-        case .unavailable: "The catalog owner could not provide this information."
-        case .expired: "The request expired."
-        case .refused: "The request was declined."
-        case .cancelled: "The request was cancelled."
-        case .storage: "The catalog owner could not access its records."
-        case .incomplete: "The catalog operation reported a partial outcome."
-        case .unverified: "The outcome is unverified. Review the original operation before trying again."
-        case .failed: "The catalog request could not be completed."
+        case .invalid: String(localized: "The catalog returned invalid data or the input could not be accepted.")
+        case .stale: String(localized: "The catalog changed. Refresh before choosing again.")
+        case .offline: String(localized: "The source could not be reached. You may be offline.")
+        case .unavailable: String(localized: "The catalog owner could not provide this information.")
+        case .expired: String(localized: "The request expired.")
+        case .refused: String(localized: "The request was declined.")
+        case .cancelled: String(localized: "The request was cancelled.")
+        case .storage: String(localized: "The catalog owner could not access its records.")
+        case .incomplete: String(localized: "The catalog operation reported a partial outcome.")
+        case .unverified: String(localized: "The outcome is unverified. Review the original operation before trying again.")
+        case .failed: String(localized: "The catalog request could not be completed.")
         }
     }
 }
@@ -219,22 +219,22 @@ enum CatalogDecisionDisclosure: Hashable, Sendable, CustomStringConvertible {
 
     var title: String {
         switch self {
-        case .add: "Add source"
-        case .remove: "Remove source"
-        case .visitExternal: "Open external link"
+        case .add: String(localized: "Add source")
+        case .remove: String(localized: "Remove source")
+        case .visitExternal: String(localized: "Open external link")
         }
     }
 
     var details: [String] {
         switch self {
         case .add(let origin, let trust):
-            [origin, trust == .metadataAndReleaseSelection ? "Allow metadata and release selection." : "Allow metadata only.",
-             "Source consent does not verify a publisher."]
+            [origin, trust == .metadataAndReleaseSelection ? String(localized: "Allow metadata and release selection.") : String(localized: "Allow metadata only."),
+             String(localized: "Source consent does not verify a publisher.")]
         case .remove(let name):
-            [name.value, "Installed apps stay installed. They can no longer receive automatic updates from this source.",
-             "An already selected release remains bound to its original download."]
+            [name.value, String(localized: "Installed apps stay installed. They can no longer receive automatic updates from this source."),
+             String(localized: "An already selected release remains bound to its original download.")]
         case .visitExternal(let origin):
-            [origin, "This opens a web destination outside byStore."]
+            [origin, String(localized: "This opens a web destination outside byStore.")]
         }
     }
 
@@ -263,11 +263,11 @@ enum CatalogReleaseRestriction: Equatable {
 
     var message: String {
         switch self {
-        case .previousObservation: "Refresh this source before selecting a release."
-        case .sourceTrust: "Release selection requires separate approval from the catalog owner."
-        case .platform: "This release is for a different platform."
-        case .operatingSystem: "This release does not support the selected OS version."
-        case .protectedOrigin: "This release needs separate approval for its HTTP origin."
+        case .previousObservation: String(localized: "Refresh this source before selecting a release.")
+        case .sourceTrust: String(localized: "Release selection requires separate approval from the catalog owner.")
+        case .platform: String(localized: "This release is for a different platform.")
+        case .operatingSystem: String(localized: "This release does not support the selected OS version.")
+        case .protectedOrigin: String(localized: "This release needs separate approval for its HTTP origin.")
         }
     }
 }
@@ -281,6 +281,10 @@ struct CatalogApplicationPresentation: Hashable, Identifiable {
 final class CatalogPresentationModel: ObservableObject {
     @Published private(set) var context: CatalogBrowseContext?
     @Published private(set) var criteria = CatalogBrowseCriteria()
+    @Published private(set) var searchText = ""
+    @Published private(set) var searchIssue: SearchIssue?
+
+    enum SearchIssue: Equatable { case tooLong, invalidText }
     @Published private(set) var phase: CatalogReadPhase = .inactive
     @Published private(set) var snapshot: CatalogBrowseSnapshot?
     @Published private(set) var applicationPresentation: CatalogApplicationPresentation?
@@ -349,6 +353,8 @@ final class CatalogPresentationModel: ObservableObject {
             scopeEpoch = UUID()
             self.context = context
             criteria = CatalogBrowseCriteria()
+            searchText = ""
+            searchIssue = nil
             snapshot = nil
             frozenSelection = nil
             actionToken = UUID()
@@ -381,6 +387,35 @@ final class CatalogPresentationModel: ObservableObject {
         return reload()
     }
 
+    func searchAction() -> @MainActor (String) -> Void {
+        let current = lifetime
+        return { [weak self] text in
+            guard let self, let current, self.isCurrent(current), text != self.searchText else { return }
+            self.updateSearch(text)
+        }
+    }
+
+    private func updateSearch(_ text: String) {
+        searchText = text
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let search = try? CatalogText(trimmed)
+        let wasInvalid = searchIssue != nil
+        guard trimmed.isEmpty || search != nil else {
+            searchIssue = trimmed.utf8.count > CatalogText.maximumUTF8Count ? .tooLong : .invalidText
+            retireBrowse()
+            phase = .inactive
+            return
+        }
+        searchIssue = nil
+        var next = criteria
+        next.search = trimmed.isEmpty ? nil : search
+        if next != criteria {
+            query(next)
+        } else if wasInvalid {
+            reload()
+        }
+    }
+
     func queryAction() -> @MainActor (CatalogBrowseCriteria) -> Void {
         let current = lifetime
         return { [weak self] criteria in
@@ -401,6 +436,7 @@ final class CatalogPresentationModel: ObservableObject {
     @discardableResult
     func reload() -> Task<Void, Never>? {
         retireBrowse()
+        guard searchIssue == nil else { return nil }
         guard let access, let current = lifetime, let context else {
             phase = .failed(.unavailable)
             return nil

@@ -27,7 +27,11 @@ final class BSTAPP0027Tests: XCTestCase {
 
     func testCompatibilityProjectionReportsOnlySafeMetadataForInertEntries() async throws {
         let fixture = try SettingsFixture()
+        XCTAssertEqual(fixture.presentation.compatibilityStatus(for: "SET-011"), .notRead)
         await fixture.presentation.reload()
+        XCTAssertEqual(fixture.presentation.compatibilityStatus(for: "SET-011"), .retained)
+        XCTAssertEqual(fixture.presentation.compatibilityStatus(for: "SET-037"), .retained)
+        XCTAssertEqual(fixture.presentation.compatibilityStatus(for: "SET-099"), .unused)
         let value = try XCTUnwrap(fixture.presentation.saved)
         XCTAssertEqual(value.otherCompatibilityCount, 1)
         XCTAssertEqual(Set(value.compatibility.map { $0.id.rawValue }), ["SET-011", "SET-037"])
@@ -185,6 +189,7 @@ final class BSTAPP0027Tests: XCTestCase {
         await fixture.presentation.reload()
         XCTAssertNil(fixture.presentation.saved)
         XCTAssertEqual(fixture.presentation.status, .failed(.unavailable))
+        XCTAssertEqual(fixture.presentation.compatibilityStatus(for: "SET-011"), .unavailable)
 
         fixture.scene = .init(sceneID: .init(), registration: .init(generation: 2), activitySequence: 1)
         await fixture.presentation.reload()
@@ -195,6 +200,7 @@ final class BSTAPP0027Tests: XCTestCase {
         XCTAssertEqual(fixture.presentation.status, .failed(.unavailable))
         XCTAssertFalse(String(describing: fixture.presentation.status).contains(SettingsFixture.privateSentinel))
         XCTAssertFalse(fixture.presentation.canEdit)
+        XCTAssertEqual(fixture.presentation.compatibilityStatus(for: "SET-037"), .unavailable)
     }
 
     func testStorageFailureDoesNotReplaceLastGoodPreferences() async throws {

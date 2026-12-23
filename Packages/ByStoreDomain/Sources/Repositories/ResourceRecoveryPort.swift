@@ -622,9 +622,17 @@ public struct ResourceRecoveryReport: Hashable, Sendable, CustomStringConvertibl
     public let omittedFindingCount: UInt64
 
     public var isPendingRecovery: Bool {
-        coverage != .allRegisteredPartitions || omittedFindingCount > 0 || findings.contains { finding in
+        coverage != .allRegisteredPartitions || hasUnresolvedWork || findings.contains {
+            if case .inventory = $0 { return true }
+            return false
+        }
+    }
+
+    /// Separates findings that may need owner review from an unavailable inventory alone.
+    public var hasUnresolvedWork: Bool {
+        omittedFindingCount > 0 || findings.contains { finding in
             switch finding {
-            case .resource(_, .live): false
+            case .inventory, .resource(_, .live): false
             case .cleanup(let receipt): receipt.state.needsFollowUp
             default: true
             }

@@ -20,7 +20,7 @@ struct BackupManagementView: View {
                     ForEach(BackupDecisionDisclosure.appData(plan.request.kind, model.reviewGeneration).details, id: \.self) {
                         Text($0)
                     }
-                    Button("Confirm with Backup Owner") { model.submit(plan) }.disabled(model.isBusy)
+                    DecisionOriginButton("Confirm with Backup Owner") { model.submit(plan) }.disabled(model.isBusy)
                     Button("Close Review") { model.closeReview() }
                 }
             }
@@ -141,7 +141,7 @@ struct BackupManagementView: View {
                 }
             case .review:
                 Text("Review the selected transfer before preparing an account candidate.")
-                Button("Review with Transfer Owner") { model.stageAccountTransfer() }.disabled(model.isBusy)
+                DecisionOriginButton("Review with Transfer Owner") { model.stageAccountTransfer() }.disabled(model.isBusy)
                 Button("Close Transfer Review") { model.closeTransferReview() }
             case .awaitingOwner:
                 ProgressView("Preparing protected account candidate")

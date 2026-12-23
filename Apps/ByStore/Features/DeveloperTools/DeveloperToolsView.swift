@@ -71,7 +71,7 @@ struct DeveloperToolsView: View {
             } else {
                 Text("This capability is unavailable or still needs qualification.")
             }
-            Button("Review and Request JIT") { model.submit(review) }.disabled(!model.canSubmit)
+            DecisionOriginButton("Review and Request JIT") { model.submit(review) }.disabled(!model.canSubmit)
             Button("Close Review") { model.closeReview() }
         }
     }

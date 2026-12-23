@@ -159,6 +159,7 @@ struct SceneDecisionAssignment: Hashable, Sendable {
     let sceneID: ScenePresentationID
     let registration: SceneRegistrationIdentity
     let presentationID: DecisionPresentationIdentity
+    let focusReturnOrigin: UUID?
     let providerDisclosure: RemoteProviderDisclosure?
     let identityDisclosure: IdentityDecisionDisclosure?
     let catalogDisclosure: CatalogDecisionDisclosure?
@@ -174,12 +175,13 @@ struct SceneDecisionAssignment: Hashable, Sendable {
         installedDisclosure: InstalledOperationDisclosure? = nil,
         deepLinkDisclosure: DeepLinkInstallDisclosure? = nil,
         backupDisclosure: BackupDecisionDisclosure? = nil,
-        developerToolsDisclosure: DeveloperToolsDisclosure? = nil
+        developerToolsDisclosure: DeveloperToolsDisclosure? = nil, focusReturnOrigin: UUID? = nil
     ) {
         self.request = request
         self.sceneID = sceneID
         self.registration = registration
         self.presentationID = presentationID
+        self.focusReturnOrigin = focusReturnOrigin
         self.providerDisclosure = providerDisclosure
         self.identityDisclosure = identityDisclosure
         self.catalogDisclosure = catalogDisclosure
@@ -275,6 +277,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         let backupDisclosure: BackupDecisionDisclosure?
         let developerToolsDisclosure: DeveloperToolsDisclosure?
         let fence: SceneDecisionFence?
+        let focusReturnOrigin: UUID?
         let token: UUID
         let order: UInt64
         let continuation: CheckedContinuation<DecisionAnswer, any Error>
@@ -567,6 +570,7 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                     backupDisclosure: backupDisclosure,
                     developerToolsDisclosure: developerToolsDisclosure,
                     fence: fence,
+                    focusReturnOrigin: SceneDecisionFocus.origin,
                     token: token,
                     order: order,
                     continuation: continuation,
@@ -779,7 +783,8 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
                 installedDisclosure: current.installedDisclosure,
                 deepLinkDisclosure: current.deepLinkDisclosure,
                 backupDisclosure: current.backupDisclosure,
-                developerToolsDisclosure: current.developerToolsDisclosure
+                developerToolsDisclosure: current.developerToolsDisclosure,
+                focusReturnOrigin: current.focusReturnOrigin
             )
             current.assignment = assignment
             scene.assignedDecisionID = waiter.request.id
@@ -839,6 +844,7 @@ enum SceneRouterScreen: Equatable {
     case ready
     case unavailable
     case recovery
+    case recoveryBlocked
     case failure(FailureCode)
 }
 
@@ -866,27 +872,38 @@ enum SceneStatusSheet: Hashable, Sendable {
     case onboarding
     case unavailable
     case recovery
+    case preservationRequired
+    case preservationBlocked
     case failure(FailureCode)
 
     var title: String {
         switch self {
-        case .loading: "Loading"
-        case .empty: "Nothing to review"
-        case .onboarding: "Setup required"
-        case .unavailable: "Unavailable"
-        case .recovery: "Recovery required"
-        case .failure: "Unable to continue"
+        case .loading: String(localized: "Loading")
+        case .empty: String(localized: "Nothing to review")
+        case .onboarding: String(localized: "Setup required")
+        case .unavailable: String(localized: "Unavailable")
+        case .recovery, .preservationRequired: String(localized: "Recovery required")
+        case .preservationBlocked: String(localized: "Recovery check unavailable")
+        case .failure: String(localized: "Unable to continue")
         }
+    }
+
+    var canRecheckRecovery: Bool {
+        self == .preservationRequired || self == .preservationBlocked
     }
 
     var message: String {
         switch self {
-        case .loading: "Loading the current application state."
-        case .empty: "There is no staged action to open."
-        case .onboarding: "Setup must be completed before this destination is available."
-        case .unavailable: "The required application service is unavailable. No action was started."
-        case .recovery: "An interrupted operation needs review by its owning workflow. No recovery action was started."
-        case .failure: "The request could not be completed. The current view remains available."
+        case .loading: String(localized: "Loading the current application state.")
+        case .empty: String(localized: "There is no staged action to open.")
+        case .onboarding: String(localized: "Setup must be completed before this destination is available.")
+        case .unavailable: String(localized: "The required application service is unavailable. No action was started.")
+        case .recovery: String(localized: "An interrupted operation needs review by its owning workflow. No recovery action was started.")
+        case .preservationRequired:
+            String(localized: "Some protected work still needs review. Recheck recovery status before continuing.")
+        case .preservationBlocked:
+            String(localized: "The recovery check could not finish. Check that the device is unlocked, then recheck recovery status.")
+        case .failure: String(localized: "The request could not be completed. The current view remains available.")
         }
     }
 }
@@ -927,6 +944,7 @@ final class SceneRouter: ObservableObject {
     @Published private(set) var pendingDecision: SceneDecisionAssignment?
     @Published private(set) var modal: SceneRouterModal?
     @Published private(set) var isRouting = false
+    @Published private(set) var recoveryStatus: SceneStatusSheet?
 
     let sceneID: ScenePresentationID
     let onboarding: OnboardingPagesAndReplay?
@@ -1021,6 +1039,7 @@ final class SceneRouter: ObservableObject {
         activeRoute = nil
         screen = .loading
         hasAcceptedLaunchSnapshot = false
+        recoveryStatus = nil
         installReady = false
         installActiveScene = nil
         if case .success(let route) = installIngress { installation?.discard(route, in: sceneID) }
@@ -1111,6 +1130,15 @@ final class SceneRouter: ObservableObject {
         }
     }
 
+    static func recoveryStatus(for snapshot: LaunchSnapshot) -> SceneStatusSheet? {
+        if !snapshot.interruptedOperationIDs.isEmpty { return .recovery }
+        switch snapshot.recovery {
+        case .requiresReview: return .preservationRequired
+        case .observationBlocked: return .preservationBlocked
+        case .notObserved, .complete: return nil
+        }
+    }
+
     func bootstrap(_ launch: LaunchInput) async {
         guard isStarted else { return }
         let requestID = UUID()
@@ -1127,12 +1155,15 @@ final class SceneRouter: ObservableObject {
                   lifecycleID == expectedLifecycleID,
                   latestBootstrapID == requestID else { return }
             hasAcceptedLaunchSnapshot = true
+            recoveryStatus = Self.recoveryStatus(for: snapshot)
             installReady = snapshot.schemaReadiness == .ready && snapshot.configurationReadiness == .ready
-                && snapshot.interruptedOperationIDs.isEmpty
+                && recoveryStatus == nil
             onboarding?.startupDidFinish(schemaReady: snapshot.schemaReadiness == .ready)
-            if !snapshot.interruptedOperationIDs.isEmpty {
-                screen = .recovery
-                replaceStatus(loadingPresentation, with: .recovery)
+            if let recoveryStatus {
+                if activeRoute != nil { navigateBack() }
+                screen = recoveryStatus == .preservationBlocked ? .recoveryBlocked : .recovery
+                replaceStatus(loadingPresentation, with: screen == .recoveryBlocked && onboarding != nil
+                              && snapshot.schemaReadiness == .ready ? nil : recoveryStatus)
             } else if snapshot.schemaReadiness != .ready || snapshot.configurationReadiness != .ready {
                 screen = .unavailable
                 // Keep the blocked service status visible without covering the walkthrough
@@ -1196,7 +1227,11 @@ final class SceneRouter: ObservableObject {
         case .success(let route):
             guard installReady else {
                 installation?.discard(route, in: sceneID)
-                apply(SceneRouterFailure.unavailable(operationID: nil, attemptID: nil))
+                if let recoveryStatus {
+                    setStatus(recoveryStatus)
+                } else {
+                    apply(SceneRouterFailure.unavailable(operationID: nil, attemptID: nil))
+                }
                 return
             }
             installTask = Task { @MainActor [weak self] in
@@ -1470,6 +1505,10 @@ final class SceneRouter: ObservableObject {
 }
 
 /// MainActor UI renders fixed choices and the owner-supplied typed provider disclosure.
+typealias ScopedAccountScreen = @MainActor (
+    _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
+) -> AccountView
+
 typealias ScopedIdentityScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
 ) -> IdentityView
@@ -1510,11 +1549,19 @@ typealias ScopedDiagnosticsScreen = @MainActor (
 
 struct SceneRouterView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var originFocused: Bool
     @StateObject private var router: SceneRouter
+    @StateObject private var support = SupportFeedbackModel()
+    @StateObject private var decisionFocus = SceneDecisionFocus()
+    @State private var focusReturnOrigin: UUID?
+    @State private var headingVisible = false
     @ObservedObject private var appearanceTheme: AppearanceThemeProjection
     @State private var displayedModal: SceneRouterModal?
     private let launchReason: LaunchReason
+    private let makeAccountScreen: ScopedAccountScreen?
     private let makeIdentityScreen: ScopedIdentityScreen?
     private let makePortalResourcesScreen: ScopedPortalResourcesScreen?
     private let makeCatalogScreen: ScopedCatalogScreen?
@@ -1539,6 +1586,7 @@ struct SceneRouterView: View {
         onboardingCompletion: (any OnboardingCompletionPort)? = nil,
         onboardingOwners: OnboardingOwnerPresentation? = nil,
         deepLinkInstallation: DeepLinkInstallation? = nil,
+        makeAccountScreen: ScopedAccountScreen? = nil,
         makeIdentityScreen: ScopedIdentityScreen? = nil,
         makePortalResourcesScreen: ScopedPortalResourcesScreen? = nil,
         makeCatalogScreen: ScopedCatalogScreen? = nil,
@@ -1561,6 +1609,7 @@ struct SceneRouterView: View {
             installation: deepLinkInstallation
         ))
         self.launchReason = launchReason
+        self.makeAccountScreen = makeAccountScreen
         self.makeIdentityScreen = makeIdentityScreen
         self.makePortalResourcesScreen = makePortalResourcesScreen
         self.makeCatalogScreen = makeCatalogScreen
@@ -1590,7 +1639,7 @@ struct SceneRouterView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                if let onboarding = router.onboarding {
+                if let onboarding = router.onboarding, router.screen != .recovery {
                     OnboardingSceneContent(model: onboarding) { rootContent }
                 } else {
                     rootContent
@@ -1620,13 +1669,15 @@ struct SceneRouterView: View {
                         .accessibilityLabel("Settings")
                         .accessibilityIdentifier("scene-router-settings")
                     }
-                    NavigationLink("Support", destination: SupportFeedbackAndLicensesView())
+                    NavigationLink("Support", destination: SupportFeedbackAndLicensesView(model: support))
                         .accessibilityIdentifier("scene-router-support")
                 }
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
-        .tint(appearanceTheme.color)
+        .environment(\.sceneDecisionFocus, decisionFocus)
+        .tint(appearanceTheme.controlTint(in: colorScheme, contrast: contrast))
+        .transaction { PresentationAccessibility.applyMotionPreference(reduceMotion, to: &$0) }
         .task(id: showsAppearance && scenePhase == .active) {
             guard showsAppearance, scenePhase == .active, let loadAppearance else { return }
             // The editor can surface an unavailable reader. Existing scenes retain their last
@@ -1642,14 +1693,24 @@ struct SceneRouterView: View {
                     Task { await router.dismissModal(displayedModal) }
                 }
             ),
-            onDismiss: { originFocused = true }
+            onDismiss: {
+                let origin = focusReturnOrigin
+                focusReturnOrigin = nil
+                guard scenePhase == .active else { return }
+                if !decisionFocus.restore(origin), headingVisible {
+                    originFocused = true
+                }
+            }
         ) { modal in
             switch modal {
             case .status(let presentation):
                 SceneStatusView(status: presentation.status, onClose: { Task { await router.dismissModal(modal) } }, onRetry: {
                     Task { await router.bootstrap(LaunchInput(sceneReason: .sceneConnection)) }
                 })
-                .onAppear { displayedModal = modal }
+                .onAppear {
+                    displayedModal = modal
+                    focusReturnOrigin = nil
+                }
             case .decision(let assignment):
                 SceneDecisionView(
                     request: assignment.request,
@@ -1665,13 +1726,20 @@ struct SceneRouterView: View {
                     },
                     onDismiss: { Task { await router.dismissModal(modal) } }
                 )
-                .onAppear { displayedModal = modal }
+                .onAppear {
+                    displayedModal = modal
+                    focusReturnOrigin = assignment.focusReturnOrigin
+                }
             }
         }
         .onAppear {
             Task { await router.start(phase: Self.map(scenePhase), launchReason: launchReason) }
         }
         .onChange(of: scenePhase) { phase in
+            if phase != .active {
+                focusReturnOrigin = nil
+                decisionFocus.clear()
+            }
             router.observeScenePhase(Self.map(phase))
         }
         .onOpenURL { url in
@@ -1695,98 +1763,108 @@ struct SceneRouterView: View {
 
     @ViewBuilder
     private var rootContent: some View {
-        VStack(spacing: 18) {
-            Text("byStore")
-                .font(.largeTitle.weight(.semibold))
-                .foregroundColor(Color("BrandDarkBlue"))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($originFocused)
-
-            switch router.screen {
-            case .loading:
-                ProgressView("Loading")
-                    .accessibilityIdentifier("scene-router-loading")
-            case .onboarding:
-                Label("Setup is required", systemImage: "info.circle")
-            case .empty:
-                Text("No staged action is open.")
-                    .foregroundColor(.secondary)
-            case .ready:
-                Text("Ready")
-            case .unavailable:
-                Label("Application services are unavailable", systemImage: "exclamationmark.triangle")
-                    .accessibilityIdentifier("scene-router-unavailable")
-            case .recovery:
-                Label("Recovery requires owner review", systemImage: "arrow.clockwise.circle")
-            case .failure:
-                Label("The request could not be completed", systemImage: "xmark.circle")
+        ScrollView {
+            VStack(spacing: 18) {
+                rootStatus
+                if ApplicationRoute.canPresentRoutes(from: router.screen) {
+                    VStack(spacing: 8) {
+                        ForEach(ApplicationRoute.allCases, id: \.self) { route in
+                            NavigationLink(destination: ownerDestination(route)) {
+                                Text(route.title)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(appearanceTheme.controlTint(in: colorScheme, contrast: contrast, style: .bordered))
+                            .accessibilityIdentifier(route.identifier)
+                        }
+                    }
+                }
+                if showsAppearance, let loadAppearance {
+                    NavigationLink("Appearance", destination: appearanceScreen(loadAppearance))
+                        .accessibilityIdentifier("scene-router-appearance")
+                }
             }
+            .frame(maxWidth: 520)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+    }
 
-            if let makeIdentityScreen, router.screen == .ready || router.screen == .empty {
-                NavigationLink("Signing identities", destination: makeIdentityScreen { [weak router] in
-                    router?.identityDecisionScene
-                })
-                .accessibilityIdentifier("scene-router-identities")
-            }
+    @ViewBuilder
+    private var rootStatus: some View {
+        Text("byStore")
+            .font(.largeTitle.weight(.semibold))
+            .foregroundStyle(.primary)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityFocused($originFocused)
+            .onAppear { headingVisible = true }
+            .onDisappear { headingVisible = false }
 
-            if let makePortalResourcesScreen, router.screen == .ready || router.screen == .empty {
-                NavigationLink("Developer Portal", destination: makePortalResourcesScreen { [weak router] in
-                    router?.identityDecisionScene
-                })
-                .accessibilityIdentifier("scene-router-developer-portal")
-            }
-
-            if let makeCatalogScreen, router.screen == .ready || router.screen == .empty {
-                NavigationLink("Browse", destination: makeCatalogScreen { [weak router] in
-                    router?.identityDecisionScene
-                })
-                .accessibilityIdentifier("scene-router-catalog")
-            }
-
-            if let makeInstalledAppsScreen, router.screen == .ready || router.screen == .empty {
-                NavigationLink("Installed Apps", destination: makeInstalledAppsScreen { [weak router] in
-                    router?.identityDecisionScene
-                })
-                .accessibilityIdentifier("scene-router-installed-apps")
-            }
-
-            if let makeDeviceSetupScreen, router.screen == .ready || router.screen == .empty || router.screen == .unavailable {
-                NavigationLink("Device Setup", destination: makeDeviceSetupScreen { [weak router] in
-                    router?.identityDecisionScene
-                })
-                .accessibilityIdentifier("scene-router-device-setup")
-            }
-
-            if let makeBackupManagementScreen, router.screen == .ready || router.screen == .empty {
-                NavigationLink("Backups & Transfer", destination: makeBackupManagementScreen({ [weak router] in
-                    router?.identityDecisionScene
-                }, backupDecision))
-                .accessibilityIdentifier("scene-router-backups")
-            }
-
-            if let makeDeveloperToolsScreen, router.screen == .ready || router.screen == .empty {
-                NavigationLink("Developer Tools", destination: makeDeveloperToolsScreen({ [weak router] in
-                    router?.identityDecisionScene
-                }, developerToolsDecision))
-                .accessibilityIdentifier("scene-router-developer-tools")
-            }
-
-            if showsAppearance, let loadAppearance {
-                NavigationLink("Appearance", destination: appearanceScreen(loadAppearance))
-                    .accessibilityIdentifier("scene-router-appearance")
-            }
-
-            if router.screen == .unavailable || isFailure(router.screen) {
-                Button("Retry") {
+        switch router.screen {
+        case .loading:
+            ProgressView("Loading")
+                .accessibilityIdentifier("scene-router-loading")
+        case .onboarding:
+            Label("Setup is required", systemImage: "info.circle")
+        case .empty:
+            Text("No staged action is open.")
+                .foregroundColor(.secondary)
+        case .ready:
+            Text("Ready")
+        case .unavailable:
+            Label("Application services are unavailable", systemImage: "exclamationmark.triangle")
+                .accessibilityIdentifier("scene-router-unavailable")
+        case .recovery, .recoveryBlocked:
+            let status = router.recoveryStatus ?? .recovery
+            Label(status.title, systemImage: "arrow.clockwise.circle")
+                .accessibilityIdentifier(router.screen == .recovery ? "scene-router-recovery" : "scene-router-recovery-blocked")
+            Text(status.message).foregroundStyle(.secondary)
+            if status.canRecheckRecovery {
+                Button("Recheck Recovery Status") {
                     Task { await router.bootstrap(LaunchInput(sceneReason: .sceneConnection)) }
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityHint("Reads the current application state again.")
+                .buttonStyle(.bordered)
             }
+        case .failure:
+            Label("The request could not be completed", systemImage: "xmark.circle")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(24)
-        .background(Color(uiColor: .systemGroupedBackground))
+
+        if router.screen == .unavailable || isFailure(router.screen) {
+            Button("Retry") {
+                Task { await router.bootstrap(LaunchInput(sceneReason: .sceneConnection)) }
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityHint("Reads the current application state again.")
+        }
+    }
+
+    @ViewBuilder
+    private func ownerDestination(_ route: ApplicationRoute) -> some View {
+        let scene: @MainActor @Sendable () -> IdentityDecisionScene? = { [weak router] in
+            guard let router, route.canPresentOwner(from: router.screen) else { return nil }
+            return router.identityDecisionScene
+        }
+        if route.canPresentOwner(from: router.screen) {
+            switch route {
+            case .catalog: composedRoute(route, makeCatalogScreen.map { $0(scene) })
+            case .installedApps: composedRoute(route, makeInstalledAppsScreen.map { $0(scene) })
+            case .accounts: composedRoute(route, makeAccountScreen.map { $0(scene) })
+            case .identities: composedRoute(route, makeIdentityScreen.map { $0(scene) })
+            case .portal: composedRoute(route, makePortalResourcesScreen.map { $0(scene) })
+            case .deviceSetup: composedRoute(route, makeDeviceSetupScreen.map { $0(scene) })
+            case .backups: composedRoute(route, makeBackupManagementScreen.map { $0(scene, backupDecision) })
+            case .developerTools: composedRoute(route, makeDeveloperToolsScreen.map { $0(scene, developerToolsDecision) })
+            }
+        } else {
+            UnavailableApplicationRoute(route: route)
+        }
+    }
+
+    @ViewBuilder
+    private func composedRoute<Screen: View>(_ route: ApplicationRoute, _ screen: Screen?) -> some View {
+        if let screen { screen } else { UnavailableApplicationRoute(route: route) }
     }
 
     private var settingsScene: @MainActor @Sendable () -> IdentityDecisionScene? {
@@ -1809,10 +1887,10 @@ struct SceneRouterView: View {
 
     private func settingsScreen(_ load: @escaping SettingsConfigurationLoader) -> SettingsView {
         SettingsView(load: load, scene: settingsScene, decide: preferenceDecision,
-                     appearance: showsAppearance ? loadAppearance.map { loader in { appearanceScreen(loader) } } : nil,
+                     appearance: loadAppearance.map { loader in { appearanceScreen(loader) } },
                      providers: makeProviderSettingsScreen.map { editor in { editor(settingsScene) } },
                      deviceSetup: makeDeviceSetupScreen.map { make in { make(settingsScene) } },
-                     diagnostics: makeDiagnosticsScreen.map { make in { make(settingsScene) } })
+                     diagnostics: makeDiagnosticsScreen.map { make in { make(settingsScene) } }, support: support)
     }
 
     private static func map(_ phase: ScenePhase) -> AppScenePhase {
@@ -1837,7 +1915,7 @@ private struct SceneDestinationView: View {
         VStack(spacing: 16) {
             Text(title)
                 .font(.title2.weight(.semibold))
-                .foregroundColor(Color("BrandDarkBlue"))
+                .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
             Text(message)
                 .foregroundColor(.secondary)
@@ -1850,7 +1928,7 @@ private struct SceneDestinationView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch route {
         case .preview: "Action preview"
         case .confirmation: "Confirmation required"
@@ -1858,7 +1936,7 @@ private struct SceneDestinationView: View {
         }
     }
 
-    private var message: String {
+    private var message: LocalizedStringKey {
         switch route {
         case .preview:
             "This staged action was opened for review. Navigation did not start an operation."
@@ -1873,7 +1951,7 @@ private struct SceneDestinationView: View {
 private struct DeepLinkOperationView: View {
     @State private var progress: DeepLinkInstallation.Progress
     @State private var reading = false
-    @State private var message: String?
+    @State private var message: LocalizedStringKey?
     let read: () async throws -> DeepLinkInstallation.Progress?
 
     init(initialProgress: DeepLinkInstallation.Progress, read: @escaping () async throws -> DeepLinkInstallation.Progress?) {
@@ -1885,7 +1963,7 @@ private struct DeepLinkOperationView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Installation status").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(progress.message)
+                Text(verbatim: progress.message)
                 if let message { Text(message).foregroundColor(.secondary) }
                 Button("Check original operation") {
                     reading = true
@@ -1915,35 +1993,39 @@ private struct SceneStatusView: View {
 
     var body: some View {
         NavigationView {
-            VStack(spacing: 20) {
-                Image(systemName: icon)
-                    .font(.system(size: 34, weight: .medium))
-                    .foregroundColor(Color("BrandBlue"))
-                    .accessibilityHidden(true)
-                Text(status.title)
-                    .font(.title2.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Text(status.message)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(.secondary)
-                if status == .loading {
-                    ProgressView()
-                        .accessibilityLabel("Loading application state")
+            ScrollView {
+                VStack(spacing: 20) {
+                    Image(systemName: icon)
+                        .font(.system(size: 34, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .accessibilityHidden(true)
+                    Text(status.title)
+                        .font(.title2.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(status.message)
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.secondary)
+                    if status == .loading {
+                        ProgressView()
+                            .accessibilityLabel("Loading application state")
+                    }
+                    if status.canRecheckRecovery || status == .unavailable || isFailure(status) {
+                        Button(status.canRecheckRecovery ? "Recheck Recovery Status" : "Retry", action: onRetry)
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("Close", role: .cancel, action: onClose)
+                        .keyboardShortcut(.cancelAction)
                 }
-                if status == .unavailable || isFailure(status) {
-                    Button("Retry", action: onRetry)
-                        .buttonStyle(.borderedProminent)
-                }
-                Button("Close", action: onClose)
-                    .foregroundColor(Color("BrandBlue"))
+                .padding(28)
+                .frame(maxWidth: .infinity)
             }
-            .padding(28)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(status.title)
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(StackNavigationViewStyle())
+        .background(PresentationKeyboardDismissal(dismiss: onClose).frame(width: 0, height: 0).accessibilityHidden(true))
+        .accessibilityAction(.escape, onClose)
         .accessibilityIdentifier("scene-router-status-sheet")
     }
 
@@ -1953,7 +2035,7 @@ private struct SceneStatusView: View {
         case .empty: "tray"
         case .onboarding: "info.circle"
         case .unavailable: "exclamationmark.triangle"
-        case .recovery: "arrow.clockwise.circle"
+        case .recovery, .preservationRequired, .preservationBlocked: "arrow.clockwise.circle"
         case .failure: "xmark.circle"
         }
     }
@@ -1964,7 +2046,7 @@ private struct SceneStatusView: View {
     }
 }
 
-private struct SceneDecisionView: View {
+struct SceneDecisionView: View {
     let request: DecisionRequest
     let providerDisclosure: RemoteProviderDisclosure?
     let identityDisclosure: IdentityDecisionDisclosure?
@@ -1975,7 +2057,7 @@ private struct SceneDecisionView: View {
     let developerToolsDisclosure: DeveloperToolsDisclosure?
     let onAnswer: (DecisionChoice) -> Void
     let onDismiss: () -> Void
-    @AccessibilityFocusState private var focusedChoice: DecisionChoice?
+    @AccessibilityFocusState private var focusedHeading: Bool
 
     var body: some View {
         NavigationView {
@@ -1987,9 +2069,11 @@ private struct SceneDecisionView: View {
                         .accessibilityHidden(true)
                     Text(identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title
                         ?? deepLinkDisclosure?.title ?? backupDisclosure?.title ?? developerToolsDisclosure?.title
-                        ?? "A decision is required")
+                        ?? String(localized: "A decision is required"))
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($focusedHeading)
+                        .accessibilityIdentifier("scene-decision-heading")
                     if let identityDisclosure {
                         ForEach(identityDisclosure.details, id: \.self) { detail in
                             Text(detail).multilineTextAlignment(.center)
@@ -2035,18 +2119,19 @@ private struct SceneDecisionView: View {
                             ? (identityDisclosure?.title ?? catalogDisclosure?.title ?? installedDisclosure?.title
                                ?? deepLinkDisclosure?.approvalTitle ?? backupDisclosure?.title
                                ?? developerToolsDisclosure?.approvalTitle
-                               ?? (providerDisclosure != nil ? "Confirm and approve" : choice.sceneLabel))
+                               ?? (providerDisclosure != nil ? String(localized: "Confirm and approve") : choice.sceneLabel))
                             : choice.sceneLabel
                         Button(label, role: destructive ? .destructive : nil) { onAnswer(choice) }
                             .buttonStyle(.borderedProminent)
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(label)
                             .accessibilityHint("Returns this choice to the requesting workflow for validation.")
-                            .accessibilityFocused($focusedChoice, equals: choice)
+                            .accessibilityIdentifier("scene-decision-choice-" + choice.rawValue)
                     }
-                    Button("Close without choosing", action: onDismiss)
-                        .foregroundColor(Color("BrandBlue"))
+                    Button("Close without choosing", role: .cancel, action: onDismiss)
+                        .keyboardShortcut(.cancelAction)
                         .accessibilityHint("Dismisses this prompt without returning an answer.")
+                        .accessibilityIdentifier("scene-decision-dismiss")
                 }
                 .padding(28)
                 .frame(maxWidth: .infinity)
@@ -2056,7 +2141,9 @@ private struct SceneDecisionView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(StackNavigationViewStyle())
-        .onAppear { focusedChoice = request.choices.first }
+        .onAppear { focusedHeading = true }
+        .background(PresentationKeyboardDismissal(dismiss: onDismiss).frame(width: 0, height: 0).accessibilityHidden(true))
+        .accessibilityAction(.escape, onDismiss)
         .accessibilityIdentifier("scene-router-decision-sheet")
     }
 }
@@ -2064,14 +2151,14 @@ private struct SceneDecisionView: View {
 private extension DecisionChoice {
     var sceneLabel: String {
         switch self {
-        case .approve: "Approve"
-        case .reject: "Reject"
-        case .continueOperation: "Continue"
-        case .cancelOperation: "Cancel operation"
-        case .retry: "Retry"
-        case .skip: "Skip"
-        case .deferOperation: "Not now"
-        case .chooseSupportedAlternative: "Choose another option"
+        case .approve: String(localized: "Approve")
+        case .reject: String(localized: "Reject")
+        case .continueOperation: String(localized: "Continue")
+        case .cancelOperation: String(localized: "Cancel operation")
+        case .retry: String(localized: "Retry")
+        case .skip: String(localized: "Skip")
+        case .deferOperation: String(localized: "Not now")
+        case .chooseSupportedAlternative: String(localized: "Choose another option")
         }
     }
 }

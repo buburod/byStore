@@ -27,9 +27,17 @@ enum BootDependencyResult: Sendable, CustomStringConvertible {
         }
         let ready = writerAdmitted && lifecycle.recovery == .complete && !lifecycle.recoveryReport.isPendingRecovery
             && restorationAvailable
-        // A preservation report is not an authoritative list of interrupted business jobs.
+        let recovery: LaunchRecoveryState
+        switch lifecycle.recovery {
+        case .complete: recovery = .complete
+        case .pending:
+            recovery = lifecycle.recoveryReport.hasUnresolvedWork ? .requiresReview : .observationBlocked
+        case .unavailable: recovery = .observationBlocked
+        }
+        // Preservation never synthesizes an interrupted business operation identity.
         return LaunchSnapshot(schemaReadiness: .ready, configurationReadiness: ready ? .ready : .notReady,
-                              interruptedOperationIDs: [], onboardingSteps: lifecycle.onboardingSteps)
+                              interruptedOperationIDs: [], onboardingSteps: lifecycle.onboardingSteps,
+                              recovery: recovery)
     }
 
     var description: String { "BootDependencyResult(<redacted>)" }

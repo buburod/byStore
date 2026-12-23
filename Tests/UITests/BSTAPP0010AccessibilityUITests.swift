@@ -12,7 +12,7 @@ final class BSTAPP0010AccessibilityUITests: XCTestCase {
         app.open(valid)
         let status = app.otherElements["scene-router-status-sheet"]
         XCTAssertTrue(status.waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts["The required application service is unavailable. No action was started."].exists)
+        XCTAssertTrue(app.staticTexts["Recovery check unavailable"].exists)
         XCTAssertFalse(app.buttons["Download for Review"].exists)
         XCTAssertFalse(app.buttons["Submit Installation"].exists)
         app.buttons["Close"].tap()

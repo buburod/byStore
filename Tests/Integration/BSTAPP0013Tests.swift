@@ -120,6 +120,42 @@ final class BSTAPP0013Tests: XCTestCase {
         XCTAssertEqual(browser.urls.count, 2)
     }
 
+    func testDispatchedBrowserHandoffSurvivesNavigationAndIsSceneLocal() throws {
+        let scene = makeModel()
+        let otherScene = makeModel()
+        let browser = SupportBrowserProbe()
+        let review = try scene.prepare(.issues)
+        try scene.answer(review.answer(.approve), canComposeMail: { false }, open: browser.open)
+
+        scene.leave()
+        XCTAssertEqual(scene.handoff, .openingBrowser)
+        XCTAssertNil(otherScene.handoff)
+        scene.setForeground(true)
+        assertFailure(.unavailable) { _ = try scene.prepare(.discord) }
+        browser.complete(true)
+        XCTAssertEqual(scene.handoff, .browserAccepted)
+        XCTAssertEqual(scene.handoffDestination, .issues)
+        XCTAssertEqual(browser.urls.count, 1)
+        XCTAssertNil(scene.failure)
+        XCTAssertNil(otherScene.handoff)
+    }
+
+    func testClaimedMailPreservesItsExactCallbackAcrossNavigation() throws {
+        let model = makeModel()
+        let browser = SupportBrowserProbe()
+        let review = try model.prepare(.email)
+        try model.answer(review.answer(.approve), canComposeMail: { true }, open: browser.open)
+        _ = try model.claimMail(review.id, available: true, version: "1.2")
+        model.leave()
+        XCTAssertEqual(model.handoff, .mailOpened)
+        model.finishMail(DecisionID(UUID()), cancelled: true)
+        XCTAssertEqual(model.mail?.id, review.id)
+        model.finishMail(review.id, cancelled: true)
+        XCTAssertNil(model.mail)
+        XCTAssertEqual(model.handoff, .cancelled)
+        XCTAssertTrue(browser.urls.isEmpty)
+    }
+
     func testMissingBrowserAcknowledgmentIsUnknownAndNeverRedispatches() async throws {
         let (ticks, expiry) = AsyncStream<Void>.makeStream()
         let model = makeModel(wait: { _ in

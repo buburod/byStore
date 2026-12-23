@@ -4,7 +4,6 @@ import ByStoreDomain
 struct CatalogView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: CatalogPresentationModel
-    @State private var search = ""
     @State private var sourceURL = ""
     @State private var trust: SourceTrustChoice = .metadataOnly
     private let context: CatalogBrowseContext?
@@ -37,7 +36,6 @@ struct CatalogView: View {
             if scenePhase == .active { model.appear(context) }
         }
         .onChange(of: context) { _ in
-            search = ""
             sourceURL = ""
             trust = .metadataOnly
         }
@@ -52,7 +50,8 @@ struct CatalogView: View {
     }
 
     private var browse: some View {
-        List {
+        let search = Binding(get: { model.searchText }, set: model.searchAction())
+        return List {
             if context == nil {
                 Label("The catalog is unavailable.", systemImage: "books.vertical")
                     .accessibilityIdentifier("catalog-context-unavailable")
@@ -79,7 +78,7 @@ struct CatalogView: View {
         }
         .navigationTitle("Browse")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, prompt: "Search apps")
+        .searchable(text: search, prompt: "Search apps")
         .accessibilityIdentifier("catalog-browse")
     }
 
@@ -115,10 +114,8 @@ struct CatalogView: View {
             })) {
                 ForEach(CatalogSort.allCases, id: \.self) { sort in Text(sort.title).tag(sort) }
             }
-            let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty, (try? CatalogText(trimmed)) == nil {
-                Text(trimmed.utf8.count > CatalogText.maximumUTF8Count
-                     ? "The search text is too long." : "Use plain text to search.")
+            if let issue = model.searchIssue {
+                Text(issue == .tooLong ? "The search text is too long." : "Use plain text to search.")
                     .foregroundColor(.secondary)
             }
         }
@@ -137,7 +134,9 @@ struct CatalogView: View {
                 Text("Previous catalog results").foregroundColor(.secondary)
             }
             if model.phase != .loading {
-                Button("Reload Browse", action: reload).accessibilityIdentifier("catalog-reload")
+                Button("Reload Browse", action: reload)
+                    .disabled(model.searchIssue != nil)
+                    .accessibilityIdentifier("catalog-reload")
             }
             actionStatus
         }
@@ -163,7 +162,7 @@ struct CatalogView: View {
     }
 
     @ViewBuilder
-    private func collection(_ title: String, keys: [SourceApplicationKey], snapshot: CatalogBrowseSnapshot) -> some View {
+    private func collection(_ title: LocalizedStringKey, keys: [SourceApplicationKey], snapshot: CatalogBrowseSnapshot) -> some View {
         if !keys.isEmpty {
             Section(title) {
                 ForEach(keys, id: \.self) { key in
@@ -209,7 +208,7 @@ struct CatalogView: View {
                     Button("Refresh Source") { _ = refresh() }
                         .disabled(source.observation.lastGoodRevision == nil || model.actionStatus.blocksMutation)
                     if model.hasDecisionPresenter {
-                        Button("Review Source Removal", role: .destructive) { _ = remove() }
+                        DecisionOriginButton("Review Source Removal", role: .destructive) { _ = remove() }
                             .disabled(model.phase != .ready || source.observation.freshness != .current
                                       || model.actionStatus.blocksMutation)
                     }
@@ -251,7 +250,7 @@ struct CatalogView: View {
                         Text("Metadata and release selection").tag(SourceTrustChoice.metadataAndReleaseSelection)
                     }
                     let add = model.addAction(preview, trust: trust)
-                    Button("Review Source Trust") { _ = add() }
+                    DecisionOriginButton("Review Source Trust") { _ = add() }
                         .disabled(model.actionStatus.blocksMutation)
                 } else if preview.validation.isAdmissible {
                     Text("Adding sources is unavailable in this session.").foregroundColor(.secondary)
@@ -343,10 +342,10 @@ private struct CatalogApplicationDetail: View {
 }
 
 private struct LabeledCatalogValue: View {
-    let title: String
+    let title: LocalizedStringKey
     let detail: String
 
-    init(_ title: String, _ detail: String) {
+    init(_ title: LocalizedStringKey, _ detail: String) {
         self.title = title
         self.detail = detail
     }
@@ -363,9 +362,9 @@ private struct LabeledCatalogValue: View {
 private extension SourceTrustChoice {
     var catalogTitle: String {
         switch self {
-        case .metadataOnly: "Metadata only"
-        case .metadataAndReleaseSelection: "Metadata and release selection"
-        case .blocked: "Blocked"
+        case .metadataOnly: String(localized: "Metadata only")
+        case .metadataAndReleaseSelection: String(localized: "Metadata and release selection")
+        case .blocked: String(localized: "Blocked")
         }
     }
 }
@@ -373,18 +372,18 @@ private extension SourceTrustChoice {
 private extension SourceValidationCode {
     var catalogMessage: String {
         switch self {
-        case .unsupportedSchema: "This source format is unsupported."
-        case .missingRequiredField: "Required source information is missing."
-        case .malformedIdentifier: "A source identifier is invalid."
-        case .duplicateIdentifier: "The source contains duplicate identifiers."
-        case .invalidURL: "The source contains an invalid address."
-        case .invalidDigest: "An artifact digest is invalid."
-        case .invalidSize: "An artifact size is invalid."
-        case .invalidOperatingSystemRange: "An operating system range is invalid."
-        case .blockedSource: "The catalog owner has blocked this source."
-        case .unsupportedPlatform: "The source contains an unsupported platform."
-        case .unknownOptionalField: "An optional field was unrecognized."
-        case .contentLimitExceeded: "The source exceeds the accepted content limit."
+        case .unsupportedSchema: String(localized: "This source format is unsupported.")
+        case .missingRequiredField: String(localized: "Required source information is missing.")
+        case .malformedIdentifier: String(localized: "A source identifier is invalid.")
+        case .duplicateIdentifier: String(localized: "The source contains duplicate identifiers.")
+        case .invalidURL: String(localized: "The source contains an invalid address.")
+        case .invalidDigest: String(localized: "An artifact digest is invalid.")
+        case .invalidSize: String(localized: "An artifact size is invalid.")
+        case .invalidOperatingSystemRange: String(localized: "An operating system range is invalid.")
+        case .blockedSource: String(localized: "The catalog owner has blocked this source.")
+        case .unsupportedPlatform: String(localized: "The source contains an unsupported platform.")
+        case .unknownOptionalField: String(localized: "An optional field was unrecognized.")
+        case .contentLimitExceeded: String(localized: "The source exceeds the accepted content limit.")
         }
     }
 }

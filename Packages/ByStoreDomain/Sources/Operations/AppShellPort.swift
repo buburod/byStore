@@ -40,10 +40,19 @@ public enum OnboardingStep: String, CaseIterable, Hashable, Sendable {
     case completion
 }
 
+/// Redacted recovery observation for this launch. It carries no authority to retry effects.
+public enum LaunchRecoveryState: Hashable, Sendable {
+    case notObserved
+    case complete
+    case requiresReview
+    case observationBlocked
+}
+
 /// Snapshot of startup readiness and non-secret restoration work.
 public struct LaunchSnapshot: Hashable, Sendable {
     public let schemaReadiness: LaunchReadiness
     public let configurationReadiness: LaunchReadiness
+    public let recovery: LaunchRecoveryState
     public let interruptedOperationIDs: [OperationID]
     public let onboardingSteps: [OnboardingStep]
 
@@ -51,10 +60,12 @@ public struct LaunchSnapshot: Hashable, Sendable {
         schemaReadiness: LaunchReadiness,
         configurationReadiness: LaunchReadiness,
         interruptedOperationIDs: [OperationID],
-        onboardingSteps: [OnboardingStep]
+        onboardingSteps: [OnboardingStep],
+        recovery: LaunchRecoveryState = .notObserved
     ) {
         self.schemaReadiness = schemaReadiness
         self.configurationReadiness = configurationReadiness
+        self.recovery = recovery
         self.interruptedOperationIDs = interruptedOperationIDs
         self.onboardingSteps = onboardingSteps
     }

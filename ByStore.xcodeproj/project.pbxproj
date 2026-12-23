@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A02900000000000000000001 /* PresentationFoundations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000011 /* PresentationFoundations.swift */; };
+		A02900000000000000000002 /* BSTAPP0029Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000012 /* BSTAPP0029Tests.swift */; };
+		A02900000000000000000003 /* BSTAPP0029AccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000013 /* BSTAPP0029AccessibilityUITests.swift */; };
+		A02900000000000000000004 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000014 /* Localizable.xcstrings */; };
 		A02800000000000000000001 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02800000000000000000011 /* DiagnosticsView.swift */; };
 		A02800000000000000000002 /* DiagnosticsPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02800000000000000000012 /* DiagnosticsPresentation.swift */; };
 		A02800000000000000000003 /* BSTAPP0028Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02800000000000000000013 /* BSTAPP0028Tests.swift */; };
@@ -185,6 +189,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A02900000000000000000011 /* PresentationFoundations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationFoundations.swift; sourceTree = "<group>"; };
+		A02900000000000000000012 /* BSTAPP0029Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTAPP0029Tests.swift; path = "Tests/UI/BSTAPP0029Tests.swift"; sourceTree = SOURCE_ROOT; };
+		A02900000000000000000013 /* BSTAPP0029AccessibilityUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTAPP0029AccessibilityUITests.swift; sourceTree = "<group>"; };
+		A02900000000000000000014 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		A02800000000000000000011 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiagnosticsView.swift; path = "Apps/ByStore/Features/Diagnostics/DiagnosticsView.swift"; sourceTree = SOURCE_ROOT; };
 		A02800000000000000000012 /* DiagnosticsPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiagnosticsPresentation.swift; path = "Apps/ByStore/Features/Diagnostics/DiagnosticsPresentation.swift"; sourceTree = SOURCE_ROOT; };
 		A02800000000000000000013 /* BSTAPP0028Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTAPP0028Tests.swift; path = "Tests/UI/BSTAPP0028Tests.swift"; sourceTree = SOURCE_ROOT; };
@@ -473,6 +481,7 @@
 				A01400000000000000000013 /* BSTAPP0014Tests.swift */,
 				A02700000000000000000013 /* BSTAPP0027Tests.swift */,
 				A02800000000000000000013 /* BSTAPP0028Tests.swift */,
+				A02900000000000000000012 /* BSTAPP0029Tests.swift */,
 				A01400000000000000000012 /* DeviceAcceptancePreflight.swift */,
 				A01400000000000000000011 /* DeviceAcceptanceHarness.swift */,
 				A03800000000000000000008 /* BSTAPP0038Tests.swift */,
@@ -517,6 +526,7 @@
 			children = (
 				0AD1789D6953DAE1A8B5CEBA /* ByStoreApp.swift */,
 				F015AA020000000000000002 /* SceneRouter.swift */,
+				A02900000000000000000011 /* PresentationFoundations.swift */,
 				A05C00000000000000000015 /* AppComposition.swift */,
 				A06C00000000000000000003 /* AppShellLifecycle.swift */,
 				A07C00000000000000000003 /* FirstLaunchIdentityHygiene.swift */,
@@ -564,6 +574,7 @@
 				A01300000000000000000013 /* BSTAPP0013AccessibilityUITests.swift */,
 				A02700000000000000000014 /* BSTAPP0027AccessibilityUITests.swift */,
 				A02800000000000000000014 /* BSTAPP0028AccessibilityUITests.swift */,
+				A02900000000000000000013 /* BSTAPP0029AccessibilityUITests.swift */,
 				A09AC0000000000000000002 /* BSTAPP0009AccessibilityUITests.swift */,
 				A10AC0000000000000000002 /* BSTAPP0010AccessibilityUITests.swift */,
 			);
@@ -647,6 +658,7 @@
 			isa = PBXGroup;
 			children = (
 				A03800000000000000000001 /* Assets.xcassets */,
+				A02900000000000000000014 /* Localizable.xcstrings */,
 				A0120000000000000000000A /* byStore-grayscale-1024.png */,
 				A01300000000000000000014 /* LICENSE */,
 				A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */,
@@ -846,6 +858,7 @@
 			knownRegions = (
 				en,
 				Base,
+				"pt-PT",
 			);
 			mainGroup = 8787F8BFC0A2A4460226C240;
 			minimizedProjectReferenceProxies = 0;
@@ -886,6 +899,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A03800000000000000000201 /* Assets.xcassets in Resources */,
+				A02900000000000000000004 /* Localizable.xcstrings in Resources */,
 				A01200000000000000000009 /* byStore-grayscale-1024.png in Resources */,
 				A01300000000000000000004 /* LICENSE in Resources */,
 				A01300000000000000000005 /* THIRD_PARTY_NOTICES.md in Resources */,
@@ -978,6 +992,7 @@
 				A02600000000000000000008 /* BSTAPP0026Tests.swift in Sources */,
 				A02700000000000000000003 /* BSTAPP0027Tests.swift in Sources */,
 				A02800000000000000000003 /* BSTAPP0028Tests.swift in Sources */,
+				A02900000000000000000002 /* BSTAPP0029Tests.swift in Sources */,
 				A01100000000000000000004 /* BSTAPP0011Tests.swift in Sources */,
 				A01200000000000000000003 /* BSTAPP0012Tests.swift in Sources */,
 				A01300000000000000000002 /* BSTAPP0013Tests.swift in Sources */,
@@ -1002,6 +1017,7 @@
 			files = (
 				6F2528527544DAA1101502D8 /* ByStoreApp.swift in Sources */,
 				F015AA010000000000000001 /* SceneRouter.swift in Sources */,
+				A02900000000000000000001 /* PresentationFoundations.swift in Sources */,
 				D017A0000000000000000002 /* ProviderSettingsView.swift in Sources */,
 				A02700000000000000000001 /* SettingsView.swift in Sources */,
 				A02800000000000000000001 /* DiagnosticsView.swift in Sources */,
@@ -1061,6 +1077,7 @@
 				A01300000000000000000003 /* BSTAPP0013AccessibilityUITests.swift in Sources */,
 				A02700000000000000000004 /* BSTAPP0027AccessibilityUITests.swift in Sources */,
 				A02800000000000000000004 /* BSTAPP0028AccessibilityUITests.swift in Sources */,
+				A02900000000000000000003 /* BSTAPP0029AccessibilityUITests.swift in Sources */,
 				A09AC0000000000000000001 /* BSTAPP0009AccessibilityUITests.swift in Sources */,
 				A10AC0000000000000000001 /* BSTAPP0010AccessibilityUITests.swift in Sources */,
 			);

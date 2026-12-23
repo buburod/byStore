@@ -5,8 +5,47 @@ import SwiftUI
 typealias AppearanceConfigurationLoader = @Sendable () async throws -> AppearanceThemeConfiguration
 
 extension AppearanceThemeProjection {
-    var color: Color {
-        current?.tint.flatMap { Color(appearanceHex: $0.value) } ?? Color(M01Settings.defaultThemeAssetName)
+    func controlTint(in scheme: ColorScheme, contrast: ColorSchemeContrast,
+                     style: AppearanceControlContrast.Style = .mixed) -> Color? {
+        guard let tint = current?.tint,
+              AppearanceControlContrast.canTintControls(tint.value, scheme: scheme, contrast: contrast, style: style) else {
+            return nil
+        }
+        return Color(appearanceHex: tint.value)
+    }
+}
+
+enum AppearanceControlContrast {
+    enum Style { case mixed, bordered }
+
+    static func canTintControls(_ hex: String, scheme: ColorScheme, contrast: ColorSchemeContrast,
+                                style: Style = .mixed) -> Bool {
+        guard contrast == .standard, hex.count == 6 || (hex.count == 8 && hex.suffix(2).uppercased() == "FF"),
+              let rgb = UInt32(hex.prefix(6), radix: 16) else { return false }
+        let tint = luminance(red: Int(rgb >> 16), green: Int((rgb >> 8) & 255), blue: Int(rgb & 255))
+        // Check window and grouped surfaces, plus white labels on prominent native buttons.
+        let surfaces = scheme == .dark ? [0, 28] : [255, 242]
+        switch style {
+        case .mixed:
+            return ratio(tint, 1) >= 4.5 && surfaces.allSatisfy {
+                ratio(tint, luminance(red: $0, green: $0, blue: $0)) >= 4.5
+            }
+        case .bordered:
+            // Leave room for the native style's subtle tint behind its label.
+            return surfaces.allSatisfy { ratio(tint, luminance(red: $0, green: $0, blue: $0)) >= 6 }
+        }
+    }
+
+    private static func ratio(_ a: Double, _ b: Double) -> Double {
+        (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    private static func luminance(red: Int, green: Int, blue: Int) -> Double {
+        func linear(_ component: Int) -> Double {
+            let value = Double(component) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 }
 
@@ -24,7 +63,7 @@ private extension Color {
 @MainActor
 struct AppearanceSettingsView: View {
     private struct Preset: Identifiable {
-        let name: String
+        let name: LocalizedStringKey
         let hex: String
         var id: String { hex }
     }
@@ -41,6 +80,8 @@ struct AppearanceSettingsView: View {
     let scene: @MainActor @Sendable () -> IdentityDecisionScene?
     let decide: @MainActor @Sendable (DecisionRequest, IdentityDecisionScene, IdentityDecisionValidity) async throws -> DecisionAnswer
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var theme: AppearanceTheme?
     @State private var draft = ""
     @State private var themeStatus: String?
@@ -67,15 +108,20 @@ struct AppearanceSettingsView: View {
                 if draft.isEmpty || editedTint != nil {
                     ThemeColorPreview(color: editedTint.flatMap { Color(appearanceHex: $0.value) }
                                       ?? Color(M01Settings.defaultThemeAssetName))
+                    if let editedTint,
+                       !AppearanceControlContrast.canTintControls(editedTint.value, scheme: colorScheme, contrast: contrast) {
+                        Text("Controls use the system tint for readability.")
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                Button("Save Tint") {
+                DecisionOriginButton("Save Tint") {
                     if let tint = editedTint { save(tint) }
                 }
                 .disabled(theme == nil || saveTask != nil || needsThemeReadback || editedTint == nil
-                          || editedTint == theme?.tint)
+                          || editedTint == theme?.tint || scene() == nil)
                 .accessibilityIdentifier("appearance-save-tint")
-                Button("Restore Original Tint") { save(nil) }
-                    .disabled(theme?.tint == nil || saveTask != nil || needsThemeReadback)
+                DecisionOriginButton("Restore Original Tint") { save(nil) }
+                    .disabled(theme?.tint == nil || saveTask != nil || needsThemeReadback || scene() == nil)
                 if let themeStatus {
                     Text(themeStatus).foregroundStyle(.secondary)
                     if needsThemeReadback || theme == nil {
@@ -146,7 +192,7 @@ struct AppearanceSettingsView: View {
                     draft = current.tint?.value ?? ""
                 } else {
                     needsThemeReadback = true
-                    themeStatus = "The tint was saved. Reload to verify the current appearance."
+                    themeStatus = String(localized: "The tint was saved. Reload to verify the current appearance.")
                 }
             } catch {
                 guard presentation == origin, scene() == active, !Task.isCancelled else { return }
@@ -160,12 +206,12 @@ struct AppearanceSettingsView: View {
 
     private func message(for error: any Error) -> String {
         switch (error as? Failure)?.code {
-        case .invalidInput: "Enter a six-digit RGB or eight-digit RGBA color."
-        case .userRejected, .cancelled: "The change was cancelled."
-        case .deadlineExceeded: "The request expired. Check the current selection before trying again."
-        case .staleGeneration: "The saved appearance changed. Reload and review it."
-        case .partialEffect, .unknownOutcome: "The change needs verification."
-        default: "The appearance change could not be completed."
+        case .invalidInput: String(localized: "Enter a six-digit RGB or eight-digit RGBA color.")
+        case .userRejected, .cancelled: String(localized: "The change was cancelled.")
+        case .deadlineExceeded: String(localized: "The request expired. Check the current selection before trying again.")
+        case .staleGeneration: String(localized: "The saved appearance changed. Reload and review it.")
+        case .partialEffect, .unknownOutcome: String(localized: "The change needs verification.")
+        default: String(localized: "The appearance change could not be completed.")
         }
     }
 }

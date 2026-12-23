@@ -1,0 +1,7097 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@": {
+      "extractionState": "manual"
+    },
+    "%@ bytes": {
+      "extractionState": "manual"
+    },
+    "%@ expanded bytes": {
+      "extractionState": "manual"
+    },
+    "%@ · Event %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Event %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Evento %2$lld"
+          }
+        }
+      }
+    },
+    "%@, %@": {
+      "extractionState": "manual"
+    },
+    "%@: %lld": {
+      "extractionState": "manual"
+    },
+    "%@: confirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: confirmed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: confirmado"
+          }
+        }
+      }
+    },
+    "%@: pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: pending"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: pendente"
+          }
+        }
+      }
+    },
+    "%lld bundle components": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld bundle component"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld bundle components"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld componente do pacote"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld componentes do pacote"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld by %lld pixels": {
+      "extractionState": "manual"
+    },
+    "%lld items selected": {
+      "comment": "Number of files or folders selected in protected storage.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item selected"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items selected"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item selecionado"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens selecionados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld data locations captured": {
+      "extractionState": "manual"
+    },
+    "%lld requested entitlements": {
+      "extractionState": "manual"
+    },
+    "%lld resources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld resource"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld resources"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld recurso"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld recursos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld selected items. The owner will review the exact request.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item selected. The owner will review the exact request."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items selected. The owner will review the exact request."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item selecionado. O serviço responsável irá rever o pedido."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens selecionados. O serviço responsável irá rever o pedido."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld top-level keys": {
+      "extractionState": "manual"
+    },
+    "%lld × %lld pixels": {
+      "extractionState": "manual"
+    },
+    "A conflicting item exists. Choose a different name or selection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conflicting item exists. Choose a different name or selection."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já existe um elemento em conflito. Escolha outro nome ou elemento."
+          }
+        }
+      }
+    },
+    "A custom icon is saved.": {
+      "extractionState": "manual"
+    },
+    "A decision is required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A decision is required"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É necessário tomar uma decisão"
+          }
+        }
+      }
+    },
+    "A protected candidate is ready for owner review. Your current account stays in place.": {
+      "extractionState": "manual"
+    },
+    "A public certificate is not, by itself, a usable signing identity.": {
+      "extractionState": "manual"
+    },
+    "A saved registry row is not provider trust or active selection. Remote activation requires the M04 owner to present its exact operator disclosure and collect foreground consent.": {
+      "extractionState": "manual"
+    },
+    "A source identifier is invalid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A source identifier is invalid."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um identificador da fonte é inválido."
+          }
+        }
+      }
+    },
+    "A trusted pairing record lets byStore talk to your device. Use a record from your own device and keep it private.": {
+      "extractionState": "manual"
+    },
+    "A verified connection owner is required to manage protected network settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verified connection owner is required to manage protected network settings."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É necessário um serviço de ligação verificado para gerir as definições de rede protegidas."
+          }
+        }
+      }
+    },
+    "Account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta"
+          }
+        }
+      }
+    },
+    "Account actions": {
+      "extractionState": "manual"
+    },
+    "Account and team": {
+      "extractionState": "manual"
+    },
+    "Account controls": {
+      "extractionState": "manual"
+    },
+    "Account credentials are always removed by the account owner.": {
+      "extractionState": "manual"
+    },
+    "Account repair": {
+      "extractionState": "manual"
+    },
+    "Account repair is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Account status": {
+      "extractionState": "manual"
+    },
+    "Account switching is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Account Transfer": {
+      "extractionState": "manual"
+    },
+    "Accounts": {
+      "extractionState": "manual"
+    },
+    "Action preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização da ação"
+          }
+        }
+      }
+    },
+    "Active": {
+      "extractionState": "manual"
+    },
+    "Add a source": {
+      "extractionState": "manual"
+    },
+    "Add source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add source"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar fonte"
+          }
+        }
+      }
+    },
+    "Add to unsaved registry candidate": {
+      "extractionState": "manual"
+    },
+    "Adding sources is unavailable in this session.": {
+      "extractionState": "manual"
+    },
+    "Alert permission is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Alert permission observed.": {
+      "extractionState": "manual"
+    },
+    "Alerts": {
+      "extractionState": "manual"
+    },
+    "All Categories": {
+      "extractionState": "manual"
+    },
+    "All Sources": {
+      "extractionState": "manual"
+    },
+    "All Tracks": {
+      "extractionState": "manual"
+    },
+    "Allow metadata and release selection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow metadata and release selection."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir metadados e seleção de versões."
+          }
+        }
+      }
+    },
+    "Allow metadata only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow metadata only."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir apenas metadados."
+          }
+        }
+      }
+    },
+    "An action the owner already committed keeps its outcome.": {
+      "extractionState": "manual"
+    },
+    "An already selected release remains bound to its original download.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An already selected release remains bound to its original download."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma versão já selecionada continua associada ao descarregamento original."
+          }
+        }
+      }
+    },
+    "An artifact digest is invalid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An artifact digest is invalid."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A soma de verificação de um artefacto é inválida."
+          }
+        }
+      }
+    },
+    "An artifact size is invalid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An artifact size is invalid."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tamanho de um artefacto é inválido."
+          }
+        }
+      }
+    },
+    "An interrupted operation needs review by its owning workflow. No recovery action was started.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An interrupted operation needs review by its owning workflow. No recovery action was started."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma operação interrompida tem de ser revista pelo serviço responsável. Nenhuma ação de recuperação foi iniciada."
+          }
+        }
+      }
+    },
+    "An operating system range is invalid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An operating system range is invalid."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um intervalo de versões do sistema operativo é inválido."
+          }
+        }
+      }
+    },
+    "An optional field was unrecognized.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An optional field was unrecognized."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um campo opcional não foi reconhecido."
+          }
+        }
+      }
+    },
+    "Anisette & SideSign": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anisette & SideSign"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anisette e SideSign"
+          }
+        }
+      }
+    },
+    "Anisette configuration": {
+      "extractionState": "manual"
+    },
+    "App actions": {
+      "extractionState": "manual"
+    },
+    "App Data": {
+      "extractionState": "manual"
+    },
+    "App Details": {
+      "extractionState": "manual"
+    },
+    "App Extension": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Extension"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensão da app"
+          }
+        }
+      }
+    },
+    "App Icon": {
+      "extractionState": "manual"
+    },
+    "App unavailable": {
+      "extractionState": "manual"
+    },
+    "Appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparência"
+          }
+        }
+      }
+    },
+    "Appearance & App Icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance & App Icon"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparência e ícone da app"
+          }
+        }
+      }
+    },
+    "Append team ID for this operation": {
+      "extractionState": "manual"
+    },
+    "Append the team ID": {
+      "extractionState": "manual"
+    },
+    "Apple Account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Account"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta Apple"
+          }
+        }
+      }
+    },
+    "Apple Account email": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Account email"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-mail da Conta Apple"
+          }
+        }
+      }
+    },
+    "Apple Accounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Accounts"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contas Apple"
+          }
+        }
+      }
+    },
+    "Application": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Application"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicação"
+          }
+        }
+      }
+    },
+    "Application services are unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Application services are unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os serviços da app estão indisponíveis"
+          }
+        }
+      }
+    },
+    "Apply Selection": {
+      "extractionState": "manual"
+    },
+    "Approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprovar"
+          }
+        }
+      }
+    },
+    "Available after startup.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available after startup."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponível depois do arranque."
+          }
+        }
+      }
+    },
+    "Available Profiles": {
+      "extractionState": "manual"
+    },
+    "Back": {
+      "extractionState": "manual"
+    },
+    "Back to Installed Apps": {
+      "extractionState": "manual"
+    },
+    "Backend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backend"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serviço de suporte"
+          }
+        }
+      }
+    },
+    "Backend Capability": {
+      "extractionState": "manual"
+    },
+    "Background Refresh Apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background Refresh Apps"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar apps em segundo plano"
+          }
+        }
+      }
+    },
+    "Backup App Data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup App Data"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar cópia de segurança dos dados da app"
+          }
+        }
+      }
+    },
+    "Backup Operation": {
+      "extractionState": "manual"
+    },
+    "Backups & Transfer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups & Transfer"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópias de segurança e transferência"
+          }
+        }
+      }
+    },
+    "Backups and transfers require the backup service for the current app and device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups and transfers require the backup service for the current app and device."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As cópias de segurança e as transferências requerem o serviço de cópias de segurança da app e do dispositivo atuais."
+          }
+        }
+      }
+    },
+    "Blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocked"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado"
+          }
+        }
+      }
+    },
+    "Blue": {
+      "extractionState": "manual"
+    },
+    "Browse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explorar"
+          }
+        }
+      }
+    },
+    "Browse apps": {
+      "extractionState": "manual"
+    },
+    "Browsing requires the catalog service for the current scope.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browsing requires the catalog service for the current scope."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para explorar, é necessário que o serviço de catálogo esteja disponível no contexto atual."
+          }
+        }
+      }
+    },
+    "Bundle Customization": {
+      "extractionState": "manual"
+    },
+    "Bundle identifier": {
+      "extractionState": "manual"
+    },
+    "Bundle Manifest": {
+      "extractionState": "manual"
+    },
+    "Bundle Resources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bundle Resources"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recursos do pacote"
+          }
+        }
+      }
+    },
+    "Bundles": {
+      "extractionState": "manual"
+    },
+    "byStore": {
+      "extractionState": "manual"
+    },
+    "byStore could not confirm what was saved. Check saved completion before trying again.": {
+      "extractionState": "manual"
+    },
+    "byStore License": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "byStore License"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licença do byStore"
+          }
+        }
+      }
+    },
+    "Cache App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar a app em cache"
+          }
+        }
+      }
+    },
+    "Cache Resigned Metadata": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Resigned Metadata"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar em cache os metadados da nova assinatura"
+          }
+        }
+      }
+    },
+    "Cache Signing Cert": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Signing Cert"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar o certificado de assinatura em cache"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Cancel Editing": {
+      "extractionState": "manual"
+    },
+    "Cancel Import": {
+      "extractionState": "manual"
+    },
+    "Cancel operation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel operation"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar operação"
+          }
+        }
+      }
+    },
+    "Cancel Pairing": {
+      "extractionState": "manual"
+    },
+    "Cancel Remaining Work": {
+      "extractionState": "manual"
+    },
+    "Cancel Review": {
+      "extractionState": "manual"
+    },
+    "Cancel verification": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel verification"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar verificação"
+          }
+        }
+      }
+    },
+    "Cancel Wireless Pairing": {
+      "extractionState": "manual"
+    },
+    "Category": {
+      "extractionState": "manual"
+    },
+    "Certificate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificate"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificado"
+          }
+        }
+      }
+    },
+    "Certificate reads remain available when the Portal cannot establish revocation eligibility.": {
+      "extractionState": "manual"
+    },
+    "Change App Icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change App Icon"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar o ícone da app"
+          }
+        }
+      }
+    },
+    "Change cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change cancelled."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alteração cancelada."
+          }
+        }
+      }
+    },
+    "Changing app icon": {
+      "extractionState": "manual"
+    },
+    "Check Alert Permission": {
+      "extractionState": "manual"
+    },
+    "Check Current Icon": {
+      "extractionState": "manual"
+    },
+    "Check Health": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Health"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar estado"
+          }
+        }
+      }
+    },
+    "Check Image Plan": {
+      "extractionState": "manual"
+    },
+    "Check Mail before trying again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Mail before trying again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifique o Mail antes de tentar novamente."
+          }
+        }
+      }
+    },
+    "Check Original Attempt": {
+      "extractionState": "manual"
+    },
+    "Check Original Export Outcome": {
+      "extractionState": "manual"
+    },
+    "Check original operation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check original operation"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar a operação original"
+          }
+        }
+      }
+    },
+    "Check Original Outcome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Original Outcome"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar o resultado original"
+          }
+        }
+      }
+    },
+    "Check Owner Status": {
+      "extractionState": "manual"
+    },
+    "Check Prerequisites": {
+      "extractionState": "manual"
+    },
+    "Check saved completion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check saved completion"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar o estado da configuração"
+          }
+        }
+      }
+    },
+    "Check session status": {
+      "extractionState": "manual"
+    },
+    "Check Transfer with Owner": {
+      "extractionState": "manual"
+    },
+    "Check your browser before opening the link again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your browser before opening the link again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifique o navegador antes de voltar a abrir a ligação."
+          }
+        }
+      }
+    },
+    "Checking onboarding": {
+      "extractionState": "manual"
+    },
+    "Checking saved compatibility entries.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking saved compatibility entries."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificar as entradas de compatibilidade guardadas."
+          }
+        }
+      }
+    },
+    "Checking settings": {
+      "extractionState": "manual"
+    },
+    "Checking source": {
+      "extractionState": "manual"
+    },
+    "Checking with the owner": {
+      "extractionState": "manual"
+    },
+    "Checks this profile for the selected bundle.": {
+      "extractionState": "manual"
+    },
+    "Choose": {
+      "extractionState": "manual"
+    },
+    "Choose a log source.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a log source."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleciona uma fonte de registos."
+          }
+        }
+      }
+    },
+    "Choose a policy": {
+      "extractionState": "manual"
+    },
+    "Choose a verified account and team in Accounts.": {
+      "extractionState": "manual"
+    },
+    "Choose another option": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another option"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher outra opção"
+          }
+        }
+      }
+    },
+    "Choose another PKCS#12 file": {
+      "extractionState": "manual"
+    },
+    "Choose Icon Image": {
+      "extractionState": "manual"
+    },
+    "Choose one of the actions offered by the requesting workflow. It will validate your answer before acting.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose one of the actions offered by the requesting workflow. It will validate your answer before acting."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe uma das ações apresentadas. O serviço que fez o pedido valida a resposta antes de agir."
+          }
+        }
+      }
+    },
+    "Choose Pairing File": {
+      "extractionState": "manual"
+    },
+    "Choose Protected Account Transfer": {
+      "extractionState": "manual"
+    },
+    "Clean Staged App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean Staged App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar a app preparada"
+          }
+        }
+      }
+    },
+    "Clear App Cache": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear App Cache"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar a cache da app"
+          }
+        }
+      }
+    },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar"
+          }
+        }
+      }
+    },
+    "Close Details": {
+      "extractionState": "manual"
+    },
+    "Close Image Preview": {
+      "extractionState": "manual"
+    },
+    "Close preview": {
+      "extractionState": "manual"
+    },
+    "Close replay": {
+      "extractionState": "manual"
+    },
+    "Close Review": {
+      "extractionState": "manual"
+    },
+    "Close Transfer Review": {
+      "extractionState": "manual"
+    },
+    "Close without choosing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close without choosing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar sem escolher"
+          }
+        }
+      }
+    },
+    "Collapsed": {
+      "extractionState": "manual"
+    },
+    "Community": {
+      "extractionState": "manual"
+    },
+    "Compatibility": {
+      "extractionState": "manual"
+    },
+    "Compatibility has not been checked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compatibility has not been checked."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A compatibilidade ainda não foi verificada."
+          }
+        }
+      }
+    },
+    "Complete": {
+      "extractionState": "manual"
+    },
+    "Compose Email": {
+      "extractionState": "manual"
+    },
+    "Configuration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuração"
+          }
+        }
+      }
+    },
+    "Configuration editor mode": {
+      "extractionState": "manual"
+    },
+    "Confirm and approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm and approve"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar e aprovar"
+          }
+        }
+      }
+    },
+    "Confirm Settings Change": {
+      "extractionState": "manual"
+    },
+    "Confirm sign out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm sign out"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar fim da sessão"
+          }
+        }
+      }
+    },
+    "Confirm Wireless Pairing": {
+      "extractionState": "manual"
+    },
+    "Confirm with Backup Owner": {
+      "extractionState": "manual"
+    },
+    "Confirm with Operation Owner": {
+      "extractionState": "manual"
+    },
+    "Confirmation required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmation required"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmação necessária"
+          }
+        }
+      }
+    },
+    "Confirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmado"
+          }
+        }
+      }
+    },
+    "Connect the VPN": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect the VPN"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liga a VPN"
+          }
+        }
+      }
+    },
+    "Connect through the external VPN app, then verify access to your device. Returning from the VPN app does not verify connectivity.": {
+      "extractionState": "manual"
+    },
+    "Connect to the selected device": {
+      "extractionState": "manual"
+    },
+    "Connection": {
+      "extractionState": "manual"
+    },
+    "Connection and Operation Checks": {
+      "extractionState": "manual"
+    },
+    "Connection route": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection route"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Via de ligação"
+          }
+        }
+      }
+    },
+    "Console": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Console"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consola"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        }
+      }
+    },
+    "Continue Pairing": {
+      "extractionState": "manual"
+    },
+    "Continue to owner approval": {
+      "extractionState": "manual"
+    },
+    "Continue to Owner Review": {
+      "extractionState": "manual"
+    },
+    "Continue to SideStore support?": {
+      "extractionState": "manual"
+    },
+    "Continue with Apple Account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue with Apple Account"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar com a Conta Apple"
+          }
+        }
+      }
+    },
+    "Continue with password": {
+      "extractionState": "manual"
+    },
+    "Controls use the system tint for readability.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controls use the system tint for readability."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os controlos usam a cor de realce do sistema para facilitar a leitura."
+          }
+        }
+      }
+    },
+    "Copy Diagnostic Summary": {
+      "extractionState": "manual"
+    },
+    "Create IPA": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create IPA"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar IPA"
+          }
+        }
+      }
+    },
+    "Creates a local exact selection candidate only. M06 must revalidate before any key use.": {
+      "extractionState": "manual"
+    },
+    "Crimson": {
+      "extractionState": "manual"
+    },
+    "Current checks are satisfied for the requested operation. The owner checks again at admission.": {
+      "extractionState": "manual"
+    },
+    "Current source observation": {
+      "extractionState": "manual"
+    },
+    "Custom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizada"
+          }
+        }
+      }
+    },
+    "Deactivate App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deactivate App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar a app"
+          }
+        }
+      }
+    },
+    "Decision": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decision"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisão"
+          }
+        }
+      }
+    },
+    "Decode and validate": {
+      "extractionState": "manual"
+    },
+    "Decrease Log Text Size": {
+      "extractionState": "manual"
+    },
+    "Default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Predefinição"
+          }
+        }
+      }
+    },
+    "Destination: %@": {
+      "extractionState": "manual"
+    },
+    "Developer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Developer"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programador"
+          }
+        }
+      }
+    },
+    "Developer Image": {
+      "extractionState": "manual"
+    },
+    "Developer Options": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Developer Options"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opções de programador"
+          }
+        }
+      }
+    },
+    "Developer Portal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Developer Portal"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portal de programadores"
+          }
+        }
+      }
+    },
+    "Developer Tools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Developer Tools"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas de programador"
+          }
+        }
+      }
+    },
+    "Developer tools require a verified device and a qualified developer service.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Developer tools require a verified device and a qualified developer service."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As ferramentas de programador requerem um dispositivo verificado e um serviço de programação validado."
+          }
+        }
+      }
+    },
+    "Device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispositivo"
+          }
+        }
+      }
+    },
+    "Device & Connection Setup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device & Connection Setup"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuração do dispositivo e da ligação"
+          }
+        }
+      }
+    },
+    "Device and service experiments require approval from their owning workflow.": {
+      "extractionState": "manual"
+    },
+    "Device pairing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device pairing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparelhamento do dispositivo"
+          }
+        }
+      }
+    },
+    "Device Setup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Setup"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuração do dispositivo"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnóstico"
+          }
+        }
+      }
+    },
+    "Discard and reload": {
+      "extractionState": "manual"
+    },
+    "Discard and select provider": {
+      "extractionState": "manual"
+    },
+    "Discard edits": {
+      "extractionState": "manual"
+    },
+    "Discard this provider's unsaved candidate?": {
+      "extractionState": "manual"
+    },
+    "Discord": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discord"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discord"
+          }
+        }
+      }
+    },
+    "Dismisses this prompt without returning an answer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismisses this prompt without returning an answer."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha este pedido sem enviar uma resposta."
+          }
+        }
+      }
+    },
+    "Document excerpt": {
+      "extractionState": "manual"
+    },
+    "Done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        }
+      }
+    },
+    "Download App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarregar a app"
+          }
+        }
+      }
+    },
+    "Drain and switch with M04 consent": {
+      "extractionState": "manual"
+    },
+    "Edit Route and Backend": {
+      "extractionState": "manual"
+    },
+    "Editing the provider's account-scoped M02 candidate at revision %llu. Saved and active revisions remain distinct.": {
+      "extractionState": "manual"
+    },
+    "Editor mode": {
+      "extractionState": "manual"
+    },
+    "Editors": {
+      "extractionState": "manual"
+    },
+    "Eligible update": {
+      "extractionState": "manual"
+    },
+    "Embed Signing Cert": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Embed Signing Cert"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluir o certificado de assinatura"
+          }
+        }
+      }
+    },
+    "Enable JIT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable JIT"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar JIT"
+          }
+        }
+      }
+    },
+    "Enable verbose operations logging to apply these saved preferences.": {
+      "extractionState": "manual"
+    },
+    "Enter a six-digit RGB or eight-digit RGBA color.": {
+      "extractionState": "manual"
+    },
+    "Enter Device PIN": {
+      "extractionState": "manual"
+    },
+    "Enter the six digits displayed on the selected device.": {
+      "extractionState": "manual"
+    },
+    "Error Codes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error Codes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Códigos de erro"
+          }
+        }
+      }
+    },
+    "Events": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eventos"
+          }
+        }
+      }
+    },
+    "Excluded entries: %lld": {
+      "extractionState": "manual"
+    },
+    "Expanded": {
+      "extractionState": "manual"
+    },
+    "Experimental Features": {
+      "extractionState": "manual"
+    },
+    "Expired at observation": {
+      "extractionState": "manual"
+    },
+    "Export Resigned IPA": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Resigned IPA"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar o IPA assinado novamente"
+          }
+        }
+      }
+    },
+    "Export Sanitized Diagnostics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Sanitized Diagnostics"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar diagnóstico sem dados sensíveis"
+          }
+        }
+      }
+    },
+    "Extension policy": {
+      "extractionState": "manual"
+    },
+    "Feedback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feedback"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comentários"
+          }
+        }
+      }
+    },
+    "Fetch Provisioning Profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch Provisioning Profiles"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obter perfis de aprovisionamento"
+          }
+        }
+      }
+    },
+    "Fetch Source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch Source"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obter a fonte"
+          }
+        }
+      }
+    },
+    "File password": {
+      "extractionState": "manual"
+    },
+    "File selected": {
+      "extractionState": "manual"
+    },
+    "Filter apps": {
+      "extractionState": "manual"
+    },
+    "Find Devices with Bonjour": {
+      "extractionState": "manual"
+    },
+    "Finish later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish later"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar mais tarde"
+          }
+        }
+      }
+    },
+    "Finish onboarding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish onboarding"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluir configuração inicial"
+          }
+        }
+      }
+    },
+    "Finishing these pages saves your onboarding progress. App installation and refresh still depend on verified device, VPN, and account access.": {
+      "extractionState": "manual"
+    },
+    "Follow the backup owner’s recovery instructions for the original app.": {
+      "extractionState": "manual"
+    },
+    "Follow the developer-tools owner’s instructions.": {
+      "extractionState": "manual"
+    },
+    "GitHub Issues": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Issues"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problemas no GitHub"
+          }
+        }
+      }
+    },
+    "Gold": {
+      "extractionState": "manual"
+    },
+    "Health": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado do sistema"
+          }
+        }
+      }
+    },
+    "Health Checks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health Checks"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificações de estado"
+          }
+        }
+      }
+    },
+    "Health checks need an authorized diagnostics owner for this scope.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health checks need an authorized diagnostics owner for this scope."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As verificações de estado requerem um serviço de diagnóstico autorizado no contexto atual."
+          }
+        }
+      }
+    },
+    "Help": {
+      "extractionState": "manual"
+    },
+    "Hidden from selection": {
+      "extractionState": "manual"
+    },
+    "Hiding a row does not switch or release the active provider.": {
+      "extractionState": "manual"
+    },
+    "HTTPS or WSS endpoint": {
+      "extractionState": "manual"
+    },
+    "Icon changes are unavailable on this device or build.": {
+      "extractionState": "manual"
+    },
+    "Identity report": {
+      "extractionState": "manual"
+    },
+    "Image inspection is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Import as candidate": {
+      "extractionState": "manual"
+    },
+    "Import Pairing File": {
+      "extractionState": "manual"
+    },
+    "Import Profile File": {
+      "extractionState": "manual"
+    },
+    "Import without a password": {
+      "extractionState": "manual"
+    },
+    "Imported profile": {
+      "extractionState": "manual"
+    },
+    "Inactive": {
+      "extractionState": "manual"
+    },
+    "Incomplete": {
+      "extractionState": "manual"
+    },
+    "Increase Log Text Size": {
+      "extractionState": "manual"
+    },
+    "Inject Batch Profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inject Batch Profiles"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluir perfis em lote"
+          }
+        }
+      }
+    },
+    "Inspect identity %lld": {
+      "extractionState": "manual"
+    },
+    "Inspect Selected Bundle": {
+      "extractionState": "manual"
+    },
+    "Inspecting identity": {
+      "extractionState": "manual"
+    },
+    "Install App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar a app"
+          }
+        }
+      }
+    },
+    "Installation status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installation status"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado da instalação"
+          }
+        }
+      }
+    },
+    "Installed App": {
+      "extractionState": "manual"
+    },
+    "Installed Apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed Apps"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps instaladas"
+          }
+        }
+      }
+    },
+    "Installed apps require a verified device and its app-management service.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed apps require a verified device and its app-management service."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para consultar as apps instaladas, é necessário um dispositivo verificado e o respetivo serviço de gestão de apps."
+          }
+        }
+      }
+    },
+    "Installed apps stay installed. They can no longer receive automatic updates from this source.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed apps stay installed. They can no longer receive automatic updates from this source."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As apps instaladas permanecem no dispositivo e deixam de receber atualizações automáticas desta fonte."
+          }
+        }
+      }
+    },
+    "Installed signer unavailable": {
+      "extractionState": "manual"
+    },
+    "Installed slots": {
+      "extractionState": "manual"
+    },
+    "Interactive": {
+      "extractionState": "manual"
+    },
+    "Inventory has not been loaded.": {
+      "extractionState": "manual"
+    },
+    "Item %lld": {
+      "extractionState": "manual"
+    },
+    "JIT": {
+      "extractionState": "manual"
+    },
+    "JIT Outcome": {
+      "extractionState": "manual"
+    },
+    "Keep editing": {
+      "extractionState": "manual"
+    },
+    "Keep the identifier without a team suffix": {
+      "extractionState": "manual"
+    },
+    "Last read backup information": {
+      "extractionState": "manual"
+    },
+    "Last Updated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Updated"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última atualização"
+          }
+        }
+      }
+    },
+    "Last verified complete backup": {
+      "extractionState": "manual"
+    },
+    "Legacy Anisette Server Menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legacy Anisette Server Menu"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu antigo de servidores Anisette"
+          }
+        }
+      }
+    },
+    "Legacy Free-Account App ID Deletion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legacy Free-Account App ID Deletion"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opção antiga de eliminação de IDs de apps em contas gratuitas"
+          }
+        }
+      }
+    },
+    "Licenses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenses"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenças"
+          }
+        }
+      }
+    },
+    "Linked to an identity in this scope": {
+      "extractionState": "manual"
+    },
+    "Listen on the selected interface": {
+      "extractionState": "manual"
+    },
+    "Load next identity page": {
+      "extractionState": "manual"
+    },
+    "Load next page": {
+      "extractionState": "manual"
+    },
+    "Loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A carregar"
+          }
+        }
+      }
+    },
+    "Loading application state": {
+      "extractionState": "manual"
+    },
+    "Loading catalog": {
+      "extractionState": "manual"
+    },
+    "Loading identities": {
+      "extractionState": "manual"
+    },
+    "Loading image": {
+      "extractionState": "manual"
+    },
+    "Loading release notes": {
+      "extractionState": "manual"
+    },
+    "Loading releases": {
+      "extractionState": "manual"
+    },
+    "Loading the current application state.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading the current application state."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A consultar o estado atual da app."
+          }
+        }
+      }
+    },
+    "Loads the exact identity revision from the owner inventory.": {
+      "extractionState": "manual"
+    },
+    "Loads the M04 owner status and the scoped M02 configuration editor.": {
+      "extractionState": "manual"
+    },
+    "Local capability: unknown until M04 provides a current owner report.": {
+      "extractionState": "manual"
+    },
+    "Local execution is not initiated here. Unknown or blocked qualification, rights, gates, or owner authorization never enables it.": {
+      "extractionState": "manual"
+    },
+    "Log Display": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log Display"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apresentação dos registos"
+          }
+        }
+      }
+    },
+    "Log Source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log Source"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fonte dos registos"
+          }
+        }
+      }
+    },
+    "Log sources need an authorized diagnostics owner for this scope.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log sources need an authorized diagnostics owner for this scope."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As fontes de registos requerem um serviço de diagnóstico autorizado no contexto atual."
+          }
+        }
+      }
+    },
+    "Logging": {
+      "extractionState": "manual"
+    },
+    "Logs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registos"
+          }
+        }
+      }
+    },
+    "M04 has not verified current eligibility. Activation is disabled.": {
+      "extractionState": "manual"
+    },
+    "M04 owns consent, drain, activation, and uncertain-outcome recovery.": {
+      "extractionState": "manual"
+    },
+    "M04 reports that no drain is required for this transition.": {
+      "extractionState": "manual"
+    },
+    "Mail closed the draft.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail closed the draft."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Mail fechou o rascunho."
+          }
+        }
+      }
+    },
+    "Mail is unavailable. You can use GitHub Issues or Discord for feedback.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail is unavailable. You can use GitHub Issues or Discord for feedback."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Mail está indisponível. Pode usar a área de problemas do GitHub ou o Discord para enviar comentários."
+          }
+        }
+      }
+    },
+    "Mail opened the draft.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail opened the draft."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Mail abriu o rascunho."
+          }
+        }
+      }
+    },
+    "Mail will prepare a draft to %@. You choose what to send.": {
+      "extractionState": "manual"
+    },
+    "Maintenance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenance"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manutenção"
+          }
+        }
+      }
+    },
+    "Manage logging and per-operation preferences in Developer Options.": {
+      "extractionState": "manual"
+    },
+    "Mark App Inactive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark App Inactive"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar a app como inativa"
+          }
+        }
+      }
+    },
+    "Match %lld of %lld": {
+      "extractionState": "manual"
+    },
+    "Metadata and release selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metadata and release selection"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metadados e seleção de versões"
+          }
+        }
+      }
+    },
+    "Metadata only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metadata only"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas metadados"
+          }
+        }
+      }
+    },
+    "Mint": {
+      "extractionState": "manual"
+    },
+    "Name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome"
+          }
+        }
+      }
+    },
+    "Needs attention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs attention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requer atenção"
+          }
+        }
+      }
+    },
+    "Nested code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nested code"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código incorporado"
+          }
+        }
+      }
+    },
+    "New Name": {
+      "extractionState": "manual"
+    },
+    "New name: %@": {
+      "extractionState": "manual"
+    },
+    "New provider endpoint": {
+      "extractionState": "manual"
+    },
+    "New provider name": {
+      "extractionState": "manual"
+    },
+    "News": {
+      "extractionState": "manual"
+    },
+    "Next Match": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Match"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado seguinte"
+          }
+        }
+      }
+    },
+    "No apps in this selection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No apps in this selection."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há apps nesta seleção."
+          }
+        }
+      }
+    },
+    "No apps match this search.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No apps match this search."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma app corresponde à pesquisa."
+          }
+        }
+      }
+    },
+    "No events in this source.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No events in this source."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem eventos nesta fonte."
+          }
+        }
+      }
+    },
+    "No linked app is available.": {
+      "extractionState": "manual"
+    },
+    "No linked signing identity": {
+      "extractionState": "manual"
+    },
+    "No matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matches"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem resultados"
+          }
+        }
+      }
+    },
+    "No other account snapshots are available.": {
+      "extractionState": "manual"
+    },
+    "No release notes are available.": {
+      "extractionState": "manual"
+    },
+    "No releases in this selection.": {
+      "extractionState": "manual"
+    },
+    "No resources in this team.": {
+      "extractionState": "manual"
+    },
+    "No saved accounts are available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved accounts are available."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há contas guardadas disponíveis."
+          }
+        }
+      }
+    },
+    "No saved providers are available. An empty saved registry does not prove that providers are unavailable.": {
+      "extractionState": "manual"
+    },
+    "No server is configured for this scope.": {
+      "extractionState": "manual"
+    },
+    "No signing identities in this scope.": {
+      "extractionState": "manual"
+    },
+    "No sources configured.": {
+      "extractionState": "manual"
+    },
+    "No staged action is open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No staged action is open."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nenhuma ação preparada em aberto."
+          }
+        }
+      }
+    },
+    "No teams are available for this account.": {
+      "extractionState": "manual"
+    },
+    "No tracked slots on this device.": {
+      "extractionState": "manual"
+    },
+    "Not now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        }
+      }
+    },
+    "Not selected": {
+      "extractionState": "manual"
+    },
+    "Nothing to review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to review"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada para rever"
+          }
+        }
+      }
+    },
+    "Observed %@": {
+      "extractionState": "manual"
+    },
+    "Observed certificate fingerprints": {
+      "extractionState": "manual"
+    },
+    "Observed relationships. Completeness is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Onboarding changed. Check saved completion to refresh this view.": {
+      "extractionState": "manual"
+    },
+    "Onboarding options": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onboarding options"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opções de configuração inicial"
+          }
+        }
+      }
+    },
+    "Onboarding progress is temporarily unavailable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onboarding progress is temporarily unavailable."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O progresso da configuração inicial está temporariamente indisponível."
+          }
+        }
+      }
+    },
+    "Onboarding summary": {
+      "extractionState": "manual"
+    },
+    "Open": {
+      "extractionState": "manual"
+    },
+    "Open %@": {
+      "extractionState": "manual"
+    },
+    "Open byStore and select the installed app again.": {
+      "extractionState": "manual"
+    },
+    "Open external link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open external link"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir ligação externa"
+          }
+        }
+      }
+    },
+    "Open Linked App": {
+      "extractionState": "manual"
+    },
+    "Open LocalDevVPN Setup": {
+      "extractionState": "manual"
+    },
+    "Open Log File…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Log File…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir ficheiro de registo…"
+          }
+        }
+      }
+    },
+    "Open the selected app on the device to check its running process.": {
+      "extractionState": "manual"
+    },
+    "Open Website": {
+      "extractionState": "manual"
+    },
+    "Opening catalog": {
+      "extractionState": "manual"
+    },
+    "Opening Developer Portal": {
+      "extractionState": "manual"
+    },
+    "Opening installed apps": {
+      "extractionState": "manual"
+    },
+    "OpenSSL License": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenSSL License"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licença do OpenSSL"
+          }
+        }
+      }
+    },
+    "Operation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operation"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operação"
+          }
+        }
+      }
+    },
+    "Operation previews": {
+      "extractionState": "manual"
+    },
+    "Operation progress": {
+      "extractionState": "manual"
+    },
+    "Operation state remains with its owning workflow. This route does not dispatch work.": {
+      "extractionState": "manual"
+    },
+    "Operations": {
+      "extractionState": "manual"
+    },
+    "Optional IP address override": {
+      "extractionState": "manual"
+    },
+    "Optional Remote Pairing port": {
+      "extractionState": "manual"
+    },
+    "Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
+          }
+        }
+      }
+    },
+    "Other legacy entries retained: %lld": {
+      "extractionState": "manual"
+    },
+    "Other operations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other operations"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outras operações"
+          }
+        }
+      }
+    },
+    "Out of date": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Out of date"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desatualizado"
+          }
+        }
+      }
+    },
+    "Outcome unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unknown"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado desconhecido"
+          }
+        }
+      }
+    },
+    "Outcome unknown. Check original outcome.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unknown. Check original outcome."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado desconhecido. Verifique o resultado original."
+          }
+        }
+      }
+    },
+    "Owner capability qualified": {
+      "extractionState": "manual"
+    },
+    "Owner Maintenance": {
+      "extractionState": "manual"
+    },
+    "Owner operation history": {
+      "extractionState": "manual"
+    },
+    "Owner Outcomes": {
+      "extractionState": "manual"
+    },
+    "Pair your device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair your device"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparelha o dispositivo"
+          }
+        }
+      }
+    },
+    "Pairing and connection setup require the device service.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing and connection setup require the device service."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O emparelhamento e a configuração da ligação requerem o serviço do dispositivo."
+          }
+        }
+      }
+    },
+    "Pairing File Help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing File Help"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuda com o ficheiro de emparelhamento"
+          }
+        }
+      }
+    },
+    "Pairing Listener PIN": {
+      "extractionState": "manual"
+    },
+    "Pairing Record": {
+      "extractionState": "manual"
+    },
+    "Parent Folder": {
+      "extractionState": "manual"
+    },
+    "Partial result": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial result"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado parcial"
+          }
+        }
+      }
+    },
+    "Partial result. Check original outcome.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial result. Check original outcome."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado parcial. Verifique o resultado original."
+          }
+        }
+      }
+    },
+    "Password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palavra-passe"
+          }
+        }
+      }
+    },
+    "Pasted JSON is a transient M02 candidate. It is not exported, persisted, or activated by decoding.": {
+      "extractionState": "manual"
+    },
+    "Patch Info Plist": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patch Info Plist"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar o Info.plist"
+          }
+        }
+      }
+    },
+    "Per-Operation Logging": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per-Operation Logging"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registo por operação"
+          }
+        }
+      }
+    },
+    "Permission changes are unavailable. Review the owner’s plan before continuing.": {
+      "extractionState": "manual"
+    },
+    "Personalization": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalization"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalização"
+          }
+        }
+      }
+    },
+    "Pink": {
+      "extractionState": "manual"
+    },
+    "Portal reads are unavailable in this session.": {
+      "extractionState": "manual"
+    },
+    "Portal resources require a verified account, team, and portal session.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portal resources require a verified account, team, and portal session."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os recursos do portal requerem uma conta, equipa e sessão do portal verificadas."
+          }
+        }
+      }
+    },
+    "Preferences saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferences saved."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferências guardadas."
+          }
+        }
+      }
+    },
+    "Preferences saved. Reload to check the latest values.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferences saved. Reload to check the latest values."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferências guardadas. Recarregue para verificar os valores mais recentes."
+          }
+        }
+      }
+    },
+    "Preflight Checks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preflight Checks"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificações prévias"
+          }
+        }
+      }
+    },
+    "Prepare App Extension Bundle IDs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepare App Extension Bundle IDs"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparar identificadores de pacote das extensões"
+          }
+        }
+      }
+    },
+    "Preparing a Mail draft.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing a Mail draft."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preparar um rascunho no Mail."
+          }
+        }
+      }
+    },
+    "Preparing owner plan": {
+      "extractionState": "manual"
+    },
+    "Preparing protected account candidate": {
+      "extractionState": "manual"
+    },
+    "Prerequisites": {
+      "extractionState": "manual"
+    },
+    "Preset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preset"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Predefinição"
+          }
+        }
+      }
+    },
+    "Preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização"
+          }
+        }
+      }
+    },
+    "Preview Logging Reset": {
+      "extractionState": "manual"
+    },
+    "Preview remote provider change": {
+      "extractionState": "manual"
+    },
+    "Preview Source": {
+      "extractionState": "manual"
+    },
+    "Previous cached image": {
+      "extractionState": "manual"
+    },
+    "Previous catalog results": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous catalog results"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultados anteriores do catálogo"
+          }
+        }
+      }
+    },
+    "Previous certificate status check": {
+      "extractionState": "manual"
+    },
+    "Previous installed inventory": {
+      "extractionState": "manual"
+    },
+    "Previous inventory from %@": {
+      "extractionState": "manual"
+    },
+    "Previous Match": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Match"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado anterior"
+          }
+        }
+      }
+    },
+    "Previous owner report": {
+      "extractionState": "manual"
+    },
+    "Previous release notes": {
+      "extractionState": "manual"
+    },
+    "Previous resource details": {
+      "extractionState": "manual"
+    },
+    "Previous source data": {
+      "extractionState": "manual"
+    },
+    "Previous source observation": {
+      "extractionState": "manual"
+    },
+    "Profile expiry by target": {
+      "extractionState": "manual"
+    },
+    "Protected account transfer is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Protected diagnostic export confirmed.": {
+      "extractionState": "manual"
+    },
+    "Protected Export": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected Export"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportação protegida"
+          }
+        }
+      }
+    },
+    "Protected Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected Files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros protegidos"
+          }
+        }
+      }
+    },
+    "Protected operations": {
+      "extractionState": "manual"
+    },
+    "Protected PNG, %u × %u pixels": {
+      "extractionState": "manual"
+    },
+    "Protection password": {
+      "extractionState": "manual"
+    },
+    "Protocol": {
+      "extractionState": "manual"
+    },
+    "Provider availability and local capability": {
+      "extractionState": "manual"
+    },
+    "Provider endpoint": {
+      "extractionState": "manual"
+    },
+    "Provider name": {
+      "extractionState": "manual"
+    },
+    "Provider registry": {
+      "extractionState": "manual"
+    },
+    "Provider settings": {
+      "extractionState": "manual"
+    },
+    "Provider transition": {
+      "extractionState": "manual"
+    },
+    "Public certificate": {
+      "extractionState": "manual"
+    },
+    "Public certificates observed by the Portal": {
+      "extractionState": "manual"
+    },
+    "Raw JSON": {
+      "extractionState": "manual"
+    },
+    "Raw provider configuration JSON": {
+      "extractionState": "manual"
+    },
+    "Read Backup Generations": {
+      "extractionState": "manual"
+    },
+    "Read Current Folder": {
+      "extractionState": "manual"
+    },
+    "Read Operation State": {
+      "extractionState": "manual"
+    },
+    "Read Server Diagnostics": {
+      "extractionState": "manual"
+    },
+    "Read the current folder before selecting more items.": {
+      "extractionState": "manual"
+    },
+    "Reading installed slots": {
+      "extractionState": "manual"
+    },
+    "Reading or saving customization": {
+      "extractionState": "manual"
+    },
+    "Reads the current application state again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads the current application state again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volta a consultar o estado atual da app."
+          }
+        }
+      }
+    },
+    "Reads this news item.": {
+      "extractionState": "manual"
+    },
+    "Ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto"
+          }
+        }
+      }
+    },
+    "Recheck Recovery Status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recheck Recovery Status"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar a verificar a recuperação"
+          }
+        }
+      }
+    },
+    "Reconnect registry observation": {
+      "extractionState": "manual"
+    },
+    "Recovery check unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery check unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificação de recuperação indisponível"
+          }
+        }
+      }
+    },
+    "Recovery required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery required"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperação necessária"
+          }
+        }
+      }
+    },
+    "Recovery requires owner review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery requires owner review"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A recuperação tem de ser revista pelo serviço responsável"
+          }
+        }
+      }
+    },
+    "Refresh App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar a app"
+          }
+        }
+      }
+    },
+    "Refresh Current Source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh Current Source"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar a fonte atual"
+          }
+        }
+      }
+    },
+    "Refresh Device Checks": {
+      "extractionState": "manual"
+    },
+    "Refresh identity inventory": {
+      "extractionState": "manual"
+    },
+    "Refresh inventory": {
+      "extractionState": "manual"
+    },
+    "Refresh server list": {
+      "extractionState": "manual"
+    },
+    "Refresh Source": {
+      "extractionState": "manual"
+    },
+    "Refresh this source before selecting a release.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh this source before selecting a release."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualize a fonte antes de selecionar uma versão."
+          }
+        }
+      }
+    },
+    "Registry observation unavailable; saved data is not inferred.": {
+      "extractionState": "manual"
+    },
+    "Reject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejeitar"
+          }
+        }
+      }
+    },
+    "Release notes": {
+      "extractionState": "manual"
+    },
+    "Release selected": {
+      "extractionState": "manual"
+    },
+    "Release selection requires separate approval from the catalog owner.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Release selection requires separate approval from the catalog owner."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A seleção de versões requer autorização adicional do serviço de catálogo."
+          }
+        }
+      }
+    },
+    "Release track": {
+      "extractionState": "manual"
+    },
+    "Releases": {
+      "extractionState": "manual"
+    },
+    "Reload Browse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload Browse"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recarregar catálogo"
+          }
+        }
+      }
+    },
+    "Reload Customization": {
+      "extractionState": "manual"
+    },
+    "Reload Installed Apps": {
+      "extractionState": "manual"
+    },
+    "Reload Release Notes and News": {
+      "extractionState": "manual"
+    },
+    "Reload saved settings to check compatibility.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload saved settings to check compatibility."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recarregue as definições guardadas para verificar a compatibilidade."
+          }
+        }
+      }
+    },
+    "Reload Settings": {
+      "extractionState": "manual"
+    },
+    "Reload Tint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload Tint"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar a carregar a cor"
+          }
+        }
+      }
+    },
+    "Remote Anisette provider": {
+      "extractionState": "manual"
+    },
+    "Remove %@ from candidate": {
+      "extractionState": "manual"
+    },
+    "Remove App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover a app"
+          }
+        }
+      }
+    },
+    "Remove App Extensions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove App Extensions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover extensões da app"
+          }
+        }
+      }
+    },
+    "Remove Backup Data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Backup Data"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover os dados da cópia de segurança"
+          }
+        }
+      }
+    },
+    "Remove Saved Icon": {
+      "extractionState": "manual"
+    },
+    "Remove Saved Overrides": {
+      "extractionState": "manual"
+    },
+    "Remove Saved Profile": {
+      "extractionState": "manual"
+    },
+    "Remove source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove source"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover fonte"
+          }
+        }
+      }
+    },
+    "Remove the saved override for this target.": {
+      "extractionState": "manual"
+    },
+    "Removed": {
+      "extractionState": "manual"
+    },
+    "Replay onboarding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replay onboarding"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rever configuração inicial"
+          }
+        }
+      }
+    },
+    "Reported team quota": {
+      "extractionState": "manual"
+    },
+    "Request Cancellation": {
+      "extractionState": "manual"
+    },
+    "Required source information is missing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required source information is missing."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faltam informações obrigatórias da fonte."
+          }
+        }
+      }
+    },
+    "Requires a verified account and provider configuration.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requires a verified account and provider configuration."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requer uma conta verificada e a configuração do fornecedor."
+          }
+        }
+      }
+    },
+    "Reset %@": {
+      "extractionState": "manual"
+    },
+    "Reset completion": {
+      "extractionState": "manual"
+    },
+    "Reset onboarding completion": {
+      "extractionState": "manual"
+    },
+    "Reset onboarding completion?": {
+      "extractionState": "manual"
+    },
+    "Reset uses the accepted default": {
+      "extractionState": "manual"
+    },
+    "Resign App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resign App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assinar novamente a app"
+          }
+        }
+      }
+    },
+    "Resource details": {
+      "extractionState": "manual"
+    },
+    "Resource type": {
+      "extractionState": "manual"
+    },
+    "Resources": {
+      "extractionState": "manual"
+    },
+    "Restore App Data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore App Data"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar os dados da app"
+          }
+        }
+      }
+    },
+    "Restore Original Tint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Original Tint"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repor cor original"
+          }
+        }
+      }
+    },
+    "Resume setup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume setup"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retomar configuração"
+          }
+        }
+      }
+    },
+    "Retained for compatibility. No effect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retained for compatibility. No effect."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantida por compatibilidade. Sem efeito."
+          }
+        }
+      }
+    },
+    "Retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Retry Image": {
+      "extractionState": "manual"
+    },
+    "Return here to check the selected device service after changing the connection.": {
+      "extractionState": "manual"
+    },
+    "Return to accounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return to accounts"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar às contas"
+          }
+        }
+      }
+    },
+    "Returns this choice to the requesting workflow for validation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Returns this choice to the requesting workflow for validation."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envia esta escolha para validação pelo serviço que fez o pedido."
+          }
+        }
+      }
+    },
+    "Review": {
+      "extractionState": "manual"
+    },
+    "Review %@": {
+      "extractionState": "manual"
+    },
+    "Review action": {
+      "extractionState": "manual"
+    },
+    "Review Activation from This Backup": {
+      "extractionState": "manual"
+    },
+    "Review and Request JIT": {
+      "extractionState": "manual"
+    },
+    "Review Backup": {
+      "extractionState": "manual"
+    },
+    "Review Backup and Deactivation": {
+      "extractionState": "manual"
+    },
+    "Review Bundle Identifier": {
+      "extractionState": "manual"
+    },
+    "Review Changes": {
+      "extractionState": "manual"
+    },
+    "Review Copy to Folder": {
+      "extractionState": "manual"
+    },
+    "Review Deletion": {
+      "extractionState": "manual"
+    },
+    "Review Extension Policy": {
+      "extractionState": "manual"
+    },
+    "Review External Link": {
+      "extractionState": "manual"
+    },
+    "Review Linked App Installation": {
+      "extractionState": "manual"
+    },
+    "Review Original App Recovery": {
+      "extractionState": "manual"
+    },
+    "Review Owner Recovery": {
+      "extractionState": "manual"
+    },
+    "Review Profile Renewal for Eligible Apps": {
+      "extractionState": "manual"
+    },
+    "Review Recovery": {
+      "extractionState": "manual"
+    },
+    "Review Rename": {
+      "extractionState": "manual"
+    },
+    "Review Restore from This Backup": {
+      "extractionState": "manual"
+    },
+    "Review Selected Maintenance": {
+      "extractionState": "manual"
+    },
+    "Review Source Removal": {
+      "extractionState": "manual"
+    },
+    "Review Source Trust": {
+      "extractionState": "manual"
+    },
+    "Review the destination again to continue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review the destination again to continue."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveja o destino para continuar."
+          }
+        }
+      }
+    },
+    "Review the earlier operation before changing this slot.": {
+      "extractionState": "manual"
+    },
+    "Review the email recipient.": {
+      "extractionState": "manual"
+    },
+    "Review the original operation before trying again.": {
+      "extractionState": "manual"
+    },
+    "Review the original operation before trying another source change.": {
+      "extractionState": "manual"
+    },
+    "Review the selected transfer before preparing an account candidate.": {
+      "extractionState": "manual"
+    },
+    "Review the website before opening.": {
+      "extractionState": "manual"
+    },
+    "Review with Transfer Owner": {
+      "extractionState": "manual"
+    },
+    "Reviews consent and a protected destination with the diagnostics owner.": {
+      "extractionState": "manual"
+    },
+    "RGB or RGBA hex": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RGB or RGBA hex"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código hexadecimal RGB ou RGBA"
+          }
+        }
+      }
+    },
+    "Rotate logs on startup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotate logs on startup"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rodar os registos ao iniciar"
+          }
+        }
+      }
+    },
+    "Route": {
+      "extractionState": "manual"
+    },
+    "Route and Backend": {
+      "extractionState": "manual"
+    },
+    "Running process %u": {
+      "extractionState": "manual"
+    },
+    "Runtime availability: %@": {
+      "extractionState": "manual"
+    },
+    "Save configuration": {
+      "extractionState": "manual"
+    },
+    "Save Customization": {
+      "extractionState": "manual"
+    },
+    "Save Pairing File": {
+      "extractionState": "manual"
+    },
+    "Save registry": {
+      "extractionState": "manual"
+    },
+    "Save these settings for the next eligible operation?": {
+      "extractionState": "manual"
+    },
+    "Save Tint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Tint"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar cor"
+          }
+        }
+      }
+    },
+    "Saved assignment": {
+      "extractionState": "manual"
+    },
+    "Saved compatibility entries are unavailable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved compatibility entries are unavailable."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As entradas de compatibilidade guardadas estão indisponíveis."
+          }
+        }
+      }
+    },
+    "Saved for the next eligible operation": {
+      "extractionState": "manual"
+    },
+    "Saved provider; availability is checked separately.": {
+      "extractionState": "manual"
+    },
+    "Saved registry state has not been observed. Provider availability remains unknown.": {
+      "extractionState": "manual"
+    },
+    "Schedule Expiration Warning Notification": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule Expiration Warning Notification"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agendar o aviso de expiração"
+          }
+        }
+      }
+    },
+    "Screenshot preview": {
+      "extractionState": "manual"
+    },
+    "Screenshots": {
+      "extractionState": "manual"
+    },
+    "Search apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search apps"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisar apps"
+          }
+        }
+      }
+    },
+    "Search Events": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Events"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisar eventos"
+          }
+        }
+      }
+    },
+    "Select a bundle through the artifact owner to inspect its resources.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a bundle through the artifact owner to inspect its resources."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleciona um pacote no serviço de artefactos para consultar os seus recursos."
+          }
+        }
+      }
+    },
+    "Select a saved provider to load its exact account-scoped configuration.": {
+      "extractionState": "manual"
+    },
+    "Select an app on the current device to manage its backups.": {
+      "extractionState": "manual"
+    },
+    "Select an installed app on the current device.": {
+      "extractionState": "manual"
+    },
+    "Select for a later operation": {
+      "extractionState": "manual"
+    },
+    "Select PKCS#12 file": {
+      "extractionState": "manual"
+    },
+    "Select provider %@": {
+      "extractionState": "manual"
+    },
+    "Select Release": {
+      "extractionState": "manual"
+    },
+    "Select team %@": {
+      "extractionState": "manual"
+    },
+    "Selected": {
+      "extractionState": "manual"
+    },
+    "Selected Connection": {
+      "extractionState": "manual"
+    },
+    "Selected Items": {
+      "extractionState": "manual"
+    },
+    "Selected owner revision %llu": {
+      "extractionState": "manual"
+    },
+    "Selected team": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected team"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equipa selecionada"
+          }
+        }
+      }
+    },
+    "Selecting release": {
+      "extractionState": "manual"
+    },
+    "Send App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a app"
+          }
+        }
+      }
+    },
+    "Send Email": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Email"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar e-mail"
+          }
+        }
+      }
+    },
+    "Send PIN": {
+      "extractionState": "manual"
+    },
+    "Server Diagnostics": {
+      "extractionState": "manual"
+    },
+    "Server diagnostics are unavailable.": {
+      "extractionState": "manual"
+    },
+    "Set Up Later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Later"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar mais tarde"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definições"
+          }
+        }
+      }
+    },
+    "Settings are unavailable. Unlock the device or finish startup, then reload.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings are unavailable. Unlock the device or finish startup, then reload."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As definições estão indisponíveis. Desbloqueie o dispositivo ou termine o arranque e recarregue."
+          }
+        }
+      }
+    },
+    "Settings Status": {
+      "extractionState": "manual"
+    },
+    "Setup incomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup incomplete"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuração incompleta"
+          }
+        }
+      }
+    },
+    "Setup is required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup is required"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É necessário configurar a app"
+          }
+        }
+      }
+    },
+    "Setup must be completed before this destination is available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup must be completed before this destination is available."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conclui a configuração para aceder a esta área."
+          }
+        }
+      }
+    },
+    "Setup required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup required"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuração necessária"
+          }
+        }
+      }
+    },
+    "Show developer options": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show developer options"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar opções de programador"
+          }
+        }
+      }
+    },
+    "Show developer options to review advanced logging and experimental availability.": {
+      "extractionState": "manual"
+    },
+    "Show onboarding again next time. Your device, VPN, and account setup stays saved.": {
+      "extractionState": "manual"
+    },
+    "Show the selected installed app in byStore.": {
+      "extractionState": "manual"
+    },
+    "Show Timestamps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Timestamps"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar horas"
+          }
+        }
+      }
+    },
+    "Showing the owner’s bounded listing.": {
+      "extractionState": "manual"
+    },
+    "Shows a larger image and its dimensions.": {
+      "extractionState": "manual"
+    },
+    "Shows the committed operation state and available recovery.": {
+      "extractionState": "manual"
+    },
+    "Shows the destination before leaving byStore.": {
+      "extractionState": "manual"
+    },
+    "Shows the installed slot and its available actions.": {
+      "extractionState": "manual"
+    },
+    "Shows the notes for this exact release.": {
+      "extractionState": "manual"
+    },
+    "Shows this app and its releases from the displayed source.": {
+      "extractionState": "manual"
+    },
+    "Shows this exact Portal resource.": {
+      "extractionState": "manual"
+    },
+    "Shows this slot and its reviewed release.": {
+      "extractionState": "manual"
+    },
+    "SideStore on GitHub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStore on GitHub"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStore no GitHub"
+          }
+        }
+      }
+    },
+    "SideStore on Instagram": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStore on Instagram"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStore no Instagram"
+          }
+        }
+      }
+    },
+    "SideStore on X": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStore on X"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStore no X"
+          }
+        }
+      }
+    },
+    "SideStore Website": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStore Website"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site do SideStore"
+          }
+        }
+      }
+    },
+    "Sign In": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar sessão"
+          }
+        }
+      }
+    },
+    "Sign in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar sessão"
+          }
+        }
+      }
+    },
+    "Sign out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar sessão"
+          }
+        }
+      }
+    },
+    "Sign-in is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Sign-in requires the account service for this installation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-in requires the account service for this installation."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para iniciar sessão, é necessário o serviço de contas desta instalação."
+          }
+        }
+      }
+    },
+    "Sign-out confirmation is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Signing identities": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing identities"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identidades de assinatura"
+          }
+        }
+      }
+    },
+    "Signing identities require the identity service for the current account and team.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing identities require the identity service for the current account and team."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As identidades de assinatura requerem o serviço de identidades da conta e equipa atuais."
+          }
+        }
+      }
+    },
+    "Signing identity": {
+      "extractionState": "manual"
+    },
+    "Signing key": {
+      "extractionState": "manual"
+    },
+    "Six-digit pairing PIN": {
+      "extractionState": "manual"
+    },
+    "Skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar"
+          }
+        }
+      }
+    },
+    "Skipped entries: %lld": {
+      "extractionState": "manual"
+    },
+    "Some protected work still needs review. Recheck recovery status before continuing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some protected work still needs review. Recheck recovery status before continuing."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Há operações protegidas que ainda precisam de ser revistas. Volte a verificar o estado da recuperação antes de continuar."
+          }
+        }
+      }
+    },
+    "Sort": {
+      "extractionState": "manual"
+    },
+    "Source": {
+      "extractionState": "manual"
+    },
+    "Source access": {
+      "extractionState": "manual"
+    },
+    "Source consent does not verify a publisher.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source consent does not verify a publisher."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceitar a fonte não verifica a identidade do editor."
+          }
+        }
+      }
+    },
+    "Source removal is unavailable in this session.": {
+      "extractionState": "manual"
+    },
+    "Source unavailable": {
+      "extractionState": "manual"
+    },
+    "Source URL": {
+      "extractionState": "manual"
+    },
+    "Sources": {
+      "extractionState": "manual"
+    },
+    "Stage App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparar a app"
+          }
+        }
+      }
+    },
+    "Stage Backup App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage Backup App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparar a app da cópia de segurança"
+          }
+        }
+      }
+    },
+    "Stage retrieved list": {
+      "extractionState": "manual"
+    },
+    "Status": {
+      "extractionState": "manual"
+    },
+    "Step %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %lld of %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passo %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Storage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Armazenamento"
+          }
+        }
+      }
+    },
+    "Storage & Maintenance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage & Maintenance"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Armazenamento e manutenção"
+          }
+        }
+      }
+    },
+    "Storage inspection needs an authorized protected root for this scope.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage inspection needs an authorized protected root for this scope."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A inspeção do armazenamento requer uma pasta protegida autorizada no contexto atual."
+          }
+        }
+      }
+    },
+    "Support": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoio"
+          }
+        }
+      }
+    },
+    "Support SideStore on Patreon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support SideStore on Patreon"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoiar o SideStore no Patreon"
+          }
+        }
+      }
+    },
+    "Support, Feedback & Licenses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support, Feedback & Licenses"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoio, comentários e licenças"
+          }
+        }
+      }
+    },
+    "Switch account": {
+      "extractionState": "manual"
+    },
+    "Switch to %@": {
+      "extractionState": "manual"
+    },
+    "Switch with M04 consent": {
+      "extractionState": "manual"
+    },
+    "Sync App IDs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync App IDs"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizar IDs de apps"
+          }
+        }
+      }
+    },
+    "Target": {
+      "extractionState": "manual"
+    },
+    "Teal": {
+      "extractionState": "manual"
+    },
+    "Teams": {
+      "extractionState": "manual"
+    },
+    "Text size %lld": {
+      "extractionState": "manual"
+    },
+    "The account owner must provide the repair operation. This screen does not change account state.": {
+      "extractionState": "manual"
+    },
+    "The action was cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The action was cancelled."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ação foi cancelada."
+          }
+        }
+      }
+    },
+    "The appearance change could not be completed.": {
+      "extractionState": "manual"
+    },
+    "The backup owner must reconcile the previous transfer and verify the original app before more changes.": {
+      "extractionState": "manual"
+    },
+    "The bundled notice is unavailable.": {
+      "extractionState": "manual"
+    },
+    "The candidate is not saved. Changing providers requires an explicit discard decision.": {
+      "extractionState": "manual"
+    },
+    "The catalog changed. Refresh before choosing again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog changed. Refresh before choosing again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O catálogo mudou. Atualize-o antes de voltar a escolher."
+          }
+        }
+      }
+    },
+    "The catalog is unavailable.": {
+      "extractionState": "manual"
+    },
+    "The catalog operation reported a partial outcome.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog operation reported a partial outcome."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A operação do catálogo devolveu um resultado parcial."
+          }
+        }
+      }
+    },
+    "The catalog owner confirmed the refresh.": {
+      "extractionState": "manual"
+    },
+    "The catalog owner confirmed the source was added.": {
+      "extractionState": "manual"
+    },
+    "The catalog owner confirmed the source was removed.": {
+      "extractionState": "manual"
+    },
+    "The catalog owner could not access its records.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog owner could not access its records."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O serviço de catálogo não conseguiu aceder aos seus registos."
+          }
+        }
+      }
+    },
+    "The catalog owner could not provide this information.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog owner could not provide this information."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O serviço de catálogo não conseguiu fornecer esta informação."
+          }
+        }
+      }
+    },
+    "The catalog owner has blocked this source.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog owner has blocked this source."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O serviço de catálogo bloqueou esta fonte."
+          }
+        }
+      }
+    },
+    "The catalog request could not be completed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog request could not be completed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir o pedido ao catálogo."
+          }
+        }
+      }
+    },
+    "The catalog returned invalid data or the input could not be accepted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog returned invalid data or the input could not be accepted."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O catálogo devolveu dados inválidos ou a entrada foi rejeitada."
+          }
+        }
+      }
+    },
+    "The change needs verification.": {
+      "extractionState": "manual"
+    },
+    "The change was cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change was cancelled."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A alteração foi cancelada."
+          }
+        }
+      }
+    },
+    "The destination accepted the open request.": {
+      "extractionState": "manual"
+    },
+    "The device owner checks the selected route and backend when applying these settings.": {
+      "extractionState": "manual"
+    },
+    "The file passed the owner’s input checks. Save it for the selected device?": {
+      "extractionState": "manual"
+    },
+    "The full provider address can contain private information. Confirm that it contains no username, password, API key, token, or other authentication secret before approving.": {
+      "extractionState": "manual"
+    },
+    "The icon change is awaiting a system readback.": {
+      "extractionState": "manual"
+    },
+    "The input is invalid or exceeds the supported limits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The input is invalid or exceeds the supported limits."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A entrada é inválida ou excede os limites suportados."
+          }
+        }
+      }
+    },
+    "The installation request was submitted.": {
+      "extractionState": "manual"
+    },
+    "The legacy free-account App ID deletion preference is inactive.": {
+      "extractionState": "manual"
+    },
+    "The linked app is currently unavailable.": {
+      "extractionState": "manual"
+    },
+    "The M02 save outcome requires reconciliation. Keep this candidate and resolve the owner outcome before retrying.": {
+      "extractionState": "manual"
+    },
+    "The mount state is checked separately in prerequisites.": {
+      "extractionState": "manual"
+    },
+    "The original operation could not be verified. Its last known status is shown.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original operation could not be verified. Its last known status is shown."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar a operação original. É apresentado o último estado conhecido."
+          }
+        }
+      }
+    },
+    "The original operation retains its last-good backup reference.": {
+      "extractionState": "manual"
+    },
+    "The original outcome needs verification.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original outcome needs verification."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É necessário verificar o resultado original."
+          }
+        }
+      }
+    },
+    "The original outcome needs verification. Review it before repeating the action.": {
+      "extractionState": "manual"
+    },
+    "The outcome is unverified. Review the original operation before trying again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The outcome is unverified. Review the original operation before trying again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O resultado ainda não foi verificado. Reveja a operação original antes de tentar novamente."
+          }
+        }
+      }
+    },
+    "The owner could not complete this request.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The owner could not complete this request."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O serviço responsável não conseguiu concluir o pedido."
+          }
+        }
+      }
+    },
+    "The owner found a checkpoint for this attempt.": {
+      "extractionState": "manual"
+    },
+    "The owner found a saved checkpoint for the original transfer.": {
+      "extractionState": "manual"
+    },
+    "The owner found no unresolved effect and requires a separately reviewed attempt.": {
+      "extractionState": "manual"
+    },
+    "The owner needs to reconcile the original request.": {
+      "extractionState": "manual"
+    },
+    "The owner reported no permission changes.": {
+      "extractionState": "manual"
+    },
+    "The owner requires a separately reviewed attempt.": {
+      "extractionState": "manual"
+    },
+    "The owner response could not be verified.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The owner response could not be verified."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar a resposta do serviço responsável."
+          }
+        }
+      }
+    },
+    "The owning workflow must validate and authorize this action before it can continue.": {
+      "extractionState": "manual"
+    },
+    "The recovery check could not finish. Check that the device is unlocked, then recheck recovery status.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recovery check could not finish. Check that the device is unlocked, then recheck recovery status."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir a verificação de recuperação. Confirme que o dispositivo está desbloqueado e volte a verificar."
+          }
+        }
+      }
+    },
+    "The report does not expose a private key, key reference, or key fingerprint.": {
+      "extractionState": "manual"
+    },
+    "The request could not be completed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request could not be completed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir o pedido"
+          }
+        }
+      }
+    },
+    "The request could not be completed. The current view remains available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request could not be completed. The current view remains available."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir o pedido. A vista atual continua disponível."
+          }
+        }
+      }
+    },
+    "The request expired.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request expired."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O prazo do pedido terminou."
+          }
+        }
+      }
+    },
+    "The request expired. Check the current selection before trying again.": {
+      "extractionState": "manual"
+    },
+    "The request expired. Open byStore and try again.": {
+      "extractionState": "manual"
+    },
+    "The request expired. Read the current owner state.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request expired. Read the current owner state."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O prazo do pedido terminou. Consulte o estado atual do serviço responsável."
+          }
+        }
+      }
+    },
+    "The request was cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request was cancelled."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O pedido foi cancelado."
+          }
+        }
+      }
+    },
+    "The request was declined.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request was declined."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O pedido foi recusado."
+          }
+        }
+      }
+    },
+    "The required application service is unavailable. No action was started.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The required application service is unavailable. No action was started."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O serviço necessário da app está indisponível. Nenhuma ação foi iniciada."
+          }
+        }
+      }
+    },
+    "The result needs verification. Reload the saved settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The result needs verification. Reload the saved settings."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É necessário verificar o resultado. Recarregue as definições guardadas."
+          }
+        }
+      }
+    },
+    "The review expired. Reload the current settings before continuing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The review expired. Reload the current settings before continuing."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O prazo da revisão terminou. Recarregue as definições antes de continuar."
+          }
+        }
+      }
+    },
+    "The saved appearance changed. Reload and review it.": {
+      "extractionState": "manual"
+    },
+    "The saved preferences already match.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved preferences already match."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As preferências guardadas já correspondem aos valores escolhidos."
+          }
+        }
+      }
+    },
+    "The saved server registry is an offline configuration value. It is separate from network availability, owner eligibility, consent, and activation.": {
+      "extractionState": "manual"
+    },
+    "The saved settings or active scene changed. Reload and review them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved settings or active scene changed. Reload and review them."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As definições guardadas ou a janela ativa mudaram. Recarregue e reveja as definições."
+          }
+        }
+      }
+    },
+    "The search text is too long.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The search text is too long."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O texto da pesquisa é demasiado longo."
+          }
+        }
+      }
+    },
+    "The selected scope or revision changed. Read the current owner state.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected scope or revision changed. Read the current owner state."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O âmbito ou a revisão selecionados mudaram. Consulte o estado atual do serviço responsável."
+          }
+        }
+      }
+    },
+    "The settings could not be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The settings could not be saved."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível guardar as definições."
+          }
+        }
+      }
+    },
+    "The settings operation could not be completed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The settings operation could not be completed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir a operação nas definições."
+          }
+        }
+      }
+    },
+    "The source contains an invalid address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source contains an invalid address."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fonte contém um endereço inválido."
+          }
+        }
+      }
+    },
+    "The source contains an unsupported platform.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source contains an unsupported platform."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fonte inclui uma plataforma sem suporte."
+          }
+        }
+      }
+    },
+    "The source contains duplicate identifiers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source contains duplicate identifiers."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fonte contém identificadores duplicados."
+          }
+        }
+      }
+    },
+    "The source could not be reached. You may be offline.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source could not be reached. You may be offline."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível contactar a fonte. Verifique a ligação à rede."
+          }
+        }
+      }
+    },
+    "The source exceeds the accepted content limit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source exceeds the accepted content limit."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fonte excede o limite de conteúdo."
+          }
+        }
+      }
+    },
+    "The support action could not be completed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The support action could not be completed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir a ação de apoio."
+          }
+        }
+      }
+    },
+    "The support action was cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The support action was cancelled."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ação de apoio foi cancelada."
+          }
+        }
+      }
+    },
+    "The system accepted the link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system accepted the link."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O sistema aceitou a ligação."
+          }
+        }
+      }
+    },
+    "The tint was saved. Reload to verify the current appearance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tint was saved. Reload to verify the current appearance."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cor de realce foi guardada. Recarregue para verificar o aspeto atual."
+          }
+        }
+      }
+    },
+    "The transfer outcome needs verification. Keep the original operation for owner review.": {
+      "extractionState": "manual"
+    },
+    "There is no staged action to open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no staged action to open."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nenhuma ação preparada para abrir."
+          }
+        }
+      }
+    },
+    "Third-Party Notices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Third-Party Notices"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisos de terceiros"
+          }
+        }
+      }
+    },
+    "This app is unavailable. Open byStore to check the selected app and account.": {
+      "extractionState": "manual"
+    },
+    "This candidate is stale and cannot be submitted.": {
+      "extractionState": "manual"
+    },
+    "This capability is unavailable or still needs qualification.": {
+      "extractionState": "manual"
+    },
+    "This change requires draining current provider work before activation.": {
+      "extractionState": "manual"
+    },
+    "This change was rejected. Check the setting and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change was rejected. Check the setting and try again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A alteração foi rejeitada. Verifique a definição e tente novamente."
+          }
+        }
+      }
+    },
+    "This folder is empty.": {
+      "extractionState": "manual"
+    },
+    "This is the last group in the current observation.": {
+      "extractionState": "manual"
+    },
+    "This observation has more pages.": {
+      "extractionState": "manual"
+    },
+    "This opens a web destination outside byStore.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This opens a web destination outside byStore."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ação abre uma página Web fora do byStore."
+          }
+        }
+      }
+    },
+    "This operator can receive your provider identifier, ADI state, and provisioning messages to supply Anisette for Apple sign-in.": {
+      "extractionState": "manual"
+    },
+    "This release does not support the selected OS version.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This release does not support the selected OS version."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versão não é compatível com a versão do sistema operativo selecionada."
+          }
+        }
+      }
+    },
+    "This release is for a different platform.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This release is for a different platform."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versão destina-se a outra plataforma."
+          }
+        }
+      }
+    },
+    "This release needs separate approval for its HTTP origin.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This release needs separate approval for its HTTP origin."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A origem HTTP desta versão requer autorização adicional."
+          }
+        }
+      }
+    },
+    "This source format is unsupported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This source format is unsupported."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O formato desta fonte não é suportado."
+          }
+        }
+      }
+    },
+    "This staged action was opened for review. Navigation did not start an operation.": {
+      "extractionState": "manual"
+    },
+    "This website address is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Tint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tint"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cor de destaque"
+          }
+        }
+      }
+    },
+    "Trust and revocation": {
+      "extractionState": "manual"
+    },
+    "Turn off": {
+      "extractionState": "manual"
+    },
+    "Turn on": {
+      "extractionState": "manual"
+    },
+    "Unable to continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to continue"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível continuar"
+          }
+        }
+      }
+    },
+    "Unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponível"
+          }
+        }
+      }
+    },
+    "Uninstall App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desinstalar a app"
+          }
+        }
+      }
+    },
+    "Unused legacy option.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unused legacy option."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opção antiga sem utilização."
+          }
+        }
+      }
+    },
+    "Update App Certificate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update App Certificate"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar o certificado da app"
+          }
+        }
+      }
+    },
+    "Updates": {
+      "extractionState": "manual"
+    },
+    "Use plain text to search.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use plain text to search."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use texto simples para pesquisar."
+          }
+        }
+      }
+    },
+    "User Customization": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "User Customization"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalização do utilizador"
+          }
+        }
+      }
+    },
+    "Validate interactive candidate": {
+      "extractionState": "manual"
+    },
+    "Verbose app logs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbose app logs"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registos da app detalhados"
+          }
+        }
+      }
+    },
+    "Verbose device connection logs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbose device connection logs"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registos de ligação ao dispositivo detalhados"
+          }
+        }
+      }
+    },
+    "Verbose operations logging": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbose operations logging"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registo detalhado de operações"
+          }
+        }
+      }
+    },
+    "Verbose signing logs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbose signing logs"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registos de assinatura detalhados"
+          }
+        }
+      }
+    },
+    "Verbose widget logs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbose widget logs"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registos do widget detalhados"
+          }
+        }
+      }
+    },
+    "Verification": {
+      "extractionState": "manual"
+    },
+    "Verification code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verification code"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de verificação"
+          }
+        }
+      }
+    },
+    "Verification is unavailable.": {
+      "extractionState": "manual"
+    },
+    "Verified image plan": {
+      "extractionState": "manual"
+    },
+    "Verify": {
+      "extractionState": "manual"
+    },
+    "Verify account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify account"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar conta"
+          }
+        }
+      }
+    },
+    "Verify App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify App"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar a app"
+          }
+        }
+      }
+    },
+    "Verify Certificate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Certificate"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar o certificado"
+          }
+        }
+      }
+    },
+    "Verify Earlier Change": {
+      "extractionState": "manual"
+    },
+    "Verify Earlier Save": {
+      "extractionState": "manual"
+    },
+    "Verify the live device before using this record.": {
+      "extractionState": "manual"
+    },
+    "View App": {
+      "extractionState": "manual"
+    },
+    "Violet": {
+      "extractionState": "manual"
+    },
+    "VPN access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN access"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acesso por VPN"
+          }
+        }
+      }
+    },
+    "VPN and Proxy Diagnostics": {
+      "extractionState": "manual"
+    },
+    "Waiting for owner progress": {
+      "extractionState": "manual"
+    },
+    "Waiting for the browser to accept the link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the browser to accept the link."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A aguardar que o navegador aceite a ligação."
+          }
+        }
+      }
+    },
+    "Waiting for the catalog owner": {
+      "extractionState": "manual"
+    },
+    "Waiting for the device owner": {
+      "extractionState": "manual"
+    },
+    "Waiting for the in-flight device call to finish.": {
+      "extractionState": "manual"
+    },
+    "Waiting for the operation owner": {
+      "extractionState": "manual"
+    },
+    "Waiting for the owner": {
+      "extractionState": "manual"
+    },
+    "Waiting for your link decision": {
+      "extractionState": "manual"
+    },
+    "Waiting for your source decision": {
+      "extractionState": "manual"
+    },
+    "Walk through device pairing, VPN access, and your Apple Account. You can finish each part later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walk through device pairing, VPN access, and your Apple Account. You can finish each part later."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulta o emparelhamento do dispositivo, o acesso por VPN e a Conta Apple. Podes concluir cada etapa mais tarde."
+          }
+        }
+      }
+    },
+    "Website": {
+      "extractionState": "manual"
+    },
+    "Welcome to byStore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome to byStore"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boas-vindas ao byStore"
+          }
+        }
+      }
+    },
+    "Widget": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widget"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widget"
+          }
+        }
+      }
+    },
+    "WireGuard Configuration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WireGuard Configuration"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuração do WireGuard"
+          }
+        }
+      }
+    },
+    "Wireless Pairing Client": {
+      "extractionState": "manual"
+    },
+    "Wireless Pairing Listener": {
+      "extractionState": "manual"
+    },
+    "Work handling": {
+      "extractionState": "manual"
+    },
+    "Working": {
+      "extractionState": "manual"
+    },
+    "XML property list": {
+      "extractionState": "manual"
+    },
+    "You can review these steps anytime from Onboarding options.": {
+      "extractionState": "manual"
+    },
+    "Your Apple Account is used for signing and provisioning. You can sign in later from account settings.": {
+      "extractionState": "manual"
+    }
+  },
+  "version": "1.0"
+}

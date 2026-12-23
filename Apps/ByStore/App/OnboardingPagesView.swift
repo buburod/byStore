@@ -24,7 +24,7 @@ private struct OnboardingPageView: View {
     let page: OnboardingPage
     @AccessibilityFocusState private var focusedHeading: OnboardingStep?
 
-    private var primaryTitle: String {
+    private var primaryTitle: LocalizedStringKey {
         if page.step == .completion { return page.mode == .replay ? "Done" : "Finish onboarding" }
         return "Continue"
     }
@@ -131,7 +131,7 @@ private struct OnboardingPageView: View {
         if model.page == page { action() }
     }
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch page.step {
         case .welcome: "Welcome to byStore"
         case .pairing: "Pair your device"
@@ -142,7 +142,7 @@ private struct OnboardingPageView: View {
         }
     }
 
-    private var instructions: String {
+    private var instructions: LocalizedStringKey {
         switch page.step {
         case .welcome:
             "Walk through device pairing, VPN access, and your Apple Account. You can finish each part later."
@@ -162,13 +162,14 @@ private struct OnboardingPageView: View {
     private func prerequisiteStatus(_ step: OnboardingStep) -> some View {
         let name: String
         switch step {
-        case .pairing: name = "Device pairing"
-        case .externalVPN: name = "VPN access"
-        case .account: name = "Apple Account"
+        case .pairing: name = String(localized: "Device pairing")
+        case .externalVPN: name = String(localized: "VPN access")
+        case .account: name = String(localized: "Apple Account")
         case .welcome, .completion: name = ""
         }
         let observed = model.isObserved(step)
-        return Label(observed ? "\(name): confirmed" : "\(name): pending",
+        let status: LocalizedStringKey = observed ? "\(name): confirmed" : "\(name): pending"
+        return Label(status,
                      systemImage: observed ? "checkmark.circle" : "clock")
             .accessibilityIdentifier("onboarding.status." + step.rawValue)
     }
@@ -254,7 +255,7 @@ private struct OnboardingProblemView: View {
         }
     }
 
-    private func message(for code: FailureCode) -> String {
+    private func message(for code: FailureCode) -> LocalizedStringKey {
         switch code {
         case .unknownOutcome, .partialEffect, .deadlineExceeded:
             "byStore could not confirm what was saved. Check saved completion before trying again."

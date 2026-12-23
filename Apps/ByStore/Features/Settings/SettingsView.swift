@@ -11,16 +11,18 @@ struct SettingsView: View {
     private let providers: (() -> ProviderSettingsView)?
     private let deviceSetup: (() -> DeviceSetupView)?
     private let diagnostics: (() -> DiagnosticsView)?
+    private let support: SupportFeedbackModel
 
     init(load: @escaping SettingsConfigurationLoader, scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?,
          decide: @escaping SettingsChangeDecision, appearance: (() -> AppearanceSettingsView)? = nil,
          providers: (() -> ProviderSettingsView)? = nil, deviceSetup: (() -> DeviceSetupView)? = nil,
-         diagnostics: (() -> DiagnosticsView)? = nil) {
+         diagnostics: (() -> DiagnosticsView)? = nil, support: SupportFeedbackModel) {
         _model = StateObject(wrappedValue: SettingsPresentation(load: load, scene: scene, decide: decide))
         self.appearance = appearance
         self.providers = providers
         self.deviceSetup = deviceSetup
         self.diagnostics = diagnostics
+        self.support = support
     }
 
     var body: some View {
@@ -111,7 +113,7 @@ struct SettingsView: View {
                     Label("Diagnostics", systemImage: "stethoscope")
                 }
                 .accessibilityIdentifier("settings-diagnostics")
-                NavigationLink(destination: SupportFeedbackAndLicensesView()) {
+                NavigationLink(destination: SupportFeedbackAndLicensesView(model: support)) {
                     Label("Support, Feedback & Licenses", systemImage: "questionmark.circle")
                 }
                 .accessibilityIdentifier("settings-support")
@@ -146,7 +148,7 @@ struct SettingsView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            Button("Confirm Settings Change") { perform { await model.save(reviewID: review.id) } }
+            DecisionOriginButton("Confirm Settings Change") { perform { await model.save(reviewID: review.id) } }
                 .disabled(model.isBusy)
                 .accessibilityIdentifier("settings-confirm")
             Button("Cancel Review", action: model.discardReview)
@@ -157,27 +159,37 @@ struct SettingsView: View {
 
     private func compatibilitySection(_ saved: SettingsSavedPreferences?) -> some View {
         Section("Compatibility") {
-            compatibilityRow("Legacy Anisette Server Menu", id: "SET-011", in: saved)
-            compatibilityRow("Legacy Free-Account App ID Deletion", id: "SET-037", in: saved)
-            if let saved, saved.otherCompatibilityCount > 0 {
+            compatibilityRow("Legacy Anisette Server Menu", id: "SET-011")
+            compatibilityRow("Legacy Free-Account App ID Deletion", id: "SET-037")
+            if !model.needsReadback, let saved, saved.otherCompatibilityCount > 0 {
                 Text("Other legacy entries retained: \(saved.otherCompatibilityCount)")
                     .foregroundStyle(.secondary)
             }
         }
     }
 
-    private func compatibilityRow(_ title: String, id: String, in saved: SettingsSavedPreferences?) -> some View {
-        let retained = saved?.compatibility.contains { $0.id.rawValue == id } == true
-        return VStack(alignment: .leading, spacing: 4) {
+    private func compatibilityRow(_ title: LocalizedStringKey, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
-            Text(retained ? "Retained for compatibility. No effect." : "Unused legacy option.")
+            Text(compatibilityLabel(model.compatibilityStatus(for: id)))
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("settings-compatibility-\(id)")
     }
 
-    private func unavailable(_ title: String, reason: String) -> some View {
+    private func compatibilityLabel(_ status: SettingsCompatibilityStatus) -> LocalizedStringKey {
+        switch status {
+        case .notRead: "Compatibility has not been checked."
+        case .reading: "Checking saved compatibility entries."
+        case .unavailable: "Saved compatibility entries are unavailable."
+        case .needsReadback: "Reload saved settings to check compatibility."
+        case .unused: "Unused legacy option."
+        case .retained: "Retained for compatibility. No effect."
+        }
+    }
+
+    private func unavailable(_ title: LocalizedStringKey, reason: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
             Text(reason).foregroundStyle(.secondary)
