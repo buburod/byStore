@@ -812,6 +812,24 @@ def review_receipts(root: Path, expected: dict, artifact: str, product: Product,
     return verified
 
 
+def observe_product(product: Product, platform: str, ceiling: tuple) -> tuple[dict, dict]:
+    """Read the staged Mach-O and bundle closure without assigning qualification."""
+    code = {}
+    for path, file in sorted(product.files.items()):
+        tick(product.deadline)
+        if file.magic in MACH_64 or file.magic in FAT or file.magic in OTHER_MACH:
+            rows = macho(product.stage / path, file)
+            require(all(row["platform"] == platform for row in rows), "product_platform_mismatch")
+            require(all(parse_version(row["minimum_os"], "macho_build_version") <= ceiling for row in rows),
+                    "deployment_floor_mismatch")
+            code[path] = rows
+        elif file.executable or file.magic in (b"\x7fELF", b"!<ar"):
+            unsupported("non_macho_executable_unsupported")
+        elif file.magic == b"bpli":
+            reject_pairing_plist(product.stage / path)
+    return code, bundle_layout(product, code, ceiling)
+
+
 def inspect(candidate: Path, expected: dict, receipt_root: Path, scratch: Path) -> dict:
     deadline = time.monotonic() + MAX_SECONDS
     ceiling = parse_version(expected["maximum_minimum_os"], "invalid_deployment_floor")
@@ -836,20 +854,7 @@ def inspect(candidate: Path, expected: dict, receipt_root: Path, scratch: Path) 
         require(all(file.sha256 == expected["files"][p] for p, file in product.files.items()), "file_digest_mismatch")
         require(artifact == expected["artifact_sha256"], "artifact_digest_mismatch")
 
-        code = {}
-        for path, file in sorted(product.files.items()):
-            tick(deadline)
-            if file.magic in MACH_64 or file.magic in FAT or file.magic in OTHER_MACH:
-                rows = macho(product.stage / path, file)
-                require(all(s["platform"] == expected["platform"] for s in rows), "product_platform_mismatch")
-                require(all(parse_version(s["minimum_os"], "macho_build_version") <= ceiling for s in rows),
-                        "deployment_floor_mismatch")
-                code[path] = rows
-            elif file.executable or file.magic in (b"\x7fELF", b"!<ar"):
-                unsupported("non_macho_executable_unsupported")
-            elif file.magic == b"bpli":
-                reject_pairing_plist(product.stage / path)
-        bundles = bundle_layout(product, code, ceiling)
+        code, bundles = observe_product(product, expected["platform"], ceiling)
         require(bundles == expected["bundles"], "bundle_inventory_mismatch")
         # Layout, byte and receipt mismatches refuse before native signature tools run.
         linkage = canonical_digest(code)

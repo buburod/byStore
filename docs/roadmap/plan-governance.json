@@ -122728,6 +122728,65 @@
           "requires": {}
         }
       ]
+    },
+    "bst-val-0049-t16-p115-81f98e36": {
+      "kind": "execution",
+      "owner": "BST-VAL-0049",
+      "result": "PASS",
+      "revision": "0267ca61017203377953d9c9d4aef51eb9568412cb339a17497aebfda3c4bb3f",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131), arm64, Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0049",
+      "evidence_id": "BST-VAL-0049-T16-P115-81F98E36",
+      "method": "Executed the exact current host checks and verified native unsigned product or retained fixture bytes.",
+      "observation": "Twenty focused Python checks and four macOS Swift CLI checks passed. The pinned recipe built the generic unsigned iOS Release app with embedded widget and the separate helper. A synthetic approval bound the Debug QA helper build without signing or distribution. Three exact loose products and four native images verified through recursive inspection and Apple binary readback. A separate Release helper rebuild matched the exact tree digest.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0049Tests.swift": "22b8d795680ef04baf0b477c3ec6ecfc93d4c777a4a0147c4da631242bf118de",
+        "scripts/build-release-candidate.sh": "59f7259034e22735c2ad73dc8d54b42a6417accd4151d991ae633f58e0449b10",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/verify_ipa.py": "7f6f2af65f97b85a0b86fc98eea19b5f0ebd5b64d3684f5fb32dce9837a1f1f7",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0049/T16",
+          "scope": "002217a8ec1fc71c94c2db8ddff688b52a4e007cbd7a92b3cb4c4920172e058a",
+          "generation": 1,
+          "requires": {}
+        }
+      ]
+    },
+    "bst-val-0048-t16-p115-81f98e36": {
+      "kind": "execution",
+      "owner": "BST-VAL-0048",
+      "result": "PASS",
+      "revision": "f6c2c2010a9d15d4ee5456f76f5eb4f306f036394cb1fd7334b686ccf0b09941",
+      "environment": {
+        "kind": "build",
+        "identity": "macOS 27.2.1 (26B131), arm64, Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0048",
+      "evidence_id": "BST-VAL-0048-T16-P115-81F98E36",
+      "method": "Executed the exact current host checks and verified native unsigned product or retained fixture bytes.",
+      "observation": "The shared recursive unsigned closure observer retains the original inspector acceptance boundary. Thirty-two Python assertions including native ad-hoc integrity and five macOS Swift CLI contracts passed. The four previously held IPA, app, widget and helper views independently reopened against their exact receipts. Current recipe results also verified native code, notices and iOS 15.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "scripts/tests/test_verify_ipa.py": "86f593b51ede037fa368fef649bf5b75e7403ba39ad7ee82440f45531b5decd9",
+        "scripts/verify_ipa.py": "7f6f2af65f97b85a0b86fc98eea19b5f0ebd5b64d3684f5fb32dce9837a1f1f7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0048/T16",
+          "scope": "36ecf7c4c5ce862f2079cc0fec7b9a355387d52df7d8fac55fdbf67b700d423f",
+          "generation": 2,
+          "requires": {}
+        }
+      ]
     }
   },
   "version": 2
