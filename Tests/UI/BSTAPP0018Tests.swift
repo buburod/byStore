@@ -739,6 +739,19 @@ extension BSTAPP0018Tests {
         }
     }
 
+    func testFreshStatusCanQualifyAnUnchangedIdentityWithUnknownStoredStatus() async throws {
+        let fixture = try await IdentityOperationFixture.make(certificateStatus: .good, inventoryStatus: .unknown)
+        await fixture.load()
+        let status = try XCTUnwrap(fixture.model.currentCertificateStatus)
+        XCTAssertEqual(status.revocation.status, .good)
+        XCTAssertEqual(fixture.model.report?.certificate.revocation.status, .unknown)
+        XCTAssertTrue(fixture.model.isCurrentReportSelectable)
+        fixture.model.selectionAction(for: fixture.report)()
+        XCTAssertEqual(fixture.model.selectedIdentityCandidate?.identityID, fixture.report.identityID)
+        let mutations = await fixture.owner.mutationCallCount()
+        XCTAssertEqual(mutations, 0)
+    }
+
     func testStalePageCallbackCannotReadAfterScopeReplacement() async throws {
         let fixture = IdentityPresentationFixture()
         let owner = IdentityPresentationIdentitiesFake(report: try fixture.report())
@@ -1305,10 +1318,12 @@ private struct IdentityOperationFixture {
     let file = URL(fileURLWithPath: "/synthetic-private-upload.p12")
 
     static func make(lifecycle: IdentityLifecycleStatus = .active, key: IdentityKeyTransferReport.KeyState = .transferable,
-                     certificateStatus: CertificateRevocationStatus = .good) async throws -> Self {
+                     certificateStatus: CertificateRevocationStatus = .good,
+                     inventoryStatus: CertificateRevocationStatus = .good) async throws -> Self {
         let values = IdentityPresentationFixture()
         let report = try values.report(keyAvailability: key == .missing ? .missing : .available,
-            correspondence: key == .missing ? .unknown : .verified, lifecycleStatus: lifecycle)
+            correspondence: key == .missing ? .unknown : .verified, revocationStatus: inventoryStatus,
+            lifecycleStatus: lifecycle)
         let clock = IdentityOperationClock()
         let scene = IdentityOperationScene(broker: SceneDecisionBroker())
         try await scene.activate()

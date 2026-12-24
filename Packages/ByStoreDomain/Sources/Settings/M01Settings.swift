@@ -251,6 +251,7 @@ public enum M01Settings {
                 migration: .explicitAliasMapping,
                 effect: .applyLive,
                 transition: .reprobe,
+                requiresExplicitAuthorization: false,
                 valueConstraint: .rgbOrRgbaHex
             )
         ]
@@ -369,6 +370,7 @@ public enum M01Settings {
         effect: ConfigurationEffect,
         transition: ConfigurationTransitionRequirement,
         writer: ConfigurationModule = .configuration,
+        requiresExplicitAuthorization: Bool = true,
         valueConstraint: SettingValueConstraint = .none
     ) throws -> SettingDescriptor {
         try SettingDescriptor(
@@ -384,6 +386,7 @@ public enum M01Settings {
             migration: migration,
             effect: effect,
             transition: transition,
+            requiresExplicitAuthorization: requiresExplicitAuthorization,
             valueConstraint: valueConstraint
         )
     }

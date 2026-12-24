@@ -218,7 +218,11 @@ ownership, licensing or security requirements.
 | Backup helper  | Scoped backup schema, container-copy engine, approved platform launch bridge        | Main app account/session database or unrestricted general-purpose file service                                  |
 | Tests          | Unit-specific contracts plus fakes; integration tests may compose adapters          | Real credentials/keys/pairing records in fixtures; unlabelled network/hardware assumptions                      |
 
-Dependency review uses imports, package products, target membership and actual call direction. No M11→M12 edge: backup
+Review imports, package products, link maps, embedded files, resources, test support and actual call direction.
+Only M04's admitted local Infrastructure composition may include the 131 bridge and 249 loader. Keep the
+remote client, helper and widget free of local engines and ADI. Use the approved synthetic pair outside all
+shipped targets. Do not copy external VPN apps or put byServer in the iOS dependency graph.
+ No M11→M12 edge: backup
 coordinator calls explicit app-operation ports, and M11 does not call back into Backups. No M05→M03 edge: Portal accepts
 session context. Notification/widget projections receive committed events via composition, so AppManagement does not
 import those implementations. A protocol that exists only to hide a cycle is not a valid fix; move
@@ -670,8 +674,8 @@ do not choose a restrictive or permissive overall license silently.
    corresponding source/build/install material where required. For LGPL actual static/shared linkage, provide a
    practical relink/replacement/source/terms plan. For MPL, preserve covered-file source obligations rather than
    asserting all app files inherit MPL. No dynamic-loading/process/network/app-separation loophole is assumed.
-6. Maintain accepted backend/contracts/full parity. Required remote/native package factoring removes unqualified
-   Unicorn/ADI from initial distribution; optional features remain allocated with gates. No ad-hoc replacement merely
+6. Maintain accepted backend/contracts/full parity. Remote targets exclude rsemu, Unicorn and ADI. M04 owns the isolated DEP-053
+   bridge under CON-M04. Exclude Unicorn everywhere; optional features remain allocated with gates. No ad-hoc replacement merely
    because a license is inconvenient: compare capability/ABI/error/cancel/state/security and license implications in
    existing authorities first. Rebuilding unchanged incompatible code is not a legal fix.
 7. Distinguish external companions/services from bundled software and direct source/IPA hosting from metadata links. Do

@@ -716,16 +716,15 @@ final class IdentityPresentationModel: ObservableObject {
             policy: request.policy
         )
         let now = dependencies.now()
-        try report.validate(selection: candidate, policy: request.policy, at: now)
+        let checked = currentCertificateStatus
         if dependencies.operations?.certificateStatus != nil {
-            guard let checked = currentCertificateStatus, checked.expiration.result == .valid,
-                  checked.revocation.status != .revoked,
-                  !request.policy.requiresPositiveRevocationEvidence
-                      || (checked.revocation.status == .good && checked.evidenceFreshUntil.map({ $0 > now }) == true) else {
+            guard let checked, checked.checkedAt <= now, checked.expiration.result == .valid else {
                 throw Failure(classification: .init(domain: .security, code: .unavailable, phase: .validating,
                     retry: .safeRead, effectCertainty: .unavailable, recoveryAction: .retrySafeRead), scope: request.scope)
             }
         }
+        try report.validate(selection: candidate, policy: request.policy, at: now,
+                            statusEvidence: checked?.revocation)
         return candidate
     }
 

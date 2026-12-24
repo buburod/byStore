@@ -148,13 +148,17 @@ struct DeviceSetupRequest: Hashable, Sendable, CustomStringConvertible, CustomDe
 
 enum DeviceSetupVPN: Sendable, Hashable {
     case unobserved, missingApplication, competingTunnel, canOpenSetup, remotePath
+    // Owner observations of the selected companion and network, never inferred from UDP traffic.
+    case wireGuardWiFi, wireGuardWithoutWiFi
 
     var title: String {
         switch self {
-        case .unobserved: "LocalDevVPN availability is unknown"
-        case .missingApplication: "Install LocalDevVPN to use the local VPN route"
+        case .unobserved: "Check which local VPN is available"
+        case .missingApplication: "Set up WireGuard on Wi-Fi for the local route"
         case .competingTunnel: "Disconnect the other VPN before checking the local route"
         case .canOpenSetup: "LocalDevVPN setup is available"
+        case .wireGuardWiFi: "WireGuard selected on Wi-Fi"
+        case .wireGuardWithoutWiFi: "Connect to Wi-Fi and check WireGuard again"
         case .remotePath: "The selected remote route does not use a local VPN"
         }
     }
@@ -251,8 +255,18 @@ struct DeviceSetupDiagnostics: Sendable, CustomStringConvertible, CustomDebugStr
     func operationChecksSatisfied(at now: MonotonicInstant) -> Bool {
         guard record?.status == .authenticated,
               case .qualified = capability(request.target.primaryCapability, at: now) else { return false }
-        let required = request.target.requiredFacts.union([.deviceRoute, .pairingRecord, .authenticatedProtocol,
+        var required = request.target.requiredFacts.union([.deviceRoute, .pairingRecord, .authenticatedProtocol,
                                                           .requiredService, .operationPrerequisites])
+        if request.target.path.kind == .localNetwork {
+            switch vpn {
+            case .canOpenSetup: break
+            case .wireGuardWiFi:
+                guard proxy == .datagramsObserved else { return false }
+            case .unobserved, .missingApplication, .competingTunnel, .remotePath, .wireGuardWithoutWiFi:
+                return false
+            }
+            required.formUnion([.vpnConfigured, .vpnConnected])
+        }
         return required.allSatisfy { name in
             switch fact(name, at: now) {
             case .observed: return true

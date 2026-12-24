@@ -139,6 +139,45 @@ final class BSTAPP0024Tests: XCTestCase {
         XCTAssertTrue(owner.mutations.isEmpty)
     }
 
+    func testMissingOrCompetingCompanionCannotBeMaskedByOtherSuccessfulFacts() async throws {
+        let owner = SetupOwner(try SetupFixture())
+        let model = owner.model()
+        for vpn in [DeviceSetupVPN.missingApplication, .competingTunnel, .remotePath] {
+            owner.vpn = vpn
+            await model.refresh()?.value
+            let report = try XCTUnwrap(model.currentObservation)
+            XCTAssertFalse(report.operationChecksSatisfied(at: model.now))
+        }
+        XCTAssertTrue(DeviceSetupVPN.missingApplication.title.contains("WireGuard"))
+        XCTAssertTrue(owner.mutations.isEmpty)
+    }
+
+    func testWireGuardRequiresWiFiExplicitProxyAndIndependentFreshDeviceEvidence() async throws {
+        let owner = SetupOwner(try SetupFixture())
+        let model = owner.model()
+        owner.vpn = .wireGuardWiFi
+        for proxy in [DeviceSetupProxy.disabled, .qualificationPending, .unavailable, .datagramsObserved] {
+            owner.proxy = proxy
+            await model.refresh()?.value
+            let report = try XCTUnwrap(model.currentObservation)
+            XCTAssertEqual(report.operationChecksSatisfied(at: model.now), proxy == .datagramsObserved)
+        }
+        for fact in ReadinessFactName.allCases {
+            owner.states = [fact: .unknown]
+            await model.refresh()?.value
+            let report = try XCTUnwrap(model.currentObservation)
+            XCTAssertFalse(report.operationChecksSatisfied(at: model.now))
+        }
+        owner.states = [:]
+        owner.vpn = .wireGuardWithoutWiFi
+        await model.refresh()?.value
+        let interrupted = try XCTUnwrap(model.currentObservation)
+        XCTAssertFalse(interrupted.operationChecksSatisfied(at: model.now))
+        model.openVPNSetup()
+        XCTAssertEqual(owner.vpnOpens, 0)
+        XCTAssertTrue(owner.mutations.isEmpty)
+    }
+
     func testMissingAndCompetingVPNProvideGuidanceWithoutResetOrAReadinessClaim() async throws {
         let owner = SetupOwner(try SetupFixture())
         let model = owner.model()

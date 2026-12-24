@@ -104,9 +104,10 @@ public struct PortalCertificateRevocationBinding: Hashable, Sendable, CustomStri
 public struct PortalCertificateListRow: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let resource: PortalResourceKey
     public let certificateID: CertificateID
-    public let status: PortalCertificateStatus
+    /// nil means the wire field is absent. A present, unrecognized field remains .unknown.
+    public let status: PortalCertificateStatus?
 
-    public init(resource: PortalResourceKey, leafDER: Data, status: PortalCertificateStatus) throws {
+    public init(resource: PortalResourceKey, leafDER: Data, status: PortalCertificateStatus?) throws {
         guard resource.kind == .certificate,
               !leafDER.isEmpty, leafDER.count <= IdentityCertificateMaterialRead.maximumTotalBytes else {
             throw PortalContractFailure.invalid()
@@ -179,21 +180,20 @@ public struct PortalCertificateObservation: Hashable, Sendable, CustomStringConv
         }
 
         let matches = rows.filter { $0.certificateID == fingerprint }
-        // The pinned free route does not establish an authoritative status field.
-        guard route == .developerPortal,
-              matches.count == 1, let match = matches.first,
-              match.resource == resource, match.status == .active else {
+        // ADR-031 admits the exact listed free-team leaf without inferring an active status.
+        guard matches.count == 1, let match = matches.first, match.resource == resource,
+              route == .developerPortal ? match.status == .active : match.status == nil else {
             throw PortalContractFailure.make(
                 .unavailable, domain: .authorization, operation: binding.operation, scope: scope.scope
             )
         }
         self.binding = binding
         self.resource = resource
-        status = match.status
+        status = match.status ?? .unknown
         self.requestID = requestID
         self.startedAt = startedAt
         self.completedAt = completedAt
-        digest = try Self.digest(binding: binding, resource: resource, status: match.status)
+        digest = try Self.digest(binding: binding, resource: resource, status: status)
     }
 
     /// Check the exact facts and independent current bindings at the final handoff boundary.

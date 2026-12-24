@@ -963,75 +963,114 @@ public enum DrainPolicy: String, CaseIterable, Hashable, Sendable {
     case requireExplicitReplan
 }
 
-public enum AccountRecordRetention: String, CaseIterable, Hashable, Sendable {
-    case retainSignedOutMetadata
-    case removeAccountRecord
-}
-
-public enum ScopedMaterialRetention: String, CaseIterable, Hashable, Sendable {
+public enum ScopedMaterialRetention: String, CaseIterable, Codable, Hashable, Sendable {
     case retainWithinOwnerScope
     case remove
 }
 
-/// Logout choices for owner-scoped data. Account credentials are intentionally not a choice:
-/// local session authority and credential references are always invalidated and removed.
-public struct LogoutRetention: Hashable, Sendable {
-    public let accountRecord: AccountRecordRetention
+/// Four independent, owner-scoped choices. Sign-out always keeps account metadata
+/// and retires authentication authority. Permanent account removal is a separate operation.
+public struct LogoutRetention: Codable, Hashable, Sendable {
     public let signingIdentities: ScopedMaterialRetention
     public let providerState: ScopedMaterialRetention
-    public let headerCustomization: ScopedMaterialRetention
+    public let anisetteHeaders: ScopedMaterialRetention
+    public let sideSignHeaders: ScopedMaterialRetention
 
-    public init(
-        accountRecord: AccountRecordRetention,
-        signingIdentities: ScopedMaterialRetention,
-        providerState: ScopedMaterialRetention,
-        headerCustomization: ScopedMaterialRetention
-    ) {
-        self.accountRecord = accountRecord
+    public init(signingIdentities: ScopedMaterialRetention, providerState: ScopedMaterialRetention,
+                anisetteHeaders: ScopedMaterialRetention, sideSignHeaders: ScopedMaterialRetention) {
         self.signingIdentities = signingIdentities
         self.providerState = providerState
-        self.headerCustomization = headerCustomization
+        self.anisetteHeaders = anisetteHeaders
+        self.sideSignHeaders = sideSignHeaders
     }
 
     public var accountCredentialsAreRemoved: Bool { true }
 }
 
-public struct LogoutReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    public let accountID: AccountID
-    public let invalidatedAccountGeneration: AccountGeneration
-    public let accountGeneration: AccountGeneration
-    public let invalidatedSessionGeneration: SessionGeneration
-    public let sessionGeneration: SessionGeneration
-    public let retention: LogoutRetention
-    public let accountCredentialsRemoved: Bool
+/// M03 freezes the selection before presentation asks for the user's choices.
+public struct AccountLogoutContext: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let account: AccountReference
+    public let scope: AccountTeamScope
+    public let selectionRevision: UInt64
+    public let operation: OperationIdentity
+    public let deadline: MonotonicDeadline
 
-    public init(
-        accountID: AccountID,
-        invalidatedAccountGeneration: AccountGeneration,
-        accountGeneration: AccountGeneration,
-        invalidatedSessionGeneration: SessionGeneration,
-        sessionGeneration: SessionGeneration,
-        retention: LogoutRetention
-    ) throws {
-        let expectedAccountGeneration: AccountGeneration
-        let expectedSessionGeneration: SessionGeneration
-        do {
-            expectedAccountGeneration = try invalidatedAccountGeneration.successor()
-            expectedSessionGeneration = try invalidatedSessionGeneration.successor()
-        } catch {
-            throw AccountsContractFailure.invalidInput()
+    public init(account: AccountReference, scope: AccountTeamScope, selectionRevision: UInt64,
+                operation: OperationIdentity, deadline: MonotonicDeadline) throws {
+        guard account.accountID == scope.accountID, account.generation == scope.generations.account,
+              account.revision.rawValue > 0, selectionRevision > 0, scope.scope.deviceID == nil,
+              scope.scope.appID == nil, scope.scope.sourceID == nil,
+              scope.generations.device == nil, scope.generations.pairing == nil else {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: scope.scope)
         }
-        guard accountGeneration == expectedAccountGeneration,
-              sessionGeneration == expectedSessionGeneration else {
-            throw AccountsContractFailure.staleContext()
+        self.account = account
+        self.scope = scope
+        self.selectionRevision = selectionRevision
+        self.operation = operation
+        self.deadline = deadline
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled {
+            throw AccountsContractFailure.cancelled(operation: operation, scope: scope.scope)
         }
-        self.accountID = accountID
-        self.invalidatedAccountGeneration = invalidatedAccountGeneration
-        self.accountGeneration = accountGeneration
-        self.invalidatedSessionGeneration = invalidatedSessionGeneration
-        self.sessionGeneration = sessionGeneration
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(operation: operation, scope: scope.scope)
+        }
+    }
+
+    public var description: String { "AccountLogoutContext(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public struct AccountLogoutRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let context: AccountLogoutContext
+    public let retention: LogoutRetention
+
+    public init(context: AccountLogoutContext, retention: LogoutRetention) {
+        self.context = context
         self.retention = retention
-        self.accountCredentialsRemoved = true
+    }
+
+    public var description: String { "AccountLogoutRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The existing foreground decision channel discloses the exact immutable retention choices.
+public struct AccountLogoutConsentPrompt: Hashable, Sendable {
+    public let logout: AccountLogoutRequest
+    public let request: DecisionRequest
+
+    public init(logout: AccountLogoutRequest, id: DecisionID) throws {
+        self.logout = logout
+        let context = logout.context
+        self.request = try DecisionRequest(id: id, operationID: context.operation.operationID,
+            attemptID: context.operation.attemptID, generations: context.scope.generations,
+            deadline: context.deadline, choices: [.approve, .reject])
+    }
+}
+
+/// Issued only after the owner has confirmed the full logout outcome and credential cleanup.
+/// A local selection CAS receipt alone cannot establish physical cleanup.
+public struct LogoutReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let request: AccountLogoutRequest
+    public let accountGeneration: AccountGeneration
+    public let sessionGeneration: SessionGeneration?
+    public var accountID: AccountID { request.context.account.accountID }
+    public var invalidatedAccountGeneration: AccountGeneration { request.context.account.generation }
+    public var invalidatedSessionGeneration: SessionGeneration? { request.context.scope.generations.session }
+    public var retention: LogoutRetention { request.retention }
+    public var accountCredentialsRemoved: Bool { true }
+
+    public init(request: AccountLogoutRequest, accountGeneration: AccountGeneration,
+                sessionGeneration: SessionGeneration?) throws {
+        guard accountGeneration == (try request.context.account.generation.successor()),
+              sessionGeneration == (try request.context.scope.generations.session?.successor()) else {
+            throw AccountsContractFailure.staleContext(operation: request.context.operation, scope: request.context.scope.scope)
+        }
+        self.request = request
+        self.accountGeneration = accountGeneration
+        self.sessionGeneration = sessionGeneration
     }
 
     public var description: String { "LogoutReceipt(<redacted>)" }
@@ -1243,7 +1282,16 @@ public protocol AccountsPort: Sendable {
     func invalidate(_ account: AccountID, reason: SessionInvalidation) async
     func switchAccount(_ account: AccountID, policy: DrainPolicy) async throws
     func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch
-    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt
+    func prepareLogout(_ account: AccountReference, operation: OperationIdentity) async throws -> AccountLogoutContext
+    func logout(_ request: AccountLogoutRequest, decisions: any DecisionPort) async throws -> LogoutReceipt
+}
+
+public extension AccountsPort {
+    func prepareLogout(_ account: AccountReference, operation: OperationIdentity) async throws -> AccountLogoutContext {
+        throw Failure(classification: FailureClassification(domain: .authentication, code: .unavailable,
+            phase: .validating, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),
+            operationID: operation.operationID, attemptID: operation.attemptID)
+    }
 }
 
 public enum AccountSwitchDestination: Hashable, Sendable {

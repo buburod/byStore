@@ -42,6 +42,8 @@ final class BSTCFG0004Tests: XCTestCase {
         XCTAssertEqual(theme.valueConstraint, .rgbOrRgbaHex)
         XCTAssertEqual(theme.definition.effect, .applyLive)
         XCTAssertEqual(theme.definition.transition, .reprobe)
+        XCTAssertFalse(theme.definition.requiresExplicitAuthorization)
+        XCTAssertTrue(wireGuard.definition.requiresExplicitAuthorization)
         XCTAssertEqual(M01Settings.defaultThemeAssetName, "Primary")
     }
 

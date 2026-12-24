@@ -6,6 +6,13 @@ The Phase 2 baseline dates to 2026-11-06 and the [Phase 2.5 execution audit](exe
 to 2026-11-07. The [current index](task-index.md#canonical-execution-sequence) shows the actual recorded statuses and
 derived completion. A plan does not authorize restricted operations.
 
+The accepted 2026-12-24 product revisions in ADR-001/014/015/021/025/031/032 apply to current and future
+work. Prefer the shortest integrated Personal Team path. A named implementation dependency needs its verified
+output. Test the actual selected product before use. Do not require production rights, a final binary, a
+specific desktop installer or advanced optional capabilities for independent implementation. Keep the seven
+review checkpoints and require all applicable parity evidence before claiming parity. Historical decisions and
+failed samples attest only their original subjects.
+
 ## Purpose and full-parity requirement
 
 This roadmap translates the complete
@@ -169,6 +176,13 @@ context rather than depend on account UI. Foundation contract tasks cannot depen
 code-readiness from operational-readiness edges so independent local work can proceed without falsely closing runtime
 gates. Critical security/trust findings block real credential/device/distribution use at the appropriate point; they are
 not a final cosmetic checklist.
+
+The generated task index is the authority for pending named outputs. A task note about ordinary production work
+points to that live lane. An exact constraint, qualification gate or owner decision retains its own record.
+Compare the producer's output and stage. A concrete adapter needed to compose a production root belongs in
+implementation even when the adapter's live qualification is separate. A placeholder with no side effect uses
+the local assertions for its unavailable path. The corresponding active feature retains its own physical gates.
+
 
 ## Mandatory task fields and template
 
@@ -379,7 +393,7 @@ binary into a release may not. Retain all optional/local/alternate features as r
 coverage, never silently remove them.
 
 Planning must allocate target-compatible IDevice rebuild/qualification under existing backend/floor, actual
-remote/native and selected/unselected product factoring, Unicorn GPLv2 combination resolution, opaque ADI
+remote/native and selected/unselected product factoring, DEP-053 closure and DEP-011 exclusion, opaque ADI
 rights/integrity prerequisites, corresponding-source/notices, LGPL relink materials, MPL/data/compiler runtime coverage,
 source content/companion boundaries and per-release compliance. These are required planning dimensions, not populated
 implementation tasks. No new broad licensing policy needs invention: exact remaining external evidence/owner/deadline is

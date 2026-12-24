@@ -120,9 +120,14 @@ struct DeviceSetupView: View {
         Section("VPN and Proxy Diagnostics") {
             Text((report?.vpn ?? .unobserved).title)
             Text(report?.proxy.title ?? "Proxy status is unknown")
-            if report?.vpn == .canOpenSetup {
-                Button("Open LocalDevVPN Setup") { model.openVPNSetup() }
-                    .disabled(model.busy)
+            if target.path.kind == .localNetwork {
+                if report?.vpn == .canOpenSetup {
+                    Button("Open LocalDevVPN Setup") { model.openVPNSetup() }
+                        .disabled(model.busy)
+                }
+                Text("If you already use LocalDevVPN, keep it. Otherwise, install WireGuard and import the trusted local tunnel configuration for this device. Keep the file private.")
+                Text("For WireGuard, connect to Wi-Fi, enable the compatibility proxy in settings and activate only this tunnel. Check pairing and the required service again after a restart or network change.")
+                    .font(.footnote)
             }
             Text("Return here to check the selected device service after changing the connection.")
                 .font(.footnote)

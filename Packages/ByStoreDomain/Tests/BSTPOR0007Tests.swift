@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import ByStoreDomain
+@_spi(PortalTransport) @testable import ByStoreDomain
 
 final class BSTPOR0007Tests: XCTestCase {
     func testPublicValuesAreBoundedSendableAndExternalFakeConforms() throws {
@@ -370,10 +370,65 @@ final class BSTPOR0007Tests: XCTestCase {
                     XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
                 }
             }
-            // Even otherwise valid conditional evidence cannot establish support in the pinned transport.
-            XCTAssertThrowsError(try command.validatePinnedSideSignAdmission()) {
+        }
+    }
+
+    func testBoundedObservationCannotDowngradeConditionalCommandsOrCrossOperations() throws {
+        let f = Fixture()
+        let scope = try f.teamScope()
+        let session = try f.session(purpose: .portalMutation)
+        let group = try f.resourceKey(id: "group", kind: .appGroup)
+        let cert = try f.resourceKey(id: "leaf", kind: .certificate)
+        let profile = try f.resourceKey(id: "profile", kind: .profile)
+        let spec = try PortalProfileSpecification(appIDKey: f.appIDKey, certificateKeys: [cert],
+            deviceKeys: [], appGroupKeys: [group], bundleIdentifier: f.bundleID())
+        let register = try f.registerDeviceCommand()
+        typealias State = PortalResourceRevisionObservation.State
+        let cases: [(PortalMutation, PortalObservedPolicy, [PortalResourceKey], State)] = [
+            (register.mutation, .create, register.resourceKeys, .absent),
+            (try f.updateAppIDCommand().mutation, .edit, [f.appIDKey], .present(.unversioned)),
+            (.removeProfile(key: profile), .edit, [profile], .present(.unversioned)),
+            (.associateAppGroup(appID: f.appIDKey, appGroup: group), .relationship, [f.appIDKey, group], .present(.unversioned)),
+            (.createProfile(key: profile, specification: spec), .profileGeneration, [profile], .absent),
+            (.updateProfile(key: profile, specification: spec), .profileGeneration, [profile], .present(.unversioned))
+        ]
+        for (mutation, policy, keys, state) in cases {
+            func build(_ m: PortalMutation, _ p: PortalObservedPolicy, _ targets: [PortalResourceKey]) throws -> PortalCommand {
+                try PortalCommand(scope: scope, operation: f.operation, effectID: f.effectID, mutation: m,
+                    preconditions: targets.map { PortalResourcePrecondition(key: $0, expectedRevision: nil) },
+                    expectedPriorStateDigest: f.priorDigest, desiredStateDigest: f.desiredDigest, observedPolicy: p)
+            }
+            let command = try build(mutation, policy, keys)
+            let effect = f.intent(for: command)
+            func scan(_ id: UInt8, _ start: UInt64, _ value: State, _ digest: SHA256Digest? = nil,
+                      targets: [PortalResourceKey]? = nil) throws -> PortalMutationScan {
+                let snapshot = try PortalRevisionSnapshot(scope: scope, resources: (targets ?? keys).map {
+                    PortalResourceRevisionObservation(key: $0, state: value)
+                }, observedAt: f.wallNow)
+                return try PortalMutationScan(snapshot: snapshot, digest: digest ?? f.priorDigest,
+                    requestID: RequestID(rawValue: Fixture.uuid(id)), session: session,
+                    started: MonotonicInstant(uptimeNanoseconds: start),
+                    completed: MonotonicInstant(uptimeNanoseconds: start + 1))
+            }
+            let original = try scan(1, 90, state)
+            let fresh = try scan(2, 98, state)
+            try command.validatePinnedSideSignAdmission(original: original, fresh: fresh, session: session, effect: effect, at: f.now)
+            for invalid in [original, try scan(3, 89, state), try scan(4, 101, state), try scan(5, 95, .unknown),
+                            try scan(6, 95, state, f.desiredDigest), try scan(7, 95, state, targets: [cert]),
+                            try scan(8, 95, .present(.server(f.revision()))),
+                            try scan(9, 95, state == .absent ? .present(.unversioned) : .absent)] {
+                XCTAssertThrowsError(try command.validatePinnedSideSignAdmission(original: original, fresh: invalid,
+                    session: session, effect: effect, at: f.now)) { XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration) }
+            }
+            XCTAssertThrowsError(try command.validate(current: f.revisionSnapshot(command: command),
+                session: session, effect: effect, at: f.now))
+            XCTAssertThrowsError(try build(mutation, policy == .relationship ? .edit : .relationship, keys))
+            XCTAssertThrowsError(try build(.revokeCertificate(key: cert), policy, [cert]))
+            XCTAssertThrowsError(try register.validatePinnedSideSignAdmission(original: original, fresh: fresh,
+                session: session, effect: f.intent(for: register), at: f.now)) {
                 XCTAssertEqual(($0 as? Failure)?.code, .unavailable)
             }
+            XCTAssertEqual(String(reflecting: fresh), "PortalMutationScan(<redacted>)")
         }
     }
 

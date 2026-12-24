@@ -61,6 +61,12 @@ admission and transport work. [BST-POR-0010](roadmap/tasks-080-119.md#bst-por-00
 and its qualification cells. The certificate exception applies only to revocation and no external action is qualified
 by a local fixture. The task index supplies the current positions and lifecycle.
 
+The [product decisions](DECISIONS.md#adr-015) of 2026-12-24 separate synthetic loading at 249 from real
+ADI admission. Position 274 uses the approved logical namespace. The four [operation policies](DECISIONS.md#adr-032)
+are decided for 281. Position 306 still needs actual wire evidence. The Wi-Fi composition (BST-APP-0047)
+moves from 376 to 372 to supply its G05 test at 373. The other three checks follow in their original order.
+All seven review positions remain fixed. Implementation can resume at 124 while 123 still awaits G02.
+
 [Production task allocations](roadmap/dependency-graph.md#adr-027-production-sequence) ·
 [Working-tree reconciliation](roadmap/audit-ledger.md#production-restructuring-and-worktree-reconciliation) ·
 [Readiness and closure rules](roadmap/planning-and-rules.md#production-readiness-and-evidence)

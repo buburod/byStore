@@ -20,7 +20,7 @@ final class BSTACC0008Tests: XCTestCase {
         let switched = try await f.select(aReplacement, source: b, selection: 2, destination: .existing(a.account.reference))
         XCTAssertNotNil(switched.ownerCommit)
         XCTAssertEqual(switched.intent.accountSelection?.subject?.generations, a.scope.generations)
-        XCTAssertEqual(switched.intent.accountSelection?.source.generations, b.scope.generations)
+        XCTAssertEqual(switched.intent.accountSelection?.source?.generations, b.scope.generations)
 
         let current = try await f.owner.lease(aReplacement.scope, purpose: .signingIdentity)
         XCTAssertNotEqual(current.reference, obsolete.reference)
@@ -679,5 +679,288 @@ private actor SwitchGate {
     func release() {
         pauseContinuation?.resume()
         pauseContinuation = nil
+    }
+}
+
+extension BSTACC0008Tests {
+    func testLogoutUnselectionRetainsOwnersAcrossReopenAndRequiresFreshAuthentication() async throws {
+        let f = try await Fixture.open()
+        let (a, b) = try await f.seedTwo()
+        let provider = try f.provider(b.scope, ordinal: 3)
+        let providerScope = try provider.scope.protectedStorageScope()
+        try await f.seed(.provider(provider), scope: providerScope, generations: b.scope.generations, attempt: 9)
+        let signingFixture = try PST0001StoreFixture(generations: ContextGenerations(account: b.scope.generations.account))
+        let template = try signingFixture.identityReport()
+        let signing = try IdentityReport(identityID: template.identityID, signingKey: template.signingKey,
+            keyOwner: .account(b.scope.accountID), scope: b.scope.scope, generations: template.generations,
+            revision: template.revision, lifecycleStatus: template.lifecycleStatus, keyAvailability: template.keyAvailability,
+            keyCorrespondence: template.keyCorrespondence, certificate: template.certificate,
+            profileMembership: template.profileMembership, observedAt: template.observedAt)
+        let binding = try IdentityKeyBindingRecord(identity: signing, keyReference: SecretRef(
+            id: PST0001StoreFixture.uuid(146), owner: .identities, purpose: .signingKey,
+            scope: signing.scope, generations: signing.generations, protectionClass: .signingKey))
+        try await f.seed(.identityKeyBinding(binding), scope: signing.scope, generations: signing.generations, attempt: 8)
+
+        let operation = f.operation(10)
+        let frozen = try await f.owner.prepareLogout(b.account.reference, operation: operation, deadline: f.storage.deadline)
+        let request = AccountLogoutRequest(context: frozen, retention: logoutRetention)
+        let decisions = LogoutDecisions()
+        let receipt = try await f.owner.commitUnselection(request, decisions: decisions)
+        let recorded = await decisions.recorded
+        XCTAssertEqual(recorded?.logout, request)
+        XCTAssertEqual(receipt.intent.accountSelection?.logout?.retention, request.retention)
+        XCTAssertNil(receipt.intent.proposed.scope.accountID)
+        XCTAssertEqual(receipt.intent.proposed.ownerRevision, 3)
+        XCTAssertEqual(receipt.ownerCommit?.scope, b.scope.scope)
+        XCTAssertEqual(receipt.ownerCommit?.generations.account, AccountGeneration(rawValue: 2))
+        XCTAssertEqual(receipt.ownerCommit?.generations.session, SessionGeneration(rawValue: 2))
+        await expect(.unavailable) { try await f.owner.lease(b.scope, purpose: .portalRead) }
+        await expect(.staleGeneration) { try await f.owner.commitUnselection(request, decisions: decisions) }
+        try await f.store.close()
+
+        let reopened = try await Fixture.open(storage: f.storage)
+        let exact = try await reopened.owner.reconcile(operation)
+        XCTAssertEqual(exact, receipt)
+        let restored = try await reopened.owner.restore(b.session.reference, scope: b.scope)
+        XCTAssertEqual(restored, .invalidated(b.session.reference))
+        let providerAfter = try await reopened.store.read(owner: .anisette, key: .provider(provider.stateID),
+            scope: providerScope, generations: b.scope.generations)
+        XCTAssertEqual(providerAfter, .provider(provider))
+        let signingAfter = try await reopened.store.read(owner: .identities, key: .identity(signing.identityID),
+            scope: signing.scope, generations: signing.generations)
+        XCTAssertEqual(signingAfter, .identityKeyBinding(binding))
+        let priorAccount = try await reopened.owner.account(a.account.reference, scope: a.scope)
+        XCTAssertEqual(priorAccount, a.account)
+        let signedOut = try b.account.signedOut(in: AccountGeneration(rawValue: 2))
+        let signedOutScope = try AccountTeamScope(scope: b.scope.scope, generations: XCTUnwrap(receipt.ownerCommit?.generations))
+        let retainedAccount = try await reopened.owner.account(signedOut.reference, scope: signedOutScope)
+        XCTAssertEqual(retainedAccount, signedOut)
+        XCTAssertNil(retainedAccount?.credentialReference)
+
+        let stale = try reopened.candidate(account: 2, revision: 3, generation: 2, session: 2, attempt: 11)
+        await expect(.staleGeneration) { try await reopened.activate(stale, selection: 4) }
+        let fresh = try reopened.candidate(account: 2, revision: 3, generation: 3, session: 3, attempt: 12)
+        _ = try await reopened.activate(fresh, selection: 4)
+        await expect(.staleGeneration) { try await reopened.owner.commitUnselection(request, decisions: decisions) }
+        let newLease = try await reopened.owner.lease(fresh.scope, purpose: .portalRead)
+        XCTAssertEqual(newLease.reference, fresh.session.reference)
+        let other = try reopened.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 13)
+        _ = try await reopened.select(other, source: fresh, selection: 4, destination: .existing(a.account.reference))
+        try await reopened.store.close()
+    }
+
+    func testLogoutRejectsDifferentSessionAndAConfigurationCommitDuringConsent() async throws {
+        let f = try await Fixture.open()
+        let a = try f.candidate(account: 1, revision: 1, generation: 1, session: 1, attempt: 1)
+        _ = try await f.activate(a, selection: 1)
+        let frozen = try await f.owner.prepareLogout(a.account.reference, operation: f.operation(3), deadline: f.storage.deadline)
+        let request = AccountLogoutRequest(context: frozen, retention: logoutRetention)
+        let wrongAnswer = LogoutDecisions(answerGenerations: ContextGenerations(account: a.scope.generations.account,
+                                                                                session: SessionGeneration(rawValue: 2)))
+        await expect(.userRejected) { try await f.owner.commitUnselection(request, decisions: wrongAnswer) }
+
+        let gate = SwitchGate()
+        let approval = LogoutDecisions(gate: gate)
+        let suspended = Task { try await f.owner.commitUnselection(request, decisions: approval) }
+        await gate.wait()
+        let (configuration, scope, setting) = try f.configuration()
+        let base = try await configuration.snapshot(scope)
+        let draft = try f.configurationDraft(base, setting: setting, attempt: 7, value: true)
+        let change = try await configuration.preview(draft, expectedRevision: base.revision.rawValue)
+        let result = try await configuration.commit(f.authorizing(change))
+        XCTAssertEqual(result.revision.rawValue, base.revision.rawValue + 1)
+        await gate.release()
+        await expect(.staleGeneration) { try await suspended.value }
+        let selection = try await f.selection()
+        XCTAssertEqual(selection.intent.proposed.scope, a.scope.scope)
+        _ = try await f.owner.lease(a.scope, purpose: .portalRead)
+        try await f.store.close()
+    }
+
+    func testLogoutRollbackAndUnknownOutcomeReconcileTheExactAttempt() async throws {
+        let f = try await Fixture.open()
+        let a = try f.candidate(account: 1, revision: 1, generation: 1, session: 1, attempt: 1)
+        _ = try await f.activate(a, selection: 1)
+        let failed = try await f.owner.prepareLogout(a.account.reference, operation: f.operation(2), deadline: f.storage.deadline)
+        await f.store.armAccountSelectionPublicationFaultForTesting(.failAfterFirstMutation)
+        await expect(.persistenceFailure) {
+            try await f.owner.commitUnselection(AccountLogoutRequest(context: failed, retention: logoutRetention),
+                                                decisions: LogoutDecisions())
+        }
+        let rejected = try await f.owner.reconcile(failed.operation)
+        XCTAssertNil(rejected.ownerCommit)
+        let selected = try await f.owner.account(a.account.reference, scope: a.scope)
+        XCTAssertEqual(selected, a.account)
+
+        let uncertain = try await f.owner.prepareLogout(a.account.reference, operation: f.operation(3), deadline: f.storage.deadline)
+        await f.store.armAccountSelectionPublicationFaultForTesting(.unknownAfterSave)
+        await expect(.unknownOutcome) {
+            try await f.owner.commitUnselection(AccountLogoutRequest(context: uncertain, retention: logoutRetention),
+                                                decisions: LogoutDecisions())
+        }
+        await expect(.unavailable) { try await f.owner.lease(a.scope, purpose: .portalRead) }
+        try await f.store.close()
+        let reopened = try await Fixture.open(storage: f.storage)
+        let reconciled = try await reopened.owner.reconcile(uncertain.operation)
+        XCTAssertNotNil(reconciled.ownerCommit)
+        XCTAssertNil(reconciled.intent.proposed.scope.accountID)
+        let recovery = try await reopened.owner.reconcile(uncertain.operation)
+        XCTAssertEqual(recovery, reconciled)
+        try await reopened.store.close()
+    }
+
+    private var logoutRetention: LogoutRetention {
+        LogoutRetention(signingIdentities: .retainWithinOwnerScope, providerState: .retainWithinOwnerScope,
+                        anisetteHeaders: .remove, sideSignHeaders: .retainWithinOwnerScope)
+    }
+}
+
+private actor LogoutDecisions: DecisionPort {
+    let gate: SwitchGate?
+    let answerGenerations: ContextGenerations?
+    private(set) var recorded: AccountLogoutConsentPrompt?
+
+    init(gate: SwitchGate? = nil, answerGenerations: ContextGenerations? = nil) {
+        self.gate = gate
+        self.answerGenerations = answerGenerations
+    }
+
+    func request(_ prompt: AccountLogoutConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        recorded = prompt
+        if let gate { await gate.pause() }
+        return try await request(prompt.request, interaction: interaction)
+    }
+
+    func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        DecisionAnswer(requestID: request.id, operationID: request.operationID, attemptID: request.attemptID,
+                       generations: answerGenerations ?? request.generations, choice: .approve)
+    }
+}
+
+extension BSTACC0008Tests {
+    func testProviderLogicalKeyRejectsDuplicateWithoutDisplacingOriginal() async throws {
+        let f = try await Fixture.open()
+        let previous = try f.storage.providerRecord()
+        let duplicate = try ProviderStateSnapshot(
+            stateID: ProviderStateID(rawValue: PST0001StoreFixture.uuid(65)),
+            scope: previous.scope, revision: previous.revision, provisioningStatus: .unprovisioned,
+            adiIdentifierReference: nil, adiBlobReference: nil, libraryManifestDigest: nil,
+            protectedGenerations: previous.protectedGenerations
+        )
+        XCTAssertEqual(previous.scope.stateKey, duplicate.scope.stateKey)
+        XCTAssertNotEqual(previous.stateID, duplicate.stateID)
+        let storedScope = try previous.scope.protectedStorageScope()
+        let generations = previous.protectedGenerations
+        try await f.seed(.provider(previous), scope: storedScope, generations: generations, attempt: 9)
+        await expect(.duplicateIdentity) {
+            try await f.seed(.provider(duplicate), scope: storedScope, generations: generations, attempt: 10)
+        }
+        let first = try await f.store.readHistorical(
+            owner: .anisette, key: .provider(previous.stateID), scope: storedScope, generations: generations
+        )
+        let second = try await f.store.readHistorical(
+            owner: .anisette, key: .provider(duplicate.stateID), scope: storedScope, generations: generations
+        )
+        XCTAssertNotNil(first)
+        XCTAssertNil(second)
+        try await f.store.close()
+    }
+
+    func testAdmittedDeviceGenerationAdvancesStableRowAndRejectsRegression() async throws {
+        let f = try await Fixture.open()
+        let device = DeviceID(rawValue: PST0001StoreFixture.uuid(76))
+        let install = try Scope(installationID: f.storage.installationID)
+        let scope = try Scope(installationID: f.storage.installationID, deviceID: device)
+        let before = ContextGenerations(device: DeviceGeneration(rawValue: 1), pairing: PairingGeneration(rawValue: 1))
+        let after = ContextGenerations(device: DeviceGeneration(rawValue: 2), pairing: PairingGeneration(rawValue: 1))
+        let digest = try SHA256Digest(bytes: Data(repeating: 0x43, count: 32))
+        let peer = PairingPeerBinding(
+            deviceID: device, protocolKind: .remotePairing,
+            liveIdentifier: try DevicePeerIdentifier("synthetic-peer"),
+            publicKeyFingerprint: PublicKeyFingerprint(digest: digest)
+        )
+        let record = try DeviceIdentitySnapshot(
+            peer: peer, model: "Synthetic Device", productType: "iPhone99,1", operatingSystemBuild: "23A100",
+            evidence: RedactedEvidence(level: .cryptographicallyVerified, expectedDigest: digest, actualDigest: digest)
+        )
+        let initial = ConfigurationGenerationOwnerState(scope: install, generations: ContextGenerations(), ownerRevision: 0)
+        let first = ConfigurationGenerationOwnerState(scope: scope, generations: before, ownerRevision: 1)
+        let second = ConfigurationGenerationOwnerState(scope: scope, generations: after, ownerRevision: 2)
+        let authority = ContinuityDeviceReadback(
+            store: f.store,
+            registration: ConfigurationGenerationRegistration(
+                owner: .devices, authorityID: f.schema.id.rawValue, instanceID: PST0001StoreFixture.uuid(75)
+            ),
+            initial: initial,
+            observation: digest.hex
+        )
+        let token = try await f.store.registerConfigurationGenerationAuthority(authority)
+        let firstDispatch = try await deviceDispatch(f, authority: authority, token: token, from: initial, to: first, attempt: 11)
+        let firstBatch = try deviceBatch(f, record: record, state: first, attempt: 11)
+        let firstRevision = try await f.store.revision(for: scope, generations: before)
+        let firstCommit = try await f.store.commitConfigurationGenerationOwner(firstBatch, expectedRevision: firstRevision, dispatch: firstDispatch)
+        XCTAssertEqual(firstCommit.certainty, .confirmed)
+        let firstReceipt = try await f.store.reconcileConfigurationGenerationTransition(firstDispatch.intent, registrationToken: token)
+        XCTAssertNotNil(firstReceipt.ownerCommit)
+
+        let secondDispatch = try await deviceDispatch(f, authority: authority, token: token, from: first, to: second, attempt: 12)
+        let secondBatch = try deviceBatch(f, record: record, state: second, attempt: 12)
+        let secondRevision = try await f.store.revision(for: scope, generations: after)
+        let advanced = try await f.store.commitConfigurationGenerationOwner(secondBatch, expectedRevision: secondRevision, dispatch: secondDispatch)
+        XCTAssertEqual(advanced.certainty, .confirmed)
+        let exact = try await f.store.reconcileConfigurationGenerationTransition(secondDispatch.intent, registrationToken: token)
+        XCTAssertNotNil(exact.ownerCommit)
+        XCTAssertEqual(exact.intent.proposed, second)
+        let current = try await f.store.read(owner: .devices, key: .device(device), scope: scope, generations: after)
+        XCTAssertEqual(current, .device(record))
+        let regressed = ConfigurationGenerationOwnerState(scope: scope, generations: before, ownerRevision: 3)
+        await expect(.invalidInput) {
+            try await deviceDispatch(f, authority: authority, token: token, from: second, to: regressed, attempt: 13)
+        }
+        try await f.store.close()
+    }
+
+    private func deviceDispatch(
+        _ f: Fixture, authority: ContinuityDeviceReadback, token: UUID,
+        from previous: ConfigurationGenerationOwnerState, to proposed: ConfigurationGenerationOwnerState, attempt: UInt8
+    ) async throws -> ConfigurationGenerationDispatch {
+        let checkpoint = try await f.store.configurationGenerationCheckpoint()
+        let intent = ConfigurationGenerationIntent(
+            schemaID: f.schema.id.rawValue, writerVersion: f.schema.version, registration: authority.registration,
+            operation: f.operation(attempt), previous: previous, proposed: proposed,
+            expectedStoreRevision: checkpoint.storeRevision.value, expectedAdmissionRevision: checkpoint.state.admissionRevision
+        )
+        let preparation = try await f.store.beginConfigurationGenerationTransition(
+            intent, registrationToken: token, deadline: f.storage.deadline
+        )
+        return try await f.store.dispatchConfigurationGenerationTransition(preparation)
+    }
+
+    private func deviceBatch(
+        _ f: Fixture, record: DeviceIdentitySnapshot, state: ConfigurationGenerationOwnerState, attempt: UInt8
+    ) throws -> OwnerMutationBatch {
+        .ownerChanges(try OwnerMutationPlan(
+            id: PST0001StoreFixture.uuid(200 + attempt), owner: .devices, operation: f.operation(attempt),
+            scope: state.scope, generations: state.generations, deadline: f.storage.deadline, mutations: [.upsert(.device(record))]
+        ))
+    }
+}
+
+private struct ContinuityDeviceReadback: ConfigurationGenerationOwnerAuthority {
+    let store: PrivateStore
+    let registration: ConfigurationGenerationRegistration
+    let initial: ConfigurationGenerationOwnerState
+    let observation: String
+
+    func readback(of intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback {
+        guard intent.registration == registration else { return .unavailable }
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        if let pending = checkpoint.state.pending, pending.intent == intent,
+           let commit = pending.ownerCommit {
+            return try .committed(intentDigest: intent.digest(), state: intent.proposed, witness: commit,
+                                  observationDigest: observation)
+        }
+        let previous = checkpoint.committedReceipts.first { $0.intent.registration == registration }?.intent.proposed ?? initial
+        return try .notStarted(intentDigest: intent.digest(), state: previous, observationDigest: observation)
     }
 }

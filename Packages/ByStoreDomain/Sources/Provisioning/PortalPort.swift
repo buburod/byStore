@@ -835,6 +835,52 @@ public enum PortalMutation: Hashable, Sendable {
     }
 }
 
+/// ADR-032. Only the exact operation selected by M05 may opt into observed admission.
+/// A policy names the evidence required. It grants no transport or user authority.
+public enum PortalObservedPolicy: Hashable, Sendable {
+    case create, edit, relationship, profileGeneration
+
+    fileprivate func covers(_ mutation: PortalMutation) -> Bool {
+        switch mutation {
+        case .registerDevice, .registerAppID, .createAppGroup, .submitCertificateCSR: self == .create
+        case .updateDevice, .removeDevice, .updateAppID, .removeAppID, .updateAppGroup,
+             .removeAppGroup, .removeProfile: self == .edit
+        case .associateAppGroup, .dissociateAppGroup: self == .relationship
+        case .createProfile: self == .create || self == .profileGeneration
+        case .updateProfile: self == .edit || self == .profileGeneration
+        case .revokeCertificate: false
+        }
+    }
+}
+
+/// M05 supplies a complete authenticated scan. The digest includes the exact operation, route,
+/// natural keys, relevant quota, all affected members and prior state, including absence.
+/// Partial listings are ineligible. A cached P06 revision cannot substitute for either scan.
+@_spi(PortalTransport)
+public struct PortalMutationScan: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    let snapshot: PortalRevisionSnapshot
+    let digest: SHA256Digest
+    let requestID: RequestID
+    let leaseID: UUID
+    let started: MonotonicInstant
+    let completed: MonotonicInstant
+
+    public init(snapshot: PortalRevisionSnapshot, digest: SHA256Digest, requestID: RequestID,
+                session: SessionLease, started: MonotonicInstant, completed: MonotonicInstant) throws {
+        try session.validate(scope: snapshot.scope, purpose: .portalMutation, at: completed)
+        guard started <= completed else { throw PortalContractFailure.invalid(scope: snapshot.scope.scope) }
+        self.snapshot = snapshot
+        self.digest = digest
+        self.requestID = requestID
+        leaseID = session.leaseID
+        self.started = started
+        self.completed = completed
+    }
+
+    public var description: String { "PortalMutationScan(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// One immutable write-ahead command. Its exact resource keys, expected revisions and prior-state
 /// digest are bound to the same operation attempt and effect ID used by the shared journal.
 public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -843,6 +889,7 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
     public let effectID: EffectID
     public let mutation: PortalMutation
     public let preconditions: [PortalResourcePrecondition]
+    public let observedPolicy: PortalObservedPolicy?
     public let expectedPriorStateDigest: SHA256Digest?
     public let desiredStateDigest: SHA256Digest
 
@@ -855,15 +902,15 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
         mutation: PortalMutation,
         preconditions: [PortalResourcePrecondition],
         expectedPriorStateDigest: SHA256Digest?,
-        desiredStateDigest: SHA256Digest
+        desiredStateDigest: SHA256Digest,
+        observedPolicy: PortalObservedPolicy? = nil
     ) throws {
         let keys = mutation.resourceKeys
         let preconditionKeys = preconditions.map(\.key)
         let team = scope.teamID.map { AccountTeamKey(accountID: scope.accountID, appleTeamID: $0) }
         let correctScope = team.map { owner in keys.allSatisfy { $0.accountTeam == owner } } ?? false
-        let correctRevisions = preconditions.allSatisfy {
-            mutation.existingStateMustMatch ? $0.expectedRevision != nil : $0.expectedRevision == nil
-        }
+        let needsToken = observedPolicy == nil && mutation.existingStateMustMatch
+        let correctRevisions = preconditions.allSatisfy { ($0.expectedRevision != nil) == needsToken }
 
         guard scope.teamID != nil,
               keys.count == mutation.requiredKinds.count,
@@ -873,7 +920,8 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
               Set(preconditionKeys) == Set(keys),
               correctScope,
               correctRevisions,
-              mutation.existingStateMustMatch == (expectedPriorStateDigest != nil),
+              observedPolicy?.covers(mutation) ?? true,
+              (observedPolicy != nil || mutation.existingStateMustMatch) == (expectedPriorStateDigest != nil),
               mutation.hasValidBoundedPayload else {
             throw PortalContractFailure.invalid(operation: operation, scope: scope.scope)
         }
@@ -899,6 +947,7 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
         self.operation = operation
         self.effectID = effectID
         self.mutation = mutation
+        self.observedPolicy = observedPolicy
         self.preconditions = preconditions.sorted {
             if $0.key.kind.rawValue != $1.key.kind.rawValue {
                 return $0.key.kind.rawValue < $1.key.kind.rawValue
@@ -953,7 +1002,7 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
     ) throws {
         try validateFrozenBindings(session: session, effect: effect, at: now)
         let actual = Dictionary(uniqueKeysWithValues: current.resources.map { ($0.key, $0.state) })
-        guard current.scope == scope,
+        guard observedPolicy == nil, current.scope == scope,
               current.scope.generations == session.scope.generations,
               Set(actual.keys) == Set(preconditions.map(\.key)),
               preconditions.allSatisfy({ precondition in
@@ -966,12 +1015,27 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
         }
     }
 
-    /// The pinned transport has no established conditional request or creation uniqueness
-    /// contract for this command form. The approved certificate path uses its own binding.
-    public func validatePinnedSideSignAdmission() throws {
-        throw PortalContractFailure.make(
-            .unavailable, domain: .authorization, operation: operation, scope: scope.scope
-        )
+    /// Local preflight only. M05 must still establish exact consent, route eligibility, bounded
+    /// impact and single-use writer admission immediately before submission. No remote CAS implied.
+    @_spi(PortalTransport)
+    public func validatePinnedSideSignAdmission(original: PortalMutationScan, fresh: PortalMutationScan,
+                                                session: SessionLease, effect: EffectIntent,
+                                                at now: MonotonicInstant) throws {
+        try validateFrozenBindings(session: session, effect: effect, at: now)
+        guard observedPolicy != nil else {
+            throw PortalContractFailure.make(.unavailable, domain: .authorization, operation: operation, scope: scope.scope)
+        }
+        let expected: PortalResourceRevisionObservation.State = mutation.createsResource ? .absent : .present(.unversioned)
+        let keys = Set(resourceKeys)
+        guard original.requestID != fresh.requestID, original.completed <= fresh.started, fresh.completed <= now,
+              [original, fresh].allSatisfy({ scan in
+                  scan.leaseID == session.leaseID && scan.snapshot.scope == scope
+                      && scan.digest == expectedPriorStateDigest
+                      && Set(scan.snapshot.resources.map(\.key)) == keys
+                      && scan.snapshot.resources.allSatisfy { $0.state == expected }
+              }) else {
+            throw PortalContractFailure.stale(operation: operation, scope: scope.scope)
+        }
     }
 
     public var description: String { "PortalCommand(<redacted>)" }

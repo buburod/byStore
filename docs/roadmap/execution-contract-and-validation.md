@@ -499,6 +499,12 @@ tvOS delivery evidence. The iOS target can exercise only its own slice of G14.
 
 ### iOS 15 physical floor
 
+For M04, the first device probe uses fixed synthetic ARM64 guests only. Test the DEP-053 build on stock
+iOS 15, with a Personal Team and no debugger, JIT or special entitlement. Xcode 27.3 can target iOS 15
+but its device support starts at 17. Require a separately approved compatible installation and observation
+environment for the unchanged candidate. Record tool and artifact identity. No deployment pin change,
+test runner substitution or authorization for real ADI follows from this probe.
+
 Keep the deployed app, widget and helper floor at iOS 15.0. For every physical lane, derive the test runner floor
 from the actual pinned device XCTest and XCTestSwiftSupport Mach-O slices and retain the member/SDK identity.
 The current SDK libraries declare iOS 17.0. Use the existing isolated device XCTest plan on a compatible
@@ -547,7 +553,7 @@ with their own case requirements and tested runtime.
 | `G02AcceptanceTests.swift` · [BST-VAL-0028](tasks-314-351.md#bst-val-0028)            | Authorized account/team session, each supported challenge/repair and applicable Apple service effects. Use the actual trusted-device path where required. | SRP/challenge/proof, stale answers, token rejection and typed failure.                         |
 | `G03AcceptanceTests.swift` · [BST-VAL-0029](tasks-314-351.md#bst-val-0029)            | Qualified local execution on the intended device/ABI and each required real provider mode.                                                                | Provider protocol, transport, mode isolation and state corruption.                             |
 | `G04AcceptanceTests.swift` · [BST-VAL-0030](tasks-314-351.md#bst-val-0030)            | Actual install and launch of independently verified signed output under the selected identity/grants.                                                     | P12/proof/cert/profile and nested code verification with synthetic vectors.                    |
-| `G05AcceptanceTests.swift` · [BST-VAL-0031](tasks-314-351.md#bst-val-0031)            | Actual route, LocalDevVPN return, requested service, authenticated peer, pairing and network/reboot/VPN changes.                                          | Trust/consent, parser, readiness and state transitions with controlled peers.                  |
+| `G05AcceptanceTests.swift` · [BST-VAL-0031](tasks-314-351.md#bst-val-0031)            | Actual Wi-Fi WireGuard route and installed LocalDevVPN return, separate cellular results, peer, service, pairing, reboot, VPN and network changes. | Trust/consent, parser, readiness and state transitions with controlled peers.                  |
 | `G06AcceptanceTests.swift` · [BST-VAL-0032](tasks-314-351.md#bst-val-0032)            | Exact backend artifact, selected device operations, IPA and bundle install, profile readback and teardown.                                                | Controlled peer faults, ABI/lifetime checks, short writes and independent result mapping.      |
 | `G07AcceptanceTests.swift` · [BST-VAL-0033](tasks-314-351.md#bst-val-0033)            | Manual/all/background refresh, signer and device-observed main/extension profiles and expiry.                                                             | Profile-only vs full-resign separation, partial and missing receipt.                           |
 | `G08AcceptanceTests.swift` · [BST-VAL-0034](tasks-314-351.md#bst-val-0034)            | Old/new signed product, App Group/Keychain continuity, relaunch/kill/reboot and actual metadata.                                                          | Handoff corruption/replay, reducer recovery and receipt integrity.                             |
@@ -657,7 +663,15 @@ BST-APP-0006, BST-CFG-0003, BST-POR-0001, BST-PRV-0001, BST-ART-0001, BST-CAT-00
 BST-JIT-0001, BST-BGD-0001, BST-NTF-0001, BST-WGT-0001 and BST-DIA-0001 do not consume the concrete vault
 implementation. BST-WGT-0001 also uses the protected projection file capability instead of the private store or
 operation journal. BST-WGT-0005 retains the committed-event publication and wire encoding work. The separately built
-emulator in BST-ANI-0004 uses the approved engine strategy before the repository integration in BST-ANI-0006.
+interpreter in BST-ANI-0004 uses DEP-053 before repository integration in BST-ANI-0006.
+
+**M04 execution stages.** The verified selection admits the controlled engine build at 131. Tests at 126–130
+and 248 can use independent fixtures. At 249 the named implementation inputs and an exact authorized laboratory
+product are both mandatory. A scoped product using the delivered engine, real protected staging interface and
+owner-cleared synthetic images can test the actual loader, ABI and publication paths without a proprietary
+artifact. A CPU probe alone is insufficient. Real ADI operations at 248/249/256/368/369 require the exact
+position 35 authorization before the first applicable act. Physical and Apple service qualification belongs
+to 369 after composition. Prove native-free remote operation independently at 305. Preserve both at 398.
 
 Five test paths now follow their concrete adapter or workflow package. BST-CFG-0003 uses Infrastructure tests.
 BST-CFG-0024, BST-CFG-0025, BST-CFG-0026 and BST-ART-0023 use Workflows tests. BST-CFG-0027 moves from

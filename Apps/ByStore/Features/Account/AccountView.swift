@@ -27,7 +27,8 @@ struct AccountScreenIdentity: Equatable {
 
 struct AccountLogoutPresentation: Hashable {
     let id: UUID
-    let account: AccountReference
+    let ownerContext: AccountLogoutContext
+    var account: AccountReference { ownerContext.account }
     let scope: AccountTeamScope?
     fileprivate let scopeEpoch: UUID
 }
@@ -114,20 +115,15 @@ struct AccountPresentationTextState: Equatable {
 
 struct AccountLogoutFormState: Equatable {
     private(set) var presentationID: UUID?
-    private(set) var accountRecord: AccountRecordRetention?
     private(set) var signingIdentities: ScopedMaterialRetention?
     private(set) var providerState: ScopedMaterialRetention?
-    private(set) var headerCustomization: ScopedMaterialRetention?
+    private(set) var anisetteHeaders: ScopedMaterialRetention?
+    private(set) var sideSignHeaders: ScopedMaterialRetention?
 
     mutating func begin(_ id: UUID?) {
         guard presentationID != id else { return }
         clearAll()
         presentationID = id
-    }
-
-    mutating func setAccountRecord(_ value: AccountRecordRetention?, for expected: UUID?, current: UUID?) {
-        guard accepts(expected, current) else { return }
-        accountRecord = value
     }
 
     mutating func setSigningIdentities(_ value: ScopedMaterialRetention?, for expected: UUID?, current: UUID?) {
@@ -140,24 +136,21 @@ struct AccountLogoutFormState: Equatable {
         providerState = value
     }
 
-    mutating func setHeaderCustomization(_ value: ScopedMaterialRetention?, for expected: UUID?, current: UUID?) {
+    mutating func setAnisetteHeaders(_ value: ScopedMaterialRetention?, for expected: UUID?, current: UUID?) {
         guard accepts(expected, current) else { return }
-        headerCustomization = value
+        anisetteHeaders = value
+    }
+
+    mutating func setSideSignHeaders(_ value: ScopedMaterialRetention?, for expected: UUID?, current: UUID?) {
+        guard accepts(expected, current) else { return }
+        sideSignHeaders = value
     }
 
     func retention(for expected: UUID?, current: UUID?) -> LogoutRetention? {
         guard accepts(expected, current),
-              let accountRecord, let signingIdentities, let providerState, let headerCustomization else { return nil }
-        return LogoutRetention(
-            accountRecord: accountRecord,
-            signingIdentities: signingIdentities,
-            providerState: providerState,
-            headerCustomization: headerCustomization
-        )
-    }
-
-    func accountRecordValue(for expected: UUID?, current: UUID?) -> AccountRecordRetention? {
-        accepts(expected, current) ? accountRecord : nil
+              let signingIdentities, let providerState, let anisetteHeaders, let sideSignHeaders else { return nil }
+        return LogoutRetention(signingIdentities: signingIdentities, providerState: providerState,
+                               anisetteHeaders: anisetteHeaders, sideSignHeaders: sideSignHeaders)
     }
 
     func signingIdentitiesValue(for expected: UUID?, current: UUID?) -> ScopedMaterialRetention? {
@@ -168,15 +161,19 @@ struct AccountLogoutFormState: Equatable {
         accepts(expected, current) ? providerState : nil
     }
 
-    func headerCustomizationValue(for expected: UUID?, current: UUID?) -> ScopedMaterialRetention? {
-        accepts(expected, current) ? headerCustomization : nil
+    func anisetteHeadersValue(for expected: UUID?, current: UUID?) -> ScopedMaterialRetention? {
+        accepts(expected, current) ? anisetteHeaders : nil
+    }
+
+    func sideSignHeadersValue(for expected: UUID?, current: UUID?) -> ScopedMaterialRetention? {
+        accepts(expected, current) ? sideSignHeaders : nil
     }
 
     mutating func clearAll() {
-        accountRecord = nil
         signingIdentities = nil
         providerState = nil
-        headerCustomization = nil
+        anisetteHeaders = nil
+        sideSignHeaders = nil
         presentationID = nil
     }
 
@@ -652,19 +649,30 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
     }
 
     func showLogout(expectedAccount: AccountReference, expectedPresentationLifetimeID: UUID? = nil) {
-        guard admits(expectedPresentationLifetimeID) else { return }
+        guard admits(expectedPresentationLifetimeID), !isWorking else { return }
         guard currentAccount?.reference == expectedAccount else {
             status = .failure(.staleGeneration)
             return
         }
         dismissCurrentPresentation()
         signInPresentation = nil
-        logoutPresentation = AccountLogoutPresentation(
-            id: UUID(), account: expectedAccount, scope: loginScope, scopeEpoch: scopeEpoch
-        )
-        logoutForm.begin(logoutPresentation?.id)
-        screen = .logout
-        status = .idle
+        let expectedEpoch = scopeEpoch
+        let operation = OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID()))
+        startRequest(in: expectedEpoch) { [accountsPort] in
+            try await accountsPort.prepareLogout(expectedAccount, operation: operation)
+        } onSuccess: { [weak self] context in
+            guard let self, self.currentAccount?.reference == expectedAccount,
+                  context.account == expectedAccount, context.operation == operation else {
+                self?.status = .failure(.staleGeneration)
+                return
+            }
+            self.logoutPresentation = AccountLogoutPresentation(
+                id: UUID(), ownerContext: context, scope: self.loginScope, scopeEpoch: expectedEpoch
+            )
+            self.logoutForm.begin(self.logoutPresentation?.id)
+            self.screen = .logout
+            self.status = .idle
+        }
     }
 
     func loginValues(for presentationID: UUID) -> (email: String, password: String)? {
@@ -699,14 +707,6 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
         logoutForm.retention(for: presentationID, current: logoutPresentation?.id)
     }
 
-    func setAccountRecordRetention(_ value: AccountRecordRetention?, presentationID: UUID) {
-        logoutForm.setAccountRecord(value, for: presentationID, current: logoutPresentation?.id)
-    }
-
-    func accountRecordRetentionValue(for presentationID: UUID) -> AccountRecordRetention? {
-        logoutForm.accountRecordValue(for: presentationID, current: logoutPresentation?.id)
-    }
-
     func setSigningIdentityRetention(_ value: ScopedMaterialRetention?, presentationID: UUID) {
         logoutForm.setSigningIdentities(value, for: presentationID, current: logoutPresentation?.id)
     }
@@ -723,12 +723,20 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
         logoutForm.providerStateValue(for: presentationID, current: logoutPresentation?.id)
     }
 
-    func setHeaderRetention(_ value: ScopedMaterialRetention?, presentationID: UUID) {
-        logoutForm.setHeaderCustomization(value, for: presentationID, current: logoutPresentation?.id)
+    func setAnisetteHeaderRetention(_ value: ScopedMaterialRetention?, presentationID: UUID) {
+        logoutForm.setAnisetteHeaders(value, for: presentationID, current: logoutPresentation?.id)
     }
 
-    func headerRetentionValue(for presentationID: UUID) -> ScopedMaterialRetention? {
-        logoutForm.headerCustomizationValue(for: presentationID, current: logoutPresentation?.id)
+    func anisetteHeaderRetentionValue(for presentationID: UUID) -> ScopedMaterialRetention? {
+        logoutForm.anisetteHeadersValue(for: presentationID, current: logoutPresentation?.id)
+    }
+
+    func setSideSignHeaderRetention(_ value: ScopedMaterialRetention?, presentationID: UUID) {
+        logoutForm.setSideSignHeaders(value, for: presentationID, current: logoutPresentation?.id)
+    }
+
+    func sideSignHeaderRetentionValue(for presentationID: UUID) -> ScopedMaterialRetention? {
+        logoutForm.sideSignHeadersValue(for: presentationID, current: logoutPresentation?.id)
     }
 
     func setSwitchDrainPolicy(
@@ -993,18 +1001,14 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
             status = .failure(.staleGeneration)
             return
         }
-        let accountID = presentation.account.accountID
+        let request = AccountLogoutRequest(context: presentation.ownerContext, retention: retention)
         let expectedEpoch = scopeEpoch
         logoutPresentation = nil
         logoutForm.clearAll()
-        startRequest(in: expectedEpoch) { [accountsPort] in
-            try await accountsPort.logout(accountID, retention: retention)
+        startRequest(in: expectedEpoch) { [accountsPort, decisionPort] in
+            try await accountsPort.logout(request, decisions: decisionPort)
         } onSuccess: { [weak self] receipt in
-            guard let self,
-                  receipt.accountID == accountID,
-                  receipt.invalidatedAccountGeneration == account.reference.generation,
-                  receipt.retention == retention,
-                  receipt.accountCredentialsRemoved else {
+            guard let self, receipt.request == request, receipt.accountCredentialsRemoved else {
                 self?.status = .recoveryRequired
                 return
             }
@@ -2092,11 +2096,6 @@ struct AccountView: View {
         )
         return Form {
             Section("Sign out") {
-                retentionPicker("Account record", selection: accountRecordBinding(presentation.id)) {
-                    ForEach(AccountRecordRetention.allCases, id: \.self) { value in
-                        Text(retentionTitle(value)).tag(Optional(value))
-                    }
-                }
                 retentionPicker("Signing identities", selection: signingIdentityBinding(presentation.id)) {
                     ForEach(ScopedMaterialRetention.allCases, id: \.self) { value in
                         Text(retentionTitle(value)).tag(Optional(value))
@@ -2107,7 +2106,12 @@ struct AccountView: View {
                         Text(retentionTitle(value)).tag(Optional(value))
                     }
                 }
-                retentionPicker("Header customization", selection: headerRetentionBinding(presentation.id)) {
+                retentionPicker("Anisette headers", selection: anisetteHeaderRetentionBinding(presentation.id)) {
+                    ForEach(ScopedMaterialRetention.allCases, id: \.self) { value in
+                        Text(retentionTitle(value)).tag(Optional(value))
+                    }
+                }
+                retentionPicker("SideSign headers", selection: sideSignHeaderRetentionBinding(presentation.id)) {
                     ForEach(ScopedMaterialRetention.allCases, id: \.self) { value in
                         Text(retentionTitle(value)).tag(Optional(value))
                     }
@@ -2186,10 +2190,6 @@ struct AccountView: View {
         )
     }
 
-    private func accountRecordBinding(_ id: UUID) -> Binding<AccountRecordRetention?> {
-        Binding(get: { model.accountRecordRetentionValue(for: id) }, set: { model.setAccountRecordRetention($0, presentationID: id) })
-    }
-
     private func signingIdentityBinding(_ id: UUID) -> Binding<ScopedMaterialRetention?> {
         Binding(get: { model.signingIdentityRetentionValue(for: id) }, set: { model.setSigningIdentityRetention($0, presentationID: id) })
     }
@@ -2198,8 +2198,12 @@ struct AccountView: View {
         Binding(get: { model.providerStateRetentionValue(for: id) }, set: { model.setProviderStateRetention($0, presentationID: id) })
     }
 
-    private func headerRetentionBinding(_ id: UUID) -> Binding<ScopedMaterialRetention?> {
-        Binding(get: { model.headerRetentionValue(for: id) }, set: { model.setHeaderRetention($0, presentationID: id) })
+    private func anisetteHeaderRetentionBinding(_ id: UUID) -> Binding<ScopedMaterialRetention?> {
+        Binding(get: { model.anisetteHeaderRetentionValue(for: id) }, set: { model.setAnisetteHeaderRetention($0, presentationID: id) })
+    }
+
+    private func sideSignHeaderRetentionBinding(_ id: UUID) -> Binding<ScopedMaterialRetention?> {
+        Binding(get: { model.sideSignHeaderRetentionValue(for: id) }, set: { model.setSideSignHeaderRetention($0, presentationID: id) })
     }
 
     private var title: String {
@@ -2272,13 +2276,6 @@ struct AccountView: View {
         case .waitForSafeBoundary: "Wait for a safe boundary"
         case .cancelQueuedWork: "Cancel queued work"
         case .requireExplicitReplan: "Require explicit replan"
-        }
-    }
-
-    private func retentionTitle(_ value: AccountRecordRetention) -> String {
-        switch value {
-        case .retainSignedOutMetadata: "Keep signed-out account metadata"
-        case .removeAccountRecord: "Remove account metadata"
         }
     }
 

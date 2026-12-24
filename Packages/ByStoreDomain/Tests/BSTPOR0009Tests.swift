@@ -76,13 +76,24 @@ final class BSTPOR0009Tests: XCTestCase {
         }
     }
 
-    func testPurposeIsolationAndUnavailableStatusRoute() throws {
+    func testPurposeIsolationAndRouteSpecificStatus() throws {
         let f = try Fixture()
         XCTAssertThrowsError(try f.makeBinding(signing: f.portalSession)) { f.expect($0, .staleGeneration) }
         XCTAssertThrowsError(try f.makeBinding(portal: f.signingSession)) { f.expect($0, .staleGeneration) }
         XCTAssertThrowsError(try f.makeBinding(operation: f.binding.intent.operation)) { f.expect($0, .staleGeneration) }
         let free = try f.makeBinding(route: .developerServices2)
         XCTAssertThrowsError(try f.observe(binding: free)) { f.expect($0, .unavailable) }
+        let omitted = try PortalCertificateListRow(resource: f.resource, leafDER: f.leaf, status: nil)
+        let listed = try f.observe(binding: free, rows: [omitted])
+        XCTAssertEqual(listed.status, .unknown)
+        XCTAssertThrowsError(try f.observe(rows: [omitted])) { f.expect($0, .unavailable) }
+        XCTAssertThrowsError(try f.observe(binding: free, rows: [f.row(status: .unknown)])) {
+            f.expect($0, .unavailable)
+        }
+        XCTAssertThrowsError(try f.observe(binding: free, rows: [omitted, omitted])) { f.expect($0, .staleGeneration) }
+        XCTAssertThrowsError(try f.validate(listed, f.observe(request: 14, start: 13, finish: 14))) {
+            f.expect($0, .staleGeneration)
+        }
         let first = try f.observe()
         let fresh = try f.observe(request: 14, start: 13, finish: 14)
         XCTAssertThrowsError(try f.validate(first, fresh, session: f.signingSession)) {

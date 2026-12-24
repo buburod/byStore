@@ -90,6 +90,56 @@ final class BSTPOR0008Tests: XCTestCase {
         await expect(.staleGeneration) { _ = try await f.adapter.resources(f.query(.device), session: f.signing) }
     }
 
+    func testFreeTeamMembershipCanClassifyWhenTheAlternateTeamFieldIsUnsupported() async throws {
+        let f = try makeFixture(program: .free)
+        f.wire.respond { _ in
+            .json(#"{"resultCode":0,"teams":[{"teamId":"PRIVATE-TEAM","name":"Fixture","teamType":"alternate","type":"Individual","memberships":[{"name":"Free Provisioning"}]},{"teamId":"TEAM-OTHER","name":"Other","teamType":0,"type":"Individual"}]}"#)
+        }
+        let teams = try await f.adapter.teams(f.read)
+        XCTAssertEqual(teams.map(\.program), [.free, .unknown])
+        XCTAssertEqual(teams.first?.accountTeam, f.resource.accountTeam)
+        XCTAssertTrue(f.wire.requests.allSatisfy { $0.methodOverride != "DELETE" })
+    }
+
+    func testAcknowledgedEmptyProfileInventoryDoesNotRequireAnArray() async throws {
+        let f = try makeFixture(program: .free)
+        for reply in [#"{"resultCode":0}"#, #"{"resultCode":0,"provisioningProfiles":null}"#] {
+            f.wire.respond { _ in .json(reply) }
+            let page = try await f.adapter.resources(f.query(.profile), session: f.read)
+            XCTAssertEqual(page.resources, [])
+            XCTAssertNil(page.nextPage)
+        }
+        for reply in [#"{}"#, #"{"resultCode":1}"#, #"{"resultCode":0,"provisioningProfiles":"invalid"}"#] {
+            f.wire.respond { _ in .json(reply) }
+            do {
+                _ = try await f.adapter.resources(f.query(.profile), session: f.read)
+                XCTFail("Missing acknowledgement or malformed inventory was accepted")
+            } catch let failure as Failure {
+                XCTAssertTrue([.backendFailure, .integrityFailure].contains(failure.code))
+            }
+        }
+        XCTAssertTrue(f.wire.requests.allSatisfy { $0.methodOverride != "DELETE" })
+    }
+
+    func testAcknowledgedEmptyProfilePresentationIsNotEvidenceOfAbsenceForReconciliation() async throws {
+        let f = try makeFixture(program: .free)
+        let key = try PortalResourceKey(accountTeam: f.resource.accountTeam, kind: .profile, resourceID: "PROFILE-EXACT")
+        let prior = f.intentEffect
+        let intent = EffectIntent(operationID: prior.operationID, effectID: prior.effectID,
+            attemptID: prior.attemptID, planVersion: prior.planVersion, kind: .portalMutation, scope: prior.scope,
+            generations: prior.generations, subjectIDs: [.team(f.resource.accountTeam), key.evidenceSubject],
+            desiredDigest: prior.desiredDigest, priorDigest: prior.priorDigest, deadline: prior.deadline,
+            requiresObservation: true)
+        f.wire.respond { _ in .json(#"{"resultCode":0}"#) }
+        do {
+            _ = try await f.adapter.reconcile(intent, session: f.read)
+            XCTFail("An omitted inventory supplied absence evidence")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .integrityFailure)
+        }
+        XCTAssertEqual(f.wire.requests.count, 1)
+    }
+
     func testSafeReadRetryCreatesNewCorrelationUnderSameDeadline() async throws {
         let f = try makeFixture()
         f.wire.failNextRead()
@@ -105,7 +155,7 @@ final class BSTPOR0008Tests: XCTestCase {
         XCTAssertEqual(f.wire.submissions.count, 0)
     }
 
-    func testFreeRouteCanReadButCannotAdmitCertificateRevocation() async throws {
+    func testFreeRouteReadsCannotAdmitPaidRevocationBinding() async throws {
         let f = try makeFixture(program: .free)
         f.wire.respond { _ in .json(f.certificateList(status: nil)) }
         let read = try await f.adapter.resources(f.query(.certificate), session: f.read)

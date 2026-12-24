@@ -18,7 +18,8 @@ struct DeepLinkInstallSource: Equatable, Sendable, CustomStringConvertible, Cust
               outer.scheme?.lowercased() == "bystore",
               Self.authority(raw) == "install",
               outer.user == nil, outer.password == nil, outer.port == nil,
-              outer.percentEncodedPath.isEmpty, outer.fragment == nil,
+              outer.percentEncodedPath.isEmpty || outer.percentEncodedPath == "/",
+              outer.fragment == nil,
               let items = outer.percentEncodedQueryItems, items.count == 1,
               items[0].name.lowercased() == "url",
               let inner = items[0].value?.removingPercentEncoding,
@@ -210,6 +211,11 @@ final class DeepLinkInstallation {
         var observation: OperationSnapshot?
         /// Retain the reader until the owner confirms the handoff or a terminal outcome.
         var uncertainLease: ArtifactLease?
+
+        var isSettled: Bool {
+            guard case .observed(let state) = progress else { return false }
+            return state.isTerminal && uncertainLease == nil
+        }
     }
 
     private static let maximumAdmissions = 64
@@ -276,7 +282,9 @@ final class DeepLinkInstallation {
         try check(ticket.deadline, presentation)
         let context = current.context
         guard context.configurationRevision.rawValue > 0 else { throw deepLinkFailure(.staleGeneration) }
-        if let prior = submissions.values.first(where: { $0.source == key && $0.plan.context.scope == context.scope }) {
+        if let prior = submissions.values.first(where: {
+            $0.source == key && $0.plan.context.scope == context.scope && !$0.isSettled
+        }) {
             guard prior.plan.context.generations == context.generations else { throw deepLinkFailure(.staleGeneration) }
             return .operationNavigation(prior.plan.operationID)
         }
@@ -285,12 +293,17 @@ final class DeepLinkInstallation {
             guard prior.fingerprint == key, snapshot.plan.kind == .install,
                   snapshot.scope == context.scope, snapshot.generations == context.generations,
                   snapshot.revision.rawValue > 0 else { throw deepLinkFailure(.staleGeneration) }
-            try track(snapshot.plan, attempt: snapshot.attemptID, for: key, artifact: nil,
-                      cursor: snapshot.revision, progress: Self.progress(of: snapshot), observation: snapshot, lease: nil)
-            return .operationNavigation(snapshot.operationID)
+            let observed = Self.progress(of: snapshot)
+            if !snapshot.state.isTerminal || observed == .recoveryRequired {
+                try track(snapshot.plan, attempt: snapshot.attemptID, for: key, artifact: nil,
+                          cursor: snapshot.revision, progress: observed, observation: snapshot, lease: nil)
+                return .operationNavigation(snapshot.operationID)
+            }
+            // The previous operation is settled. A new foreground action still needs
+            // both approvals and a new plan from the installation owner.
         }
         guard !ticket.source.usesHTTP || current.allowsHTTP else { throw deepLinkFailure(.unavailable) }
-        guard submissions.count < Self.maximumAdmissions else { throw deepLinkFailure(.unavailable) }
+        try makeSubmissionRoom()
 
         let acquisition = OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID()))
         _ = try await approve(.download(origin: ticket.source.origin, usesHTTP: ticket.source.usesHTTP), operation: acquisition,
@@ -322,7 +335,7 @@ final class DeepLinkInstallation {
                 throw deepLinkFailure(.integrityFailure)
             }
             if let prior = submissions.values.first(where: {
-                $0.artifact == lease.artifact.id && $0.plan.context.scope == context.scope
+                $0.artifact == lease.artifact.id && $0.plan.context.scope == context.scope && !$0.isSettled
             }) {
                 guard prior.plan.context.generations == context.generations else { throw deepLinkFailure(.staleGeneration) }
                 await owners.artifacts.release(lease)
@@ -351,7 +364,7 @@ final class DeepLinkInstallation {
                                   consumedDecisionIDs: [], at: clock.now())
             // Separate URLs can resolve to the same content while both previews are open.
             guard !submissions.values.contains(where: {
-                $0.artifact == lease.artifact.id && $0.plan.context.scope == context.scope
+                $0.artifact == lease.artifact.id && $0.plan.context.scope == context.scope && !$0.isSettled
             }) else { throw deepLinkFailure(.staleGeneration) }
             try track(approved.operationPlan, attempt: approved.attemptID, for: key, artifact: lease.artifact.id,
                       cursor: EventSequence(rawValue: 0), progress: .recoveryRequired, lease: lease)
@@ -428,15 +441,23 @@ final class DeepLinkInstallation {
     private func track(_ plan: OperationPlan, attempt: AttemptID, for source: DownloadRequestFingerprint,
                        artifact: ArtifactID?, cursor: EventSequence, progress: Progress,
                        observation: OperationSnapshot? = nil, lease: ArtifactLease?) throws {
-        guard submissions.count < Self.maximumAdmissions, submissions[plan.operationID] == nil else {
-            throw deepLinkFailure(.staleGeneration)
-        }
+        guard submissions[plan.operationID] == nil else { throw deepLinkFailure(.staleGeneration) }
+        try makeSubmissionRoom()
         submissions[plan.operationID] = Submission(plan: plan, attempt: attempt, source: source, artifact: artifact,
                                                    cursor: cursor, progress: progress, observation: observation, uncertainLease: lease)
     }
 
+    private func makeSubmissionRoom() throws {
+        if submissions.count >= Self.maximumAdmissions {
+            // The operation owner retains the authoritative record. Only discard local entries
+            // whose terminal outcome was read back and whose reader lease has been released.
+            submissions = submissions.filter { !$0.value.isSettled }
+        }
+        guard submissions.count < Self.maximumAdmissions else { throw deepLinkFailure(.unavailable) }
+    }
+
     private static func progress(of snapshot: OperationSnapshot) -> Progress {
-        if snapshot.state == .interrupted || snapshot.state == .recoveryRequired
+        if snapshot.state == .interrupted || snapshot.state == .recoveryRequired || snapshot.recoveryReason != nil
             || snapshot.hasUnresolvedEffects || snapshot.effectCertainty == .unknown || snapshot.effectCertainty == .partial {
             return .recoveryRequired
         }

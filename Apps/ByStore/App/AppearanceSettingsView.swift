@@ -78,7 +78,6 @@ struct AppearanceSettingsView: View {
     let icons: AppearanceIconController?
     let loadConfiguration: AppearanceConfigurationLoader
     let scene: @MainActor @Sendable () -> IdentityDecisionScene?
-    let decide: @MainActor @Sendable (DecisionRequest, IdentityDecisionScene, IdentityDecisionValidity) async throws -> DecisionAnswer
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -86,7 +85,6 @@ struct AppearanceSettingsView: View {
     @State private var draft = ""
     @State private var themeStatus: String?
     @State private var saveTask: Task<Void, Never>?
-    @State private var validity: IdentityDecisionValidity?
     @State private var needsThemeReadback = false
     @State private var presentation = UUID()
 
@@ -140,7 +138,6 @@ struct AppearanceSettingsView: View {
         }
         .onDisappear {
             presentation = UUID()
-            validity?.invalidate()
             saveTask?.cancel()
             saveTask = nil
         }
@@ -173,18 +170,15 @@ struct AppearanceSettingsView: View {
     private func save(_ tint: M01ThemeHex?) {
         guard saveTask == nil, !needsThemeReadback, let theme, let active = scene() else { return }
         let origin = presentation
-        let validity = IdentityDecisionValidity()
-        self.validity = validity
         themeStatus = nil
         saveTask = Task {
             defer {
-                if presentation == origin { saveTask = nil; self.validity = nil }
+                if presentation == origin { saveTask = nil }
             }
             do {
                 let configuration = try await loadConfiguration()
                 let result = try await configuration.save(tint, expected: theme.snapshotID,
-                    isCurrent: { presentation == origin && validity.isCurrent && scene() == active },
-                    decide: { request in try await decide(request, active, validity) })
+                    isCurrent: { presentation == origin && scene() == active })
                 guard presentation == origin, scene() == active, !Task.isCancelled else { return }
                 if result.status == .active || result.status == .saved,
                    let current = configuration.projection.current, current.snapshotID == result.savedSnapshot.id {

@@ -2750,7 +2750,7 @@ private actor IDN11Accounts: AccountsPort {
     func invalidate(_ account: AccountID, reason: SessionInvalidation) async {}
     func switchAccount(_ account: AccountID, policy: DrainPolicy) async throws { throw CocoaError(.featureUnsupported) }
     func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch { throw CocoaError(.featureUnsupported) }
-    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt { throw CocoaError(.featureUnsupported) }
+    func logout(_ request: AccountLogoutRequest, decisions: any DecisionPort) async throws -> LogoutReceipt { throw CocoaError(.featureUnsupported) }
 }
 
 private final class IDN11LeaseProbe: VaultExportLeaseAccess, @unchecked Sendable {

@@ -951,7 +951,10 @@ public struct IdentityPolicy: Hashable, Sendable, CustomStringConvertible, Custo
         self.maximumRevocationEvidenceAgeSeconds = maximumRevocationEvidenceAgeSeconds
     }
 
-    public func validate(_ report: IdentityReport, at now: Date) throws {
+    /// A current M06 observation can supply the evidence for this selection. The inventory
+    /// report remains immutable. Callers must still bind the observation to the selected inventory row.
+    public func validate(_ report: IdentityReport, at now: Date,
+                         statusEvidence: CertificateStatusEvidence? = nil) throws {
         let lifecycleAllowsUse: Bool
         switch (use, report.lifecycleStatus) {
         case (.appleService, .active), (.localSigning, .active), (.localSigning, .retainedLocalOnly):
@@ -973,14 +976,37 @@ public struct IdentityPolicy: Hashable, Sendable, CustomStringConvertible, Custo
         if requiresTrustedIssuer, report.certificate.issuerTrust != .trusted {
             throw IdentityContractFailure.invalid(scope: report.scope)
         }
+        let storedStatus = report.certificate.revocation
+        guard storedStatus.status != .revoked else {
+            throw IdentityContractFailure.stale(scope: report.scope)
+        }
+        let status: CertificateRevocationStatus
+        let observationTime: Date?
+        let level: EvidenceLevel?
+        if let statusEvidence {
+            guard statusEvidence.identity.identityID == report.identityID,
+                  statusEvidence.identity.scope == report.scope,
+                  statusEvidence.identity.generations == report.generations,
+                  statusEvidence.identity.identityRevision == report.revision,
+                  statusEvidence.certificateID == report.certificate.certificateID,
+                  statusEvidence.status != .revoked else {
+                throw IdentityContractFailure.stale(scope: report.scope)
+            }
+            if requiresPositiveRevocationEvidence, statusEvidence.platformValidUntil.map({ now < $0 }) != true {
+                throw IdentityContractFailure.stale(scope: report.scope)
+            }
+            status = statusEvidence.status
+            observationTime = statusEvidence.observedAt
+            level = statusEvidence.evidenceLevel
+        } else {
+            status = storedStatus.status
+            observationTime = storedStatus.observedAt
+            level = storedStatus.evidenceLevel
+        }
         if requiresPositiveRevocationEvidence {
-            guard report.certificate.revocation.status == .good,
-                  report.certificate.revocation.evidenceLevel != nil,
-                  report.certificate.revocation.evidenceLevel != .claim,
-                  let observedAt = report.certificate.revocation.observedAt,
-                  let maximumAge = maximumRevocationEvidenceAgeSeconds,
-                  observedAt <= now,
-                  now.timeIntervalSince(observedAt) <= TimeInterval(maximumAge) else {
+            guard status == .good, let level, level != .claim,
+                  let observationTime, let maximumAge = maximumRevocationEvidenceAgeSeconds,
+                  observationTime <= now, now.timeIntervalSince(observationTime) <= TimeInterval(maximumAge) else {
                 throw IdentityContractFailure.stale(scope: report.scope)
             }
         }
@@ -1476,7 +1502,8 @@ public struct IdentityReport: Hashable, Sendable, CustomStringConvertible, Custo
             profileMembership: profileMembership, observedAt: observedAt)
     }
 
-    public func validate(selection: IdentitySelection, policy: IdentityPolicy, at now: Date) throws {
+    public func validate(selection: IdentitySelection, policy: IdentityPolicy, at now: Date,
+                         statusEvidence: CertificateStatusEvidence? = nil) throws {
         guard identityID == selection.identityID,
               signingKey == selection.signingKey,
               keyOwner == selection.keyOwner,
@@ -1484,7 +1511,7 @@ public struct IdentityReport: Hashable, Sendable, CustomStringConvertible, Custo
               generations.team == selection.keyGenerations.team else {
             throw IdentityContractFailure.stale(scope: scope)
         }
-        try policy.validate(self, at: now)
+        try policy.validate(self, at: now, statusEvidence: statusEvidence)
     }
 
     public var description: String { "IdentityReport(<redacted>)" }

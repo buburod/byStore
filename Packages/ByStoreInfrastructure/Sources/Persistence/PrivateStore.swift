@@ -120,7 +120,9 @@ public actor PrivateStore {
     static let accountImportWriterSchemaVersion: UInt32 = 12
     /// V13 recognizes independent M03 selection subjects in the ADR-028 intent and receipt.
     static let accountSelectionWriterSchemaVersion: UInt32 = 13
-    static let configurationWriterSchemaVersion: UInt32 = accountSelectionWriterSchemaVersion
+    /// V14 admits signed-out selection receipts and preserves the new owner invariants on reopen.
+    static let ownerContinuityWriterSchemaVersion: UInt32 = 14
+    static let configurationWriterSchemaVersion: UInt32 = ownerContinuityWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -129,6 +131,7 @@ public actor PrivateStore {
             || version == pkcs12StagingWriterSchemaVersion || version == portalAppIDWriterSchemaVersion
             || version == portalCertificateWriterSchemaVersion || version == certificateRevocationWriterSchemaVersion
             || version == accountImportWriterSchemaVersion || version == accountSelectionWriterSchemaVersion
+            || version == ownerContinuityWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -1118,6 +1121,9 @@ public actor PrivateStore {
                               intent.proposed.scope.accountID != source {
                         throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
                     }
+                }
+                if schema.version >= Self.ownerContinuityWriterSchemaVersion {
+                    try Self.validateProviderStateUniqueness(encodedMutations.mutations, batch: batch, in: context)
                 }
                 if accountImportRecord != nil {
                     try Self.validateIdentityFingerprintUniqueness(
@@ -4904,6 +4910,52 @@ public actor PrivateStore {
         if registration != nil && !found { throw PrivateStoreFailure.make(.userRejected, scope: scope) }
     }
 
+    private static func validateProviderStateUniqueness(
+        _ changes: [PrivateEncodedMutation], batch: OwnerMutationBatch, in context: NSManagedObjectContext
+    ) throws {
+        var incoming: [ProviderStateKey: ProviderStateID] = [:]
+        var keyByID: [ProviderStateID: ProviderStateKey] = [:]
+        for change in changes where change.key.owner == .anisette {
+            guard case .upsert(let payload) = change.action else { continue }
+            guard case .provider(let state) = try PrivateOwnerRecordCodec.decode(
+                typeCode: payload.recordTypeCode, version: payload.version, payload: payload.data
+            ), change.key == .provider(state.stateID) else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+            }
+            let key = state.scope.stateKey
+            guard incoming.updateValue(state.stateID, forKey: key) == nil else {
+                throw PrivateStoreFailure.make(.duplicateIdentity, operation: batch.operation, scope: batch.scope)
+            }
+            keyByID[state.stateID] = key
+        }
+        guard !incoming.isEmpty else { return }
+
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.predicate = NSPredicate(format: "ownerCode == %d", PrivatePersistenceKey.ownerCode(.anisette))
+        request.fetchLimit = maximumConfigurationRows + 1
+        request.fetchBatchSize = 128
+        let rows = try context.fetch(request)
+        guard rows.count <= maximumConfigurationRows else {
+            throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+        }
+        for row in rows {
+            guard let type = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes,
+                  case .provider(let state) = try PrivateOwnerRecordCodec.decode(typeCode: type, version: version, payload: payload),
+                  row.value(forKey: "keyFingerprint") as? String == (try PrivatePersistenceKey.record(.provider(state.stateID))) else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+            }
+            let key = state.scope.stateKey
+            if let id = incoming[key], id != state.stateID {
+                throw PrivateStoreFailure.make(.duplicateIdentity, operation: batch.operation, scope: batch.scope)
+            }
+            if let proposed = keyByID[state.stateID], proposed != key {
+                throw PrivateStoreFailure.make(.conflictingIdentity, operation: batch.operation, scope: batch.scope)
+            }
+        }
+    }
+
     private static func validateIdentityFingerprintUniqueness(
         _ encoded: PrivateEncodedBatch, batch: OwnerMutationBatch, scopeBytes: Data,
         schema: StoreSchema, in context: NSManagedObjectContext
@@ -7301,7 +7353,7 @@ public actor PrivateStore {
             guard let schema, let accountGenerationTransition else {
                 throw PrivateStoreFailure.make(.integrityFailure)
             }
-            return try validatedAccountGenerationTransitionSource(
+            return try validatedGenerationTransitionSource(
                 row,
                 key: key,
                 owner: owner,
@@ -7327,10 +7379,9 @@ public actor PrivateStore {
         return record
     }
 
-    /// An admitted M17 account transition may advance the one mutable AccountID row from its
-    /// prior account generation. The old row is validated against its own persisted scope and
-    /// revision before its recovery references are considered by the transaction.
-    private static func validatedAccountGenerationTransitionSource(
+    /// Only the registered original owner may advance a stable row across generations.
+    /// The historical row is verified against its persisted scope and revision before use.
+    private static func validatedGenerationTransitionSource(
         _ row: NSManagedObject,
         key: StoreRecordKey,
         owner: StoreOwner,
@@ -7341,6 +7392,41 @@ public actor PrivateStore {
         schema: StoreSchema,
         in context: NSManagedObjectContext
     ) throws -> OwnerStoreRecord {
+        if owner == .devices, case .device(let deviceID) = key,
+           intent.writerVersion >= ownerContinuityWriterSchemaVersion,
+           intent.registration.owner == .devices, intent.operation == operation {
+            let previous = intent.previous
+            let proposed = intent.proposed
+            let oldScope = try PrivatePersistenceKey.encode(previous.scope)
+            let oldGenerations = try PrivatePersistenceKey.encode(previous.generations)
+            guard previous.scope == proposed.scope, proposed.scope.deviceID == deviceID,
+                  proposed.generations != previous.generations,
+                  proposedScopeBytes == (try PrivatePersistenceKey.encode(proposed.scope)),
+                  proposedGenerationsBytes == (try PrivatePersistenceKey.encode(proposed.generations)),
+                  row.value(forKey: "scopeData") as? Data == oldScope,
+                  row.value(forKey: "generationsData") as? Data == oldGenerations else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: proposed.scope)
+            }
+            let revision = try currentRevision(for: PrivatePersistenceKey.scope(previous.scope, generations: previous.generations),
+                scopeBytes: oldScope, generationsBytes: oldGenerations, schema: schema, in: context)
+            guard let prior = try readValidatedRecord(key: key, fingerprint: PrivatePersistenceKey.record(key), owner: .devices,
+                scopeBytes: oldScope, generationsBytes: oldGenerations, expectedScopeRevision: revision, schema: schema,
+                in: context) else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: proposed.scope)
+            }
+            return prior
+        }
+        if let selection = intent.accountSelection, selection.kind == .unselect, case .account = key {
+            let prior = try accountSelectionHistoricalRow(row, key: key, installation: intent.previous.scope.installationID,
+                                                         schema: schema, in: context)
+            guard case .account(let account) = prior.record, prior.selectionBinding(account) == selection.source,
+                  intent.mutationOperation == operation,
+                  proposedScopeBytes == (try PrivatePersistenceKey.encode(intent.previous.scope)),
+                  proposedGenerationsBytes == (try PrivatePersistenceKey.encode(selection.unselectedGenerations())) else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: operation, scope: intent.previous.scope)
+            }
+            return prior.record
+        }
         if let selection = intent.accountSelection, selection.kind == .select,
            let prior = selection.subject, owner == .accounts {
             let previous = try accountSelectionHistoricalRow(row, key: key, installation: intent.proposed.scope.installationID,
@@ -7556,7 +7642,7 @@ public actor PrivateStore {
                     guard let accountGenerationTransition else {
                         throw PrivateStoreFailure.make(.integrityFailure)
                     }
-                    _ = try validatedAccountGenerationTransitionSource(
+                    _ = try validatedGenerationTransitionSource(
                         existing,
                         key: mutation.key,
                         owner: mutation.key.owner,
@@ -17130,7 +17216,10 @@ extension PrivateStore {
             }
         }
         guard request.signingSession.reference == binding.sessionReference,
-              request.signingSession.leaseID != binding.sessionLeaseID, binding.route == .developerPortal else {
+              request.signingSession.leaseID != binding.sessionLeaseID,
+              binding.route == .developerPortal
+                ? request.original.status == .active
+                : schema.version >= certificateRevocationWriterSchemaVersion && request.original.status == .unknown else {
             throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
         }
         let configRevision = try currentRevocationConfiguration(identity, generations: identity.generations,
@@ -17728,14 +17817,17 @@ extension PrivateStore {
     private static func validateAccountSelectionRows(
         _ intent: ConfigurationGenerationIntent, schema: StoreSchema, in context: NSManagedObjectContext
     ) throws -> AccountRecord? {
-        guard let selection = intent.accountSelection,
-              let sourceID = selection.source.scope.accountID else { return nil }
-        let subjectID = selection.kind == .select ? intent.proposed.scope.accountID : selection.subject?.scope.accountID
+        guard let selection = intent.accountSelection else { return nil }
         let installation = intent.previous.scope.installationID
-        guard let subjectID, subjectID != sourceID,
-              try readAccountSelectionRow(sourceID, installation: installation, schema: schema, in: context)?.binding
-                == selection.source else {
+        let sourceID = selection.source?.scope.accountID
+        let source = try sourceID.flatMap { try readAccountSelectionRow($0, installation: installation, schema: schema, in: context) }
+        guard source?.binding == selection.source else {
             throw AccountRepositoryFailure.make(.staleGeneration, operation: intent.operation, scope: intent.previous.scope)
+        }
+        if selection.kind == .unselect { return source?.record }
+        let subjectID = selection.kind == .select ? intent.proposed.scope.accountID : selection.subject?.scope.accountID
+        guard let subjectID, subjectID != sourceID else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: intent.operation, scope: intent.proposed.scope)
         }
         let subject = try readAccountSelectionRow(subjectID, installation: installation, schema: schema, in: context)
         guard subject?.binding == selection.subject else {
@@ -17760,6 +17852,11 @@ extension PrivateStore {
             throw AccountRepositoryFailure.make(.invalidInput, operation: batch.operation, scope: batch.scope)
         }
         switch selection.kind {
+        case .unselect:
+            guard plan.mutations.count == 1, let previous, let generation = plan.generations.account,
+                  account == (try previous.signedOut(in: generation)) else {
+                throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+            }
         case .retireInactive:
             guard plan.mutations.count == 1, let previous, account == (try previous.advancingAccountReference()) else {
                 throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)

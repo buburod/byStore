@@ -679,7 +679,7 @@ private actor PortalAccountStub: AccountsPort {
     func invalidate(_ account: AccountID, reason: SessionInvalidation) async {}
     func switchAccount(_ account: AccountID, policy: DrainPolicy) async throws { throw UnexpectedPortalAction.used }
     func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch { throw UnexpectedPortalAction.used }
-    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt { throw UnexpectedPortalAction.used }
+    func logout(_ request: AccountLogoutRequest, decisions: any DecisionPort) async throws -> LogoutReceipt { throw UnexpectedPortalAction.used }
 }
 
 private struct PortalPresentationFixture {

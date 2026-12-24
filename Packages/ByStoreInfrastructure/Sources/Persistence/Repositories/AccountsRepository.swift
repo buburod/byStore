@@ -170,6 +170,7 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
         let prior = checkpoint.committedReceipts.first { $0.intent.registration.owner == .accounts }?.intent.proposed
         var source: AccountSelectionRow?
         var subject: AccountSelectionRow?
+        let fromUnselected = schema.version >= PrivateStore.ownerContinuityWriterSchemaVersion && prior?.scope.accountID == nil
         if let prior, let sourceID = prior.scope.accountID, sourceID != scope.accountID {
             guard schema.version >= PrivateStore.accountSelectionWriterSchemaVersion,
                   let row = try await store.accountSelectionRow(sourceID, at: checkpoint),
@@ -194,6 +195,8 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
             }
         } else if request != nil {
             throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
+        } else if fromUnselected {
+            subject = try await store.accountSelectionRow(scope.accountID, at: checkpoint)?.binding
         }
         try check(plan.deadline, operation: plan.operation, scope: scope.scope)
         let record: AuthenticationSessionRecord
@@ -213,12 +216,12 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
               plan.mutations.contains(.upsert(.session(record))), Self.hasUnexpiredEvidence(record) else {
             throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
         }
-        let selection = try source.map {
-            AccountSelectionAdmission(kind: .select, source: $0, subject: subject,
+        if source != nil || fromUnselected {
+            return (record, AccountSelectionAdmission(kind: .select, source: source, subject: subject,
                 authenticationFingerprint: try PrivateStore.accountAuthenticationFingerprint(record),
-                commitFingerprint: try PrivateStore.accountSelectionCommitFingerprint(.ownerChanges(plan), expected: expected, schema: schema))
+                commitFingerprint: try PrivateStore.accountSelectionCommitFingerprint(.ownerChanges(plan), expected: expected, schema: schema)))
         }
-        return (record, selection)
+        return (record, nil)
     }
 
     /// An inactive authority can be retired explicitly without rewriting current selection,
@@ -248,6 +251,78 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
             commitFingerprint: try PrivateStore.accountSelectionCommitFingerprint(.ownerChanges(plan), expected: expectedRevision, schema: schema))
         return try await publish(.ownerChanges(plan), expected: expectedRevision, proposed: selection,
             checkpoint: checkpoint, deadline: deadline, accountImport: nil, selection: admission)
+    }
+
+    /// Freeze the current M03 selection before a user can confirm its retirement.
+    /// This does not authenticate, borrow credentials or create any durable intent.
+    func prepareLogout(
+        _ account: AccountReference, operation: OperationIdentity, deadline: MonotonicDeadline
+    ) async throws -> AccountLogoutContext {
+        try check(deadline, operation: operation)
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        guard schema.version >= PrivateStore.ownerContinuityWriterSchemaVersion,
+              !ownerWriteInProgress, unresolvedWrite == nil, checkpoint.state.pending == nil,
+              let selected = checkpoint.committedReceipts.first(where: { $0.intent.registration.owner == .accounts })?.intent.proposed,
+              selected.scope.accountID == account.accountID, selected.generations.account == account.generation,
+              let row = try await store.accountSelectionRow(account.accountID, at: checkpoint),
+              row.binding.matches(account), row.binding.scope == selected.scope,
+              row.binding.generations == selected.generations, row.record.status != .signedOut else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: operation)
+        }
+        try check(deadline, operation: operation, scope: selected.scope)
+        return try AccountLogoutContext(account: account,
+            scope: AccountTeamScope(scope: selected.scope, generations: selected.generations),
+            selectionRevision: selected.ownerRevision, operation: operation, deadline: deadline)
+    }
+
+    /// The local part of logout. The caller owns job drain, the independent retention
+    /// decisions and physical cleanup. This transaction cannot report cleanup success.
+    func commitUnselection(
+        _ request: AccountLogoutRequest, decisions: any DecisionPort
+    ) async throws -> ConfigurationGenerationReceipt {
+        let expected = request.context
+        try expected.validate(at: clock.now())
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        guard schema.version >= PrivateStore.ownerContinuityWriterSchemaVersion,
+              !ownerWriteInProgress, unresolvedWrite == nil, handoffCount == 0, checkpoint.state.pending == nil,
+              let selected = checkpoint.committedReceipts.first(where: { $0.intent.registration.owner == .accounts })?.intent.proposed,
+              selected.scope == expected.scope.scope, selected.generations == expected.scope.generations,
+              selected.ownerRevision == expected.selectionRevision,
+              let source = try await store.accountSelectionRow(expected.account.accountID, at: checkpoint),
+              source.binding.matches(expected.account), source.binding.scope == selected.scope,
+              source.binding.generations == selected.generations, source.record.status != .signedOut else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: expected.operation, scope: expected.scope.scope)
+        }
+
+        let prompt = try AccountLogoutConsentPrompt(logout: request, id: DecisionID(rawValue: UUID()))
+        try expected.validate(at: clock.now())
+        let answer = try await decisions.request(prompt, interaction: .foreground)
+        try expected.validate(at: clock.now())
+        let context = DecisionValidationContext(operationID: expected.operation.operationID,
+            attemptID: expected.operation.attemptID, generations: selected.generations)
+        guard (try? prompt.request.validate(answer, in: context, at: clock.now())) == .approve else {
+            throw AccountRepositoryFailure.make(.userRejected, operation: expected.operation, scope: selected.scope)
+        }
+
+        let (revision, overflow) = selected.ownerRevision.addingReportingOverflow(1)
+        guard !overflow, let generation = selected.generations.account else {
+            throw AccountRepositoryFailure.make(.invariantViolation, operation: expected.operation, scope: selected.scope)
+        }
+        let nextGeneration = try generation.successor()
+        let generations = ContextGenerations(account: nextGeneration, session: try selected.generations.session?.successor(),
+                                             team: selected.generations.team)
+        let proposed = try ConfigurationGenerationOwnerState(scope: Scope(installationID: selected.scope.installationID),
+            generations: ContextGenerations(), ownerRevision: revision)
+        let plan = try OwnerMutationPlan(id: UUID(), owner: .accounts, operation: expected.operation,
+            scope: selected.scope, generations: generations, deadline: expected.deadline,
+            mutations: [.upsert(.account(try source.record.signedOut(in: nextGeneration)))])
+        let scopedRevision = try await store.revision(for: selected.scope, generations: generations)
+        let admission = AccountSelectionAdmission(kind: .unselect, source: source.binding, subject: nil,
+            authenticationFingerprint: nil,
+            commitFingerprint: try PrivateStore.accountSelectionCommitFingerprint(.ownerChanges(plan), expected: scopedRevision, schema: schema),
+            logout: AccountUnselectionApproval(decisionID: answer.requestID.rawValue, retention: request.retention))
+        return try await publish(.ownerChanges(plan), expected: scopedRevision, proposed: proposed,
+            checkpoint: checkpoint, deadline: expected.deadline, accountImport: nil, selection: admission)
     }
 
     func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease {
@@ -599,13 +674,22 @@ extension AccountRecord {
     /// An authority retirement advances the account incarnation while retaining all
     /// material, identity and historical membership ownership.
     func advancingAccountReference() throws -> AccountRecord {
-        let (revision, overflow) = reference.revision.rawValue.addingReportingOverflow(1)
-        guard !overflow else { throw AccountRepositoryFailure.make(.invariantViolation) }
         return try AccountRecord(
-            reference: AccountReference(accountID: reference.accountID, revision: AccountRecordRevision(rawValue: revision),
-                                        generation: reference.generation),
+            reference: successorReference(generation: reference.generation),
             installationID: installationID, emailLocator: emailLocator, displayName: displayName,
             verifiedIdentity: verifiedIdentity, status: status, selectedMembership: selectedMembership,
             credentialReference: credentialReference)
+    }
+
+    func signedOut(in generation: AccountGeneration) throws -> AccountRecord {
+        try AccountRecord(reference: successorReference(generation: generation), installationID: installationID,
+            emailLocator: emailLocator, displayName: displayName, verifiedIdentity: verifiedIdentity,
+            status: .signedOut, selectedMembership: nil, credentialReference: nil)
+    }
+
+    private func successorReference(generation: AccountGeneration) throws -> AccountReference {
+        let (revision, overflow) = reference.revision.rawValue.addingReportingOverflow(1)
+        guard !overflow else { throw AccountRepositoryFailure.make(.invariantViolation) }
+        return AccountReference(accountID: reference.accountID, revision: AccountRecordRevision(rawValue: revision), generation: generation)
     }
 }

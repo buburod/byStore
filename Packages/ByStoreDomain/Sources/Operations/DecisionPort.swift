@@ -3,6 +3,8 @@
 /// The requesting owner validates and atomically consumes the answer against its live attempt after this call.
 public protocol DecisionPort: Sendable {
     func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    /// Presents the exact selected account and independent sign-out choices.
+    func request(_ prompt: AccountLogoutConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// Carries M04's exact transient operator disclosure through the same rendezvous.
     func request(_ prompt: ProviderConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// Carries M06's exact PKCS#12 legacy-risk set through the same rendezvous.
@@ -18,6 +20,12 @@ public protocol DecisionPort: Sendable {
 }
 
 public extension DecisionPort {
+    func request(_ prompt: AccountLogoutConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw Failure(classification: FailureClassification(domain: .userInteraction, code: .unavailable,
+            phase: .awaitingDecision, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),
+            operationID: prompt.request.operationID, attemptID: prompt.request.attemptID)
+    }
+
     func request(_ prompt: IdentityCertificateRevocationPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         throw Failure(classification: FailureClassification(domain: .userInteraction, code: .unavailable,
             phase: .awaitingDecision, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),

@@ -39,6 +39,14 @@ struct PortalReadAuthority: Equatable, Sendable {
     let lease: SessionLease
     let configuration: ConfigurationRevision
     let program: AppleDeveloperProgram
+
+    func certificateRoute() throws -> PortalCertificateListRoute {
+        switch program {
+        case .paid: return .developerPortal
+        case .free: return .developerServices2
+        case .unknown: throw PortalTransportFailure.make(.unavailable, scope: lease.scope.scope)
+        }
+    }
 }
 
 enum PortalTransportFailure {
@@ -57,6 +65,14 @@ enum PortalTransportFailure {
 struct PortalCertificateResponseProfile: Sendable {
     let statuses: [String: PortalCertificateStatus]
     let outcome: @Sendable (PortalWireRequest, PortalWireReply) -> PortalCertificateOutcome
+    let route: PortalCertificateListRoute
+
+    init(route: PortalCertificateListRoute = .developerPortal, statuses: [String: PortalCertificateStatus],
+         outcome: @escaping @Sendable (PortalWireRequest, PortalWireReply) -> PortalCertificateOutcome) {
+        self.route = route
+        self.statuses = statuses
+        self.outcome = outcome
+    }
 }
 
 actor SideSignPortalAdapter: PortalPort {
@@ -135,7 +151,8 @@ actor SideSignPortalAdapter: PortalPort {
         guard !overflow else { throw PortalTransportFailure.make(.unavailable, scope: query.scope.scope) }
         started[query.kind] = ticket
         let authority = try await validate(session, purpose: .portalRead, deadline: query.deadline)
-        let listing = try await list(query.kind, authority: authority, deadline: query.deadline, purpose: .portalRead)
+        let listing = try await list(query.kind, authority: authority, deadline: query.deadline,
+                                     purpose: .portalRead, allowsEmptyProfileRead: true)
         guard started[query.kind] == ticket else {
             throw PortalTransportFailure.make(.staleGeneration, scope: query.scope.scope)
         }
@@ -152,7 +169,7 @@ actor SideSignPortalAdapter: PortalPort {
     }
 
     func mutate(_ command: PortalCommand, session: SessionLease, effect: EffectIntent) async throws -> PortalReceipt {
-        // ADR-032 conditional mutations require independently qualified route and CAS semantics.
+        // ADR-032 admits bounded preflight. The operation-specific writers belong to BST-POR-0010.
         // ADR-031 revocation enters the distinct owner-admitted certificate boundary below.
         throw PortalTransportFailure.make(.unavailable, scope: command.scope.scope)
     }
@@ -210,8 +227,8 @@ actor SideSignPortalAdapter: PortalPort {
                             material: IdentityCertificateMaterialRead, session: SessionLease) async throws
     -> PortalCertificateObservation {
         let authority = try await validate(session, purpose: .portalMutation, deadline: binding.intent.deadline)
-        guard authority.program == .paid, binding.route == .developerPortal,
-              responseProfile != nil, authority.configuration == binding.configurationRevision,
+        guard try authority.certificateRoute() == binding.route, responseProfile?.route == binding.route,
+              authority.configuration == binding.configurationRevision,
               binding.intent.scope == session.scope, binding.sessionLeaseID == session.leaseID else {
             throw PortalTransportFailure.make(.unavailable, scope: session.scope.scope)
         }
@@ -224,18 +241,14 @@ actor SideSignPortalAdapter: PortalPort {
     }
 
     private func list(_ kind: PortalResourceKind, authority: PortalReadAuthority,
-                      deadline: MonotonicDeadline, purpose: ApplePurpose) async throws -> Listing {
+                      deadline: MonotonicDeadline, purpose: ApplePurpose,
+                      allowsEmptyProfileRead: Bool = false) async throws -> Listing {
         let scope = authority.lease.scope
         guard let teamID = scope.teamID else { throw PortalTransportFailure.make(.invalidInput, scope: scope.scope) }
         let team = AccountTeamKey(accountID: scope.accountID, appleTeamID: teamID)
         let request: PortalWireRequest
         if kind == .certificate {
-            let route: PortalCertificateListRoute
-            switch authority.program {
-            case .paid: route = .developerPortal
-            case .free: route = .developerServices2
-            case .unknown: throw PortalTransportFailure.make(.unavailable, scope: scope.scope)
-            }
+            let route = try authority.certificateRoute()
             request = try Self.certificateRequest(route: route, team: teamID, deadline: deadline)
         } else if let resource = ClassicResource(kind) {
             request = try Self.classic(resource, team: teamID, deadline: deadline)
@@ -287,8 +300,17 @@ actor SideSignPortalAdapter: PortalPort {
         case .profile:
             let wire = try Self.decode(Profiles.self, reply: reply, classic: true)
             try Self.validateStatus(wire, scope: scope.scope)
-            try Self.validateCount(wire.provisioningProfiles.count, scope: scope.scope)
-            resources = try wire.provisioningProfiles.map { try $0.resource(team) }
+            if let profiles = wire.provisioningProfiles {
+                try Self.validateCount(profiles.count, scope: scope.scope)
+                resources = try profiles.map { try $0.resource(team) }
+            } else {
+                // SideSign supports a missing profile array on a successful list. This can
+                // render an empty inventory but supplies no absence evidence to reconciliation.
+                guard allowsEmptyProfileRead, wire.resultCode == 0 else {
+                    throw PortalTransportFailure.make(.integrityFailure, scope: scope.scope)
+                }
+                resources = []
+            }
         case .certificate:
             let wire = try Self.decode(Certificates.self, reply: reply, classic: false)
             try Self.validateStatus(wire, scope: scope.scope)
@@ -296,7 +318,7 @@ actor SideSignPortalAdapter: PortalPort {
             var decoded: [PortalResource] = []
             for row in wire.data {
                 let status: PortalCertificateStatus
-                if authority.program == .paid, let raw = row.attributes.status {
+                if authority.program == .paid, responseProfile?.route == .developerPortal, let raw = row.attributes.status {
                     status = responseProfile?.statuses[raw] ?? .unknown
                 } else {
                     status = .unknown
@@ -481,7 +503,7 @@ extension SideSignPortalAdapter {
         guard var url = URL(string: endpoint) else { throw PortalTransportFailure.make(.invariantViolation) }
         if let revocation {
             let id = revocation.resourceID.rawValue
-            guard route == .developerPortal, revocation.kind == .certificate,
+            guard revocation.kind == .certificate,
                   revocation.accountTeam.appleTeamID == team, id != ".", id != ".." else {
                 throw PortalTransportFailure.make(.invalidInput)
             }
@@ -551,6 +573,20 @@ extension SideSignPortalAdapter {
         let teamType: Int?
         let type: String?
         let memberships: [Membership]?
+
+        private enum CodingKeys: String, CodingKey { case teamId, name, teamType, type, memberships }
+
+        init(from decoder: any Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            teamId = try fields.decode(String.self, forKey: .teamId)
+            name = try fields.decode(String.self, forKey: .name)
+            // Use the independently typed membership fields when an alternate representation is unsupported.
+            // A recognized explicit unknown remains unknown.
+            let reportedType = try? fields.decode(Int.self, forKey: .teamType)
+            teamType = reportedType.flatMap { (0...3).contains($0) ? $0 : nil }
+            type = try fields.decodeIfPresent(String.self, forKey: .type)
+            memberships = try fields.decodeIfPresent([Membership].self, forKey: .memberships)
+        }
 
         func descriptor(account: AccountID) throws -> TeamDescriptor {
             let kind: AppleTeamKind
@@ -663,7 +699,7 @@ extension SideSignPortalAdapter {
         var nextLink: String? { nil }
         let resultCode: Int?
         let errors: [WireError]?
-        let provisioningProfiles: [ProfileRow]
+        let provisioningProfiles: [ProfileRow]?
     }
 
     private struct ProfileRow: Decodable {
@@ -703,6 +739,16 @@ extension SideSignPortalAdapter {
             let certificateContent: String
             let status: String?
             let expirationDate: WireDate?
+
+            private enum Keys: CodingKey { case certificateContent, status, expirationDate }
+
+            init(from decoder: any Decoder) throws {
+                let fields = try decoder.container(keyedBy: Keys.self)
+                certificateContent = try fields.decode(String.self, forKey: .certificateContent)
+                // Explicit null must never acquire the free route's omitted-field semantics.
+                status = fields.contains(.status) ? try fields.decode(String.self, forKey: .status) : nil
+                expirationDate = try fields.decodeIfPresent(WireDate.self, forKey: .expirationDate)
+            }
         }
         let id: String
         let type: String
@@ -718,7 +764,7 @@ extension SideSignPortalAdapter {
             }
             return try PortalCertificateListRow(
                 resource: PortalResourceKey(accountTeam: team, kind: .certificate, resourceID: id),
-                leafDER: bytes, status: status)
+                leafDER: bytes, status: attributes.status == nil ? nil : status)
         }
     }
 
@@ -742,9 +788,10 @@ extension SideSignPortalAdapter {
     -> (PortalCertificateObservation, EffectIntent) {
         let operation = OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID()))
         let effectID = EffectID(rawValue: UUID())
+        let authority = try await validate(portalSession, purpose: .portalMutation, deadline: intent.deadline)
         let binding = try PortalCertificateRevocationBinding(intent: intent, identityEffect: request.intent,
             identity: request.identity, configurationRevision: request.configurationRevision, operation: operation,
-            effectID: effectID, route: .developerPortal, signingSession: signingSession, portalSession: portalSession,
+            effectID: effectID, route: authority.certificateRoute(), signingSession: signingSession, portalSession: portalSession,
             at: clock.now())
         let observation = try await observeCertificate(binding, resource: request.resource, material: material,
                                                        session: portalSession)
@@ -771,7 +818,7 @@ extension SideSignPortalAdapter {
         if let existing = try await journal.read(authorization.identity) { return existing }
         guard let profile = responseProfile else { throw PortalTransportFailure.make(.unavailable, scope: scope) }
         let current = try await validate(authorization.portalSession, purpose: .portalMutation, deadline: deadline)
-        guard current.program == .paid, binding.route == .developerPortal,
+        guard try current.certificateRoute() == binding.route, profile.route == binding.route,
               current.configuration == binding.configurationRevision, original.resource.kind == .certificate else {
             throw PortalTransportFailure.make(.unavailable, scope: scope)
         }

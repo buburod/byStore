@@ -75,37 +75,62 @@ struct AccountSelectionRow: Codable, Hashable, Sendable {
     }
 }
 
+/// The exact approved retention choices survive an uncertain local publication.
+struct AccountUnselectionApproval: Codable, Hashable, Sendable {
+    let decisionID: UUID
+    let retention: LogoutRetention
+}
+
 /// The source selection and the affected account's own prior row are independent.
 /// The authentication fingerprint covers the exact accepted session to be published.
 struct AccountSelectionAdmission: Codable, Hashable, Sendable {
     enum Kind: String, Codable, Hashable, Sendable {
-        case select, retireInactive
+        case select, retireInactive, unselect
     }
 
     let kind: Kind
-    let source: AccountSelectionRow
+    let source: AccountSelectionRow?
     let subject: AccountSelectionRow?
     let authenticationFingerprint: String?
     let commitFingerprint: String
+    var logout: AccountUnselectionApproval? = nil
+
+    func unselectedGenerations() throws -> ContextGenerations {
+        guard kind == .unselect, let prior = source?.generations, let account = prior.account else {
+            throw ConfigurationGenerationAdmissionStorage.failure(.invalidInput)
+        }
+        // Keep per-team lineage. Successor session generation is only a retirement fence.
+        return ContextGenerations(account: try account.successor(), session: try prior.session?.successor(), team: prior.team)
+    }
 
     fileprivate func fits(_ intent: ConfigurationGenerationIntent) -> Bool {
         guard intent.registration.owner == .accounts, intent.localAccountCAS == true,
               intent.pendingImportOperation == nil,
               intent.writerVersion >= PrivateStore.accountSelectionWriterSchemaVersion,
               PrivatePersistenceKey.isFingerprint(commitFingerprint),
-              source.fits(intent.previous.scope.installationID),
-              source.scope == intent.previous.scope, source.generations == intent.previous.generations,
-              subject?.fits(source.scope.installationID) ?? true else { return false }
+              subject?.fits(intent.previous.scope.installationID) ?? true else { return false }
+        if let source {
+            guard source.fits(intent.previous.scope.installationID),
+                  source.scope == intent.previous.scope, source.generations == intent.previous.generations else { return false }
+        } else {
+            guard kind == .select, intent.writerVersion >= PrivateStore.ownerContinuityWriterSchemaVersion,
+                  intent.previous.scope.accountID == nil, intent.previous.generations == ContextGenerations() else { return false }
+        }
         let (nextSelection, overflow) = intent.previous.ownerRevision.addingReportingOverflow(1)
         switch kind {
         case .select:
-            guard let authenticationFingerprint, PrivatePersistenceKey.isFingerprint(authenticationFingerprint),
+            guard logout == nil, let authenticationFingerprint, PrivatePersistenceKey.isFingerprint(authenticationFingerprint),
                   !overflow, intent.proposed.ownerRevision == nextSelection,
-                  let target = intent.proposed.scope.accountID, target != source.scope.accountID else { return false }
+                  let target = intent.proposed.scope.accountID, target != source?.scope.accountID else { return false }
             return subject.map { $0.scope.accountID == target } ?? true
         case .retireInactive:
-            return authenticationFingerprint == nil && intent.proposed == intent.previous
-                && subject != nil && subject?.scope.accountID != source.scope.accountID
+            return logout == nil && authenticationFingerprint == nil && intent.proposed == intent.previous
+                && subject != nil && subject?.scope.accountID != source?.scope.accountID
+        case .unselect:
+            return intent.writerVersion >= PrivateStore.ownerContinuityWriterSchemaVersion
+                && logout != nil && authenticationFingerprint == nil && subject == nil && !overflow
+                && intent.proposed.scope.accountID == nil && intent.proposed.generations == ContextGenerations()
+                && intent.proposed.ownerRevision == nextSelection && (try? unselectedGenerations()) != nil
         }
     }
 }
@@ -125,10 +150,14 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
 
     func containsMutationScope(_ scope: Scope, _ generations: ContextGenerations) -> Bool {
         if let accountSelection {
-            if accountSelection.kind == .retireInactive {
+            switch accountSelection.kind {
+            case .retireInactive:
                 return scope == accountSelection.subject?.scope && generations == accountSelection.subject?.generations
+            case .unselect:
+                return scope == previous.scope && generations == (try? accountSelection.unselectedGenerations())
+            case .select:
+                return scope == proposed.scope && generations == proposed.generations
             }
-            return scope == proposed.scope && generations == proposed.generations
         }
         return (scope == previous.scope && generations == previous.generations)
             || (scope == proposed.scope && generations == proposed.generations)
@@ -155,6 +184,14 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
         return proposedGeneration.rawValue >= previousGeneration.rawValue
     }
 
+    private var deviceGenerationDoesNotRegress: Bool {
+        guard writerVersion >= PrivateStore.ownerContinuityWriterSchemaVersion,
+              registration.owner == .devices,
+              let id = previous.scope.deviceID, id == proposed.scope.deviceID else { return true }
+        return (proposed.generations.device?.rawValue ?? 0) >= (previous.generations.device?.rawValue ?? 0)
+            && (proposed.generations.pairing?.rawValue ?? 0) >= (previous.generations.pairing?.rawValue ?? 0)
+    }
+
     func validate(schema: StoreSchema, installation: InstallationID) throws {
         guard schemaID == schema.id.rawValue,
               writerVersion >= PrivateStore.generationAdmissionWriterSchemaVersion,
@@ -169,7 +206,7 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
                   && pendingImportOperation?.operationID == operation.operationID
                   && pendingImportOperation?.attemptID != operation.attemptID),
               previous.scope != proposed.scope || previous.generations != proposed.generations || localAccountCAS == true,
-              accountGenerationDoesNotRegress,
+              accountGenerationDoesNotRegress, deviceGenerationDoesNotRegress,
               accountSelection?.fits(self) ?? true,
               expectedAdmissionRevision <= expectedStoreRevision else {
             throw ConfigurationGenerationAdmissionStorage.failure(.invalidInput)
@@ -446,7 +483,12 @@ enum ConfigurationGenerationAdmissionStorage {
                 row, key: key, attempt: attempt, schema: schema,
                 installation: intent.proposed.scope.installationID, maximumRevision: maximumRevision
             )
-            if receipt.ownerCommit != nil, receipt.intent.registration.owner == .accounts {
+            if let witness = receipt.ownerCommit, receipt.intent.registration.owner == .accounts {
+                if receipt.intent.accountSelection?.kind == .unselect, witness.scope.accountID == accountID,
+                   let generation = witness.generations.account {
+                    highWater = max(highWater ?? 0, generation.rawValue)
+                    sessionHighWater = max(sessionHighWater, witness.generations.session?.rawValue ?? 0)
+                }
                 for state in [receipt.intent.previous, receipt.intent.proposed] where state.scope.accountID == accountID {
                     guard let generation = state.generations.account else { throw failure(.integrityFailure) }
                     highWater = max(highWater ?? generation.rawValue, generation.rawValue)

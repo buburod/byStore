@@ -74,6 +74,19 @@ implementation-specific choices compatible with the contracts do not require new
 
 **Decision:** Create an independent project and incorporate cohesive validated units rather than clone-and-rename.
 
+**Owner realignment, 2026-12-24 (accepted amendments below).** Maintain a free, independent SideStore alternative
+for Personal Team installation and refresh outside the App Store. Start with the owner's apps and support other
+users signing on their own devices where permitted. Full parity remains the goal. Gate each capability by its own
+evidence. Optional developer tools, cellular, paid capabilities, companion availability in other regions and local
+Anisette qualification cannot withhold an independently proven core path. Do not equate that path with full parity.
+Prefer integrated owner workflows and compatible maintained code over new services, duplicated approvals or a fork.
+The product excludes enterprise distribution, a commercial marketplace and App Store submission.
+
+byServer will be a separate Flutter desktop bootstrap for macOS, Windows and Linux. Follow
+[iLoader's functional role](https://github.com/nab138/iloader/tree/0e2586b298fb44c30017159033fb30fc037546cc).
+Accept equivalent authorized installation tools. No resident server, desktop dependency for ongoing refresh, shared
+credential service, new signing authority or iLoader code adoption follows.
+
 **Rationale / evidence boundary:** Directly established by the Phase 1 instruction; preserves control of boundaries and
 product identity.
 
@@ -244,6 +257,11 @@ physical package count.
 **Decision:** Accept CON-M01–CON-M18 and ENT-01–26; 18 logical owners in four packages, not one package per
 responsibility. Explicit acyclic port dependencies, business-owner writes, M17 mechanics, minimal shared DTOs and three
 typed workflow owners.
+
+**2026-12-24 retrospective amendment.** The foreground Save or Restore action for SET-100 supplies the
+user's intent for the reversible tint change. M02 still validates and compares the preview revision and M01
+applies and reads back the result. A separate modal decision is unnecessary for that descriptor. Other
+descriptor policies, device effects and system-owned icon confirmation use their existing authorities.
 
 **Rationale / evidence boundary:** Source globals/reentrancy/managed-object coupling justify independent boundaries;
 actual consumers justify ports, not every implementation type.
@@ -477,6 +495,13 @@ contract.
 navigation; reobserve route/authenticated protocol/service after return. No embedded Network Extension selected. EMProxy
 is a distinct optional default-off WireGuard reflection adapter.
 
+**2026-12-24 amendment.** The [maintainer reports withdrawal](https://github.com/jkcoxson/LocalDevVPN/blob/7b4ebe74c42ec05a02f91b44c62c42b1cfd9240d/README.md).
+Supersede the assumption that a new user can install LocalDevVPN. Keep installed and restorable copies and their
+consented flow. Provide a first-install route using external WireGuard on Wi-Fi with explicit SET-024 and the
+repaired M10 proxy. The original pinned proxy conflicts with cellular refresh. Keep that cell unavailable pending
+separate evidence. Require live pairing, exact peer and service checks, interruption and reboot recovery for each
+combination. No auto-enable, silent VPN replacement or paid tunnel entitlement. DEP-038 covers external use only.
+
 **Rationale / evidence boundary:** LocalDevVPN provider reflects IPv4 packets; its callback delay and utun/TCP
 heuristics do not prove authenticated device service readiness.
 
@@ -508,6 +533,39 @@ qualified adapters.
 **Decision:** Choose explicit user-consented remote HTTPS/WSS provider mode initially; no built-in operator is silently
 trusted. Local/remoteODA mode retained but disabled until artifact/hash/provenance/rights/bounds/runtime gates pass. ADI
 isolated by installation+account/attempt+provider revision, not team.
+
+**Accepted local interpreter selection (Phase 2C, 2026-12-24).** The project owner approved unmodified
+[DEP-053](ARCHITECTURE.md#dep-053) for M04 preparation and synthetic qualification. Use only its A64 interpreter
+under the [isolated Rust 1.99.0 profile](../Dependencies/AnisetteNative/Build/RsemuSelection.json).
+The [native contract](ARCHITECTURE.md#m04-local-execution) makes the whole attempt disposable because a failed
+store can modify a prefix. Reject the inspected Unicorn product on both deployment and combination grounds.
+No second engine, JIT, debugger or paid capability is a prerequisite. This selection settles the input to
+BST-ANI-0004. Its implementation, physical execution, Apple service use and release remain separately gated.
+
+**2026-12-24 amendment, DG-006.** Supersede blanket written-permission, delegated-attestation and independent
+supplier-signature requirements. They are additional project rules. An applicable existing grant, documented
+permission or qualified determination of a lawful basis may cover the exact actor, jurisdiction, product version,
+channel and acts. Honor any actual form, signature, notice or transfer requirements. Require a delegation chain
+only if relying on that delegation. The owner approves a bounded profile once. M04 checks its current applicability
+at each access, including revocation, with fresh user authorization for provider selection and material changes.
+No proprietary pair is admitted today.
+
+Prefer separate user acquisition through the lawful original distribution or protected import from a lawful copy.
+remoteODA means separate retrieval for local execution. It needs its own lawful channel. A reference ZIP, URL,
+self-declared hash, file name or possession is insufficient. Neither hosting nor redistribution is selected.
+Bind both images to a reviewed original release and prove compatibility technically. Use existing authenticated
+package metadata where available, otherwise require an independently reproduced versioned origin and digest record
+pinned by byStore outside the delivery channel. Retain all CON-M04 extraction, isolation and publication checks.
+A fresh verified baseline can replace the need to recover the conflicting historical archive. Never relabel it.
+
+**Approved implementation input for BST-ANI-0006.** The Phase 2D original arithmetic ELF pair, in paper then
+pencil order, is authorized only for controlled local laboratory staging, loading, execution and disposal.
+The SHA-256 identities are `041d76c8600c174f604be40818fcb9b00f8d69075cca9455705f7d83b0cdc973` and
+`5c24e727799375c5856696860f2a91690ea67758579ba520c1dfc77b9b1db628`. Use the reviewed sources and recipe,
+an original bounded loader and the selected unmodified DEP-053 engine. Verify the actual 131 ABI and limits,
+248 protected fixture and scoped borrow before use. Verify the integrated binary after building it. The prior
+requirement for an approved finished product before implementation was circular. This approval excludes Apple
+exchange, live identities, real ADI and shipment. Recheck changes against the same controlled-input boundary.
 
 **Rationale / evidence boundary:** Source remote provider and local ADI share Apple acquisition, but local
 downloads/executes absent opaque libraries; provider trust cannot be inferred.
@@ -605,6 +663,23 @@ under ENT-08. M17 enforces the public-key fingerprint within the exact vault own
 publication transaction, across generations and lifecycle states. Existing identity state and
 material remain unchanged. A rejected candidate remains protected under its durable lifecycle.
 Repair and replacement require a separate explicit M06-authorized operation.
+
+**Protected callback handoffs (BST-IDN-0004 and BST-DEV-0010).** M06 admits identity destinations through
+the existing protected-destination authority. M10 admits pairing recipients under its existing record/export
+ownership. The platform or protected bridge must independently attest the exact recipient and protected delivery
+capability. A callback scheme, template, returned URL or app label supplies neither recipient identity nor
+consent. Bind the exact protected format, recipient/destination, scope, revision, generations, original operation
+and attempt, one-use consent and callback nonce to the existing export lease and exact deadline. Use the existing
+protected-file transfer. Callback data carries only a scoped correlation or redacted outcome. It carries no
+protected bytes or lease authority. An unsupported recipient may still use the ordinary approved handoff
+under its own consent and lease. Preserve the distinction between authenticated BSTX and authorized conventional
+PKCS#12. There is no plaintext fallback.
+
+The owner rechecks bindings and consumes the authorization at irreversible handoff. Cancellation, changed
+recipient, revocation or expiry before dispatch releases only the owned staged resource after borrowers drain.
+An uncertain dispatch retains its original attempt and protected hold in existing reconciliation until exact
+owner and destination readback. A matching later callback can corroborate that attempt; it cannot authorize
+another transfer. A replay has no mutation authority. ADR-030 remains the exact M06 key-copy policy.
 
 **Relevant source
 evidence:** [EV-10](ARCHITECTURE.md#ev-10), [EV-16](ARCHITECTURE.md#ev-16), [EV-24](ARCHITECTURE.md#ev-24), [EV-30](ARCHITECTURE.md#ev-30), [EV-32](ARCHITECTURE.md#ev-32).
@@ -728,6 +803,17 @@ when authorized.
 separate minimal widget group and nonce-scoped helper transfer group, no secret/shared DB. ProductIdentity manifest
 freezes exact deploy identifiers before first data release.
 
+**2026-12-24 namespace decision.** Use the project's GitHub owner and repository spelling (`buburod/byStore`)
+to derive the stable logical base `io.github.buburod.bystore`. M01 freezes that app ID, suffixes `.widgets` and
+`.helper` for the nested extension and helper template, `.install` for the URL name and `bystore` for the existing
+untrusted scheme. M17 owns only the effective app's private container and application-identifier Keychain group.
+Reserve `group.io.github.buburod.bystore.widgets` for app plus widget and `group.io.github.buburod.bystore.transfer`
+for explicit app plus replacement-helper transfers. No cross-membership. Preserve the target's effective ID for
+the replacement helper. M08 binds any necessary coordinated mapping to actual team, original IDs, prefixes, signed
+targets and issued grants. Refuse collisions or drift before first access. Keep the existing unsigned examples.
+This is a product naming decision, with no claim on DNS, Apple registration, signing identities or capabilities.
+A missing optional grant disables only the affected capability. Never fall back to a shared primary store.
+
 **Rationale / evidence boundary:** Original shared DB/global sync vault exposes more than widgets need; folders inside
 one group do not isolate members.
 
@@ -844,6 +930,17 @@ scoped implementation-vs-qualification dependencies; no tasks assigned in this p
 
 ## ADR-025 — Dependency distribution, licenses and provenance
 
+**2026-12-24 scope amendment.** Assess actual acts independently. Internal implementation, an authorized device
+test, Apple account and Portal service access, a public source release, binary delivery, user re-signing and
+installation of another developer's IPA require distinct evidence. Use the applicable SDK, account and service
+terms for the exact actor. Personal provisioning for one's own development is insufficient proof for a third-party
+client, soliciting credentials, other users' payloads, refresh, helper replacement or a public distribution route.
+Review these questions before the corresponding live action or offer. Apply paid Program, App Store review or
+alternative-channel terms only where applicable. No blanket individual dispensation is required when the actual
+terms or another established basis suffice. Preserve the owner-approved AGPL-3.0-only source and GitHub delivery
+plan, matching source, notices, build and installation materials and any component relinking obligations.
+No publication is approved here. For ADI the amended ADR-015 controls. Require rights only for acts performed.
+
 **Status:** ACCEPTED. **Qualification:** Policy DESIGN_ACCEPTED; component integration/redistribution states remain
 APPROVED/CONDITIONAL/BLOCKED per DEP/CRATE/BIN; release compliance NOT_VERIFIED. ACCEPTED does not supply absent grants,
 resolve legal disputes or approve every dependency.
@@ -897,7 +994,11 @@ remain.
   material, and advertised versus decoded ZIP SHA256 conflict. Static inspection does not establish Apple origin or
   legal redistribution. DG-006 requires rights holder/authorized-distributor evidence, not a host checksum. No native
   code was run or Apple authentication/provisioning performed.
-- Initial remote provider path must actually factor AnisetteKit remote/models from native Unicorn/ADI target closure; a
+- M04 selected DEP-053 (CRATE-610–612, MIT) in place of DEP-011. Preserve each grant and Rust runtime
+  notices. Prove actual selected source, features and target closure before inclusion. Exclusion of DEP-011
+  requires evidence of absence, never an exception for linking it. The allowed ADI set is empty. BST-VAL-0006
+  requires authenticated identity and an applicable basis for the selected acts under amended ADR-015.
+- Initial remote provider path must actually factor AnisetteKit remote/models from all local engines and ADI. A
   runtime flag is insufficient. Preserve local/ODA parity requirements behind explicit gates. Minimuxer factoring must
   likewise keep unselected C/RPK/EMProxy out of initial link closure until selected/qualified. Device gateway
   API/backend choice is preserved.
@@ -919,8 +1020,8 @@ remain.
 **Remaining external/legal evidence:** DG-001 exact approved terms matched to source delivery for the release;
 DG-002 exact inherited/extra README
 grant/notice scope (relevant copyright holders/maintainers and qualified reviewer); DG-003/005 producer
-build/feature/header/slice/source chain or controlled documented build; DG-004 sufficient Unicorn-compatible
-grants/implementation and LGPL relink plan; DG-006 ADI lawful origin/rights; DG-007 concrete
+build/feature/header/slice/source chain or controlled documented build; DG-004 evidence of excluded Unicorn, the selected DEP-053
+combination and the applicable LGPL relink plan; DG-006 ADI lawful origin/rights; DG-007 concrete
 channel/EULA/install-information interpretation. Deadlines and permitted independent work are in each gate. No external
 person was contacted and no legal clearance asserted. These are individual inclusion/release qualifications, not an
 unanswered architectural policy.
@@ -1069,7 +1170,8 @@ DTO is insufficient to retire its previous generation, move selection, or preser
 **Decision.** Use one installation-wide admission protocol at the existing M17 writer. M03 owns
 account, team and session generation evidence. M10 owns target device and pairing generation evidence.
 M02 owns configuration. M01 registers the real owners and restores their evidence on startup. M17 persists
-admission and enforces it in the transaction. The existing Domain signatures remain valid.
+admission and enforces it in the transaction. The Domain logout boundary carries the frozen owner context and
+retention disclosure described below.
 
 1. A configuration save uses a checkpoint containing the installation's committed store revision,
    then revalidates independent owner generations and the exact `SettingScope` and snapshot base. M17
@@ -1117,6 +1219,23 @@ authority retirement advances only that account's record revision and records a 
 preserving the current selected scope and live authority. Physical resource retirement, logout retention and
 permanent removal remain separate owner operations. M03 does not convert an M02 retention preference into cleanup
 authority for M04 or M06.
+
+**Explicit local unselection and owner continuity (preventive consolidation).** V14 adds an M03 unselection
+admission bound to the exact selected account row, active selection revision, account and applicable session
+generations, operation and attempt, deadline and one-use foreground decision over all four retention choices.
+The owner batch advances the signed-out record and retirement fences and stores the exact local CAS witness
+together. The proposed selection is installation-only. Admission stays closed until readback settles that
+same attempt, including after restart. A failed or unstarted decision leaves prior selection active. A
+confirmed save survives cancellation of its observer, with protected cleanup still requiring each original
+owner's proof. Credential cleanup is distinct from account deletion, remote revocation and release of
+retained ADI or signing material.
+
+Selection from durable unselected state requires fresh M03 authentication and exact destination proof.
+Each retained account retains its independent account/session/team high water. V14 also checks ENT-04
+natural-key uniqueness in the existing writer and allows the registered M10 owner to advance its exact same
+device row from the prior admitted generations. Device and pairing counters stay distinct from account
+counters. The prior writer cannot reopen a V14 marker. The existing migration and immutable receipt readings
+remain authoritative for V13 and older state, and ADR-033 retains its distinct pending import admission.
 
 **Recovery and failure transitions.** Before dispatch, cancellation, expiry or stale CAS can abort an intent
 only if durable evidence proves that publication and external effects did not begin. Persist the dispatch phase
@@ -1334,6 +1453,7 @@ The root repository separately tracks candidate source trees in `Dependencies/ID
 | RemotePairingKit | The tracked candidate tree’s [`LICENSE`](../Dependencies/RemotePairingKit/LICENSE) contains GNU AGPL version 3. `docs/REF.md` identifies upstream candidate commit `e3f70d16c0c551540a533a39d540e78e5b0a60a8`; the local tree is not a linked target dependency. | Source-only repository candidate today. Preserve AGPL text/notices if the tracked tree is publicly conveyed. Exact local-to-upstream source correspondence, transitive OpenSSL/native closure and any future product linkage remain separately qualified. |
 | CodeSignKit, AnisetteKit, GSACryptoKit, EMProxy and other candidate packages | Existing [ADR-025 DEP/CRATE/BIN register](ARCHITECTURE.md#dependency-licensing-and-redistribution-policy) records exact evidence, including AGPL-3.0 texts, extra README scope/channel restrictions and incomplete artifact closure. | Not present in current byStore Xcode target/package graph. Candidate/reference evidence is not current integration or release approval; rerun exact-version, target, notice and artifact checks if selected. |
 | Unicorn | Existing [BST-ANI-0003](roadmap/tasks-039-079.md#bst-ani-0003) and [ADI audit](ref/ADI.md) record GPL-2-only bitmap source/object in the inspected candidate, conflict with the proposed AGPLv3 combination, and iOS minimum 26.5 against accepted iOS 15. | Not in current targets; excluded from current distribution pending a sufficient compatible grant or a reviewed compatible implementation/path. Rebuilding the same GPL-2-only code does not cure the license conflict. |
+| rsemu | [DEP-053](ARCHITECTURE.md#dep-053) records the source-built interpreter selection under ADR-015. | Controlled laboratory preparation only. Require package and compiler-runtime attribution, exact linkage and matching release source. No right in ADI follows. |
 | ADI libraries / ODA | The two opaque `.so` files are absent from the inspected source trees; no applicable license, rights holder, lawful source/build chain or redistribution grant is established. [BST-ANI-0005](roadmap/tasks-080-119.md#bst-ani-0005) records historical artifact identities and the conflicting advertised/observed ODA ZIP digest; [BST-VAL-0006](roadmap/tasks-274-313.md#bst-val-0006) now records per-mode source, integrity, rights and provider evidence gaps; no authorization was established. | Not in current targets. Acquisition, download, execution, caching, hosting, mirroring, bundling and redistribution remain blocked by DG-003/DG-006/DG-010/T16 until their exact requirements are met. Remote mode is not an implied grant or proof that local mode is unnecessary for full parity. |
 | LocalDevVPN and public IPA sources | LocalDevVPN is a separately installed external companion; SideStore reference manifests/catalogs and IPA URLs are not byStore binary dependencies. | URI/service integration is not redistribution of the companion. Bundling, mirroring, caching or hosting its app/software or third-party IPAs requires a separate exact rights/channel review under DG-008/010. Metadata indexing alone is not equated with hosting the IPA. |
 
@@ -1540,10 +1660,15 @@ The free route inspected here lacks authoritative status evidence. The logical D
 wire POST in the pinned transport. The wrapper's serial-number fallback, empty responses and tolerant deletion decoder
 are insufficient for byStore admission or outcome attribution. No server revision or conditional delete is established.
 
-Strict server-conditional revocation would require protocol evidence unavailable for the pinned route. The accepted
-alternative uses an authenticated complete list, unique exact resource ID and M06 leaf DER SHA-256, recognized eligible
-status and an immediately refreshed observation. Missing or contradictory records, unknown status, wrong identity,
-partial pages and unqualified routes fail closed. No serial-number matching or cross-endpoint substitution is permitted.
+**2026-12-24 amendment.** A mandatory status field excluded the pinned Personal Team representation. Accept the
+bounded race between a second complete authenticated list and a single DELETE for the owner's exact local binding.
+Both lists must uniquely match the exact M06 DER SHA-256 and server ID on the M03-selected route. Paid requires
+recognized active status. Only the free developerServices2 schema may omit the field. Omission stays unknown for
+display and signing. Explicit null, unexpected free status, ambiguity, partial pages, route change or missing
+authorization refuse dispatch. No serial fallback. Require consent and protected leaf under the current M17 writer,
+including for capacity recovery. Explain dependent profile impact before consent. Never select another certificate,
+infer success from disappearance or retry an uncertain handoff. If ownership or impact cannot be bounded, offer
+protected import of an eligible identity or explicit management by the account owner. No automatic quota cleanup.
 
 `PortalCertificateObservationDigest` uses SHA-256 over length-prefixed fields. Each length is eight unsigned
 big-endian bytes. Text is UTF-8 without normalization, UUIDs are lowercase hyphenated ASCII, integers are eight
@@ -1597,7 +1722,7 @@ BST-POR-0009 delivers value and cache foundations. BST-POR-0008 owns controlled 
 and handoff path. BST-IDN-0008 owns the M06 workflow and lifecycle interpretation. BST-ACC-0001 provides the actual
 M03 authority fence for production composition. Synthetic fault injection, restart/readback, native protected-store
 and app-hosted checks qualify the local path. Exact selected-route requests and responses require separately
-authorized service qualification. Free-team status remains unavailable until authoritative route evidence exists.
+authorized service qualification. Free-team status stays unknown. Qualify its distinct listing and outcome decoder before live use.
 
 **Accepted lifecycle amendment for BST-IDN-0008.** The owner authorized new revocation only for current
 `active` and `retainedLocalOnly` identities. M06 requires an authoritative protected leaf binding, exact
@@ -1623,15 +1748,15 @@ versions cannot open the V11 format. The existing journal remains the only outco
 Verified rejection and proven non-dispatch close only their original reservations. An unclaimed reservation
 can record non-dispatch by exact CAS. A concurrent winning claim defeats that CAS. Possible dispatch, partial
 outcomes and unknown outcomes retain their holds. An independent owner operation is required to remove
-protected material. The free route remains a read capability pending authoritative resource and leaf
-eligibility evidence from M05. Selected live route and device qualification remain under G04.
+protected material. The free route requires the exact M05 listing and eligibility evidence specified above.
+Selected live route and device qualification remain under G04.
 
 <a id="adr-032"></a>
 
 ## ADR-032 — Portal protocol evidence and operation availability
 
-**Status** ACCEPTED for the architecture. Non-revocation mutation risk remains reserved for the owner.
-ADR-031 supplies the only approved observation-bound mutation policy.
+**Status** ACCEPTED. The 2026-12-24 owner directive supersedes the earlier reservation of four operation decisions.
+ADR-031 remains exclusive to certificate revocation.
 
 CON-M05 previously required a server-issued token even for purely observational resource metadata. In the pinned
 SideSign device, App ID, group, certificate and profile paths, stable IDs and payloads establish identity or a state
@@ -1640,18 +1765,38 @@ behavior. Server support outside the inspected transport remains unknown.
 
 Keep `PortalResourceRevision` as the opaque server-issued CAS token. A read descriptor uses
 `PortalResourceVersion.server` or `.unversioned`. Local P06 revisions belong to the cache stream and record writer.
-The conditional preflight type distinguishes exact presence, observed absence and unknown state. Existing-resource
-commands require a genuine matching token and independently established conditional processing for their exact route
-and operation. Creates require exact natural-key absence and established uniqueness or conditional creation;
-an empty list alone provides neither. Read reconciliation reports state and preserves uncertain effect attribution.
-A validated, exact dispatch outcome is required to confirm execution.
+The conditional preflight type distinguishes exact presence, observed absence and unknown state. Use genuine server conditions or effective
+uniqueness where established. No downgrade after a conflict. For the unversioned reference operations below,
+the owner accepts a residual race with outside writers, including a duplicate, quota consumption or lost edit.
+These four decisions replace universal CAS as an implementation prerequisite.
 
-A universal CAS contract would block established reads and unsupported routes. General observation-bound mutation would
-expand accepted remote risk. A digest or local transaction presented as server CAS would misstate the guarantee.
-The selected contract makes reads available independently, retains strict conditional semantics, and refuses unqualified
-mutation commands. Evaluate create, update, replace, association, removal and generation individually. Where the source
-does not establish an operation-specific guarantee, require the missing evidence or a separately approved policy
-before permitting that operation. This restriction does not remove any functional roadmap work.
+- **PORTAL-CREATE-POLICY.** Observe exact natural-key absence twice for device UDID, bundle ID, group identifier,
+  CSR public key or manual profile specification. Check tier, eligible type, quota and existing candidates before
+  one create. Resolve an already present match separately by ID and content. Never infer creation from it, assume
+  a numeric quota from list length or revoke to make room. Require issued leaf/key correspondence for CSR.
+- **PORTAL-EDIT-POLICY.** Rename, change capabilities, disable, update or remove only the exact existing device,
+  App ID, group or profile for which the route supports the verb. Bind original ID, full affected fields, desired
+  delta and known dependents. Require separate destructive consent for disable or removal. Preserve unrelated
+  data. Refuse hidden cascades, changed ownership, unknown impact or replacement disguised as an edit. Leave the
+  object intact and offer targeted owner management where dependent impact cannot be bounded.
+- **PORTAL-RELATIONSHIP-POLICY.** Bind App ID, exact group, complete current set and proposed set. Re-read all
+  members and both endpoints, preserve every unrelated member and submit only the authorized addition or removal
+  in the full set. Reconcile against the complete resulting set. Refuse partial lists and unrelated deltas.
+- **PORTAL-PROFILE-GENERATION-POLICY.** Treat App-ID-based retrieval as possible generation or regeneration,
+  never a retryable read. Freeze team, app, ID, devices, certificates, groups, entitlements and existing profile
+  or exact absence. Require scoped issuance authority and disclose potential replacement. Verify the signed
+  profile, membership, expiry, grants and correspondence before use. Prefer exact existing-profile download by ID
+  when eligible. Preserve last-good on ambiguous issuance or invalid output.
+
+M05 checks fresh complete authenticated observations before intent and immediately before handoff, including the
+same lease, route, authority, configuration, generations, exact effect, deadline, relevant quota and impact. Freeze
+the whole relevant set in the prior digest, including absence. Require explicit scoped intent and disclose the
+residual risk. M17 serializes overlapping targets under the existing journal through a single handoff. No local
+digest or lock provides remote atomicity. Revalidate exact response identity, bounded content and authoritative
+readback where available. Empty, ambiguous, partial or lost replies retain original attribution and require
+reconciliation without replay. A list can establish current state but cannot prove who performed an operation.
+No acceptance of an unbounded risk or unqualified route. BST-POR-0010 owns the wire implementation and
+BST-APP-0039 the composition proof. G02/G04 remain independent.
 
 Existing token-bearing P06 payloads retain their original revision field and read as server-versioned metadata. New
 unversioned entries encode an explicit marker. Ambiguous or missing evidence fails closed. A cached token never proves

@@ -493,6 +493,45 @@ final class BSTIDN0017Tests: XCTestCase {
         XCTAssertFalse(isCodable(ProtectedIdentityInput.self))
     }
 
+    func testCurrentStatusIsBoundToTheExactIdentityAndItsFreshness() throws {
+        let fixture = try Fixture()
+        let report = try fixture.report(revocationStatus: .unknown, revision: 3)
+        let reference = try fixture.identityReference()
+        let policy = try fixture.policy
+        let now = fixture.wallNow
+        func good(_ identity: IdentityReference, certificate: CertificateID,
+                  observedAt: Date, validUntil: Date) throws -> CertificateStatusEvidence {
+            try CertificateStatusEvidence(identity: identity, certificateID: certificate,
+                status: .good, evidenceLevel: .cryptographicallyVerified, observedAt: observedAt,
+                platformValidUntil: validUntil, nextAction: nil)
+        }
+        let current = try good(reference, certificate: report.certificate.certificateID,
+                               observedAt: now, validUntil: now.addingTimeInterval(60))
+        XCTAssertNoThrow(try policy.validate(report, at: now, statusEvidence: current))
+        let old = try good(reference, certificate: report.certificate.certificateID,
+                           observedAt: now.addingTimeInterval(-86_401), validUntil: now.addingTimeInterval(3600))
+        let otherLeaf = try good(reference, certificate: CertificateID(digest: fixture.priorDigest),
+                                 observedAt: now, validUntil: now.addingTimeInterval(60))
+        let revoked = try CertificateStatusEvidence(identity: reference, certificateID: report.certificate.certificateID,
+            status: .revoked, evidenceLevel: .cryptographicallyVerified, observedAt: now,
+            platformValidUntil: now.addingTimeInterval(60), nextAction: .replaceCertificate)
+        let otherIdentity = try report.revised(to: IdentityRevision(rawValue: 4))
+        for (sample, when, status) in [
+            (report, now.addingTimeInterval(60), current),
+            (report, now, old), (report, now, otherLeaf), (report, now, revoked), (otherIdentity, now, current)
+        ] {
+            XCTAssertThrowsError(try policy.validate(sample, at: when, statusEvidence: status)) {
+                XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+            }
+        }
+        let local = try IdentityPolicy(use: .localSigning, requiresTrustedIssuer: false,
+            requiresPositiveRevocationEvidence: false, maximumRevocationEvidenceAgeSeconds: nil)
+        XCTAssertNoThrow(try local.validate(report, at: now))
+        XCTAssertThrowsError(try local.validate(report, at: now, statusEvidence: revoked)) {
+            XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
+        }
+    }
+
     func testIdentityReportSeparatesTrustCorrespondenceRevocationFreshnessAndProfiles() throws {
         let fixture = try Fixture()
         let report = try fixture.report()

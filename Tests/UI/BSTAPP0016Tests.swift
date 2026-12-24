@@ -967,14 +967,16 @@ final class BSTAPP0016Tests: XCTestCase {
             snapshots: [snapshot], active: accountID, port: port, loginScope: scope
         )
         let retention = LogoutRetention(
-            accountRecord: .retainSignedOutMetadata,
             signingIdentities: .remove,
             providerState: .retainWithinOwnerScope,
-            headerCustomization: .remove
+            anisetteHeaders: .remove,
+            sideSignHeaders: .retainWithinOwnerScope
         )
 
         let oldLifetimeID = model.presentationLifetimeID
-        let oldPresentation = try XCTUnwrap(model.openLogoutForTesting())
+        let oldPresentationContext = await model.openLogoutForTesting()
+        let oldPresentation = try XCTUnwrap(oldPresentationContext)
+
         let retainedActions = accountLogoutPresentationActions(
             model: model,
             presentation: oldPresentation,
@@ -985,7 +987,9 @@ final class BSTAPP0016Tests: XCTestCase {
         model.activatePresentationLifetime()
 
         let currentLifetimeID = model.presentationLifetimeID
-        let currentPresentation = try XCTUnwrap(model.openLogoutForTesting())
+        let currentPresentationContext = await model.openLogoutForTesting()
+        let currentPresentation = try XCTUnwrap(currentPresentationContext)
+
         XCTAssertNotEqual(currentPresentation.id, oldPresentation.id)
         retainedActions.confirm(retention)
         await model.waitForPendingRequest()
@@ -1604,13 +1608,15 @@ final class BSTAPP0016Tests: XCTestCase {
             port: accountPort, loginScope: scopeA
         )
         let retention = LogoutRetention(
-            accountRecord: .retainSignedOutMetadata,
             signingIdentities: .remove,
             providerState: .retainWithinOwnerScope,
-            headerCustomization: .remove
+            anisetteHeaders: .remove,
+            sideSignHeaders: .retainWithinOwnerScope
         )
 
-        let logoutPresentation = try XCTUnwrap(model.openLogoutForTesting())
+        let logoutPresentationContext = await model.openLogoutForTesting()
+        let logoutPresentation = try XCTUnwrap(logoutPresentationContext)
+
         let delayedConfirmation = accountLogoutPresentationActions(model: model, presentation: logoutPresentation)
         model.updateOwnerState(
             accountSnapshots: [snapshotA, snapshotB], activeAccountID: accountB,
@@ -1810,23 +1816,22 @@ final class BSTAPP0016Tests: XCTestCase {
     func testLogoutForwardsAllRetentionChoicesAndUsesOwnerReceipt() async throws {
         let fixture = AccountPresentationFixture()
         let snapshot = try fixture.snapshot(account: fixture.ids.account(1), generation: 2)
-        let accountPort = AccountPortSpy(
-            result: .success(snapshot),
-            logoutInvalidatedAccountGeneration: AccountGeneration(rawValue: 2)
-        )
+        let accountPort = AccountPortSpy(result: .success(snapshot))
         let model = try fixture.model(snapshots: [snapshot], active: snapshot.reference.accountID, port: accountPort)
         let retention = LogoutRetention(
-            accountRecord: .retainSignedOutMetadata,
             signingIdentities: .remove,
             providerState: .retainWithinOwnerScope,
-            headerCustomization: .remove
+            anisetteHeaders: .remove,
+            sideSignHeaders: .retainWithinOwnerScope
         )
 
-        let logoutPresentation = try XCTUnwrap(model.openLogoutForTesting())
-        model.setAccountRecordRetention(retention.accountRecord, presentationID: logoutPresentation.id)
+        let logoutPresentationContext = await model.openLogoutForTesting()
+        let logoutPresentation = try XCTUnwrap(logoutPresentationContext)
+
         model.setSigningIdentityRetention(retention.signingIdentities, presentationID: logoutPresentation.id)
         model.setProviderStateRetention(retention.providerState, presentationID: logoutPresentation.id)
-        model.setHeaderRetention(retention.headerCustomization, presentationID: logoutPresentation.id)
+        model.setAnisetteHeaderRetention(retention.anisetteHeaders, presentationID: logoutPresentation.id)
+        model.setSideSignHeaderRetention(retention.sideSignHeaders, presentationID: logoutPresentation.id)
         let boundRetention = try XCTUnwrap(model.logoutRetentionValue(for: logoutPresentation.id))
         let actions = accountLogoutPresentationActions(model: model, presentation: logoutPresentation)
         actions.confirm(boundRetention)
@@ -2226,7 +2231,6 @@ private actor AccountPortSpy: AccountsPort {
     private let challengeResultRevision: UInt64
     private let suspendLogin: Bool
     private let suspendChallenge: Bool
-    private let logoutInvalidatedAccountGeneration: AccountGeneration
     private var loginInput: LoginInput?
     private var loginCalls = 0
     private var challengeCalls = 0
@@ -2253,15 +2257,13 @@ private actor AccountPortSpy: AccountsPort {
         challengeResult: ChallengeProgress? = nil,
         challengeResultRevision: UInt64 = 2,
         suspendLogin: Bool = false,
-        suspendChallenge: Bool = false,
-        logoutInvalidatedAccountGeneration: AccountGeneration = AccountGeneration(rawValue: 1)
+        suspendChallenge: Bool = false
     ) {
         self.result = result
         self.challengeResult = challengeResult
         self.challengeResultRevision = challengeResultRevision
         self.suspendLogin = suspendLogin
         self.suspendChallenge = suspendChallenge
-        self.logoutInvalidatedAccountGeneration = logoutInvalidatedAccountGeneration
     }
 
     func login(_ input: LoginInput, decisions: DecisionPort) async throws -> AccountSnapshot {
@@ -2364,17 +2366,18 @@ private actor AccountPortSpy: AccountsPort {
         ))
     }
 
-    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt {
+    func prepareLogout(_ account: AccountReference, operation: OperationIdentity) async throws -> AccountLogoutContext {
+        let scope = try AccountPresentationFixture().loginScope(account: account.accountID, generation: account.generation.rawValue)
+        return try AccountLogoutContext(account: account, scope: scope, selectionRevision: 7, operation: operation,
+            deadline: MonotonicDeadline(instant: MonotonicInstant(uptimeNanoseconds: 1_000)))
+    }
+
+    func logout(_ request: AccountLogoutRequest, decisions: any DecisionPort) async throws -> LogoutReceipt {
         mutationCalls += 1
-        logoutRetention = retention
-        let receipt = try LogoutReceipt(
-            accountID: account,
-            invalidatedAccountGeneration: logoutInvalidatedAccountGeneration,
-            accountGeneration: try logoutInvalidatedAccountGeneration.successor(),
-            invalidatedSessionGeneration: SessionGeneration(rawValue: 1),
-            sessionGeneration: SessionGeneration(rawValue: 2),
-            retention: retention
-        )
+        logoutRetention = request.retention
+        let receipt = try LogoutReceipt(request: request,
+            accountGeneration: request.context.account.generation.successor(),
+            sessionGeneration: request.context.scope.generations.session?.successor())
         logoutReceipt = receipt
         return receipt
     }
@@ -2445,14 +2448,11 @@ private extension AccountPresentationModel {
         submitLogin(email: email, password: password, presentationID: presentationID)
     }
 
-    func openLogoutForTesting() -> AccountLogoutPresentation? {
+    func openLogoutForTesting() async -> AccountLogoutPresentation? {
         guard let account = currentAccount?.reference else { return nil }
         showLogout(expectedAccount: account)
+        await waitForPendingRequest()
         return logoutPresentation
-    }
-
-    func showLogout() {
-        _ = openLogoutForTesting()
     }
 
     func logoutCurrentAccount(retention: LogoutRetention) {

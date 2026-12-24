@@ -220,6 +220,33 @@ final class BSTAPP0010Tests: XCTestCase {
         XCTAssertEqual(effects, ["acquire", "inspect", "prepare", "release"])
     }
 
+    func testSettledLinkCanStartAnotherExplicitInstallAfterSixtyFourOperations() async throws {
+        let owner = try DeepLinkOwnerFixture()
+        let flow = makeFlow(owner)
+        for index in 1...65 {
+            let id = owner.ids.operation(UInt32(index))
+            let result = try await run(flow, decide: choices(owner))
+            guard result == .operationNavigation(id) else {
+                return XCTFail("Expected a distinct owner operation after the previous outcome was settled")
+            }
+            try await owner.settleCancellation()
+            let status = try await flow.refresh(id)
+            XCTAssertEqual(status, .observed(.cancelled))
+        }
+        let events = await owner.events
+        XCTAssertEqual(events.filter { $0 == "downloadPrompt" }.count, 65)
+        XCTAssertEqual(events.filter { $0 == "installPrompt" }.count, 65)
+        XCTAssertEqual(events.filter { $0 == "submit" }.count, 65)
+    }
+
+    func testSameInstallAuthorityWithRootSlashUsesTheSameSourceIdentity() throws {
+        let ordinary = try DeepLinkInstallSource(link)
+        let rootPath = try DeepLinkInstallSource(
+            "bystore://install/?url=https%3A%2F%2Fdownloads.example.invalid%2Fsample.ipa"
+        )
+        XCTAssertEqual(rootPath, ordinary)
+    }
+
     func testUnknownSubmissionRetainsOriginalOperationAcrossDuplicateAndNewComposition() async throws {
         let owner = try DeepLinkOwnerFixture(fault: .unknownSubmit)
         let flow = makeFlow(owner)
@@ -446,6 +473,7 @@ private actor DeepLinkOwnerFixture: ArtifactsPort, AppManagementPort {
     private let submitGate: DeepLinkSubmitGate?
     private var revision: UInt64 = 7
     private var durable: OperationSnapshot?
+    private var requestedOperation: UInt32 = 1
     private(set) var events: [String] = []
     private(set) var submitted: AppPlan?
     private(set) var lastAcquisition: AcquisitionSpec?
@@ -473,6 +501,15 @@ private actor DeepLinkOwnerFixture: ArtifactsPort, AppManagementPort {
 
     func record(_ item: String) { events.append(item) }
     func advanceRevision() { revision += 1 }
+
+    func settleCancellation() throws {
+        let original = try XCTUnwrap(durable)
+        durable = try OperationSnapshot(restoring: original.plan, attemptID: original.attemptID,
+            revision: EventSequence(rawValue: original.revision.rawValue + 1), state: .cancelled, phase: nil,
+            progress: original.progress, effects: [], cancellationRequested: true, failure: nil, completion: nil,
+            waitingPrerequisite: nil, recoveryReason: nil, executionMode: .normal, retryOf: nil)
+        requestedOperation += 1
+    }
 
     private func admission(_ fingerprint: DownloadRequestFingerprint) throws -> DeepLinkInstallAdmission {
         let current = try InstalledAppsContext(scope: context.scope, configurationRevision: ConfigurationRevision(rawValue: revision),
@@ -512,12 +549,13 @@ private actor DeepLinkOwnerFixture: ArtifactsPort, AppManagementPort {
 
     func prepare(_ command: AppCommand, context selection: SelectionContext) async throws -> AppPlan {
         events.append("prepare")
-        let operation = OperationIdentity(operationID: ids.operation(), attemptID: ids.attempt(), requestID: ids.request())
+        let operation = OperationIdentity(operationID: ids.operation(requestedOperation),
+                                          attemptID: ids.attempt(requestedOperation), requestID: ids.request(requestedOperation))
         let digest = try DeterministicOperationFixture.digest(12)
         let frozen = try FrozenContext(operationID: operation.operationID, scope: selection.scope,
             configurationRevision: selection.configurationRevision, generations: selection.generations,
             deadline: OperationDeadline(instant: wallNow.addingTimeInterval(120)), interactionPolicy: .foreground)
-        let plan = try OperationPlan(kind: .install, context: frozen, requestID: ids.request(),
+        let plan = try OperationPlan(kind: .install, context: frozen, requestID: ids.request(requestedOperation),
             version: OperationPlanVersion(revision: 1, digest: digest), deadline: selection.deadline)
         let key = try CapabilityKey(backend: DeviceBackendRevision(identifier: "synthetic", revision: "1"),
             artifactDigest: digest, osBuild: "fixture", deviceFamily: "iPhone", protocolKind: .lockdown,

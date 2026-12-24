@@ -1,0 +1,136 @@
+{
+  "format": 1,
+  "dependency": "DEP-053",
+  "owner": "M04",
+  "decision": "ADR-015 / ADR-025",
+  "approvalSHA256": "7aefe744c282646a5860a4675aee9c54e97cc7742dd32195f0f9d78796b8f824",
+  "scope": "Controlled source preparation and synthetic qualification only. No granted ADI inputs, target linkage, device qualification or release authorization.",
+  "components": [
+    {
+      "name": "rsemu-core",
+      "version": "0.2.13",
+      "commit": "f42df73f80990111d94c10070430b1930ad6789b",
+      "gitArchive": "https://codeload.github.com/rsemu/rsemu-core/tar.gz/f42df73f80990111d94c10070430b1930ad6789b",
+      "gitArchiveSHA256": "d06f7b92fae4dcccc1c497d5ff825f5a71733bc8e795f46c1eaa648e8567b3e8",
+      "registryArchive": "https://static.crates.io/crates/rsemu-core/rsemu-core-0.2.13.crate",
+      "registrySHA256": "0c0cdf40c160e12ecbcaa465fc212649a32c74f7811932e660bf8bd978c20cc2",
+      "packageFileSHA256": {
+        "Cargo.toml": "2d213948c6b5d1ece5fc2043d3dc1371cf87a337b37859e3e4a442a88442c693",
+        "Cargo.toml.orig": "3afacccc9f9e2eea6e4a672404de713a4bcdd5a96b2b375c80b1fb6480009d4a",
+        "Cargo.lock": "d059a49f455f77437aba7d2cdbdf83b8487850b300adb0368bc565f18471e392",
+        "LICENSE": "a7009ce74b33a2afcf9ab38007bf3c8f5020d9b816dc5fc7296bf17e6d7dc796"
+      },
+      "license": "MIT",
+      "copyright": "2026 Karpeles Lab Inc.",
+      "features": [
+        "std"
+      ],
+      "compiledSourceFiles": 65
+    },
+    {
+      "name": "rsemu-float",
+      "version": "0.2.4",
+      "commit": "f0a718501ec87154057deb6ef5cf7df6b785de92",
+      "gitArchive": "https://codeload.github.com/rsemu/rsemu-float/tar.gz/f0a718501ec87154057deb6ef5cf7df6b785de92",
+      "gitArchiveSHA256": "9fc3eb59facb4ed124a8673c58bf4e54dcc21ca9838e910168310604aae399ee",
+      "registryArchive": "https://static.crates.io/crates/rsemu-float/rsemu-float-0.2.4.crate",
+      "registrySHA256": "a0d43d037910ae9e8d6a5beeef50ea6dc5745cd80e9dd87ba44abd3c129ac5d8",
+      "packageFileSHA256": {
+        "Cargo.toml": "bec690a902fef39725ded67acfd188f0861e153db9cd432373ea0bb784592b1c",
+        "Cargo.toml.orig": "fd338361a64c8d0e683b5ac4d92fd3ab8be19e6806c531d54e4be0a81d7f3251",
+        "Cargo.lock": "e8519abcbeb8370a332d5639979cd7057d4b4343e107962a50c96c0c014b9049",
+        "LICENSE": "a7009ce74b33a2afcf9ab38007bf3c8f5020d9b816dc5fc7296bf17e6d7dc796"
+      },
+      "license": "MIT",
+      "copyright": "2026 Karpeles Lab Inc.",
+      "features": [
+        "std",
+        "float"
+      ],
+      "compiledSourceFiles": 7
+    },
+    {
+      "name": "rsemu-cpu-arm",
+      "version": "0.4.21",
+      "commit": "d4266cd10b713b8bfd1ee1245696e01702e56bf5",
+      "gitArchive": "https://codeload.github.com/rsemu/rsemu-cpu-arm/tar.gz/d4266cd10b713b8bfd1ee1245696e01702e56bf5",
+      "gitArchiveSHA256": "9c6c600d81c167fb2e116427533ec162767fbe9fc693d3068e7533d2db7b566e",
+      "registryArchive": "https://static.crates.io/crates/rsemu-cpu-arm/rsemu-cpu-arm-0.4.21.crate",
+      "registrySHA256": "e2cef95622acbbe419b6923c544c3f181766a3d02b7fc32de998a5bce60f31b4",
+      "packageFileSHA256": {
+        "Cargo.toml": "400e6cd89025c823b1917e4be173e3c63c98e1135e4920c078a12dd4b4926089",
+        "Cargo.toml.orig": "0f5242f8e0da5dd1ec88e06cd8882c891adbe847b4cf27f7d68c37fdd2c98fc3",
+        "Cargo.lock": "a01f32bab60a4c10ab30f7d5059b8d0e54549d03aee9da1e5d3de3faa6cf6430",
+        "LICENSE": "a7009ce74b33a2afcf9ab38007bf3c8f5020d9b816dc5fc7296bf17e6d7dc796"
+      },
+      "license": "MIT",
+      "copyright": "2026 Karpeles Lab Inc.",
+      "features": [
+        "std",
+        "cpu-arm-a64",
+        "rsemu-float"
+      ],
+      "compiledSourceFiles": 22
+    }
+  ],
+  "profile": {
+    "compiler": "rustc 1.99.0",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "rustcSHA256": "dd6f58440b3418aa9157ae3f05d71eecff741ca41bc4eec120e7e8f2d933b9a0",
+    "rustDistributionXZSHA256": {
+      "rust-src": {
+        "*": "3f1f9b7ed48f4596fc87889b7b3c61747336a55c9c22db1ab0c697e0aadb77aa"
+      },
+      "rust-std": {
+        "aarch64-apple-darwin": "a7c6de8aa21e7c31163a7656295b321bb85f5dce55ed8ea95ac9ac561202bb5b",
+        "aarch64-apple-ios": "1d566dbc70edab923310f9579aa1ca2563703e154c3217ff049b7021ff080a94",
+        "aarch64-apple-ios-sim": "3f8d01bdbcdccfc708e7c93faa658895a6e79729a8cf0b2f747477fe23c43e91"
+      },
+      "rustc": {
+        "aarch64-apple-darwin": "334a66714ca316d71bbe5efe44f71762d0b276cea73be2987374693a837f7450"
+      }
+    },
+    "toolchainIsolation": "Private RUSTUP_HOME and CARGO_HOME. No global, IDevice or other toolchain changes.",
+    "xcode": "27.3 (27C47)",
+    "targets": {
+      "aarch64-apple-darwin": "macOS 14.0",
+      "aarch64-apple-ios": "iOS 15.0",
+      "aarch64-apple-ios-sim": "iOS Simulator 15.0"
+    },
+    "flags": [
+      "--edition=2024",
+      "-Copt-level=3",
+      "-Coverflow-checks=yes",
+      "-Cpanic=abort",
+      "-Ccodegen-units=1"
+    ],
+    "build": "Offline direct rustc rlibs in listed order. Only explicit features. No build scripts, lift, IR, JIT, ROMs or guest libraries.",
+    "reproducibility": "ZERO_AR_DATE=1, remap workspace to /byStore/M04 and private RUSTUP_HOME to /byStore/rust. Strip workspace prefix from linker OSO paths."
+  },
+  "selectionEvidence": {
+    "location": "preventive-124-178/phase-2c",
+    "sha256": {
+      "probes/reproduce.zsh": "96eab56bee5ad38f3acd8b1c117f52084cf9c25429c17a623c205ee14aea7793",
+      "evidence/copyA.sha256": "322ebf6f7cd6cf29254ed983b1f051631ed081668e83b13d800011d1f2c8108e",
+      "evidence/second-copy.sha256": "322ebf6f7cd6cf29254ed983b1f051631ed081668e83b13d800011d1f2c8108e",
+      "evidence/source-and-license.json": "48337a036cbee3934cfea3be2778a3172fd8f7c2767f0fe9771fe894972724f2",
+      "evidence/synthetic-results.json": "3faeba8c7c1d7c76023f79c77e415666ee1a2ae063ee7a77ccb0341b2255bba4",
+      "evidence/oracle.json": "21da3bb27040586d659f8127b0efa99388cb58859bba0d65146c09f52eaf2084",
+      "evidence/rust-provenance.json": "5921e73f9ffcbbdbcb5c315b4b22ec455d07acd3c2880f60263130bf07235b5e",
+      "evidence/rust-notices.json": "27104f03bfafb45c0eada3745774e237ddcdbb3e41901dc55018734b3e5cf80d",
+      "evidence/expanded-reference.json": "36225adc18ec731f9b56cc911bec1c98e1f9eee37542aa425e9c80d16ecf8463"
+    },
+    "rlibSHA256": {
+      "macosx/librsemu_core.rlib": "4371cc0ce55b1b7d83f04a71f1e952b30291df1e9544ea20af8a8b0efa282004",
+      "macosx/librsemu_cpu_arm.rlib": "ab04d129d87195f4a87d30fbd30936b31ca315919561b6a9c627a3e558ce71c2",
+      "macosx/librsemu_float.rlib": "7bf73f7d6c652a03e164583cd0b44e9858346b0ff101531ee5db8afb3ab9ed69",
+      "iphoneos/librsemu_core.rlib": "e9e1324a4bc2b1188c2e8723ea7056a19fe6308096a74ad201f70411cfe51c12",
+      "iphoneos/librsemu_cpu_arm.rlib": "daafefd9e070a9556c05907d3c25d238ca739f717d8a512a2ac401c171823749",
+      "iphoneos/librsemu_float.rlib": "024aa39b2a3d2ba0dc172905dedec3ca67fd03e8a8b4c735e24fb6bb3f4ea658",
+      "iphonesimulator/librsemu_core.rlib": "555d76897703e631dae5dbaacb91bcf15acc06e5abe69622875de6540b3ae7a6",
+      "iphonesimulator/librsemu_cpu_arm.rlib": "df9db36778fe30b64b17bfc083df09eb779ad2299ddaaf2d3b6f4fa42857407d",
+      "iphonesimulator/librsemu_float.rlib": "310dd5b934a5acd9fb4416776abc5405e969ff3a331df0dca0dad7c99a1fc08b"
+    },
+    "result": "389 selected upstream tests. Host and arm64 Simulator each passed 35 CPU and 15 isolation checks, with 1024 native comparisons each. Device linked only. Faults can partially modify private guest memory. Discard the whole attempt on failure."
+  }
+}

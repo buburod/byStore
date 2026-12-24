@@ -10,7 +10,7 @@ import UIKit
 
 @MainActor
 final class BSTAPP0012Tests: XCTestCase {
-    func testCanonicalTintAndResetUseAuthorizedM02CommitAndOwnerReadback() async throws {
+    func testCanonicalTintAndResetCommitWithoutAnotherPromptAndReadBackFromM02() async throws {
         let fixture = try ThemeFixture()
         let initial = try await fixture.configuration.reload()
         XCTAssertNil(initial.tint)
@@ -22,6 +22,8 @@ final class BSTAPP0012Tests: XCTestCase {
         XCTAssertEqual(fixture.projection.current?.tint?.value, "A1B2C3D4")
         XCTAssertEqual(fixture.projection.current?.snapshotID, applied.savedSnapshot.id)
         let proposed = await fixture.store.readPreview()
+        XCTAssertFalse(try XCTUnwrap(proposed).requiresExplicitAuthorization)
+        XCTAssertNil(proposed?.authorization)
         XCTAssertEqual(proposed?.validation.effects, [.applyLive])
         XCTAssertEqual(proposed?.validation.transitions, [.reprobe])
         XCTAssertEqual(proposed?.validation.context.scope, fixture.scope.identity)
@@ -54,29 +56,21 @@ final class BSTAPP0012Tests: XCTestCase {
         XCTAssertEqual(counts, [0, 0])
     }
 
-    func testDeclinedForeignAndExpiredDecisionsNeverCommit() async throws {
+    func testExpiredForegroundRequestNeverCommits() async throws {
         let fixture = try ThemeFixture()
         let initial = try await fixture.configuration.reload()
         let tint = try M01ThemeHex("A1B2C3")
-        await expect(.userRejected) {
-            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { true }) {
-                ThemeFixture.answer($0, choice: .reject)
-            }
+        let gate = AppearanceTestGate()
+        await fixture.store.suspendNextPreview(gate)
+        let task = Task {
+            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { true })
         }
-        await expect(.userRejected) {
-            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { true }) {
-                DecisionAnswer(requestID: $0.id, operationID: fixture.ids.operation(999), attemptID: $0.attemptID,
-                               generations: $0.generations, choice: .approve)
-            }
-        }
-        await expect(.deadlineExceeded) {
-            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { true }) {
-                fixture.clock.set($0.deadline.instant)
-                return ThemeFixture.answer($0)
-            }
-        }
+        await gate.arrival()
+        fixture.clock.set(try fixture.clock.now().advanced(byNanoseconds: 45_000_000_000))
+        await gate.release()
+        await expect(.deadlineExceeded) { try await task.value }
         let counts = await fixture.store.counts()
-        XCTAssertEqual(counts, [3, 0])
+        XCTAssertEqual(counts, [1, 0])
         XCTAssertEqual(fixture.projection.current, initial)
     }
 
@@ -85,12 +79,15 @@ final class BSTAPP0012Tests: XCTestCase {
         let initial = try await fixture.configuration.reload()
         let tint = try M01ThemeHex("A1B2C3")
         var current = true
-        await expect(.staleGeneration) {
-            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { current }) {
-                current = false
-                return ThemeFixture.answer($0)
-            }
+        let gate = AppearanceTestGate()
+        await fixture.store.suspendNextPreview(gate)
+        let task = Task {
+            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { current })
         }
+        await gate.arrival()
+        current = false
+        await gate.release()
+        await expect(.staleGeneration) { try await task.value }
         _ = try await fixture.save(tint, expected: initial.snapshotID)
         await expect(.staleGeneration) { try await fixture.save(nil, expected: initial.snapshotID) }
         let counts = await fixture.store.counts()
@@ -98,16 +95,14 @@ final class BSTAPP0012Tests: XCTestCase {
         XCTAssertEqual(fixture.projection.current?.tint, tint)
     }
 
-    func testCancelledConsentAndStorageFailureKeepLastGoodTint() async throws {
+    func testCancelledPreviewAndStorageFailureKeepLastGoodTint() async throws {
         let fixture = try ThemeFixture()
         let initial = try await fixture.configuration.reload()
         let tint = try M01ThemeHex("A1B2C3")
         let gate = AppearanceTestGate()
+        await fixture.store.suspendNextPreview(gate)
         let task = Task {
-            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { true }) {
-                await gate.wait()
-                return ThemeFixture.answer($0)
-            }
+            try await fixture.configuration.save(tint, expected: initial.snapshotID, isCurrent: { true })
         }
         await gate.arrival()
         task.cancel()
@@ -304,14 +299,14 @@ final class BSTAPP0012Tests: XCTestCase {
         let (firstStore, first) = try open()
         let initial = try await first.reload()
         let tint = try M01ThemeHex("#20304080")
-        let saved = try await first.save(tint, expected: initial.snapshotID, isCurrent: { true }) { ThemeFixture.answer($0) }
+        let saved = try await first.save(tint, expected: initial.snapshotID, isCurrent: { true })
         XCTAssertEqual(saved.status, .active)
         try await firstStore.close()
         let (secondStore, second) = try open()
         let restored = try await second.reload()
         XCTAssertEqual(restored.tint, tint)
         XCTAssertEqual(restored.snapshotID, saved.savedSnapshot.id)
-        let reset = try await second.save(nil, expected: restored.snapshotID, isCurrent: { true }) { ThemeFixture.answer($0) }
+        let reset = try await second.save(nil, expected: restored.snapshotID, isCurrent: { true })
         XCTAssertEqual(reset.status, .active)
         try await secondStore.close()
         let (thirdStore, third) = try open()
@@ -366,19 +361,17 @@ private struct ThemeFixture {
     }
 
     func save(_ tint: M01ThemeHex?, expected: ConfigSnapshotID) async throws -> ConfigurationPlanApplyResult {
-        try await configuration.save(tint, expected: expected, isCurrent: { true }) { Self.answer($0) }
+        try await configuration.save(tint, expected: expected, isCurrent: { true })
     }
 
-    static func answer(_ request: DecisionRequest, choice: DecisionChoice = .approve) -> DecisionAnswer {
-        DecisionAnswer(requestID: request.id, operationID: request.operationID, attemptID: request.attemptID,
-                       generations: request.generations, choice: choice)
-    }
+
 }
 
 private actor AppearanceFixtureStore: ConfigurationPort {
     private var current: ConfigSnapshot
     private let definitions: [SettingID: SettingDefinition]
     private var previewed: ChangePlan?
+    private var previewGate: AppearanceTestGate?
     private var previews = 0
     private var committed = 0
     private var failCommit = false
@@ -390,6 +383,7 @@ private actor AppearanceFixtureStore: ConfigurationPort {
         definitions = Dictionary(uniqueKeysWithValues: descriptors.map { ($0.id, $0.definition) })
     }
 
+    func suspendNextPreview(_ gate: AppearanceTestGate) { previewGate = gate }
     func readPreview() -> ChangePlan? { previewed }
     func counts() -> [Int] { [previews, committed] }
     func rejectCommit() { failCommit = true }
@@ -405,8 +399,12 @@ private actor AppearanceFixtureStore: ConfigurationPort {
         return current
     }
 
-    func preview(_ draft: ConfigDraft, expectedRevision: UInt64) throws -> ChangePlan {
+    func preview(_ draft: ConfigDraft, expectedRevision: UInt64) async throws -> ChangePlan {
         previews += 1
+        if let gate = previewGate {
+            previewGate = nil
+            await gate.wait()
+        }
         guard current.id == draft.baseSnapshotID else { throw Self.failure(.staleGeneration) }
         let validation = try draft.validate(against: current, definitions: definitions, expectedRevision: expectedRevision,
                                             currentGenerations: ContextGenerations(), at: Date())

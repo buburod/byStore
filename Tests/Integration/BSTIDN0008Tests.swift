@@ -99,7 +99,56 @@ final class BSTIDN0008Tests: XCTestCase {
         }
     }
 
-    func testWrongRemoteIdentifierAndFreeRouteAreUnavailableBeforeReservation() async throws {
+    func testFreeOwnerCanRevokeOnlyExactStatuslessLeafOnItsOwnRoute() async throws {
+        for interrupted in [false, true] {
+            try await exercise(program: .free) { f in
+                f.wire.respond { _ in .json(f.freeListing) }
+                if interrupted { f.wire.setOutcome(.interrupted) }
+                let result = try await f.workflow.run(f.request, interaction: .foreground)
+                XCTAssertEqual(result.state, interrupted ? .unknown : .revoked)
+                let reads = f.wire.requests
+                XCTAssertEqual(reads.count, 2)
+                XCTAssertEqual(Set(reads.map(\.id)).count, 2)
+                XCTAssertTrue(reads.allSatisfy {
+                    $0.url.absoluteString == "https://developerservices2.apple.com/services/v1/certificates"
+                        && $0.methodOverride == "GET"
+                })
+                let submission = try XCTUnwrap(f.wire.submissions.first)
+                XCTAssertEqual(submission.url.absoluteString,
+                               "https://developerservices2.apple.com/services/v1/certificates/fixture-cert")
+                XCTAssertEqual(submission.methodOverride, "DELETE")
+                let decisions = await f.decisions.requestCount()
+                XCTAssertEqual(decisions, 1)
+                let stored = try await f.binding()
+                if interrupted { XCTAssertEqual(stored, f.initial) }
+                else { XCTAssertEqual(stored.identity.lifecycleStatus, .revoked) }
+                XCTAssertEqual(stored.keyReference, f.initial.keyReference)
+                XCTAssertEqual(f.keychain.signingAccessCount, 0)
+                let recovered = try await f.reopened { workflow, _ in
+                    try await workflow.reconcile(f.request, resolution: f.resolution)
+                }
+                XCTAssertEqual(recovered, result)
+                XCTAssertEqual(f.wire.submissions.count, 1)
+            }
+        }
+    }
+
+    func testFreeStatusSubstitutionAfterConsentClosesWithoutDispatch() async throws {
+        try await exercise(program: .free) { f in
+            f.wire.respond { _ in .json(f.freeListing) }
+            await f.decisions.afterApproval {
+                f.wire.respond { _ in .json(f.freeListing.replacingOccurrences(
+                    of: "\"certificateContent\"", with: "\"status\":null,\"certificateContent\"")) }
+            }
+            let result = try await f.workflow.run(f.request, interaction: .foreground)
+            XCTAssertEqual(result.state, .notDispatched)
+            XCTAssertTrue(f.wire.submissions.isEmpty)
+            let stored = try await f.binding()
+            XCTAssertEqual(stored, f.initial)
+        }
+    }
+
+    func testWrongRemoteIdentifierAndUnexpectedFreeStatusAreUnavailableBeforeReservation() async throws {
         try await exercise { f in
             let wrong = try PortalResourceKey(accountTeam: f.request.resource.accountTeam,
                                               kind: .certificate, resourceID: "different-fixture-id")
@@ -645,7 +694,7 @@ private actor RevocationAuthority: AccountsPort, PortalCertificateAuthorityFence
     func invalidate(_ account: AccountID, reason: SessionInvalidation) async { await setAvailable(false) }
     func switchAccount(_ account: AccountID, policy: DrainPolicy) async throws { throw unavailable }
     func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch { throw unavailable }
-    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt { throw unavailable }
+    func logout(_ request: AccountLogoutRequest, decisions: any DecisionPort) async throws -> LogoutReceipt { throw unavailable }
 
     private var unavailable: Failure { PortalTransportFailure.make(.unavailable, scope: signing.scope.scope) }
 
@@ -755,6 +804,9 @@ private struct RevocationFixture: Sendable {
     let inspection: any IdentityPresentationInspectionPort
     let keyAuthorization: VaultScope
     let leaf: Data
+    var freeListing: String {
+        #"{"data":[{"id":"fixture-cert","type":"certificates","attributes":{"certificateContent":"\#(leaf.base64EncodedString())"}}]}"#
+    }
 
     var resolution: IdentityCertificateRevocationResolution {
         IdentityCertificateRevocationResolution(owner: request.owner, configurationRevision: request.configurationRevision,
@@ -870,7 +922,8 @@ private struct RevocationFixture: Sendable {
             wire.respond { _ in .json(json) }
             wire.setOutcome(.json(#"{"resultCode":0}"#))
             // These codes are known to the synthetic transport only.
-            let profile = PortalCertificateResponseProfile(statuses: ["ACTIVE": .active]) { _, reply in
+            let profile = PortalCertificateResponseProfile(
+                route: program == .free ? .developerServices2 : .developerPortal, statuses: ["ACTIVE": .active]) { _, reply in
                 guard let json = try? JSONSerialization.jsonObject(with: reply.body) as? [String: Int] else { return .unknown }
                 switch json["resultCode"] {
                 case 0: return .confirmedSuccess

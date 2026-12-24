@@ -409,31 +409,22 @@ final class BSTACC0012Tests: XCTestCase {
 
     func testLogoutRetentionCannotRetainAccountCredentialsAndAdvancesGenerations() throws {
         let fixture = try Fixture()
-        let retention = LogoutRetention(
-            accountRecord: .retainSignedOutMetadata,
-            signingIdentities: .retainWithinOwnerScope,
-            providerState: .remove,
-            headerCustomization: .retainWithinOwnerScope
-        )
-        let receipt = try LogoutReceipt(
-            accountID: fixture.accountID,
-            invalidatedAccountGeneration: fixture.accountGeneration,
-            accountGeneration: try fixture.accountGeneration.successor(),
-            invalidatedSessionGeneration: fixture.sessionGeneration,
-            sessionGeneration: try fixture.sessionGeneration.successor(),
-            retention: retention
-        )
+        let retention = LogoutRetention(signingIdentities: .retainWithinOwnerScope, providerState: .remove,
+                                        anisetteHeaders: .retainWithinOwnerScope, sideSignHeaders: .remove)
+        let input = fixture.loginInput()
+        let account = AccountReference(accountID: fixture.accountID, revision: AccountRecordRevision(rawValue: 3),
+                                       generation: fixture.accountGeneration)
+        let context = try AccountLogoutContext(account: account, scope: fixture.teamScope(), selectionRevision: 2,
+                                               operation: input.operation, deadline: input.deadline)
+        let request = AccountLogoutRequest(context: context, retention: retention)
+        let receipt = try LogoutReceipt(request: request, accountGeneration: fixture.accountGeneration.successor(),
+                                        sessionGeneration: fixture.sessionGeneration.successor())
         XCTAssertTrue(receipt.accountCredentialsRemoved)
         XCTAssertTrue(retention.accountCredentialsAreRemoved)
-        XCTAssertEqual(receipt.retention, retention)
-        XCTAssertThrowsError(try LogoutReceipt(
-            accountID: fixture.accountID,
-            invalidatedAccountGeneration: fixture.accountGeneration,
-            accountGeneration: fixture.accountGeneration,
-            invalidatedSessionGeneration: fixture.sessionGeneration,
-            sessionGeneration: try fixture.sessionGeneration.successor(),
-            retention: retention
-        )) {
+        XCTAssertEqual(receipt.request, request)
+        XCTAssertNotEqual(receipt.retention.anisetteHeaders, receipt.retention.sideSignHeaders)
+        XCTAssertThrowsError(try LogoutReceipt(request: request, accountGeneration: fixture.accountGeneration,
+                                               sessionGeneration: fixture.sessionGeneration.successor())) {
             XCTAssertEqual(($0 as? Failure)?.code, .staleGeneration)
         }
     }
@@ -962,7 +953,7 @@ private actor AccountsPortFake: AccountsPort {
         throw unavailableFailure(scope: candidate.scope.scope)
     }
 
-    func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt {
+    func logout(_ request: AccountLogoutRequest, decisions: any DecisionPort) async throws -> LogoutReceipt {
         throw unavailableFailure()
     }
 

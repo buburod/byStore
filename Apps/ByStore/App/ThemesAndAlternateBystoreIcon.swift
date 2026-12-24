@@ -86,9 +86,7 @@ struct AppearanceThemeOwner: ConfigurationOwnerTransitionPort {
     }
 }
 
-typealias AppearanceThemeDecision = @MainActor @Sendable (DecisionRequest) async throws -> DecisionAnswer
-
-/// Prepares only SET-100 candidates and sends the exact authorized plan to the existing M02 service.
+/// Commits a foreground tint choice through the existing M02 plan and owner readback.
 struct AppearanceThemeConfiguration: Sendable {
     let scope: SettingScope
     let projection: AppearanceThemeProjection
@@ -126,7 +124,7 @@ struct AppearanceThemeConfiguration: Sendable {
     @MainActor
     func save(
         _ tint: M01ThemeHex?, expected: ConfigSnapshotID,
-        isCurrent: @MainActor () -> Bool, decide: AppearanceThemeDecision
+        isCurrent: @MainActor () -> Bool
     ) async throws -> ConfigurationPlanApplyResult {
         try check(isCurrent: isCurrent)
         guard expected.scope == scope.identity, expected.schemaVersion == M01Settings.configurationSchemaVersion else {
@@ -143,29 +141,11 @@ struct AppearanceThemeConfiguration: Sendable {
         let plan = try await configuration.preview(draft, expectedRevision: expected.revision.rawValue)
         try check(isCurrent: isCurrent, deadline: limit, context: context)
         guard plan.scope == scope, plan.baseSnapshotID == expected, plan.validation.context == context,
-              plan.validation.changes == [change], plan.requiresExplicitAuthorization else {
+              plan.validation.changes == [change], !plan.requiresExplicitAuthorization else {
             throw appearanceFailure(.integrityFailure, operation: context.operationID)
         }
-        let request = try DecisionRequest(id: DecisionID(UUID()), operationID: context.operationID,
-            attemptID: AttemptID(plan.id), generations: context.generations, deadline: limit,
-            choices: [.approve, .reject])
-        let answer = try await decide(request)
-        try check(isCurrent: isCurrent, deadline: limit, context: context)
-        if answer.choice == .reject {
-            let binding = DecisionValidationContext(operationID: request.operationID, attemptID: request.attemptID,
-                                                   generations: request.generations)
-            guard (try? request.validate(answer, in: binding, at: clock.now())) == .reject else {
-                throw appearanceFailure(.staleGeneration, operation: request.operationID)
-            }
-            throw appearanceFailure(.userRejected, operation: request.operationID)
-        }
-        let binding = DecisionValidationContext(operationID: request.operationID, attemptID: request.attemptID,
-                                               generations: request.generations)
-        let authorization = try ConfigurationChangeAuthorization(plan: plan, request: request, answer: answer,
-            validationContext: binding, at: clock.now(), expiresAt: expiresAt)
-        let authorized = try plan.authorizing(authorization, at: wallClock.now())
-        let result = try await configuration.apply(authorized)
-        guard result.savedSnapshot.scope == scope, result.savedSnapshot.id == authorized.proposedSnapshotID else {
+        let result = try await configuration.apply(plan)
+        guard result.savedSnapshot.scope == scope, result.savedSnapshot.id == plan.proposedSnapshotID else {
             throw appearanceFailure(.unknownOutcome, operation: context.operationID, phase: .committing, certainty: .unknown)
         }
         // Even a no-op transaction can advance the saved revision. Re-read M02 without

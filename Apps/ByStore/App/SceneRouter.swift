@@ -1881,8 +1881,7 @@ struct SceneRouterView: View {
     }
 
     private func appearanceScreen(_ load: @escaping AppearanceConfigurationLoader) -> AppearanceSettingsView {
-        AppearanceSettingsView(icons: appearanceIcons, loadConfiguration: load,
-                               scene: settingsScene, decide: preferenceDecision)
+        AppearanceSettingsView(icons: appearanceIcons, loadConfiguration: load, scene: settingsScene)
     }
 
     private func settingsScreen(_ load: @escaping SettingsConfigurationLoader) -> SettingsView {
