@@ -1245,3 +1245,67 @@ public protocol AccountsPort: Sendable {
     func stageTransfer(_ candidate: AccountTransferCandidate) async throws -> OwnerApprovedAccountBatch
     func logout(_ account: AccountID, retention: LogoutRetention) async throws -> LogoutReceipt
 }
+
+public enum AccountSwitchDestination: Hashable, Sendable {
+    case existing(AccountReference)
+    case new(AccountID)
+
+    public var accountID: AccountID {
+        switch self {
+        case .existing(let reference): reference.accountID
+        case .new(let accountID): accountID
+        }
+    }
+}
+
+/// An M03 selection request frozen before draining the source account's work.
+public struct AccountSwitchRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let operation: OperationIdentity
+    public let source: AccountReference
+    public let sourceScope: AccountTeamScope
+    public let destination: AccountSwitchDestination
+    public let selectionRevision: UInt64
+    public let policy: DrainPolicy
+    public let deadline: MonotonicDeadline
+
+    public init(operation: OperationIdentity, source: AccountReference, sourceScope: AccountTeamScope,
+                destination: AccountSwitchDestination, selectionRevision: UInt64, policy: DrainPolicy,
+                deadline: MonotonicDeadline) throws {
+        guard source.accountID == sourceScope.accountID, source.generation == sourceScope.generations.account,
+              source.accountID != destination.accountID, source.revision.rawValue > 0,
+              selectionRevision > 0 else {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: sourceScope.scope)
+        }
+        if case .existing(let reference) = destination, reference.revision.rawValue == 0 {
+            throw AccountsContractFailure.invalidInput(operation: operation, scope: sourceScope.scope)
+        }
+        self.operation = operation
+        self.source = source
+        self.sourceScope = sourceScope
+        self.destination = destination
+        self.selectionRevision = selectionRevision
+        self.policy = policy
+        self.deadline = deadline
+    }
+
+    public func validate(at now: MonotonicInstant) throws {
+        if Task.isCancelled {
+            throw AccountsContractFailure.cancelled(operation: operation, scope: sourceScope.scope)
+        }
+        guard !deadline.isExpired(at: now) else {
+            throw AccountsContractFailure.expired(operation: operation, scope: sourceScope.scope)
+        }
+    }
+
+    public var description: String { "AccountSwitchRequest(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+/// The dependent job owners apply the chosen policy to the exact source generation.
+/// They stop admitting affected work and keep that fence through the owner's commit.
+/// Frozen contexts and unresolved attempts remain attached to their original owners.
+public protocol AccountSwitchDrainPort: Sendable {
+    func withDrainedAccountJobs<Result: Sendable>(
+        _ request: AccountSwitchRequest, _ commit: @Sendable () async throws -> Result
+    ) async throws -> Result
+}

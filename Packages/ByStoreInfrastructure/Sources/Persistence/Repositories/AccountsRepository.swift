@@ -12,6 +12,15 @@ private struct AccountGenerationAuthority: ConfigurationGenerationOwnerAuthority
     }
 }
 
+/// Result of the exact attempt performed by M03's injected authenticator. The
+/// selected membership, when present, is from that attempt's validated teams.
+struct AccountSwitchVerification: Sendable {
+    let request: AccountSwitchRequest
+    let scope: AccountTeamScope
+    let session: AuthenticationSessionRecord
+    let selectedMembership: TeamMembershipSnapshot?
+}
+
 /// M03's owner boundary. The store is the existing M17 writer and no durable
 /// observation is accepted as a live credential or a session lease.
 actor AccountsRepository: ResourceOwnerRecoveryPort {
@@ -32,6 +41,7 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
         let scope: AccountTeamScope
         let record: AuthenticationSessionRecord
         let deadline: MonotonicDeadline
+        let selection: ConfigurationGenerationReceipt
         var leases: [ApplePurpose: SessionLease] = [:]
     }
 
@@ -65,6 +75,27 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
               scope.generations.account == reference.accountGeneration else {
             throw AccountRepositoryFailure.make(.staleGeneration, scope: scope.scope)
         }
+        if schema.version >= PrivateStore.accountSelectionWriterSchemaVersion {
+            let checkpoint = try await store.configurationGenerationCheckpoint()
+            guard checkpoint.state.pending == nil else {
+                throw AccountRepositoryFailure.make(.unavailable, scope: scope.scope)
+            }
+            let selected = checkpoint.committedReceipts.first { $0.intent.registration.owner == .accounts }?.intent.proposed
+            guard selected?.scope == scope.scope, selected?.generations == scope.generations else {
+                return .invalidated(reference)
+            }
+            let status = try await restoreHistoricalSession(reference, scope: scope)
+            let current = try await store.configurationGenerationCheckpoint()
+            guard current.state.pending == nil, current.state.accountsReceipt == checkpoint.state.accountsReceipt,
+                  !ownerWriteInProgress, unresolvedWrite == nil else {
+                throw AccountRepositoryFailure.make(.staleGeneration, scope: scope.scope)
+            }
+            return status
+        }
+        return try await restoreHistoricalSession(reference, scope: scope)
+    }
+
+    private func restoreHistoricalSession(_ reference: SessionReference, scope: AccountTeamScope) async throws -> SessionStatus {
         let row = try await store.readHistorical(
             owner: .accounts, key: .session(reference.sessionID), scope: scope.scope, generations: scope.generations
         )
@@ -82,33 +113,151 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
         _ plan: OwnerMutationPlan, expectedRevision: StoreRevision, proposed: ConfigurationGenerationOwnerState,
         scope: AccountTeamScope, authenticate: @Sendable () async throws -> AuthenticationSessionRecord
     ) async throws -> ConfigurationGenerationReceipt {
-        try check(plan.deadline, operation: plan.operation, scope: scope.scope)
-        let record = try await authenticate()
-        try check(plan.deadline, operation: plan.operation, scope: scope.scope)
-        guard scope.scope == proposed.scope, scope.generations == proposed.generations,
-              record.reference.accountID == scope.accountID,
-              record.reference.accountGeneration == scope.generations.account,
-              record.reference.sessionGeneration == scope.generations.session,
-              plan.mutations.contains(.upsert(.session(record))),
-              Self.hasUnexpiredEvidence(record) else {
-            throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
-        }
-        let receipt = try await commit(plan, expectedRevision: expectedRevision, proposed: proposed)
-        try check(plan.deadline, operation: plan.operation, scope: scope.scope)
         let checkpoint = try await store.configurationGenerationCheckpoint()
-        try check(plan.deadline, operation: plan.operation, scope: scope.scope)
-        guard !ownerWriteInProgress, unresolvedWrite == nil, handoffCount == 0,
-              checkpoint.state.pending == nil,
-              checkpoint.committedReceipts.first(where: { $0.intent.registration.owner == .accounts }) == receipt,
-              receipt.ownerCommit != nil else {
-            throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
-        }
-        liveSessions[scope.accountID] = LiveSession(scope: scope, record: record, deadline: plan.deadline)
-        return receipt
+        let prepared = try await prepareAuthentication(plan, expected: expectedRevision, proposed: proposed, scope: scope,
+            checkpoint: checkpoint, request: nil, authenticate: authenticate)
+        return try await publish(.ownerChanges(plan), expected: expectedRevision, proposed: proposed,
+            checkpoint: checkpoint, deadline: plan.deadline, accountImport: nil,
+            selection: prepared.selection, authenticated: prepared.session)
     }
 
-    func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) throws -> SessionLease {
-        guard !ownerWriteInProgress, unresolvedWrite == nil, var session = liveSessions[scope.accountID], session.scope == scope else {
+    /// The caller's exact selection and both account references are checked before
+    /// proof acquisition. The writer compares that checkpoint again after the drain.
+    func switchAccount(
+        _ request: AccountSwitchRequest, plan: OwnerMutationPlan, expectedRevision: StoreRevision,
+        proposed: ConfigurationGenerationOwnerState, scope: AccountTeamScope, jobs: any AccountSwitchDrainPort,
+        authenticate: @Sendable (AccountSwitchRequest) async throws -> AccountSwitchVerification
+    ) async throws -> ConfigurationGenerationReceipt {
+        try request.validate(at: clock.now())
+        guard request.operation == plan.operation, request.deadline == plan.deadline,
+              request.destination.accountID == scope.accountID,
+              request.sourceScope.installationID == scope.installationID else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: request.operation, scope: scope.scope)
+        }
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        let prepared = try await prepareAuthentication(plan, expected: expectedRevision, proposed: proposed, scope: scope,
+            checkpoint: checkpoint, request: request) {
+                let proof = try await authenticate(request)
+                guard proof.request == request, proof.scope == scope,
+                      proof.selectedMembership?.reference.accountTeam.appleTeamID == scope.teamID,
+                      proof.selectedMembership.map({ plan.mutations.contains(.upsert(.teamMembership($0))) }) ?? true else {
+                    throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
+                }
+                return proof.session
+            }
+        guard let selection = prepared.selection else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: request.operation, scope: scope.scope)
+        }
+        return try await jobs.withDrainedAccountJobs(request) {
+            try await self.publish(.ownerChanges(plan), expected: expectedRevision, proposed: proposed,
+                checkpoint: checkpoint, deadline: request.deadline, accountImport: nil,
+                selection: selection, authenticated: prepared.session)
+        }
+    }
+
+    private func prepareAuthentication(
+        _ plan: OwnerMutationPlan, expected: StoreRevision, proposed: ConfigurationGenerationOwnerState, scope: AccountTeamScope,
+        checkpoint: ConfigurationGenerationCheckpoint, request: AccountSwitchRequest?,
+        authenticate: @Sendable () async throws -> AuthenticationSessionRecord
+    ) async throws -> (session: AuthenticationSessionRecord, selection: AccountSelectionAdmission?) {
+        try check(plan.deadline, operation: plan.operation, scope: scope.scope)
+        guard plan.owner == .accounts, plan.scope == proposed.scope, plan.generations == proposed.generations,
+              scope.scope == proposed.scope, scope.generations == proposed.generations,
+              plan.mutations.allSatisfy(Self.allowsMutation),
+              !ownerWriteInProgress, unresolvedWrite == nil, checkpoint.state.pending == nil else {
+            throw AccountRepositoryFailure.make(.unavailable, operation: plan.operation, scope: scope.scope)
+        }
+        let prior = checkpoint.committedReceipts.first { $0.intent.registration.owner == .accounts }?.intent.proposed
+        var source: AccountSelectionRow?
+        var subject: AccountSelectionRow?
+        if let prior, let sourceID = prior.scope.accountID, sourceID != scope.accountID {
+            guard schema.version >= PrivateStore.accountSelectionWriterSchemaVersion,
+                  let row = try await store.accountSelectionRow(sourceID, at: checkpoint),
+                  row.binding.scope == prior.scope, row.binding.generations == prior.generations else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
+            }
+            source = row.binding
+            let destination = try await store.accountSelectionRow(scope.accountID, at: checkpoint)
+            subject = destination?.binding
+            guard let request, request.selectionRevision == prior.ownerRevision,
+                  request.sourceScope.scope == prior.scope, request.sourceScope.generations == prior.generations,
+                  row.binding.matches(request.source) else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
+            }
+            let targetMatches: Bool
+            switch request.destination {
+            case .existing(let target): targetMatches = destination?.binding.matches(target) == true
+            case .new: targetMatches = destination == nil
+            }
+            guard targetMatches else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
+            }
+        } else if request != nil {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
+        }
+        try check(plan.deadline, operation: plan.operation, scope: scope.scope)
+        let record: AuthenticationSessionRecord
+        do {
+            record = try await authenticate()
+        } catch let failure as Failure {
+            throw failure
+        } catch is CancellationError {
+            throw AccountRepositoryFailure.make(.cancelled, operation: plan.operation, scope: scope.scope)
+        } catch {
+            throw AccountRepositoryFailure.make(.unavailable, operation: plan.operation, scope: scope.scope)
+        }
+        try check(plan.deadline, operation: plan.operation, scope: scope.scope)
+        guard record.reference.accountID == scope.accountID,
+              record.reference.accountGeneration == scope.generations.account,
+              record.reference.sessionGeneration == scope.generations.session,
+              plan.mutations.contains(.upsert(.session(record))), Self.hasUnexpiredEvidence(record) else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: plan.operation, scope: scope.scope)
+        }
+        let selection = try source.map {
+            AccountSelectionAdmission(kind: .select, source: $0, subject: subject,
+                authenticationFingerprint: try PrivateStore.accountAuthenticationFingerprint(record),
+                commitFingerprint: try PrivateStore.accountSelectionCommitFingerprint(.ownerChanges(plan), expected: expected, schema: schema))
+        }
+        return (record, selection)
+    }
+
+    /// An inactive authority can be retired explicitly without rewriting current selection,
+    /// treating the account as removed, or releasing any of its protected references.
+    func retireInactiveAccount(
+        _ expected: AccountReference, selectionRevision: UInt64, operation: OperationIdentity,
+        deadline: MonotonicDeadline
+    ) async throws -> ConfigurationGenerationReceipt {
+        try check(deadline, operation: operation)
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        guard let selection = checkpoint.committedReceipts.first(where: { $0.intent.registration.owner == .accounts })?.intent.proposed,
+              selection.ownerRevision == selectionRevision, let selectedID = selection.scope.accountID,
+              selectedID != expected.accountID,
+              let source = try await store.accountSelectionRow(selectedID, at: checkpoint),
+              let target = try await store.accountSelectionRow(expected.accountID, at: checkpoint),
+              target.binding.matches(expected) else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: operation)
+        }
+        let binding = target.binding
+        let expectedRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version,
+            scope: binding.scope, generations: binding.generations, value: binding.scopedRevision)
+        let plan = try OwnerMutationPlan(id: UUID(), owner: .accounts, operation: operation,
+            scope: binding.scope, generations: binding.generations, deadline: deadline,
+            mutations: [.upsert(.account(try target.record.advancingAccountReference()))])
+        let admission = AccountSelectionAdmission(kind: .retireInactive, source: source.binding, subject: binding,
+            authenticationFingerprint: nil,
+            commitFingerprint: try PrivateStore.accountSelectionCommitFingerprint(.ownerChanges(plan), expected: expectedRevision, schema: schema))
+        return try await publish(.ownerChanges(plan), expected: expectedRevision, proposed: selection,
+            checkpoint: checkpoint, deadline: deadline, accountImport: nil, selection: admission)
+    }
+
+    func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease {
+        guard !ownerWriteInProgress, unresolvedWrite == nil,
+              let previous = liveSessions[scope.accountID], previous.scope == scope else {
+            throw AccountRepositoryFailure.make(.unavailable, scope: scope.scope)
+        }
+        try await requireSelected(previous.selection, scope: scope)
+        guard !ownerWriteInProgress, unresolvedWrite == nil,
+              var session = liveSessions[scope.accountID], session.selection == previous.selection else {
             throw AccountRepositoryFailure.make(.unavailable, scope: scope.scope)
         }
         try check(session.deadline, scope: scope.scope)
@@ -131,20 +280,25 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
         signing: SessionLease, portal: SessionLease,
         _ body: @Sendable () async throws -> Result
     ) async throws -> Result {
-        try requireLease(signing, purpose: .signingIdentity, scope: signing.scope)
-        try requireLease(portal, purpose: .portalMutation, scope: signing.scope)
+        let selection = try requireLease(signing, purpose: .signingIdentity, scope: signing.scope)
+        _ = try requireLease(portal, purpose: .portalMutation, scope: signing.scope)
         guard signing.leaseID != portal.leaseID else { throw AccountRepositoryFailure.make(.userRejected, scope: signing.scope.scope) }
         handoffCount += 1
         defer { handoffCount -= 1 }
+        try await requireSelected(selection, scope: signing.scope)
+        _ = try requireLease(signing, purpose: .signingIdentity, scope: signing.scope)
+        _ = try requireLease(portal, purpose: .portalMutation, scope: signing.scope)
         return try await body()
     }
 
     func withCurrentSigningAuthority<Result: Sendable>(
         _ session: SessionLease, _ body: @Sendable () async throws -> Result
     ) async throws -> Result {
-        try requireLease(session, purpose: .signingIdentity, scope: session.scope)
+        let selection = try requireLease(session, purpose: .signingIdentity, scope: session.scope)
         handoffCount += 1
         defer { handoffCount -= 1 }
+        try await requireSelected(selection, scope: session.scope)
+        _ = try requireLease(session, purpose: .signingIdentity, scope: session.scope)
         return try await body()
     }
 
@@ -201,8 +355,11 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
         defer { ownerWriteInProgress = false }
         let checkpoint = try await store.configurationGenerationCheckpoint()
         let pending = checkpoint.state.pending?.intent
-        let committed = checkpoint.committedReceipts.first { $0.intent.mutationOperation == operation }?.intent
-        guard let intent = pending?.mutationOperation == operation ? pending : committed,
+        let committed = checkpoint.committedReceipts.first { $0.intent.mutationOperation == operation }
+        let prior: ConfigurationGenerationReceipt?
+        if let committed { prior = committed }
+        else { prior = try await store.accountGenerationReceipt(operation) }
+        guard let intent = pending?.mutationOperation == operation ? pending : prior?.intent,
               intent.registration.owner == .accounts else {
             throw AccountRepositoryFailure.make(.unavailable, operation: operation)
         }
@@ -216,10 +373,15 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
 
     private func publish(
         _ batch: OwnerMutationBatch, expected: StoreRevision, proposed: ConfigurationGenerationOwnerState,
-        checkpoint: ConfigurationGenerationCheckpoint, deadline: MonotonicDeadline, accountImport: AccountImportAdmission?
+        checkpoint: ConfigurationGenerationCheckpoint, deadline: MonotonicDeadline, accountImport: AccountImportAdmission?,
+        selection: AccountSelectionAdmission? = nil, authenticated: AuthenticationSessionRecord? = nil
     ) async throws -> ConfigurationGenerationReceipt {
+        try check(deadline, operation: batch.operation, scope: batch.scope)
         guard !ownerWriteInProgress, unresolvedWrite == nil, handoffCount == 0, checkpoint.state.pending == nil else {
             throw AccountRepositoryFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+        }
+        if let authenticated, !Self.hasUnexpiredEvidence(authenticated) {
+            throw AccountRepositoryFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
         }
         ownerWriteInProgress = true
         defer { ownerWriteInProgress = false }
@@ -238,8 +400,15 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
             operation: admissionOperation ?? batch.operation, previous: previous, proposed: proposed,
             expectedStoreRevision: checkpoint.storeRevision.value,
             expectedAdmissionRevision: checkpoint.state.admissionRevision, localAccountCAS: true,
-            pendingImportOperation: accountImport == nil ? nil : batch.operation
+            pendingImportOperation: accountImport == nil ? nil : batch.operation, accountSelection: selection
         )
+        if selection != nil {
+            let current = try await store.configurationGenerationCheckpoint()
+            guard current.storeRevision == checkpoint.storeRevision,
+                  current.state.admissionRevision == checkpoint.state.admissionRevision, current.state.pending == nil else {
+                throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+            }
+        }
         let token = try await register()
         try check(deadline, operation: batch.operation, scope: batch.scope)
         // Keep the old session until a confirmed owner write changes it. An uncertain
@@ -258,20 +427,46 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
             throw error
         }
         unresolvedWrite = batch.operation
-        let dispatch = try await store.dispatchConfigurationGenerationTransition(preparation)
-        let commit = try await store.commitConfigurationGenerationOwner(batch, expectedRevision: expected,
-                                                                        dispatch: dispatch, accountImport: accountImport)
+        let commit: CommitReceipt
+        do {
+            let dispatch = try await store.dispatchConfigurationGenerationTransition(preparation)
+            commit = try await store.commitConfigurationGenerationOwner(batch, expectedRevision: expected,
+                                                                         dispatch: dispatch, accountImport: accountImport)
+        } catch {
+            if selection != nil, let failure = error as? Failure, failure.code != .unknownOutcome,
+               let observed = try? await finishPublication(intent, token: token), observed.ownerCommit == nil {
+                unresolvedWrite = nil
+            }
+            throw error
+        }
         guard commit.certainty == .confirmed else {
             try? await store.markConfigurationGenerationUnknown(intent, registrationToken: token)
             throw AccountRepositoryFailure.make(.unknownOutcome, operation: batch.operation, scope: batch.scope)
         }
         retireSessions(for: intent)
-        let receipt = try await store.reconcileConfigurationGenerationTransition(intent, registrationToken: token)
+        let receipt = try await finishPublication(intent, token: token)
         unresolvedWrite = nil
+        if let authenticated, receipt.ownerCommit != nil, !deadline.isExpired(at: clock.now()),
+           Self.hasUnexpiredEvidence(authenticated) {
+            let scope = try AccountTeamScope(scope: proposed.scope, generations: proposed.generations)
+            liveSessions[scope.accountID] = LiveSession(scope: scope, record: authenticated, deadline: deadline, selection: receipt)
+        }
         return receipt
     }
 
+    private func finishPublication(_ intent: ConfigurationGenerationIntent, token: UUID) async throws -> ConfigurationGenerationReceipt {
+        // After a confirmed save, cancellation of the observer cannot undo owner state.
+        // This detached task only reads back or settles the existing attempt.
+        try await Task.detached { [store] in
+            try await store.reconcileConfigurationGenerationTransition(intent, registrationToken: token)
+        }.value
+    }
+
     private func retireSessions(for intent: ConfigurationGenerationIntent) {
+        if intent.accountSelection?.kind == .retireInactive {
+            if let id = intent.accountSelection?.subject?.scope.accountID { liveSessions.removeValue(forKey: id) }
+            return
+        }
         if let id = intent.previous.scope.accountID { liveSessions.removeValue(forKey: id) }
         if let id = intent.proposed.scope.accountID { liveSessions.removeValue(forKey: id) }
     }
@@ -285,7 +480,19 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
         return token
     }
 
-    private func requireLease(_ lease: SessionLease, purpose: ApplePurpose, scope: AccountTeamScope) throws {
+    private func requireSelected(
+        _ selection: ConfigurationGenerationReceipt, scope: AccountTeamScope
+    ) async throws {
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        guard checkpoint.state.pending == nil,
+              checkpoint.committedReceipts.first(where: { $0.intent.registration.owner == .accounts }) == selection else {
+            throw AccountRepositoryFailure.make(.staleGeneration, scope: scope.scope)
+        }
+    }
+
+    private func requireLease(
+        _ lease: SessionLease, purpose: ApplePurpose, scope: AccountTeamScope
+    ) throws -> ConfigurationGenerationReceipt {
         try check(lease.deadline, scope: scope.scope)
         try lease.validate(scope: scope, purpose: purpose, at: clock.now())
         guard !ownerWriteInProgress, unresolvedWrite == nil,
@@ -293,6 +500,7 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
               session.leases[purpose] == lease else {
             throw AccountRepositoryFailure.make(.staleGeneration, scope: scope.scope)
         }
+        return session.selection
     }
 
     private func check(_ deadline: MonotonicDeadline, operation: OperationIdentity? = nil, scope: Scope? = nil) throws {
@@ -384,5 +592,20 @@ extension AccountsRepository {
 
     func revokeCleanup(_ expected: ResourceCleanupReceipt) async throws -> ResourceCleanupReceipt {
         throw AccountRepositoryFailure.make(.unavailable, scope: expected.identity.resource.key.partition.scope)
+    }
+}
+
+extension AccountRecord {
+    /// An authority retirement advances the account incarnation while retaining all
+    /// material, identity and historical membership ownership.
+    func advancingAccountReference() throws -> AccountRecord {
+        let (revision, overflow) = reference.revision.rawValue.addingReportingOverflow(1)
+        guard !overflow else { throw AccountRepositoryFailure.make(.invariantViolation) }
+        return try AccountRecord(
+            reference: AccountReference(accountID: reference.accountID, revision: AccountRecordRevision(rawValue: revision),
+                                        generation: reference.generation),
+            installationID: installationID, emailLocator: emailLocator, displayName: displayName,
+            verifiedIdentity: verifiedIdentity, status: status, selectedMembership: selectedMembership,
+            credentialReference: credentialReference)
     }
 }

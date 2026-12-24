@@ -1096,6 +1096,28 @@ admission and enforces it in the transaction. The existing Domain signatures rem
    control record. The current configuration checkpoint, exact request digest and scope-preserving snapshot
    codec implement the M02 save side. They cannot prove a transition that never entered the shared writer.
 
+**Independently versioned accounts (BST-ACC-0008).** An account selection freezes the current M03 selection
+revision and exact source row, plus the destination's independent prior row or proven absence. It binds the
+operation and attempt, fresh authentication, selected membership, and exact admitted writer batch. M17 validates both
+row incarnations against the installation checkpoint. The destination account, session and team generations are
+compared with that destination's own durable lineage. A suspended decision, authentication or drain cannot adopt a
+different source or destination. M03 closes admission to new source work through the affected job owners before the
+commit. New work and unresolved attempts keep their original account and team bindings.
+
+The V13 writer records the destination update and exact selection witness in one owner save. An interrupted or
+unknown reply leaves the existing admission closed until exact readback finalizes the selection or proves the write
+unstarted. The source remains a retained account and its former session cannot admit work once the selection changes.
+A confirmed replacement wins over cancellation of its observer. Reopening durable records does not establish a
+live lease. The V12 to V13 writer-marker upgrade uses the existing exclusive migration and preservation path. V12
+writers cannot open a V13 store. V12 receipts and the separately authorized ADR-033 pending import retain their
+existing interpretations.
+
+Selection preserves credentials, signing identities, provider state and installed ownership. An explicit inactive
+authority retirement advances only that account's record revision and records a terminal receipt in ADR-028 while
+preserving the current selected scope and live authority. Physical resource retirement, logout retention and
+permanent removal remain separate owner operations. M03 does not convert an M02 retention preference into cleanup
+authority for M04 or M06.
+
 **Recovery and failure transitions.** Before dispatch, cancellation, expiry or stale CAS can abort an intent
 only if durable evidence proves that publication and external effects did not begin. Persist the dispatch phase
 before starting effects that might outlive the process. Cancellation and deadline expiry after that point detach
@@ -1109,11 +1131,10 @@ must use a new attempt or explicit reconciliation.
 
 **Migration.** Legacy settings rows remain readable through the existing V1 to V2 route. Newly written rows store
 only a versioned request's digest as retry evidence and use the provider-qualified M02 key when applicable.
-Reading a legacy snapshot cannot establish an exact past request. The transition control protocol needs a writer
-version beyond recovery V2 before activation because an older V2 writer can ignore the new admission record.
-Use the existing protected, exclusive migration mechanism and preserve row identities, WAL state, reservations and
-history. Qualify the previous writer against the new marker and account for an older process that is already
-running. The current change does not perform that version upgrade or permit production activation.
+Reading a legacy snapshot cannot establish an exact past request. V3 introduced the transition marker because a recovery V2 writer could ignore the admission record.
+Later writers use the same protected, exclusive migration mechanism to preserve row identities, WAL state,
+reservations and history. Actual previous-writer qualification verifies exclusion at the new marker.
+Local writer qualification does not activate a production account or device authority.
 
 **Rejected options.** Repeated reads and process-only scope locks leave an interleaving across owner stores or
 actor suspensions. Comparing the configuration scope's CAS revision misses another scope. A second database
@@ -1123,7 +1144,8 @@ and pending-intent state provide ordering without moving business authority.
 
 **Delivery and proof.** BST-CFG-0003 supplies the M02 repository and local M17 admission boundary, including the
 persisted gate and older-writer exclusion needed to qualify it independently of real owner composition.
-BST-ACC-0001 and BST-DEV-0001 provide exact owner transition and restoration records. Account login/challenge,
+BST-ACC-0001 and BST-DEV-0001 provide exact owner transition and restoration records. BST-ACC-0008
+binds independent account lineages in the V13 selection receipt. Account login/challenge,
 restore, switch, team selection, invalidation, logout and transfer promotion must route through M03. Device target
 selection, pairing/import/removal, replacement, and backend/route-driven generation changes must route through
 M10. APP-0037 installs the startup and writer admission infrastructure before owners register. APP-0049 and
