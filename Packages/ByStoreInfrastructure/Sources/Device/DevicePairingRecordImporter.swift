@@ -102,11 +102,18 @@ final class PairingVaultInputAdmission: VaultSecretInputAccess, @unchecked Senda
                         throw PairingImportFailure.make(.invalidInput, context)
                     }
                     let data = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: address), count: bytes.count, deallocator: .none)
-                    let record = try PairingFileFormat(bytes: data)
-                    guard record.inspection.digest == grant.request.claimedDigest else {
-                        throw PairingImportFailure.make(.integrityFailure, context)
+                    do {
+                        let record = try PairingFileFormat(bytes: data)
+                        guard record.inspection.digest == grant.request.claimedDigest else {
+                            throw PairingImportFailure.make(.integrityFailure, context)
+                        }
+                        try record.validate(for: grant.peer)
+                    } catch let error as Failure {
+                        // This parser has no operation context. Attribute its local rejection
+                        // here, before the protected writer can submit any work.
+                        throw Failure(classification: error.classification, operationID: context.operation.operationID,
+                                      attemptID: context.operation.attemptID, scope: context.scope, backendCode: error.backendCode)
                     }
-                    try record.validate(for: grant.peer)
                     try grant.request.validate(expectedDevice: grant.peer.deviceID, currentScope: authorization.scope,
                         currentGenerations: authorization.generations, at: clock.now())
                     try lock.withLock {
