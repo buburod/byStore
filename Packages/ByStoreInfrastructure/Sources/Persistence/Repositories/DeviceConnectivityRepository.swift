@@ -260,15 +260,15 @@ actor DeviceConnectivityRepository: ResourceOwnerRecoveryPort {
             _ = try await protectedEntry(candidate, target: target, deadline: context.deadline)
             let stored: DeviceIdentitySnapshot?
             if case .device(let identity)? = target.device?.record { stored = identity } else { stored = nil }
-            let identity = try await askAuthority(context) {
-                try await authority.verifiedPeer(for: candidate, storedIdentity: stored, context: context)
-            }
-            guard identity.peer == candidate.peer else { throw failure(.staleGeneration, context) }
             if previous.scope.deviceID != nil {
                 try await askAuthority(context) {
                     try await authority.drain(scope: previous.scope, generations: previous.generations, context: context)
                 }
             }
+            let identity = try await askAuthority(context) {
+                try await authority.verifiedPeer(for: candidate, storedIdentity: stored, context: context)
+            }
+            guard identity.peer == candidate.peer else { throw failure(.staleGeneration, context) }
             _ = try await protectedEntry(candidate, target: target, deadline: context.deadline)
             next = try successor(previous, scope: context.scope, generations: context.generations)
             let active = try PairingRecordRef(
@@ -667,5 +667,69 @@ extension DeviceConnectivityRepository {
             next = .incomplete(.partial)
         }
         return try RecoveryInventoryPage(request: request, entries: Array(entries[Int(position)..<end]), end: next)
+    }
+}
+
+extension DeviceConnectivityRepository: PairingProtocolOwnerPort {
+    func protocolSelection(_ context: DeviceRequestContext) async throws -> PairingProtocolOwnerView {
+        try check(context)
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        guard checkpoint.state.pending == nil else { throw failure(.unavailable, context) }
+        let current = try currentSelection(checkpoint)
+        let target = try await store.deviceOwnerSnapshot(scope: context.scope, generations: context.generations,
+            schema: schema, expectedStoreRevision: checkpoint.storeRevision)
+        try check(context)
+        let records = target.rows.compactMap(\.pairing)
+        var selected: PairingRecordRef?
+        let generations: ContextGenerations
+        if current.scope == context.scope {
+            let committed = checkpoint.committedReceipts.first { $0.intent.registration.owner == .devices }
+            if let identity = committed?.intent.deviceLifecycle?.activatedPairing {
+                let matching = records.filter { $0.identity == identity && $0.generations == current.generations }
+                guard matching.count == 1, let record = matching.first, record.status == .authenticated else {
+                    throw failure(.integrityFailure, context)
+                }
+                selected = record
+            }
+            generations = current.generations
+        } else {
+            generations = target.device?.scopeRevision.generations ?? context.generations
+        }
+        let usable = records.filter { $0.status == .unverified || $0.status == .authenticated }
+        return try PairingProtocolOwnerView(scope: context.scope, revision: current.ownerRevision,
+            generations: generations, selected: selected, available: Set(usable.map(\.peer.protocolKind)))
+    }
+
+    func activateProtocol(_ record: PairingRecordRef, context: DeviceRequestContext,
+                          expectedSelectionRevision: UInt64) async throws -> PairingProtocolOwnerView {
+        try check(context)
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        guard checkpoint.state.pending == nil else { throw failure(.unavailable, context) }
+        let current = try currentSelection(checkpoint)
+        guard current.ownerRevision == expectedSelectionRevision,
+              current.scope.deviceID == nil || current.scope == context.scope else {
+            throw failure(.staleGeneration, context)
+        }
+        let target = try await store.deviceOwnerSnapshot(scope: context.scope, generations: context.generations,
+            schema: schema, expectedStoreRevision: checkpoint.storeRevision)
+        guard target.rows.contains(where: { $0.pairing == record && record.status == .unverified }) else {
+            throw failure(.staleGeneration, context)
+        }
+        let receipt = try await commit(.select(record), context: context, expected: target.writeRevision,
+                                       expectedSelectionRevision: expectedSelectionRevision)
+        guard receipt.ownerCommit != nil, receipt.intent.operation == context.operation,
+              receipt.intent.deviceLifecycle?.activatedPairing == record.identity,
+              receipt.intent.proposed.scope == record.scope,
+              receipt.intent.proposed.generations == record.generations else {
+            throw failure(.unknownOutcome, context)
+        }
+        let selected = try PairingRecordRef(identity: record.identity, peer: record.peer, revision: record.revision,
+            formatVersion: record.formatVersion, credential: record.credential, scope: record.scope,
+            generations: record.generations, status: .authenticated)
+        let available = Set(target.rows.compactMap(\.pairing).filter {
+            $0.status == .unverified || $0.status == .authenticated
+        }.map(\.peer.protocolKind))
+        return try PairingProtocolOwnerView(scope: context.scope, revision: receipt.intent.proposed.ownerRevision,
+                                          generations: context.generations, selected: selected, available: available)
     }
 }

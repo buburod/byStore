@@ -192793,6 +192793,261 @@
           "generation": 2
         }
       ]
+    },
+    "BST-DEV-0012-P134-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0012",
+      "result": "PASS",
+      "revision": "937016edd56b9e05a189f101ac313bab675e2672c845cb9394598d7d654c05aa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0012",
+      "evidence_id": "BST-DEV-0012-P134-WWRG85M2-T07",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Verified real predecessor native executor and allocator lifetime with in-flight work, subsequent exact peer verification, cancellation, expiry and typed device isolation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingProtocolSelection.swift": "e2bfaefc02f2262c9501be729cf7fb16d75e51e2df77d256c96c75a1f9d9f7dd",
+        "Tests/Integration/BSTDEV0012Tests.swift": "128263b074573f8bd310439de0962002f0048af1edc9d9dd1ca8bbaf5a3fd276",
+        "Packages/ByStoreDomain/Sources/Device/PairingProtocolOwnerPort.swift": "cbf5e056430891d4d617c7e08e696d5d0b169bcfe994e7ab9ff769a73c44b8f8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0012/T07",
+          "scope": "98ce5307b7d1956deb406f2b096d4a0006e88bd4a8af252ff64f57ffba50895c",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0012-P134-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0012",
+      "result": "PASS",
+      "revision": "937016edd56b9e05a189f101ac313bab675e2672c845cb9394598d7d654c05aa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0012",
+      "evidence_id": "BST-DEV-0012-P134-WWRG85M2-T08",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed V17 owner CAS and reopen, separate M02 preference, original-operation reconciliation, cleanup failure and protected pairing-file regression.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingProtocolSelection.swift": "e2bfaefc02f2262c9501be729cf7fb16d75e51e2df77d256c96c75a1f9d9f7dd",
+        "Tests/Integration/BSTDEV0012Tests.swift": "128263b074573f8bd310439de0962002f0048af1edc9d9dd1ca8bbaf5a3fd276",
+        "Packages/ByStoreDomain/Sources/Device/PairingProtocolOwnerPort.swift": "cbf5e056430891d4d617c7e08e696d5d0b169bcfe994e7ab9ff769a73c44b8f8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0012/T08",
+          "scope": "64680efeb368c64e4cb5e6055d498500a110cc56ce25ebcfc6f76b6794910e3d",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0012-P134-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0012",
+      "result": "PASS",
+      "revision": "937016edd56b9e05a189f101ac313bab675e2672c845cb9394598d7d654c05aa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0012",
+      "evidence_id": "BST-DEV-0012-P134-WWRG85M2-T09",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed current M10 device and installed-slot isolation, normal renewal/full resign and profile readback on the approved host.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingProtocolSelection.swift": "e2bfaefc02f2262c9501be729cf7fb16d75e51e2df77d256c96c75a1f9d9f7dd",
+        "Tests/Integration/BSTDEV0012Tests.swift": "128263b074573f8bd310439de0962002f0048af1edc9d9dd1ca8bbaf5a3fd276",
+        "Packages/ByStoreDomain/Sources/Device/PairingProtocolOwnerPort.swift": "cbf5e056430891d4d617c7e08e696d5d0b169bcfe994e7ab9ff769a73c44b8f8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0012/T09",
+          "scope": "e943ae574a54bc40225c5ce4893cf462e9b2cb11476f7bb247b3e8d7ba120c44",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0001-P134-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0001",
+      "result": "PASS",
+      "revision": "efc19229cea7f0d16c65a945a907f6ddd587562fb8143dcb5e4dc9ef92fedb1e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0001",
+      "evidence_id": "BST-DEV-0001-P134-WWRG85M2-T07",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed exact prior BST-DEV-0001 cases after the device-drain ordering and protocol owner readback change. Verified real predecessor native executor and allocator lifetime with in-flight work, subsequent exact peer verification, cancellation, expiry and typed device isolation.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "a85fca1b18cc009451d57c03c7c4fd6e66d2b2983a779e0a670bfbff9c648a09",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8ce6c452d8d163ad1aea2a46f77025b43f01764168108cddc764d70193671b48",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f",
+        "Tests/Integration/BSTDEV0001Tests.swift": "ba24a26659e8b715e7ecf114f933e0a39d1841b2b37535dd51529a926e289107"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0001/T07",
+          "scope": "4fdc148d5bf47d329e6c145fd4772491fbdb24f5169d9c31bc69707580cdb493",
+          "generation": 3
+        }
+      ]
+    },
+    "BST-DEV-0001-P134-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0001",
+      "result": "PASS",
+      "revision": "efc19229cea7f0d16c65a945a907f6ddd587562fb8143dcb5e4dc9ef92fedb1e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0001",
+      "evidence_id": "BST-DEV-0001-P134-WWRG85M2-T08",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed exact prior BST-DEV-0001 cases after the device-drain ordering and protocol owner readback change. Executed V17 owner CAS and reopen, separate M02 preference, original-operation reconciliation, cleanup failure and protected pairing-file regression.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "a85fca1b18cc009451d57c03c7c4fd6e66d2b2983a779e0a670bfbff9c648a09",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8ce6c452d8d163ad1aea2a46f77025b43f01764168108cddc764d70193671b48",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f",
+        "Tests/Integration/BSTDEV0001Tests.swift": "ba24a26659e8b715e7ecf114f933e0a39d1841b2b37535dd51529a926e289107"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0001/T08",
+          "scope": "3a49195eaf933df8dc0911739f4a19b72cd38da4b8180a89066333de8b7a9c02",
+          "generation": 3
+        }
+      ]
+    },
+    "BST-DEV-0001-P134-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0001",
+      "result": "PASS",
+      "revision": "efc19229cea7f0d16c65a945a907f6ddd587562fb8143dcb5e4dc9ef92fedb1e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0001",
+      "evidence_id": "BST-DEV-0001-P134-WWRG85M2-T09",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed exact prior BST-DEV-0001 cases after the device-drain ordering and protocol owner readback change. Executed current M10 device and installed-slot isolation, normal renewal/full resign and profile readback on the approved host.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ConfigurationGenerationAdmission.swift": "a85fca1b18cc009451d57c03c7c4fd6e66d2b2983a779e0a670bfbff9c648a09",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8ce6c452d8d163ad1aea2a46f77025b43f01764168108cddc764d70193671b48",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f",
+        "Tests/Integration/BSTDEV0001Tests.swift": "ba24a26659e8b715e7ecf114f933e0a39d1841b2b37535dd51529a926e289107"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0001/T09",
+          "scope": "e933ce0ae272a6720d8914bd8a0dd35ef5bd6057b0f2bfe35f763a8f125b57b3",
+          "generation": 3
+        }
+      ]
+    },
+    "BST-DEV-0011-P134-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0011",
+      "result": "PASS",
+      "revision": "6c19886318fd41ada08ef33aa08be39ab701bc4f0617f44b71d19863b6ca5cac",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0011",
+      "evidence_id": "BST-DEV-0011-P134-WWRG85M2-T07",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed exact prior BST-DEV-0011 cases after the device-drain ordering and protocol owner readback change. Verified real predecessor native executor and allocator lifetime with in-flight work, subsequent exact peer verification, cancellation, expiry and typed device isolation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingFileImport.swift": "99e6f2b3e488cedf51c49f6298f6925295fbaa974c77b53572ae690a12ab25c8",
+        "Tests/Integration/BSTDEV0011Tests.swift": "9d479bea1a6a1c62e9525739bdaf6f81d677688cb7bc00093bc8721d01cc90c6",
+        "Packages/ByStoreInfrastructure/Sources/Device/PairingFileFormat.swift": "bec55b72aaff27e84ed5ee8f803b8a467cbc37f9dbaa7ce2e47052aea9accced",
+        "Packages/ByStoreInfrastructure/Sources/Device/DevicePairingRecordImporter.swift": "fc78ecfb5e89abf781ebd4a3c8ee6fccd5078dbd4a4e8fc15a65e921521800b4",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0011/T07",
+          "scope": "166ddd4ed3cba6922cfd5a18d770b3f49da2d207ce83da0145fba44ddaca6c54",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-DEV-0011-P134-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0011",
+      "result": "PASS",
+      "revision": "6c19886318fd41ada08ef33aa08be39ab701bc4f0617f44b71d19863b6ca5cac",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0011",
+      "evidence_id": "BST-DEV-0011-P134-WWRG85M2-T08",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed exact prior BST-DEV-0011 cases after the device-drain ordering and protocol owner readback change. Executed V17 owner CAS and reopen, separate M02 preference, original-operation reconciliation, cleanup failure and protected pairing-file regression.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingFileImport.swift": "99e6f2b3e488cedf51c49f6298f6925295fbaa974c77b53572ae690a12ab25c8",
+        "Tests/Integration/BSTDEV0011Tests.swift": "9d479bea1a6a1c62e9525739bdaf6f81d677688cb7bc00093bc8721d01cc90c6",
+        "Packages/ByStoreInfrastructure/Sources/Device/PairingFileFormat.swift": "bec55b72aaff27e84ed5ee8f803b8a467cbc37f9dbaa7ce2e47052aea9accced",
+        "Packages/ByStoreInfrastructure/Sources/Device/DevicePairingRecordImporter.swift": "fc78ecfb5e89abf781ebd4a3c8ee6fccd5078dbd4a4e8fc15a65e921521800b4",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0011/T08",
+          "scope": "f85b837ea16129c799d4c7f2a0841dc28b868e1987fcc5ea0cfabd1801adbb66",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-DEV-0011-P134-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0011",
+      "result": "PASS",
+      "revision": "6c19886318fd41ada08ef33aa08be39ab701bc4f0617f44b71d19863b6ca5cac",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0011",
+      "evidence_id": "BST-DEV-0011-P134-WWRG85M2-T09",
+      "method": "Executed exact current host tests with the approved toolchain; verified fixture hashes and iOS products.",
+      "observation": "Executed exact prior BST-DEV-0011 cases after the device-drain ordering and protocol owner readback change. Executed current M10 device and installed-slot isolation, normal renewal/full resign and profile readback on the approved host.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingFileImport.swift": "99e6f2b3e488cedf51c49f6298f6925295fbaa974c77b53572ae690a12ab25c8",
+        "Tests/Integration/BSTDEV0011Tests.swift": "9d479bea1a6a1c62e9525739bdaf6f81d677688cb7bc00093bc8721d01cc90c6",
+        "Packages/ByStoreInfrastructure/Sources/Device/PairingFileFormat.swift": "bec55b72aaff27e84ed5ee8f803b8a467cbc37f9dbaa7ce2e47052aea9accced",
+        "Packages/ByStoreInfrastructure/Sources/Device/DevicePairingRecordImporter.swift": "fc78ecfb5e89abf781ebd4a3c8ee6fccd5078dbd4a4e8fc15a65e921521800b4",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DeviceConnectivityRepository.swift": "2febbb5e082996a4f804088e57ec28a2d0d6b4e0b56fc69c441a653ff1f0997f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0011/T09",
+          "scope": "3c8a6245f56daffa353c7abe66203e6d14dd093b7905e2e8ed21f70149ca4cda",
+          "generation": 2
+        }
+      ]
     }
   },
   "version": 2
