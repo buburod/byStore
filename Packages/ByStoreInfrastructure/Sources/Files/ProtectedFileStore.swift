@@ -1596,7 +1596,7 @@ public actor ProtectedFileStore {
                 )
             ]
             switch stage.source {
-            case .identityExport, .providerRegistryImport, .providerRegistryExport: break
+            case .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport: break
             case .existing(let file): identities.append(RecoveryPhysicalResourceIdentity.from(file))
             case .artifact, .backup:
                 // The source adapter owns resolution of these opaque handles. The output
@@ -1658,16 +1658,17 @@ public actor ProtectedFileStore {
         }
     }
 
-    func handoffRegistryExport(
+    func handoffAnisetteExport(
         _ lease: ExportLease, authorization: FileScope,
         using body: (UnsafeRawBufferPointer) throws -> Void
     ) async throws {
-        guard lease.owner == .anisette, lease.purpose == .providerRegistryExport,
-              lease.format == .providerRegistry, lease.mode == .encrypted else {
+        guard lease.owner == .anisette, lease.mode == .encrypted,
+              (lease.purpose == .providerRegistryExport && lease.format == .providerRegistry)
+                || (lease.purpose == .anisetteHeaderExport && lease.format == .anisetteHeaderConfiguration) else {
             throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
         }
         let authority = try VaultScope(owner: .anisette, operation: lease.operation, scope: lease.scope,
-            generations: lease.generations, allowedActions: [.export], allowedPurposes: [.providerRegistryExport],
+            generations: lease.generations, allowedActions: [.export], allowedPurposes: [lease.purpose],
             deadline: lease.deadline)
         try exportLeases.claim(lease, authorization: authority, at: clock.now())
         var delivered = false
@@ -1678,7 +1679,7 @@ public actor ProtectedFileStore {
                 delivered = true
             }
         } catch {
-            // A cancellation or readback failure cannot undo the destination's confirmation.
+            // Cancellation after a confirmed handoff cannot undo it.
             if !delivered { throw error }
         }
     }
@@ -1777,6 +1778,15 @@ public actor ProtectedFileStore {
 
     func stageRegistryFile(_ stage: ProtectedFileStage, bytes: Data, authorization: FileScope) async throws -> FileReceipt {
         guard stage.source == .providerRegistryImport || stage.source == .providerRegistryExport else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
+        }
+        return try await stageOwnerFile(stage, bytes: bytes, authorization: authorization)
+    }
+
+    func stageAnisetteHeaderFile(
+        _ stage: ProtectedFileStage, bytes: Data, authorization: FileScope
+    ) async throws -> FileReceipt {
+        guard stage.source == .anisetteHeaderExport else {
             throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
         }
         return try await stageOwnerFile(stage, bytes: bytes, authorization: authorization)
@@ -1932,10 +1942,17 @@ public actor ProtectedFileStore {
             }
             root.stagedReferences[reference.id] = reference
             stageSessionByID[reference.id] = sessionID
-            guard fsync(sessionFD) == 0 else {
-                return try makeReceipt(command, authorization: authorization, .unknown(unknownFailure(stage.operation, stage.scope, errno)))
+            do {
+                guard fsync(sessionFD) == 0 else {
+                    return try makeReceipt(command, authorization: authorization,
+                                           .unknown(unknownFailure(stage.operation, stage.scope, errno)))
+                }
+                return try makeReceipt(command, authorization: authorization, .staged(reference))
+            } catch let failure as Failure where failure.code == .cancelled {
+                // Publication has crossed rename. A cancelled receipt cannot prove that
+                // the candidate is absent, so preserve its exact operation for recovery.
+                throw unknownFailure(stage.operation, stage.scope)
             }
-            return try makeReceipt(command, authorization: authorization, .staged(reference))
         } catch {
             removeTemporary(sessionFD: sessionFD, tempName: tempName)
             throw error
@@ -2226,7 +2243,7 @@ public actor ProtectedFileStore {
             byteCount = next
         }
         switch source {
-        case .identityExport, .providerRegistryImport, .providerRegistryExport:
+        case .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport:
             guard source.directStageOwner == authorization.owner, let ownerBytes else {
                 throw ProtectedFileFailure.make(.userRejected, operation: stage.operation, scope: stage.scope)
             }
@@ -2812,7 +2829,7 @@ public actor ProtectedFileStore {
 
     private func backupPolicy(for source: ProtectedFileSource, root: ProtectedFileRootContext) throws -> Bool {
         switch source {
-        case .artifact, .transfer, .identityExport, .providerRegistryImport, .providerRegistryExport:
+        case .artifact, .transfer, .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport:
             return true
         case .backup:
             return false

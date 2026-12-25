@@ -1641,13 +1641,14 @@ public enum ProtectedFileSource: Hashable, Sendable {
     case identityExport
     case providerRegistryImport
     case providerRegistryExport
+    case anisetteHeaderExport
 
     /// Direct bounded owner stages cannot be resolved through the generic file command.
     @_spi(ProtectedOwnerStaging) public var directStageOwner: ProtectedValueOwner? {
         switch self {
         case .identityExport: .identities
         case .providerRegistryImport: .artifacts
-        case .providerRegistryExport: .anisette
+        case .providerRegistryExport, .anisetteHeaderExport: .anisette
         default: nil
         }
     }
@@ -1682,6 +1683,10 @@ public struct ProtectedFileStage: Hashable, Sendable, CustomStringConvertible, C
         case .providerRegistryImport, .providerRegistryExport:
             let overhead: UInt64 = source == .providerRegistryExport ? 128 : 0
             guard byteCount <= ConfigurationArtifactReadRequest.maximumCandidateBytes + overhead else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        case .anisetteHeaderExport:
+            guard byteCount <= UInt64(AnisetteHeaderSettings.maximumJSONBytes) + 128 else {
                 throw PersistenceContractFailure.invalid(operation, scope: scope)
             }
         case .artifact(let artifact):

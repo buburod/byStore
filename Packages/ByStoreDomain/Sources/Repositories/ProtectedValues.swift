@@ -22,6 +22,7 @@ public enum ProtectedValuePurpose: String, CaseIterable, Codable, Hashable, Send
     case providerChallenge
     case providerState
     case providerRegistryExport
+    case anisetteHeaderExport
     case signingKey
     case identityImportPassword
     case identityCertificateMaterial
@@ -220,6 +221,7 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
         case backupArchive
         case diagnosticsArchive
         case providerRegistry
+        case anisetteHeaderConfiguration
     }
 
     /// Sanitized output is limited to diagnostics; secret-bearing exports require encryption.
@@ -271,7 +273,10 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
         guard explicitConsent else {
             throw ProtectedValueFailure.userRejected()
         }
-        try validateMode()
+        try validateMode(scope: scope)
+        guard purpose != .anisetteHeaderExport || generations.account != nil else {
+            throw ProtectedValueFailure.invalidInput()
+        }
         if requiresPassphrase && passphrase == nil {
             throw ProtectedValueFailure.invalidInput()
         }
@@ -288,7 +293,7 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
         }
     }
 
-    fileprivate func validateMode() throws {
+    fileprivate func validateMode(scope: Scope) throws {
         let ownerPurposeFormatMatches: Bool
         switch purpose {
         case .identityExport, .identityKeyCopy:
@@ -301,6 +306,10 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
             ownerPurposeFormatMatches = owner == .backup && format == .backupArchive
         case .providerRegistryExport:
             ownerPurposeFormatMatches = owner == .anisette && format == .providerRegistry
+        case .anisetteHeaderExport:
+            ownerPurposeFormatMatches = owner == .anisette && format == .anisetteHeaderConfiguration
+                && scope.accountID != nil && scope.teamID == nil && scope.deviceID == nil
+                && scope.appID == nil && scope.sourceID == nil
         case .diagnosticsExport:
             ownerPurposeFormatMatches = owner == .diagnostics && format == .diagnosticsArchive
         default:
@@ -393,7 +402,7 @@ public struct ExportLease: Hashable, Sendable, CustomStringConvertible, CustomDe
         guard expectedProtection.explicitConsent else {
             throw ProtectedValueFailure.userRejected()
         }
-        try expectedProtection.validateMode()
+        try expectedProtection.validateMode(scope: expectedScope)
         guard owner == expectedOwner,
               owner == expectedProtection.owner,
               purpose == expectedProtection.purpose,

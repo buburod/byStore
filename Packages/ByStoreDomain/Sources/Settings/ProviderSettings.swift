@@ -407,6 +407,14 @@ public enum ProviderSettings {
     /// import UI. Alias groups are exact source strings; two aliases for the same field are
     /// rejected instead of being resolved by input order.
     static func validatedServerHeaderMetadata(_ value: SettingValue) throws -> SettingValue {
+        _ = try serverHeaderOverrides(value)
+        return value
+    }
+
+    /// Converts the same allowlisted SET-114 metadata for an explicit M04 editor action.
+    @_spi(ProviderRegistryTransfer) public static func serverHeaderOverrides(
+        _ value: SettingValue
+    ) throws -> ProviderHeaderOverrides {
         guard let map = value.stringMapValue,
               map.entries.count <= 128 else {
             throw ProviderSettingsContractFailure.invalid()
@@ -423,10 +431,10 @@ public enum ProviderSettings {
             }
             overrides.append(ProviderHeaderOverrides.Entry(field: field, value: headerValue))
         }
-        guard (try? ProviderHeaderOverrides(entries: overrides)) != nil else {
+        guard let result = try? ProviderHeaderOverrides(entries: overrides) else {
             throw ProviderSettingsContractFailure.invalid()
         }
-        return value
+        return result
     }
 
     private static func serverHeaderField(forExactKey key: String) -> ProviderOverrideField? {
