@@ -171510,6 +171510,120 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0010-p125-wwrg85m2-t02": {
+      "kind": "execution",
+      "owner": "BST-ACC-0010",
+      "result": "PASS",
+      "revision": "2122b3dfd30b9da20e1413149250b4fa0f49236120f471c56c68de5e58b5dabc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0010",
+      "evidence_id": "BST-ACC-0010-P125-WWRG85M2-T02",
+      "method": "Executed focused host XCTest with the authoritative M02 repository, controlled M03 lifecycle observations and synthetic inputs.",
+      "observation": "Current exact test scope passed: BSTACC0010Tests (6 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "fb189019768f95008fe671d430f2361679788f1894371027615dd7e1991fcde2",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "9f072c5a2ba85644a284dbd4228b00713c02708357c07d7b1557d12224aa01af",
+        "Packages/ByStoreDomain/Tests/BSTCFG0020Tests.swift": "8fb172705261e584d6a4ef354e11c32a39e0240f393e02e37eafed8733fb8c61",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52414456c53833649613a791aa076a701a2b627f97e43ef6b3c481003d2f12a5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "fb358e121282a310a380b2d34578c6aa461df6fed1e56e5fe2ed5508a709610b",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0020PersistenceTests.swift": "0965a7581df980ea23934b12c4ad2373df40a3bbeed0718c6eefc6ff87f6726d",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0026EditorPersistenceTests.swift": "b3520b385886f4ee135e12d0b273d38df5c87ec431035207ea86876e3e9c4eac",
+        "Packages/ByStoreWorkflows/Sources/Accounts/AppleClientHeaderCustomization.swift": "051eeb932f55e7fb1db69e4d9f27cd1d38cd7e771b87ca7432cc080b36bb3724",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationEditorPresentationModes.swift": "6d8f1cf08cf7eb62d92d907cfd1fe9cf791ec68419ba8d004500749afb3aed76",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0026Tests.swift": "4dc8dcc3fa1f8df208434854ba83f2f86c3ff4933eec6e345b946014c0097e25",
+        "Tests/Integration/BSTACC0010Tests.swift": "0895d513ceea620142abe65d89f3761d149587d2730c387d73b1048dc9392efb",
+        "docs/ARCHITECTURE.md": "ae3744d7eca87fa31aaf77d01d0cc8b9abb73dd72fbbabf00acb138b7fb01f7d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0010/T02",
+          "scope": "a0724c275928bde8c781dd14224a1b7e61fb33ddcf10f4cd069f01cc3dfe291d",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0010-p125-wwrg85m2-t03": {
+      "kind": "execution",
+      "owner": "BST-ACC-0010",
+      "result": "PASS",
+      "revision": "2122b3dfd30b9da20e1413149250b4fa0f49236120f471c56c68de5e58b5dabc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0010",
+      "evidence_id": "BST-ACC-0010-P125-WWRG85M2-T03",
+      "method": "Executed focused host XCTest with the authoritative M02 repository, controlled M03 lifecycle observations and synthetic inputs.",
+      "observation": "Current exact test scope passed: BSTACC0010Tests (6 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "fb189019768f95008fe671d430f2361679788f1894371027615dd7e1991fcde2",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "9f072c5a2ba85644a284dbd4228b00713c02708357c07d7b1557d12224aa01af",
+        "Packages/ByStoreDomain/Tests/BSTCFG0020Tests.swift": "8fb172705261e584d6a4ef354e11c32a39e0240f393e02e37eafed8733fb8c61",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52414456c53833649613a791aa076a701a2b627f97e43ef6b3c481003d2f12a5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "fb358e121282a310a380b2d34578c6aa461df6fed1e56e5fe2ed5508a709610b",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0020PersistenceTests.swift": "0965a7581df980ea23934b12c4ad2373df40a3bbeed0718c6eefc6ff87f6726d",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0026EditorPersistenceTests.swift": "b3520b385886f4ee135e12d0b273d38df5c87ec431035207ea86876e3e9c4eac",
+        "Packages/ByStoreWorkflows/Sources/Accounts/AppleClientHeaderCustomization.swift": "051eeb932f55e7fb1db69e4d9f27cd1d38cd7e771b87ca7432cc080b36bb3724",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationEditorPresentationModes.swift": "6d8f1cf08cf7eb62d92d907cfd1fe9cf791ec68419ba8d004500749afb3aed76",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0026Tests.swift": "4dc8dcc3fa1f8df208434854ba83f2f86c3ff4933eec6e345b946014c0097e25",
+        "Tests/Integration/BSTACC0010Tests.swift": "0895d513ceea620142abe65d89f3761d149587d2730c387d73b1048dc9392efb",
+        "docs/ARCHITECTURE.md": "ae3744d7eca87fa31aaf77d01d0cc8b9abb73dd72fbbabf00acb138b7fb01f7d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0010/T03",
+          "scope": "d5d634a8b3794c5037c4ffe8a92468c965afc2e4c54b266b1781bcb094c90cd4",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0010-p125-wwrg85m2-t15": {
+      "kind": "execution",
+      "owner": "BST-ACC-0010",
+      "result": "PASS",
+      "revision": "2122b3dfd30b9da20e1413149250b4fa0f49236120f471c56c68de5e58b5dabc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0010",
+      "evidence_id": "BST-ACC-0010-P125-WWRG85M2-T15",
+      "method": "Executed focused host XCTest with the authoritative M02 repository, controlled M03 lifecycle observations and synthetic inputs.",
+      "observation": "Current exact test scope passed: BSTACC0010Tests (6 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "fb189019768f95008fe671d430f2361679788f1894371027615dd7e1991fcde2",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "9f072c5a2ba85644a284dbd4228b00713c02708357c07d7b1557d12224aa01af",
+        "Packages/ByStoreDomain/Tests/BSTCFG0020Tests.swift": "8fb172705261e584d6a4ef354e11c32a39e0240f393e02e37eafed8733fb8c61",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52414456c53833649613a791aa076a701a2b627f97e43ef6b3c481003d2f12a5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "fb358e121282a310a380b2d34578c6aa461df6fed1e56e5fe2ed5508a709610b",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0020PersistenceTests.swift": "0965a7581df980ea23934b12c4ad2373df40a3bbeed0718c6eefc6ff87f6726d",
+        "Packages/ByStorePersistenceIntegrationTests/Tests/BSTCFG0026EditorPersistenceTests.swift": "b3520b385886f4ee135e12d0b273d38df5c87ec431035207ea86876e3e9c4eac",
+        "Packages/ByStoreWorkflows/Sources/Accounts/AppleClientHeaderCustomization.swift": "051eeb932f55e7fb1db69e4d9f27cd1d38cd7e771b87ca7432cc080b36bb3724",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationEditorPresentationModes.swift": "6d8f1cf08cf7eb62d92d907cfd1fe9cf791ec68419ba8d004500749afb3aed76",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0026Tests.swift": "4dc8dcc3fa1f8df208434854ba83f2f86c3ff4933eec6e345b946014c0097e25",
+        "Tests/Integration/BSTACC0010Tests.swift": "0895d513ceea620142abe65d89f3761d149587d2730c387d73b1048dc9392efb",
+        "docs/ARCHITECTURE.md": "ae3744d7eca87fa31aaf77d01d0cc8b9abb73dd72fbbabf00acb138b7fb01f7d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0010/T15",
+          "scope": "769ad988f2ed5625d31540dcc469f58aba04a66f3a266934688e7273751e253c",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
