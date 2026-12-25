@@ -477,7 +477,8 @@ final class BSTCFG0001Tests: XCTestCase {
         XCTAssertEqual(fixture.current.setting(fixture.settingID)?.value.booleanValue, false)
 
         let task = Task {
-            try schema.validate(
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try schema.validate(
                 try ConfigurationCandidate(
                     scope: fixture.scope,
                     baseSnapshotID: fixture.current.id,
@@ -489,7 +490,6 @@ final class BSTCFG0001Tests: XCTestCase {
                 at: fixture.now
             )
         }
-        task.cancel()
         do {
             _ = try await task.value
             XCTFail("Expected cancellation")

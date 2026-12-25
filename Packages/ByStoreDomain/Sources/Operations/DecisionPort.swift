@@ -7,6 +7,8 @@ public protocol DecisionPort: Sendable {
     func request(_ prompt: AccountLogoutConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// Carries M04's exact transient operator disclosure through the same rendezvous.
     func request(_ prompt: ProviderConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    /// Presents the exact provider reset and the independent ADI and header choices.
+    func request(_ prompt: ADIResetConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// Carries M06's exact PKCS#12 legacy-risk set through the same rendezvous.
     func request(_ prompt: IdentityImportRiskPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// M06's exact protected-export disclosure. Adapters unable to present it must fail closed.
@@ -20,6 +22,10 @@ public protocol DecisionPort: Sendable {
 }
 
 public extension DecisionPort {
+    func request(_ prompt: ADIResetConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw prompt.reset.failure(.unavailable)
+    }
+
     func request(_ prompt: AccountLogoutConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         throw Failure(classification: FailureClassification(domain: .userInteraction, code: .unavailable,
             phase: .awaitingDecision, retry: .userAction, effectCertainty: .unavailable, recoveryAction: .none),

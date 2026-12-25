@@ -44,7 +44,7 @@ extension ScopedVault: ProviderVaultMetadataReading {}
 /// M04's scoped ENT-04 repository. The existing M17 writer owns atomic publication
 /// and the vault owns the protected bytes. This repository performs neither
 /// authentication nor acquisition and never dispatches cleanup from a read.
-actor AnisetteRepository: ResourceOwnerRecoveryPort {
+actor AnisetteRepository: ResourceOwnerRecoveryPort, ADIResetStatePort {
     nonisolated let owner: ProtectedValueOwner = .anisette
     private let store: PrivateStore
     private let schema: StoreSchema
@@ -92,6 +92,13 @@ actor AnisetteRepository: ResourceOwnerRecoveryPort {
         guard snapshot.issue == nil else { throw Self.failure(.unavailable, scope: storage, operation: operation) }
         guard let row = rows.first else { return .absent }
         try row.state.validate(currentScope: scope)
+        if schema.version >= PrivateStore.providerResetWriterSchemaVersion {
+            let resets = try await store.providerResetRecords(scope: storage, schema: schema, expected: snapshot.revision)
+            try check(deadline, scope: storage, operation: operation)
+            guard !resets.contains(where: { $0.receipt == nil && $0.reservation.stateID == row.state.stateID }) else {
+                throw Self.failure(.unavailable, scope: storage, operation: operation)
+            }
+        }
         return .retained(row.state)
     }
 
@@ -189,6 +196,111 @@ actor AnisetteRepository: ResourceOwnerRecoveryPort {
             try await store.reconcileProviderOwnerMutation(mutation.plan, expected: mutation.expectedRevision,
                                                            schema: schema, files: mutation.files)
         }
+    }
+
+    func readReset(_ request: ADIResetRequest) async throws -> ADIResetReadback {
+        try request.validateIdentity()
+        let scope = request.context.scope
+        return try await readPrivateMetadata(scope: scope, operation: request.operation) { [store, schema] in
+            let records = try await store.providerResetRecords(scope: scope, schema: schema)
+            guard let record = records.first(where: { $0.reservation.request.operation.attemptID == request.operation.attemptID }) else {
+                return .absent
+            }
+            guard record.reservation.request == request else { throw request.failure(.staleGeneration) }
+            if let receipt = record.receipt { return .committed(receipt) }
+            return .reserved(record.reservation)
+        }
+    }
+
+    func reserveReset(_ request: ADIResetRequest, decisionID: DecisionID) async throws -> ADIResetReservation {
+        try request.validateEffect(at: clock.now(), wallTime: Date())
+        let scope = request.context.scope
+        let observation = try await readOwnerSnapshot(scope: scope, operation: request.operation)
+        guard let row = try current(request.provider, in: observation, operation: request.operation),
+              row.state.protectedGenerations.account == request.context.generations.account,
+              row.state.protectedGenerations.session == nil
+                || row.state.protectedGenerations.session == request.context.generations.session else {
+            throw request.failure(.staleGeneration)
+        }
+        let reservation = try ADIResetReservation(request: request, decisionID: decisionID, state: row.state)
+        try request.validateEffect(at: clock.now(), wallTime: Date())
+        try await store.reserveProviderReset(reservation, priorOperation: row.operation, providerFingerprint: row.fingerprint,
+                                             in: schema, observed: observation.revision)
+        return reservation
+    }
+
+    func publishReset(
+        _ reservation: ADIResetReservation, drained: ADIResetDrain, settingsID: ConfigSnapshotID?
+    ) async throws {
+        let request = reservation.request
+        let scope = request.context.scope
+        try request.validateEffect(at: clock.now(), wallTime: Date())
+        guard try await readReset(request) == .reserved(reservation) else {
+            throw request.failure(.staleGeneration)
+        }
+        let observation = try await readOwnerSnapshot(scope: scope, operation: request.operation)
+        guard let row = try current(request.provider, in: observation, operation: request.operation),
+              row.state.stateID == reservation.stateID, row.state.scope == request.provider,
+              row.state.revision == request.expectedStateRevision,
+              row.state.protectedGenerations == reservation.protectedGenerations,
+              row.state.adiIdentifierReference == reservation.referencedIdentifier,
+              row.state.adiBlobReference == reservation.referencedADI,
+              row.state.libraryManifestDigest == reservation.libraryManifestDigest else {
+            throw request.failure(.staleGeneration)
+        }
+
+        let replacement = try reservation.nextState(drained: drained)
+        let retainedFiles = observation.bindings.compactMap { binding -> ProtectedFileReference? in
+            guard binding.sourceRecordDigest == row.fingerprint,
+                  binding.sourceRevision == row.rowRevision, binding.operation == row.operation else { return nil }
+            return binding.providerFile
+        }
+        let files = request.retention == .removeAllProviderState ? [] : retainedFiles
+        try validateCommitmentScope(files, existing: retainedFiles, state: replacement, operation: request.operation)
+        try await validateMaterial(replacement, using: observation, operation: request.operation, deadline: request.deadline)
+        let mutation = try await prepared(.upsert(.provider(replacement)), generations: reservation.protectedGenerations,
+            scope: scope, snapshot: observation, replacement: replacement, files: files,
+            operation: request.operation, deadline: request.deadline)
+        let receipt = try ADIResetReceipt(reservation: reservation, drained: drained, settingsID: settingsID,
+                                          storeRevision: observation.revision.successor().value)
+        try request.validateEffect(at: clock.now(), wallTime: Date())
+        let delivered = try await store.commitProviderOwnerMutation(
+            mutation.plan, expectedRevision: mutation.expectedRevision, observed: mutation.observed,
+            files: mutation.files, fileStore: self.files, reset: receipt
+        )
+        if case .unknown(let failure) = delivered.disposition { throw failure }
+    }
+
+    func retireReset(_ receipt: ADIResetReceipt, deadline: MonotonicDeadline) async throws -> ADIRetirementReceipt {
+        try receipt.validateIdentity()
+        let request = receipt.reservation.request
+        let scope = request.context.scope
+        try check(deadline, scope: scope, operation: request.operation)
+        let observation = try await readOwnerSnapshot(scope: scope, operation: request.operation)
+        let records = try await store.providerResetRecords(scope: scope, schema: schema, expected: observation.revision)
+        try check(deadline, scope: scope, operation: request.operation)
+        guard let record = records.first(where: { $0.receipt == receipt }) else { throw request.failure(.staleGeneration) }
+        if let applied = record.retiredRevision {
+            return try ADIRetirementReceipt(reset: receipt, storeRevision: applied)
+        }
+        guard matchesRetirement(record, in: observation) else { throw request.failure(.userRejected) }
+        return try await store.retireProviderReset(receipt, in: schema, observed: observation.revision, deadline: deadline)
+    }
+
+    private func matchesRetirement(_ record: ProviderResetStoreRecord, in observation: ProviderOwnerSnapshot) -> Bool {
+        guard let receipt = record.receipt, observation.issue == nil,
+              !observation.rows.contains(where: { !Set(Self.references($0.state)).isDisjoint(with: record.references) })
+        else { return false }
+        if record.retiredRevision != nil { return true }
+        let prior = receipt.reservation
+        guard let row = observation.rows.first(where: { $0.fingerprint == record.providerFingerprint }),
+              row.state.stateID == prior.stateID, row.state.scope.stateKey == prior.request.provider.stateKey,
+              row.state.revision.rawValue >= receipt.stateRevision.rawValue,
+              row.state.scope.revision.generation.rawValue >= receipt.generation.rawValue else { return false }
+        return prior.request.retention != .retainLastGoodADIUntilReplacement
+            || (row.state.provisioningStatus == .ready
+                && row.state.adiBlobReference != prior.referencedADI
+                && row.state.revision.rawValue > receipt.stateRevision.rawValue)
     }
 
     func inventory(_ request: RecoveryInventoryRequest) async throws -> RecoveryInventoryPage<RecoveryOwnerReference> {
@@ -303,6 +415,48 @@ actor AnisetteRepository: ResourceOwnerRecoveryPort {
 
     func revokeCleanup(_ expected: ResourceCleanupReceipt) async throws -> ResourceCleanupReceipt {
         throw Self.failure(.unavailable, scope: expected.identity.resource.key.partition.scope)
+    }
+
+    /// Only terminal reset evidence may resolve an original hold on an exact ADI
+    /// reference. A retain decision also needs a committed replacement. M17 still
+    /// owns actual hold resolution and physical cleanup.
+    func authorizeHoldResolution(
+        _ request: RecoveryHoldResolutionRequest
+    ) async throws -> RecoveryHoldResolutionApproval {
+        let partition = request.resource.key.partition
+        let scope = partition.scope
+        guard !Task.isCancelled else { throw Self.failure(.cancelled, scope: scope) }
+        guard request.owner == .anisette, partition.family == .anisetteState,
+              case .operation(let operation) = request.subject,
+              case .vault(let reference, let namespaceDigest) = request.resource.reference,
+              reference.owner == .anisette, reference.purpose == .providerState,
+              reference.scope == scope, reference.generations == request.resource.generations,
+              let logical = RecoveryPhysicalResourceIdentity.from(reference) else {
+            throw Self.failure(.userRejected, scope: scope)
+        }
+        let physical = try RecoveryPhysicalResourceIdentity.from(request.resource)
+        let observation = try await readOwnerSnapshot(scope: scope, expected: request.expectedStoreRevision,
+                                                      operation: operation)
+        let records = try await store.providerResetRecords(scope: scope, schema: schema, expected: observation.revision)
+        if Task.isCancelled { throw Self.failure(.cancelled, scope: scope, operation: operation) }
+        let matchingRecords = records.filter { record in
+            record.references.contains(reference)
+                && (operation == record.priorOperation || operation == record.reservation.request.operation)
+        }
+        guard !matchingRecords.isEmpty else { throw Self.failure(.unavailable, scope: scope, operation: operation) }
+        let terminal = try matchingRecords.filter { record in
+            guard matchesRetirement(record, in: observation),
+                  namespaceDigest == (try ScopedVault.recoveryNamespaceDigest(
+                    for: .provider(record.reservation.request.provider.stateKey))) else { return false }
+            if record.retiredRevision != nil { return true }
+            return observation.bindings.filter {
+                ($0.identity == physical || $0.identity == logical) && $0.holder == .anisette
+                    && $0.operation == operation && $0.sourceRecordDigest == record.providerFingerprint
+                    && $0.namespaceMatches(namespaceDigest)
+            }.count == 1
+        }
+        guard terminal.count == 1 else { throw Self.failure(.userRejected, scope: scope, operation: operation) }
+        return try RecoveryHoldResolutionApproval(request: request, approvingOwner: .anisette)
     }
 
     private func prepared(

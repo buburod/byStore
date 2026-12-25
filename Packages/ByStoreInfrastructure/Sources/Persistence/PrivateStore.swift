@@ -124,7 +124,8 @@ public actor PrivateStore {
     static let ownerContinuityWriterSchemaVersion: UInt32 = 14
     /// V15 recognizes the installation-global M04 registry activity and its exact write receipt.
     static let providerRegistryActivityWriterSchemaVersion: UInt32 = 15
-    static let configurationWriterSchemaVersion: UInt32 = providerRegistryActivityWriterSchemaVersion
+    static let providerResetWriterSchemaVersion: UInt32 = 16
+    static let configurationWriterSchemaVersion: UInt32 = providerResetWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -134,6 +135,7 @@ public actor PrivateStore {
             || version == portalCertificateWriterSchemaVersion || version == certificateRevocationWriterSchemaVersion
             || version == accountImportWriterSchemaVersion || version == accountSelectionWriterSchemaVersion
             || version == ownerContinuityWriterSchemaVersion || version == providerRegistryActivityWriterSchemaVersion
+            || version == providerResetWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -734,6 +736,7 @@ public actor PrivateStore {
         let files: [ProtectedFileReference]
         let fileStore: ProtectedFileStore?
         let deadline: MonotonicDeadline
+        let reset: ADIResetReceipt?
     }
 
     private struct PortalAppIDCommitAdmission: Sendable {
@@ -1295,10 +1298,29 @@ public actor PrivateStore {
                    }) {
                     throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
                 }
+                let reset = providerAdmission?.reset
+                if let reset {
+                    let request = reset.reservation.request
+                    guard schema.version >= Self.providerResetWriterSchemaVersion,
+                          let reserved = recovery.providerResets[request.operation.attemptID], reserved.receipt == nil,
+                          reserved.reservation == reset.reservation, request.operation == batch.operation,
+                          request.context.scope == batch.scope,
+                          reset.storeRevision > 0, reset.storeRevision - 1 == storeRevision else {
+                        throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                    }
+                    try reset.validateIdentity()
+                }
+
                 let pendingImportKeys = recovery.accountImports.values.compactMap { record in
                     record.phase == .published ? nil : record.stagedSigningKey.flatMap(RecoveryPhysicalResourceIdentity.from)
                 }
                 for mutation in encodedMutations.mutations where Self.supportsRecoveryProtocol(schema.version) {
+                    if case .provider(let stateID) = mutation.key,
+                       recovery.providerResets.values.contains(where: {
+                           $0.receipt == nil && $0.reservation.stateID == stateID && $0.reservation != reset?.reservation
+                       }) {
+                        throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                    }
                     let existing: OwnerStoreRecord?
                     if let portalValidation {
                         existing = portalValidation.prior.map(OwnerStoreRecord.portalAppID)
@@ -1314,6 +1336,17 @@ public actor PrivateStore {
                             accountGenerationTransition: generationDispatch?.intent,
                             in: context
                         )
+                    }
+                    if let reset {
+                        guard case .provider(let prior)? = existing,
+                              prior.stateID == reset.reservation.stateID,
+                              prior.scope == reset.reservation.request.provider,
+                              prior.revision == reset.reservation.request.expectedStateRevision,
+                              prior.adiIdentifierReference == reset.reservation.referencedIdentifier,
+                              prior.adiBlobReference == reset.reservation.referencedADI,
+                              prior.libraryManifestDigest == reset.reservation.libraryManifestDigest else {
+                            throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+                        }
                     }
                     if let existing {
                         try Self.validateRecoveryAdmission(
@@ -1377,6 +1410,12 @@ public actor PrivateStore {
                                pendingImportKeys.contains { $0.conflicts(with: proposed) }
                            }) {
                             throw AccountRepositoryFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                        }
+                        if case .provider = proposed,
+                           proposedReferences.references.contains(where: { identity in
+                               recovery.retiredProviderReferences.contains { $0.conflicts(with: identity) }
+                           }) {
+                            throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
                         }
                         try Self.validateRecoveryAdmission(
                             proposedReferences,
@@ -1462,6 +1501,19 @@ public actor PrivateStore {
                         accountImportRecord.revision = revision
                         try Self.writeAccountImport(accountImportRecord, in: context)
                     }
+                }
+                if let reset {
+                    let request = reset.reservation.request
+                    let key = ProviderResetStoreRecord.key(for: request.operation.attemptID)
+                    guard let row = try Self.fetchRecoveryRow(key, in: context),
+                          let prior = recovery.providerResets[request.operation.attemptID] else {
+                        throw PrivateStoreFailure.make(.integrityFailure, operation: batch.operation, scope: batch.scope)
+                    }
+                    try Self.writeProviderResetRecord(ProviderResetStoreRecord(
+                        reservation: reset.reservation, priorOperation: prior.priorOperation,
+                        providerFingerprint: prior.providerFingerprint, revision: reset.storeRevision,
+                        receipt: reset, retiredRevision: nil
+                    ), replacing: row, in: context)
                 }
                 if let original = configuration?.registryImport, let fileName = original.registryFileName {
                     try Self.selectRegistryOriginal(
@@ -4487,6 +4539,9 @@ public actor PrivateStore {
         var portalCertificateRecords: [String: PortalCertificateJournalRecord] = [:]
         var accountImports: [UUID: AccountImportRecord] = [:]
         var accountImportDecisionIDs = Set<DecisionID>()
+        var providerResets: [AttemptID: ProviderResetStoreRecord] = [:]
+        var pendingProviderResetIDs = Set<ProviderStateID>()
+        var retiredProviderReferences = Set<RecoveryPhysicalResourceIdentity>()
         var portalEffectIDs = Set<EffectID>()
         var portalClaimIDs = Set<UUID>()
         var revokedSigningKeys: [RecoveryPhysicalResourceIdentity] = []
@@ -4681,6 +4736,21 @@ public actor PrivateStore {
                 result.cleanupRecords[value.stableIdentity] = value
                 if value.phase == .completed {
                     result.completedCleanupIdentities.insert(physical)
+                }
+            case .providerReset:
+                let reset = try RecoveryRecordCodec.decode(ProviderResetStoreRecord.self, from: bytes, kind: kind, key: key)
+                let request = reset.reservation.request
+                try reset.validateIdentity(maximumRevision: storeRevision)
+                guard schema.version >= Self.providerResetWriterSchemaVersion,
+                      key == reset.key, scope == request.context.scope,
+                      generations == reset.reservation.protectedGenerations,
+                      operation == request.operation, reset.revision == revision,
+                      result.providerResets.updateValue(reset, forKey: operation.attemptID) == nil,
+                      reset.receipt != nil || result.pendingProviderResetIDs.insert(reset.reservation.stateID).inserted else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                if reset.retiredRevision != nil {
+                    result.retiredProviderReferences.formUnion(reset.references.compactMap(RecoveryPhysicalResourceIdentity.from))
                 }
             case .providerRegistryActivity:
                 let value = try RecoveryRecordCodec.decode(RegistryActivityRecord.self, from: bytes, kind: kind, key: key)
@@ -7042,7 +7112,7 @@ public actor PrivateStore {
 
     func commitProviderOwnerMutation(
         _ plan: OwnerMutationPlan, expectedRevision: StoreRevision, observed: StoreRevision,
-        files: [ProtectedFileReference], fileStore: ProtectedFileStore?
+        files: [ProtectedFileReference], fileStore: ProtectedFileStore?, reset: ADIResetReceipt? = nil
     ) async throws -> CommitReceipt {
         let changesProvider: Bool
         if case .upsert(.provider) = plan.mutations.first { changesProvider = true } else { changesProvider = false }
@@ -7056,10 +7126,23 @@ public actor PrivateStore {
               }) else {
             throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
         }
+        if let reset {
+            try reset.validateIdentity()
+            let request = reset.reservation.request
+            let revocation = try ADIResetRevocation(request: request, nextGeneration: reset.generation)
+            let replacement = try reset.reservation.nextState(drained: ADIResetDrain(revocation: revocation))
+            guard schema.version >= Self.providerResetWriterSchemaVersion,
+                  plan.operation == request.operation, plan.scope == request.context.scope,
+                  reset.reservation.protectedGenerations == plan.generations,
+                  case .upsert(.provider(let proposed))? = plan.mutations.first, proposed == replacement,
+                  request.retention != .removeAllProviderState || files.isEmpty else {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
+        }
         try observed.validate(schema: schema, scope: Scope(installationID: installationID), generations: ContextGenerations())
         return try await commit(.ownerChanges(plan), expectedRevision: expectedRevision,
             configuration: nil, providerAdmission: ProviderCommitAdmission(
-                storeRevision: observed, files: files, fileStore: fileStore, deadline: plan.deadline
+                storeRevision: observed, files: files, fileStore: fileStore, deadline: plan.deadline, reset: reset
             ))
     }
 
@@ -18768,4 +18851,220 @@ extension PrivateStore {
             cancellation.cancel()
         }
     }
+}
+
+extension PrivateStore {
+    private static func fetchRecoveryRow(_ key: String, in context: NSManagedObjectContext) throws -> NSManagedObject? {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        return rows.first
+    }
+
+    private static func writeProviderResetRecord(
+        _ record: ProviderResetStoreRecord, replacing row: NSManagedObject? = nil, in context: NSManagedObjectContext
+    ) throws {
+        try record.validateIdentity(maximumRevision: record.revision)
+        let request = record.reservation.request
+        let payload = try RecoveryRecordCodec.encode(record, kind: .providerReset, key: record.key)
+        let entity = row ?? NSEntityDescription.insertNewObject(forEntityName: "OwnerRecord", into: context)
+        entity.setValue(record.key, forKey: "keyFingerprint")
+        entity.setValue(Int16.min, forKey: "ownerCode")
+        entity.setValue(RecoveryRecordKind.providerReset.rawValue, forKey: "recordTypeCode")
+        entity.setValue(Int64(1), forKey: "codecVersion")
+        entity.setValue(String(record.revision), forKey: "recordRevision")
+        entity.setValue(try PrivatePersistenceKey.encode(request.context.scope), forKey: "scopeData")
+        entity.setValue(try PrivatePersistenceKey.encode(record.reservation.protectedGenerations), forKey: "generationsData")
+        entity.setValue(try PrivatePersistenceKey.encode(request.operation), forKey: "operationData")
+        entity.setValue(payload, forKey: "payload")
+    }
+
+    func providerResetRecords(
+        scope: Scope, schema: StoreSchema, expected: StoreRevision? = nil
+    ) async throws -> [ProviderResetStoreRecord] {
+        let installation = installationID
+        guard schema.version >= Self.providerResetWriterSchemaVersion, scope.installationID == installation else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let context = try registryActivityContext(installation: installation, schema: schema)
+            let result = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                if let expected {
+                    try expected.validate(schema: schema, scope: Scope(installationID: installation),
+                                          generations: ContextGenerations())
+                    guard expected.value == revision else { throw PrivateStoreFailure.make(.staleGeneration, scope: scope) }
+                }
+                let recovery = try Self.readRecoveryRows(schema: schema, installationID: installation,
+                                                         revision: revision, in: context)
+                return recovery.providerResets.values.filter { $0.reservation.request.context.scope == scope }
+            }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    /// The caller derived the reservation from the exact owner row in `observed`. The
+    /// installation revision CAS fences that read and prevents concurrent authorizations.
+    func reserveProviderReset(
+        _ reservation: ADIResetReservation, priorOperation: OperationIdentity, providerFingerprint: String,
+        in schema: StoreSchema, observed: StoreRevision
+    ) async throws {
+        let request = reservation.request
+        let installation = installationID
+        let scope = request.context.scope
+        try observed.validate(schema: schema, scope: Scope(installationID: installation), generations: ContextGenerations())
+        guard schema.version >= Self.providerResetWriterSchemaVersion,
+              scope.installationID == installation, writerAuthorized else {
+            throw PrivateStoreFailure.make(.userRejected, operation: request.operation, scope: scope)
+        }
+        let gate = PrivateStoreProcessGate.shared
+        let cancellation = ConfigurationGenerationCancellation()
+        try await withTaskCancellationHandler {
+            await gate.acquireAdmissionBarrier()
+            do {
+                let context = try registryActivityContext(installation: installation, schema: schema)
+                try applyFileProtectionIfPresent(phase: .beforeCommit)
+                let clock = self.clock
+                try await context.perform {
+                    context.refreshAllObjects()
+                    func check() throws {
+                        if cancellation.isCancelled { throw request.failure(.cancelled) }
+                        if request.deadline.isExpired(at: clock.now()) || request.context.isExpired(at: Date()) {
+                            throw request.failure(.deadlineExceeded)
+                        }
+                    }
+                    try check()
+                    let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                    guard revision == observed.value else { throw request.failure(.staleGeneration) }
+                    let recovery = try Self.readRecoveryRows(schema: schema, installationID: installation,
+                                                             revision: revision, in: context)
+                    guard recovery.providerResets[request.operation.attemptID] == nil,
+                          !recovery.pendingProviderResetIDs.contains(reservation.stateID) else {
+                        throw request.failure(.unknownOutcome, certainty: .unknown)
+                    }
+                    let record = ProviderResetStoreRecord(reservation: reservation, priorOperation: priorOperation,
+                        providerFingerprint: providerFingerprint, revision: try observed.successor().value,
+                        receipt: nil, retiredRevision: nil)
+                    var saveStarted = false
+                    do {
+                        try Self.writeProviderResetRecord(record, in: context)
+                        try Self.incrementStoreRevision(schema: schema, installationID: installation, in: context)
+                        try check()
+                        saveStarted = true
+                        try context.save()
+                    } catch {
+                        context.rollback()
+                        context.refreshAllObjects()
+                        if saveStarted { throw request.failure(.unknownOutcome, certainty: .unknown) }
+                        throw error
+                    }
+                }
+                await gate.release()
+            } catch {
+                await gate.release()
+                throw error
+            }
+        } onCancel: {
+            cancellation.cancel()
+        }
+    }
+
+    /// Release only the durable owner bindings. The observed revision fences the
+    /// preceding owner readback; existing M17 recovery still owns physical cleanup.
+    func retireProviderReset(
+        _ receipt: ADIResetReceipt, in schema: StoreSchema, observed: StoreRevision, deadline: MonotonicDeadline
+    ) async throws -> ADIRetirementReceipt {
+        try receipt.validateIdentity()
+        let request = receipt.reservation.request
+        let scope = request.context.scope
+        let installation = installationID
+        try observed.validate(schema: schema, scope: Scope(installationID: installation), generations: ContextGenerations())
+        guard schema.version >= Self.providerResetWriterSchemaVersion, writerAuthorized,
+              scope.installationID == installation else { throw request.failure(.userRejected) }
+
+        let gate = PrivateStoreProcessGate.shared
+        let cancellation = ConfigurationGenerationCancellation()
+        return try await withTaskCancellationHandler {
+            await gate.acquireAdmissionBarrier()
+            do {
+                let context = try registryActivityContext(installation: installation, schema: schema)
+                try applyFileProtectionIfPresent(phase: .beforeCommit)
+                let clock = self.clock
+                let result = try await context.perform {
+                    context.refreshAllObjects()
+                    func check() throws {
+                        if cancellation.isCancelled { throw request.failure(.cancelled) }
+                        if deadline.isExpired(at: clock.now()) { throw request.failure(.deadlineExceeded) }
+                    }
+                    try check()
+                    let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                    let recovery = try Self.readRecoveryRows(schema: schema, installationID: installation,
+                                                             revision: revision, in: context)
+                    guard let prior = recovery.providerResets[request.operation.attemptID], prior.receipt == receipt,
+                          let row = try Self.fetchRecoveryRow(prior.key, in: context) else {
+                        throw request.failure(.staleGeneration)
+                    }
+                    if let applied = prior.retiredRevision {
+                        return try ADIRetirementReceipt(reset: receipt, storeRevision: applied)
+                    }
+                    guard revision == observed.value else { throw request.failure(.staleGeneration) }
+                    let bindings = try prior.references.map { reference in
+                        guard let identity = RecoveryPhysicalResourceIdentity.from(reference) else {
+                            throw request.failure(.integrityFailure)
+                        }
+                        let matches = recovery.ownerBindings.filter {
+                            $0.identity == identity && $0.holder == .anisette
+                                && $0.sourceRecordDigest == prior.providerFingerprint
+                                && ($0.operation == prior.priorOperation || $0.operation == request.operation)
+                        }
+                        guard matches.count == 1, let binding = matches.first else {
+                            throw request.failure(.integrityFailure)
+                        }
+                        let key = RecoveryRecordCodec.key(kind: .binding,
+                            identity: "\(binding.sourceRecordDigest):\(binding.identity.stableIdentity)")
+                        guard let bindingRow = try Self.fetchRecoveryRow(key, in: context) else {
+                            throw request.failure(.integrityFailure)
+                        }
+                        return bindingRow
+                    }
+                    let next = try observed.successor().value
+                    let retired = try ADIRetirementReceipt(reset: receipt, storeRevision: next)
+                    var saveStarted = false
+                    do {
+                        for binding in bindings { context.delete(binding) }
+                        try Self.writeProviderResetRecord(ProviderResetStoreRecord(reservation: prior.reservation,
+                            priorOperation: prior.priorOperation, providerFingerprint: prior.providerFingerprint,
+                            revision: next, receipt: receipt, retiredRevision: next), replacing: row, in: context)
+                        try Self.incrementStoreRevision(schema: schema, installationID: installation, in: context)
+                        try check()
+                        saveStarted = true
+                        try context.save()
+                        return retired
+                    } catch {
+                        context.rollback()
+                        context.refreshAllObjects()
+                        if saveStarted { throw request.failure(.unknownOutcome, certainty: .unknown) }
+                        throw error
+                    }
+                }
+                await gate.release()
+                return result
+            } catch {
+                await gate.release()
+                throw error
+            }
+        } onCancel: {
+            cancellation.cancel()
+        }
+    }
+
 }

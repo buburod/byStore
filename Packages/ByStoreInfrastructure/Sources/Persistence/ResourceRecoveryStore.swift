@@ -16,6 +16,7 @@ enum RecoveryRecordKind: Int16, Codable, CaseIterable, Sendable {
     case portalCertificateDispatch = 120
     case accountImport = 121
     case providerRegistryActivity = 122
+    case providerReset = 123
 }
 
 /// A stable key for metadata describing one immutable journal row. Event sequence is part of
@@ -4084,5 +4085,47 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
             ))
         }
         return (try RecoveryInventoryPage(request: request, entries: entries, end: end), scan)
+    }
+}
+
+/// Exact M04 reset evidence in the existing M17 recovery table. The original owner
+/// references remain opaque; neither ADI bytes nor runtime handles become durable here.
+struct ProviderResetStoreRecord: Codable, Hashable, Sendable {
+    let reservation: ADIResetReservation
+    let priorOperation: OperationIdentity
+    let providerFingerprint: String
+    let revision: UInt64
+    let receipt: ADIResetReceipt?
+    let retiredRevision: UInt64?
+
+    var references: [SecretRef] {
+        [reservation.referencedIdentifier, reservation.referencedADI].compactMap { $0 }
+    }
+
+    static func key(for attempt: AttemptID) -> String {
+        RecoveryRecordCodec.key(kind: .providerReset, identity: attempt.rawValue.uuidString.lowercased())
+    }
+
+    var key: String { Self.key(for: reservation.request.operation.attemptID) }
+
+    func validateIdentity(maximumRevision: UInt64) throws {
+        try reservation.validateIdentity()
+        guard revision > 0, revision <= maximumRevision,
+              providerFingerprint.utf8.count == 64,
+              providerFingerprint.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+            throw reservation.request.failure(.integrityFailure)
+        }
+        if let receipt {
+            try receipt.validateIdentity()
+            guard receipt.reservation == reservation else { throw reservation.request.failure(.integrityFailure) }
+            if let retiredRevision {
+                _ = try ADIRetirementReceipt(reset: receipt, storeRevision: retiredRevision)
+                guard retiredRevision == revision else { throw reservation.request.failure(.integrityFailure) }
+            } else {
+                guard receipt.storeRevision == revision else { throw reservation.request.failure(.integrityFailure) }
+            }
+        } else if retiredRevision != nil {
+            throw reservation.request.failure(.integrityFailure)
+        }
     }
 }
