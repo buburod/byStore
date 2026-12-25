@@ -1,0 +1,27 @@
+{
+  "abi": 1,
+  "selection": "RsemuSelection.json",
+  "selectionArchiveSHA256": "f395976ec589f3e6fb5401c9e29e63653a955e24e9b2aff3a17f9610acb23a36",
+  "artifact": "libbystore_m04_engine.a",
+  "header": "ByStoreM04Engine.h",
+  "profile": "Original synthetic AArch64 EL0 execution in an isolated M04 laboratory",
+  "limits": {
+    "guestPageBytes": 4096,
+    "maximumImageRegions": 8,
+    "maximumGuestBytes": 4194304,
+    "maximumStackBytes": 262144,
+    "maximumOutputBytes": 65536,
+    "maximumCallbackPayloadBytes": 65536,
+    "maximumCallbacks": 16,
+    "maximumInstructions": 1000000,
+    "maximumDurationNanoseconds": 250000000,
+    "maximumConcurrentAttempts": 4
+  },
+  "guestCallback": "Explicit call site and continuation. Bounded copy between private guest regions.",
+  "result": "Caller-owned candidate written only after successful guest return, verified scope lifetime and retirement of the private machine.",
+  "targets": {
+    "macosx": {"rust": "aarch64-apple-darwin", "clang": "arm64-apple-macos14.0", "platform": "MACOS", "minimum": "14.0"},
+    "iphoneos": {"rust": "aarch64-apple-ios", "clang": "arm64-apple-ios15.0", "platform": "IOS", "minimum": "15.0"},
+    "iphonesimulator": {"rust": "aarch64-apple-ios-sim", "clang": "arm64-apple-ios15.0-simulator", "platform": "IOSSIMULATOR", "minimum": "15.0"}
+  }
+}

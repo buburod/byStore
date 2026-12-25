@@ -9,12 +9,13 @@
 DerivedData/
 build/
 Build/
-# M04 source inputs and the two reserved producer files. Generated builds stay private.
+# M04 source inputs and build entry points. Generated builds stay private.
 !/Dependencies/AnisetteNative/Build/
 /Dependencies/AnisetteNative/Build/*
 !/Dependencies/AnisetteNative/Build/RsemuSelection.json
 !/Dependencies/AnisetteNative/Build/BuildLocalEngine.sh
 !/Dependencies/AnisetteNative/Build/LocalEngineManifest.json
+!/Dependencies/AnisetteNative/Build/build_local_engine.py
 /dist/
 xcuserdata/
 *.xcuserstate

@@ -188030,6 +188030,102 @@
           "generation": 1
         }
       ]
+    },
+    "p131-wwrg85m2-bst-ani-0004-t03": {
+      "kind": "execution",
+      "owner": "BST-ANI-0004",
+      "result": "PASS",
+      "revision": "955ad3609fe2798289713f60d319e63256abaf597d9ca64da38f3b66a9b07855",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), isolated Rust 1.99.0 and iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0004",
+      "evidence_id": "BST-ANI-0004-P131-WWRG85M2-T03",
+      "method": "Two clean pinned builds; actual current host and 27.3 Simulator standalone executions and target load-command checks.",
+      "observation": "Fifteen identical binaries and libraries. Each executable run passed 32 assertions and 1,024 arithmetic comparisons. Device linked with minimum 15.0.",
+      "sha256": {
+        "Dependencies/AnisetteNative/Build/BuildLocalEngine.sh": "74c399ba6e7cccb2914b168d40da6b48c42d4582a3593f4b093923b25726081f",
+        "Dependencies/AnisetteNative/Build/LocalEngineManifest.json": "ac1727c386eac2805bdcb5dbc84d4fababe8bb8963f1302be1edc49ef0a9d55a",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0004Tests.swift": "f4cf6ce3254bef6b10f404f4e5d92f787b4094ee1fb56515df30258eb8ea82b0",
+        "Dependencies/AnisetteNative/Build/build_local_engine.py": "968d24bffbb8d20577c9359fad4cf644b647a9263f287d16bfda48bb20c466ad",
+        "Dependencies/AnisetteNative/Sources/ByStoreM04Engine.h": "c7375e0fd033f65e168f4af78127cd319f26d9df8cb566275c580c3532c2711e",
+        "Dependencies/AnisetteNative/Sources/LocalEngine.rs": "75eb24e777a237c9323a4e3f4461947e3d90e097ce00222202852164a8131c47",
+        "Dependencies/AnisetteNative/Tests/LocalEngineTests.c": "5e1ed4526a8e6033f3907ac68e367148a40f2851c4103469259694cea15d8172",
+        "Dependencies/AnisetteNative/Build/RsemuSelection.json": "3be0dc4bd1fd8631e8e86176448f747fc443a14602819b30fade4ab7de2bc41e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0004/T03",
+          "scope": "daa2c57c60346696ecca353b2b67e7df823471c29174785af249139b710a7c47",
+          "generation": 1
+        }
+      ]
+    },
+    "p131-wwrg85m2-bst-ani-0004-t07": {
+      "kind": "execution",
+      "owner": "BST-ANI-0004",
+      "result": "PASS",
+      "revision": "955ad3609fe2798289713f60d319e63256abaf597d9ca64da38f3b66a9b07855",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), isolated Rust 1.99.0 and iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0004",
+      "evidence_id": "BST-ANI-0004-P131-WWRG85M2-T07",
+      "method": "Compiled the exact C ABI with the approved SDKs and ran BSTANI0004Tests and the standalone C harness.",
+      "observation": "Exact callbacks and full spans, immutable mappings, checked ranges, bounded instructions and time, concurrent attempts and revocation/drain passed.",
+      "sha256": {
+        "Dependencies/AnisetteNative/Build/BuildLocalEngine.sh": "74c399ba6e7cccb2914b168d40da6b48c42d4582a3593f4b093923b25726081f",
+        "Dependencies/AnisetteNative/Build/LocalEngineManifest.json": "ac1727c386eac2805bdcb5dbc84d4fababe8bb8963f1302be1edc49ef0a9d55a",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0004Tests.swift": "f4cf6ce3254bef6b10f404f4e5d92f787b4094ee1fb56515df30258eb8ea82b0",
+        "Dependencies/AnisetteNative/Build/build_local_engine.py": "968d24bffbb8d20577c9359fad4cf644b647a9263f287d16bfda48bb20c466ad",
+        "Dependencies/AnisetteNative/Sources/ByStoreM04Engine.h": "c7375e0fd033f65e168f4af78127cd319f26d9df8cb566275c580c3532c2711e",
+        "Dependencies/AnisetteNative/Sources/LocalEngine.rs": "75eb24e777a237c9323a4e3f4461947e3d90e097ce00222202852164a8131c47",
+        "Dependencies/AnisetteNative/Tests/LocalEngineTests.c": "5e1ed4526a8e6033f3907ac68e367148a40f2851c4103469259694cea15d8172",
+        "Dependencies/AnisetteNative/Build/RsemuSelection.json": "3be0dc4bd1fd8631e8e86176448f747fc443a14602819b30fade4ab7de2bc41e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0004/T07",
+          "scope": "2afce98cb2531a46ad821c8fe5ae01f3b2cc0a21fde7131f4984ef54a539a304",
+          "generation": 1
+        }
+      ]
+    },
+    "p131-wwrg85m2-bst-ani-0004-t15": {
+      "kind": "execution",
+      "owner": "BST-ANI-0004",
+      "result": "PASS",
+      "revision": "955ad3609fe2798289713f60d319e63256abaf597d9ca64da38f3b66a9b07855",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), isolated Rust 1.99.0 and iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0004",
+      "evidence_id": "BST-ANI-0004-P131-WWRG85M2-T15",
+      "method": "Executed whole-attempt fault, stale, deadline and cancellation cases with exact current synthetic input. Inspected scratch teardown.",
+      "observation": "No failed candidate overwrote a host result. Fresh context, aggregate bounds, scope generation and redacted status behavior passed.",
+      "sha256": {
+        "Dependencies/AnisetteNative/Build/BuildLocalEngine.sh": "74c399ba6e7cccb2914b168d40da6b48c42d4582a3593f4b093923b25726081f",
+        "Dependencies/AnisetteNative/Build/LocalEngineManifest.json": "ac1727c386eac2805bdcb5dbc84d4fababe8bb8963f1302be1edc49ef0a9d55a",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0004Tests.swift": "f4cf6ce3254bef6b10f404f4e5d92f787b4094ee1fb56515df30258eb8ea82b0",
+        "Dependencies/AnisetteNative/Build/build_local_engine.py": "968d24bffbb8d20577c9359fad4cf644b647a9263f287d16bfda48bb20c466ad",
+        "Dependencies/AnisetteNative/Sources/ByStoreM04Engine.h": "c7375e0fd033f65e168f4af78127cd319f26d9df8cb566275c580c3532c2711e",
+        "Dependencies/AnisetteNative/Sources/LocalEngine.rs": "75eb24e777a237c9323a4e3f4461947e3d90e097ce00222202852164a8131c47",
+        "Dependencies/AnisetteNative/Tests/LocalEngineTests.c": "5e1ed4526a8e6033f3907ac68e367148a40f2851c4103469259694cea15d8172",
+        "Dependencies/AnisetteNative/Build/RsemuSelection.json": "3be0dc4bd1fd8631e8e86176448f747fc443a14602819b30fade4ab7de2bc41e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0004/T15",
+          "scope": "8baee652d0eebaf8b85d9644f1814bd01fe052dbab91b2c21eaeccecf11669b6",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
