@@ -23,7 +23,7 @@ struct AccountSwitchVerification: Sendable {
 
 /// M03's owner boundary. The store is the existing M17 writer and no durable
 /// observation is accepted as a live credential or a session lease.
-actor AccountsRepository: ResourceOwnerRecoveryPort {
+actor AccountsRepository: ResourceOwnerRecoveryPort, AccountLogoutSelectionPort {
     nonisolated let owner: ProtectedValueOwner = .accounts
     private let store: PrivateStore
     private let schema: StoreSchema
@@ -275,10 +275,10 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
             selectionRevision: selected.ownerRevision, operation: operation, deadline: deadline)
     }
 
-    /// The local part of logout. The caller owns job drain, the independent retention
-    /// decisions and physical cleanup. This transaction cannot report cleanup success.
+    /// The local part of logout. A scoped logout holds the dependent owner fence through the save.
+    /// The local transaction does not report cleanup success.
     func commitUnselection(
-        _ request: AccountLogoutRequest, decisions: any DecisionPort
+        _ request: AccountLogoutRequest, decisions: any DecisionPort, jobs: (any AccountLogoutDrainPort)? = nil
     ) async throws -> ConfigurationGenerationReceipt {
         let expected = request.context
         try expected.validate(at: clock.now())
@@ -317,12 +317,96 @@ actor AccountsRepository: ResourceOwnerRecoveryPort {
             scope: selected.scope, generations: generations, deadline: expected.deadline,
             mutations: [.upsert(.account(try source.record.signedOut(in: nextGeneration)))])
         let scopedRevision = try await store.revision(for: selected.scope, generations: generations)
+        let retirement = jobs == nil ? nil : try await logoutCredentials(source.record, context: expected, checkpoint: checkpoint)
         let admission = AccountSelectionAdmission(kind: .unselect, source: source.binding, subject: nil,
             authenticationFingerprint: nil,
             commitFingerprint: try PrivateStore.accountSelectionCommitFingerprint(.ownerChanges(plan), expected: scopedRevision, schema: schema),
-            logout: AccountUnselectionApproval(decisionID: answer.requestID.rawValue, retention: request.retention))
+            logout: AccountUnselectionApproval(decisionID: answer.requestID.rawValue, retention: request.retention,
+                retainedCredentials: retirement?.references, credentialCoverageComplete: retirement?.complete))
+        if let jobs {
+            return try await jobs.withDrainedAccountJobs(expected) {
+                try await self.publish(.ownerChanges(plan), expected: scopedRevision, proposed: proposed,
+                    checkpoint: checkpoint, deadline: expected.deadline, accountImport: nil, selection: admission)
+            }
+        }
         return try await publish(.ownerChanges(plan), expected: scopedRevision, proposed: proposed,
             checkpoint: checkpoint, deadline: expected.deadline, accountImport: nil, selection: admission)
+    }
+
+    func commitLogoutSelection(
+        _ request: AccountLogoutRequest, decisions: any DecisionPort, jobs: any AccountLogoutDrainPort
+    ) async throws -> AccountUnselectionReceipt {
+        let receipt = try await commitUnselection(request, decisions: decisions, jobs: jobs)
+        return try Self.logoutReadback(receipt, request: request)
+    }
+
+    private func logoutCredentials(
+        _ record: AccountRecord, context: AccountLogoutContext, checkpoint: ConfigurationGenerationCheckpoint
+    ) async throws -> (references: [SecretRef], complete: Bool) {
+        let scope = try Scope(installationID: record.installationID, accountID: record.reference.accountID)
+        let partition = try RecoveryPartition(family: .accountCredentials, scope: scope, storage: .vault)
+        let view = try ResourceRecoveryView(id: context.operation.attemptID.rawValue, revision: checkpoint.storeRevision,
+                                            deadline: context.deadline)
+        let inventory = try await store.accountCredentialInventory(partition, view: view, schema: schema)
+        let session = context.scope.generations.session
+        let tokens = Set(inventory.entries.compactMap { entry -> SecretRef? in
+            guard case .vault(let reference, _) = entry.resource.reference,
+                  reference.generations.account == context.account.generation,
+                  let session, reference.generations.session == session else { return nil }
+            return reference
+        })
+        // An ambiguous or legacy inventory does not prevent unselection or release credentials.
+        // An exact live token may still be retained even if the historical inventory is incomplete.
+        var references = record.credentialReference.map { [$0] } ?? []
+        if tokens.count == 1, let token = tokens.first {
+            references.append(token)
+        } else if let live = liveSessions[context.account.accountID], live.scope == context.scope,
+                  live.selection == checkpoint.committedReceipts.first(where: { $0.intent.registration.owner == .accounts }) {
+            references.append(live.record.credentialReference)
+        }
+        return (references, !inventory.incomplete && (session == nil || tokens.count == 1))
+    }
+
+    func reconcileLogoutSelection(_ request: AccountLogoutRequest) async throws -> AccountLogoutLocalState {
+        let context = request.context
+        let checkpoint = try await store.configurationGenerationCheckpoint()
+        if let pending = checkpoint.state.pending?.intent, pending.mutationOperation == context.operation {
+            try Self.validateLogoutIntent(pending, request: request)
+            guard !ownerWriteInProgress, handoffCount == 0 else { return .unresolved }
+            let receipt = try await reconcile(context.operation)
+            if receipt.ownerCommit == nil { return .notStarted }
+            return .committed(try Self.logoutReadback(receipt, request: request))
+        }
+        guard let receipt = try await store.accountGenerationReceipt(context.operation) else {
+            return checkpoint.state.pending == nil ? .notStarted : .unresolved
+        }
+        try Self.validateLogoutIntent(receipt.intent, request: request)
+        if receipt.ownerCommit == nil { return .notStarted }
+        return .committed(try Self.logoutReadback(receipt, request: request))
+    }
+
+    private static func validateLogoutIntent(_ intent: ConfigurationGenerationIntent, request: AccountLogoutRequest) throws {
+        let context = request.context
+        guard intent.mutationOperation == context.operation, intent.accountSelection?.kind == .unselect,
+              intent.previous.scope == context.scope.scope, intent.previous.generations == context.scope.generations,
+              intent.previous.ownerRevision == context.selectionRevision,
+              intent.accountSelection?.source?.matches(context.account) == true,
+              intent.accountSelection?.logout?.retention == request.retention else {
+            throw AccountRepositoryFailure.make(.staleGeneration, operation: context.operation, scope: context.scope.scope)
+        }
+    }
+
+    private static func logoutReadback(_ receipt: ConfigurationGenerationReceipt, request: AccountLogoutRequest) throws -> AccountUnselectionReceipt {
+        try validateLogoutIntent(receipt.intent, request: request)
+        let context = request.context
+        guard let witness = receipt.ownerCommit, let accountGeneration = witness.generations.account,
+              let approval = receipt.intent.accountSelection?.logout, let retained = approval.retainedCredentials,
+              let complete = approval.credentialCoverageComplete else {
+            throw AccountRepositoryFailure.make(.unavailable, operation: context.operation, scope: context.scope.scope)
+        }
+        return try AccountUnselectionReceipt(request: request, selectionRevision: receipt.intent.proposed.ownerRevision,
+            accountGeneration: accountGeneration, sessionGeneration: witness.generations.session,
+            retainedCredentials: retained, credentialCoverageComplete: complete, storeRevision: witness.storeRevision)
     }
 
     func lease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease {

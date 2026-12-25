@@ -79,6 +79,9 @@ struct AccountSelectionRow: Codable, Hashable, Sendable {
 struct AccountUnselectionApproval: Codable, Hashable, Sendable {
     let decisionID: UUID
     let retention: LogoutRetention
+    // Older unselection witnesses did not bind any credential disposition.
+    var retainedCredentials: [SecretRef]? = nil
+    var credentialCoverageComplete: Bool? = nil
 }
 
 /// The source selection and the affected account's own prior row are independent.

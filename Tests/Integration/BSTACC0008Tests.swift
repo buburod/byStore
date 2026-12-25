@@ -6,7 +6,7 @@ import XCTest
 
 final class BSTACC0008Tests: XCTestCase {
     func testArchivedSwitchBackProbeAdmitsNewSessionAndRejectsObsoleteLease() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let a = try f.candidate(account: 1, revision: 1, generation: 1, session: 1, attempt: 1)
         let b = try f.candidate(account: 2, revision: 1, generation: 1, session: 1, attempt: 2)
         let aReplacement = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
@@ -35,7 +35,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testIndependentAtoBtoCtoAWithFreeTeamAndFrozenJobs() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let a = try f.candidate(account: 1, revision: 1, generation: 5, session: 4, team: 3, attempt: 1)
         let b = try f.candidate(account: 2, revision: 1, generation: 90, session: 91, team: 92, attempt: 2)
         let c = try f.candidate(account: 3, revision: 1, generation: 2, session: 1, team: 1, attempt: 3)
@@ -71,7 +71,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testStaleSourceDestinationAndSelectionRevisionsFailBeforeAuthentication() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let next = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         let staleA = AccountReference(accountID: a.scope.accountID, revision: AccountRecordRevision(rawValue: 9),
@@ -99,7 +99,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testWrongIdentityAndRejectedAuthenticationKeepPreviousAuthority() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let next = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         let request = try f.request(from: b, to: .existing(a.account.reference), selection: 2, candidate: next)
@@ -126,7 +126,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testSelectedAccountCannotBeRebasedOnItsOwnObsoleteSessionOrTeamGeneration() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let a = try f.candidate(account: 1, revision: 1, generation: 4, session: 5, team: 3, attempt: 1)
         let b = try f.candidate(account: 2, revision: 1, generation: 1, session: 1, attempt: 2)
         _ = try await f.activate(a, selection: 1)
@@ -144,7 +144,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testCrossAccountSelectionWithoutScopedDrainCannotPublish() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let a = try f.candidate(account: 1, revision: 1, generation: 1, session: 1, attempt: 1)
         let b = try f.candidate(account: 2, revision: 1, generation: 1, session: 1, attempt: 2)
         _ = try await f.activate(a, selection: 1)
@@ -155,7 +155,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testConcurrentSwitchesAndInvalidationRejectSuspendedReplacements() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let back = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         let c = try f.candidate(account: 3, revision: 1, generation: 1, session: 1, attempt: 4)
@@ -191,7 +191,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testCancellationBeforePublicationAndDrainFailureLeaveSourceSelected() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let back = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         let request = try f.request(from: b, to: .existing(a.account.reference), selection: 2, candidate: back)
@@ -213,7 +213,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testCancellationAfterSavePreservesCommittedReplacement() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let back = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         await f.store.afterAccountSelectionSaveForTesting { withUnsafeCurrentTask { $0?.cancel() } }
@@ -229,7 +229,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testTransactionalFailureRollsBackBothSelectionAndTargetBindings() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let back = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         await f.store.armAccountSelectionPublicationFaultForTesting(.failAfterFirstMutation)
@@ -247,7 +247,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testUnknownCommitAndRestartReadBackExactSelectionWithoutLiveProof() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let back = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         await f.store.armAccountSelectionPublicationFaultForTesting(.unknownAfterSave)
@@ -256,7 +256,7 @@ final class BSTACC0008Tests: XCTestCase {
         }
         await expect(.unavailable) { try await f.owner.lease(b.scope, purpose: .portalRead) }
         try await f.store.close()
-        let reopened = try await Fixture.open(storage: f.storage)
+        let reopened = try await BSTAccountContinuityFixture.open(storage: f.storage)
         let exact = try await reopened.owner.reconcile(back.plan.operation)
         XCTAssertNotNil(exact.ownerCommit)
         XCTAssertEqual(exact.intent.proposed.scope, back.scope.scope)
@@ -269,7 +269,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testRestartWithUnstartedSelectionClosesOnlyExactPendingAttempt() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let back = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         await f.store.armFaultForTesting(.unknownAfterSave)
@@ -279,7 +279,7 @@ final class BSTACC0008Tests: XCTestCase {
         let pending = try await f.store.configurationGenerationCheckpoint().state.pending
         XCTAssertEqual(pending?.phase, .pending)
         try await f.store.close()
-        let reopened = try await Fixture.open(storage: f.storage)
+        let reopened = try await BSTAccountContinuityFixture.open(storage: f.storage)
         await expect(.unavailable) { try await reopened.owner.reconcile(f.operation(4)) }
         let stopped = try await reopened.owner.reconcile(back.plan.operation)
         XCTAssertNil(stopped.ownerCommit)
@@ -289,7 +289,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testInactiveRetirementKeepsCurrentLeaseAndRetainedAccountMaterial() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let initial = try await f.owner.lease(b.scope, purpose: .portalRead)
         let attempt = f.operation(3)
@@ -316,7 +316,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testConcurrentConfigurationCASPreventsStaleSelectionAndPendingIntentFencesSaves() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let back = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         let request = try f.request(from: b, to: .existing(a.account.reference), selection: 2, candidate: back)
@@ -348,7 +348,7 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testSwitchPreservesInstalledHistorySigningIdentityAndEachProviderBinding() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let aProvider = try f.provider(a.scope, ordinal: 1)
         let bProvider = try f.provider(b.scope, ordinal: 2)
@@ -398,12 +398,12 @@ final class BSTACC0008Tests: XCTestCase {
         let oldSchema = try storage.makeSchema(version: PrivateStore.accountImportWriterSchemaVersion, minimumReadableVersion: 1)
         let oldStore = storage.makeStore()
         guard case .ready = try await oldStore.open(oldSchema) else { return XCTFail("V12 fixture did not open") }
-        let old = Fixture(store: oldStore, storage: storage, schema: oldSchema,
+        let old = BSTAccountContinuityFixture(store: oldStore, storage: storage, schema: oldSchema,
                           owner: AccountsRepository(store: oldStore, schema: oldSchema, clock: storage.clock))
         let a = try old.candidate(account: 1, revision: 1, generation: 7, session: 4, attempt: 1)
         let original = try await old.activate(a, selection: 1)
         try await oldStore.close()
-        let migrated = try await Fixture.open(storage: storage)
+        let migrated = try await BSTAccountContinuityFixture.open(storage: storage)
         let selection = try await migrated.selection()
         XCTAssertEqual(selection, original)
         let originalAccount = try await migrated.owner.account(a.account.reference, scope: a.scope)
@@ -447,18 +447,18 @@ final class BSTACC0008Tests: XCTestCase {
     }
 }
 
-private struct Fixture: Sendable {
+struct BSTAccountContinuityFixture: Sendable {
     let store: PrivateStore
     let storage: PST0001StoreFixture
     let schema: StoreSchema
     let owner: AccountsRepository
 
-    static func open(storage supplied: PST0001StoreFixture? = nil) async throws -> Fixture {
+    static func open(storage supplied: PST0001StoreFixture? = nil) async throws -> BSTAccountContinuityFixture {
         let storage = try supplied ?? PST0001StoreFixture()
         let schema = try storage.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
         let store = storage.makeStore()
         guard case .ready = try await store.open(schema) else { throw AccountRepositoryFailure.make(.unavailable) }
-        return Fixture(store: store, storage: storage, schema: schema,
+        return BSTAccountContinuityFixture(store: store, storage: storage, schema: schema,
                        owner: AccountsRepository(store: store, schema: schema, clock: storage.clock))
     }
 
@@ -684,7 +684,7 @@ private actor SwitchGate {
 
 extension BSTACC0008Tests {
     func testLogoutUnselectionRetainsOwnersAcrossReopenAndRequiresFreshAuthentication() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let (a, b) = try await f.seedTwo()
         let provider = try f.provider(b.scope, ordinal: 3)
         let providerScope = try provider.scope.protectedStorageScope()
@@ -718,7 +718,7 @@ extension BSTACC0008Tests {
         await expect(.staleGeneration) { try await f.owner.commitUnselection(request, decisions: decisions) }
         try await f.store.close()
 
-        let reopened = try await Fixture.open(storage: f.storage)
+        let reopened = try await BSTAccountContinuityFixture.open(storage: f.storage)
         let exact = try await reopened.owner.reconcile(operation)
         XCTAssertEqual(exact, receipt)
         let restored = try await reopened.owner.restore(b.session.reference, scope: b.scope)
@@ -750,7 +750,7 @@ extension BSTACC0008Tests {
     }
 
     func testLogoutRejectsDifferentSessionAndAConfigurationCommitDuringConsent() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let a = try f.candidate(account: 1, revision: 1, generation: 1, session: 1, attempt: 1)
         _ = try await f.activate(a, selection: 1)
         let frozen = try await f.owner.prepareLogout(a.account.reference, operation: f.operation(3), deadline: f.storage.deadline)
@@ -778,7 +778,7 @@ extension BSTACC0008Tests {
     }
 
     func testLogoutRollbackAndUnknownOutcomeReconcileTheExactAttempt() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let a = try f.candidate(account: 1, revision: 1, generation: 1, session: 1, attempt: 1)
         _ = try await f.activate(a, selection: 1)
         let failed = try await f.owner.prepareLogout(a.account.reference, operation: f.operation(2), deadline: f.storage.deadline)
@@ -800,7 +800,7 @@ extension BSTACC0008Tests {
         }
         await expect(.unavailable) { try await f.owner.lease(a.scope, purpose: .portalRead) }
         try await f.store.close()
-        let reopened = try await Fixture.open(storage: f.storage)
+        let reopened = try await BSTAccountContinuityFixture.open(storage: f.storage)
         let reconciled = try await reopened.owner.reconcile(uncertain.operation)
         XCTAssertNotNil(reconciled.ownerCommit)
         XCTAssertNil(reconciled.intent.proposed.scope.accountID)
@@ -839,7 +839,7 @@ private actor LogoutDecisions: DecisionPort {
 
 extension BSTACC0008Tests {
     func testProviderLogicalKeyRejectsDuplicateWithoutDisplacingOriginal() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let previous = try f.storage.providerRecord()
         let duplicate = try ProviderStateSnapshot(
             stateID: ProviderStateID(rawValue: PST0001StoreFixture.uuid(65)),
@@ -867,7 +867,7 @@ extension BSTACC0008Tests {
     }
 
     func testAdmittedDeviceGenerationAdvancesStableRowAndRejectsRegression() async throws {
-        let f = try await Fixture.open()
+        let f = try await BSTAccountContinuityFixture.open()
         let device = DeviceID(rawValue: PST0001StoreFixture.uuid(76))
         let install = try Scope(installationID: f.storage.installationID)
         let scope = try Scope(installationID: f.storage.installationID, deviceID: device)
@@ -921,7 +921,7 @@ extension BSTACC0008Tests {
     }
 
     private func deviceDispatch(
-        _ f: Fixture, authority: ContinuityDeviceReadback, token: UUID,
+        _ f: BSTAccountContinuityFixture, authority: ContinuityDeviceReadback, token: UUID,
         from previous: ConfigurationGenerationOwnerState, to proposed: ConfigurationGenerationOwnerState, attempt: UInt8
     ) async throws -> ConfigurationGenerationDispatch {
         let checkpoint = try await f.store.configurationGenerationCheckpoint()
@@ -937,7 +937,7 @@ extension BSTACC0008Tests {
     }
 
     private func deviceBatch(
-        _ f: Fixture, record: DeviceIdentitySnapshot, state: ConfigurationGenerationOwnerState, attempt: UInt8
+        _ f: BSTAccountContinuityFixture, record: DeviceIdentitySnapshot, state: ConfigurationGenerationOwnerState, attempt: UInt8
     ) throws -> OwnerMutationBatch {
         .ownerChanges(try OwnerMutationPlan(
             id: PST0001StoreFixture.uuid(200 + attempt), owner: .devices, operation: f.operation(attempt),
