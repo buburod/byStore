@@ -1320,7 +1320,7 @@ The exact identity, normalization, import, M04 ownership and M17 persistence rul
   host syntax and over-bound input; it preserves path and query semantics that may be server-defined. It never uses
   Foundation URL canonicalization for identity. Hosts matching one or more dot-separated `[0-9]+` or `0[xX][0-9A-Fa-f]+` components are accepted only as strict
   four-octet decimal IPv4; other such forms are rejected rather than exposed to platform-dependent numeric-host
-  interpretation. The entire endpoint is sensitive and always redacted. An endpoint must not embed credentials; the normalizer cannot prove arbitrary opaque path/query
+  interpretation. Complete endpoints remain redacted in diagnostics. An endpoint must not embed credentials; the normalizer cannot prove arbitrary opaque path/query
   text is credential-free. Such URL-embedded authentication is unsupported; M04 consent must bind the exact endpoint
   digest and registry revision, and a service that needs credentials requires a separately approved protected
   credential contract.
@@ -1331,6 +1331,18 @@ The exact identity, normalization, import, M04 ownership and M17 persistence rul
   original file remains an M08-owned retained artifact when its lifecycle requires preservation; `oda` remains in
   that opaque source artifact and is never activated or imported into a provider row. Without the original-owner
   reader/retention authority, that import path stays unavailable.
+* The owner authorizes SideStore-compatible ordinary JSON registry transfer to user-selected Files and
+  supported system sharing. The explicit export action and selected destination are sufficient consent.
+  M04 classifies each row using the provider registry contract. A private endpoint makes the complete
+  list eligible only for a separately admitted encrypted recipient and the existing M17 export lease.
+  A list with recognizable embedded credentials is ineligible for either path. Ordinary and protected
+  registry formats never copy account fields, headers, ADI or raw original files. The complete export
+  keeps every row and preserves visibility in a compatible extension.
+* M04 retains independent installation-scoped sync activity. The M17 V15 writer recognizes its bounded
+  owner record. A retained import saves the selected M08 reference and display name in the same store
+  transaction as M02's registry and SET-103. Exact replay requires the original operation and retention
+  receipt. These writes do not acquire, activate or select a provider.
+
 * M04 alone owns selected provider, explicit consent, activation, acquisition and account-scoped ADI state. Registry
   insertion, edits, import, hiding or deletion do not auto-select, switch, fall back, rekey ADI or erase retained
   material. Hiding/removing an active provider invalidates its usability and requires explicit reselection and

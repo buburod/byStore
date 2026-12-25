@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,062 staged task edges** (2570 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 226 DRAFT, 46 READY, 0 IN_PROGRESS, 126 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 226 DRAFT, 45 READY, 0 IN_PROGRESS, 127 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 60 NOT_RUN, 0 IN_PROGRESS, 38 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 38.
 
-42 committed historical positions. 46 tasks are READY. 46 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 45 tasks are READY. 45 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -167,7 +167,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 124 | [BST-ACC-0009](tasks-039-079.md#bst-acc-0009) | [RUN-032](execution.md#run-032) | Logout retention | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 125 | [BST-ACC-0010](tasks-039-079.md#bst-acc-0010) | [RUN-032](execution.md#run-032) | Apple client header customization | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 126 | [BST-ANI-0001](tasks-039-079.md#bst-ani-0001) | [RUN-033](execution.md#run-033) | Implement Anisette owner repository and lifecycle | M04 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 127 | [BST-ANI-0009](tasks-080-119.md#bst-ani-0009) | [RUN-034](execution.md#run-034) | Anisette registry and offline list | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 127 | [BST-ANI-0009](tasks-080-119.md#bst-ani-0009) | [RUN-034](execution.md#run-034) | Anisette registry and offline list | M04 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 128 | [BST-ANI-0010](tasks-080-119.md#bst-ani-0010) | [RUN-034](execution.md#run-034) | Anisette header customization | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 129 | [BST-ANI-0011](tasks-080-119.md#bst-ani-0011) | [RUN-034](execution.md#run-034) | ADI reset and retention | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 130 | [BST-ANI-0002](tasks-039-079.md#bst-ani-0002) | [RUN-035](execution.md#run-035) | Separate remote Anisette models/client from unconditional native products | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
@@ -310,7 +310,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 267 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 268 | [BST-DEV-0027](tasks-158-196.md#bst-dev-0027) | [RUN-101](execution.md#run-101) | tvOS file transfer | M10 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 269 | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [RUN-102](execution.md#run-102) | Conditional source flavor validation | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 270 | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [RUN-103](execution.md#run-103) | Provider trust, state and mode regressions | M04 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |
+| 270 | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [RUN-103](execution.md#run-103) | Provider trust, state and mode regressions | M04 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | WAITING | N/A | N/A |
 | 271 | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | [RUN-103](execution.md#run-103) | Catalog schema, identity and update regressions | M09 | DRAFT | NOT_RUN | false | 10 | NOT_RUN | WAITING | N/A | N/A |
 | 272 | [BST-DIA-0015](tasks-274-313.md#bst-dia-0015) | [RUN-104](execution.md#run-104) | Console and widget log analysis | M18 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 273 | [BST-VAL-0007](tasks-314-351.md#bst-val-0007) | [RUN-105](execution.md#run-105) | Qualify chosen distribution channel and installation terms | M01 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
@@ -344,7 +344,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |
 | 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
-| 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
+| 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 10 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 7 | NOT_RUN | WAITING | N/A | N/A |
 | 307 | [BST-APP-0051](tasks-001-038.md#bst-app-0051) | [RUN-131](execution.md#run-131) | Compose identity and provisioning behind the scoped Portal facade | M01 | DRAFT | NOT_RUN | false | 15 | NOT_RUN | N/A | N/A | N/A |

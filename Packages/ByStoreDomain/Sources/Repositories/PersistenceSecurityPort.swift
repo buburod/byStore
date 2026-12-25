@@ -1639,6 +1639,18 @@ public enum ProtectedFileSource: Hashable, Sendable {
     /// M06 supplies an encrypted identity container directly to the existing protected-file
     /// adapter. The ordinary file-command path cannot resolve this source.
     case identityExport
+    case providerRegistryImport
+    case providerRegistryExport
+
+    /// Direct bounded owner stages cannot be resolved through the generic file command.
+    @_spi(ProtectedOwnerStaging) public var directStageOwner: ProtectedValueOwner? {
+        switch self {
+        case .identityExport: .identities
+        case .providerRegistryImport: .artifacts
+        case .providerRegistryExport: .anisette
+        default: nil
+        }
+    }
 }
 
 public struct ProtectedFileStage: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -1665,6 +1677,11 @@ public struct ProtectedFileStage: Hashable, Sendable, CustomStringConvertible, C
         switch source {
         case .identityExport:
             guard byteCount <= 8 * 1024 * 1024 else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+        case .providerRegistryImport, .providerRegistryExport:
+            let overhead: UInt64 = source == .providerRegistryExport ? 128 : 0
+            guard byteCount <= ConfigurationArtifactReadRequest.maximumCandidateBytes + overhead else {
                 throw PersistenceContractFailure.invalid(operation, scope: scope)
             }
         case .artifact(let artifact):

@@ -2,6 +2,8 @@ import Combine
 import Dispatch
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
+import UIKit
 import ByStoreDomain
 import ByStoreWorkflows
 
@@ -9,6 +11,10 @@ struct ProviderSettingsView: View {
     @StateObject private var model: ProviderSettingsPresentationModel
     @State private var newProviderName = ""
     @State private var newProviderEndpoint = ""
+    @State private var registryExportTask: Task<Void, Never>?
+    @State private var exportingRegistry = false
+    @State private var registryDocument: ProviderRegistryDocument?
+    @State private var sharingRegistry: ProviderRegistryShare?
 
     init(dependencies: ProviderSettingsPresentationDependencies) {
         _model = StateObject(wrappedValue: ProviderSettingsPresentationModel(dependencies: dependencies))
@@ -95,6 +101,10 @@ struct ProviderSettingsView: View {
                     Button("Discard edits", action: registryActions.discard)
                         .disabled(!model.hasRegistryEdits || model.registryBusy)
                 }
+                Button("Export registry to Files") { prepareRegistryTransfer(sharing: false) }
+                    .disabled(registryExportTask != nil || model.registryObservation == nil)
+                Button("Share registry") { prepareRegistryTransfer(sharing: true) }
+                    .disabled(registryExportTask != nil || model.registryObservation == nil)
                 if let message = model.registryMessage {
                     Text(message).font(.footnote).accessibilityIdentifier("provider-registry-status")
                 }
@@ -166,6 +176,20 @@ struct ProviderSettingsView: View {
             Button("Keep editing", role: .cancel, action: keepEditingProviderSwitch)
         } message: {
             Text("The candidate is not saved. Changing providers requires an explicit discard decision.")
+        }
+        .fileExporter(isPresented: $exportingRegistry, document: registryDocument,
+                      contentType: .json, defaultFilename: "anisette-servers.json") { result in
+            registryDocument = nil
+            if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
+                model.reportRegistryFileExportFailure()
+            }
+        }
+        .sheet(item: $sharingRegistry) { transfer in
+            ProviderRegistryActivityView(file: transfer.file)
+        }
+        .onDisappear {
+            registryExportTask?.cancel()
+            registryExportTask = nil
         }
         .accessibilityIdentifier("provider-settings-screen")
     }
@@ -284,6 +308,21 @@ struct ProviderSettingsView: View {
         }
     }
 
+    @MainActor
+    private func prepareRegistryTransfer(sharing: Bool) {
+        guard registryExportTask == nil else { return }
+        registryExportTask = Task { @MainActor in
+            defer { if !Task.isCancelled { registryExportTask = nil } }
+            guard let file = await model.prepareOrdinaryRegistryExport(), !Task.isCancelled else { return }
+            if sharing {
+                sharingRegistry = ProviderRegistryShare(file: file)
+            } else {
+                registryDocument = ProviderRegistryDocument(bytes: file.bytes)
+                exportingRegistry = true
+            }
+        }
+    }
+
     @ViewBuilder
     private func registryRow(_ row: ProviderRegistryEntry) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -373,4 +412,43 @@ struct ProviderSettingsView: View {
         case .cleanupRecoveryRequired: "Cleanup recovery required"
         }
     }
+}
+
+
+private struct ProviderRegistryDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let bytes: Data
+
+    init(bytes: Data) { self.bytes = bytes }
+
+    init(configuration: ReadConfiguration) throws {
+        // This document is export-only. Imports go through the scoped owner and bounded parser.
+        throw CocoaError(.fileReadUnsupportedScheme)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: bytes)
+    }
+}
+
+private struct ProviderRegistryShare: Identifiable {
+    let id = UUID()
+    let file: ProviderRegistryJSON
+}
+
+private struct ProviderRegistryActivityView: UIViewControllerRepresentable {
+    let file: ProviderRegistryJSON
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let provider = NSItemProvider()
+        provider.suggestedName = "anisette-servers.json"
+        let bytes = file.bytes
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.json.identifier, visibility: .all) { completion in
+            completion(bytes, nil)
+            return nil
+        }
+        return UIActivityViewController(activityItemsConfiguration: UIActivityItemsConfiguration(itemProviders: [provider]))
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

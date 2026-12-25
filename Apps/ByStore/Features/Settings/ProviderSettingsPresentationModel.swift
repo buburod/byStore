@@ -530,6 +530,29 @@ final class ProviderSettingsPresentationModel: ObservableObject {
         registryMessage = "Unsaved registry edits were discarded."
     }
 
+    func prepareOrdinaryRegistryExport() async -> ProviderRegistryJSON? {
+        guard let observed = registryObservation, let scope = try? SettingScope(identity: observed.savedID.scope) else { return nil }
+        let lifetime = lifetimeID
+        do {
+            let saved = try await dependencies.configuration.snapshot(scope)
+            guard !Task.isCancelled, isCurrent(lifetime), registryObservation?.savedID == saved.id,
+                  saved.id == observed.savedID, let registry = saved.providerRegistry else { return nil }
+            let export = try ProviderSettings.ordinaryRegistryExport(registry)
+            registryMessage = nil
+            return export
+        } catch {
+            guard !Task.isCancelled, isCurrent(lifetime), registryObservation?.savedID == observed.savedID else { return nil }
+            registryMessage = (error as? Failure)?.code == .userRejected
+                ? "This registry contains private endpoints and requires a protected transfer."
+                : Self.message(for: error)
+            return nil
+        }
+    }
+
+    func reportRegistryFileExportFailure() {
+        registryMessage = "The registry file could not be saved."
+    }
+
     func saveRegistry() {
         guard canSaveRegistry, !editorBusy,
               let baseID = registryDraftBaseID,

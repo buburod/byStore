@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 @_spi(PrivateStore) import ByStoreDomain
 
@@ -106,7 +107,7 @@ public struct ConfigurationRetainedReferenceInventoryPage: Hashable, Sendable,
 /// M02's durable owner implementation.  The repository owns orchestration around the existing
 /// M17 private store; it does not introduce a second database, a new Domain model, or an effect
 /// executor for owner settings.
-public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersistencePort {
+public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M01LaunchStatePersistencePort {
     public typealias CurrentGenerations = @Sendable (SettingScope) async throws -> ContextGenerations
 
     private struct SnapshotSubscription {
@@ -613,6 +614,7 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
                 ),
                 retained.operation == operation,
                 retained.artifact == importCandidate.artifact,
+                retained.registryFileName == importCandidate.registryFileName,
                 retained.state == .retained else {
                     // A snapshot row without its owner-issued retention receipt is not a
                     // complete import commit. Do not reinterpret a partial or forged row as a
@@ -695,6 +697,7 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
                 deadline: deadline,
                 retainedReference: preparedRetention?.reference
             )
+            let registryFiles = preparedRetention?.reader as? ProviderRegistryFileAccess
             mutationSubmitted = true
             let receipt = try await generationFence.withExclusiveMutation(
                 scope: scope.identity,
@@ -707,7 +710,7 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
                     expectedRevision: expectedStoreRevision,
                     observedStoreRevision: observedStoreRevision,
                     requestDigest: requestDigest,
-                    applicationMetadataOnly: allowsM01LaunchState
+                    applicationMetadataOnly: allowsM01LaunchState, registryFiles: registryFiles
                 )
             }
             switch receipt.disposition {
@@ -897,33 +900,45 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
             guard lease.protectedFile.operation == operation else {
                 throw ConfigurationRepositoryFailure.stale(operation: operation.operationID, scope: scope.identity)
             }
-            let candidate = try await reader.readCandidate(lease)
-            try lease.validate(request: request, at: clock.now())
-            guard candidate.scope == scope,
-                  candidate.baseSnapshotID == current.id,
-                  let candidateContext = candidate.context,
-                  candidateContext.operationID == operation.operationID,
-                  candidateContext.scope == scope.identity,
-                  candidateContext.generations == generations,
-                  candidateContext.configurationRevision == current.revision else {
-                throw ConfigurationRepositoryFailure.stale(
-                    operation: operation.operationID,
-                    scope: scope.identity
+            if candidateReference.registryFileName != nil {
+                let (draft, coalescedRows) = try await providerRegistryDraft(
+                    reader: reader, lease: lease, request: request,
+                    current: current, context: plan.validation.context
                 )
-            }
-            let validation = try settingSchema.validate(
-                candidate,
-                against: current,
-                expectedRevision: current.revision.rawValue,
-                currentGenerations: generations,
-                at: Date()
-            )
-            guard validation.isValid,
-                  validation.normalizedChanges == plan.validation.changes else {
-                throw ConfigurationRepositoryFailure.stale(
-                    operation: operation.operationID,
-                    scope: scope.identity
+                guard plan.providerRegistryCandidate == draft.providerRegistry,
+                      plan.validation.changes == draft.changes,
+                      candidateReference.coalescedRegistryRows == coalescedRows else {
+                    throw ConfigurationRepositoryFailure.stale(operation: operation.operationID, scope: scope.identity)
+                }
+            } else {
+                let candidate = try await reader.readCandidate(lease)
+                try lease.validate(request: request, at: clock.now())
+                guard candidate.scope == scope,
+                      candidate.baseSnapshotID == current.id,
+                      let candidateContext = candidate.context,
+                      candidateContext.operationID == operation.operationID,
+                      candidateContext.scope == scope.identity,
+                      candidateContext.generations == generations,
+                      candidateContext.configurationRevision == current.revision else {
+                    throw ConfigurationRepositoryFailure.stale(
+                        operation: operation.operationID,
+                        scope: scope.identity
+                    )
+                }
+                let validation = try settingSchema.validate(
+                    candidate,
+                    against: current,
+                    expectedRevision: current.revision.rawValue,
+                    currentGenerations: generations,
+                    at: Date()
                 )
+                guard validation.isValid,
+                      validation.normalizedChanges == plan.validation.changes else {
+                    throw ConfigurationRepositoryFailure.stale(
+                        operation: operation.operationID,
+                        scope: scope.identity
+                    )
+                }
             }
             let retentionRequest = try ConfigurationRetentionRequest(
                 lease: lease,
@@ -939,7 +954,8 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
                 id: plan.id,
                 artifact: candidateReference.artifact,
                 approval: issuedApproval,
-                scope: scope.identity
+                scope: scope.identity,
+                registryFileName: candidateReference.registryFileName
             )
             return PreparedRetention(
                 reader: reader,
@@ -1170,6 +1186,79 @@ public actor ConfigurationRepository: ConfigurationPort, M01LaunchStatePersisten
             }
             throw error
         }
+    }
+
+    public func previewProviderRegistryFile(
+        _ file: ArtifactRef, fileName: String, expected: ConfigSnapshotID,
+        context: FrozenContext, operation: OperationIdentity, deadline: MonotonicDeadline
+    ) async throws -> ChangePlan {
+        let scope = try SettingScope(identity: context.scope)
+        guard scope.kind == .global, operation.operationID == context.operationID,
+              let artifactReader, retentionAuthority != nil else {
+            throw ConfigurationRepositoryFailure.unavailable(operation: context.operationID, scope: context.scope)
+        }
+        try validateRequestDeadline(context, scope: scope)
+        try await openStore(scope: scope.identity, operation: context.operationID)
+        let current = try await snapshot(scope)
+        guard current.id == expected, current.revision == context.configurationRevision else {
+            throw ConfigurationRepositoryFailure.stale(operation: context.operationID, scope: context.scope)
+        }
+        try await verifyCurrentGenerations(scope: scope, expected: context.generations, operation: context.operationID)
+        let request = try ConfigurationArtifactReadRequest(artifact: file, operation: operation, scope: scope,
+                                                           generations: context.generations, deadline: deadline)
+        let lease = try await artifactReader.acquire(request)
+        let draft: ConfigDraft
+        let coalescedRows: Int
+        do {
+            (draft, coalescedRows) = try await providerRegistryDraft(reader: artifactReader, lease: lease, request: request, current: current, context: context)
+        } catch {
+            // The borrowed lease is bounded even when the owner cannot release immediately.
+            try await artifactReader.release(lease)
+            throw error
+        }
+        try await artifactReader.release(lease)
+        try await verifyCurrentGenerations(scope: scope, expected: context.generations, operation: context.operationID)
+        let validation = try draft.validate(against: current, definitions: definitions,
+                                           expectedRevision: current.revision.rawValue, currentGenerations: context.generations, at: Date())
+        guard validation.isValid else {
+            throw ConfigurationRepositoryFailure.invalid(operation: context.operationID, scope: context.scope)
+        }
+        let reference = try ConfigurationImportCandidate(
+            artifact: file, targetScope: scope, registryFileName: fileName, coalescedRegistryRows: coalescedRows
+        )
+        return try ChangePlan(id: operation.attemptID.rawValue, validation: validation, importCandidate: reference)
+    }
+
+    private func providerRegistryDraft(
+        reader: any ConfigurationArtifactReader, lease: ConfigurationArtifactLease,
+        request: ConfigurationArtifactReadRequest, current: ConfigSnapshot, context: FrozenContext
+    ) async throws -> (ConfigDraft, Int) {
+        try lease.validate(request: request, at: clock.now())
+        guard request.scope == current.scope, request.scope.kind == .global,
+              lease.protectedFile.operation == request.operation, let previous = current.providerRegistry,
+              let registryReader = reader as? any ProviderRegistryArtifactReader else {
+            throw ConfigurationRepositoryFailure.unavailable(operation: context.operationID, scope: context.scope)
+        }
+        let bytes = try await registryReader.readProviderRegistryFile(lease)
+        try lease.validate(request: request, at: clock.now())
+        guard bytes.count == request.artifact.byteCount,
+              Data(SHA256.hash(data: bytes)) == request.artifact.id.digest.digest.bytes else {
+            throw ConfigurationRepositoryFailure.integrity(operation: context.operationID, scope: context.scope)
+        }
+        let parsed = try ProviderSettings.importRegistryJSON(bytes, existing: previous)
+        let offline = SettingIdentity(id: try SettingID("SET-103"), scope: current.scope)
+        let draft = try ConfigDraft(scope: current.scope, baseSnapshotID: current.id, context: context,
+                                    changes: [.set(SettingValue(boolean: true), for: offline)], providerRegistry: parsed.snapshot)
+        return (draft, parsed.coalescedIdenticalRows)
+    }
+
+    public func selectedProviderRegistryFile(_ scope: SettingScope) async throws -> ConfigurationRetainedReference? {
+        guard scope.kind == .global else { throw ConfigurationRepositoryFailure.invalid(scope: scope.identity) }
+        try await openStore(scope: scope.identity)
+        let generations = try await currentGenerations(for: scope)
+        let result = try await store.selectedProviderRegistryRetention(scope: scope.identity, generations: generations, schema: storeSchema)
+        try await verifyCurrentGenerations(scope: scope, expected: generations, operation: nil)
+        return result
     }
 
     private func currentGenerations(for scope: SettingScope) async throws -> ContextGenerations {
@@ -1434,6 +1523,8 @@ private struct ConfigurationCommitRequest: Encodable {
         let byteCount: UInt64
         let manifestID: ManifestID?
         let storageReferenceID: UUID
+        let registryFileName: String?
+        let coalescedRegistryRows: Int?
     }
 
     private struct Authorization: Encodable {
@@ -1487,7 +1578,9 @@ private struct ConfigurationCommitRequest: Encodable {
         }
         artifact = plan.importCandidate.map {
             let ref = $0.artifact
-            return Artifact(id: ref.id, byteCount: ref.byteCount, manifestID: ref.manifestID, storageReferenceID: ref.storageReferenceID)
+            return Artifact(id: ref.id, byteCount: ref.byteCount, manifestID: ref.manifestID,
+                            storageReferenceID: ref.storageReferenceID, registryFileName: $0.registryFileName,
+                            coalescedRegistryRows: $0.coalescedRegistryRows)
         }
         authorization = plan.authorization.map {
             Authorization(decisionID: $0.decisionID, attemptID: $0.attemptID, expiresAt: $0.expiresAt)

@@ -122,7 +122,9 @@ public actor PrivateStore {
     static let accountSelectionWriterSchemaVersion: UInt32 = 13
     /// V14 admits signed-out selection receipts and preserves the new owner invariants on reopen.
     static let ownerContinuityWriterSchemaVersion: UInt32 = 14
-    static let configurationWriterSchemaVersion: UInt32 = ownerContinuityWriterSchemaVersion
+    /// V15 recognizes the installation-global M04 registry activity and its exact write receipt.
+    static let providerRegistryActivityWriterSchemaVersion: UInt32 = 15
+    static let configurationWriterSchemaVersion: UInt32 = providerRegistryActivityWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -131,7 +133,7 @@ public actor PrivateStore {
             || version == pkcs12StagingWriterSchemaVersion || version == portalAppIDWriterSchemaVersion
             || version == portalCertificateWriterSchemaVersion || version == certificateRevocationWriterSchemaVersion
             || version == accountImportWriterSchemaVersion || version == accountSelectionWriterSchemaVersion
-            || version == ownerContinuityWriterSchemaVersion
+            || version == ownerContinuityWriterSchemaVersion || version == providerRegistryActivityWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -675,7 +677,8 @@ public actor PrivateStore {
         expectedRevision: StoreRevision,
         observedStoreRevision: StoreRevision,
         requestDigest: String,
-        applicationMetadataOnly: Bool = false
+        applicationMetadataOnly: Bool = false,
+        registryFiles: ProviderRegistryFileAccess? = nil
     ) async throws -> CommitReceipt {
         let snapshots = plan.mutations.compactMap { mutation -> ConfigSnapshot? in
             guard case .upsert(.configuration(let snapshot)) = mutation else { return nil }
@@ -707,6 +710,8 @@ public actor PrivateStore {
             configuration: ConfigurationCommitAdmission(
                 storeRevision: observedStoreRevision, requestDigest: requestDigest, registrations: registrations,
                 snapshotID: snapshots[0].id, providerRegistry: snapshots[0].providerRegistry,
+                registryImport: retained.first.flatMap { $0.registryFileName == nil ? nil : $0 },
+                registryFiles: registryFiles, deadline: plan.deadline,
                 applicationMetadataSnapshot: applicationMetadataOnly ? snapshots[0] : nil
             )
         )
@@ -718,6 +723,9 @@ public actor PrivateStore {
         let registrations: [UUID]
         let snapshotID: ConfigSnapshotID
         let providerRegistry: ProviderRegistrySnapshot?
+        let registryImport: ConfigurationRetainedReference?
+        let registryFiles: ProviderRegistryFileAccess?
+        let deadline: MonotonicDeadline
         let applicationMetadataSnapshot: ConfigSnapshot?
     }
 
@@ -1013,12 +1021,26 @@ public actor PrivateStore {
                 throw error
             }
         }
+        if let configuration, let original = configuration.registryImport {
+            do {
+                guard schema.version >= Self.providerRegistryActivityWriterSchemaVersion,
+                      let registryFiles = configuration.registryFiles else {
+                    throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+                }
+                let fence = try await processGate.providerFileObservationFence(scope: batch.scope)
+                try await registryFiles.verifyCommitment(original, deadline: configuration.deadline, admission: fence)
+            } catch {
+                await processGate.release()
+                throw error
+            }
+        }
         // Core Data executes on its own queue. Carry cancellation across that boundary
         // until the save begins, as for the generation-admission writer.
         let portalCancellation = ConfigurationGenerationCancellation()
         let outcome = await withTaskCancellationHandler {
           await context.perform {
-            if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil || providerAdmission != nil)
+            if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
+                || providerAdmission != nil || configuration?.registryImport != nil)
                 && portalCancellation.isCancelled) {
                 return PrivateStoreSaveOutcome.cancelled
             }
@@ -1102,6 +1124,9 @@ public actor PrivateStore {
                 }
                 if priorCommit?.batchID == commitIdentity.batchID || generationAdmission?.pending?.ownerCommit != nil {
                     return .duplicateBatchIdentity
+                }
+                if let configuration, configuration.registryImport != nil, configuration.deadline.isExpired(at: monotonicClock.now()) {
+                    throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
                 if let generationDispatch, generationDispatch.deadline.isExpired(at: monotonicClock.now()) {
                     throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
@@ -1437,6 +1462,11 @@ public actor PrivateStore {
                         accountImportRecord.revision = revision
                         try Self.writeAccountImport(accountImportRecord, in: context)
                     }
+                }
+                if let original = configuration?.registryImport, let fileName = original.registryFileName {
+                    try Self.selectRegistryOriginal(
+                        original, fileName: fileName, schema: schema, storeRevision: storeRevision, in: context
+                    )
                 }
                 try Self.incrementStoreRevision(
                     schema: schema,
@@ -4652,6 +4682,15 @@ public actor PrivateStore {
                 if value.phase == .completed {
                     result.completedCleanupIdentities.insert(physical)
                 }
+            case .providerRegistryActivity:
+                let value = try RecoveryRecordCodec.decode(RegistryActivityRecord.self, from: bytes, kind: kind, key: key)
+                let installationScope = try Scope(installationID: installationID)
+                guard schema.version >= Self.providerRegistryActivityWriterSchemaVersion, scope == installationScope,
+                      generations == ContextGenerations(), operation == value.operation,
+                      value.installationID == installationID, value.storeRevision == revision, key == value.key else {
+                    throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+                }
+                try value.validate()
             case .accountImport:
                 let value = try RecoveryRecordCodec.decode(AccountImportRecord.self, from: bytes, kind: kind, key: key)
                 try value.validate(maximumRevision: storeRevision)
@@ -18432,5 +18471,301 @@ extension PrivateStore {
                                              scope: scope, generations: generations, value: revision)
         )
         return (ref, binding, false)
+    }
+}
+
+/// Only the last M04 activity CAS is needed for readback. A later write cannot turn
+/// an older attempt into a proven commit, even if its proposed timestamps match.
+private struct RegistryActivityRecord: Codable, Sendable {
+    struct Values: Codable, Equatable, Sendable {
+        let importedFileName: String?
+        let lastDailySyncTimestamp: Double
+        let lastDailySyncSuccess: Bool
+        let lastFailureSyncTimestamp: Double
+
+        init(_ value: ProviderOwnerState) {
+            importedFileName = value.importedFileName
+            lastDailySyncTimestamp = value.lastDailySyncTimestamp
+            lastDailySyncSuccess = value.lastDailySyncSuccess
+            lastFailureSyncTimestamp = value.lastFailureSyncTimestamp
+        }
+
+        func reconstruct() throws -> ProviderOwnerState {
+            if let importedFileName {
+                _ = try SettingValue(string: importedFileName)
+            }
+            return try ProviderOwnerState(importedFileName: importedFileName,
+                lastDailySyncTimestamp: lastDailySyncTimestamp, lastDailySyncSuccess: lastDailySyncSuccess,
+                lastFailureSyncTimestamp: lastFailureSyncTimestamp, now: .distantFuture)
+        }
+    }
+
+    let installationID: InstallationID
+    let operation: OperationIdentity
+    let storeRevision: UInt64
+    let revision: UInt64
+    let retentionID: UUID?
+    let before: Values
+    let after: Values
+
+    static func key(_ installation: InstallationID) -> String {
+        RecoveryRecordCodec.key(kind: .providerRegistryActivity, identity: installation.rawValue.uuidString.lowercased())
+    }
+
+    var key: String { Self.key(installationID) }
+
+    func validate() throws {
+        guard revision > 0, revision <= storeRevision, (after.importedFileName == nil) == (retentionID == nil) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        _ = try before.reconstruct()
+        _ = try after.reconstruct()
+    }
+
+    func snapshot() throws -> ProviderRegistrySyncSnapshot {
+        ProviderRegistrySyncSnapshot(installationID: installationID, revision: revision, state: try after.reconstruct())
+    }
+}
+
+extension PrivateStore {
+    private static func registryActivityRow(
+        installation: InstallationID, scope: Scope, storeRevision: UInt64, in context: NSManagedObjectContext
+    ) throws -> (NSManagedObject, RegistryActivityRecord)? {
+        let key = RegistryActivityRecord.key(installation)
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = 2
+        request.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(request)
+        guard rows.count <= 1 else { throw PrivateStoreFailure.make(.integrityFailure, scope: scope) }
+        guard let row = rows.first else { return nil }
+        guard row.value(forKey: "ownerCode") as? Int16 == Int16.min,
+              row.value(forKey: "recordTypeCode") as? Int16 == RecoveryRecordKind.providerRegistryActivity.rawValue,
+              row.value(forKey: "codecVersion") as? Int64 == 1,
+              let revision = parseRevision(row.value(forKey: "recordRevision")), revision <= storeRevision,
+              let payload = row.value(forKey: "payload") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        let value = try RecoveryRecordCodec.decode(
+            RegistryActivityRecord.self, from: payload, kind: .providerRegistryActivity, key: key
+        )
+        guard value.installationID == installation, value.storeRevision == revision,
+              row.value(forKey: "scopeData") as? Data == (try PrivatePersistenceKey.encode(scope)),
+              row.value(forKey: "generationsData") as? Data == (try PrivatePersistenceKey.encode(ContextGenerations())),
+              row.value(forKey: "operationData") as? Data == (try PrivatePersistenceKey.encode(value.operation)) else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        try value.validate()
+        return (row, value)
+    }
+
+    private static func writeRegistryActivityRow(
+        _ record: RegistryActivityRecord, replacing row: NSManagedObject?, scope: Scope, in context: NSManagedObjectContext
+    ) throws {
+        try record.validate()
+        let payload = try RecoveryRecordCodec.encode(record, kind: .providerRegistryActivity, key: record.key)
+        let entity = row ?? NSEntityDescription.insertNewObject(forEntityName: "OwnerRecord", into: context)
+        entity.setValue(record.key, forKey: "keyFingerprint")
+        entity.setValue(Int16.min, forKey: "ownerCode")
+        entity.setValue(RecoveryRecordKind.providerRegistryActivity.rawValue, forKey: "recordTypeCode")
+        entity.setValue(Int64(1), forKey: "codecVersion")
+        entity.setValue(String(record.storeRevision), forKey: "recordRevision")
+        entity.setValue(try PrivatePersistenceKey.encode(scope), forKey: "scopeData")
+        entity.setValue(try PrivatePersistenceKey.encode(ContextGenerations()), forKey: "generationsData")
+        entity.setValue(try PrivatePersistenceKey.encode(record.operation), forKey: "operationData")
+        entity.setValue(payload, forKey: "payload")
+    }
+
+    private static func selectRegistryOriginal(
+        _ original: ConfigurationRetainedReference, fileName: String, schema: StoreSchema, storeRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        let installation = original.scope.installationID
+        let scope = try Scope(installationID: installation)
+        guard schema.version >= Self.providerRegistryActivityWriterSchemaVersion,
+              original.scope == scope, original.generations == ContextGenerations() else {
+            throw PrivateStoreFailure.make(.unavailable, operation: original.operation, scope: scope)
+        }
+        let row = try registryActivityRow(installation: installation, scope: scope, storeRevision: storeRevision, in: context)
+        let previous = try row?.1.snapshot() ?? initialRegistryActivity(installation)
+        let (nextStoreRevision, storeOverflow) = storeRevision.addingReportingOverflow(1)
+        let (nextRevision, revisionOverflow) = previous.revision.addingReportingOverflow(1)
+        guard !storeOverflow, !revisionOverflow else {
+            throw PrivateStoreFailure.make(.invariantViolation, operation: original.operation, scope: scope)
+        }
+        let state = previous.state
+        let updated = try ProviderOwnerState(importedFileName: fileName, lastDailySyncTimestamp: state.lastDailySyncTimestamp,
+            lastDailySyncSuccess: state.lastDailySyncSuccess, lastFailureSyncTimestamp: state.lastFailureSyncTimestamp, now: .distantFuture)
+        let record = RegistryActivityRecord(installationID: installation, operation: original.operation,
+            storeRevision: nextStoreRevision, revision: nextRevision, retentionID: original.id,
+            before: .init(state), after: .init(updated))
+        try writeRegistryActivityRow(record, replacing: row?.0, scope: scope, in: context)
+    }
+
+    func selectedProviderRegistryRetention(
+        scope: Scope, generations: ContextGenerations, schema: StoreSchema
+    ) async throws -> ConfigurationRetainedReference? {
+        guard scope == (try Scope(installationID: installationID)), generations == ContextGenerations() else {
+            throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+        }
+        guard let activity = try await registryActivityRecord(installation: installationID, schema: schema),
+              let retentionID = activity.retentionID else { return nil }
+        guard let retained = try await configurationRetention(id: retentionID, scope: scope, generations: generations),
+              retained.state == .retained, let fileName = retained.registryFileName,
+              fileName == activity.after.importedFileName else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        let current = try await registryActivityRecord(installation: installationID, schema: schema)
+        guard current?.retentionID == retentionID else { throw PrivateStoreFailure.make(.staleGeneration, scope: scope) }
+        return retained
+    }
+
+    private static func initialRegistryActivity(_ installation: InstallationID) throws -> ProviderRegistrySyncSnapshot {
+        ProviderRegistrySyncSnapshot(installationID: installation, revision: 0,
+            state: try ProviderOwnerState(importedFileName: nil, lastDailySyncTimestamp: 0,
+                                         lastDailySyncSuccess: false, lastFailureSyncTimestamp: 0, now: .distantFuture))
+    }
+
+    private func registryActivityContext(installation: InstallationID, schema: StoreSchema) throws -> NSManagedObjectContext {
+        guard installation == installationID, schema.version >= Self.providerRegistryActivityWriterSchemaVersion,
+              openedSchema?.id == schema.id, openedSchema?.version == schema.version, case .ready = readiness,
+              let writerContext, let storeAuthority, storeAuthority.isHeld else {
+            throw PrivateStoreFailure.make(.unavailable, phase: .acquiring)
+        }
+        return writerContext
+    }
+
+    private func registryActivityRecord(installation: InstallationID, schema: StoreSchema) async throws -> RegistryActivityRecord? {
+        let scope = try Scope(installationID: installation)
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let context = try registryActivityContext(installation: installation, schema: schema)
+            let result = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                return try Self.registryActivityRow(installation: installation, scope: scope, storeRevision: revision, in: context)?.1
+            }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    func readRegistryActivity(installation: InstallationID, schema: StoreSchema) async throws -> ProviderRegistrySyncSnapshot {
+        try await registryActivityRecord(installation: installation, schema: schema)?.snapshot()
+            ?? Self.initialRegistryActivity(installation)
+    }
+
+    func reconcileRegistryActivity(
+        _ state: ProviderOwnerState, previous: ProviderRegistrySyncSnapshot, operation: OperationIdentity,
+        schema: StoreSchema, deadline: MonotonicDeadline
+    ) async throws -> ProviderRegistrySyncReconciliation {
+        let scope = try Scope(installationID: previous.installationID)
+        let clock = self.clock
+        let value = try await registryActivityRecord(installation: previous.installationID, schema: schema)
+        if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, operation: operation, scope: scope) }
+        guard !deadline.isExpired(at: clock.now()) else {
+            throw PrivateStoreFailure.make(.deadlineExceeded, operation: operation, scope: scope)
+        }
+        let current = try value?.snapshot() ?? Self.initialRegistryActivity(previous.installationID)
+        if current == previous { return .notCommitted }
+        let (next, overflow) = previous.revision.addingReportingOverflow(1)
+        if !overflow, let value, value.operation == operation, value.revision == next,
+           value.before == RegistryActivityRecord.Values(previous.state), current.state == state {
+            return .committed(current)
+        }
+        return .unresolved
+    }
+
+    func writeRegistryActivity(
+        _ state: ProviderOwnerState, previous: ProviderRegistrySyncSnapshot, operation: OperationIdentity,
+        schema: StoreSchema, deadline: MonotonicDeadline
+    ) async throws -> ProviderRegistrySyncSnapshot {
+        let scope = try Scope(installationID: previous.installationID)
+        let gate = PrivateStoreProcessGate.shared
+        let cancellation = ConfigurationGenerationCancellation()
+        return try await withTaskCancellationHandler {
+            await gate.acquireAdmissionBarrier()
+            do {
+                let installation = previous.installationID
+                let context = try registryActivityContext(installation: installation, schema: schema)
+                guard writerAuthorized else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: scope)
+                }
+                try applyFileProtectionIfPresent(phase: .beforeCommit)
+                let clock = self.clock
+                let fault = armedFault
+                switch fault {
+                case .diskFullBeforeSave, .failAfterFirstMutation, .unknownBeforeSave, .saveFailedBeforeCommit, .unknownAfterSave:
+                    armedFault = .none
+                default: break
+                }
+                let result = try await context.perform {
+                    context.refreshAllObjects()
+                    func check() throws {
+                        if cancellation.isCancelled {
+                            throw PrivateStoreFailure.make(.cancelled, operation: operation, scope: scope)
+                        }
+                        if deadline.isExpired(at: clock.now()) {
+                            throw PrivateStoreFailure.make(.deadlineExceeded, operation: operation, scope: scope)
+                        }
+                    }
+                    try check()
+                    let storeRevision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                    let row = try Self.registryActivityRow(installation: installation, scope: scope,
+                                                           storeRevision: storeRevision, in: context)
+                    let current = try row?.1.snapshot() ?? Self.initialRegistryActivity(installation)
+                    guard state.importedFileName == previous.state.importedFileName else {
+                        throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: scope)
+                    }
+                    guard current == previous, row?.1.operation != operation else {
+                        throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: scope)
+                    }
+                    let (nextStoreRevision, storeOverflow) = storeRevision.addingReportingOverflow(1)
+                    let (nextRevision, revisionOverflow) = previous.revision.addingReportingOverflow(1)
+                    guard !storeOverflow, !revisionOverflow else {
+                        throw PrivateStoreFailure.make(.invariantViolation, operation: operation, scope: scope)
+                    }
+                    let record = RegistryActivityRecord(installationID: installation, operation: operation,
+                        storeRevision: nextStoreRevision, revision: nextRevision, retentionID: row?.1.retentionID,
+                        before: .init(previous.state), after: .init(state))
+                    var saveStarted = false
+                    do {
+                        try Self.writeRegistryActivityRow(record, replacing: row?.0, scope: scope, in: context)
+                        try Self.incrementStoreRevision(schema: schema, installationID: installation, in: context)
+                        try check()
+                        switch fault {
+                        case .diskFullBeforeSave, .failAfterFirstMutation, .saveFailedBeforeCommit:
+                            throw PrivateStoreFailure.make(.persistenceFailure, operation: operation, scope: scope)
+                        case .unknownBeforeSave:
+                            throw PrivateStoreFailure.make(.unknownOutcome, operation: operation, scope: scope, certainty: .unknown)
+                        default: break
+                        }
+                        saveStarted = true
+                        try context.save()
+                        if fault == .unknownAfterSave {
+                            throw PrivateStoreFailure.make(.unknownOutcome, operation: operation, scope: scope, certainty: .unknown)
+                        }
+                        return try record.snapshot()
+                    } catch {
+                        context.rollback()
+                        context.refreshAllObjects()
+                        if saveStarted {
+                            throw PrivateStoreFailure.make(.unknownOutcome, operation: operation, scope: scope, certainty: .unknown)
+                        }
+                        throw error
+                    }
+                }
+                await gate.release()
+                return result
+            } catch {
+                await gate.release()
+                throw error
+            }
+        } onCancel: {
+            cancellation.cancel()
+        }
     }
 }

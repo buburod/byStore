@@ -21,6 +21,7 @@ public enum ProtectedValuePurpose: String, CaseIterable, Codable, Hashable, Send
     case accountChallenge
     case providerChallenge
     case providerState
+    case providerRegistryExport
     case signingKey
     case identityImportPassword
     case identityCertificateMaterial
@@ -218,6 +219,7 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
         case accountTransfer
         case backupArchive
         case diagnosticsArchive
+        case providerRegistry
     }
 
     /// Sanitized output is limited to diagnostics; secret-bearing exports require encryption.
@@ -297,6 +299,8 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
             ownerPurposeFormatMatches = owner == .accountTransfer && format == .accountTransfer
         case .backup:
             ownerPurposeFormatMatches = owner == .backup && format == .backupArchive
+        case .providerRegistryExport:
+            ownerPurposeFormatMatches = owner == .anisette && format == .providerRegistry
         case .diagnosticsExport:
             ownerPurposeFormatMatches = owner == .diagnostics && format == .diagnosticsArchive
         default:

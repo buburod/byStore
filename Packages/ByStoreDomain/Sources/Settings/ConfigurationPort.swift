@@ -994,13 +994,31 @@ public struct ConfigDraft: Hashable, Sendable, CustomStringConvertible, CustomDe
 public struct ConfigurationImportCandidate: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let artifact: ArtifactRef
     public let targetScope: SettingScope
+    public let registryFileName: String?
+    public let coalescedRegistryRows: Int?
 
-    public init(artifact: ArtifactRef, targetScope: SettingScope) throws {
-        guard artifact.byteCount > 0 else {
+    public init(
+        artifact: ArtifactRef, targetScope: SettingScope, registryFileName: String? = nil, coalescedRegistryRows: Int = 0
+    ) throws {
+        guard artifact.byteCount > 0, coalescedRegistryRows >= 0,
+              registryFileName != nil || coalescedRegistryRows == 0 else {
             throw ConfigurationContractFailure.invalid(scope: targetScope)
         }
+        if let registryFileName {
+            guard targetScope.kind == .global, Self.validRegistryFileName(registryFileName) else {
+                throw ConfigurationContractFailure.invalid(scope: targetScope)
+            }
+        }
+        self.registryFileName = registryFileName
+        self.coalescedRegistryRows = registryFileName == nil ? nil : coalescedRegistryRows
         self.artifact = artifact
         self.targetScope = targetScope
+    }
+
+    fileprivate static func validRegistryFileName(_ value: String) -> Bool {
+        !value.isEmpty && value.utf8.count <= 255 && value != "." && value != ".."
+            && !value.contains("/") && !value.contains("\\")
+            && !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
     }
 
     public var description: String { "ConfigurationImportCandidate(<redacted>)" }
@@ -1265,6 +1283,7 @@ public struct ConfigurationRetainedReference: Hashable, Codable, Sendable,
     public let authorityInstanceID: UUID
     public let authorityRevision: UInt64
     public let state: State
+    public let registryFileName: String?
 
     private struct ArtifactCodingPayload: Codable {
         let id: ArtifactID
@@ -1287,6 +1306,7 @@ public struct ConfigurationRetainedReference: Hashable, Codable, Sendable,
         case authorityInstanceID
         case authorityRevision
         case state
+        case registryFileName
     }
 
     private enum ArtifactCodingKeys: String, CodingKey {
@@ -1301,7 +1321,8 @@ public struct ConfigurationRetainedReference: Hashable, Codable, Sendable,
         artifact: ArtifactRef,
         approval: ConfigurationRetentionApproval,
         scope: Scope,
-        state: State = .retained
+        state: State = .retained,
+        registryFileName: String? = nil
     ) throws {
         guard id.uuidString != "00000000-0000-0000-0000-000000000000",
               approval.action == .retain,
@@ -1311,6 +1332,13 @@ public struct ConfigurationRetainedReference: Hashable, Codable, Sendable,
               approval.generations == approval.protectedFile.generations else {
             throw ConfigurationContractFailure.make(.invalidInput)
         }
+        if let registryFileName {
+            guard try SettingScope(identity: scope).kind == .global,
+                  ConfigurationImportCandidate.validRegistryFileName(registryFileName) else {
+                throw ConfigurationContractFailure.make(.invalidInput)
+            }
+        }
+        self.registryFileName = registryFileName
         self.id = id
         self.artifact = artifact
         self.protectedFile = approval.protectedFile
@@ -1347,6 +1375,14 @@ public struct ConfigurationRetainedReference: Hashable, Codable, Sendable,
         let authorityInstanceID = try container.decode(UUID.self, forKey: .authorityInstanceID)
         let authorityRevision = try container.decode(UInt64.self, forKey: .authorityRevision)
         let state = try container.decode(State.self, forKey: .state)
+        let registryFileName = try container.decodeIfPresent(String.self, forKey: .registryFileName)
+        if let registryFileName {
+            guard try SettingScope(identity: scope).kind == .global,
+                  ConfigurationImportCandidate.validRegistryFileName(registryFileName) else {
+                throw ConfigurationContractFailure.make(.integrityFailure)
+            }
+        }
+        self.registryFileName = registryFileName
         guard id.uuidString != "00000000-0000-0000-0000-000000000000",
               approvalID.uuidString != "00000000-0000-0000-0000-000000000000",
               authorityRegistrationID.uuidString != "00000000-0000-0000-0000-000000000000",
@@ -1397,6 +1433,7 @@ public struct ConfigurationRetainedReference: Hashable, Codable, Sendable,
         try container.encode(authorityInstanceID, forKey: .authorityInstanceID)
         try container.encode(authorityRevision, forKey: .authorityRevision)
         try container.encode(state, forKey: .state)
+        try container.encodeIfPresent(registryFileName, forKey: .registryFileName)
     }
 
     public var description: String { "ConfigurationRetainedReference(<redacted>)" }
@@ -1411,6 +1448,22 @@ public protocol ConfigurationArtifactReader: Sendable {
     /// Releases the temporary read lease. Failures are observable so the owner can retain and
     /// recover an expiring lease rather than silently leaking a borrow.
     func release(_ lease: ConfigurationArtifactLease) async throws
+}
+
+/// M08's bounded registry file capability. M02 verifies the exact digest and length before
+/// parsing. Existing general configuration artifact readers remain independent.
+public protocol ProviderRegistryArtifactReader: ConfigurationArtifactReader {
+    func readProviderRegistryFile(_ lease: ConfigurationArtifactLease) async throws -> Data
+}
+
+/// Scoped extension of the existing M02 writer, including the selected M08 retention receipt.
+public protocol ProviderRegistryConfigurationImporting: ConfigurationPort {
+    func previewProviderRegistryFile(
+        _ file: ArtifactRef, fileName: String, expected: ConfigSnapshotID,
+        context: FrozenContext, operation: OperationIdentity, deadline: MonotonicDeadline
+    ) async throws -> ChangePlan
+
+    func selectedProviderRegistryFile(_ scope: SettingScope) async throws -> ConfigurationRetainedReference?
 }
 
 /// The original owner authorizes durable retention/release independently from parsing or read

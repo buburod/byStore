@@ -1,4 +1,4 @@
-import ByStoreDomain
+@_spi(ProtectedOwnerStaging) import ByStoreDomain
 import CryptoKit
 import Darwin
 import Dispatch
@@ -446,7 +446,7 @@ public actor ProtectedFileStore {
     /// Executes one typed file command. Authorization and cancellation are checked before and
     /// after source borrowing and immediately before effectful filesystem operations.
     public func files(_ command: ProtectedFileCommand, authorization: FileScope) async throws -> FileReceipt {
-        if case .stage(let stage) = command, case .identityExport = stage.source {
+        if case .stage(let stage) = command, stage.source.directStageOwner != nil {
             throw ProtectedFileFailure.make(.userRejected, operation: command.operation, scope: command.scope)
         }
         // Even an unknown effect can have changed the physical namespace. Invalidate snapshots
@@ -675,8 +675,15 @@ public actor ProtectedFileStore {
         _ files: [ProtectedFileReference], deadline: MonotonicDeadline,
         operation: OperationIdentity, admission: PrivateStoreResourceAdmission
     ) throws {
+        try verifyFileCommitments(files, owner: .anisette, deadline: deadline, operation: operation, admission: admission)
+    }
+
+    func verifyFileCommitments(
+        _ files: [ProtectedFileReference], owner: ProtectedValueOwner, deadline: MonotonicDeadline,
+        operation: OperationIdentity, admission: PrivateStoreResourceAdmission
+    ) throws {
         for file in files {
-            let authorization = try FileScope(rootID: file.rootID, owner: .anisette, operation: file.operation,
+            let authorization = try FileScope(rootID: file.rootID, owner: owner, operation: file.operation,
                 scope: file.scope, generations: file.generations, allowedActions: [.read], deadline: deadline)
             try validateAgain(.read(file, leaseDeadline: deadline), authorization: authorization)
             try admission.validate(RecoveryPhysicalResourceIdentity.from(file), scope: file.scope, storage: .files)
@@ -1589,7 +1596,7 @@ public actor ProtectedFileStore {
                 )
             ]
             switch stage.source {
-            case .identityExport: break
+            case .identityExport, .providerRegistryImport, .providerRegistryExport: break
             case .existing(let file): identities.append(RecoveryPhysicalResourceIdentity.from(file))
             case .artifact, .backup:
                 // The source adapter owns resolution of these opaque handles. The output
@@ -1648,6 +1655,31 @@ public actor ProtectedFileStore {
             throw normalize(error, operation: lease.file.operation, scope: lease.file.scope)
         } catch {
             throw unknownFailure(lease.file.operation, lease.file.scope)
+        }
+    }
+
+    func handoffRegistryExport(
+        _ lease: ExportLease, authorization: FileScope,
+        using body: (UnsafeRawBufferPointer) throws -> Void
+    ) async throws {
+        guard lease.owner == .anisette, lease.purpose == .providerRegistryExport,
+              lease.format == .providerRegistry, lease.mode == .encrypted else {
+            throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
+        }
+        let authority = try VaultScope(owner: .anisette, operation: lease.operation, scope: lease.scope,
+            generations: lease.generations, allowedActions: [.export], allowedPurposes: [.providerRegistryExport],
+            deadline: lease.deadline)
+        try exportLeases.claim(lease, authorization: authority, at: clock.now())
+        var delivered = false
+        do {
+            try await withExportOutput(lease, authorization: authorization) { bytes in
+                try exportLeases.validateBorrow(lease, at: clock.now())
+                try body(bytes)
+                delivered = true
+            }
+        } catch {
+            // A cancellation or readback failure cannot undo the destination's confirmation.
+            if !delivered { throw error }
         }
     }
 
@@ -1737,8 +1769,21 @@ public actor ProtectedFileStore {
 
     /// Reuses the normal protected staging path. Raw bytes never enter the public file API.
     func stageIdentityExport(_ stage: ProtectedFileStage, bytes: Data, authorization: FileScope) async throws -> FileReceipt {
-        guard case .identityExport = stage.source, authorization.owner == .identities,
-              bytes.count <= 8 * 1024 * 1024, UInt64(bytes.count) == stage.byteCount else {
+        guard stage.source == .identityExport else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
+        }
+        return try await stageOwnerFile(stage, bytes: bytes, authorization: authorization)
+    }
+
+    func stageRegistryFile(_ stage: ProtectedFileStage, bytes: Data, authorization: FileScope) async throws -> FileReceipt {
+        guard stage.source == .providerRegistryImport || stage.source == .providerRegistryExport else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
+        }
+        return try await stageOwnerFile(stage, bytes: bytes, authorization: authorization)
+    }
+
+    private func stageOwnerFile(_ stage: ProtectedFileStage, bytes: Data, authorization: FileScope) async throws -> FileReceipt {
+        guard stage.source.directStageOwner == authorization.owner, UInt64(bytes.count) == stage.byteCount else {
             throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
         }
         // Invalidate observations before a write, including writes with an unknown outcome.
@@ -1749,11 +1794,11 @@ public actor ProtectedFileStore {
             ) { admission in
                 let command = ProtectedFileCommand.stage(stage)
                 try validateAgain(command, authorization: authorization)
-                try admission.validate(RecoveryPhysicalResourceIdentity.fromFileOutput(owner: .identities,
+                try admission.validate(RecoveryPhysicalResourceIdentity.fromFileOutput(owner: authorization.owner,
                     rootID: authorization.rootID, scope: stage.scope, resourceID: stage.id,
                     generations: stage.generations), scope: stage.scope, storage: .files)
                 let root = try rootContext(for: authorization, admission: admission)
-                return try stageFile(stage, command: command, authorization: authorization, root: root, identityBytes: bytes)
+                return try stageFile(stage, command: command, authorization: authorization, root: root, ownerBytes: bytes)
             }
         } catch let failure as Failure { throw failure }
         catch let error as ProtectedFilePOSIXError { throw normalize(error, operation: stage.operation, scope: stage.scope) }
@@ -1802,7 +1847,7 @@ public actor ProtectedFileStore {
         command: ProtectedFileCommand,
         authorization: FileScope,
         root: ProtectedFileRootContext,
-        identityBytes: Data? = nil
+        ownerBytes: Data? = nil
     ) throws -> FileReceipt {
         guard stage.byteCount <= maximumBytes else {
             throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
@@ -1841,7 +1886,7 @@ public actor ProtectedFileStore {
             var written: UInt64 = 0
             do {
                 guard let descriptor = dataFD else { throw ProtectedFilePOSIXError(EBADF) }
-                try streamSource(stage.source, authorization: authorization, stage: stage, root: root, identityBytes: identityBytes, into: descriptor, hasher: &hasher, byteCount: &written)
+                try streamSource(stage.source, authorization: authorization, stage: stage, root: root, ownerBytes: ownerBytes, into: descriptor, hasher: &hasher, byteCount: &written)
                 guard written == stage.byteCount else { throw ProtectedFilePOSIXError(EINVAL) }
                 let digest = try SHA256Digest(bytes: Data(hasher.finalize()))
                 guard digest == stage.digest else { throw ProtectedFilePOSIXError(EBADMSG) }
@@ -2152,7 +2197,7 @@ public actor ProtectedFileStore {
         authorization: FileScope,
         stage: ProtectedFileStage,
         root: ProtectedFileRootContext,
-        identityBytes: Data?,
+        ownerBytes: Data?,
         into descriptor: Int32,
         hasher: inout SHA256,
         byteCount: inout UInt64
@@ -2181,11 +2226,11 @@ public actor ProtectedFileStore {
             byteCount = next
         }
         switch source {
-        case .identityExport:
-            guard authorization.owner == .identities, let identityBytes else {
+        case .identityExport, .providerRegistryImport, .providerRegistryExport:
+            guard source.directStageOwner == authorization.owner, let ownerBytes else {
                 throw ProtectedFileFailure.make(.userRejected, operation: stage.operation, scope: stage.scope)
             }
-            try identityBytes.withUnsafeBytes(receive)
+            try ownerBytes.withUnsafeBytes(receive)
         case .existing(let file):
             guard file.rootID == authorization.rootID, file.owner == authorization.owner,
                   file.scope == authorization.scope, file.generations == authorization.generations else {
@@ -2767,7 +2812,7 @@ public actor ProtectedFileStore {
 
     private func backupPolicy(for source: ProtectedFileSource, root: ProtectedFileRootContext) throws -> Bool {
         switch source {
-        case .artifact, .transfer, .identityExport:
+        case .artifact, .transfer, .identityExport, .providerRegistryImport, .providerRegistryExport:
             return true
         case .backup:
             return false

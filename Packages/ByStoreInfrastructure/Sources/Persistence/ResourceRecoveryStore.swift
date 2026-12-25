@@ -15,6 +15,7 @@ enum RecoveryRecordKind: Int16, Codable, CaseIterable, Sendable {
     case cleanupDispatch = 119
     case portalCertificateDispatch = 120
     case accountImport = 121
+    case providerRegistryActivity = 122
 }
 
 /// A stable key for metadata describing one immutable journal row. Event sequence is part of
