@@ -150,8 +150,12 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
     var localAccountCAS: Bool? = nil
     var pendingImportOperation: OperationIdentity? = nil
     var accountSelection: AccountSelectionAdmission? = nil
+    var deviceLifecycle: DeviceGenerationAdmission? = nil
 
     func containsMutationScope(_ scope: Scope, _ generations: ContextGenerations) -> Bool {
+        if let deviceLifecycle {
+            return scope == deviceLifecycle.scope && generations == deviceLifecycle.generations
+        }
         if let accountSelection {
             switch accountSelection.kind {
             case .retireInactive:
@@ -202,15 +206,20 @@ struct ConfigurationGenerationIntent: Codable, Hashable, Sendable, CustomDebugSt
               writerVersion <= PrivateStore.configurationWriterSchemaVersion,
               previous.fits(registration, installation: installation),
               proposed.fits(registration, installation: installation),
-              proposed.ownerRevision > previous.ownerRevision || accountSelection?.kind == .retireInactive,
+              proposed.ownerRevision > previous.ownerRevision || accountSelection?.kind == .retireInactive
+                || (deviceLifecycle != nil && previous == proposed),
               localAccountCAS == nil || (localAccountCAS == true && registration.owner == .accounts
                   && writerVersion >= PrivateStore.accountImportWriterSchemaVersion),
               pendingImportOperation == nil || (localAccountCAS == true
                   && pendingImportOperation?.operationID == operation.operationID
                   && pendingImportOperation?.attemptID != operation.attemptID),
-              previous.scope != proposed.scope || previous.generations != proposed.generations || localAccountCAS == true,
+              previous.scope != proposed.scope || previous.generations != proposed.generations
+                || localAccountCAS == true || deviceLifecycle != nil,
               accountGenerationDoesNotRegress, deviceGenerationDoesNotRegress,
               accountSelection?.fits(self) ?? true,
+              deviceLifecycle?.fits(self) ?? true,
+              registration.owner != .devices || writerVersion < PrivateStore.deviceLifecycleWriterSchemaVersion
+                || deviceLifecycle != nil,
               expectedAdmissionRevision <= expectedStoreRevision else {
             throw ConfigurationGenerationAdmissionStorage.failure(.invalidInput)
         }
@@ -246,6 +255,7 @@ struct ConfigurationGenerationCommitWitness: Codable, Hashable, Sendable, Custom
             && PrivatePersistenceKey.isFingerprint(mutationDigest)
             && intent.containsMutationScope(scope, generations)
             && (intent.accountSelection.map { $0.commitFingerprint == mutationDigest } ?? true)
+            && (intent.deviceLifecycle.map { $0.commitDigest == mutationDigest } ?? true)
     }
 }
 
@@ -523,6 +533,48 @@ enum ConfigurationGenerationAdmissionStorage {
             state, row: row, key: stateKey, code: stateCode, installation: state.installationID,
             revision: state.recordedAtStoreRevision, operation: nil
         )
+    }
+
+    /// The latest selection pointer is installation-wide. Retained devices keep
+    /// their own generation high water and exact retirement evidence in the
+    /// immutable receipt history, including after switching away or reopening.
+    static func deviceHistory(
+        scope: Scope, schema: StoreSchema, maximumRevision: UInt64, in context: NSManagedObjectContext
+    ) throws -> DeviceOwnerHistory {
+        let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        query.fetchLimit = maximumReceiptRows + 1
+        query.fetchBatchSize = 128
+        query.predicate = NSPredicate(format: "recordTypeCode == %d OR keyFingerprint BEGINSWITH %@",
+                                      receiptCode, receiptKeyPrefix)
+        let rows = try context.fetch(query)
+        guard rows.count <= maximumReceiptRows else { throw failure(.unavailable) }
+        var history = DeviceOwnerHistory()
+        var attempts = Set<AttemptID>()
+        var authorizations = Set<UUID>()
+        for row in rows {
+            guard let key = row.value(forKey: "keyFingerprint") as? String, key.hasPrefix(receiptKeyPrefix),
+                  let id = UUID(uuidString: String(key.dropFirst(receiptKeyPrefix.count))) else {
+                throw failure(.integrityFailure)
+            }
+            let attempt = AttemptID(rawValue: id)
+            guard key == receiptKey(attempt), attempts.insert(attempt).inserted else { throw failure(.integrityFailure) }
+            let receipt = try validatedReceipt(row, key: key, attempt: attempt, schema: schema,
+                installation: scope.installationID, maximumRevision: maximumRevision)
+            guard receipt.ownerCommit != nil, receipt.intent.registration.owner == .devices else { continue }
+            for state in [receipt.intent.previous, receipt.intent.proposed] where state.scope == scope {
+                history.deviceGeneration = max(history.deviceGeneration, state.generations.device?.rawValue ?? 0)
+                history.pairingGeneration = max(history.pairingGeneration, state.generations.pairing?.rawValue ?? 0)
+            }
+            if let lifecycle = receipt.intent.deviceLifecycle, lifecycle.scope == scope {
+                if lifecycle.kind == .forget { history.forgotten = true }
+                if let retirement = lifecycle.retirement {
+                    guard authorizations.insert(retirement.authorizationID).inserted else { throw failure(.integrityFailure) }
+                    history.retirements.append(retirement)
+                }
+            }
+        }
+        history.retirements.sort { $0.resource.stableIdentity < $1.resource.stableIdentity }
+        return history
     }
 
     static func receipt(

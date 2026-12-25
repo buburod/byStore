@@ -2581,7 +2581,7 @@ final class BSTCFG0003Tests: XCTestCase {
     }
 
     func testTransitionBeginningAfterConfigurationPreflightIsRejectedInsideSave() async throws {
-        let fixture = try ConfigurationRepositoryFixture()
+        let fixture = try ConfigurationRepositoryFixture(version: PrivateStore.providerResetWriterSchemaVersion)
         defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
         let store = fixture.makeStore()
         let repository = try fixture.makeRepository(store: store)
@@ -2711,7 +2711,7 @@ final class BSTCFG0003Tests: XCTestCase {
     }
 
     func testAdmittedDeviceBatchCannotBeReplacedOrReusedAcrossAnUnresolvedAttempt() async throws {
-        let fixture = try ConfigurationRepositoryFixture()
+        let fixture = try ConfigurationRepositoryFixture(version: PrivateStore.providerResetWriterSchemaVersion)
         defer { try? FileManager.default.removeItem(at: fixture.rootURL) }
         let store = fixture.makeStore()
         guard case .ready = try await store.open(fixture.schema) else { return XCTFail("Current writer is unavailable.") }
@@ -2934,7 +2934,7 @@ private struct ConfigurationRepositoryFixture: Sendable {
     let operationID: OperationID
     let clock = ConfigurationRepositoryTestClock()
 
-    init() throws {
+    init(version: UInt32 = PrivateStore.configurationWriterSchemaVersion) throws {
         rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("BSTCFG0003-\(UUID().uuidString)", isDirectory: true)
         installationID = InstallationID(rawValue: UUID())
@@ -2943,7 +2943,7 @@ private struct ConfigurationRepositoryFixture: Sendable {
             installationID: installationID,
             accountID: AccountID(Self.id(2))
         )
-        schema = try StoreSchema(id: StoreSchemaID(rawValue: UUID()), version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        schema = try StoreSchema(id: StoreSchemaID(rawValue: UUID()), version: version, minimumReadableVersion: 1)
         settingID = try SettingID("SET-001")
         operationID = OperationID(rawValue: Self.id(1))
         let definition = try SettingDefinition(

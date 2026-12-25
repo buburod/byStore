@@ -3222,8 +3222,10 @@ generation, including reconnects that change the generation and record replaceme
 pairing credential identity remain independent from device and pairing generations. V14 permits same-device
 record advancement only from the registered intent's exact historical scope, stored generations and scoped
 revision. Generation counters cannot regress within a stable device. Observed route or backend state can
-expire independently, and cannot create trust, replace the stable row or move installed history. M10's future
-owner repository supplies exact selection and retained-device readback for cross-device transitions.
+expire independently, and cannot create trust, replace the stable row or move installed history. BST-DEV-0001
+supplies exact selection and retained-device readback. V17 requires the independent target lineage and the
+original owner's write authority even when selection and metadata share the same transaction. An exact
+terminal retirement can support hold resolution through M17. Restoring a pairing reference grants no live device lease.
 
 **Dependencies:** M17. **Owned state / persistence:** P07,P11,P12; [domain/storage rules](#domain-model-and-identity)
 refine identities and deletion. Forbidden: all unlisted feature dependencies and shared-policy violations above.

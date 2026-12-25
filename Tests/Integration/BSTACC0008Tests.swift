@@ -453,9 +453,10 @@ struct BSTAccountContinuityFixture: Sendable {
     let schema: StoreSchema
     let owner: AccountsRepository
 
-    static func open(storage supplied: PST0001StoreFixture? = nil) async throws -> BSTAccountContinuityFixture {
+    static func open(storage supplied: PST0001StoreFixture? = nil,
+                     version: UInt32 = PrivateStore.configurationWriterSchemaVersion) async throws -> BSTAccountContinuityFixture {
         let storage = try supplied ?? PST0001StoreFixture()
-        let schema = try storage.makeSchema(version: PrivateStore.configurationWriterSchemaVersion, minimumReadableVersion: 1)
+        let schema = try storage.makeSchema(version: version, minimumReadableVersion: 1)
         let store = storage.makeStore()
         guard case .ready = try await store.open(schema) else { throw AccountRepositoryFailure.make(.unavailable) }
         return BSTAccountContinuityFixture(store: store, storage: storage, schema: schema,
@@ -867,7 +868,9 @@ extension BSTACC0008Tests {
     }
 
     func testAdmittedDeviceGenerationAdvancesStableRowAndRejectsRegression() async throws {
-        let f = try await BSTAccountContinuityFixture.open()
+        // This scenario qualifies the pre-M10-lifecycle writer. BSTDEV0001Tests
+        // exercises the V17 repository and rejects the old admission shape there.
+        let f = try await BSTAccountContinuityFixture.open(version: PrivateStore.providerResetWriterSchemaVersion)
         let device = DeviceID(rawValue: PST0001StoreFixture.uuid(76))
         let install = try Scope(installationID: f.storage.installationID)
         let scope = try Scope(installationID: f.storage.installationID, deviceID: device)

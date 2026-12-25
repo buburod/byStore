@@ -1237,6 +1237,14 @@ device row from the prior admitted generations. Device and pairing counters stay
 counters. The prior writer cannot reopen a V14 marker. The existing migration and immutable receipt readings
 remain authoritative for V13 and older state, and ADR-033 retains its distinct pending import admission.
 
+**Independent device lineage (BST-DEV-0001).** V17 binds the installed M17 writer to the original M10
+repository's scoped device and pairing mutations. Selection checks the current source selection and the
+destination's independent row and generation history. Staging preserves unverified credentials as protected
+references. Only current M10 verification can select a peer. An exact write receipt preserves private pairing
+bindings, retirement or a device tombstone across restart. A restored selection is metadata until the live
+peer is verified. The V16 to V17 marker transition uses the existing exclusive migration boundary and
+preserves prior receipts. Active borrows, unclear evidence and unresolved writes retain their holds.
+
 **Recovery and failure transitions.** Before dispatch, cancellation, expiry or stale CAS can abort an intent
 only if durable evidence proves that publication and external effects did not begin. Persist the dispatch phase
 before starting effects that might outlive the process. Cancellation and deadline expiry after that point detach

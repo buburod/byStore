@@ -125,7 +125,9 @@ public actor PrivateStore {
     /// V15 recognizes the installation-global M04 registry activity and its exact write receipt.
     static let providerRegistryActivityWriterSchemaVersion: UInt32 = 15
     static let providerResetWriterSchemaVersion: UInt32 = 16
-    static let configurationWriterSchemaVersion: UInt32 = providerResetWriterSchemaVersion
+    // V16 does not enforce the independent M10 lineage and protected retirement witnesses.
+    static let deviceLifecycleWriterSchemaVersion: UInt32 = 17
+    static let configurationWriterSchemaVersion: UInt32 = deviceLifecycleWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -135,7 +137,7 @@ public actor PrivateStore {
             || version == portalCertificateWriterSchemaVersion || version == certificateRevocationWriterSchemaVersion
             || version == accountImportWriterSchemaVersion || version == accountSelectionWriterSchemaVersion
             || version == ownerContinuityWriterSchemaVersion || version == providerRegistryActivityWriterSchemaVersion
-            || version == providerResetWriterSchemaVersion
+            || version == providerResetWriterSchemaVersion || version == deviceLifecycleWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -175,6 +177,7 @@ public actor PrivateStore {
 #if DEBUG
     private var accountImportPublicationFault: PrivateStoreFault?
     private var accountSelectionPublicationFault: PrivateStoreFault?
+    private var devicePublicationFault: PrivateStoreFault?
     private var accountSelectionAfterSave: (@Sendable () -> Void)?
 #endif
 #if DEBUG
@@ -928,6 +931,10 @@ public actor PrivateStore {
            selection.commitFingerprint != commitIdentity.mutationDigest {
             throw AccountRepositoryFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
         }
+        if let lifecycle = generationDispatch?.intent.deviceLifecycle,
+           lifecycle.commitDigest != commitIdentity.mutationDigest {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: batch.operation, scope: batch.scope)
+        }
         let installationID = self.installationID
         let processStoreIdentity = self.processStoreIdentity
         let monotonicClock = self.clock
@@ -976,6 +983,10 @@ public actor PrivateStore {
             if let fault = accountSelectionPublicationFault { armedFault = fault }
             accountSelectionPublicationFault = nil
             accountSelectionAfterSave = nil
+        }
+        if generationDispatch?.intent.deviceLifecycle != nil, let fault = devicePublicationFault {
+            devicePublicationFault = nil
+            armedFault = fault
         }
 #endif
         if armedFault == .diskFullBeforeSave {
@@ -1135,6 +1146,10 @@ public actor PrivateStore {
                     throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
                 try batch.validate(expectedRevision: expectedRevision, at: monotonicClock.now())
+                if let intent = generationDispatch?.intent, intent.deviceLifecycle != nil {
+                    try Self.validateDeviceMutation(intent, batch: batch, schema: schema,
+                                                    revision: storeRevision, in: context)
+                }
                 var accountImportRecord: AccountImportRecord?
                 if let admission = accountImportAdmission, let intent = generationDispatch?.intent,
                    case .transfer(let promotion) = batch {
@@ -1391,6 +1406,15 @@ public actor PrivateStore {
                             }
                         }
                         proposedReferences = proposed.recoveryReferenceIndex
+                        if case .pairing(let record) = proposed, generationDispatch?.intent.deviceLifecycle != nil {
+                            let physical = try record.recoveryIdentity()
+                            guard !recovery.ownerBindings.contains(where: {
+                                $0.identity.conflicts(with: physical) && $0.sourceRecordDigest != mutation.keyFingerprint
+                            }) else {
+                                throw PrivateStoreFailure.make(.conflictingIdentity, operation: batch.operation, scope: batch.scope)
+                            }
+                            proposedReferences.references = [physical]
+                        }
                         if !providerIdentities.isEmpty {
                             guard case .provider = proposed else {
                                 throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
@@ -7752,7 +7776,18 @@ public actor PrivateStore {
         if owner == .devices, case .device(let deviceID) = key,
            intent.writerVersion >= ownerContinuityWriterSchemaVersion,
            intent.registration.owner == .devices, intent.operation == operation {
-            let previous = intent.previous
+            let previous: ConfigurationGenerationOwnerState
+            if let lifecycle = intent.deviceLifecycle {
+                guard lifecycle.kind == .select, lifecycle.scope.deviceID == deviceID,
+                      let oldBytes = row.value(forKey: "generationsData") as? Data else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: intent.proposed.scope)
+                }
+                previous = ConfigurationGenerationOwnerState(scope: lifecycle.scope,
+                    generations: try PrivatePersistenceKey.decode(ContextGenerations.self, from: oldBytes),
+                    ownerRevision: 0)
+            } else {
+                previous = intent.previous
+            }
             let proposed = intent.proposed
             let oldScope = try PrivatePersistenceKey.encode(previous.scope)
             let oldGenerations = try PrivatePersistenceKey.encode(previous.generations)
@@ -9423,6 +9458,10 @@ extension PrivateStore {
 #if DEBUG
     func armAccountSelectionPublicationFaultForTesting(_ fault: PrivateStoreFault) {
         accountSelectionPublicationFault = fault
+    }
+
+    func armDevicePublicationFaultForTesting(_ fault: PrivateStoreFault) {
+        devicePublicationFault = fault
     }
 
     func afterAccountSelectionSaveForTesting(_ action: @escaping @Sendable () -> Void) {
@@ -11581,6 +11620,9 @@ extension PrivateStore {
                 for: intent, schema: schema, maximumRevision: revision - 1, in: context
             )
             _ = try Self.validateAccountSelectionRows(intent, schema: schema, in: context)
+            if intent.deviceLifecycle != nil {
+                _ = try Self.validateDeviceIntent(intent, schema: schema, revision: revision - 1, in: context)
+            }
             state.pending = ConfigurationGenerationPending(intent: intent, phase: .pending)
             return .write(())
         }
@@ -11668,7 +11710,8 @@ extension PrivateStore {
             let observation: String
             switch evidence {
             case .notStarted(let observedIntent, let previous, let observedDigest)
-                    where (current.phase == .pending || (intent.localAccountCAS == true && current.ownerCommit == nil))
+                    where (current.phase == .pending
+                           || ((intent.localAccountCAS == true || intent.deviceLifecycle != nil) && current.ownerCommit == nil))
                         && observedIntent == digest && previous == intent.previous:
                 witness = nil
                 observation = observedDigest
@@ -11697,7 +11740,8 @@ extension PrivateStore {
             )
             try ConfigurationGenerationAdmissionStorage.insert(receipt, in: context)
             state.pending = nil
-            if witness != nil, intent.accountSelection?.kind != .retireInactive {
+            let selectionUnchanged = intent.deviceLifecycle != nil && intent.proposed == intent.previous
+            if witness != nil, intent.accountSelection?.kind != .retireInactive, !selectionUnchanged {
                 switch intent.registration.owner {
                 case .accounts: state.accountsReceipt = intent.operation.attemptID
                 case .devices: state.devicesReceipt = intent.operation.attemptID
@@ -12906,7 +12950,7 @@ private enum PrivateOwnerRecordCodec {
     private static let identityRecordCode: Int16 = 6
     private static let profileSetRecordCode: Int16 = 7
     private static let portalSnapshotRecordCode: Int16 = 8
-    private static let deviceRecordCode: Int16 = 9
+    fileprivate static let deviceRecordCode: Int16 = 9
     private static let pairingRecordCode: Int16 = 10
     private static let installedApplicationRecordCode: Int16 = 11
     private static let catalogApplicationRecordCode: Int16 = 12
@@ -19067,4 +19111,350 @@ extension PrivateStore {
         }
     }
 
+}
+
+// M10 records share the existing owner writer and ADR-028 intent/receipt lane.
+extension PrivateStore {
+    static func deviceCommitDigest(_ batch: OwnerMutationBatch, expected: StoreRevision, schema: StoreSchema) throws -> String {
+        try accountSelectionCommitFingerprint(batch, expected: expected, schema: schema)
+    }
+
+    static func deviceRecordDigest(_ record: DeviceIdentitySnapshot) throws -> String {
+        PrivatePersistenceKey.fingerprint(try PrivateOwnerRecordCodec.encode(.device(record)).data)
+    }
+
+    func deviceOwnerSnapshot(
+        scope: Scope, generations: ContextGenerations?, schema: StoreSchema, expectedStoreRevision: StoreRevision? = nil
+    ) async throws -> DeviceOwnerSnapshot {
+        guard scope.isDeviceOwnerScope(installation: installationID),
+              generations?.isDeviceOwnerGeneration ?? true, schema.version >= Self.ownerContinuityWriterSchemaVersion,
+              openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              case .ready = readiness, let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        let installation = installationID
+        try expectedStoreRevision?.validate(schema: schema, scope: Scope(installationID: installation),
+                                            generations: ContextGenerations())
+        if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let result = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                guard expectedStoreRevision.map({ $0.value == revision }) ?? true else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+                }
+                return try Self.readDeviceOwnerSnapshot(scope: scope, generations: generations, schema: schema,
+                                                       revision: revision, in: context)
+            }
+            guard !Task.isCancelled else { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            if let error = error as? Failure { throw error }
+            throw PrivateStoreFailure.make(.persistenceFailure, scope: scope)
+        }
+    }
+
+    func deviceGenerationReceipt(_ operation: OperationIdentity) async throws -> ConfigurationGenerationReceipt? {
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let (schema, context) = try configurationGenerationWriter()
+            let installation = installationID
+            let receipt = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                return try ConfigurationGenerationAdmissionStorage.receipt(of: operation.attemptID, schema: schema,
+                    installation: installation, maximumRevision: revision, in: context)
+            }
+            await gate.release()
+            guard let receipt, receipt.intent.registration.owner == .devices,
+                  receipt.intent.operation == operation else { return nil }
+            return receipt
+        } catch {
+            await gate.release()
+            if let error = error as? Failure { throw error }
+            throw PrivateStoreFailure.make(.persistenceFailure)
+        }
+    }
+
+    func deviceGenerationReadback(_ intent: ConfigurationGenerationIntent) async throws -> ConfigurationGenerationReadback {
+        guard intent.registration.owner == .devices else { return .unavailable }
+        let checkpoint = try await configurationGenerationCheckpoint()
+        if let receipt = try await deviceGenerationReceipt(intent.operation), receipt.intent == intent,
+           let witness = receipt.ownerCommit {
+            return try .committed(intentDigest: intent.digest(), state: intent.proposed, witness: witness,
+                                  observationDigest: receipt.observationDigest)
+        }
+        guard let lifecycle = intent.deviceLifecycle else { return .unavailable }
+        let latest = try checkpoint.committedReceipts.first { $0.intent.registration.owner == .devices }?.intent.proposed
+            ?? ConfigurationGenerationOwnerState(scope: Scope(installationID: installationID),
+                                                generations: ContextGenerations(), ownerRevision: 0)
+        guard latest == intent.previous, checkpoint.state.pending.map({ $0.intent == intent }) ?? true else {
+            return .unavailable
+        }
+        let digest = try intent.digest()
+        if let witness = checkpoint.state.pending?.ownerCommit {
+            guard intent.containsMutationScope(witness.scope, witness.generations),
+                  witness.mutationDigest == lifecycle.commitDigest else { return .partial }
+            return try .committed(intentDigest: digest, state: intent.proposed, witness: witness,
+                                  observationDigest: PrivatePersistenceKey.fingerprint(PrivatePersistenceKey.encode(witness)))
+        }
+        return try .notStarted(intentDigest: digest, state: latest,
+                               observationDigest: PrivatePersistenceKey.fingerprint(PrivatePersistenceKey.encode(latest)))
+    }
+
+    private static func readDeviceOwnerSnapshot(
+        scope: Scope, generations: ContextGenerations?, schema: StoreSchema, revision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> DeviceOwnerSnapshot {
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        query.fetchLimit = maximumConfigurationRows + 1
+        query.fetchBatchSize = 128
+        query.predicate = NSPredicate(format: "ownerCode == %d AND scopeData == %@",
+                                      PrivatePersistenceKey.ownerCode(.devices), scopeBytes as NSData)
+        let rows = try context.fetch(query)
+        guard rows.count <= maximumConfigurationRows else { throw PrivateStoreFailure.make(.unavailable, scope: scope) }
+        var records: [DeviceOwnerRow] = []
+        var keys = Set<String>()
+        for row in rows {
+            guard let generationBytes = row.value(forKey: "generationsData") as? Data,
+                  let operationBytes = row.value(forKey: "operationData") as? Data,
+                  let rowRevision = parseRevision(row.value(forKey: "recordRevision")), rowRevision > 0,
+                  let keyDigest = row.value(forKey: "keyFingerprint") as? String, keys.insert(keyDigest).inserted,
+                  let type = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            let generation = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationBytes)
+            let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationBytes)
+            let record = try PrivateOwnerRecordCodec.decode(typeCode: type, version: version, payload: payload)
+            let scopeRevision = try currentRevision(for: PrivatePersistenceKey.scope(scope, generations: generation),
+                scopeBytes: scopeBytes, generationsBytes: generationBytes, schema: schema, in: context)
+            guard generationBytes == (try PrivatePersistenceKey.encode(generation)),
+                  keyDigest == (try PrivatePersistenceKey.record(record.key)), rowRevision <= scopeRevision else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            try record.validate(owner: .devices, operation: operation, scope: scope, generations: generation)
+            records.append(try DeviceOwnerRow(record: record,
+                scopeRevision: StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope,
+                                             generations: generation, value: scopeRevision),
+                revision: rowRevision, operation: operation, keyDigest: keyDigest,
+                payloadDigest: PrivatePersistenceKey.fingerprint(payload)))
+        }
+        let recovery = try readRecoveryRows(schema: schema, installationID: scope.installationID,
+                                            revision: revision, in: context)
+        let bindings = recovery.ownerBindings.filter {
+            $0.holder == .devices && $0.identity.family == .pairingState && $0.identity.scope == scope
+        }
+        let history = try ConfigurationGenerationAdmissionStorage.deviceHistory(
+            scope: scope, schema: schema, maximumRevision: revision, in: context
+        )
+        records.sort(by: { $0.keyDigest < $1.keyDigest })
+        var fields = try records.map { item in
+            try PrivatePersistenceKey.fingerprint(PrivatePersistenceKey.encode([
+                item.keyDigest, item.payloadDigest, String(item.revision),
+                String(item.scopeRevision.value),
+                PrivatePersistenceKey.fingerprint(PrivatePersistenceKey.encode(item.scopeRevision.generations)),
+                PrivatePersistenceKey.fingerprint(PrivatePersistenceKey.encode(item.operation))
+            ]))
+        }
+        fields.append(contentsOf: try bindings.map {
+            try PrivatePersistenceKey.fingerprint(PrivatePersistenceKey.encode($0))
+        }.sorted())
+        fields.append(contentsOf: try history.retirements.map {
+            try PrivatePersistenceKey.fingerprint(PrivatePersistenceKey.encode($0))
+        }.sorted())
+        fields.append(contentsOf: [String(history.deviceGeneration), String(history.pairingGeneration), String(history.forgotten)])
+        let writeGenerations = generations ?? ContextGenerations()
+        let writeBytes = try PrivatePersistenceKey.encode(writeGenerations)
+        let writeRevision = try currentRevision(for: PrivatePersistenceKey.scope(scope, generations: writeGenerations),
+            scopeBytes: scopeBytes, generationsBytes: writeBytes, schema: schema, in: context)
+        return try DeviceOwnerSnapshot(
+            storeRevision: StoreRevision(schemaID: schema.id, schemaVersion: schema.version,
+                scope: Scope(installationID: scope.installationID), generations: ContextGenerations(), value: revision),
+            writeRevision: StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope,
+                                         generations: writeGenerations, value: writeRevision),
+            rows: records, bindings: bindings, history: history,
+            lineageDigest: PrivatePersistenceKey.fingerprint(Data(fields.joined(separator: "\n").utf8))
+        )
+    }
+
+    private static func validateDeviceIntent(
+        _ intent: ConfigurationGenerationIntent, schema: StoreSchema, revision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> DeviceOwnerSnapshot {
+        guard let lifecycle = intent.deviceLifecycle else {
+            throw PrivateStoreFailure.make(.userRejected, operation: intent.operation)
+        }
+        let target = try readDeviceOwnerSnapshot(scope: lifecycle.scope, generations: lifecycle.generations,
+                                                 schema: schema, revision: revision, in: context)
+        let state = try ConfigurationGenerationAdmissionStorage.read(schema: schema, installation: lifecycle.scope.installationID,
+                                                                     storeRevision: revision, in: context)
+        let last = try ConfigurationGenerationAdmissionStorage.committedReceipts(in: state, schema: schema, context: context)
+            .first { $0.intent.registration.owner == .devices }
+        let current = try last?.intent.proposed ?? ConfigurationGenerationOwnerState(
+            scope: Scope(installationID: lifecycle.scope.installationID), generations: ContextGenerations(), ownerRevision: 0)
+        let source: DeviceOwnerSnapshot?
+        if current.scope == lifecycle.scope {
+            source = target
+        } else if current.scope.deviceID != nil {
+            source = try readDeviceOwnerSnapshot(scope: current.scope, generations: current.generations,
+                                                 schema: schema, revision: revision, in: context)
+        } else {
+            source = nil
+        }
+        guard current == intent.previous, last.map({ $0.intent.registration.authorityID == intent.registration.authorityID }) ?? true,
+              !target.history.forgotten, target.lineageDigest == lifecycle.targetDigest,
+              source?.lineageDigest == lifecycle.sourceDigest else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: intent.operation, scope: lifecycle.scope)
+        }
+        if intent.proposed != current {
+            let (next, overflow) = current.ownerRevision.addingReportingOverflow(1)
+            guard !overflow, intent.proposed.ownerRevision == next else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: intent.operation, scope: lifecycle.scope)
+            }
+        }
+        if lifecycle.kind == .stagePairing || lifecycle.kind == .select {
+            let prior = target.device?.scopeRevision.generations
+            let device = lifecycle.generations.device?.rawValue ?? 0
+            let pairing = lifecycle.generations.pairing?.rawValue ?? 0
+            let deviceMark = max(target.history.deviceGeneration, prior?.device?.rawValue ?? 0)
+            let pairingMark = max(target.history.pairingGeneration, prior?.pairing?.rawValue ?? 0)
+            let reentering = lifecycle.kind == .select && current.scope != lifecycle.scope && deviceMark > 0
+            let changingPairing = lifecycle.kind == .select && current.scope == lifecycle.scope
+                && last?.intent.deviceLifecycle?.activatedPairing != lifecycle.activatedPairing
+            guard device >= deviceMark, pairing >= pairingMark, !reentering || device > deviceMark,
+                  !changingPairing || pairing > (current.generations.pairing?.rawValue ?? 0) else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: intent.operation, scope: lifecycle.scope)
+            }
+        }
+        if let retirement = lifecycle.retirement {
+            let selectedPair = last?.intent.deviceLifecycle?.activatedPairing
+            let existing = target.rows.first(where: { $0.pairing?.identity == retirement.key })?.pairing
+            let retireSelection = current.scope == lifecycle.scope && current.generations == lifecycle.generations
+                && (selectedPair == retirement.key || (selectedPair == nil && existing?.status == .authenticated))
+            guard retireSelection == (intent.proposed != current),
+                  !target.history.retirements.contains(where: {
+                      $0.authorizationID == retirement.authorizationID || $0.resource.conflicts(with: retirement.resource)
+                  }) else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: intent.operation, scope: lifecycle.scope)
+            }
+        }
+        return target
+    }
+
+    private static func validateDeviceMutation(
+        _ intent: ConfigurationGenerationIntent, batch: OwnerMutationBatch, schema: StoreSchema, revision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws {
+        guard let lifecycle = intent.deviceLifecycle, case .ownerChanges(let plan) = batch, plan.owner == .devices else {
+            throw PrivateStoreFailure.make(.userRejected, operation: intent.operation)
+        }
+        let snapshot = try validateDeviceIntent(intent, schema: schema, revision: revision, in: context)
+        let pairs = plan.mutations.compactMap { mutation -> PairingRecordRef? in
+            if case .upsert(.pairing(let pair)) = mutation { return pair }
+            return nil
+        }
+        let devices = plan.mutations.compactMap { mutation -> DeviceIdentitySnapshot? in
+            if case .upsert(.device(let device)) = mutation { return device }
+            return nil
+        }
+        switch lifecycle.kind {
+        case .stagePairing:
+            guard plan.mutations.count == 1, let pair = pairs.first, pair.status == .unverified else {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
+            try validateDevicePairing(pair, in: snapshot, allowingPromotion: false)
+        case .select:
+            guard plan.mutations.count == 2, pairs.count == 1, devices.count == 1,
+                  let pair = pairs.first, let device = devices.first, pair.status == .authenticated,
+                  lifecycle.activatedPairing == pair.identity, device.peer == pair.peer,
+                  try deviceRecordDigest(device) == lifecycle.verifiedPeerDigest else {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
+            if case .device(let prior)? = snapshot.device?.record, prior.peer.liveIdentifier != device.peer.liveIdentifier {
+                throw PrivateStoreFailure.make(.conflictingIdentity, operation: plan.operation, scope: plan.scope)
+            }
+            try validateDeviceIdentityUniqueness(device, scope: plan.scope, in: context)
+            try validateDevicePairing(pair, in: snapshot, allowingPromotion: true)
+        case .retirePairing:
+            guard let retirement = lifecycle.retirement,
+                  plan.mutations == [.remove(.pairing(retirement.key), expectedRecordRevision: retirement.rowRevision)],
+                  let row = snapshot.rows.first(where: { $0.pairing?.identity == retirement.key }), let pair = row.pairing,
+                  row.revision == retirement.rowRevision, row.operation == retirement.originalOperation,
+                  pair.peer.protocolKind.rawValue == retirement.protocolName, pair.revision == retirement.pairingRevision,
+                  try pair.recoveryIdentity() == retirement.resource else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: plan.operation, scope: plan.scope)
+            }
+        case .forget:
+            guard let row = snapshot.device, snapshot.rows.count == 1,
+                  plan.mutations == [.remove(row.record.key, expectedRecordRevision: row.revision)] else {
+                throw PrivateStoreFailure.make(.conflictingIdentity, operation: plan.operation, scope: plan.scope)
+            }
+        }
+    }
+
+    private static func validateDeviceIdentityUniqueness(
+        _ proposed: DeviceIdentitySnapshot, scope: Scope, in context: NSManagedObjectContext
+    ) throws {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        request.fetchLimit = maximumConfigurationRows + 1
+        request.fetchBatchSize = 128
+        request.predicate = NSPredicate(format: "recordTypeCode == %d", PrivateOwnerRecordCodec.deviceRecordCode)
+        let records = try context.fetch(request)
+        guard records.count <= maximumConfigurationRows else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        for row in records {
+            guard row.value(forKey: "ownerCode") as? Int16 == PrivatePersistenceKey.ownerCode(.devices),
+                  let bytes = row.value(forKey: "scopeData") as? Data,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes,
+                  case .device(let current) = try PrivateOwnerRecordCodec.decode(
+                      typeCode: PrivateOwnerRecordCodec.deviceRecordCode, version: version, payload: payload
+                  ) else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            let storedScope = try PrivatePersistenceKey.decode(Scope.self, from: bytes)
+            guard storedScope.installationID == scope.installationID, storedScope.deviceID == current.peer.deviceID else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            if current.peer.deviceID != proposed.peer.deviceID, current.peer.liveIdentifier == proposed.peer.liveIdentifier {
+                throw PrivateStoreFailure.make(.conflictingIdentity, scope: scope)
+            }
+        }
+    }
+
+    private static func validateDevicePairing(
+        _ pair: PairingRecordRef, in snapshot: DeviceOwnerSnapshot, allowingPromotion: Bool
+    ) throws {
+        let expected = try pair.recoveryIdentity()
+        guard !snapshot.history.retirements.contains(where: {
+            $0.key == pair.identity || $0.resource.conflicts(with: expected)
+        }) else { throw PrivateStoreFailure.make(.conflictingIdentity, scope: pair.scope) }
+        let current = snapshot.rows.compactMap(\.pairing)
+        if let prior = current.first(where: { $0.identity == pair.identity }) {
+            guard allowingPromotion, prior.scope == pair.scope, prior.generations == pair.generations,
+                  prior.revision == pair.revision, prior.formatVersion == pair.formatVersion,
+                  prior.peer == pair.peer, prior.credential == pair.credential else {
+                throw PrivateStoreFailure.make(.conflictingIdentity, scope: pair.scope)
+            }
+            return
+        }
+        let retainedRevision = current.filter { $0.peer.protocolKind == pair.peer.protocolKind }.map(\.revision).max() ?? 0
+        let retiredRevision = snapshot.history.retirements.filter {
+            $0.protocolName == pair.peer.protocolKind.rawValue
+        }.map(\.pairingRevision).max() ?? 0
+        let (next, overflow) = max(retainedRevision, retiredRevision).addingReportingOverflow(1)
+        guard snapshot.rows.count < maximumConfigurationRows else {
+            throw PrivateStoreFailure.make(.unavailable, scope: pair.scope)
+        }
+        guard !overflow, pair.revision == next else { throw PrivateStoreFailure.make(.staleGeneration, scope: pair.scope) }
+    }
 }
