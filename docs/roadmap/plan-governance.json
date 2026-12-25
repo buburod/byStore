@@ -202912,6 +202912,84 @@
           "generation": 3
         }
       ]
+    },
+    "BST-DEV-0016-P138-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0016",
+      "result": "PASS",
+      "revision": "85361a3f86159e1e53a412203858ba185e81b72012153587ce9e479dd41bec82",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0016",
+      "evidence_id": "BST-DEV-0016-P138-WWRG85M2-T07",
+      "method": "Executed exact current host XCTest with approved toolchain; compiled unsigned iOS/Simulator and app-hosted test products.",
+      "observation": "Executed declared host transport fixtures with exact interface/IPv6 parsing, denied permission, worker cancellation, bounded timeout, failed drain and native lane regressions.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/BonjourServiceDiscovery.swift": "6c8443f4d1d1c72779c6447219a419151c0e8e4d3ec85ebd1e0b502c7d11b433",
+        "Tests/Integration/BSTDEV0016Tests.swift": "b110672acc7a3bc971eb3fd28eef0ee9c3e408dbf37330cf4ce6b1c9f6cac1b8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0016/T07",
+          "scope": "5fa23f4782caabd3d0dfa2180bc0572e89ee2ccb06e84c6a51e149c7ec32ee6a",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0016-P138-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0016",
+      "result": "PASS",
+      "revision": "85361a3f86159e1e53a412203858ba185e81b72012153587ce9e479dd41bec82",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0016",
+      "evidence_id": "BST-DEV-0016-P138-WWRG85M2-T08",
+      "method": "Executed exact current host XCTest with approved toolchain; compiled unsigned iOS/Simulator and app-hosted test products.",
+      "observation": "Executed complete generation-bound refresh and resolved-port readback; stale frame, older/removed resolution, foreign source, partial lifecycle, and strict result budget were covered.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/BonjourServiceDiscovery.swift": "6c8443f4d1d1c72779c6447219a419151c0e8e4d3ec85ebd1e0b502c7d11b433",
+        "Tests/Integration/BSTDEV0016Tests.swift": "b110672acc7a3bc971eb3fd28eef0ee9c3e408dbf37330cf4ce6b1c9f6cac1b8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0016/T08",
+          "scope": "79d669c1123c83f12973bb2b32afdf0932107857cbbf951eb1cf9bd79f7e47ee",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0016-P138-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0016",
+      "result": "PASS",
+      "revision": "85361a3f86159e1e53a412203858ba185e81b72012153587ce9e479dd41bec82",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0016",
+      "evidence_id": "BST-DEV-0016-P138-WWRG85M2-T09",
+      "method": "Executed exact current host XCTest with approved toolchain; compiled unsigned iOS/Simulator and app-hosted test products.",
+      "observation": "Executed existing profile readback, scoped slot and normal-renewal/full-resign regressions. Independent DNS-SD observations never authorize those operations.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/BonjourServiceDiscovery.swift": "6c8443f4d1d1c72779c6447219a419151c0e8e4d3ec85ebd1e0b502c7d11b433",
+        "Tests/Integration/BSTDEV0016Tests.swift": "b110672acc7a3bc971eb3fd28eef0ee9c3e408dbf37330cf4ce6b1c9f6cac1b8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0016/T09",
+          "scope": "8768833a279540a5313bc425cdd06fee191d29e3a4e6751d70704328a6addda9",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
