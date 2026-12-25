@@ -8,7 +8,8 @@ let package = Package(
         .library(name: "ByStoreInfrastructure", targets: ["ByStoreInfrastructure"])
     ],
     dependencies: [
-        .package(path: "../ByStoreDomain")
+        .package(path: "../ByStoreDomain"),
+        .package(name: "ByStoreAnisetteKit", path: "../../Dependencies/AnisetteKit")
     ],
     targets: [
         .binaryTarget(
@@ -32,7 +33,10 @@ let package = Package(
         ),
         .testTarget(
             name: "ByStoreInfrastructureTests",
-            dependencies: ["ByStoreInfrastructure", "OpenSSLShim"],
+            dependencies: [
+                "ByStoreInfrastructure", "OpenSSLShim",
+                .product(name: "ByStoreAnisetteRemote", package: "ByStoreAnisetteKit")
+            ],
             path: "Tests",
             resources: [
                 .copy("Resources/BSTIDN0009"),

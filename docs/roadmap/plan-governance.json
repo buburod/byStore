@@ -186965,6 +186965,1071 @@
           "generation": 1
         }
       ]
+    },
+    "bst-app-0001-p130-wwrg85m2-bst-app-0001-t01": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "c847d998812b1cf99f969f0011cceb527196405e44eed766489ba04bd5a4ee88",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-P130-WWRG85M2-BST-APP-0001-T01",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: WorkspaceTests in predecessor-infra-reviewed (1 passed), WorkspaceTests in predecessor-domain-reviewed (1 passed), WorkspaceTests in predecessor-workflows-reviewed (1 passed), WorkspaceTests in predecessor-widget-reviewed (1 passed).",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T01",
+          "scope": "ed9eff9206a793811b16426a5c6f4937c5de96257eeb1068a4b25c42cd4d268e",
+          "generation": 48
+        }
+      ]
+    },
+    "bst-app-0001-p130-wwrg85m2-bst-app-0001-t16": {
+      "kind": "execution",
+      "owner": "BST-APP-0001",
+      "result": "PASS",
+      "revision": "c847d998812b1cf99f969f0011cceb527196405e44eed766489ba04bd5a4ee88",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0001",
+      "evidence_id": "BST-APP-0001-P130-WWRG85M2-BST-APP-0001-T16",
+      "method": "Rebuilt the approved target matrix and inspected deployment metadata, role isolation and linked inputs.",
+      "observation": "Fourteen exact unsigned iOS/Simulator product and device test-bundle builds and app-hosted build-for-testing passed. Deployment metadata checked at iOS 15.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStoreBackupHelper/BackupHelperApp.swift": "03fcdc92611294ce8730dc0dabd244fa1e83e62f212ea7f8887346e4d629aca8",
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/ByStoreWidgetBundle.swift": "e5a148dabb24ff3db94ddbc8af041e9e07a67ab910a2e96954030135f55a57a0",
+        "Extensions/ByStoreWidgets/Resources/Info.plist": "6d19b5117c8f2c6d20904a52c081ea12438d0f76ee4e035faf8cec5fcd426379",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Workspace.swift": "88987b943b6215db2b43282f9f03a0bc0d8b59bed7f3e646f39e8510d79b777c",
+        "Packages/ByStoreDomain/Tests/WorkspaceTests.swift": "6d52daa47bde7b92bd9eb0b4003aceb632027c64cf06a7df93a0e5149a20b564",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Workspace.swift": "812f78368623fec30fef685a32eae58c4d191207e08b53289a03e3e8fceb5873",
+        "Packages/ByStoreInfrastructure/Tests/WorkspaceTests.swift": "38ca303af45e1af900f968b75c74ed46b20afe4ddc0e8341328622a09c787a5f",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWidgetShared/Sources/Workspace.swift": "885c386267c42b96d8fbdf09f3c55c35cd9e31216081d6a570d7d0834d9252d5",
+        "Packages/ByStoreWidgetShared/Tests/WorkspaceTests.swift": "bd4c6141a946716f9b1a0988f155afbf906763b52abb4d8040860ae58521bcf6",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Workspace.swift": "c73d01eeb014b486122aa907b2fad236a34601acb992ebced00ece28cbc7569b",
+        "Packages/ByStoreWorkflows/Tests/WorkspaceTests.swift": "28b1ddcd9e44ad528a5f35bdd3b9f579389513949ae3e73d6eb0da6ec12e5d2b",
+        "Tests/Integration/BSTAPP0001Tests.swift": "5edbef98a80b8510dacca5ce386f09e1379b6d1de8f847cb29190192b3b5a365",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0001/T16",
+          "scope": "541baa953b2908f2ee4292aac690ca80eea54c2c28b352d190057f6d33092f9f",
+          "generation": 48
+        }
+      ]
+    },
+    "bst-idn-0002-p130-wwrg85m2-bst-idn-0002-t04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0002",
+      "result": "PASS",
+      "revision": "585de0e8a6a4f872679fd89d6b16ae5c0465fc50f6c56fc81facd2bbab5f75fd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0002",
+      "evidence_id": "BST-IDN-0002-P130-WWRG85M2-BST-IDN-0002-T04",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTIDN0002Tests (31 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "8c14c5c939687d8f0ae098092f5415a8d5408c2274a0e98dc1191e4e24ef9f5a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0017Tests.swift": "7fc72744672d688c37fe1f477484f6bc7c1e42de63e9eb8c23fa135f16b469a3",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "45162f73cdbff9e590c5de770a93504c6a30a1c56a36835b912a4c7a088a40f3",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/OpenSSLShim.c": "5c1bd3d63579e0fe2568f9eceeffa70f2bfc39a41b90ae2a8eee35da1a2561ff",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "d72d94f84c5504867aafe76922b52e713a6c67f286a40a5375cd0eba8ebfdc5a",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Sources/Signing/ProtectedPKCS12Codec.swift": "4c022409206ad0d771630855abecafb7533bc0c11a7fb6a61cdf1a9db9ac2c32",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTIDN0002Tests.swift": "0b27f873a1d65de8bb3d765dafa5bc464a48b1e6f1bb9b44cfdc44285d11ba84",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/generate-profiles.py": "b487574d8c5eb0bd6d666360f8b8dfb8b34f4a2e5a1af6a329bc2f9a70ad79d2",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/profile-sha256.txt": "a962238a2cef0f85e6534a75952aaf9b5ca24c8c8c3a3b12029b6eb3e9cc4651",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-cert.der": "1aec9e12ef0e7b73bbd4b4069d314178b4a11cf25ecc99a4bf2ded674429dcb9",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-key.pk8": "09a5487095656778dab7b4df7157e8b8dd3e68126915afc9cc55d3867d3dd305",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-pkcs12-vectors.json": "53dd14ebf79aac0211e09b3aa89ce112324a55f942a01ef4ae2585fe6c5b35d9",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/Info.plist": "ecf9a5b8707ae0e741ee9a007fbf1fb4723ed988290069c427ed33c704da96e3",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64/libcrypto.a": "35a4f32bb9f420c05168d198bee67971dbe29e62497d70cbb2235054218c9150",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64_x86_64-simulator/libcrypto.a": "347afabf2802082da91ca5e2b52a6ef774909b3903f7531a9d72fef47de1e8b4",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/macos-arm64_x86_64/libcrypto.a": "90b25a6d6b3a37c3b4c4b61602bb3219147d6fdfddd0ce7755141260a0a37c39",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/Integration/BSTIDN0002SimulatorTests.swift": "261ce2952c03546732e17b85045defac42e0d4090cf28abc292fb5d4bbb32800",
+        "docs/ARCHITECTURE.md": "4103850170aa180c5423ae36e532c1f9ba072e48dc8b0889e45fb09e18cfd4b9",
+        "docs/DECISIONS.md": "99fd8c55c20de8ac4dbdc4c1564ad76de84a95c6ddb077cd35f2db7ff0381b87",
+        "scripts/build_openssl_xcframework.sh": "c4f306c169f896c0fc936022bb6fac5cf33a095dea1bfffcb7bd74c723bd4436",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0002/T04",
+          "scope": "c22d33863db752d88d2764a788709b5993319ecce6d04bbf5f1e7ff96f5e3ed6",
+          "generation": 50,
+          "requires": {
+            "BST-IDN-0001/T04": "bst-idn-0001-p127-wwrg85m2-bst-idn-0001-t04"
+          }
+        }
+      ]
+    },
+    "bst-idn-0002-p130-wwrg85m2-bst-idn-0002-t06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0002",
+      "result": "PASS",
+      "revision": "585de0e8a6a4f872679fd89d6b16ae5c0465fc50f6c56fc81facd2bbab5f75fd",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0002",
+      "evidence_id": "BST-IDN-0002-P130-WWRG85M2-BST-IDN-0002-T06",
+      "method": "Executed on the approved isolated iOS 27.3 (24C64) Simulator with verified app, XCTest and widget Keychain identities.",
+      "observation": "Current exact test scope passed: BSTIDN0002SimulatorTests (1 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "8c14c5c939687d8f0ae098092f5415a8d5408c2274a0e98dc1191e4e24ef9f5a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0017Tests.swift": "7fc72744672d688c37fe1f477484f6bc7c1e42de63e9eb8c23fa135f16b469a3",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "45162f73cdbff9e590c5de770a93504c6a30a1c56a36835b912a4c7a088a40f3",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/OpenSSLShim.c": "5c1bd3d63579e0fe2568f9eceeffa70f2bfc39a41b90ae2a8eee35da1a2561ff",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "d72d94f84c5504867aafe76922b52e713a6c67f286a40a5375cd0eba8ebfdc5a",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Sources/Signing/ProtectedPKCS12Codec.swift": "4c022409206ad0d771630855abecafb7533bc0c11a7fb6a61cdf1a9db9ac2c32",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTIDN0002Tests.swift": "0b27f873a1d65de8bb3d765dafa5bc464a48b1e6f1bb9b44cfdc44285d11ba84",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/generate-profiles.py": "b487574d8c5eb0bd6d666360f8b8dfb8b34f4a2e5a1af6a329bc2f9a70ad79d2",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/profile-sha256.txt": "a962238a2cef0f85e6534a75952aaf9b5ca24c8c8c3a3b12029b6eb3e9cc4651",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-cert.der": "1aec9e12ef0e7b73bbd4b4069d314178b4a11cf25ecc99a4bf2ded674429dcb9",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-key.pk8": "09a5487095656778dab7b4df7157e8b8dd3e68126915afc9cc55d3867d3dd305",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-pkcs12-vectors.json": "53dd14ebf79aac0211e09b3aa89ce112324a55f942a01ef4ae2585fe6c5b35d9",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/Info.plist": "ecf9a5b8707ae0e741ee9a007fbf1fb4723ed988290069c427ed33c704da96e3",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64/libcrypto.a": "35a4f32bb9f420c05168d198bee67971dbe29e62497d70cbb2235054218c9150",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64_x86_64-simulator/libcrypto.a": "347afabf2802082da91ca5e2b52a6ef774909b3903f7531a9d72fef47de1e8b4",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/macos-arm64_x86_64/libcrypto.a": "90b25a6d6b3a37c3b4c4b61602bb3219147d6fdfddd0ce7755141260a0a37c39",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/Integration/BSTIDN0002SimulatorTests.swift": "261ce2952c03546732e17b85045defac42e0d4090cf28abc292fb5d4bbb32800",
+        "docs/ARCHITECTURE.md": "4103850170aa180c5423ae36e532c1f9ba072e48dc8b0889e45fb09e18cfd4b9",
+        "docs/DECISIONS.md": "99fd8c55c20de8ac4dbdc4c1564ad76de84a95c6ddb077cd35f2db7ff0381b87",
+        "scripts/build_openssl_xcframework.sh": "c4f306c169f896c0fc936022bb6fac5cf33a095dea1bfffcb7bd74c723bd4436",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0002/T06",
+          "scope": "f031d6fc95b74bbeb12b196da14742521362595bcb18dea314e13348660b0806",
+          "generation": 51,
+          "requires": {
+            "BST-IDN-0001/T06": "bst-idn-0001-p127-wwrg85m2-bst-idn-0001-t06"
+          }
+        }
+      ]
+    },
+    "bst-idn-0002-p130-wwrg85m2-bst-idn-0002-t15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0002",
+      "result": "PASS",
+      "revision": "585de0e8a6a4f872679fd89d6b16ae5c0465fc50f6c56fc81facd2bbab5f75fd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0002",
+      "evidence_id": "BST-IDN-0002-P130-WWRG85M2-BST-IDN-0002-T15",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTIDN0002Tests (31 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "8c14c5c939687d8f0ae098092f5415a8d5408c2274a0e98dc1191e4e24ef9f5a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0017Tests.swift": "7fc72744672d688c37fe1f477484f6bc7c1e42de63e9eb8c23fa135f16b469a3",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "45162f73cdbff9e590c5de770a93504c6a30a1c56a36835b912a4c7a088a40f3",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/OpenSSLShim.c": "5c1bd3d63579e0fe2568f9eceeffa70f2bfc39a41b90ae2a8eee35da1a2561ff",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "d72d94f84c5504867aafe76922b52e713a6c67f286a40a5375cd0eba8ebfdc5a",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Sources/Signing/ProtectedPKCS12Codec.swift": "4c022409206ad0d771630855abecafb7533bc0c11a7fb6a61cdf1a9db9ac2c32",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTIDN0002Tests.swift": "0b27f873a1d65de8bb3d765dafa5bc464a48b1e6f1bb9b44cfdc44285d11ba84",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/generate-profiles.py": "b487574d8c5eb0bd6d666360f8b8dfb8b34f4a2e5a1af6a329bc2f9a70ad79d2",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/profile-sha256.txt": "a962238a2cef0f85e6534a75952aaf9b5ca24c8c8c3a3b12029b6eb3e9cc4651",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-cert.der": "1aec9e12ef0e7b73bbd4b4069d314178b4a11cf25ecc99a4bf2ded674429dcb9",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-key.pk8": "09a5487095656778dab7b4df7157e8b8dd3e68126915afc9cc55d3867d3dd305",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-pkcs12-vectors.json": "53dd14ebf79aac0211e09b3aa89ce112324a55f942a01ef4ae2585fe6c5b35d9",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/Info.plist": "ecf9a5b8707ae0e741ee9a007fbf1fb4723ed988290069c427ed33c704da96e3",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64/libcrypto.a": "35a4f32bb9f420c05168d198bee67971dbe29e62497d70cbb2235054218c9150",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64_x86_64-simulator/libcrypto.a": "347afabf2802082da91ca5e2b52a6ef774909b3903f7531a9d72fef47de1e8b4",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/macos-arm64_x86_64/libcrypto.a": "90b25a6d6b3a37c3b4c4b61602bb3219147d6fdfddd0ce7755141260a0a37c39",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/Integration/BSTIDN0002SimulatorTests.swift": "261ce2952c03546732e17b85045defac42e0d4090cf28abc292fb5d4bbb32800",
+        "docs/ARCHITECTURE.md": "4103850170aa180c5423ae36e532c1f9ba072e48dc8b0889e45fb09e18cfd4b9",
+        "docs/DECISIONS.md": "99fd8c55c20de8ac4dbdc4c1564ad76de84a95c6ddb077cd35f2db7ff0381b87",
+        "scripts/build_openssl_xcframework.sh": "c4f306c169f896c0fc936022bb6fac5cf33a095dea1bfffcb7bd74c723bd4436",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0002/T15",
+          "scope": "cb08c216fd6376d5b62ea4d06ba3b4c1116f8dba2fc6067f05a6ee8492c8c43f",
+          "generation": 50,
+          "requires": {
+            "BST-IDN-0001/T15": "bst-idn-0001-p127-wwrg85m2-bst-idn-0001-t15"
+          }
+        }
+      ]
+    },
+    "bst-idn-0009-p130-wwrg85m2-bst-idn-0009-t04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0009",
+      "result": "PASS",
+      "revision": "f50226944d0314be7dfd53662a02795bc0179f94145950161dce59ef458c784c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0009",
+      "evidence_id": "BST-IDN-0009-P130-WWRG85M2-BST-IDN-0009-T04",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTIDN0009ContractTests (6 passed), BSTIDN0009OCSPTests (9 passed), BSTIDN0009PersistenceTests (10 passed), BSTIDN0009Tests (1 passed), BSTIDN0009WorkflowTests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0009ContractTests.swift": "43db6ba8166e29d53ce546a04721aadf01af5877ef042c1bb87c8d4793b6d2be",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/OCSPClient.swift": "bee958fb5f9bd01ee2af0c136c3bcd6288d04cad1eb7f3e30571f4b822739a12",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "20b711aceef1d8081e7e25b6137c0195a8b5c982e54cba0342b58d1786f2fee9",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Tests/BSTIDN0009OCSPTests.swift": "bbe6be222cbc49056dbaff1789a5bd6c6302c4521d40b48032ea111511d9e1c5",
+        "Packages/ByStoreInfrastructure/Tests/BSTIDN0009PersistenceTests.swift": "53ae1ca196cd5d38224e63234e0837b62f159b70efda9ad168c05d7a39679480",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateExpirationStatus.swift": "113fc573245e0c0b8568a62f3066279f29d120b82d97e9c70739a6b6164ebc39",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0009TemporalTests.swift": "bb86110b80fd78f268b78a66e50408809521c9bf2a91d1391180c63f2bdb6a84",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0009WorkflowTests.swift": "6ec5c100c03fcad5bc5c886b81c51dd1312fefc5a1562f2c6a3348bbf8556931",
+        "Tests/Integration/BSTIDN0009Tests.swift": "dcaf9c6a23054e21c47f04cecaa14271d2142a0f528c40092b9a6fdad0a9b413",
+        "docs/ARCHITECTURE.md": "4103850170aa180c5423ae36e532c1f9ba072e48dc8b0889e45fb09e18cfd4b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0009/T04",
+          "scope": "946e364249683e32d856a68ac04619a207dfac61037877059133f788157cc60c",
+          "generation": 50,
+          "requires": {
+            "BST-IDN-0001/T04": "bst-idn-0001-p127-wwrg85m2-bst-idn-0001-t04"
+          }
+        }
+      ]
+    },
+    "bst-idn-0009-p130-wwrg85m2-bst-idn-0009-t06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0009",
+      "result": "PASS",
+      "revision": "f50226944d0314be7dfd53662a02795bc0179f94145950161dce59ef458c784c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0009",
+      "evidence_id": "BST-IDN-0009-P130-WWRG85M2-BST-IDN-0009-T06",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTIDN0009ContractTests (6 passed), BSTIDN0009OCSPTests (9 passed), BSTIDN0009PersistenceTests (10 passed), BSTIDN0009Tests (1 passed), BSTIDN0009WorkflowTests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0009ContractTests.swift": "43db6ba8166e29d53ce546a04721aadf01af5877ef042c1bb87c8d4793b6d2be",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/OCSPClient.swift": "bee958fb5f9bd01ee2af0c136c3bcd6288d04cad1eb7f3e30571f4b822739a12",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "20b711aceef1d8081e7e25b6137c0195a8b5c982e54cba0342b58d1786f2fee9",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Tests/BSTIDN0009OCSPTests.swift": "bbe6be222cbc49056dbaff1789a5bd6c6302c4521d40b48032ea111511d9e1c5",
+        "Packages/ByStoreInfrastructure/Tests/BSTIDN0009PersistenceTests.swift": "53ae1ca196cd5d38224e63234e0837b62f159b70efda9ad168c05d7a39679480",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateExpirationStatus.swift": "113fc573245e0c0b8568a62f3066279f29d120b82d97e9c70739a6b6164ebc39",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0009TemporalTests.swift": "bb86110b80fd78f268b78a66e50408809521c9bf2a91d1391180c63f2bdb6a84",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0009WorkflowTests.swift": "6ec5c100c03fcad5bc5c886b81c51dd1312fefc5a1562f2c6a3348bbf8556931",
+        "Tests/Integration/BSTIDN0009Tests.swift": "dcaf9c6a23054e21c47f04cecaa14271d2142a0f528c40092b9a6fdad0a9b413",
+        "docs/ARCHITECTURE.md": "4103850170aa180c5423ae36e532c1f9ba072e48dc8b0889e45fb09e18cfd4b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0009/T06",
+          "scope": "0c02f55424f9be4b89d251fb2edd2aa21d432c659f11c5de9bfa8a4d43971f88",
+          "generation": 50,
+          "requires": {
+            "BST-IDN-0001/T06": "bst-idn-0001-p127-wwrg85m2-bst-idn-0001-t06"
+          }
+        }
+      ]
+    },
+    "bst-idn-0009-p130-wwrg85m2-bst-idn-0009-t15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0009",
+      "result": "PASS",
+      "revision": "f50226944d0314be7dfd53662a02795bc0179f94145950161dce59ef458c784c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0009",
+      "evidence_id": "BST-IDN-0009-P130-WWRG85M2-BST-IDN-0009-T15",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTIDN0009ContractTests (6 passed), BSTIDN0009OCSPTests (9 passed), BSTIDN0009PersistenceTests (10 passed), BSTIDN0009Tests (1 passed), BSTIDN0009WorkflowTests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0009ContractTests.swift": "43db6ba8166e29d53ce546a04721aadf01af5877ef042c1bb87c8d4793b6d2be",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/OCSPClient.swift": "bee958fb5f9bd01ee2af0c136c3bcd6288d04cad1eb7f3e30571f4b822739a12",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "20b711aceef1d8081e7e25b6137c0195a8b5c982e54cba0342b58d1786f2fee9",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Tests/BSTIDN0009OCSPTests.swift": "bbe6be222cbc49056dbaff1789a5bd6c6302c4521d40b48032ea111511d9e1c5",
+        "Packages/ByStoreInfrastructure/Tests/BSTIDN0009PersistenceTests.swift": "53ae1ca196cd5d38224e63234e0837b62f159b70efda9ad168c05d7a39679480",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateExpirationStatus.swift": "113fc573245e0c0b8568a62f3066279f29d120b82d97e9c70739a6b6164ebc39",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0009TemporalTests.swift": "bb86110b80fd78f268b78a66e50408809521c9bf2a91d1391180c63f2bdb6a84",
+        "Packages/ByStoreWorkflows/Tests/BSTIDN0009WorkflowTests.swift": "6ec5c100c03fcad5bc5c886b81c51dd1312fefc5a1562f2c6a3348bbf8556931",
+        "Tests/Integration/BSTIDN0009Tests.swift": "dcaf9c6a23054e21c47f04cecaa14271d2142a0f528c40092b9a6fdad0a9b413",
+        "docs/ARCHITECTURE.md": "4103850170aa180c5423ae36e532c1f9ba072e48dc8b0889e45fb09e18cfd4b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0009/T15",
+          "scope": "dec521a17a015306234ae9bac06747e39ceb7607693c5a8abaf7f00704188c8d",
+          "generation": 51,
+          "requires": {
+            "BST-IDN-0001/T15": "bst-idn-0001-p127-wwrg85m2-bst-idn-0001-t15"
+          }
+        }
+      ]
+    },
+    "bst-dev-0003-p130-wwrg85m2-bst-dev-0003-local-scoped": {
+      "kind": "execution",
+      "owner": "BST-DEV-0003",
+      "result": "PASS",
+      "revision": "e6bc411e021845359d725abcb1fc060c15deda80e2aabefbb4be45695bbe9ab8",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0003",
+      "evidence_id": "BST-DEV-0003-P130-WWRG85M2-BST-DEV-0003-LOCAL-SCOPED",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0003Tests (29 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "121808f7f9e6f99a33b5b5ea2cf13de53e98ecc7c6d88b9dcdfca3cfa37e614d",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTDEV0003Tests.swift": "8b3f747d96cbf67403b16da5d9481308075d950c4e13571decb8d0c323037c08",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0003/LOCAL-SCOPED",
+          "scope": "d37f9953cf3305f4992bc22f8934d8fcb7c26ee1a917e99c722b817c147ff7c1",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-dev-0029-p130-wwrg85m2-bst-dev-0029-local-scoped": {
+      "kind": "execution",
+      "owner": "BST-DEV-0029",
+      "result": "PASS",
+      "revision": "20a21d07b982882800a2a97ccb3940b944c27175f79023eaa7ae6eae73064e8f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0029",
+      "evidence_id": "BST-DEV-0029-P130-WWRG85M2-BST-DEV-0029-LOCAL-SCOPED",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0029Tests (2 passed).",
+      "sha256": {
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "Dependencies/RemotePairingKit/Package.swift": "4ab6b23b6ef59fda4c5ae6001574362b697d4882d396de4bdd93231e9eeb2dab",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "6f986b536e770ab6d622d62f6d4b9d26eff020ebfe05e9051f2904d5c1d0c120",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_file.h": "7db620b1eda08af25facdfb225a594eb5d359394e137062753b488ea81f5c02f",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_types.h": "5357236cfd0738ca36cf1aa1603d607593bc3f7db4ef2cbe4064dfd7c913cdf8",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "0f938c6128ce248237dc1cd4ba45f575c5a472671e90cf35d40e8a227dc2b040",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.cpp": "8162d6635a7d64ad31127fc17f283b8ead5f5d8f4405ea93da99e261b9f474b1",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.h": "aba11673673b5e110ce1003225123f5054d89206c32ec0230f1dc8dd5d4901c8",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.cpp": "12a58e1391126f8cbae85dfe996e9370f33c29090e4b5e03735da3c65aba193e",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.h": "a27c544755b4d7dec950c8c3e6fc236f4f39a1014ac95725a60664df4b5a1ce4",
+        "Dependencies/RemotePairingKit/src/rppairing_file.cpp": "90ee1459a8d142fa2411df4a9f9289bef9bb10dab6ba2034328e63cec21d6479",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.cpp": "99dbd0fda0c31794e37e3b0c556acf74096d81161ab97bcf9a45733f7b485da2",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.h": "bb9c79a8325989aab41736cfa14187a98877343f43f45b379eb6901d8f4f721a",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.cpp": "ef84ec072b4dc92e7c2f5024d11236fb0dda83465cf59ef54b52c5589bc67b57",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.h": "d722ebb4dc74b65df8721d1f1e9ec0395ab00983bede2c5c7e22ccc7f3da3eae",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.cpp": "d168ac4426be02acaead0443b8b0d8f5d3ce72eec6716c970a841650c225ccb8",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.h": "e7972ca1368ed6730c8d6d4d6d33d2811c56bb90c32b125898c2ec5a9e2a3524",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.cpp": "af4d657d598f02c816c5bce887ab326df37c965798239064d3f0ef2ba10fb1cb",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.h": "5335286f8c24232d2124a46b2e89429b5e0ecd027421ed78da765613972982ad",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.cpp": "67431aed382b11df9327976b7a0303dc1226d07f05d919041d4c4e7fe34a2e49",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.h": "5747727a4482ab22ca5483334d5df36ffab8ebc3f6d4a6b67df10ed13836e204",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.cpp": "fd293f1846155a7833a867cb838eed957d2fff80157e6e3899119d611304d839",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.h": "dcfe00b6fc70d88c9ff28497c3e9bd141910e1bbc7745a0065755ca167166e5a",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "21e65f438d196403929cf29571ca3fbbb337d78d68bc72444462a5c6dba716af",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "7f04dff3176aea0985f53e0dd2846107d77b98e151525b6d8214235859bdf992",
+        "Dependencies/RemotePairingKit/tools/rppairing_cli.cpp": "45f24b16ca5c38123f3b08b698ef0f8d786e686aaf797294fb0ce2359c0619a8",
+        "Dependencies/RemotePairingKit/tools/test_tcp.cpp": "36dce2424b8724aca4902f170a3555777d4feed04127b5e6bd4dfe91f945db07",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0029Tests.swift": "ace81d2652af9ec54430ec6fb81cf965d3652b3610c9cb1d026c8c14e858d76d",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0029/LOCAL-SCOPED",
+          "scope": "b2f1392584932fea2ffa847d580ca97d99325e118361c87ddeaa7d06c1a51ec1",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-dev-0030-p130-wwrg85m2-bst-dev-0030-local-scoped": {
+      "kind": "execution",
+      "owner": "BST-DEV-0030",
+      "result": "PASS",
+      "revision": "77ebb29ee37dfb4828c043deab274ea5a42269af03c1e8c1fc796029128f6e54",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0030",
+      "evidence_id": "BST-DEV-0030-P130-WWRG85M2-BST-DEV-0030-LOCAL-SCOPED",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0030Tests (2 passed).",
+      "sha256": {
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "Dependencies/RemotePairingKit/Package.swift": "4ab6b23b6ef59fda4c5ae6001574362b697d4882d396de4bdd93231e9eeb2dab",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "6f986b536e770ab6d622d62f6d4b9d26eff020ebfe05e9051f2904d5c1d0c120",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_file.h": "7db620b1eda08af25facdfb225a594eb5d359394e137062753b488ea81f5c02f",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_types.h": "5357236cfd0738ca36cf1aa1603d607593bc3f7db4ef2cbe4064dfd7c913cdf8",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "0f938c6128ce248237dc1cd4ba45f575c5a472671e90cf35d40e8a227dc2b040",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.cpp": "8162d6635a7d64ad31127fc17f283b8ead5f5d8f4405ea93da99e261b9f474b1",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.h": "aba11673673b5e110ce1003225123f5054d89206c32ec0230f1dc8dd5d4901c8",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.cpp": "12a58e1391126f8cbae85dfe996e9370f33c29090e4b5e03735da3c65aba193e",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.h": "a27c544755b4d7dec950c8c3e6fc236f4f39a1014ac95725a60664df4b5a1ce4",
+        "Dependencies/RemotePairingKit/src/rppairing_file.cpp": "90ee1459a8d142fa2411df4a9f9289bef9bb10dab6ba2034328e63cec21d6479",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.cpp": "99dbd0fda0c31794e37e3b0c556acf74096d81161ab97bcf9a45733f7b485da2",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.h": "bb9c79a8325989aab41736cfa14187a98877343f43f45b379eb6901d8f4f721a",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.cpp": "ef84ec072b4dc92e7c2f5024d11236fb0dda83465cf59ef54b52c5589bc67b57",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.h": "d722ebb4dc74b65df8721d1f1e9ec0395ab00983bede2c5c7e22ccc7f3da3eae",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.cpp": "d168ac4426be02acaead0443b8b0d8f5d3ce72eec6716c970a841650c225ccb8",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.h": "e7972ca1368ed6730c8d6d4d6d33d2811c56bb90c32b125898c2ec5a9e2a3524",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.cpp": "af4d657d598f02c816c5bce887ab326df37c965798239064d3f0ef2ba10fb1cb",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.h": "5335286f8c24232d2124a46b2e89429b5e0ecd027421ed78da765613972982ad",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.cpp": "67431aed382b11df9327976b7a0303dc1226d07f05d919041d4c4e7fe34a2e49",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.h": "5747727a4482ab22ca5483334d5df36ffab8ebc3f6d4a6b67df10ed13836e204",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.cpp": "fd293f1846155a7833a867cb838eed957d2fff80157e6e3899119d611304d839",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.h": "dcfe00b6fc70d88c9ff28497c3e9bd141910e1bbc7745a0065755ca167166e5a",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "21e65f438d196403929cf29571ca3fbbb337d78d68bc72444462a5c6dba716af",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "7f04dff3176aea0985f53e0dd2846107d77b98e151525b6d8214235859bdf992",
+        "Dependencies/RemotePairingKit/tools/rppairing_cli.cpp": "45f24b16ca5c38123f3b08b698ef0f8d786e686aaf797294fb0ce2359c0619a8",
+        "Dependencies/RemotePairingKit/tools/test_tcp.cpp": "36dce2424b8724aca4902f170a3555777d4feed04127b5e6bd4dfe91f945db07",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0030Tests.swift": "ee09f3bdbf3943c96452855ca507ae05ddb35e0b38cca324a6719b080a9db35c",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0030/LOCAL-SCOPED",
+          "scope": "f406035a36ea576c1c8e60bdd582f16585fdfae29e209bb79103c92a57438f7d",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-dev-0031-p130-wwrg85m2-bst-dev-0031-local-scoped": {
+      "kind": "execution",
+      "owner": "BST-DEV-0031",
+      "result": "PASS",
+      "revision": "ef2d5b5da2eed0a8d9f495b1305fdb4f5e0df3124f5b1dee602c09d562c1e944",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0031",
+      "evidence_id": "BST-DEV-0031-P130-WWRG85M2-BST-DEV-0031-LOCAL-SCOPED",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0031Tests (1 passed).",
+      "sha256": {
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "Dependencies/RemotePairingKit/Package.swift": "4ab6b23b6ef59fda4c5ae6001574362b697d4882d396de4bdd93231e9eeb2dab",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "6f986b536e770ab6d622d62f6d4b9d26eff020ebfe05e9051f2904d5c1d0c120",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_file.h": "7db620b1eda08af25facdfb225a594eb5d359394e137062753b488ea81f5c02f",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_types.h": "5357236cfd0738ca36cf1aa1603d607593bc3f7db4ef2cbe4064dfd7c913cdf8",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "0f938c6128ce248237dc1cd4ba45f575c5a472671e90cf35d40e8a227dc2b040",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.cpp": "8162d6635a7d64ad31127fc17f283b8ead5f5d8f4405ea93da99e261b9f474b1",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.h": "aba11673673b5e110ce1003225123f5054d89206c32ec0230f1dc8dd5d4901c8",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.cpp": "12a58e1391126f8cbae85dfe996e9370f33c29090e4b5e03735da3c65aba193e",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.h": "a27c544755b4d7dec950c8c3e6fc236f4f39a1014ac95725a60664df4b5a1ce4",
+        "Dependencies/RemotePairingKit/src/rppairing_file.cpp": "90ee1459a8d142fa2411df4a9f9289bef9bb10dab6ba2034328e63cec21d6479",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.cpp": "99dbd0fda0c31794e37e3b0c556acf74096d81161ab97bcf9a45733f7b485da2",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.h": "bb9c79a8325989aab41736cfa14187a98877343f43f45b379eb6901d8f4f721a",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.cpp": "ef84ec072b4dc92e7c2f5024d11236fb0dda83465cf59ef54b52c5589bc67b57",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.h": "d722ebb4dc74b65df8721d1f1e9ec0395ab00983bede2c5c7e22ccc7f3da3eae",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.cpp": "d168ac4426be02acaead0443b8b0d8f5d3ce72eec6716c970a841650c225ccb8",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.h": "e7972ca1368ed6730c8d6d4d6d33d2811c56bb90c32b125898c2ec5a9e2a3524",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.cpp": "af4d657d598f02c816c5bce887ab326df37c965798239064d3f0ef2ba10fb1cb",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.h": "5335286f8c24232d2124a46b2e89429b5e0ecd027421ed78da765613972982ad",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.cpp": "67431aed382b11df9327976b7a0303dc1226d07f05d919041d4c4e7fe34a2e49",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.h": "5747727a4482ab22ca5483334d5df36ffab8ebc3f6d4a6b67df10ed13836e204",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.cpp": "fd293f1846155a7833a867cb838eed957d2fff80157e6e3899119d611304d839",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.h": "dcfe00b6fc70d88c9ff28497c3e9bd141910e1bbc7745a0065755ca167166e5a",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "21e65f438d196403929cf29571ca3fbbb337d78d68bc72444462a5c6dba716af",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "7f04dff3176aea0985f53e0dd2846107d77b98e151525b6d8214235859bdf992",
+        "Dependencies/RemotePairingKit/tools/rppairing_cli.cpp": "45f24b16ca5c38123f3b08b698ef0f8d786e686aaf797294fb0ce2359c0619a8",
+        "Dependencies/RemotePairingKit/tools/test_tcp.cpp": "36dce2424b8724aca4902f170a3555777d4feed04127b5e6bd4dfe91f945db07",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0031Tests.swift": "a12ca153c664fcdc53e4cb6f48d85f7aa6499686c845a3e37a94fc3c6e399145",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0031/LOCAL-SCOPED",
+          "scope": "df8c61968635138caf1386d705dad4c7ab767a7f6858479056d34b3ced3767b8",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-dev-0032-p130-wwrg85m2-bst-dev-0032-local-scoped": {
+      "kind": "execution",
+      "owner": "BST-DEV-0032",
+      "result": "PASS",
+      "revision": "3cce1bdde4f25d9f53b772c66738573ee36abbd1eeebfceb248ce22a8bfe2101",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0032",
+      "evidence_id": "BST-DEV-0032-P130-WWRG85M2-BST-DEV-0032-LOCAL-SCOPED",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0032Tests (6 passed).",
+      "sha256": {
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "e6deca13c7490cfdf11afde329e9ffba7ea689f9884b3146a3351fe218744a8a",
+        "Dependencies/IDevice/Build/IDevicePython.py": "03e3dba780452a72c35de885b67433e600e29ce6daedad1c447ce62155aaa623",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0032.patch": "6e92aa3f993b716e4d36a7c9decaed26c8d772372354e575ebdfac8b5c9f9cd8",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "6962ba1aff2da96a5602a1a7cbd1ff9234d3cf5f5637384f5ca8d6b34f26cdbe",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "b8536a5fddedfe49fbc04d1a43d9d339fdfecb3c44100df00229753e00e9f7c7",
+        "Dependencies/IDevice/Cargo.lock": "3c1a7710f0cd02f9100e91b97c9f8abc6546f115f7f3255551c990628aea0e16",
+        "Dependencies/IDevice/idevice/src/lib.rs": "512825db38e178f655b34d4d2da6eaecc4daba35568b20209c00412e89fa0f03",
+        "Dependencies/IDevice/idevice/src/provider.rs": "ec2e004664f83139aa11df848bee0d754840d6cee258614f6d117ede1deb7388",
+        "Dependencies/IDevice/idevice/src/services/afc/mod.rs": "252cb0d3d0def622344498eca62a00318897b97968ac8dd74455d99aa83e2868",
+        "Dependencies/IDevice/idevice/src/services/crashreportcopymobile.rs": "065afbdcf9d58ed5904227ab2d0096fde1be4a43381b92b41364e7292284c6e1",
+        "Dependencies/IDevice/idevice/src/services/dvt/mod.rs": "813eccb81985560eab4099b3cd681c9d3faaf409ee08a28adfdd46e7f8e94d11",
+        "Dependencies/IDevice/idevice/src/services/dvt/xctest/mod.rs": "397b537f850994ea4990f6d7097fb685dae1828a3a44b6d6a008ef79a472c63f",
+        "Dependencies/IDevice/idevice/src/services/installation_proxy.rs": "31559da8c75ca7b50e4bba3e5fa6c41266611772e48aa3019fb1c4f786159d00",
+        "Dependencies/IDevice/idevice/src/services/lockdown.rs": "3ceeb55af4b612d92b236459088108968f4ee6eac7b7c14e85b362f6956c0c97",
+        "Dependencies/IDevice/idevice/src/services/misagent.rs": "4a772705590cfaf6f713470ec4931692aebd71d642e23022f5cfb30b4fcf9c48",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "b2e696b39d080cb14aa1c97c8f14cbf01b282b06ca328fae50c8a6a13fe706cb",
+        "scripts/tests/test_idevice_python.py": "931550692da25145042a5e293e5277f09a2f4b1b6bf101eaf4550249b10e81fa",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0032/LOCAL-SCOPED",
+          "scope": "95a4995c52f64e13d82e2153c19dd6c9100e890a336026b54b4bbec3f8c04b9a",
+          "generation": 7
+        }
+      ]
+    },
+    "bst-pst-0007-p130-wwrg85m2-bst-pst-0007-t05": {
+      "kind": "execution",
+      "owner": "BST-PST-0007",
+      "result": "PASS",
+      "revision": "df04e2938eb612cca505ac873da9117b9385f971ba93a548cd23afda672b8d02",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0007",
+      "evidence_id": "BST-PST-0007-P130-WWRG85M2-BST-PST-0007-T05",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0032Tests (6 passed), BSTPST0007Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "cb554a115762496dbc4bf7e68874a418b0f64841a948d201c21edb54f8f4a55c",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "8779bb6c669f1fd440625e76bff084172b9883cd7f7fa9be68fafbef477a0e3f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/KeychainMaintenance.swift": "6154d4429d7fc10ae1a758548ade8994d138dd094de9183f093c77a78f1c9a83",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "44ce15662e442bb148b379b830c258fc01d68c0977fb50870fe869326d5861d5",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Tests/Integration/BSTPST0007Tests.swift": "8754758afe8a58a4803d3b05062a92134bb9c870b7f35267072d7b3a0173532c",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0007/T05",
+          "scope": "241ad7fda1a50f7c62576c4a1a6f3ecf07c324bfa37a72cec9e6121952bb5331",
+          "generation": 10
+        }
+      ]
+    },
+    "bst-pst-0007-p130-wwrg85m2-bst-pst-0007-t07": {
+      "kind": "execution",
+      "owner": "BST-PST-0007",
+      "result": "PASS",
+      "revision": "df04e2938eb612cca505ac873da9117b9385f971ba93a548cd23afda672b8d02",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0007",
+      "evidence_id": "BST-PST-0007-P130-WWRG85M2-BST-PST-0007-T07",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0032Tests (6 passed), BSTPST0007Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "cb554a115762496dbc4bf7e68874a418b0f64841a948d201c21edb54f8f4a55c",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "8779bb6c669f1fd440625e76bff084172b9883cd7f7fa9be68fafbef477a0e3f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/KeychainMaintenance.swift": "6154d4429d7fc10ae1a758548ade8994d138dd094de9183f093c77a78f1c9a83",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "44ce15662e442bb148b379b830c258fc01d68c0977fb50870fe869326d5861d5",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Tests/Integration/BSTPST0007Tests.swift": "8754758afe8a58a4803d3b05062a92134bb9c870b7f35267072d7b3a0173532c",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0007/T07",
+          "scope": "72b74eed918ab1d6f10a43a4e3193ee71bb15b141d1d49355d5f618a8c35e246",
+          "generation": 10
+        }
+      ]
+    },
+    "bst-pst-0007-p130-wwrg85m2-bst-pst-0007-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0007",
+      "result": "PASS",
+      "revision": "df04e2938eb612cca505ac873da9117b9385f971ba93a548cd23afda672b8d02",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0007",
+      "evidence_id": "BST-PST-0007-P130-WWRG85M2-BST-PST-0007-T15",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTDEV0032Tests (6 passed), BSTPST0007Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "cb554a115762496dbc4bf7e68874a418b0f64841a948d201c21edb54f8f4a55c",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "8779bb6c669f1fd440625e76bff084172b9883cd7f7fa9be68fafbef477a0e3f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/KeychainMaintenance.swift": "6154d4429d7fc10ae1a758548ade8994d138dd094de9183f093c77a78f1c9a83",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "44ce15662e442bb148b379b830c258fc01d68c0977fb50870fe869326d5861d5",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Tests/Integration/BSTPST0007Tests.swift": "8754758afe8a58a4803d3b05062a92134bb9c870b7f35267072d7b3a0173532c",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0007/T15",
+          "scope": "38b771be746d58b17320874cab4124c1dc6a79b454e446b0bc6c469c21f34eaf",
+          "generation": 10
+        }
+      ]
+    },
+    "bst-pst-0007-p130-wwrg85m2-bst-pst-0007-t16": {
+      "kind": "execution",
+      "owner": "BST-PST-0007",
+      "result": "PASS",
+      "revision": "9114aab6fc5d5bd15ec4d14b52438f27d505321b789033931f2b3185bfa4ec1a",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0007",
+      "evidence_id": "BST-PST-0007-P130-WWRG85M2-BST-PST-0007-T16",
+      "method": "Rebuilt the approved target matrix and inspected deployment metadata, role isolation and linked inputs.",
+      "observation": "Fourteen exact unsigned iOS/Simulator product and device test-bundle builds and app-hosted build-for-testing passed. Deployment metadata checked at iOS 15.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "cb554a115762496dbc4bf7e68874a418b0f64841a948d201c21edb54f8f4a55c",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "8779bb6c669f1fd440625e76bff084172b9883cd7f7fa9be68fafbef477a0e3f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/KeychainMaintenance.swift": "6154d4429d7fc10ae1a758548ade8994d138dd094de9183f093c77a78f1c9a83",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "44ce15662e442bb148b379b830c258fc01d68c0977fb50870fe869326d5861d5",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Tests/Integration/BSTPST0007Tests.swift": "8754758afe8a58a4803d3b05062a92134bb9c870b7f35267072d7b3a0173532c",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0007/T16",
+          "scope": "61a28ba4249190b722ca72d5ae1e78d5c505ae9a26e2601b70fc4cc913d06d41",
+          "generation": 12
+        }
+      ]
+    },
+    "bst-pst-0008-p130-wwrg85m2-bst-pst-0008-t05": {
+      "kind": "execution",
+      "owner": "BST-PST-0008",
+      "result": "PASS",
+      "revision": "a8e5fd10c04204775c13bea3f5eee111629068e151e7b511ad073c872bcc5cb5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0008",
+      "evidence_id": "BST-PST-0008-P130-WWRG85M2-BST-PST-0008-T05",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTPST0008Tests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "3d06a8884c7293d8ddc2e4b365c46b8d47c76fa24ec059614614db432b5b129e",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "29673226622d92feb6b759311a255c789d2fa758209520a82a79aff51028aa43",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PersistentMigrationsAndSharedState.swift": "2c9b9daf96e23da49e30b3e891659d203fe8d18c19297bd7f33522b4a142b865",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0008/T05",
+          "scope": "78b7c6dbb4c4a194d46fd6a79c07db65f646844ede3dcd32fc57820cb7300037",
+          "generation": 10
+        }
+      ]
+    },
+    "bst-pst-0008-p130-wwrg85m2-bst-pst-0008-t07": {
+      "kind": "execution",
+      "owner": "BST-PST-0008",
+      "result": "PASS",
+      "revision": "a8e5fd10c04204775c13bea3f5eee111629068e151e7b511ad073c872bcc5cb5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0008",
+      "evidence_id": "BST-PST-0008-P130-WWRG85M2-BST-PST-0008-T07",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTPST0008Tests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "3d06a8884c7293d8ddc2e4b365c46b8d47c76fa24ec059614614db432b5b129e",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "29673226622d92feb6b759311a255c789d2fa758209520a82a79aff51028aa43",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PersistentMigrationsAndSharedState.swift": "2c9b9daf96e23da49e30b3e891659d203fe8d18c19297bd7f33522b4a142b865",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0008/T07",
+          "scope": "e7cae5723d05df954f9ddb0dbeb1a13b712123fce4ba091c771d8190fc62df5e",
+          "generation": 10
+        }
+      ]
+    },
+    "bst-pst-0008-p130-wwrg85m2-bst-pst-0008-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0008",
+      "result": "PASS",
+      "revision": "a8e5fd10c04204775c13bea3f5eee111629068e151e7b511ad073c872bcc5cb5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0008",
+      "evidence_id": "BST-PST-0008-P130-WWRG85M2-BST-PST-0008-T15",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTPST0008Tests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "3d06a8884c7293d8ddc2e4b365c46b8d47c76fa24ec059614614db432b5b129e",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "29673226622d92feb6b759311a255c789d2fa758209520a82a79aff51028aa43",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PersistentMigrationsAndSharedState.swift": "2c9b9daf96e23da49e30b3e891659d203fe8d18c19297bd7f33522b4a142b865",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0008/T15",
+          "scope": "13df0380db01be8e52b5abf2c76feef228cb6cb4749996b34d431132f601b89c",
+          "generation": 10
+        }
+      ]
+    },
+    "bst-pst-0008-p130-wwrg85m2-bst-pst-0008-t16": {
+      "kind": "execution",
+      "owner": "BST-PST-0008",
+      "result": "PASS",
+      "revision": "550ad595eac4b8d4324a8a28ac6adf06a135bb9b520055b3ebd3ee4b31464608",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0008",
+      "evidence_id": "BST-PST-0008-P130-WWRG85M2-BST-PST-0008-T16",
+      "method": "Rebuilt the approved target matrix and inspected deployment metadata, role isolation and linked inputs.",
+      "observation": "Fourteen exact unsigned iOS/Simulator product and device test-bundle builds and app-hosted build-for-testing passed. Deployment metadata checked at iOS 15.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "60742d27669326e5006442934aeb4cd98105cbe87010f48dc15fdba162538ae8",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "3d06a8884c7293d8ddc2e4b365c46b8d47c76fa24ec059614614db432b5b129e",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Migrations/StoreMigrator.swift": "29673226622d92feb6b759311a255c789d2fa758209520a82a79aff51028aa43",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PersistentMigrationsAndSharedState.swift": "2c9b9daf96e23da49e30b3e891659d203fe8d18c19297bd7f33522b4a142b865",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Tests/Integration/BSTPST0008Tests.swift": "3e08f514580e025e396f1dd718272d670fad1f99871dadcd769d9f6cede672e6",
+        "scripts/test_pst0006_host.py": "f2e861f8770ce9c004bcdca236977aa8767b61aead4812f8291e20ee6826f70e",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0008/T16",
+          "scope": "ca76e0ece93dc94c9668c2335a7f3bb29999ff1f8d60bfaaef219bf29a45d9fc",
+          "generation": 12
+        }
+      ]
+    },
+    "bst-pst-0017-p130-wwrg85m2-bst-pst-0017-t01": {
+      "kind": "execution",
+      "owner": "BST-PST-0017",
+      "result": "PASS",
+      "revision": "c189a1ced2b1f67fabf951f43d5d306204310642c98c70582c2d4eafec2435b3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-P130-WWRG85M2-BST-PST-0017-T01",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTPST0017Tests (39 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "cb554a115762496dbc4bf7e68874a418b0f64841a948d201c21edb54f8f4a55c",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "8779bb6c669f1fd440625e76bff084172b9883cd7f7fa9be68fafbef477a0e3f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "44ce15662e442bb148b379b830c258fc01d68c0977fb50870fe869326d5861d5",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "a3b59702ece15c415616780bca50f347f0fb237f84c2345af9ba86b2c9b95e76",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "6b348813adec19fe32e80b93329b29f2574e6900dd2e3a2581c6739e1d14bc64",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "c6e261c88f541649261eb433259f9a244f54cac5afb9532ecc08518a40210c39",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T01",
+          "scope": "5a7cbde789a5f66957c9ff65df8ad9357c4c969f1bef4227d113df897d92dc71",
+          "generation": 32
+        }
+      ]
+    },
+    "bst-pst-0017-p130-wwrg85m2-bst-pst-0017-t15": {
+      "kind": "execution",
+      "owner": "BST-PST-0017",
+      "result": "PASS",
+      "revision": "c189a1ced2b1f67fabf951f43d5d306204310642c98c70582c2d4eafec2435b3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-pst-0017",
+      "evidence_id": "BST-PST-0017-P130-WWRG85M2-BST-PST-0017-T15",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTPST0017Tests (39 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryInventory.swift": "cb554a115762496dbc4bf7e68874a418b0f64841a948d201c21edb54f8f4a55c",
+        "Packages/ByStoreDomain/Sources/Repositories/ResourceRecoveryPort.swift": "8779bb6c669f1fd440625e76bff084172b9883cd7f7fa9be68fafbef477a0e3f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "52125ec5875fabb98d7bae38b11114d07c6dc527ee39546dafa8edcbd1909c98",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "44ce15662e442bb148b379b830c258fc01d68c0977fb50870fe869326d5861d5",
+        "Packages/ByStoreInfrastructure/Tests/ResourceRecoveryStoreTests.swift": "a3b59702ece15c415616780bca50f347f0fb237f84c2345af9ba86b2c9b95e76",
+        "Packages/ByStoreWorkflows/Package.swift": "b4a8ad9789c582df96ed18fc767fe559112b4f4cd464c5e5c4aeb892a07b0c25",
+        "Packages/ByStoreWorkflows/Sources/PersistenceRecovery/ResourceRecoveryCoordinator.swift": "6b348813adec19fe32e80b93329b29f2574e6900dd2e3a2581c6739e1d14bc64",
+        "Packages/ByStoreWorkflows/Tests/BSTPST0017Tests.swift": "c6e261c88f541649261eb433259f9a244f54cac5afb9532ecc08518a40210c39",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PST-0017/T15",
+          "scope": "e340eb413420baa468ad8b6e4de91d6ec1ace18a12ffd94e6bc59d2dae2229e5",
+          "generation": 34
+        }
+      ]
+    },
+    "bst-ani-0002-p130-wwrg85m2-bst-ani-0002-t03": {
+      "kind": "execution",
+      "owner": "BST-ANI-0002",
+      "result": "PASS",
+      "revision": "b0f7482319b9c9619c1eb9843813b329ef607964c5982933c79afb515d1abec2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-ani-0002",
+      "evidence_id": "BST-ANI-0002-P130-WWRG85M2-BST-ANI-0002-T03",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTANI0002Tests (11 passed).",
+      "sha256": {
+        "Dependencies/AnisetteKit/Package.swift": "4da8d117aa1d6378746b636135df13eec5e188e39b88f4162665c4724d153834",
+        "Dependencies/AnisetteKit/Sources/ByStoreAnisetteRemote/RemoteAnisetteClient.swift": "3accee631583c8b73ff95a836f51ed9d9b71d2dcdd185e0d71cdb70caf98655c",
+        "Dependencies/AnisetteKit/Sources/ByStoreAnisetteRemote/RemoteAnisetteTransport.swift": "bfeabc00aee7df4774f69bb1f0babbe898f7faa4c4751014bce1fa61794d3a26",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0002Tests.swift": "c4cb79ebdf2736ace7283c65b9709b2f8dc85367668c9d72681dc1f332753271"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0002/T03",
+          "scope": "e9faa5757d0816d728643af99afae8a1048fa36f861f55175ef19dd703831618",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ani-0002-p130-wwrg85m2-bst-ani-0002-t07": {
+      "kind": "execution",
+      "owner": "BST-ANI-0002",
+      "result": "PASS",
+      "revision": "b0f7482319b9c9619c1eb9843813b329ef607964c5982933c79afb515d1abec2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-ani-0002",
+      "evidence_id": "BST-ANI-0002-P130-WWRG85M2-BST-ANI-0002-T07",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTANI0002Tests (11 passed).",
+      "sha256": {
+        "Dependencies/AnisetteKit/Package.swift": "4da8d117aa1d6378746b636135df13eec5e188e39b88f4162665c4724d153834",
+        "Dependencies/AnisetteKit/Sources/ByStoreAnisetteRemote/RemoteAnisetteClient.swift": "3accee631583c8b73ff95a836f51ed9d9b71d2dcdd185e0d71cdb70caf98655c",
+        "Dependencies/AnisetteKit/Sources/ByStoreAnisetteRemote/RemoteAnisetteTransport.swift": "bfeabc00aee7df4774f69bb1f0babbe898f7faa4c4751014bce1fa61794d3a26",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0002Tests.swift": "c4cb79ebdf2736ace7283c65b9709b2f8dc85367668c9d72681dc1f332753271"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0002/T07",
+          "scope": "e11d3801b408e59b0c79857312c2b5db017d5ec08be707134245dfb21d24a962",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ani-0002-p130-wwrg85m2-bst-ani-0002-t15": {
+      "kind": "execution",
+      "owner": "BST-ANI-0002",
+      "result": "PASS",
+      "revision": "b0f7482319b9c9619c1eb9843813b329ef607964c5982933c79afb515d1abec2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-ani-0002",
+      "evidence_id": "BST-ANI-0002-P130-WWRG85M2-BST-ANI-0002-T15",
+      "method": "Executed the full named host XCTest classes on current source and the pinned Apple toolchain.",
+      "observation": "Current exact test scope passed: BSTANI0002Tests (11 passed).",
+      "sha256": {
+        "Dependencies/AnisetteKit/Package.swift": "4da8d117aa1d6378746b636135df13eec5e188e39b88f4162665c4724d153834",
+        "Dependencies/AnisetteKit/Sources/ByStoreAnisetteRemote/RemoteAnisetteClient.swift": "3accee631583c8b73ff95a836f51ed9d9b71d2dcdd185e0d71cdb70caf98655c",
+        "Dependencies/AnisetteKit/Sources/ByStoreAnisetteRemote/RemoteAnisetteTransport.swift": "bfeabc00aee7df4774f69bb1f0babbe898f7faa4c4751014bce1fa61794d3a26",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0002Tests.swift": "c4cb79ebdf2736ace7283c65b9709b2f8dc85367668c9d72681dc1f332753271"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0002/T15",
+          "scope": "ee4fc22a4cbb94d5a6cc1f0dd4af92be274902a512b31011a11d0527bcd0fb15",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
