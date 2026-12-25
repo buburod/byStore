@@ -162,10 +162,11 @@ public actor WirelessPairingClient {
     }
 }
 
-/// One consent and one protected challenge for the exact prepared active pairing request.
-private actor WirelessPairingExchange: DecisionPort, PairingPINPort {
+/// One consent and any required protected input for the exact prepared pairing request.
+actor WirelessPairingExchange: DecisionPort, PairingPINPort {
     private let pairing: PairingRequest
     private let expectedPeer: PairingPeerBinding
+    private let requiresPINInput: Bool
     private let clock: any MonotonicClock
     private let decisions: any DecisionPort
     private let pins: any PairingPINPort
@@ -179,9 +180,10 @@ private actor WirelessPairingExchange: DecisionPort, PairingPINPort {
 
     init(request: PairingRequest, expectedPeer: PairingPeerBinding, clock: any MonotonicClock,
          decisions: any DecisionPort, pins: any PairingPINPort, discardPIN: @escaping WirelessPairingClient.DiscardPIN,
-         refresh: @escaping @Sendable () async throws -> WirelessPairingAdmission) {
+         requiresPINInput: Bool = true, refresh: @escaping @Sendable () async throws -> WirelessPairingAdmission) {
         pairing = request
         self.expectedPeer = expectedPeer
+        self.requiresPINInput = requiresPINInput
         self.clock = clock
         self.decisions = decisions
         self.pins = pins
@@ -189,7 +191,7 @@ private actor WirelessPairingExchange: DecisionPort, PairingPINPort {
         self.refresh = refresh
     }
 
-    var completed: Bool { approved && input != nil && !closed }
+    var completed: Bool { approved && (!requiresPINInput || input != nil) && !closed }
 
     func request(_ request: DecisionRequest, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         let context = pairing.context
@@ -224,7 +226,7 @@ private actor WirelessPairingExchange: DecisionPort, PairingPINPort {
     func requestPIN(for challenge: PairingPINChallenge) async throws -> SecretInput {
         let parent = pairing.context
         let context = challenge.context
-        guard approved, !closed, !pinRequested, challenge.peer == expectedPeer,
+        guard requiresPINInput, approved, !closed, !pinRequested, challenge.peer == expectedPeer,
               context.operation == parent.operation, context.scope == parent.scope,
               context.generations == parent.generations, context.deadline.instant <= parent.deadline.instant else {
             throw WirelessPairingFailure.make(.staleGeneration, parent)
@@ -288,12 +290,12 @@ private actor WirelessPairingExchange: DecisionPort, PairingPINPort {
     }
 }
 
-private enum WirelessPairingFailure {
-    static func make(_ code: FailureCode, _ context: DeviceRequestContext, phase: FailurePhase = .validating) -> Failure {
+enum WirelessPairingFailure {
+    static func make(_ code: FailureCode, _ context: DeviceRequestContext, phase: FailurePhase? = nil) -> Failure {
         let unknown = code == .unknownOutcome
         let cancelled = code == .cancelled
         return Failure(classification: FailureClassification(domain: cancelled ? .cancellation : .device,
-            code: code, phase: unknown ? .committing : phase, retry: unknown ? .afterReconciliation : .never,
+            code: code, phase: phase ?? (unknown ? .committing : .validating), retry: unknown ? .afterReconciliation : .never,
             effectCertainty: unknown ? .unknown : (cancelled ? .cancelled : .unavailable),
             recoveryAction: unknown ? .reconcileEffect : .none),
             operationID: context.operation.operationID, attemptID: context.operation.attemptID, scope: context.scope)
