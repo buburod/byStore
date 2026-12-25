@@ -227,7 +227,7 @@ for path in sorted(root_path.rglob("*"), key=lambda item: item.relative_to(root_
         entries.append([relative, "file", hashlib.sha256(path.read_bytes()).hexdigest()])
 encoded = json.dumps(entries, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 actual = hashlib.sha256(encoded).hexdigest()
-patch = next(item for item in manifest["sourcePatches"] if item["id"] == "BST-DEV-0032")
+patch = manifest["sourcePatches"][-1]
 if actual != patch.get("resultTreeSHA256"):
     raise SystemExit(f"compiled source tree differs from the reviewed patch output: {actual}")
 print(actual)

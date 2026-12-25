@@ -203146,6 +203146,650 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0004-P141-WWRG85M2-BST-DEV-0004-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0004",
+      "result": "PASS",
+      "revision": "7252bf94e583eb302eb93139643fa96db6978040e9f4b8af7453f82d8d870eb1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0004",
+      "evidence_id": "BST-DEV-0004-P141-WWRG85M2-BST-DEV-0004-T07",
+      "method": "Executed exact host assertions under Xcode 27.3 and the reviewed Rust 1.89.0 build profile.",
+      "observation": "Verified exact ordered patch provenance, iOS and Simulator static archives and standalone C ABI links. Executed the bounding, Finished, interruption and peer trust tests.",
+      "sha256": {
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "00d4d168c19f2ea99bd60a7cb0fb5b253649e22cf2dd57f824806425fc66de74",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0004.patch": "ec0ff5acb27cc017fe7ac7749e7e7a7dde28fbba80124271d0d3cf84da206b6f",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "8ba8717152aad504d31e4b81edb92018e92488410691e10d1980f4cc56ed58c8",
+        "Dependencies/IDevice/idevice/src/remote_pairing/mod.rs": "2a6c6d9be351c2ecee1951b4f21a54b4066a6a6662d3bbaab8dded95e04dffe4",
+        "Dependencies/IDevice/idevice/src/remote_pairing/rp_pairing_file.rs": "20babb8fedd95f5fca153bfe031415bdecb78abe8d90506398f8b2de31fd557b",
+        "Dependencies/IDevice/idevice/src/remote_pairing/socket.rs": "bc1105a18e8e2f5ea8038ba99b758bb29f471902ee34b4360e03910d62973483",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tls_psk.rs": "f8e1bd5d6b609d6ac112d8a6929609baf28d25bb71f242e02ba77a1ce0f42855",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tunnel.rs": "521573e7fbec55aab8a18f224fe7965cee893905013cb623735f1fdeef01f0c0",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0004Tests.swift": "a6d02fcee1fcb4d80962b6709b67c4f9181d7972ee985c669adab98eb7caa34c",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "b6eb492df226444908d8d2db99d71ef246f166c1b1090f8e66b02c09f4816b68"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0004/T07",
+          "scope": "dc79ce28d29b56b85dcb93ed4dc378460e3885fce1296a01288723fb06b9aae0",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0004-P141-WWRG85M2-BST-DEV-0004-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0004",
+      "result": "PASS",
+      "revision": "7252bf94e583eb302eb93139643fa96db6978040e9f4b8af7453f82d8d870eb1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0004",
+      "evidence_id": "BST-DEV-0004-P141-WWRG85M2-BST-DEV-0004-T08",
+      "method": "Executed exact host assertions under Xcode 27.3 and the reviewed Rust 1.89.0 build profile.",
+      "observation": "Executed M10 latest scope, attempt, native route and provider lifetime, independent peer identity, stale generation, cancellation and V17 retained pairing regressions.",
+      "sha256": {
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "00d4d168c19f2ea99bd60a7cb0fb5b253649e22cf2dd57f824806425fc66de74",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0004.patch": "ec0ff5acb27cc017fe7ac7749e7e7a7dde28fbba80124271d0d3cf84da206b6f",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "8ba8717152aad504d31e4b81edb92018e92488410691e10d1980f4cc56ed58c8",
+        "Dependencies/IDevice/idevice/src/remote_pairing/mod.rs": "2a6c6d9be351c2ecee1951b4f21a54b4066a6a6662d3bbaab8dded95e04dffe4",
+        "Dependencies/IDevice/idevice/src/remote_pairing/rp_pairing_file.rs": "20babb8fedd95f5fca153bfe031415bdecb78abe8d90506398f8b2de31fd557b",
+        "Dependencies/IDevice/idevice/src/remote_pairing/socket.rs": "bc1105a18e8e2f5ea8038ba99b758bb29f471902ee34b4360e03910d62973483",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tls_psk.rs": "f8e1bd5d6b609d6ac112d8a6929609baf28d25bb71f242e02ba77a1ce0f42855",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tunnel.rs": "521573e7fbec55aab8a18f224fe7965cee893905013cb623735f1fdeef01f0c0",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0004Tests.swift": "a6d02fcee1fcb4d80962b6709b67c4f9181d7972ee985c669adab98eb7caa34c",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "b6eb492df226444908d8d2db99d71ef246f166c1b1090f8e66b02c09f4816b68"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0004/T08",
+          "scope": "c935e13ee25b4e394b9b962154764f605e3ea59b77b0e5ce3d413d0c078e7c0a",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0004-P141-WWRG85M2-BST-DEV-0004-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0004",
+      "result": "PASS",
+      "revision": "7252bf94e583eb302eb93139643fa96db6978040e9f4b8af7453f82d8d870eb1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0004",
+      "evidence_id": "BST-DEV-0004-P141-WWRG85M2-BST-DEV-0004-T09",
+      "method": "Executed exact host assertions under Xcode 27.3 and the reviewed Rust 1.89.0 build profile.",
+      "observation": "Executed the existing profile readback and normal renewal/full resign contract and the installed-slot isolation tests.",
+      "sha256": {
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "00d4d168c19f2ea99bd60a7cb0fb5b253649e22cf2dd57f824806425fc66de74",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0004.patch": "ec0ff5acb27cc017fe7ac7749e7e7a7dde28fbba80124271d0d3cf84da206b6f",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "8ba8717152aad504d31e4b81edb92018e92488410691e10d1980f4cc56ed58c8",
+        "Dependencies/IDevice/idevice/src/remote_pairing/mod.rs": "2a6c6d9be351c2ecee1951b4f21a54b4066a6a6662d3bbaab8dded95e04dffe4",
+        "Dependencies/IDevice/idevice/src/remote_pairing/rp_pairing_file.rs": "20babb8fedd95f5fca153bfe031415bdecb78abe8d90506398f8b2de31fd557b",
+        "Dependencies/IDevice/idevice/src/remote_pairing/socket.rs": "bc1105a18e8e2f5ea8038ba99b758bb29f471902ee34b4360e03910d62973483",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tls_psk.rs": "f8e1bd5d6b609d6ac112d8a6929609baf28d25bb71f242e02ba77a1ce0f42855",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tunnel.rs": "521573e7fbec55aab8a18f224fe7965cee893905013cb623735f1fdeef01f0c0",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0004Tests.swift": "a6d02fcee1fcb4d80962b6709b67c4f9181d7972ee985c669adab98eb7caa34c",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "b6eb492df226444908d8d2db99d71ef246f166c1b1090f8e66b02c09f4816b68"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0004/T09",
+          "scope": "d13e8b048d2cced635a6e96938634fd2a94ba732c8ae76d7c1fc351d40d2b451",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ANI-0003-P141-WWRG85M2-BST-ANI-0003-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-ANI-0003",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "source",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-ani-0003",
+      "evidence_id": "BST-ANI-0003-P141-WWRG85M2-BST-ANI-0003-LOCAL-SCOPED",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0003/LOCAL-SCOPED",
+          "scope": "3e2f82dddf9f644a58eee25afee4f448e050e72b4f5219e33b72cd5b3a2a8224",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-ANI-0005-P141-WWRG85M2-BST-ANI-0005-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-ANI-0005",
+      "result": "PASS",
+      "revision": "c5d5c1e1c9591d3ff235ff645367d9c1fb7c1fb7d4aa40bb774b22e7f8fae655",
+      "environment": {
+        "kind": "source",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0005",
+      "evidence_id": "BST-ANI-0005-P141-WWRG85M2-BST-ANI-0005-LOCAL-SCOPED",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b",
+        "scripts/check_task_index.py": "09b4985291a886c86edd7e86a781414e70205a0d8faa29ebe18b23638f7902d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0005/LOCAL-SCOPED",
+          "scope": "5442b237c99a50ec1ff24ef8261f577ea73b60049a5219f143e48cd78d0784fd",
+          "generation": 23
+        }
+      ]
+    },
+    "BST-DEV-0002-P141-WWRG85M2-BST-DEV-0002-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-DEV-0002",
+      "result": "PASS",
+      "revision": "badd7928ec594577a9e106c630ea99ac5f9e820b324a5664eb4eab553e0c85f5",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0002",
+      "evidence_id": "BST-DEV-0002-P141-WWRG85M2-BST-DEV-0002-LOCAL-SCOPED",
+      "method": "Rebuilt the pinned native package once for device and Simulator, then verified the retained outputs.",
+      "observation": "Current exact ARM64 iOS and Simulator static archives and ordered source reapplication passed. ABI, dependency closure and deployment metadata verified. Six native predecessor XTests and five Python extraction tests passed.",
+      "sha256": {
+        "Dependencies/IDevice/Build/BaselineABIProbe.c": "272ff2f4669f1a90c418a8e33438fe87b80b4e283675e4406a131d2f6f3fd280",
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "00d4d168c19f2ea99bd60a7cb0fb5b253649e22cf2dd57f824806425fc66de74",
+        "Dependencies/IDevice/Build/IDevicePython.py": "03e3dba780452a72c35de885b67433e600e29ce6daedad1c447ce62155aaa623",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "8ba8717152aad504d31e4b81edb92018e92488410691e10d1980f4cc56ed58c8",
+        "Dependencies/IDevice/Cargo.lock": "3c1a7710f0cd02f9100e91b97c9f8abc6546f115f7f3255551c990628aea0e16",
+        "Dependencies/IDevice/Cargo.toml": "c390ce8ae9f2cee08b07d7bf726e928cf6fbcf2fbb9d9d02d9e9c266adcb41bf",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/IDevice/ffi/src/lib.rs": "36111caf4c2bec04713859fb42b6ffd1ccb18850f22333fe224d62d642c411e3",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tls_psk.rs": "f8e1bd5d6b609d6ac112d8a6929609baf28d25bb71f242e02ba77a1ce0f42855",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "scripts/tests/test_idevice_python.py": "931550692da25145042a5e293e5277f09a2f4b1b6bf101eaf4550249b10e81fa",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0002/LOCAL-SCOPED",
+          "scope": "d1cf3e1616ba560bce8dc91d0b821c8e25116b61c1c8f475acabce462f5029bb",
+          "generation": 6
+        }
+      ]
+    },
+    "BST-DEV-0003-P141-WWRG85M2-BST-DEV-0003-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-DEV-0003",
+      "result": "PASS",
+      "revision": "6885f3da8ac800ad4a599433e0689aeb3e0051a5e78d76152cffa3cf528f8573",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0003",
+      "evidence_id": "BST-DEV-0003-P141-WWRG85M2-BST-DEV-0003-LOCAL-SCOPED",
+      "method": "Executed exact host assertions under Xcode 27.3 and the reviewed Rust 1.89.0 build profile.",
+      "observation": "All 29 BSTDEV0003 tests passed with the optional scoped native session binding.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTDEV0003Tests.swift": "8b3f747d96cbf67403b16da5d9481308075d950c4e13571decb8d0c323037c08",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0003/LOCAL-SCOPED",
+          "scope": "d37f9953cf3305f4992bc22f8934d8fcb7c26ee1a917e99c722b817c147ff7c1",
+          "generation": 5
+        }
+      ]
+    },
+    "BST-VAL-0050-P141-WWRG85M2-BST-DEV-0029-DG-001": {
+      "kind": "execution",
+      "owner": "BST-VAL-0050",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "authorization",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0050",
+      "evidence_id": "BST-VAL-0050-P141-WWRG85M2-BST-DEV-0029-DG-001",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0029/DG-001",
+          "scope": "77ec9bec9d6703b3326bd3a20bed3f44ac9a5b2988b62b453de4467c643e52dd",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-DEV-0032-P141-WWRG85M2-BST-DEV-0032-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-DEV-0032",
+      "result": "PASS",
+      "revision": "8c49a9e63d098c44ea5c5b1fc2200b8effff42bae57bd64cf1a9d421034793c3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0032",
+      "evidence_id": "BST-DEV-0032-P141-WWRG85M2-BST-DEV-0032-LOCAL-SCOPED",
+      "method": "Executed exact host assertions under Xcode 27.3 and the reviewed Rust 1.89.0 build profile.",
+      "observation": "All six BSTDEV0032 tests passed with the existing Lockdown verifier and ordered native patch integrity. The selected Rust profile and existing OpenSSL host regression passed.",
+      "sha256": {
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "00d4d168c19f2ea99bd60a7cb0fb5b253649e22cf2dd57f824806425fc66de74",
+        "Dependencies/IDevice/Build/IDevicePython.py": "03e3dba780452a72c35de885b67433e600e29ce6daedad1c447ce62155aaa623",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0032.patch": "6e92aa3f993b716e4d36a7c9decaed26c8d772372354e575ebdfac8b5c9f9cd8",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "8ba8717152aad504d31e4b81edb92018e92488410691e10d1980f4cc56ed58c8",
+        "Dependencies/IDevice/Cargo.lock": "3c1a7710f0cd02f9100e91b97c9f8abc6546f115f7f3255551c990628aea0e16",
+        "Dependencies/IDevice/idevice/src/lib.rs": "512825db38e178f655b34d4d2da6eaecc4daba35568b20209c00412e89fa0f03",
+        "Dependencies/IDevice/idevice/src/provider.rs": "ec2e004664f83139aa11df848bee0d754840d6cee258614f6d117ede1deb7388",
+        "Dependencies/IDevice/idevice/src/services/afc/mod.rs": "252cb0d3d0def622344498eca62a00318897b97968ac8dd74455d99aa83e2868",
+        "Dependencies/IDevice/idevice/src/services/crashreportcopymobile.rs": "065afbdcf9d58ed5904227ab2d0096fde1be4a43381b92b41364e7292284c6e1",
+        "Dependencies/IDevice/idevice/src/services/dvt/mod.rs": "813eccb81985560eab4099b3cd681c9d3faaf409ee08a28adfdd46e7f8e94d11",
+        "Dependencies/IDevice/idevice/src/services/dvt/xctest/mod.rs": "397b537f850994ea4990f6d7097fb685dae1828a3a44b6d6a008ef79a472c63f",
+        "Dependencies/IDevice/idevice/src/services/installation_proxy.rs": "31559da8c75ca7b50e4bba3e5fa6c41266611772e48aa3019fb1c4f786159d00",
+        "Dependencies/IDevice/idevice/src/services/lockdown.rs": "3ceeb55af4b612d92b236459088108968f4ee6eac7b7c14e85b362f6956c0c97",
+        "Dependencies/IDevice/idevice/src/services/misagent.rs": "4a772705590cfaf6f713470ec4931692aebd71d642e23022f5cfb30b4fcf9c48",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "b6eb492df226444908d8d2db99d71ef246f166c1b1090f8e66b02c09f4816b68",
+        "scripts/tests/test_idevice_python.py": "931550692da25145042a5e293e5277f09a2f4b1b6bf101eaf4550249b10e81fa",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0032/LOCAL-SCOPED",
+          "scope": "95a4995c52f64e13d82e2153c19dd6c9100e890a336026b54b4bbec3f8c04b9a",
+          "generation": 8
+        }
+      ]
+    },
+    "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0001-DG-001": {
+      "kind": "execution",
+      "owner": "BST-VAL-0050",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "authorization",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0050",
+      "evidence_id": "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0001-DG-001",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0001/DG-001",
+          "scope": "d3efe21bc9ea4e8ae44109fa3657b81b5eb569b021809c4fa7cbd0439282d284",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0001-P141-WWRG85M2-BST-VAL-0001-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-VAL-0001",
+      "result": "PASS",
+      "revision": "c5d5c1e1c9591d3ff235ff645367d9c1fb7c1fb7d4aa40bb774b22e7f8fae655",
+      "environment": {
+        "kind": "source",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-val-0001",
+      "evidence_id": "BST-VAL-0001-P141-WWRG85M2-BST-VAL-0001-LOCAL-SCOPED",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b",
+        "scripts/check_task_index.py": "09b4985291a886c86edd7e86a781414e70205a0d8faa29ebe18b23638f7902d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0001/LOCAL-SCOPED",
+          "scope": "70fe684e519d7421723749736f7e4f836d931c952d93b5d6403e35befa373ae8",
+          "generation": 23
+        }
+      ]
+    },
+    "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0002-DG-001": {
+      "kind": "execution",
+      "owner": "BST-VAL-0050",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "authorization",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0050",
+      "evidence_id": "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0002-DG-001",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0002/DG-001",
+          "scope": "9b5a6c0f82167aba859a294e8ec603a2d1c094d81aae103a8bd4b18ac59f610b",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0002-P141-WWRG85M2-BST-VAL-0002-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-VAL-0002",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "source",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-val-0002",
+      "evidence_id": "BST-VAL-0002-P141-WWRG85M2-BST-VAL-0002-LOCAL-SCOPED",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0002/LOCAL-SCOPED",
+          "scope": "7b86b9d863400ffdac1fc695907ee203b7b1f741635f5b65095b9b37811a2297",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0006-P141-WWRG85M2-BST-VAL-0006-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-VAL-0006",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "source",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-val-0006",
+      "evidence_id": "BST-VAL-0006-P141-WWRG85M2-BST-VAL-0006-LOCAL-SCOPED",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0006/LOCAL-SCOPED",
+          "scope": "ea2ead75c8e1713f20ce0d4eebede071791c99f261b88f5095f394d3250dd6fc",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0008-DG-001": {
+      "kind": "execution",
+      "owner": "BST-VAL-0050",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "authorization",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0050",
+      "evidence_id": "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0008-DG-001",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0008/DG-001",
+          "scope": "2cf049df862544aca7b29ae6088e356fc0fcafcbbd0a3f150f107b07ec7613f4",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0008-P141-WWRG85M2-BST-VAL-0008-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-VAL-0008",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "source",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0008",
+      "evidence_id": "BST-VAL-0008-P141-WWRG85M2-BST-VAL-0008-LOCAL-SCOPED",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0008/LOCAL-SCOPED",
+          "scope": "4ecac8db97f8c785a16746c518dd56ad2de7fa6ccf0d3116f9ee281efaaa03a9",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0009-DG-001": {
+      "kind": "execution",
+      "owner": "BST-VAL-0050",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "authorization",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0050",
+      "evidence_id": "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0009-DG-001",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0009/DG-001",
+          "scope": "c64fd25069e6beb7a877dadedd45115cc47723d74d8165e0bc1d5076934022d3",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0050-DG-001": {
+      "kind": "execution",
+      "owner": "BST-VAL-0050",
+      "result": "PASS",
+      "revision": "4dfee1c7c56bcd26b4093dcbba285c924162665ef9e6d24f799ad5093d6db36c",
+      "environment": {
+        "kind": "authorization",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0050",
+      "evidence_id": "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0050-DG-001",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0050/DG-001",
+          "scope": "3648bbbe00849139ea415364335578e1e94c099532f5b6b778136225e2e33455",
+          "generation": 22
+        }
+      ]
+    },
+    "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0050-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-VAL-0050",
+      "result": "PASS",
+      "revision": "c878f478f31aa999d68142aabbd7b89d7744a6b76610272f09f8dae58dd3fe1a",
+      "environment": {
+        "kind": "source",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0050",
+      "evidence_id": "BST-VAL-0050-P141-WWRG85M2-BST-VAL-0050-LOCAL-SCOPED",
+      "method": "Compared all prior source bindings and the original approved target, component and channel authority against the verified native source chain.",
+      "observation": "The exact ordered local source patch changes no licensed component, lock, entitlement, build feature, release target or authorized channel. Redistribution stays unapproved.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "e9f691518c6991f3c04b4ff6b29ed822ac7754532da38ec98a096258ec6b048e",
+        "Dependencies/IDevice/LICENSE.txt": "131488ce7e302b9f62e3236793e57c86a208d3dfaf03e6d7d03ddc0fc82392ed",
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "docs/ARCHITECTURE.md": "8a3dcacd84ca3f039521260d63543dba9d6a3b210135aa1d41460fe7b59ca603",
+        "docs/DECISIONS.md": "373bdab28efc1401107e0772bf96b1c6502eef34eebec088d138ef940bd6949b",
+        "scripts/check_task_index.py": "09b4985291a886c86edd7e86a781414e70205a0d8faa29ebe18b23638f7902d6",
+        "scripts/tests/test_check_task_index.py": "bc954015c02a7d963bfa2ec9662d22a0352d2696823f1314e05b0d91cf58b876"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0050/LOCAL-SCOPED",
+          "scope": "7027120d18ffbe09f438361fff31e9d05d08c334c5f85f655fb8aedee3686d7b",
+          "generation": 23
+        }
+      ]
     }
   },
   "version": 2

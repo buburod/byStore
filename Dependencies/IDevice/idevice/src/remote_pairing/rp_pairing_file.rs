@@ -8,7 +8,7 @@ use plist::Dictionary;
 use plist_macro::plist_to_xml_bytes;
 use rsa::rand_core::OsRng;
 use serde::de::Error;
-use tracing::{debug, warn};
+use tracing::warn;
 
 use crate::IdeviceError;
 
@@ -97,7 +97,6 @@ impl RpPairingFile {
     /// Parse from plist bytes (XML or binary).
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, IdeviceError> {
         let mut p: Dictionary = plist::from_bytes(bytes)?;
-        debug!("Read dictionary for rppairingfile: {p:#?}");
 
         let public_key = match p
             .remove("public_key")
@@ -172,10 +171,25 @@ impl RpPairingFile {
 
 impl std::fmt::Debug for RpPairingFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RpPairingFile")
-            .field("e_public_key", &self.e_public_key)
-            .field("identifier", &self.identifier)
-            .field("alt_irk", &self.alt_irk)
-            .finish()
+        f.write_str("RpPairingFile(<redacted>)")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn protected_pairing_material_stays_out_of_public_diagnostics() {
+        let mut record = RpPairingFile::generate("fixture");
+        record.identifier = "private-pairing-identifier".to_owned();
+        record.alt_irk = Some(vec![213; 16]);
+        let reopened = RpPairingFile::from_bytes(&record.to_bytes()).unwrap();
+        assert_eq!(reopened.identifier, record.identifier);
+        assert_eq!(reopened.alt_irk, record.alt_irk);
+        let debug = format!("{reopened:?}");
+        assert!(!debug.contains("private-pairing-identifier"));
+        assert!(!debug.contains("213"));
+        assert_eq!(debug, "RpPairingFile(<redacted>)");
     }
 }

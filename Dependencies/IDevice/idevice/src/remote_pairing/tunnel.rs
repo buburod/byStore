@@ -44,27 +44,8 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
     debug!("Sent CDTunnel handshake request via TLS");
 
     let response_data = tls_stream.read_app_data().await?;
-    if response_data.len() < CDTUNNEL_MAGIC.len() + 2 {
-        return Err(IdeviceError::UnexpectedResponse(
-            "CDTunnel handshake response too short".into(),
-        ));
-    }
-    if &response_data[..CDTUNNEL_MAGIC.len()] != CDTUNNEL_MAGIC {
-        return Err(IdeviceError::UnexpectedResponse(
-            "CDTunnel handshake response missing magic header".into(),
-        ));
-    }
-    let body_len = u16::from_be_bytes([
-        response_data[CDTUNNEL_MAGIC.len()],
-        response_data[CDTUNNEL_MAGIC.len() + 1],
-    ]) as usize;
-    let body_start = CDTUNNEL_MAGIC.len() + 2;
-    let response_body = &response_data[body_start..body_start + body_len];
-
-    let response: serde_json::Value = serde_json::from_slice(response_body)
-        .map_err(|e| IdeviceError::InternalError(e.to_string()))?;
-
-    debug!("CDTunnel handshake response: {response:#?}");
+    let response: serde_json::Value = serde_json::from_slice(handshake_body(&response_data)?)
+        .map_err(|_| IdeviceError::UnexpectedResponse("invalid CDTunnel handshake body".into()))?;
 
     let client_params =
         response
@@ -111,12 +92,22 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
         server_rsd_port,
     };
 
-    debug!("CDTunnel established: {info:?}");
+    debug!("CDTunnel established");
 
     Ok(CdTunnel {
         inner: tls_stream,
         info,
     })
+}
+
+fn handshake_body(frame: &[u8]) -> Result<&[u8], IdeviceError> {
+    let bad_frame = || IdeviceError::UnexpectedResponse("invalid CDTunnel handshake frame".into());
+    let payload = frame.strip_prefix(CDTUNNEL_MAGIC).ok_or_else(bad_frame)?;
+    let (length, body) = payload.split_first_chunk::<2>().ok_or_else(bad_frame)?;
+    if usize::from(u16::from_be_bytes(*length)) != body.len() || body.is_empty() {
+        return Err(bad_frame());
+    }
+    Ok(body)
 }
 
 /// Wraps a `tokio::net::TcpStream` with TLS-PSK using OpenSSL and performs
@@ -183,4 +174,21 @@ pub async fn connect_tls_psk_tunnel<S: ReadWrite>(
     debug!("TLS-PSK handshake complete");
 
     CdTunnel::handshake(tls_stream).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_handshake_requires_a_complete_bounded_frame() {
+        assert_eq!(handshake_body(b"CDTunnel\x00\x02{}").unwrap(), b"{}");
+        for invalid in [
+            b"CDTunnel\x00".as_slice(),
+            b"CDTunnel\x00\x03{}",
+            b"CDTunnel\x00\x01{}",
+        ] {
+            assert!(handshake_body(invalid).is_err());
+        }
+    }
 }

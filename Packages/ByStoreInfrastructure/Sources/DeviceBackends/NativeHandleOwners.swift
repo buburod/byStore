@@ -3,25 +3,32 @@ import Foundation
 
 /// Immutable device/session/service binding for one internal native resource. A device
 /// generation is mandatory; service resources additionally bind their service generation.
-struct NativeOwnerContext: Equatable, Sendable {
+struct NativeOwnerContext: Equatable, Sendable, CustomDebugStringConvertible {
     let deviceID: DeviceID
     let generations: ContextGenerations
     let serviceGeneration: ServiceGenerationReference?
+    let session: NativeSessionBinding?
 
     init(
         deviceID: DeviceID,
         generations: ContextGenerations,
-        serviceGeneration: ServiceGenerationReference? = nil
+        serviceGeneration: ServiceGenerationReference? = nil,
+        session: NativeSessionBinding? = nil
     ) throws(NativeOwnerContextError) {
         guard generations.device != nil else { throw .missingDeviceGeneration }
+        guard session.map({ $0.scope.deviceID == deviceID }) ?? true else { throw .invalidSessionDevice }
         self.deviceID = deviceID
         self.generations = generations
         self.serviceGeneration = serviceGeneration
+        self.session = session
     }
+
+    var debugDescription: String { "NativeOwnerContext(<redacted>)" }
 }
 
 enum NativeOwnerContextError: Error, Equatable, Sendable {
     case missingDeviceGeneration
+    case invalidSessionDevice
 }
 
 enum NativeResourceScopeConfigurationError: Error, Equatable, Sendable {

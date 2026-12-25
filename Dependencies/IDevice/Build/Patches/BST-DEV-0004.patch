@@ -1,0 +1,1235 @@
+diff --git a/idevice/src/remote_pairing/mod.rs b/idevice/src/remote_pairing/mod.rs
+index f826d40..a48db35 100644
+--- a/idevice/src/remote_pairing/mod.rs
++++ b/idevice/src/remote_pairing/mod.rs
+@@ -99,8 +99,8 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+         &self.encryption_key
+     }
+ 
+-    /// Performs the RPPairing handshake, then pair-verify, falling back to a full
+-    /// pair-setup if verification fails.
++    /// Performs the RPPairing handshake and verifies an existing pairing record.
++    /// Pair setup is reserved for an explicitly admitted new pairing candidate.
+     ///
+     /// Both halves work against either of the services tvOS advertises. A
+     /// successful return does not mean the connection can carry a tunnel, though:
+@@ -130,14 +130,9 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+         self.attempt_pair_verify().await?;
+ 
+         if pairing_file.is_paired() {
+-            if let Err(e) = self.validate_pairing(pairing_file).await {
+-                if !pair_if_needed {
+-                    return Err(e);
+-                }
+-            } else {
+-                return Ok(());
+-            }
+-        } else if !pair_if_needed {
++            return self.validate_pairing(pairing_file).await;
++        }
++        if !pair_if_needed {
+             return Err(RemotePairingError::PairVerifyFailed.into());
+         }
+ 
+@@ -225,9 +220,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+         let device_public_key = x25519_dalek::PublicKey::from(peer_pub_bytes);
+         let shared_secret = x_private_key.diffie_hellman(&device_public_key);
+ 
+-        // Save the raw shared secret as the encryption key for tunnel PSK
+-        self.encryption_key = shared_secret.as_bytes().to_vec();
+-
+         // Derive encryption key with HKDF-SHA512
+         let hk =
+             Hkdf::<sha2::Sha512>::new(Some(b"Pair-Verify-Encrypt-Salt"), shared_secret.as_bytes());
+@@ -298,7 +290,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+             }
+         };
+         let data = tlv::deserialize_tlv8(&data)?;
+-        debug!("Verify TLV: {data:#?}");
+ 
+         // Check if the device responded with an error (which is expected for a new pairing)
+         if data
+@@ -313,7 +304,15 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+             return Err(RemotePairingError::PairVerifyFailed.into());
+         }
+ 
+-        // Re-derive main encryption ciphers from the X25519 shared secret
++        // Publish the candidate key only after the control exchange acknowledges it.
++        // M10 still requires the authenticated transcript and independently verified identity.
++        let mut states = data
++            .iter()
++            .filter(|entry| entry.tlv_type == tlv::PairingDataComponentType::State);
++        if !states.next().is_some_and(|entry| entry.data == [4]) || states.next().is_some() {
++            return Err(RemotePairingError::PairVerifyFailed.into());
++        }
++        self.encryption_key = shared_secret.as_bytes().to_vec();
+         let (cc, sc) = Self::derive_main_ciphers(&self.encryption_key);
+         self.client_cipher = cc;
+         self.server_cipher = sc;
+@@ -363,7 +362,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+ 
+         debug!("Waiting for attemptPairVerify response");
+         let response = self.inner.recv_plain().await?;
+-        debug!("attemptPairVerify raw response: {response:#?}");
+ 
+         let response = response
+             .as_dictionary()
+@@ -433,7 +431,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+ 
+         debug!("request_pair_consent: waiting for setupManualPairing response...");
+         let response = self.inner.recv_plain().await?;
+-        debug!("request_pair_consent raw response: {response:#?}");
+         let response = match response
+             .get_by("event")
+             .and_then(|x| x.get_by("_0"))
+@@ -484,7 +481,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+                 ));
+             }
+         })?;
+-        debug!("Received pairingData response: {tlv:#?}");
+ 
+         let mut salt = Vec::new();
+         let mut public_key = Vec::new();
+@@ -595,8 +591,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+             }
+         })?;
+ 
+-        debug!("Proof response: {response:#?}");
+-
+         let proof = match response
+             .iter()
+             .find(|x| x.tlv_type == tlv::PairingDataComponentType::Proof)
+@@ -776,7 +770,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+ 
+         let tlv = tlv::deserialize_tlv8(&plaintext)?;
+ 
+-        debug!("Decrypted plaintext TLV: {tlv:?}");
+         Ok(tlv)
+     }
+ 
+@@ -875,7 +868,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+         });
+ 
+         let response = self.send_receive_encrypted_request(request).await?;
+-        debug!("createListener response: {response:#?}");
+ 
+         let listener = find_in_plist(&response, "createListener").unwrap_or(&response);
+ 
+@@ -916,7 +908,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+ 
+     async fn receive_pairing_data(&mut self) -> Result<plist::Value, IdeviceError> {
+         let response = self.inner.recv_plain().await?;
+-        debug!("receive_pairing_data raw response: {response:#?}");
+ 
+         let response = match response.get_by("event").and_then(|x| x.get_by("_0")) {
+             Some(r) => r,
+@@ -972,3 +963,68 @@ fn find_in_plist<'a>(value: &'a plist::Value, target: &str) -> Option<&'a plist:
+     }
+     None
+ }
++
++#[cfg(test)]
++mod pairing_generation_tests {
++    use super::*;
++    use std::{future::Future, pin::Pin};
++
++    #[derive(Debug, Default)]
++    struct InterruptedControl {
++        submissions: usize,
++    }
++
++    impl RpPairingSocketProvider for InterruptedControl {
++        fn send_plain(
++            &mut self,
++            _: impl Serialize,
++            _: usize,
++        ) -> Pin<Box<dyn Future<Output = Result<(), IdeviceError>> + Send + '_>> {
++            self.submissions += 1;
++            let result = if self.submissions == 1 {
++                Ok(())
++            } else {
++                Err(IdeviceError::Timeout)
++            };
++            Box::pin(async move { result })
++        }
++
++        fn send_encrypted(
++            &mut self,
++            _: Vec<u8>,
++            _: usize,
++        ) -> Pin<Box<dyn Future<Output = Result<(), IdeviceError>> + Send + '_>> {
++            Box::pin(async { Err(IdeviceError::Timeout) })
++        }
++
++        fn recv_plain(
++            &mut self,
++        ) -> Pin<Box<dyn Future<Output = Result<plist::Value, IdeviceError>> + Send + '_>> {
++            Box::pin(async { Ok(plist!({"response": {"_1": {"handshake": {"_0": {}}}}})) })
++        }
++
++        fn serialize_bytes(bytes: &[u8]) -> plist::Value {
++            plist::Value::Data(bytes.to_vec())
++        }
++
++        fn deserialize_bytes(value: plist::Value) -> Option<Vec<u8>> {
++            value.into_data()
++        }
++    }
++
++    #[tokio::test]
++    async fn interrupted_existing_pairing_never_reenters_setup() {
++        let mut stored = RpPairingFile::generate("test-host");
++        stored.generated_by = None;
++        let before = stored.to_bytes();
++        let mut client = RemotePairingClient::new(InterruptedControl::default(), "test-host");
++        let result = client
++            .connect(&mut stored, || async {
++                panic!("no PIN request for the interrupted attempt")
++            })
++            .await;
++        assert!(matches!(result, Err(IdeviceError::Timeout)));
++        assert_eq!(client.inner.submissions, 2);
++        assert_eq!(stored.to_bytes(), before);
++    }
++}
+diff --git a/idevice/src/remote_pairing/rp_pairing_file.rs b/idevice/src/remote_pairing/rp_pairing_file.rs
+index eb6cc4b..498cf47 100644
+--- a/idevice/src/remote_pairing/rp_pairing_file.rs
++++ b/idevice/src/remote_pairing/rp_pairing_file.rs
+@@ -8,7 +8,7 @@ use plist::Dictionary;
+ use plist_macro::plist_to_xml_bytes;
+ use rsa::rand_core::OsRng;
+ use serde::de::Error;
+-use tracing::{debug, warn};
++use tracing::warn;
+ 
+ use crate::IdeviceError;
+ 
+@@ -97,7 +97,6 @@ impl RpPairingFile {
+     /// Parse from plist bytes (XML or binary).
+     pub fn from_bytes(bytes: &[u8]) -> Result<Self, IdeviceError> {
+         let mut p: Dictionary = plist::from_bytes(bytes)?;
+-        debug!("Read dictionary for rppairingfile: {p:#?}");
+ 
+         let public_key = match p
+             .remove("public_key")
+@@ -172,10 +171,25 @@ impl RpPairingFile {
+ 
+ impl std::fmt::Debug for RpPairingFile {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+-        f.debug_struct("RpPairingFile")
+-            .field("e_public_key", &self.e_public_key)
+-            .field("identifier", &self.identifier)
+-            .field("alt_irk", &self.alt_irk)
+-            .finish()
++        f.write_str("RpPairingFile(<redacted>)")
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn protected_pairing_material_stays_out_of_public_diagnostics() {
++        let mut record = RpPairingFile::generate("fixture");
++        record.identifier = "private-pairing-identifier".to_owned();
++        record.alt_irk = Some(vec![213; 16]);
++        let reopened = RpPairingFile::from_bytes(&record.to_bytes()).unwrap();
++        assert_eq!(reopened.identifier, record.identifier);
++        assert_eq!(reopened.alt_irk, record.alt_irk);
++        let debug = format!("{reopened:?}");
++        assert!(!debug.contains("private-pairing-identifier"));
++        assert!(!debug.contains("213"));
++        assert_eq!(debug, "RpPairingFile(<redacted>)");
+     }
+ }
+diff --git a/idevice/src/remote_pairing/socket.rs b/idevice/src/remote_pairing/socket.rs
+index ef68adc..90eff2c 100644
+--- a/idevice/src/remote_pairing/socket.rs
++++ b/idevice/src/remote_pairing/socket.rs
+@@ -1,12 +1,12 @@
+ // Jackson Coxson
+ 
+ use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
+-use plist_macro::{plist, pretty_print_plist};
++use plist_macro::plist;
+ use serde::Serialize;
+ use serde_json::json;
+ use std::{fmt::Debug, pin::Pin};
+ use tokio::io::{AsyncReadExt, AsyncWriteExt};
+-use tracing::{debug, warn};
++use tracing::warn;
+ 
+ use crate::{
+     IdeviceError, ReadWrite, RemoteXpcClient, remote_pairing::RPPAIRING_MAGIC, xpc::XPCObject,
+@@ -68,12 +68,12 @@ impl<R: ReadWrite> RpPairingSocket<R> {
+ 
+     async fn send_rppairing(&mut self, value: impl Serialize) -> Result<(), IdeviceError> {
+         let value = serde_json::to_string(&value)?;
+-        debug!("send_rppairing payload: {value}");
+         let x = value.as_bytes();
++        let body_len = u16::try_from(x.len()).map_err(|_| IdeviceError::IntegerOverflow)?;
+ 
+         let mut frame = Vec::with_capacity(RPPAIRING_MAGIC.len() + 2 + x.len());
+         frame.extend_from_slice(RPPAIRING_MAGIC);
+-        frame.extend_from_slice(&(x.len() as u16).to_be_bytes());
++        frame.extend_from_slice(&body_len.to_be_bytes());
+         frame.extend_from_slice(x);
+         self.inner.write_all(&frame).await?;
+         self.inner.flush().await?;
+@@ -122,6 +122,11 @@ impl<R: ReadWrite> RpPairingSocketProvider for RpPairingSocket<R> {
+         Box::pin(async move {
+             let mut magic = vec![0u8; RPPAIRING_MAGIC.len()];
+             self.inner.read_exact(&mut magic).await?;
++            if magic != RPPAIRING_MAGIC {
++                return Err(IdeviceError::UnexpectedResponse(
++                    "invalid RPPairing frame".into(),
++                ));
++            }
+ 
+             let mut packet_len_bytes = [0u8; 2];
+             self.inner.read_exact(&mut packet_len_bytes).await?;
+@@ -130,9 +135,6 @@ impl<R: ReadWrite> RpPairingSocketProvider for RpPairingSocket<R> {
+             let mut value = vec![0u8; packet_len as usize];
+             self.inner.read_exact(&mut value).await?;
+ 
+-            let raw_str = String::from_utf8_lossy(&value);
+-            debug!("recv_rppairing ({packet_len} bytes) payload: {raw_str}");
+-
+             let value: serde_json::Value = serde_json::from_slice(&value)?;
+ 
+             // Try plain first, then return the whole message dict for encrypted
+@@ -141,10 +143,10 @@ impl<R: ReadWrite> RpPairingSocketProvider for RpPairingSocket<R> {
+                 .and_then(|x| x.get("plain"))
+                 .and_then(|x| x.get("_0"))
+             {
+-                Ok(plist::to_value(v).unwrap())
++                Ok(plist::to_value(v)?)
+             } else {
+                 // Return the full message for encrypted handling
+-                Ok(plist::to_value(&value).unwrap())
++                Ok(plist::to_value(&value)?)
+             }
+         })
+     }
+@@ -179,7 +181,6 @@ impl<R: ReadWrite> RpPairingSocketProvider for RemoteXpcClient<R> {
+                 "sequenceNumber": seq as u64
+             }
+         });
+-        debug!("Sending XPC: {v:#?}");
+ 
+         Box::pin(async move {
+             self.send_object(v, true).await?;
+@@ -212,7 +213,6 @@ impl<R: ReadWrite> RpPairingSocketProvider for RemoteXpcClient<R> {
+     ) -> Pin<Box<dyn Future<Output = Result<plist::Value, IdeviceError>> + Send + 'a>> {
+         Box::pin(async move {
+             let msg = self.recv_root().await?;
+-            debug!("Received RemoteXPC {}", pretty_print_plist(&msg));
+             let msg = msg.into_dictionary().and_then(|mut x| x.remove("value"));
+ 
+             let msg = match msg {
+diff --git a/idevice/src/remote_pairing/tls_psk.rs b/idevice/src/remote_pairing/tls_psk.rs
+index 9b7360c..5966da0 100644
+--- a/idevice/src/remote_pairing/tls_psk.rs
++++ b/idevice/src/remote_pairing/tls_psk.rs
+@@ -15,6 +15,7 @@ use std::task::{Context, Poll};
+ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+ use tracing::debug;
+ 
++use super::errors::RemotePairingError;
+ use crate::IdeviceError;
+ 
+ // TLS 1.2 constants
+@@ -22,10 +23,15 @@ const TLS_12: [u8; 2] = [0x03, 0x03];
+ const CT_HANDSHAKE: u8 = 0x16;
+ const CT_CHANGE_CIPHER_SPEC: u8 = 0x14;
+ const CT_APPLICATION_DATA: u8 = 0x17;
++const CT_ALERT: u8 = 0x15;
+ /// Maximum plaintext bytes per TLS record (RFC 5246 §6.2.1)
+ const TLS_MAX_PLAINTEXT: usize = 16384;
++const TLS_MAX_CIPHERTEXT: usize = TLS_MAX_PLAINTEXT + 2048;
++const TLS_MAX_SERVER_FLIGHT: usize = 2 * (u16::MAX as usize + 64);
++const FINISHED_TAG_LEN: usize = 12;
+ const HS_CLIENT_HELLO: u8 = 0x01;
+ const HS_SERVER_HELLO: u8 = 0x02;
++const HS_SERVER_KEY_EXCHANGE: u8 = 0x0c;
+ const HS_SERVER_HELLO_DONE: u8 = 0x0E;
+ const HS_CLIENT_KEY_EXCHANGE: u8 = 0x10;
+ const HS_FINISHED: u8 = 0x14;
+@@ -166,13 +172,17 @@ fn derive_key_block(
+     }
+ }
+ 
+-fn compute_mac(mac_key: &[u8], seq: u64, ct: u8, data: &[u8], suite: CipherSuite) -> Vec<u8> {
+-    let mut buf = Vec::new();
++fn record_mac_input(seq: u64, ct: u8, data: &[u8]) -> Vec<u8> {
++    let mut buf = Vec::with_capacity(13 + data.len());
+     buf.extend_from_slice(&seq.to_be_bytes());
+     buf.extend_from_slice(&[ct, 0x03, 0x03]);
+     buf.extend_from_slice(&(data.len() as u16).to_be_bytes());
+     buf.extend_from_slice(data);
++    buf
++}
+ 
++fn compute_mac(mac_key: &[u8], seq: u64, ct: u8, data: &[u8], suite: CipherSuite) -> Vec<u8> {
++    let buf = record_mac_input(seq, ct, data);
+     match suite {
+         CipherSuite::Aes128CbcSha => {
+             let mut mac = HmacSha1::new_from_slice(mac_key).unwrap();
+@@ -223,8 +233,8 @@ fn decrypt_record(
+     ct: u8,
+     encrypted: &[u8],
+ ) -> Result<Vec<u8>, IdeviceError> {
+-    if encrypted.len() < 16 {
+-        return Err(IdeviceError::InternalError("TLS record too short".into()));
++    if !(32..=TLS_MAX_CIPHERTEXT).contains(&encrypted.len()) || encrypted.len() % 16 != 0 {
++        return Err(invalid_record());
+     }
+ 
+     let iv = &encrypted[..16];
+@@ -244,40 +254,69 @@ fn decrypt_record(
+         CipherSuite::Aes128CbcSha => {
+             let dec = Aes128CbcDec::new(read_key[..16].into(), iv.into());
+             dec.decrypt_padded_vec_mut::<aes::cipher::block_padding::NoPadding>(ciphertext)
+-                .map_err(|e| IdeviceError::InternalError(format!("CBC decrypt: {e}")))?
++                .map_err(|_| invalid_record())?
+         }
+         CipherSuite::Aes256CbcSha384 => {
+             let dec = Aes256CbcDec::new(read_key[..32].into(), iv.into());
+             dec.decrypt_padded_vec_mut::<aes::cipher::block_padding::NoPadding>(ciphertext)
+-                .map_err(|e| IdeviceError::InternalError(format!("CBC decrypt: {e}")))?
++                .map_err(|_| invalid_record())?
+         }
+     };
+ 
+-    if decrypted.is_empty() {
+-        return Err(IdeviceError::InternalError("Empty decrypted data".into()));
++    let Some(&pad_value) = decrypted.last() else {
++        return Err(invalid_record());
++    };
++    let content_len = decrypted
++        .len()
++        .checked_sub(pad_value as usize + 1)
++        .ok_or_else(invalid_record)?;
++    let plaintext_len = content_len
++        .checked_sub(keys.suite.mac_key_len())
++        .filter(|&count| count <= TLS_MAX_PLAINTEXT)
++        .ok_or_else(invalid_record)?;
++    let plaintext = &decrypted[..plaintext_len];
++    let received_mac = &decrypted[plaintext_len..content_len];
++    let input = record_mac_input(seq, ct, plaintext);
++    let mac_result = match keys.suite {
++        CipherSuite::Aes128CbcSha => HmacSha1::new_from_slice(mac_key)
++            .expect("fixed HMAC key size")
++            .chain_update(&input)
++            .verify_slice(received_mac),
++        CipherSuite::Aes256CbcSha384 => HmacSha384::new_from_slice(mac_key)
++            .expect("fixed HMAC key size")
++            .chain_update(&input)
++            .verify_slice(received_mac),
++    };
++    if mac_result.is_err()
++        || !decrypted[content_len..]
++            .iter()
++            .all(|&byte| byte == pad_value)
++    {
++        return Err(invalid_record());
+     }
+ 
+-    // Remove PKCS#7 padding: last byte is pad_value, remove (pad_value+1) bytes
+-    let pad_value = *decrypted.last().unwrap() as usize;
+-    let content_len = decrypted.len() - (pad_value + 1);
+-    let mac_len = keys.suite.mac_key_len();
+-    if content_len < mac_len {
+-        return Err(IdeviceError::InternalError(
+-            "Decrypted content too short for MAC".into(),
+-        ));
+-    }
++    Ok(plaintext.to_vec())
++}
+ 
+-    let plaintext = &decrypted[..content_len - mac_len];
+-    let received_mac = &decrypted[content_len - mac_len..content_len];
++fn invalid_record() -> IdeviceError {
++    IdeviceError::UnexpectedResponse("invalid TLS-PSK record".into())
++}
+ 
+-    let expected_mac = compute_mac(mac_key, seq, ct, plaintext, keys.suite);
+-    if received_mac != expected_mac.as_slice() {
+-        return Err(IdeviceError::InternalError(
+-            "TLS MAC verification failed".into(),
+-        ));
++fn finished_mac_input(
++    master: &[u8],
++    label: &[u8],
++    transcript: &[u8],
++    suite: CipherSuite,
++) -> Vec<u8> {
++    use sha2::Digest;
++    let mut seed = label.to_vec();
++    match suite {
++        CipherSuite::Aes128CbcSha => seed.extend_from_slice(&Sha256::digest(transcript)),
++        CipherSuite::Aes256CbcSha384 => seed.extend_from_slice(&sha2::Sha384::digest(transcript)),
+     }
+-
+-    Ok(plaintext.to_vec())
++    let mut input = hmac_compute(master, &seed, suite);
++    input.extend_from_slice(&seed);
++    input
+ }
+ 
+ fn finished_verify_data(
+@@ -285,13 +324,35 @@ fn finished_verify_data(
+     label: &[u8],
+     transcript: &[u8],
+     suite: CipherSuite,
+-) -> [u8; 12] {
+-    use sha2::Digest;
+-    let hash: Vec<u8> = match suite {
+-        CipherSuite::Aes128CbcSha => sha2::Sha256::digest(transcript).to_vec(),
+-        CipherSuite::Aes256CbcSha384 => sha2::Sha384::digest(transcript).to_vec(),
++) -> [u8; FINISHED_TAG_LEN] {
++    let input = finished_mac_input(master, label, transcript, suite);
++    let mut tag = [0; FINISHED_TAG_LEN];
++    tag.copy_from_slice(&hmac_compute(master, &input, suite)[..FINISHED_TAG_LEN]);
++    tag
++}
++
++fn validate_server_finished(
++    plaintext: &[u8],
++    master: &[u8],
++    transcript: &[u8],
++    suite: CipherSuite,
++) -> Result<(), IdeviceError> {
++    let received = plaintext
++        .strip_prefix(&[HS_FINISHED, 0, 0, FINISHED_TAG_LEN as u8])
++        .filter(|tag| tag.len() == FINISHED_TAG_LEN)
++        .ok_or(RemotePairingError::PairVerifyFailed)?;
++    let input = finished_mac_input(master, b"server finished", transcript, suite);
++    let verification = match suite {
++        CipherSuite::Aes128CbcSha => HmacSha256::new_from_slice(master)
++            .expect("fixed HMAC key size")
++            .chain_update(&input)
++            .verify_truncated_left(received),
++        CipherSuite::Aes256CbcSha384 => HmacSha384::new_from_slice(master)
++            .expect("fixed HMAC key size")
++            .chain_update(&input)
++            .verify_truncated_left(received),
+     };
+-    prf(master, label, &hash, 12, suite).try_into().unwrap()
++    verification.map_err(|_| RemotePairingError::PairVerifyFailed.into())
+ }
+ 
+ fn make_record(ct: u8, payload: &[u8]) -> Vec<u8> {
+@@ -309,31 +370,103 @@ fn make_handshake(msg_type: u8, body: &[u8]) -> Vec<u8> {
+     msg
+ }
+ 
+-async fn read_record<S: AsyncRead + Unpin>(stream: &mut S) -> Result<(u8, Vec<u8>), IdeviceError> {
++fn record_body_len(header: &[u8; 5], protected: bool) -> Result<usize, IdeviceError> {
++    let body_len = u16::from_be_bytes([header[3], header[4]]) as usize;
++    let valid_version = if protected {
++        header[1..3] == TLS_12
++    } else {
++        header[1] == TLS_12[0] && (1..=TLS_12[1]).contains(&header[2])
++    };
++    let limit = if protected {
++        TLS_MAX_CIPHERTEXT
++    } else {
++        TLS_MAX_PLAINTEXT
++    };
++    if !valid_version || !(1..=limit).contains(&body_len) {
++        return Err(invalid_record());
++    }
++    Ok(body_len)
++}
++
++async fn read_record<S: AsyncRead + Unpin>(
++    stream: &mut S,
++    protected: bool,
++) -> Result<(u8, Vec<u8>), IdeviceError> {
+     let mut header = [0u8; 5];
+     stream.read_exact(&mut header).await?;
+-    let ct = header[0];
+-    let len = u16::from_be_bytes([header[3], header[4]]) as usize;
+-    let mut payload = vec![0u8; len];
++    let mut payload = vec![0u8; record_body_len(&header, protected)?];
+     stream.read_exact(&mut payload).await?;
+-    Ok((ct, payload))
++    Ok((header[0], payload))
+ }
+ 
+-/// Extract handshake messages from a record payload.
+-/// A single record can contain multiple handshake messages.
+-fn parse_handshake_messages(data: &[u8]) -> Vec<(u8, Vec<u8>)> {
+-    let mut msgs = Vec::new();
+-    let mut pos = 0;
+-    while pos + 4 <= data.len() {
+-        let msg_type = data[pos];
+-        let msg_len = u32::from_be_bytes([0, data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
+-        if pos + 4 + msg_len > data.len() {
+-            break;
++fn server_hello(body: &[u8]) -> Option<([u8; 32], CipherSuite)> {
++    if !body.starts_with(&TLS_12) {
++        return None;
++    }
++    let random = body.get(2..34)?.try_into().ok()?;
++    let session_id_len = *body.get(34)? as usize;
++    if session_id_len > 32 {
++        return None;
++    }
++    let remaining = body.get(35 + session_id_len..)?;
++    let (cipher, remaining) = remaining.split_first_chunk::<2>()?;
++    let (compression, extensions) = remaining.split_first()?;
++    if *compression != 0 {
++        return None;
++    }
++    if !extensions.is_empty() {
++        let (size, data) = extensions.split_first_chunk::<2>()?;
++        if usize::from(u16::from_be_bytes(*size)) != data.len() {
++            return None;
++        }
++    }
++    Some((random, CipherSuite::from_bytes(*cipher)?))
++}
++
++async fn read_server_flight<S: AsyncRead + Unpin>(
++    stream: &mut S,
++    transcript: &mut Vec<u8>,
++) -> Result<([u8; 32], CipherSuite), IdeviceError> {
++    let mut hello = None;
++    let mut saw_hint = false;
++    let mut buffer = Vec::new();
++    let mut parsed = 0;
++    loop {
++        let (ct, payload) = read_record(stream, false).await?;
++        if ct != CT_HANDSHAKE || payload.len() > TLS_MAX_SERVER_FLIGHT - buffer.len() {
++            return Err(invalid_record());
++        }
++        buffer.extend_from_slice(&payload);
++        while let Some(header) = buffer[parsed..].first_chunk::<4>() {
++            let length = u32::from_be_bytes([0, header[1], header[2], header[3]]) as usize;
++            if length > TLS_MAX_SERVER_FLIGHT - parsed - header.len() {
++                return Err(invalid_record());
++            }
++            let end = parsed + header.len() + length;
++            let Some(body) = buffer.get(parsed + header.len()..end) else {
++                break;
++            };
++            match header[0] {
++                HS_SERVER_HELLO if hello.is_none() => {
++                    hello = Some(server_hello(body).ok_or_else(invalid_record)?);
++                }
++                HS_SERVER_KEY_EXCHANGE if hello.is_some() && !saw_hint => {
++                    let (size, hint) = body.split_first_chunk::<2>().ok_or_else(invalid_record)?;
++                    if usize::from(u16::from_be_bytes(*size)) != hint.len() {
++                        return Err(invalid_record());
++                    }
++                    saw_hint = true;
++                }
++                HS_SERVER_HELLO_DONE if body.is_empty() && end == buffer.len() => {
++                    let result = hello.ok_or_else(invalid_record)?;
++                    transcript.extend_from_slice(&buffer);
++                    return Ok(result);
++                }
++                _ => return Err(invalid_record()),
++            }
++            parsed = end;
+         }
+-        msgs.push((msg_type, data[pos..pos + 4 + msg_len].to_vec()));
+-        pos += 4 + msg_len;
+     }
+-    msgs
+ }
+ 
+ /// Perform TLS 1.2 PSK handshake and return an encrypted stream.
+@@ -341,10 +474,11 @@ pub async fn tls_psk_handshake<S: AsyncRead + AsyncWrite + Unpin + Send>(
+     mut stream: S,
+     psk: &[u8],
+ ) -> Result<TlsPskStream<S>, IdeviceError> {
++    if psk.is_empty() || psk.len() > u16::MAX as usize {
++        return Err(RemotePairingError::PairVerifyFailed.into());
++    }
+     let mut client_random = [0u8; 32];
+     rand::fill(&mut client_random);
+-    let mut server_random = [0u8; 32];
+-    let mut selected_cipher = [0u8; 2];
+     let mut transcript = Vec::new();
+ 
+     // 1. ClientHello
+@@ -363,80 +497,7 @@ pub async fn tls_psk_handshake<S: AsyncRead + AsyncWrite + Unpin + Send>(
+     stream.write_all(&make_record(CT_HANDSHAKE, &ch)).await?;
+     debug!("Sent ClientHello");
+ 
+-    // 2. Read ServerHello, optional ServerKeyExchange (PSK hint), ServerHelloDone
+-    loop {
+-        let (ct, payload) = read_record(&mut stream).await?;
+-        if ct == 21 {
+-            // TLS Alert
+-            let level = payload.first().copied().unwrap_or(0);
+-            let desc = payload.get(1).copied().unwrap_or(0);
+-            return Err(IdeviceError::InternalError(format!(
+-                "TLS Alert: level={level} desc={desc} ({})",
+-                match desc {
+-                    0 => "close_notify",
+-                    10 => "unexpected_message",
+-                    20 => "bad_record_mac",
+-                    40 => "handshake_failure",
+-                    47 => "illegal_parameter",
+-                    70 => "protocol_version",
+-                    71 => "insufficient_security",
+-                    80 => "internal_error",
+-                    _ => "unknown",
+-                }
+-            )));
+-        }
+-        if ct != CT_HANDSHAKE {
+-            return Err(IdeviceError::InternalError(format!(
+-                "Expected handshake, got ct={ct}"
+-            )));
+-        }
+-        transcript.extend_from_slice(&payload);
+-
+-        for (msg_type, _msg_bytes) in parse_handshake_messages(&payload) {
+-            match msg_type {
+-                HS_SERVER_HELLO => {
+-                    // ServerHello layout (after 4-byte handshake header):
+-                    // 2 bytes version, 32 bytes random, 1 byte session_id_len,
+-                    // session_id, 2 bytes cipher_suite
+-                    if payload.len() >= 4 + 2 + 32 {
+-                        server_random.copy_from_slice(&payload[6..38]);
+-                        let sid_len = payload[38] as usize;
+-                        if payload.len() >= 39 + sid_len + 2 {
+-                            selected_cipher
+-                                .copy_from_slice(&payload[39 + sid_len..39 + sid_len + 2]);
+-                        }
+-                    }
+-                    debug!("Got ServerHello, cipher={selected_cipher:02x?}");
+-                }
+-                HS_SERVER_HELLO_DONE => {
+-                    debug!("Got ServerHelloDone");
+-                }
+-                _ => {
+-                    debug!("Got handshake msg type {msg_type}");
+-                }
+-            }
+-        }
+-
+-        // Check if we've seen ServerHelloDone
+-        if payload.contains(&HS_SERVER_HELLO_DONE) && payload.len() >= 4 {
+-            // Simple check: if ServerHelloDone is in the payload, we're done
+-            // ServerHelloDone is a 0-length message: [0x0E, 0x00, 0x00, 0x00]
+-            if payload
+-                .windows(4)
+-                .any(|w| w == [HS_SERVER_HELLO_DONE, 0x00, 0x00, 0x00])
+-            {
+-                break;
+-            }
+-        }
+-    }
+-
+-    // 3. Determine cipher suite and derive keys
+-    let suite = CipherSuite::from_bytes(selected_cipher).ok_or_else(|| {
+-        IdeviceError::InternalError(format!(
+-            "Server selected unsupported cipher: {selected_cipher:02x?}"
+-        ))
+-    })?;
+-    debug!("Using cipher suite: {suite:?}");
++    let (server_random, suite) = read_server_flight(&mut stream, &mut transcript).await?;
+ 
+     let master = derive_master_secret(psk, &client_random, &server_random, suite);
+     let keys = derive_key_block(&master, &client_random, &server_random, suite);
+@@ -464,41 +525,27 @@ pub async fn tls_psk_handshake<S: AsyncRead + AsyncWrite + Unpin + Send>(
+     stream.flush().await?;
+     debug!("Sent encrypted Finished");
+ 
+-    // 7. Read server ChangeCipherSpec + Finished
+-    let mut server_seq: u64 = 0;
+-    loop {
+-        let (ct, payload) = read_record(&mut stream).await?;
+-        if ct == 21 {
+-            let level = payload.first().copied().unwrap_or(0);
+-            let desc = payload.get(1).copied().unwrap_or(0);
+-            return Err(IdeviceError::InternalError(format!(
+-                "TLS Alert after Finished: level={level} desc={desc}"
+-            )));
++    // The change to encrypted records and the full authenticated Finished message must
++    // both complete before the transport is handed to CDTunnel.
++    let (content_type, payload) = read_record(&mut stream, true).await?;
++    if content_type != CT_CHANGE_CIPHER_SPEC || payload != [1] {
++        return Err(RemotePairingError::PairVerifyFailed.into());
++    }
++    let mut server_seq = 0;
++    let mut finished = Vec::with_capacity(4 + FINISHED_TAG_LEN);
++    while finished.len() < 4 + FINISHED_TAG_LEN {
++        let (content_type, payload) = read_record(&mut stream, true).await?;
++        if content_type != CT_HANDSHAKE {
++            return Err(RemotePairingError::PairVerifyFailed.into());
+         }
+-        match ct {
+-            CT_CHANGE_CIPHER_SPEC => {
+-                debug!("Got server ChangeCipherSpec");
+-            }
+-            CT_APPLICATION_DATA | CT_HANDSHAKE => {
+-                let plaintext = decrypt_record(&keys, true, server_seq, CT_HANDSHAKE, &payload)?;
+-                server_seq += 1;
+-
+-                if plaintext.len() >= 4 && plaintext[0] == HS_FINISHED {
+-                    let server_vd =
+-                        finished_verify_data(&master, b"server finished", &transcript, suite);
+-                    if plaintext[4..] == server_vd {
+-                        debug!("Server Finished verified!");
+-                    } else {
+-                        debug!("Server Finished verify_data mismatch (continuing anyway)");
+-                    }
+-                    break;
+-                }
+-            }
+-            _ => {
+-                debug!("Unexpected record type {ct} during handshake");
+-            }
++        let plaintext = decrypt_record(&keys, true, server_seq, CT_HANDSHAKE, &payload)?;
++        if plaintext.is_empty() || plaintext.len() > 4 + FINISHED_TAG_LEN - finished.len() {
++            return Err(RemotePairingError::PairVerifyFailed.into());
+         }
++        finished.extend_from_slice(&plaintext);
++        server_seq += 1;
+     }
++    validate_server_finished(&finished, &master, &transcript, suite)?;
+ 
+     debug!("TLS-PSK handshake complete");
+ 
+@@ -511,6 +558,7 @@ pub async fn tls_psk_handshake<S: AsyncRead + AsyncWrite + Unpin + Send>(
+         pending_record: Vec::new(),
+         pending_record_total: 0,
+         write_buf: Vec::new(),
++        peer_closed: false,
+     })
+ }
+ 
+@@ -528,6 +576,7 @@ pub struct TlsPskStream<S> {
+     pending_record_total: usize,
+     /// Partial outbound TLS record waiting to be flushed
+     write_buf: Vec<u8>,
++    peer_closed: bool,
+ }
+ 
+ impl<S> std::fmt::Debug for TlsPskStream<S> {
+@@ -555,7 +604,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> TlsPskStream<S> {
+ 
+     /// Read and decrypt application data.
+     pub async fn read_app_data(&mut self) -> Result<Vec<u8>, IdeviceError> {
+-        let (ct, payload) = read_record(&mut self.inner).await?;
++        let (ct, payload) = read_record(&mut self.inner, true).await?;
+         if ct != CT_APPLICATION_DATA {
+             return Err(IdeviceError::InternalError(format!(
+                 "Expected application data, got ct={ct}"
+@@ -581,6 +630,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncRead for TlsPskStream
+         buf: &mut ReadBuf<'_>,
+     ) -> Poll<std::io::Result<()>> {
+         let this = self.get_mut();
++        if this.peer_closed || buf.remaining() == 0 {
++            return Poll::Ready(Ok(()));
++        }
+ 
+         // 1. Serve from decrypted buffer first
+         if !this.read_buf.is_empty() {
+@@ -590,13 +642,21 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncRead for TlsPskStream
+             return Poll::Ready(Ok(()));
+         }
+ 
++        std::task::ready!(this.poll_pending_write(cx))?;
++
+         // 2. Continue assembling a TLS record
+         loop {
+             // If we have the header (5 bytes), compute total needed
+             if this.pending_record.len() >= 5 && this.pending_record_total == 0 {
+-                let body_len =
+-                    u16::from_be_bytes([this.pending_record[3], this.pending_record[4]]) as usize;
+-                this.pending_record_total = 5 + body_len;
++                let Some(header) = this.pending_record.first_chunk::<5>() else {
++                    return Poll::Ready(Err(std::io::ErrorKind::InvalidData.into()));
++                };
++                if !matches!(header[0], CT_APPLICATION_DATA | CT_ALERT) {
++                    return Poll::Ready(Err(std::io::ErrorKind::InvalidData.into()));
++                }
++                let length = record_body_len(header, true)
++                    .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))?;
++                this.pending_record_total = header.len() + length;
+             }
+ 
+             // If we have a complete record, decrypt it
+@@ -610,7 +670,21 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncRead for TlsPskStream
+ 
+                 match decrypt_record(&this.keys, true, this.read_seq, ct, &body) {
+                     Ok(plaintext) => {
+-                        this.read_seq += 1;
++                        this.read_seq = this
++                            .read_seq
++                            .checked_add(1)
++                            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidData))?;
++                        if ct == CT_ALERT {
++                            return Poll::Ready(if plaintext == [1, 0] {
++                                this.peer_closed = true;
++                                Ok(())
++                            } else {
++                                Err(std::io::ErrorKind::InvalidData.into())
++                            });
++                        }
++                        if plaintext.is_empty() {
++                            continue;
++                        }
+                         let n = buf.remaining().min(plaintext.len());
+                         buf.put_slice(&plaintext[..n]);
+                         if n < plaintext.len() {
+@@ -618,16 +692,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncRead for TlsPskStream
+                         }
+                         return Poll::Ready(Ok(()));
+                     }
+-                    Err(e) => {
+-                        tracing::warn!(
+-                            "TLS decrypt failed (ct={ct}, seq={}, body_len={}): {e}",
+-                            this.read_seq,
+-                            body.len()
+-                        );
+-                        return Poll::Ready(Err(std::io::Error::other(format!(
+-                            "TLS decrypt: {e}"
+-                        ))));
+-                    }
++                    Err(_) => return Poll::Ready(Err(std::io::ErrorKind::InvalidData.into())),
+                 }
+             }
+ 
+@@ -640,7 +705,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncRead for TlsPskStream
+                 Poll::Ready(Ok(())) => {
+                     let n = tmp_buf.filled().len();
+                     if n == 0 {
+-                        return Poll::Ready(Ok(())); // EOF
++                        return Poll::Ready(if this.pending_record.is_empty() {
++                            Ok(())
++                        } else {
++                            Err(std::io::ErrorKind::UnexpectedEof.into())
++                        });
+                     }
+                     this.pending_record.extend_from_slice(&tmp[..n]);
+                     // Loop back to check if we now have a complete record
+@@ -650,6 +719,24 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncRead for TlsPskStream
+     }
+ }
+ 
++impl<S: AsyncWrite + Unpin> TlsPskStream<S> {
++    fn poll_pending_write(&mut self, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
++        while !self.write_buf.is_empty() {
++            match Pin::new(&mut self.inner).poll_write(cx, &self.write_buf) {
++                Poll::Ready(Ok(0)) => {
++                    return Poll::Ready(Err(std::io::ErrorKind::WriteZero.into()));
++                }
++                Poll::Ready(Ok(n)) => {
++                    self.write_buf.drain(..n);
++                }
++                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
++                Poll::Pending => return Poll::Pending,
++            }
++        }
++        Poll::Ready(Ok(()))
++    }
++}
++
+ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncWrite for TlsPskStream<S> {
+     fn poll_write(
+         self: Pin<&mut Self>,
+@@ -657,64 +744,168 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncWrite for TlsPskStrea
+         data: &[u8],
+     ) -> Poll<std::io::Result<usize>> {
+         let this = self.get_mut();
+-
+-        // Flush any pending partial write first
+-        while !this.write_buf.is_empty() {
+-            match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf) {
+-                Poll::Ready(Ok(n)) => {
+-                    this.write_buf.drain(..n);
+-                }
+-                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+-                Poll::Pending => return Poll::Pending,
+-            }
++        if data.is_empty() {
++            return Poll::Ready(Ok(0));
+         }
++        std::task::ready!(this.poll_pending_write(cx))?;
+ 
+-        // Clamp to TLS max record size to avoid oversized records
+         let chunk = &data[..data.len().min(TLS_MAX_PLAINTEXT)];
+-
+-        // Encrypt the new data into a TLS record
++        let next_sequence = this
++            .write_seq
++            .checked_add(1)
++            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidData))?;
+         let encrypted = encrypt_record(&this.keys, this.write_seq, CT_APPLICATION_DATA, chunk);
+-        let record = make_record(CT_APPLICATION_DATA, &encrypted);
+-        this.write_seq += 1;
+-
+-        match Pin::new(&mut this.inner).poll_write(cx, &record) {
+-            Poll::Ready(Ok(written)) => {
+-                if written < record.len() {
+-                    // Buffer the unsent remainder
+-                    this.write_buf.extend_from_slice(&record[written..]);
+-                }
+-                Poll::Ready(Ok(chunk.len()))
+-            }
+-            Poll::Ready(Err(e)) => {
+-                this.write_seq -= 1;
+-                Poll::Ready(Err(e))
+-            }
+-            Poll::Pending => {
+-                // Buffer the entire record for later flush
+-                this.write_buf = record;
+-                Poll::Pending
+-            }
++        this.write_buf = make_record(CT_APPLICATION_DATA, &encrypted);
++        this.write_seq = next_sequence;
++        // The stream has taken ownership of this chunk. The caller must not submit it
++        // again if the underlying transport needs another poll to accept the record.
++        match this.poll_pending_write(cx) {
++            Poll::Ready(Err(error)) => Poll::Ready(Err(error)),
++            Poll::Ready(Ok(())) | Poll::Pending => Poll::Ready(Ok(chunk.len())),
+         }
+     }
+ 
+     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+         let this = self.get_mut();
++        std::task::ready!(this.poll_pending_write(cx))?;
++        Pin::new(&mut this.inner).poll_flush(cx)
++    }
+ 
+-        // Flush buffered write data first
+-        while !this.write_buf.is_empty() {
+-            match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf) {
+-                Poll::Ready(Ok(n)) => {
+-                    this.write_buf.drain(..n);
+-                }
+-                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+-                Poll::Pending => return Poll::Pending,
++    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
++        let this = self.get_mut();
++        std::task::ready!(this.poll_pending_write(cx))?;
++        Pin::new(&mut this.inner).poll_shutdown(cx)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn records_and_cleartext_handshake_messages_are_bounded() {
++        let header = [CT_HANDSHAKE, 3, 3, 0x40, 0x00];
++        assert_eq!(record_body_len(&header, false).unwrap(), TLS_MAX_PLAINTEXT);
++        assert!(record_body_len(&[CT_HANDSHAKE, 3, 3, 0x40, 1], false).is_err());
++        assert!(record_body_len(&[CT_HANDSHAKE, 3, 3, 0x48, 1], true).is_err());
++        assert!(record_body_len(&[CT_HANDSHAKE, 3, 3, 0, 0], false).is_err());
++        assert!(server_hello(&[0x03, 0x03]).is_none());
++        let mut hello = [0; 38];
++        hello[..2].copy_from_slice(&TLS_12);
++        hello[35..37].copy_from_slice(&[0x00, 0xaf]);
++        assert!(server_hello(&hello).is_some());
++        hello[34] = 33;
++        assert!(server_hello(&hello).is_none());
++    }
++
++    #[tokio::test]
++    async fn server_flight_accepts_fragmented_messages_within_the_record_limit() {
++        let mut hello = [0; 38];
++        hello[..2].copy_from_slice(&TLS_12);
++        hello[2..34].copy_from_slice(&[3; 32]);
++        hello[35..37].copy_from_slice(&[0x00, 0xaf]);
++        let mut expected = make_handshake(HS_SERVER_HELLO, &hello);
++        expected.extend_from_slice(&make_handshake(HS_SERVER_HELLO_DONE, &[]));
++        let mut records = make_record(CT_HANDSHAKE, &expected[..9]);
++        records.extend_from_slice(&make_record(CT_HANDSHAKE, &expected[9..]));
++        let mut transcript = Vec::new();
++        let (random, suite) = read_server_flight(&mut records.as_slice(), &mut transcript)
++            .await
++            .unwrap();
++        assert_eq!(random, [3; 32]);
++        assert!(matches!(suite, CipherSuite::Aes256CbcSha384));
++        assert_eq!(transcript, expected);
++    }
++
++    #[derive(Default)]
++    struct PendingWriter {
++        paused: bool,
++        bytes: Vec<u8>,
++    }
++
++    impl AsyncRead for PendingWriter {
++        fn poll_read(
++            self: Pin<&mut Self>,
++            _: &mut Context<'_>,
++            _: &mut ReadBuf<'_>,
++        ) -> Poll<std::io::Result<()>> {
++            Poll::Ready(Ok(()))
++        }
++    }
++
++    impl AsyncWrite for PendingWriter {
++        fn poll_write(
++            mut self: Pin<&mut Self>,
++            cx: &mut Context<'_>,
++            buf: &[u8],
++        ) -> Poll<std::io::Result<usize>> {
++            if !self.paused {
++                self.paused = true;
++                cx.waker().wake_by_ref();
++                return Poll::Pending;
+             }
++            self.bytes.extend_from_slice(buf);
++            Poll::Ready(Ok(buf.len()))
+         }
+ 
+-        Pin::new(&mut this.inner).poll_flush(cx)
++        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
++            Poll::Ready(Ok(()))
++        }
++
++        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
++            Poll::Ready(Ok(()))
++        }
+     }
+ 
+-    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+-        Pin::new(&mut self.get_mut().inner).poll_shutdown(cx)
++    #[tokio::test]
++    async fn buffered_write_survives_backpressure_without_resubmitting_the_chunk() {
++        let suite = CipherSuite::Aes256CbcSha384;
++        let mut stream = TlsPskStream {
++            inner: PendingWriter::default(),
++            keys: derive_key_block(&[4; 48], &[5; 32], &[6; 32], suite),
++            write_seq: 0,
++            read_seq: 0,
++            read_buf: Vec::new(),
++            pending_record: Vec::new(),
++            pending_record_total: 0,
++            write_buf: Vec::new(),
++            peer_closed: false,
++        };
++        stream.write_all(b"synthetic-input").await.unwrap();
++        stream.shutdown().await.unwrap();
++
++        let mut bytes = stream.inner.bytes.as_slice();
++        let (content_type, body) = read_record(&mut bytes, true).await.unwrap();
++        assert!(bytes.is_empty());
++        assert_eq!(content_type, CT_APPLICATION_DATA);
++        assert_eq!(
++            decrypt_record(&stream.keys, false, 0, content_type, &body).unwrap(),
++            b"synthetic-input"
++        );
++    }
++
++    #[test]
++    fn server_finished_requires_the_exact_transcript() {
++        for suite in [CipherSuite::Aes128CbcSha, CipherSuite::Aes256CbcSha384] {
++            let master = [1; 48];
++            let transcript = b"synthetic-transcript";
++            let proof = finished_verify_data(&master, b"server finished", transcript, suite);
++            let finished = make_handshake(HS_FINISHED, &proof);
++            assert!(validate_server_finished(&finished, &master, transcript, suite).is_ok());
++            assert!(
++                validate_server_finished(&finished, &master, b"unrelated-transcript", suite)
++                    .is_err()
++            );
++        }
++    }
++
++    #[test]
++    fn server_finished_requires_the_exact_message() {
++        let suite = CipherSuite::Aes256CbcSha384;
++        let master = [2; 48];
++        let transcript = b"synthetic-transcript";
++        let proof = finished_verify_data(&master, b"server finished", transcript, suite);
++        let wrong_message = make_handshake(HS_SERVER_HELLO_DONE, &proof);
++        assert!(validate_server_finished(&wrong_message, &master, transcript, suite).is_err());
+     }
+ }
+diff --git a/idevice/src/remote_pairing/tunnel.rs b/idevice/src/remote_pairing/tunnel.rs
+index b66be37..e762747 100644
+--- a/idevice/src/remote_pairing/tunnel.rs
++++ b/idevice/src/remote_pairing/tunnel.rs
+@@ -44,27 +44,8 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
+     debug!("Sent CDTunnel handshake request via TLS");
+ 
+     let response_data = tls_stream.read_app_data().await?;
+-    if response_data.len() < CDTUNNEL_MAGIC.len() + 2 {
+-        return Err(IdeviceError::UnexpectedResponse(
+-            "CDTunnel handshake response too short".into(),
+-        ));
+-    }
+-    if &response_data[..CDTUNNEL_MAGIC.len()] != CDTUNNEL_MAGIC {
+-        return Err(IdeviceError::UnexpectedResponse(
+-            "CDTunnel handshake response missing magic header".into(),
+-        ));
+-    }
+-    let body_len = u16::from_be_bytes([
+-        response_data[CDTUNNEL_MAGIC.len()],
+-        response_data[CDTUNNEL_MAGIC.len() + 1],
+-    ]) as usize;
+-    let body_start = CDTUNNEL_MAGIC.len() + 2;
+-    let response_body = &response_data[body_start..body_start + body_len];
+-
+-    let response: serde_json::Value = serde_json::from_slice(response_body)
+-        .map_err(|e| IdeviceError::InternalError(e.to_string()))?;
+-
+-    debug!("CDTunnel handshake response: {response:#?}");
++    let response: serde_json::Value = serde_json::from_slice(handshake_body(&response_data)?)
++        .map_err(|_| IdeviceError::UnexpectedResponse("invalid CDTunnel handshake body".into()))?;
+ 
+     let client_params =
+         response
+@@ -111,7 +92,7 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
+         server_rsd_port,
+     };
+ 
+-    debug!("CDTunnel established: {info:?}");
++    debug!("CDTunnel established");
+ 
+     Ok(CdTunnel {
+         inner: tls_stream,
+@@ -119,6 +100,16 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
+     })
+ }
+ 
++fn handshake_body(frame: &[u8]) -> Result<&[u8], IdeviceError> {
++    let bad_frame = || IdeviceError::UnexpectedResponse("invalid CDTunnel handshake frame".into());
++    let payload = frame.strip_prefix(CDTUNNEL_MAGIC).ok_or_else(bad_frame)?;
++    let (length, body) = payload.split_first_chunk::<2>().ok_or_else(bad_frame)?;
++    if usize::from(u16::from_be_bytes(*length)) != body.len() || body.is_empty() {
++        return Err(bad_frame());
++    }
++    Ok(body)
++}
++
+ /// Wraps a `tokio::net::TcpStream` with TLS-PSK using OpenSSL and performs
+ /// the CDTunnel handshake, returning a ready-to-use tunnel.
+ ///
+@@ -184,3 +175,20 @@ pub async fn connect_tls_psk_tunnel<S: ReadWrite>(
+ 
+     CdTunnel::handshake(tls_stream).await
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn native_handshake_requires_a_complete_bounded_frame() {
++        assert_eq!(handshake_body(b"CDTunnel\x00\x02{}").unwrap(), b"{}");
++        for invalid in [
++            b"CDTunnel\x00".as_slice(),
++            b"CDTunnel\x00\x03{}",
++            b"CDTunnel\x00\x01{}",
++        ] {
++            assert!(handshake_body(invalid).is_err());
++        }
++    }
++}

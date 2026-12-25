@@ -99,8 +99,8 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         &self.encryption_key
     }
 
-    /// Performs the RPPairing handshake, then pair-verify, falling back to a full
-    /// pair-setup if verification fails.
+    /// Performs the RPPairing handshake and verifies an existing pairing record.
+    /// Pair setup is reserved for an explicitly admitted new pairing candidate.
     ///
     /// Both halves work against either of the services tvOS advertises. A
     /// successful return does not mean the connection can carry a tunnel, though:
@@ -130,14 +130,9 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         self.attempt_pair_verify().await?;
 
         if pairing_file.is_paired() {
-            if let Err(e) = self.validate_pairing(pairing_file).await {
-                if !pair_if_needed {
-                    return Err(e);
-                }
-            } else {
-                return Ok(());
-            }
-        } else if !pair_if_needed {
+            return self.validate_pairing(pairing_file).await;
+        }
+        if !pair_if_needed {
             return Err(RemotePairingError::PairVerifyFailed.into());
         }
 
@@ -225,9 +220,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         let device_public_key = x25519_dalek::PublicKey::from(peer_pub_bytes);
         let shared_secret = x_private_key.diffie_hellman(&device_public_key);
 
-        // Save the raw shared secret as the encryption key for tunnel PSK
-        self.encryption_key = shared_secret.as_bytes().to_vec();
-
         // Derive encryption key with HKDF-SHA512
         let hk =
             Hkdf::<sha2::Sha512>::new(Some(b"Pair-Verify-Encrypt-Salt"), shared_secret.as_bytes());
@@ -298,7 +290,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             }
         };
         let data = tlv::deserialize_tlv8(&data)?;
-        debug!("Verify TLV: {data:#?}");
 
         // Check if the device responded with an error (which is expected for a new pairing)
         if data
@@ -313,7 +304,15 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             return Err(RemotePairingError::PairVerifyFailed.into());
         }
 
-        // Re-derive main encryption ciphers from the X25519 shared secret
+        // Publish the candidate key only after the control exchange acknowledges it.
+        // M10 still requires the authenticated transcript and independently verified identity.
+        let mut states = data
+            .iter()
+            .filter(|entry| entry.tlv_type == tlv::PairingDataComponentType::State);
+        if !states.next().is_some_and(|entry| entry.data == [4]) || states.next().is_some() {
+            return Err(RemotePairingError::PairVerifyFailed.into());
+        }
+        self.encryption_key = shared_secret.as_bytes().to_vec();
         let (cc, sc) = Self::derive_main_ciphers(&self.encryption_key);
         self.client_cipher = cc;
         self.server_cipher = sc;
@@ -363,7 +362,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
 
         debug!("Waiting for attemptPairVerify response");
         let response = self.inner.recv_plain().await?;
-        debug!("attemptPairVerify raw response: {response:#?}");
 
         let response = response
             .as_dictionary()
@@ -433,7 +431,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
 
         debug!("request_pair_consent: waiting for setupManualPairing response...");
         let response = self.inner.recv_plain().await?;
-        debug!("request_pair_consent raw response: {response:#?}");
         let response = match response
             .get_by("event")
             .and_then(|x| x.get_by("_0"))
@@ -484,7 +481,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
                 ));
             }
         })?;
-        debug!("Received pairingData response: {tlv:#?}");
 
         let mut salt = Vec::new();
         let mut public_key = Vec::new();
@@ -594,8 +590,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
                 ));
             }
         })?;
-
-        debug!("Proof response: {response:#?}");
 
         let proof = match response
             .iter()
@@ -776,7 +770,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
 
         let tlv = tlv::deserialize_tlv8(&plaintext)?;
 
-        debug!("Decrypted plaintext TLV: {tlv:?}");
         Ok(tlv)
     }
 
@@ -875,7 +868,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         });
 
         let response = self.send_receive_encrypted_request(request).await?;
-        debug!("createListener response: {response:#?}");
 
         let listener = find_in_plist(&response, "createListener").unwrap_or(&response);
 
@@ -916,7 +908,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
 
     async fn receive_pairing_data(&mut self) -> Result<plist::Value, IdeviceError> {
         let response = self.inner.recv_plain().await?;
-        debug!("receive_pairing_data raw response: {response:#?}");
 
         let response = match response.get_by("event").and_then(|x| x.get_by("_0")) {
             Some(r) => r,
@@ -971,4 +962,69 @@ fn find_in_plist<'a>(value: &'a plist::Value, target: &str) -> Option<&'a plist:
         }
     }
     None
+}
+
+#[cfg(test)]
+mod pairing_generation_tests {
+    use super::*;
+    use std::{future::Future, pin::Pin};
+
+    #[derive(Debug, Default)]
+    struct InterruptedControl {
+        submissions: usize,
+    }
+
+    impl RpPairingSocketProvider for InterruptedControl {
+        fn send_plain(
+            &mut self,
+            _: impl Serialize,
+            _: usize,
+        ) -> Pin<Box<dyn Future<Output = Result<(), IdeviceError>> + Send + '_>> {
+            self.submissions += 1;
+            let result = if self.submissions == 1 {
+                Ok(())
+            } else {
+                Err(IdeviceError::Timeout)
+            };
+            Box::pin(async move { result })
+        }
+
+        fn send_encrypted(
+            &mut self,
+            _: Vec<u8>,
+            _: usize,
+        ) -> Pin<Box<dyn Future<Output = Result<(), IdeviceError>> + Send + '_>> {
+            Box::pin(async { Err(IdeviceError::Timeout) })
+        }
+
+        fn recv_plain(
+            &mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<plist::Value, IdeviceError>> + Send + '_>> {
+            Box::pin(async { Ok(plist!({"response": {"_1": {"handshake": {"_0": {}}}}})) })
+        }
+
+        fn serialize_bytes(bytes: &[u8]) -> plist::Value {
+            plist::Value::Data(bytes.to_vec())
+        }
+
+        fn deserialize_bytes(value: plist::Value) -> Option<Vec<u8>> {
+            value.into_data()
+        }
+    }
+
+    #[tokio::test]
+    async fn interrupted_existing_pairing_never_reenters_setup() {
+        let mut stored = RpPairingFile::generate("test-host");
+        stored.generated_by = None;
+        let before = stored.to_bytes();
+        let mut client = RemotePairingClient::new(InterruptedControl::default(), "test-host");
+        let result = client
+            .connect(&mut stored, || async {
+                panic!("no PIN request for the interrupted attempt")
+            })
+            .await;
+        assert!(matches!(result, Err(IdeviceError::Timeout)));
+        assert_eq!(client.inner.submissions, 2);
+        assert_eq!(stored.to_bytes(), before);
+    }
 }

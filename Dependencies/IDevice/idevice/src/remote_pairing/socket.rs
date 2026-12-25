@@ -1,12 +1,12 @@
 // Jackson Coxson
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
-use plist_macro::{plist, pretty_print_plist};
+use plist_macro::plist;
 use serde::Serialize;
 use serde_json::json;
 use std::{fmt::Debug, pin::Pin};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tracing::{debug, warn};
+use tracing::warn;
 
 use crate::{
     IdeviceError, ReadWrite, RemoteXpcClient, remote_pairing::RPPAIRING_MAGIC, xpc::XPCObject,
@@ -68,12 +68,12 @@ impl<R: ReadWrite> RpPairingSocket<R> {
 
     async fn send_rppairing(&mut self, value: impl Serialize) -> Result<(), IdeviceError> {
         let value = serde_json::to_string(&value)?;
-        debug!("send_rppairing payload: {value}");
         let x = value.as_bytes();
+        let body_len = u16::try_from(x.len()).map_err(|_| IdeviceError::IntegerOverflow)?;
 
         let mut frame = Vec::with_capacity(RPPAIRING_MAGIC.len() + 2 + x.len());
         frame.extend_from_slice(RPPAIRING_MAGIC);
-        frame.extend_from_slice(&(x.len() as u16).to_be_bytes());
+        frame.extend_from_slice(&body_len.to_be_bytes());
         frame.extend_from_slice(x);
         self.inner.write_all(&frame).await?;
         self.inner.flush().await?;
@@ -122,6 +122,11 @@ impl<R: ReadWrite> RpPairingSocketProvider for RpPairingSocket<R> {
         Box::pin(async move {
             let mut magic = vec![0u8; RPPAIRING_MAGIC.len()];
             self.inner.read_exact(&mut magic).await?;
+            if magic != RPPAIRING_MAGIC {
+                return Err(IdeviceError::UnexpectedResponse(
+                    "invalid RPPairing frame".into(),
+                ));
+            }
 
             let mut packet_len_bytes = [0u8; 2];
             self.inner.read_exact(&mut packet_len_bytes).await?;
@@ -129,9 +134,6 @@ impl<R: ReadWrite> RpPairingSocketProvider for RpPairingSocket<R> {
 
             let mut value = vec![0u8; packet_len as usize];
             self.inner.read_exact(&mut value).await?;
-
-            let raw_str = String::from_utf8_lossy(&value);
-            debug!("recv_rppairing ({packet_len} bytes) payload: {raw_str}");
 
             let value: serde_json::Value = serde_json::from_slice(&value)?;
 
@@ -141,10 +143,10 @@ impl<R: ReadWrite> RpPairingSocketProvider for RpPairingSocket<R> {
                 .and_then(|x| x.get("plain"))
                 .and_then(|x| x.get("_0"))
             {
-                Ok(plist::to_value(v).unwrap())
+                Ok(plist::to_value(v)?)
             } else {
                 // Return the full message for encrypted handling
-                Ok(plist::to_value(&value).unwrap())
+                Ok(plist::to_value(&value)?)
             }
         })
     }
@@ -179,7 +181,6 @@ impl<R: ReadWrite> RpPairingSocketProvider for RemoteXpcClient<R> {
                 "sequenceNumber": seq as u64
             }
         });
-        debug!("Sending XPC: {v:#?}");
 
         Box::pin(async move {
             self.send_object(v, true).await?;
@@ -212,7 +213,6 @@ impl<R: ReadWrite> RpPairingSocketProvider for RemoteXpcClient<R> {
     ) -> Pin<Box<dyn Future<Output = Result<plist::Value, IdeviceError>> + Send + 'a>> {
         Box::pin(async move {
             let msg = self.recv_root().await?;
-            debug!("Received RemoteXPC {}", pretty_print_plist(&msg));
             let msg = msg.into_dictionary().and_then(|mut x| x.remove("value"));
 
             let msg = match msg {

@@ -50,6 +50,22 @@
       "purpose": "Repair paired-peer trust and fail-closed service transport; validate Lockdown result envelopes and StartService endpoints; redact plist diagnostics; preserve strict mutation outcomes; allowlist observed Installation Proxy progress states.",
       "status": "selected-backend local implementation; owner integration and release qualification remain open",
       "resultTreeSHA256": "ce3c4abadfb0e5468e879a3db98a4dd39064540d6ad3b1d2f9bdcef5addebd92"
+    },
+    {
+      "id": "BST-DEV-0004",
+      "path": "Dependencies/IDevice/Build/Patches/BST-DEV-0004.patch",
+      "sha256": "ec0ff5acb27cc017fe7ac7749e7e7a7dde28fbba80124271d0d3cf84da206b6f",
+      "baseRevision": "3e55c8486b2057e40c1f74aaaa1155c82341cf76",
+      "changedPaths": [
+        "idevice/src/remote_pairing/mod.rs",
+        "idevice/src/remote_pairing/rp_pairing_file.rs",
+        "idevice/src/remote_pairing/socket.rs",
+        "idevice/src/remote_pairing/tls_psk.rs",
+        "idevice/src/remote_pairing/tunnel.rs"
+      ],
+      "purpose": "Require verified Remote Pairing transport completion, bound and redact native framing, and preserve the original pairing record and attempt after failed verification.",
+      "status": "selected-backend local implementation with component and release gates pending",
+      "resultTreeSHA256": "8678526b62bf6b19c803d16032c3d7adc44ce5bd0ed0778a6edfffee19719211"
     }
   ],
   "generatedInputs": [
@@ -73,7 +89,7 @@
     "probeLockReason": "The pinned crate build script invokes cbindgen, which runs Cargo metadata against plist_ffi's packaged manifest and lockfile. Its locked registry inputs are fetched explicitly before offline compilation."
   },
   "baseline": {
-    "purpose": "The pinned upstream source revision, lockfile, feature selection and toolchain define the reviewed baseline. BST-DEV-0032 applies its hash-verified tracked patch for controlled local evaluation only; neither the baseline nor repaired outputs are release-qualified.",
+    "purpose": "The exact upstream revision, lockfile, selected features and toolchain identify the baseline. The ordered BST-DEV-0032 and BST-DEV-0004 patches establish controlled local build inputs. Distribution qualification remains separate.",
     "crate": "idevice-ffi 0.1.68",
     "linkage": "staticlib",
     "minimumDeploymentTarget": "15.0",

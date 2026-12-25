@@ -144,7 +144,7 @@ with tempfile.TemporaryDirectory(prefix="bst-dev-0002-source-check-") as temp:
             fail(f"patched source tree digest mismatch for {patch['id']}: {actual_tree_sha}")
     if source_entries(extracted) != source_entries(staged_root):
         fail("staged source differs from exact pin plus verified source patches outside Build/ and the documented .gitignore staging adjustment")
-    expected_source_tree_sha = manifest["sourcePatches"][0]["resultTreeSHA256"]
+    expected_source_tree_sha = manifest["sourcePatches"][-1]["resultTreeSHA256"]
     if source_tree_sha256(staged_root) != expected_source_tree_sha:
         fail("staged source tree digest differs from the exact reviewed patch output")
 
