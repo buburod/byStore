@@ -707,6 +707,7 @@ private extension RecoveryResourceFamily {
 
     static func fileFamily(for owner: ProtectedValueOwner) -> Self? {
         switch owner {
+        case .anisette: .anisetteState
         case .identities: .identityFiles
         case .provisioning: .provisioningFiles
         case .artifacts: .artifactFiles
@@ -839,15 +840,19 @@ struct RecoveryBindingPayload: Codable, Hashable, Sendable {
     let sourceRecordDigest: String
     let sourceRevision: UInt64
     let operation: OperationIdentity
+    /// M04's exact promoted incarnation, including its creation operation and digest.
+    /// Older rows carry only the stable physical identity.
+    let providerFile: ProtectedFileReference?
 
     init(identity: RecoveryPhysicalResourceIdentity, holder: StoreOwner, sourceRecordDigest: String,
-         sourceRevision: UInt64, operation: OperationIdentity) {
+         sourceRevision: UInt64, operation: OperationIdentity, providerFile: ProtectedFileReference? = nil) {
         version = Self.version
         self.identity = identity
         self.holder = holder
         self.sourceRecordDigest = sourceRecordDigest
         self.sourceRevision = sourceRevision
         self.operation = operation
+        self.providerFile = providerFile
     }
 
     func validate(scope: Scope, generations: ContextGenerations) throws {
@@ -856,6 +861,11 @@ struct RecoveryBindingPayload: Codable, Hashable, Sendable {
               recoveryGenerationsFit(identity.generations, scope: identity.scope),
               identity.installationID == scope.installationID,
               identity.owner == identity.family.owner,
+              providerFile.map({
+                  holder == .anisette && identity.family == .anisetteState && $0.revision == 2
+                      && $0.scope == scope && $0.generations == generations
+                      && RecoveryPhysicalResourceIdentity.from($0) == identity
+              }) ?? true,
               sourceRevision > 0, sourceRecordDigest.count == 64,
               sourceRecordDigest.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
             throw ResourceRecoveryStoreFailure.make(.integrityFailure, scope: scope)
@@ -863,7 +873,7 @@ struct RecoveryBindingPayload: Codable, Hashable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, identity, holder, sourceRecordDigest, sourceRevision, operation
+        case version, identity, holder, sourceRecordDigest, sourceRevision, operation, providerFile
     }
 
     init(from decoder: Decoder) throws {
@@ -877,10 +887,12 @@ struct RecoveryBindingPayload: Codable, Hashable, Sendable {
         sourceRecordDigest = try container.decode(String.self, forKey: .sourceRecordDigest)
         sourceRevision = try container.decode(UInt64.self, forKey: .sourceRevision)
         operation = try container.decode(OperationIdentity.self, forKey: .operation)
+        providerFile = try container.decodeIfPresent(ProtectedFileReference.self, forKey: .providerFile)
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(providerFile, forKey: .providerFile)
         try container.encode(version, forKey: .version)
         try container.encode(identity, forKey: .identity)
         try container.encode(holder.rawValue, forKey: .holder)

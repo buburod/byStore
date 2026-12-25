@@ -721,6 +721,13 @@ public actor PrivateStore {
         let applicationMetadataSnapshot: ConfigSnapshot?
     }
 
+    private struct ProviderCommitAdmission: Sendable {
+        let storeRevision: StoreRevision
+        let files: [ProtectedFileReference]
+        let fileStore: ProtectedFileStore?
+        let deadline: MonotonicDeadline
+    }
+
     private struct PortalAppIDCommitAdmission: Sendable {
         let storeRevision: StoreRevision
         let registrations: [UUID]
@@ -761,7 +768,8 @@ public actor PrivateStore {
         identityExportLifecycleAdmission: Bool = false,
         identityExportPolicyAdmission: Bool = false,
         portalAppIDAdmission: PortalAppIDCommitAdmission? = nil,
-        accountImportAdmission: AccountImportAdmission? = nil
+        accountImportAdmission: AccountImportAdmission? = nil,
+        providerAdmission: ProviderCommitAdmission? = nil
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -902,7 +910,8 @@ public actor PrivateStore {
             batch: batch,
             expectedRevision: expectedRevision,
             schema: schema,
-            encodedBatch: encodedMutations
+            encodedBatch: encodedMutations,
+            providerFiles: providerAdmission?.files ?? []
         )
         if let selection = generationDispatch?.intent.accountSelection,
            selection.commitFingerprint != commitIdentity.mutationDigest {
@@ -990,12 +999,26 @@ public actor PrivateStore {
             await processGate.release()
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
+        if let admission = providerAdmission, !admission.files.isEmpty {
+            do {
+                guard let files = admission.fileStore else {
+                    throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+                }
+                let fence = try await processGate.providerFileObservationFence(scope: batch.scope)
+                try await files.verifyProviderCommitments(
+                    admission.files, deadline: admission.deadline, operation: batch.operation, admission: fence
+                )
+            } catch {
+                await processGate.release()
+                throw error
+            }
+        }
         // Core Data executes on its own queue. Carry cancellation across that boundary
         // until the save begins, as for the generation-admission writer.
         let portalCancellation = ConfigurationGenerationCancellation()
         let outcome = await withTaskCancellationHandler {
           await context.perform {
-            if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil)
+            if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil || providerAdmission != nil)
                 && portalCancellation.isCancelled) {
                 return PrivateStoreSaveOutcome.cancelled
             }
@@ -1011,6 +1034,9 @@ public actor PrivateStore {
                     return PrivateStoreSaveOutcome.stale
                 }
                 if let portalAppIDAdmission, portalAppIDAdmission.storeRevision.value != storeRevision {
+                    return .stale
+                }
+                if let providerAdmission, providerAdmission.storeRevision.value != storeRevision {
                     return .stale
                 }
                 if let proposed = configuration?.applicationMetadataSnapshot {
@@ -1272,7 +1298,20 @@ public actor PrivateStore {
                             scope: batch.scope
                         )
                     }
-                    let proposedReferences: RecoveryOwnerReferenceIndex
+                    if case .remove = mutation.action, mutation.key.owner == .anisette,
+                       recovery.ownerBindings.contains(where: {
+                           $0.holder == .anisette && $0.sourceRecordDigest == mutation.keyFingerprint
+                       }) {
+                        throw PrivateStoreFailure.make(.conflictingIdentity, operation: batch.operation, scope: batch.scope)
+                    }
+                    var proposedReferences: RecoveryOwnerReferenceIndex
+                    let providerFiles = providerAdmission?.files ?? []
+                    let providerIdentities = try providerFiles.map { file in
+                        guard let identity = RecoveryPhysicalResourceIdentity.from(file) else {
+                            throw PrivateStoreFailure.make(.invalidInput, operation: batch.operation, scope: batch.scope)
+                        }
+                        return identity
+                    }
                     if case .upsert(let payload) = mutation.action {
                         let proposed = try PrivateOwnerRecordCodec.decode(
                             typeCode: payload.recordTypeCode,
@@ -1294,6 +1333,20 @@ public actor PrivateStore {
                             }
                         }
                         proposedReferences = proposed.recoveryReferenceIndex
+                        if !providerIdentities.isEmpty {
+                            guard case .provider = proposed else {
+                                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                            }
+                            let existingBindings = recovery.ownerBindings
+                            if providerIdentities.contains(where: { identity in
+                                existingBindings.contains {
+                                    $0.identity.conflicts(with: identity) && $0.sourceRecordDigest != mutation.keyFingerprint
+                                }
+                            }) {
+                                throw PrivateStoreFailure.make(.conflictingIdentity, operation: batch.operation, scope: batch.scope)
+                            }
+                            proposedReferences.references.formUnion(providerIdentities)
+                        }
                         if case .identity = mutation.key, accountImportRecord == nil,
                            proposedReferences.references.contains(where: { proposed in
                                pendingImportKeys.contains { $0.conflicts(with: proposed) }
@@ -1317,6 +1370,8 @@ public actor PrivateStore {
                         sourceGenerations: batch.generations,
                         operation: batch.operation,
                         revision: nextRevision.value,
+                        keepSuperseded: mutation.key.owner == .anisette,
+                        providerFiles: providerFiles,
                         in: context
                     )
                 }
@@ -1398,7 +1453,7 @@ public actor PrivateStore {
 #if DEBUG
                 portalBeforeSave?()
 #endif
-                if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil)
+                if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil || providerAdmission != nil)
                 && portalCancellation.isCancelled) {
                     context.rollback()
                     return .cancelled
@@ -1406,7 +1461,7 @@ public actor PrivateStore {
                 if let generationDispatch, generationDispatch.deadline.isExpired(at: monotonicClock.now()) {
                     throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
-                if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil {
+                if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil || providerAdmission != nil {
                     // File/owner evidence and the request expire at the same writer boundary.
                     let now = monotonicClock.now()
                     try batch.validate(expectedRevision: expectedRevision, at: now)
@@ -1445,7 +1500,8 @@ public actor PrivateStore {
             } catch let transactionError {
                 context.rollback()
                 context.refreshAllObjects()
-                if !saveAttempted, configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil {
+                if !saveAttempted, configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
+                    || providerAdmission != nil {
                     // A failed recheck must not be covered up by an older scope ledger entry.
                     return .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
                         .persistenceFailure, operation: batch.operation, scope: batch.scope
@@ -5210,6 +5266,8 @@ public actor PrivateStore {
         sourceGenerations: ContextGenerations,
         operation: OperationIdentity,
         revision: UInt64,
+        keepSuperseded: Bool = false,
+        providerFiles: [ProtectedFileReference] = [],
         in context: NSManagedObjectContext
     ) throws {
         let wanted = Set(identities.map(\.stableIdentity))
@@ -5246,7 +5304,7 @@ public actor PrivateStore {
             ) else {
                 throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: sourceScope)
             }
-            if binding.sourceRecordDigest == sourceRecordDigest,
+            if !keepSuperseded, binding.sourceRecordDigest == sourceRecordDigest,
                binding.holder == holder,
                rowScope == sourceScope,
                rowGenerations == sourceGenerations,
@@ -5255,13 +5313,15 @@ public actor PrivateStore {
             }
         }
 
+        let filesByID = Dictionary(uniqueKeysWithValues: providerFiles.map { ($0.id, $0) })
         for identity in identities.sorted(by: { $0.stableIdentity < $1.stableIdentity }) {
             let binding = RecoveryBindingPayload(
                 identity: identity,
                 holder: holder,
                 sourceRecordDigest: sourceRecordDigest,
                 sourceRevision: revision,
-                operation: operation
+                operation: operation,
+                providerFile: identity.storage == .files ? filesByID[identity.resourceID] : nil
             )
             let bindingKey = RecoveryRecordCodec.key(
                 kind: .binding,
@@ -6834,6 +6894,181 @@ public actor PrivateStore {
             return values
         } catch {
             await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
+    /// M04 reads one exact protected scope across all provider generations. Use
+    /// the same store revision for the logical rows and their physical bindings.
+    func providerOwnerSnapshot(
+        scope: Scope, schema: StoreSchema, expected: StoreRevision? = nil
+    ) async throws -> ProviderOwnerSnapshot {
+        let installation = installationID
+        let rootScope = try Scope(installationID: installation)
+        guard schema.version >= Self.ownerContinuityWriterSchemaVersion,
+              scope.installationID == installation,
+              scope.teamID == nil, scope.deviceID == nil, scope.appID == nil, scope.sourceID == nil,
+              openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              case .ready = readiness, let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        try expected?.validate(schema: schema, scope: rootScope, generations: ContextGenerations())
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let snapshot = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                guard expected?.value == nil || expected?.value == revision else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+                }
+                let scopedView = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: rootScope,
+                                                   generations: ContextGenerations(), value: revision)
+                let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                query.predicate = NSPredicate(format: "ownerCode == %d", PrivatePersistenceKey.ownerCode(.anisette))
+                query.fetchLimit = Self.maximumConfigurationRows + 1
+                query.fetchBatchSize = 128
+                let rows = try context.fetch(query)
+                guard rows.count <= Self.maximumConfigurationRows else {
+                    return ProviderOwnerSnapshot(revision: scopedView, rows: [], bindings: [], issue: .partial)
+                }
+                var records: [ProviderOwnerRow] = []
+                var issue: RecoveryInventoryIssue?
+                for row in rows {
+                    if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+                    guard let scopeBytes = row.value(forKey: "scopeData") as? Data,
+                          let rowScope = try? PrivatePersistenceKey.decode(Scope.self, from: scopeBytes),
+                          rowScope.installationID == installation else {
+                        issue = .corrupt
+                        continue
+                    }
+                    guard rowScope.accountID == scope.accountID else { continue }
+                    do {
+                        let record = try Self.providerOwnerRow(row, scope: rowScope, schema: schema, in: context)
+                        guard try record.state.scope.protectedStorageScope() == scope else {
+                            issue = .corrupt
+                            continue
+                        }
+                        records.append(record)
+                    } catch {
+                        issue = .corrupt
+                    }
+                }
+                let recovery = try Self.readRecoveryRows(schema: schema, installationID: installation,
+                                                         revision: revision, in: context)
+                let bindings = recovery.ownerBindings.filter {
+                    $0.holder == .anisette && $0.identity.family == .anisetteState && $0.identity.scope == scope
+                }
+                return ProviderOwnerSnapshot(revision: scopedView, rows: records, bindings: bindings, issue: issue)
+            }
+            await gate.release()
+            return snapshot
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    private static func providerOwnerRow(
+        _ row: NSManagedObject, scope: Scope, schema: StoreSchema, in context: NSManagedObjectContext
+    ) throws -> ProviderOwnerRow {
+        guard let scopeBytes = row.value(forKey: "scopeData") as? Data,
+              let generationBytes = row.value(forKey: "generationsData") as? Data,
+              let operationBytes = row.value(forKey: "operationData") as? Data,
+              let revision = parseRevision(row.value(forKey: "recordRevision")), revision > 0,
+              let fingerprint = row.value(forKey: "keyFingerprint") as? String,
+              let type = row.value(forKey: "recordTypeCode") as? Int16,
+              let version = row.value(forKey: "codecVersion") as? Int64,
+              let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationBytes)
+        let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationBytes)
+        let record = try PrivateOwnerRecordCodec.decode(typeCode: type, version: version, payload: payload)
+        guard case .provider(let state) = record,
+              fingerprint == (try PrivatePersistenceKey.record(record.key)),
+              scopeBytes == (try PrivatePersistenceKey.encode(scope)),
+              generationBytes == (try PrivatePersistenceKey.encode(generations)),
+              operationBytes == (try PrivatePersistenceKey.encode(operation)) else {
+            throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+        }
+        try record.validate(owner: .anisette, operation: operation, scope: scope, generations: generations)
+        try state.scope.validate(operation: operation)
+        let current = try currentRevision(for: PrivatePersistenceKey.scope(scope, generations: generations),
+            scopeBytes: scopeBytes, generationsBytes: generationBytes, schema: schema, in: context)
+        guard revision <= current else { throw PrivateStoreFailure.make(.integrityFailure, scope: scope) }
+        return ProviderOwnerRow(state: state, scopeRevision: try StoreRevision(schemaID: schema.id, schemaVersion: schema.version,
+            scope: scope, generations: generations, value: current), rowRevision: revision, operation: operation, fingerprint: fingerprint)
+    }
+
+    func commitProviderOwnerMutation(
+        _ plan: OwnerMutationPlan, expectedRevision: StoreRevision, observed: StoreRevision,
+        files: [ProtectedFileReference], fileStore: ProtectedFileStore?
+    ) async throws -> CommitReceipt {
+        let changesProvider: Bool
+        if case .upsert(.provider) = plan.mutations.first { changesProvider = true } else { changesProvider = false }
+        guard let schema = openedSchema, schema.version >= Self.ownerContinuityWriterSchemaVersion,
+              plan.owner == .anisette, plan.mutations.count == 1,
+              files.count <= AnisetteRepository.maximumFileCommitments,
+              Set(files.map(\.id)).count == files.count,
+              files.allSatisfy({
+                  changesProvider && $0.owner == .anisette && $0.scope == plan.scope
+                      && $0.generations == plan.generations && $0.revision == 2
+              }) else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        try observed.validate(schema: schema, scope: Scope(installationID: installationID), generations: ContextGenerations())
+        return try await commit(.ownerChanges(plan), expectedRevision: expectedRevision,
+            configuration: nil, providerAdmission: ProviderCommitAdmission(
+                storeRevision: observed, files: files, fileStore: fileStore, deadline: plan.deadline
+            ))
+    }
+
+    /// A reconciliation read cannot dispatch the batch. If a newer batch replaced
+    /// this scope's ledger and exact history is unavailable, the result stays unknown.
+    func reconcileProviderOwnerMutation(
+        _ plan: OwnerMutationPlan, expected: StoreRevision, schema: StoreSchema, files: [ProtectedFileReference]
+    ) async throws -> CommitReceipt? {
+        let batch = OwnerMutationBatch.ownerChanges(plan)
+        guard plan.owner == .anisette, plan.scope.installationID == installationID,
+              case .ready = readiness, openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, operation: plan.operation, scope: plan.scope)
+        }
+        try expected.validate(schema: schema, scope: plan.scope, generations: plan.generations)
+        let encoded = try PrivateOwnerMutationCodec.encode(batch)
+        let identity = try PrivateCommitIdentityBuilder.make(batch: batch, expectedRevision: expected,
+            schema: schema, encodedBatch: encoded, providerFiles: files)
+        let scopeBytes = try PrivatePersistenceKey.encode(plan.scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(plan.generations)
+        let scopeKey = try PrivatePersistenceKey.scope(plan.scope, generations: plan.generations)
+        let installation = installationID
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let receipt = try await context.perform { () throws -> CommitReceipt? in
+                context.refreshAllObjects()
+                _ = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                let current = try Self.currentRevision(for: scopeKey, scopeBytes: scopeBytes,
+                    generationsBytes: generationsBytes, schema: schema, in: context)
+                if current == expected.value { return nil }
+                let ledger = try Self.readCommitLedger(scopeKey: scopeKey, scopeBytes: scopeBytes,
+                                                      generationsBytes: generationsBytes, in: context)
+                if let ledger, ledger.batchID == identity.batchID, ledger.operation == identity.operation,
+                   ledger.expectedRevision == identity.expectedRevision, ledger.resultingRevision == current,
+                   ledger.mutationDigest == identity.mutationDigest {
+                    return try CommitReceipt(batch: batch, expectedRevision: expected,
+                                             resultingRevision: expected.successor(), disposition: .committed)
+                }
+                let failure = PrivateStoreFailure.make(.unknownOutcome, operation: plan.operation, scope: plan.scope,
+                                                       certainty: .unknown, phase: .observing)
+                return try CommitReceipt(batch: batch, expectedRevision: expected, resultingRevision: nil,
+                                         disposition: .unknown(failure))
+            }
+            await gate.release()
+            return receipt
+        } catch {
+            await gate.release()
             throw error
         }
     }
@@ -11706,6 +11941,17 @@ actor PrivateStoreProcessGate {
         }
     }
 
+    /// The M17 writer already holds the admission barrier while it revalidates the
+    /// promoted M04 files. A second admission here would wait for that same writer.
+    fileprivate func providerFileObservationFence(scope: Scope) throws -> PrivateStoreResourceAdmission {
+        guard held, let state = reservationStates[scope.installationID], state.isVerified,
+              state.authorities.contains(where: { $0.isHeld }) else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope, phase: .validating)
+        }
+        return PrivateStoreResourceAdmission(authority: nil, fences: state.fences,
+            revokedSigningKeys: state.revokedSigningKeys, reservedCleanupIdentity: nil)
+    }
+
     /// Converts the currently held short mutex into an in-flight resource admission. The
     /// operation no longer holds the mutex, so unrelated file locks and resource work can
     /// progress concurrently. Reservations and store transitions wait for this lease to drain.
@@ -12142,6 +12388,7 @@ private struct PrivateCommitDigestMaterial: Codable, Sendable {
     let expectedRevision: UInt64
     let mutations: [PrivateCommitMutationIdentity]
     let transferEvidence: PrivateTransferCommitEvidence?
+    let providerFiles: [PrivateFileReferenceIdentity]?
 }
 
 /// Stable authorization and confirmed-effect identity for a transfer replay. This material is
@@ -12283,7 +12530,8 @@ private enum PrivateCommitIdentityBuilder {
         batch: OwnerMutationBatch,
         expectedRevision: StoreRevision,
         schema: StoreSchema,
-        encodedBatch: PrivateEncodedBatch
+        encodedBatch: PrivateEncodedBatch,
+        providerFiles: [ProtectedFileReference] = []
     ) throws -> PrivateCommitIdentity {
         let mutations = encodedBatch.mutations.map { mutation -> PrivateCommitMutationIdentity in
             switch mutation.action {
@@ -12319,7 +12567,10 @@ private enum PrivateCommitIdentityBuilder {
             generations: batch.generations,
             expectedRevision: expectedRevision.value,
             mutations: mutations,
-            transferEvidence: try transferEvidence(for: batch)
+            transferEvidence: try transferEvidence(for: batch),
+            providerFiles: providerFiles.isEmpty ? nil : providerFiles.sorted {
+                $0.id.uuidString < $1.id.uuidString
+            }.map(PrivateFileReferenceIdentity.init)
         )
         let bytes = try PrivatePersistenceKey.encode(material)
         let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()

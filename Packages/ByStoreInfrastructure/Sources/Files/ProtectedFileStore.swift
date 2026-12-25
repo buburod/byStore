@@ -669,6 +669,32 @@ public actor ProtectedFileStore {
         }
     }
 
+    /// Checks exact promoted objects without opening an ordinary file context, which may
+    /// reclaim staging. M17 holds its admission barrier across this read and the metadata CAS.
+    func verifyProviderCommitments(
+        _ files: [ProtectedFileReference], deadline: MonotonicDeadline,
+        operation: OperationIdentity, admission: PrivateStoreResourceAdmission
+    ) throws {
+        for file in files {
+            let authorization = try FileScope(rootID: file.rootID, owner: .anisette, operation: file.operation,
+                scope: file.scope, generations: file.generations, allowedActions: [.read], deadline: deadline)
+            try validateAgain(.read(file, leaseDeadline: deadline), authorization: authorization)
+            try admission.validate(RecoveryPhysicalResourceIdentity.from(file), scope: file.scope, storage: .files)
+            do {
+                let root = try observationalRootContext(for: authorization, requiringStaging: false)
+                let location = try locate(file, root: root)
+                defer { location.close() }
+                try withVerifiedMapping(file, location: location, until: deadline) { _ in }
+            } catch let failure as Failure {
+                throw failure
+            } catch let error as ProtectedFilePOSIXError {
+                throw normalize(error, operation: operation, scope: file.scope)
+            } catch {
+                throw ProtectedFileFailure.make(.unavailable, operation: operation, scope: file.scope)
+            }
+        }
+    }
+
     func cleanupEpochs() -> ProtectedFileCleanupEpochs {
         ProtectedFileCleanupEpochs(
             storage: storageEpoch,
