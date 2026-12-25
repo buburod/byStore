@@ -202990,6 +202990,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0018-P139-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0018",
+      "result": "PASS",
+      "revision": "6a75991100f9f2ba354a2cf073b1e5f792a4631d00b3ac2717057121bbf618c4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0018",
+      "evidence_id": "BST-DEV-0018-P139-WWRG85M2-T07",
+      "method": "Executed exact current host XCTest with approved toolchain; compiled unsigned iOS/Simulator and app-hosted test products.",
+      "observation": "Executed real loopback TCP-only negative oracle, exact identity/scope checks, monotonic expiry/cancellation, and native allocator/lane regressions.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/DeviceReadiness.swift": "99eea60d46ffd717b9844235b3f7024d730054a75fe135e3af0addafb8f117fa",
+        "Tests/Integration/BSTDEV0018Tests.swift": "a0c1d5de0534f26dc2255fb5bb828c01a61601c356af4c909a88bb03334e0151"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0018/T07",
+          "scope": "aba544b10211569d23678087b7966c36916e660fcf47f0ff3245284031612718",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0018-P139-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0018",
+      "result": "PASS",
+      "revision": "6a75991100f9f2ba354a2cf073b1e5f792a4631d00b3ac2717057121bbf618c4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0018",
+      "evidence_id": "BST-DEV-0018-P139-WWRG85M2-T08",
+      "method": "Executed exact current host XCTest with approved toolchain; compiled unsigned iOS/Simulator and app-hosted test products.",
+      "observation": "Executed independently observed M10 route/VPN/pairing/boot/session/required service and M02 timeout/current revision boundaries, including negative service and planner results.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/DeviceReadiness.swift": "99eea60d46ffd717b9844235b3f7024d730054a75fe135e3af0addafb8f117fa",
+        "Tests/Integration/BSTDEV0018Tests.swift": "a0c1d5de0534f26dc2255fb5bb828c01a61601c356af4c909a88bb03334e0151"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0018/T08",
+          "scope": "612b2cf9f082ddfec26e32778cde37bdf5d88135c96a2002e9572e07bf3a4eb9",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0018-P139-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0018",
+      "result": "PASS",
+      "revision": "6a75991100f9f2ba354a2cf073b1e5f792a4631d00b3ac2717057121bbf618c4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0018",
+      "evidence_id": "BST-DEV-0018-P139-WWRG85M2-T09",
+      "method": "Executed exact current host XCTest with approved toolchain; compiled unsigned iOS/Simulator and app-hosted test products.",
+      "observation": "Executed current installed-slot isolation, normal renewal/full resign, profiles and partial/unknown observations.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/DeviceReadiness.swift": "99eea60d46ffd717b9844235b3f7024d730054a75fe135e3af0addafb8f117fa",
+        "Tests/Integration/BSTDEV0018Tests.swift": "a0c1d5de0534f26dc2255fb5bb828c01a61601c356af4c909a88bb03334e0151"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0018/T09",
+          "scope": "bd7d45604f2379994142c5f5590cbe55630dbc48ad17808c319600aff68c7c41",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
