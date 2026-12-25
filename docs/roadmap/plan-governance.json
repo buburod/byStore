@@ -203068,6 +203068,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0020-P140-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0020",
+      "result": "PASS",
+      "revision": "4a8b027244235149083a98f2cdc748885bfee2bf22c009fe5422937f51185afb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0020",
+      "evidence_id": "BST-DEV-0020-P140-WWRG85M2-T07",
+      "method": "Executed current host XCTest under the approved toolchain, and compiled unsigned iOS and Simulator products and the app-hosted test bundle.",
+      "observation": "Executed exact native owner lifetime regressions and controlled route identity, interface, policy, cancellation, expiry and typed error checks.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/LocalRouteOverride.swift": "841949dafa14d4883da8e5e1ac718205b126aaeef43cdeb9458894c05f045aa8",
+        "Tests/Integration/BSTDEV0020Tests.swift": "0a557e7b2fde58445112d97e25114c3c214f71d3f35b239bb1149611b71bfd67"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0020/T07",
+          "scope": "fbf61c2d842ab5455f5e953e3d35a32f56a2241bd0de1488f14b5787497bcaac",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0020-P140-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0020",
+      "result": "PASS",
+      "revision": "4a8b027244235149083a98f2cdc748885bfee2bf22c009fe5422937f51185afb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0020",
+      "evidence_id": "BST-DEV-0020-P140-WWRG85M2-T08",
+      "method": "Executed current host XCTest under the approved toolchain, and compiled unsigned iOS and Simulator products and the app-hosted test bundle.",
+      "observation": "Executed route selection, M02 validation and scoped revision CAS, and real M17 reopen. Verified stale observations, cancellation, rollback and unknown outcome handling.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/LocalRouteOverride.swift": "841949dafa14d4883da8e5e1ac718205b126aaeef43cdeb9458894c05f045aa8",
+        "Tests/Integration/BSTDEV0020Tests.swift": "0a557e7b2fde58445112d97e25114c3c214f71d3f35b239bb1149611b71bfd67"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0020/T08",
+          "scope": "6e1b497c6d70dd1f0823584b08598fbeba8d22c2dade2efbec176c42fe682b09",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0020-P140-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0020",
+      "result": "PASS",
+      "revision": "4a8b027244235149083a98f2cdc748885bfee2bf22c009fe5422937f51185afb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0020",
+      "evidence_id": "BST-DEV-0020-P140-WWRG85M2-T09",
+      "method": "Executed current host XCTest under the approved toolchain, and compiled unsigned iOS and Simulator products and the app-hosted test bundle.",
+      "observation": "Executed current installed-slot isolation, normal renewal/full resign, profiles and partial/unknown observations.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/LocalRouteOverride.swift": "841949dafa14d4883da8e5e1ac718205b126aaeef43cdeb9458894c05f045aa8",
+        "Tests/Integration/BSTDEV0020Tests.swift": "0a557e7b2fde58445112d97e25114c3c214f71d3f35b239bb1149611b71bfd67"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0020/T09",
+          "scope": "ea2b495b96e5df3d55e36b212c3df8fb95777ef88b8e3510314acad6e361f136",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
