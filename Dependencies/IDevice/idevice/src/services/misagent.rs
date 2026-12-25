@@ -175,6 +175,12 @@ impl MisagentClient {
     /// }
     /// ```
     pub async fn copy_all(&mut self) -> Result<Vec<Vec<u8>>, IdeviceError> {
+        self.copy_all_bounded(u32::MAX, usize::MAX).await
+    }
+
+    pub async fn copy_all_bounded(
+        &mut self, max_reply_bytes: u32, max_items: usize,
+    ) -> Result<Vec<Vec<u8>>, IdeviceError> {
         let req = crate::plist!({
             "MessageType": "CopyAll",
             "ProfileType": "Provisioning"
@@ -182,13 +188,16 @@ impl MisagentClient {
 
         self.idevice.send_plist(req).await?;
 
-        let mut res = self.idevice.read_plist().await?;
+        let mut res = self.idevice.read_plist_bounded(max_reply_bytes).await?;
+        if res.get("Status").is_some_and(|status| status.as_unsigned_integer() != Some(0)) {
+            return Err(IdeviceError::MisagentFailure);
+        }
         match res.remove("Payload") {
-            Some(plist::Value::Array(a)) => {
-                let mut res = Vec::new();
+            Some(plist::Value::Array(a)) if a.len() <= max_items => {
+                let mut res = Vec::with_capacity(a.len());
                 for profile in a {
-                    if let Some(profile) = profile.as_data() {
-                        res.push(profile.to_vec());
+                    if let Some(profile) = profile.into_data() {
+                        res.push(profile);
                     } else {
                         warn!("Misagent CopyAll did not return data plists");
                         return Err(IdeviceError::UnexpectedResponse(

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "ProvisioningProfileMetadata.h"
 
 typedef int (*BStorePKCS12Check)(void *context);
 

@@ -6,6 +6,8 @@ pub mod adapter;
 pub mod afc;
 #[cfg(feature = "amfi")]
 pub mod amfi;
+#[cfg(all(feature = "installation_proxy", feature = "misagent"))]
+pub mod application_queries;
 #[cfg(feature = "bt_packet_logger")]
 pub mod bt_packet_logger;
 #[cfg(feature = "companion_proxy")]

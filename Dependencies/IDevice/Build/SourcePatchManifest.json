@@ -66,6 +66,22 @@
       "purpose": "Require verified Remote Pairing transport completion, bound and redact native framing, and preserve the original pairing record and attempt after failed verification.",
       "status": "selected-backend local implementation with component and release gates pending",
       "resultTreeSHA256": "8678526b62bf6b19c803d16032c3d7adc44ce5bd0ed0778a6edfffee19719211"
+    },
+    {
+      "id": "BST-DEV-0005",
+      "path": "Dependencies/IDevice/Build/Patches/BST-DEV-0005.patch",
+      "sha256": "1cfa98902e86d8bbacdebca9123a396e3f2e09ec3cf18b60abd9abb557af3478",
+      "baseRevision": "3e55c8486b2057e40c1f74aaaa1155c82341cf76",
+      "changedPaths": [
+        "ffi/src/application_queries.rs",
+        "ffi/src/lib.rs",
+        "idevice/src/lib.rs",
+        "idevice/src/services/installation_proxy.rs",
+        "idevice/src/services/misagent.rs"
+      ],
+      "purpose": "Expose bounded read-only Installation Proxy and Misagent results with exact native ownership, terminal inventory evidence and redacted failures.",
+      "status": "selected-backend local implementation with component and release gates pending",
+      "resultTreeSHA256": "24b471f17a4a3a42a2677139ffc0977d19e42cff7c1ee5848a17cd657deaf9fa"
     }
   ],
   "generatedInputs": [
@@ -89,7 +105,7 @@
     "probeLockReason": "The pinned crate build script invokes cbindgen, which runs Cargo metadata against plist_ffi's packaged manifest and lockfile. Its locked registry inputs are fetched explicitly before offline compilation."
   },
   "baseline": {
-    "purpose": "The exact upstream revision, lockfile, selected features and toolchain identify the baseline. The ordered BST-DEV-0032 and BST-DEV-0004 patches establish controlled local build inputs. Distribution qualification remains separate.",
+    "purpose": "The exact upstream revision, lockfile, selected features and toolchain identify the baseline. The ordered BST-DEV-0032, BST-DEV-0004 and BST-DEV-0005 patches establish controlled local build inputs. Distribution qualification remains separate.",
     "crate": "idevice-ffi 0.1.68",
     "linkage": "staticlib",
     "minimumDeploymentTarget": "15.0",

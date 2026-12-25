@@ -258,8 +258,17 @@ impl InstallationProxyClient {
         application_type: Option<&str>,
         bundle_identifiers: Option<Vec<String>>,
     ) -> Result<HashMap<String, plist::Value>, IdeviceError> {
-        let application_type = application_type.unwrap_or("Any");
+        self.get_apps_bounded(application_type, bundle_identifiers, u32::MAX).await
+    }
 
+    /// Lookup uses the exact requested installed bundle IDs.
+    pub async fn get_apps_bounded(
+        &mut self,
+        application_type: Option<&str>,
+        bundle_identifiers: Option<Vec<String>>,
+        max_reply_bytes: u32,
+    ) -> Result<HashMap<String, plist::Value>, IdeviceError> {
+        let application_type = application_type.unwrap_or("Any");
         let req = crate::plist!({
             "Command": "Lookup",
             "ClientOptions": {
@@ -269,7 +278,10 @@ impl InstallationProxyClient {
         });
         self.idevice.send_plist(req).await?;
 
-        let mut res = self.idevice.read_plist().await?;
+        let mut res = self.idevice.read_plist_bounded(max_reply_bytes).await?;
+        if res.get("Status").is_some_and(|status| status.as_string() != Some("Complete")) {
+            return Err(IdeviceError::UnexpectedResponse("Lookup did not complete".into()));
+        }
         match res.remove("LookupResult") {
             Some(plist::Value::Dictionary(res)) => {
                 Ok(res.into_iter().collect::<HashMap<String, plist::Value>>())
@@ -538,8 +550,17 @@ impl InstallationProxyClient {
         &mut self,
         options: Option<plist::Value>,
     ) -> Result<Vec<plist::Value>, IdeviceError> {
-        let options = options.unwrap_or(plist::Value::Dictionary(Dictionary::new()));
+        self.browse_bounded(options, u32::MAX, usize::MAX).await
+    }
 
+    /// A complete inventory requires the terminal service response under the caller's limits.
+    pub async fn browse_bounded(
+        &mut self,
+        options: Option<plist::Value>,
+        max_reply_bytes: u32,
+        max_items: usize,
+    ) -> Result<Vec<plist::Value>, IdeviceError> {
+        let options = options.unwrap_or(plist::Value::Dictionary(Dictionary::new()));
         let command = crate::plist!({
             "Command": "Browse",
             "ClientOptions": options,
@@ -548,25 +569,31 @@ impl InstallationProxyClient {
         self.idevice.send_plist(command).await?;
 
         let mut values = Vec::new();
-        loop {
-            let mut res = self.idevice.read_plist().await?;
-
-            if let Some(list) = res.remove("CurrentList").and_then(|x| x.into_array()) {
-                for v in list.into_iter() {
-                    values.push(v);
+        let mut remaining_bytes = max_reply_bytes;
+        for _ in 0..max_items.saturating_add(1) {
+            let mut response = self.idevice.read_plist_from_budget(&mut remaining_bytes).await?;
+            let complete = response.get("Status").and_then(plist::Value::as_string) == Some("Complete");
+            match response.remove("CurrentList") {
+                Some(plist::Value::Array(items)) if items.len() <= max_items - values.len() => {
+                    let misplaced = response.get("CurrentIndex")
+                        .is_some_and(|index| index.as_unsigned_integer() != Some(values.len() as u64));
+                    let truncated = response.get("CurrentAmount")
+                        .is_some_and(|count| count.as_unsigned_integer() != Some(items.len() as u64));
+                    if misplaced || truncated {
+                        return Err(IdeviceError::UnexpectedResponse("Browse response page does not match the inventory".into()));
+                    }
+                    values.extend(items);
                 }
-            } else {
-                warn!("browse didn't contain current list");
-                break;
+                None if complete => {}
+                _ => return Err(IdeviceError::UnexpectedResponse(
+                    "Browse returned an incomplete or oversized inventory".into(),
+                )),
             }
-
-            if let Some(status) = res.get("Status").and_then(|x| x.as_string())
-                && status == "Complete"
-            {
-                break;
+            if complete {
+                return Ok(values);
             }
         }
-        Ok(values)
+        Err(IdeviceError::UnexpectedResponse("Browse response limit expired before completion".into()))
     }
 
     /// Watches for operation completion and handles progress callbacks

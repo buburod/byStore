@@ -1,0 +1,590 @@
+diff --git a/ffi/src/lib.rs b/ffi/src/lib.rs
+index 1837e76..4b969c9 100644
+--- a/ffi/src/lib.rs
++++ b/ffi/src/lib.rs
+@@ -6,6 +6,8 @@ pub mod adapter;
+ pub mod afc;
+ #[cfg(feature = "amfi")]
+ pub mod amfi;
++#[cfg(all(feature = "installation_proxy", feature = "misagent"))]
++pub mod application_queries;
+ #[cfg(feature = "bt_packet_logger")]
+ pub mod bt_packet_logger;
+ #[cfg(feature = "companion_proxy")]
+diff --git a/idevice/src/lib.rs b/idevice/src/lib.rs
+index 575d23d..4dc1af7 100644
+--- a/idevice/src/lib.rs
++++ b/idevice/src/lib.rs
+@@ -660,7 +660,16 @@ impl Idevice {
+     /// # Errors
+     /// Returns `IdeviceError` if reading, parsing fails, or device reports an error
+     async fn read_plist(&mut self) -> Result<plist::Dictionary, IdeviceError> {
+-        let res = self.read_plist_value().await?;
++        self.read_plist_bounded(u32::MAX).await
++    }
++
++    /// The caller sets the largest reply it is prepared to allocate.
++    pub(crate) async fn read_plist_bounded(&mut self, mut max_bytes: u32) -> Result<plist::Dictionary, IdeviceError> {
++        self.read_plist_from_budget(&mut max_bytes).await
++    }
++
++    pub(crate) async fn read_plist_from_budget(&mut self, remaining: &mut u32) -> Result<plist::Dictionary, IdeviceError> {
++        let res = self.read_plist_value_bounded(remaining).await?;
+         let res: plist::Dictionary = plist::from_value(&res)?;
+         // Responses can contain certificates, escrow material and private device data.
+         debug!("Received plist response");
+@@ -672,11 +681,18 @@ impl Idevice {
+     }
+ 
+     async fn read_plist_value(&mut self) -> Result<plist::Value, IdeviceError> {
++        let mut remaining = u32::MAX;
++        self.read_plist_value_bounded(&mut remaining).await
++    }
++
++    async fn read_plist_value_bounded(&mut self, remaining: &mut u32) -> Result<plist::Value, IdeviceError> {
+         if let Some(socket) = &mut self.socket {
+             debug!("Reading response size");
+             let mut buf = [0u8; 4];
+             socket.read_exact(&mut buf).await?;
+             let len = u32::from_be_bytes(buf);
++            *remaining = remaining.checked_sub(len).ok_or_else(||
++                IdeviceError::UnexpectedResponse("plist reply exceeds its readback limit".into()))?;
+             let mut buf = vec![0; len as usize];
+             socket.read_exact(&mut buf).await?;
+             let res: plist::Value = plist::from_bytes(&buf)?;
+diff --git a/idevice/src/services/installation_proxy.rs b/idevice/src/services/installation_proxy.rs
+index b40654c..9fbc43f 100644
+--- a/idevice/src/services/installation_proxy.rs
++++ b/idevice/src/services/installation_proxy.rs
+@@ -258,8 +258,17 @@ impl InstallationProxyClient {
+         application_type: Option<&str>,
+         bundle_identifiers: Option<Vec<String>>,
+     ) -> Result<HashMap<String, plist::Value>, IdeviceError> {
+-        let application_type = application_type.unwrap_or("Any");
++        self.get_apps_bounded(application_type, bundle_identifiers, u32::MAX).await
++    }
+ 
++    /// Lookup uses the exact requested installed bundle IDs.
++    pub async fn get_apps_bounded(
++        &mut self,
++        application_type: Option<&str>,
++        bundle_identifiers: Option<Vec<String>>,
++        max_reply_bytes: u32,
++    ) -> Result<HashMap<String, plist::Value>, IdeviceError> {
++        let application_type = application_type.unwrap_or("Any");
+         let req = crate::plist!({
+             "Command": "Lookup",
+             "ClientOptions": {
+@@ -269,7 +278,10 @@ impl InstallationProxyClient {
+         });
+         self.idevice.send_plist(req).await?;
+ 
+-        let mut res = self.idevice.read_plist().await?;
++        let mut res = self.idevice.read_plist_bounded(max_reply_bytes).await?;
++        if res.get("Status").is_some_and(|status| status.as_string() != Some("Complete")) {
++            return Err(IdeviceError::UnexpectedResponse("Lookup did not complete".into()));
++        }
+         match res.remove("LookupResult") {
+             Some(plist::Value::Dictionary(res)) => {
+                 Ok(res.into_iter().collect::<HashMap<String, plist::Value>>())
+@@ -538,8 +550,17 @@ impl InstallationProxyClient {
+         &mut self,
+         options: Option<plist::Value>,
+     ) -> Result<Vec<plist::Value>, IdeviceError> {
+-        let options = options.unwrap_or(plist::Value::Dictionary(Dictionary::new()));
++        self.browse_bounded(options, u32::MAX, usize::MAX).await
++    }
+ 
++    /// A complete inventory requires the terminal service response under the caller's limits.
++    pub async fn browse_bounded(
++        &mut self,
++        options: Option<plist::Value>,
++        max_reply_bytes: u32,
++        max_items: usize,
++    ) -> Result<Vec<plist::Value>, IdeviceError> {
++        let options = options.unwrap_or(plist::Value::Dictionary(Dictionary::new()));
+         let command = crate::plist!({
+             "Command": "Browse",
+             "ClientOptions": options,
+@@ -548,25 +569,31 @@ impl InstallationProxyClient {
+         self.idevice.send_plist(command).await?;
+ 
+         let mut values = Vec::new();
+-        loop {
+-            let mut res = self.idevice.read_plist().await?;
+-
+-            if let Some(list) = res.remove("CurrentList").and_then(|x| x.into_array()) {
+-                for v in list.into_iter() {
+-                    values.push(v);
++        let mut remaining_bytes = max_reply_bytes;
++        for _ in 0..max_items.saturating_add(1) {
++            let mut response = self.idevice.read_plist_from_budget(&mut remaining_bytes).await?;
++            let complete = response.get("Status").and_then(plist::Value::as_string) == Some("Complete");
++            match response.remove("CurrentList") {
++                Some(plist::Value::Array(items)) if items.len() <= max_items - values.len() => {
++                    let misplaced = response.get("CurrentIndex")
++                        .is_some_and(|index| index.as_unsigned_integer() != Some(values.len() as u64));
++                    let truncated = response.get("CurrentAmount")
++                        .is_some_and(|count| count.as_unsigned_integer() != Some(items.len() as u64));
++                    if misplaced || truncated {
++                        return Err(IdeviceError::UnexpectedResponse("Browse response page does not match the inventory".into()));
++                    }
++                    values.extend(items);
+                 }
+-            } else {
+-                warn!("browse didn't contain current list");
+-                break;
++                None if complete => {}
++                _ => return Err(IdeviceError::UnexpectedResponse(
++                    "Browse returned an incomplete or oversized inventory".into(),
++                )),
+             }
+-
+-            if let Some(status) = res.get("Status").and_then(|x| x.as_string())
+-                && status == "Complete"
+-            {
+-                break;
++            if complete {
++                return Ok(values);
+             }
+         }
+-        Ok(values)
++        Err(IdeviceError::UnexpectedResponse("Browse response limit expired before completion".into()))
+     }
+ 
+     /// Watches for operation completion and handles progress callbacks
+diff --git a/idevice/src/services/misagent.rs b/idevice/src/services/misagent.rs
+index f18a418..b0ca890 100644
+--- a/idevice/src/services/misagent.rs
++++ b/idevice/src/services/misagent.rs
+@@ -175,6 +175,12 @@ impl MisagentClient {
+     /// }
+     /// ```
+     pub async fn copy_all(&mut self) -> Result<Vec<Vec<u8>>, IdeviceError> {
++        self.copy_all_bounded(u32::MAX, usize::MAX).await
++    }
++
++    pub async fn copy_all_bounded(
++        &mut self, max_reply_bytes: u32, max_items: usize,
++    ) -> Result<Vec<Vec<u8>>, IdeviceError> {
+         let req = crate::plist!({
+             "MessageType": "CopyAll",
+             "ProfileType": "Provisioning"
+@@ -182,13 +188,16 @@ impl MisagentClient {
+ 
+         self.idevice.send_plist(req).await?;
+ 
+-        let mut res = self.idevice.read_plist().await?;
++        let mut res = self.idevice.read_plist_bounded(max_reply_bytes).await?;
++        if res.get("Status").is_some_and(|status| status.as_unsigned_integer() != Some(0)) {
++            return Err(IdeviceError::MisagentFailure);
++        }
+         match res.remove("Payload") {
+-            Some(plist::Value::Array(a)) => {
+-                let mut res = Vec::new();
++            Some(plist::Value::Array(a)) if a.len() <= max_items => {
++                let mut res = Vec::with_capacity(a.len());
+                 for profile in a {
+-                    if let Some(profile) = profile.as_data() {
+-                        res.push(profile.to_vec());
++                    if let Some(profile) = profile.into_data() {
++                        res.push(profile);
+                     } else {
+                         warn!("Misagent CopyAll did not return data plists");
+                         return Err(IdeviceError::UnexpectedResponse(
+diff --git a/ffi/src/application_queries.rs b/ffi/src/application_queries.rs
+new file mode 100644
+index 0000000..5311798
+--- /dev/null
++++ b/ffi/src/application_queries.rs
+@@ -0,0 +1,390 @@
++// byStore scoped, read-only Installation Proxy and Misagent ABI.
++
++use std::{collections::BTreeMap, ptr, slice, str, time::Duration};
++
++use idevice::IdeviceError;
++use plist::{Dictionary, Value};
++
++use crate::{
++    IdeviceFfiError, installation_proxy::InstallationProxyClientHandle,
++    misagent::MisagentClientHandle, run_sync_local,
++};
++
++const MAX_ROWS: usize = 1_024;
++const MAX_IDENTIFIER: usize = 255;
++const MAX_VALUE: usize = 255;
++const MAX_REPLY_BYTES: u32 = 16 * 1024 * 1024;
++const MAX_PROFILE_BYTES: usize = 1024 * 1024;
++const MAX_QUERY_BYTES: usize = MAX_ROWS * (MAX_IDENTIFIER + 1);
++
++/// Opaque owned inventory. Each item returned by the accessor borrows this allocation.
++pub struct IdeviceReadbackResult(Vec<Vec<u8>>);
++
++fn error(value: IdeviceError) -> *mut IdeviceFfiError {
++    Box::into_raw(Box::new(IdeviceFfiError {
++        code: value.code(),
++        sub_code: value.sub_code(),
++        message: c"IDevice readback failed".to_owned().into_raw(),
++    }))
++}
++
++fn malformed() -> IdeviceError {
++    IdeviceError::UnexpectedResponse("malformed device readback".into())
++}
++
++fn valid_token(value: &str, max_bytes: usize) -> bool {
++    !value.is_empty()
++        && value.len() <= max_bytes
++        && value.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
++}
++
++fn identifiers(bytes: &[u8]) -> Result<Vec<String>, IdeviceError> {
++    if bytes.is_empty() {
++        return Ok(Vec::new());
++    }
++    let input = str::from_utf8(bytes).map_err(|_| IdeviceError::FfiInvalidString)?;
++    let mut ids = Vec::new();
++    for token in input.split('\n') {
++        if ids.len() == MAX_ROWS || !valid_token(token, MAX_IDENTIFIER) {
++            return Err(IdeviceError::FfiInvalidArg);
++        }
++        ids.push(token.to_owned());
++    }
++    ids.sort_unstable();
++    if ids.windows(2).any(|pair| pair[0] == pair[1]) {
++        return Err(IdeviceError::FfiInvalidArg);
++    }
++    Ok(ids)
++}
++
++fn app_row(key: Option<&str>, row: Value) -> Result<(String, Vec<u8>), IdeviceError> {
++    let source = row.as_dictionary().ok_or_else(malformed)?;
++    let explicit = match source.get("CFBundleIdentifier") {
++        None => None,
++        Some(value) => Some(value.as_string().ok_or_else(malformed)?),
++    };
++    if key.zip(explicit).is_some_and(|(key, bundle)| key != bundle) {
++        return Err(malformed());
++    }
++    let id = key
++        .or(explicit)
++        .filter(|id| valid_token(id, MAX_IDENTIFIER))
++        .ok_or_else(malformed)?;
++    let mut projected = Dictionary::new();
++    projected.insert("CFBundleIdentifier".into(), Value::String(id.to_owned()));
++    for name in ["CFBundleShortVersionString", "CFBundleVersion"] {
++        if let Some(value) = source.get(name) {
++            let text = value
++                .as_string()
++                .filter(|v| valid_token(v, MAX_VALUE))
++                .ok_or_else(malformed)?;
++            projected.insert(name.into(), Value::String(text.to_owned()));
++        }
++    }
++
++    let mut encoded = Vec::new();
++    plist::to_writer_binary(&mut encoded, &projected)?;
++    Ok((id.to_owned(), encoded))
++}
++
++fn project_apps(
++    rows: impl IntoIterator<Item = (Option<String>, Value)>,
++    admitted: &[String],
++) -> Result<IdeviceReadbackResult, IdeviceError> {
++    let mut projected = BTreeMap::new();
++    for (key, value) in rows {
++        if projected.len() == MAX_ROWS {
++            return Err(malformed());
++        }
++        let (id, fields) = app_row(key.as_deref(), value)?;
++        if (!admitted.is_empty() && admitted.binary_search(&id).is_err())
++            || projected.insert(id, fields).is_some()
++        {
++            return Err(malformed());
++        }
++    }
++    Ok(IdeviceReadbackResult(projected.into_values().collect()))
++}
++
++async fn installed_apps(
++    client: &mut InstallationProxyClientHandle,
++    ids: Vec<String>,
++) -> Result<IdeviceReadbackResult, IdeviceError> {
++    if ids.is_empty() {
++        let pages = client
++            .0
++            .browse_bounded(None, MAX_REPLY_BYTES, MAX_ROWS)
++            .await?;
++        project_apps(pages.into_iter().map(|value| (None, value)), &[])
++    } else {
++        let apps = client
++            .0
++            .get_apps_bounded(None, Some(ids.clone()), MAX_REPLY_BYTES)
++            .await?;
++        project_apps(
++            apps.into_iter().map(|(key, value)| (Some(key), value)),
++            &ids,
++        )
++    }
++}
++
++async fn profiles(
++    client: &mut MisagentClientHandle,
++) -> Result<IdeviceReadbackResult, IdeviceError> {
++    let rows = client.0.copy_all_bounded(MAX_REPLY_BYTES, MAX_ROWS).await?;
++    let mut remaining = MAX_REPLY_BYTES as usize;
++    for row in &rows {
++        if row.is_empty() || row.len() > MAX_PROFILE_BYTES || row.len() > remaining {
++            return Err(malformed());
++        }
++        remaining -= row.len();
++    }
++    Ok(IdeviceReadbackResult(rows))
++}
++
++/// Read the exact installed IDs in a UTF-8 LF-delimited request. A zero-byte request browses.
++/// Items are bounded binary plists containing only the effective ID and observed version fields.
++///
++/// # Safety
++/// Keep the service handle exclusively borrowed on its owner lane for the entire call.
++/// The input, when non-empty, and the output slot must point to valid storage. The caller
++/// sets the remaining operation deadline in milliseconds and retires a service after an
++/// interrupted read. Free the result with `idevice_readback_free` and errors with `idevice_error_free`.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn idevice_query_installed_apps(
++    client: *mut InstallationProxyClientHandle,
++    requested_ids: *const u8,
++    requested_ids_len: libc::size_t,
++    timeout_ms: u32,
++    result: *mut *mut IdeviceReadbackResult,
++) -> *mut IdeviceFfiError {
++    if result.is_null() {
++        return error(IdeviceError::FfiInvalidArg);
++    }
++    unsafe { *result = ptr::null_mut() };
++    if client.is_null()
++        || (requested_ids.is_null() && requested_ids_len != 0)
++        || requested_ids_len > MAX_QUERY_BYTES
++        || timeout_ms == 0
++    {
++        return error(IdeviceError::FfiInvalidArg);
++    }
++    let bytes = if requested_ids_len == 0 {
++        &[]
++    } else {
++        unsafe { slice::from_raw_parts(requested_ids, requested_ids_len) }
++    };
++    let ids = match identifiers(bytes) {
++        Ok(ids) => ids,
++        Err(failure) => return error(failure),
++    };
++
++    let reply = run_sync_local(async {
++        tokio::time::timeout(
++            Duration::from_millis(timeout_ms.into()),
++            installed_apps(unsafe { &mut *client }, ids),
++        )
++        .await
++        .unwrap_or(Err(IdeviceError::Timeout))
++    });
++    match reply {
++        Ok(rows) => {
++            unsafe { *result = Box::into_raw(Box::new(rows)) };
++            ptr::null_mut()
++        }
++        Err(failure) => error(failure),
++    }
++}
++
++/// Read the selected Misagent service. Items contain its original bounded profile bytes.
++/// Keep these bytes inside the scoped projection and expose only identified metadata.
++///
++/// # Safety
++/// The service handle must be exclusively borrowed and the output slot writable. Retire
++/// the service after an interrupted read. Release results and errors through the matching ABI.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn idevice_query_profiles(
++    client: *mut MisagentClientHandle,
++    timeout_ms: u32,
++    result: *mut *mut IdeviceReadbackResult,
++) -> *mut IdeviceFfiError {
++    if result.is_null() {
++        return error(IdeviceError::FfiInvalidArg);
++    }
++    unsafe { *result = ptr::null_mut() };
++    if client.is_null() || timeout_ms == 0 {
++        return error(IdeviceError::FfiInvalidArg);
++    }
++    let reply = run_sync_local(async {
++        tokio::time::timeout(
++            Duration::from_millis(timeout_ms.into()),
++            profiles(unsafe { &mut *client }),
++        )
++        .await
++        .unwrap_or(Err(IdeviceError::Timeout))
++    });
++    match reply {
++        Ok(rows) => {
++            unsafe { *result = Box::into_raw(Box::new(rows)) };
++            ptr::null_mut()
++        }
++        Err(failure) => error(failure),
++    }
++}
++
++/// Count items in a successful query result.
++///
++/// # Safety
++/// The result must remain alive during this call.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn idevice_readback_count(
++    result: *const IdeviceReadbackResult,
++) -> libc::size_t {
++    unsafe { result.as_ref() }.map_or(0, |result| result.0.len())
++}
++
++/// Borrow one item. The result retains ownership of the bytes.
++///
++/// # Safety
++/// Pass a live result and separate writable output slots. Do not retain the pointer after
++/// freeing the result or pass it to a different allocator.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn idevice_readback_item(
++    result: *const IdeviceReadbackResult,
++    index: libc::size_t,
++    bytes: *mut *const u8,
++    length: *mut libc::size_t,
++) -> bool {
++    if bytes.is_null() || length.is_null() {
++        return false;
++    }
++    unsafe {
++        *bytes = ptr::null();
++        *length = 0
++    };
++    let Some(item) = (unsafe { result.as_ref() }).and_then(|result| result.0.get(index)) else {
++        return false;
++    };
++    unsafe {
++        *bytes = item.as_ptr();
++        *length = item.len()
++    };
++    true
++}
++
++/// Release one result and all of its items.
++///
++/// # Safety
++/// Pass null or one still-owned result from the corresponding query functions exactly once.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn idevice_readback_free(result: *mut IdeviceReadbackResult) {
++    if !result.is_null() {
++        drop(unsafe { Box::from_raw(result) });
++    }
++}
++
++/// Read the stable native error category without exposing its diagnostic text.
++///
++/// # Safety
++/// Pass null or a still-owned IdeviceFfiError returned to the caller.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn idevice_readback_error_code(failure: *const IdeviceFfiError) -> i32 {
++    unsafe { failure.as_ref() }.map_or(0, |failure| failure.code)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use idevice::{Idevice, services::installation_proxy::InstallationProxyClient};
++    use tokio::io::{AsyncReadExt, AsyncWriteExt};
++
++    fn app(id: &str) -> Value {
++        Value::Dictionary(Dictionary::from_iter([
++            ("CFBundleIdentifier", Value::String(id.into())),
++            ("CFBundleShortVersionString", Value::String("1.2".into())),
++            ("CFBundleVersion", Value::String("19".into())),
++            (
++                "SignerIdentity",
++                Value::String("private-signing-metadata".into()),
++            ),
++        ]))
++    }
++
++    #[test]
++    fn projection_contains_only_observed_identity_and_version() {
++        let bundle = "example.synthetic.app";
++        let result = project_apps([(None, app(bundle))], &[]).unwrap();
++        let value: Dictionary = plist::from_bytes(&result.0[0]).unwrap();
++        assert_eq!(value.len(), 3);
++        assert_eq!(value["CFBundleIdentifier"].as_string(), Some(bundle));
++        assert_eq!(value["CFBundleShortVersionString"].as_string(), Some("1.2"));
++        assert_eq!(value["CFBundleVersion"].as_string(), Some("19"));
++        assert!(!value.contains_key("SignerIdentity"));
++
++        assert!(project_apps([(Some("example.different.app".into()), app(bundle))], &[]).is_err());
++        assert!(project_apps([(None, app(bundle)), (None, app(bundle))], &[]).is_err());
++        assert!(project_apps([(None, app(bundle))], &["example.different.app".into()]).is_err());
++    }
++
++    #[test]
++    fn ffi_validates_count_out_parameters_and_exact_requested_identifiers() {
++        let mut bytes = ptr::null();
++        let mut length = 0;
++        let result = Box::into_raw(Box::new(IdeviceReadbackResult(vec![vec![1, 2, 3]])));
++        unsafe {
++            assert_eq!(idevice_readback_count(result), 1);
++            assert!(idevice_readback_item(result, 0, &mut bytes, &mut length));
++            assert_eq!(slice::from_raw_parts(bytes, length), &[1, 2, 3]);
++            assert!(!idevice_readback_item(result, 1, &mut bytes, &mut length));
++            assert!(bytes.is_null());
++            assert_eq!(length, 0);
++            idevice_readback_free(result);
++        }
++        assert!(identifiers(b"example.synthetic.app\nexample.synthetic.app").is_err());
++        assert!(identifiers(b"example.synthetic.app\n").is_err());
++        assert_eq!(
++            identifiers(b"example.z\nexample.a").unwrap(),
++            ["example.a", "example.z"]
++        );
++    }
++
++    #[tokio::test]
++    async fn browse_only_publishes_inventory_after_the_terminal_reply() {
++        for complete in [true, false] {
++            let (socket, mut peer) = tokio::io::duplex(16 * 1024);
++            let mut client = InstallationProxyClientHandle(InstallationProxyClient::new(
++                Idevice::new(Box::new(socket), "readback-fixture"),
++            ));
++            let fixture = async {
++                let request_len = peer.read_u32().await.unwrap();
++                let mut request = vec![0; request_len as usize];
++                peer.read_exact(&mut request).await.unwrap();
++                let request: Dictionary = plist::from_bytes(&request).unwrap();
++                assert_eq!(request["Command"].as_string(), Some("Browse"));
++
++                let mut entries = vec![Dictionary::from_iter([
++                    ("Status", Value::String("BrowsingApplications".into())),
++                    (
++                        "CurrentList",
++                        Value::Array(vec![app("example.synthetic.app")]),
++                    ),
++                ])];
++                if complete {
++                    entries.push(Dictionary::from_iter([(
++                        "Status",
++                        Value::String("Complete".into()),
++                    )]));
++                }
++                for packet in entries {
++                    let mut data = Vec::new();
++                    plist::to_writer_binary(&mut data, &packet).unwrap();
++                    peer.write_u32(data.len() as u32).await.unwrap();
++                    peer.write_all(&data).await.unwrap();
++                }
++                peer.shutdown().await.unwrap();
++            };
++            let (reply, _) = tokio::join!(installed_apps(&mut client, Vec::new()), fixture);
++            assert_eq!(reply.is_ok(), complete);
++        }
++    }
++}

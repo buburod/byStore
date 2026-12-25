@@ -660,7 +660,16 @@ impl Idevice {
     /// # Errors
     /// Returns `IdeviceError` if reading, parsing fails, or device reports an error
     async fn read_plist(&mut self) -> Result<plist::Dictionary, IdeviceError> {
-        let res = self.read_plist_value().await?;
+        self.read_plist_bounded(u32::MAX).await
+    }
+
+    /// The caller sets the largest reply it is prepared to allocate.
+    pub(crate) async fn read_plist_bounded(&mut self, mut max_bytes: u32) -> Result<plist::Dictionary, IdeviceError> {
+        self.read_plist_from_budget(&mut max_bytes).await
+    }
+
+    pub(crate) async fn read_plist_from_budget(&mut self, remaining: &mut u32) -> Result<plist::Dictionary, IdeviceError> {
+        let res = self.read_plist_value_bounded(remaining).await?;
         let res: plist::Dictionary = plist::from_value(&res)?;
         // Responses can contain certificates, escrow material and private device data.
         debug!("Received plist response");
@@ -672,11 +681,18 @@ impl Idevice {
     }
 
     async fn read_plist_value(&mut self) -> Result<plist::Value, IdeviceError> {
+        let mut remaining = u32::MAX;
+        self.read_plist_value_bounded(&mut remaining).await
+    }
+
+    async fn read_plist_value_bounded(&mut self, remaining: &mut u32) -> Result<plist::Value, IdeviceError> {
         if let Some(socket) = &mut self.socket {
             debug!("Reading response size");
             let mut buf = [0u8; 4];
             socket.read_exact(&mut buf).await?;
             let len = u32::from_be_bytes(buf);
+            *remaining = remaining.checked_sub(len).ok_or_else(||
+                IdeviceError::UnexpectedResponse("plist reply exceeds its readback limit".into()))?;
             let mut buf = vec![0; len as usize];
             socket.read_exact(&mut buf).await?;
             let res: plist::Value = plist::from_bytes(&buf)?;

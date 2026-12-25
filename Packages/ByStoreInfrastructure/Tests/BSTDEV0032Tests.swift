@@ -52,7 +52,7 @@ final class BSTDEV0032Tests: XCTestCase {
         let upstream = try XCTUnwrap(manifest["upstream"] as? [String: Any])
         XCTAssertEqual(upstream["revision"] as? String, "3e55c8486b2057e40c1f74aaaa1155c82341cf76")
         let patches = try XCTUnwrap(manifest["sourcePatches"] as? [[String: Any]])
-        XCTAssertEqual(patches.compactMap { $0["id"] as? String }, ["BST-DEV-0032", "BST-DEV-0004"])
+        XCTAssertEqual(patches.compactMap { $0["id"] as? String }, ["BST-DEV-0032", "BST-DEV-0004", "BST-DEV-0005"])
         for patch in patches {
             let relativePath = try XCTUnwrap(patch["path"] as? String)
             let expectedDigest = try XCTUnwrap(patch["sha256"] as? String)

@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "component": "IDevice",
+  "sourcePin": "3e55c8486b2057e40c1f74aaaa1155c82341cf76",
+  "sourcePatchManifestSHA256": "3fc979a99b094ed8aacc582d0ed099b215ae6bd632c240425411699c7924465b",
+  "generatedHeader": "ffi/idevice.h",
+  "generator": "cbindgen 0.29.2 from the pinned Cargo.lock",
+  "targets": {
+    "ios-device": {
+      "rustTarget": "aarch64-apple-ios",
+      "deploymentTarget": "15.0",
+      "archiveSHA256": "5457f3c53a3d1591f8bb8b88d3788ac8c23058e59b47ae3c2153e2d26deb3ac9",
+      "headerSHA256": "b526485346fefb0c32592714d4939131f427c6e6b5b1d1bcf576e10260ca6256",
+      "compiledSourceTreeSHA256": "24b471f17a4a3a42a2677139ffc0977d19e42cff7c1ee5848a17cd657deaf9fa",
+      "publicSymbolsSHA256": "43ec37a53dc83e30f98e7a34d14a3adc3acef5c24f957fa70ffce97663dae083"
+    },
+    "ios-simulator-arm64": {
+      "rustTarget": "aarch64-apple-ios-sim",
+      "deploymentTarget": "15.0",
+      "archiveSHA256": "d7f29541ef09c80345b11258fde9e7d90c33673c2f20a60e83197bc1f0bf1750",
+      "headerSHA256": "b526485346fefb0c32592714d4939131f427c6e6b5b1d1bcf576e10260ca6256",
+      "compiledSourceTreeSHA256": "24b471f17a4a3a42a2677139ffc0977d19e42cff7c1ee5848a17cd657deaf9fa",
+      "publicSymbolsSHA256": "82b3dd8b0f3f8d927488d3f52fe9009926c0e7577cfb1dba2bb84d405cab1a32"
+    }
+  },
+  "querySymbols": [
+    "idevice_query_installed_apps",
+    "idevice_query_profiles",
+    "idevice_readback_count",
+    "idevice_readback_error_code",
+    "idevice_readback_free",
+    "idevice_readback_item"
+  ],
+  "lifetime": {
+    "client": "Borrow the exact Installation Proxy or Misagent handle on the owning serialized service lane. Retire the service on an interrupted or malformed response.",
+    "query": "Success owns a bounded opaque result. A failure owns a redacted IdeviceFfiError.",
+    "item": "Item bytes are borrowed from the live result for synchronous projection.",
+    "resultRelease": "idevice_readback_free",
+    "errorRelease": "idevice_error_free",
+    "completion": "An exact observed device app slot or profile identity supplies metadata only. Unreported signer or artifact evidence remains unavailable."
+  },
+  "qualification": "Exact host compile and relocatable link for iOS device and Simulator, local controlled fixtures. No production or redistribution authorization."
+}
