@@ -247,7 +247,7 @@ actor DeviceConnectivityRepository: ResourceOwnerRecoveryPort {
             try candidate.validate(expectedDevice: candidate.peer.deviceID,
                 currentScope: context.scope, currentGenerations: context.generations)
             guard candidate.status == .unverified else { throw failure(.userRejected, context) }
-            _ = try await protectedEntry(candidate, target: target, deadline: context.deadline)
+            _ = try await protectedEntry(candidate, target: target, deadline: context.deadline, acceptingUnbound: true)
             kind = .stagePairing
             changes = [.upsert(.pairing(candidate))]
         case .select(let candidate):
@@ -565,14 +565,21 @@ extension DeviceConnectivityRepository {
     }
 
     private func protectedEntry(_ record: PairingRecordRef, target: DeviceOwnerSnapshot,
-                                deadline: MonotonicDeadline) async throws -> RecoveryStorageEntry {
+                                deadline: MonotonicDeadline, acceptingUnbound: Bool = false) async throws -> RecoveryStorageEntry {
         let partition = try RecoveryPartition(family: .pairingState, scope: record.scope, storage: .vault)
         let observed = try await vaultEntries(partition: partition, target: target, deadline: deadline)
         let identity = try record.recoveryIdentity()
         let exact = try observed.entries.filter { try RecoveryPhysicalResourceIdentity.from($0.resource) == identity }
+        // An exact create-only candidate has protected bytes before the first owner row.
+        // Only staging may accept this state. Recovery, authorization and activation still
+        // require their own current owner binding.
+        let exactUnboundCandidate = acceptingUnbound && observed.issue == .unknownOwner
+            && !target.bindings.contains { $0.identity.conflicts(with: identity) }
+            && !target.history.retirements.contains { $0.resource.conflicts(with: identity) }
         guard (observed.issue == nil || observed.issue == .unknownOwner), exact.count == 1,
               let value = exact.first, case .vault(let reference, _) = value.resource.reference,
-              reference == record.credential, value.state == .stored, value.generation != .unavailable else {
+              reference == record.credential, value.state == .stored,
+              value.generation == .current || (value.generation == .unavailable && exactUnboundCandidate) else {
             throw failure(.unavailable, scope: record.scope)
         }
         return value
