@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D01450000000000000000002 /* BSTDEV0014Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01450000000000000000001 /* BSTDEV0014Tests.swift */; };
 		A02900000000000000000001 /* PresentationFoundations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000011 /* PresentationFoundations.swift */; };
 		A02900000000000000000002 /* BSTAPP0029Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000012 /* BSTAPP0029Tests.swift */; };
 		A02900000000000000000003 /* BSTAPP0029AccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000013 /* BSTAPP0029AccessibilityUITests.swift */; };
@@ -194,6 +195,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D01450000000000000000001 /* BSTDEV0014Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTDEV0014Tests.swift; path = "Tests/Integration/BSTDEV0014Tests.swift"; sourceTree = SOURCE_ROOT; };
 		A02900000000000000000011 /* PresentationFoundations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationFoundations.swift; sourceTree = "<group>"; };
 		A02900000000000000000012 /* BSTAPP0029Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTAPP0029Tests.swift; path = "Tests/UI/BSTAPP0029Tests.swift"; sourceTree = SOURCE_ROOT; };
 		A02900000000000000000013 /* BSTAPP0029AccessibilityUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTAPP0029AccessibilityUITests.swift; sourceTree = "<group>"; };
@@ -467,6 +469,7 @@
 		C6DCA8D49F1EEBD746ABE030 /* Integration */ = {
 			isa = PBXGroup;
 			children = (
+				D01450000000000000000001 /* BSTDEV0014Tests.swift */,
 				F00200000000000000000002 /* BSTIDN0002SimulatorTests.swift */,
 				F01000000000000000000002 /* BSTIDN0010Tests.swift */,
 				F01100000000000000000002 /* BSTIDN0011Tests.swift */,
@@ -1020,6 +1023,7 @@
 				A01400000000000000000004 /* BSTAPP0014Tests.swift in Sources */,
 				A02500000000000000000008 /* BSTAPP0025Tests.swift in Sources */,
 				A0240000000000000000000A /* BSTAPP0024Tests.swift in Sources */,
+				D01450000000000000000002 /* BSTDEV0014Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
