@@ -205014,6 +205014,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0017-P145-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0017",
+      "result": "PASS",
+      "revision": "a326b6cd211f7d565f3f83ea8a47da9c15bc3f81ddf4fcc09d9b84e3889d3fea",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0017",
+      "evidence_id": "BST-DEV-0017-P145-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Verified the selected IDevice owner with a controlled native borrow, authenticated peer readback, exact discovery lease and cleanup. Exact independent Lockdown and Remote Pairing proof, wrong-device, wrong key, malformed, expiry and native-owner failure assertions passed. Alternate fallback remains a claim.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/DeviceIdentityLookup.swift": "6addf1420412d00d649473ba340c36e11d2f06c42c3a6016d2f63331761e5ae6",
+        "Tests/Integration/BSTDEV0017Tests.swift": "93937aa62bf2d69c91264bc81829beada7f4152cc47744c0436d9c88987b97f1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0017/T07",
+          "scope": "2eb00c9ab47f684045b35ea218d2c39b211400ea6371cfb0e40c40d49074159d",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0017-P145-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0017",
+      "result": "PASS",
+      "revision": "a326b6cd211f7d565f3f83ea8a47da9c15bc3f81ddf4fcc09d9b84e3889d3fea",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0017",
+      "evidence_id": "BST-DEV-0017-P145-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed current M10 scoped cache and route selection, forced live read, stale/cancel/storage/unknown outcomes, M17 owner persistence, and operation identity, installed-slot and readiness regressions. None can promote a cached identifier into live authority.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/DeviceIdentityLookup.swift": "6addf1420412d00d649473ba340c36e11d2f06c42c3a6016d2f63331761e5ae6",
+        "Tests/Integration/BSTDEV0017Tests.swift": "93937aa62bf2d69c91264bc81829beada7f4152cc47744c0436d9c88987b97f1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0017/T08",
+          "scope": "508d7272e520b125fff71e65573b3c4cd49918b10bdfbdfbbd1c7f13249fdabc",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0017-P145-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0017",
+      "result": "PASS",
+      "revision": "a326b6cd211f7d565f3f83ea8a47da9c15bc3f81ddf4fcc09d9b84e3889d3fea",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0017",
+      "evidence_id": "BST-DEV-0017-P145-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed signer-frozen profile renewal, separate application replacement authorization, and complete and partial exact profile UUID/digest readback. Device identity lookup has no profile or installation mutation path.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/DeviceIdentityLookup.swift": "6addf1420412d00d649473ba340c36e11d2f06c42c3a6016d2f63331761e5ae6",
+        "Tests/Integration/BSTDEV0017Tests.swift": "93937aa62bf2d69c91264bc81829beada7f4152cc47744c0436d9c88987b97f1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0017/T09",
+          "scope": "31ff8f54bbcedce4bdd1f37ed3863f6beb6ec3295f9ab0c27bdc9038f63103f2",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
