@@ -205170,6 +205170,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0021-P147-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0021",
+      "result": "PASS",
+      "revision": "4cdb58b02cc89036a1448822bd8abc3a0317630af3cd59a8c414aadb4204100e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0021",
+      "evidence_id": "BST-DEV-0021-P147-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Verified the configured IPv4 and IPv6 routes and canonical absent default through M10 readiness, exact selected backend and explicit RP port, independently authenticated peer and service, and fail-closed wrong endpoint or port. Current native, TCP and ownership regressions passed.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/RemoteServerMode.swift": "9bcbaaa4f9b9f7995e4471ee6eff181bfcd6666701ec9db3df765e0570a542e8",
+        "Tests/Integration/BSTDEV0021Tests.swift": "6ea5d08844cdaca119c321fd71ed3fb002f862b2505381c19af1861e4e70edd7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0021/T07",
+          "scope": "84c3b28f78ea168b47b38d722d1ef3103a0604f6eac1fdb91e6a22b9b6241f61",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0021-P147-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0021",
+      "result": "PASS",
+      "revision": "4cdb58b02cc89036a1448822bd8abc3a0317630af3cd59a8c414aadb4204100e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0021",
+      "evidence_id": "BST-DEV-0021-P147-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed the real M02 mode plan with protected persistence and unchanged snapshot at preview, saved-versus-active state, and an endpoint edit during readback of a submitted effect. Recovery keeps the original scope, lease, endpoint and attempt with no replay. Partial, cancellation, deadline and mismatched evidence remain distinct.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/RemoteServerMode.swift": "9bcbaaa4f9b9f7995e4471ee6eff181bfcd6666701ec9db3df765e0570a542e8",
+        "Tests/Integration/BSTDEV0021Tests.swift": "6ea5d08844cdaca119c321fd71ed3fb002f862b2505381c19af1861e4e70edd7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0021/T08",
+          "scope": "e2c6375f53a68e9c8c0e70a5a5e6194825eea8b3befd0a1e64dafeb74b7bb3bc",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0021-P147-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0021",
+      "result": "PASS",
+      "revision": "4cdb58b02cc89036a1448822bd8abc3a0317630af3cd59a8c414aadb4204100e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0021",
+      "evidence_id": "BST-DEV-0021-P147-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed signer-frozen profile renewal, separate application replacement authorization, and complete and partial exact profile UUID/digest readback. Exact profile service generation and effect digest are required for original readback. The operation owner retains durable commit authority.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/RemoteServerMode.swift": "9bcbaaa4f9b9f7995e4471ee6eff181bfcd6666701ec9db3df765e0570a542e8",
+        "Tests/Integration/BSTDEV0021Tests.swift": "6ea5d08844cdaca119c321fd71ed3fb002f862b2505381c19af1861e4e70edd7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0021/T09",
+          "scope": "8dd2e362937245c30e47bfc4cc7cdba05a287921e17876054126366f1d89496d",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
