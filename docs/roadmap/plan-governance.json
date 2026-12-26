@@ -208115,6 +208115,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-IDN-0007-P152-WWRG85M2-T04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0007",
+      "result": "PASS",
+      "revision": "0c13aae175a5e6caf5264299d1795ce5025bb4ce0842d9289e3f6566c1814bf0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0007",
+      "evidence_id": "BST-IDN-0007-P152-WWRG85M2-T04",
+      "method": "Current scoped host XCTest under Xcode 27.3 with deterministic owner observations, persisted M06 regression and offline Security.framework fixtures.",
+      "observation": "Current verified M03 account, realm/DSID and selected team with exact prior and current M06 scope, revision and generations. Free and paid synthetic authority exercised. Unknown external status and unrelated serial observations grant no signing eligibility.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateReuse.swift": "23422a04a2984e6659d591fd79f1363334df05acd91c3d1096ccfbf271053614",
+        "Tests/Integration/BSTIDN0007Tests.swift": "146ec633aca06d0c3e22fda325ad9ebf23b02e0ed68f0d11c33641aafa8a75d8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0007/T04",
+          "scope": "d9fc201efa099338315936da6fab04129ec3932b03e9f9c9e27eedf1ae3a7c98",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0007-P152-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0007",
+      "result": "PASS",
+      "revision": "0c13aae175a5e6caf5264299d1795ce5025bb4ce0842d9289e3f6566c1814bf0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0007",
+      "evidence_id": "BST-IDN-0007-P152-WWRG85M2-T06",
+      "method": "Current scoped host XCTest under Xcode 27.3 with deterministic owner observations, persisted M06 regression and offline Security.framework fixtures.",
+      "observation": "Exact retained certificate and key identity, current protected M17 reference and authenticated status, original use policy and operation-bound issuance. Cached reports, wrong keys and expired evidence fail closed. Local-only policy and same material survive.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateReuse.swift": "23422a04a2984e6659d591fd79f1363334df05acd91c3d1096ccfbf271053614",
+        "Tests/Integration/BSTIDN0007Tests.swift": "146ec633aca06d0c3e22fda325ad9ebf23b02e0ed68f0d11c33641aafa8a75d8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0007/T06",
+          "scope": "0aab7de096f7eeabf82b191f2a862abf0e2576257e6f787578e2538266b8cab7",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0007-P152-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0007",
+      "result": "PASS",
+      "revision": "0c13aae175a5e6caf5264299d1795ce5025bb4ce0842d9289e3f6566c1814bf0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0007",
+      "evidence_id": "BST-IDN-0007-P152-WWRG85M2-T15",
+      "method": "Current scoped host XCTest under Xcode 27.3 with deterministic owner observations, persisted M06 regression and offline Security.framework fixtures.",
+      "observation": "Executed existing durable M06/M17 scoped store and protected material reopening, cancellation, failure and legacy-ref refusal. The scoped revalidation workflow issues an ephemeral result and leaves stored key, lifecycle, policy and reference unchanged.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateReuse.swift": "23422a04a2984e6659d591fd79f1363334df05acd91c3d1096ccfbf271053614",
+        "Tests/Integration/BSTIDN0007Tests.swift": "146ec633aca06d0c3e22fda325ad9ebf23b02e0ed68f0d11c33641aafa8a75d8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0007/T15",
+          "scope": "737025d3ec0b215495a5cd01c79cdf648423e628e300affb21dfd40a826981f5",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
