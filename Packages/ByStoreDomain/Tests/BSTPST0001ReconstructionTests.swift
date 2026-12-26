@@ -5,14 +5,15 @@ import XCTest
 final class BSTPST0001ReconstructionTests: XCTestCase {
     func testSigningArtifactRestorationPreservesAllPublicFieldsAndRejectsWrongManifest() throws {
         let source = try artifact(byte: 0x31, kind: "source")
-        let manifest = ManifestID(digest: digest(0x32))
+        let inputManifest = ManifestID(digest: digest(0x32))
+        let outputManifest = ManifestID(digest: digest(0x39))
         let signed = try ArtifactRef(
             id: ArtifactID(
                 digest: ArtifactContentDigest(digest: digest(0x33)),
                 kind: ArtifactKindID(rawValue: "signed-ipa")
             ),
             byteCount: 256,
-            manifestID: manifest,
+            manifestID: outputManifest,
             storageReferenceID: uuid(34)
         )
         let operation = operationIdentity()
@@ -20,6 +21,12 @@ final class BSTPST0001ReconstructionTests: XCTestCase {
             targetPath: try BundleRelativePath(rawValue: "Payload/Example.app"),
             profileID: ProfileID(digest: digest(0x35))
         )
+        let policy = try VerificationPolicy(revision: 1)
+        let findings = try policy.requiredDimensions.map {
+            try VerificationFinding(dimension: $0, status: .passed,
+                evidence: RedactedEvidence(level: .cryptographicallyVerified))
+        }
+        let verification = try VerificationReport(artifact: signed, policy: policy, findings: findings)
         let value = try SigningArtifact(restoring:
             SigningArtifactID(
                 recordID: SigningArtifactRecordID(rawValue: uuid(36)),
@@ -28,30 +35,36 @@ final class BSTPST0001ReconstructionTests: XCTestCase {
             artifact: signed,
             operation: operation,
             parentArtifactID: source.id,
-            inputManifestID: manifest,
+            inputManifestID: inputManifest,
             certificateID: CertificateID(digest: digest(0x37)),
             profileBindings: [profileBinding],
             signingPlanDigest: ArtifactPlanDigest(digest: digest(0x38)),
-            verificationReport: nil
+            verificationReport: verification
         )
 
         XCTAssertEqual(value.artifact, signed)
         XCTAssertEqual(value.operation, operation)
         XCTAssertEqual(value.parentArtifactID, source.id)
-        XCTAssertEqual(value.inputManifestID, manifest)
+        XCTAssertEqual(value.inputManifestID, inputManifest)
         XCTAssertEqual(value.profileBindings, [profileBinding])
+        XCTAssertTrue(value.isLocallyVerified)
+
+        let wrongOutput = try ArtifactRef(id: signed.id, byteCount: signed.byteCount,
+                                          manifestID: inputManifest, storageReferenceID: signed.storageReferenceID)
 
         XCTAssertThrowsError(try SigningArtifact(restoring:
             value.id,
-            artifact: signed,
+            artifact: wrongOutput,
             operation: operation,
             parentArtifactID: source.id,
-            inputManifestID: ManifestID(digest: digest(0x39)),
+            inputManifestID: inputManifest,
             certificateID: value.certificateID,
             profileBindings: value.profileBindings,
             signingPlanDigest: value.signingPlanDigest,
-            verificationReport: nil
-        ))
+            verificationReport: verification
+        )) {
+            XCTAssertEqual(($0 as? Failure)?.code, .invalidInput)
+        }
     }
 
     func testBackupManifestRestorationPreservesCompleteProjectionAndRejectsInconsistentTotals() throws {

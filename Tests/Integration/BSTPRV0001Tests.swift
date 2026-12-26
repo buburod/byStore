@@ -5,6 +5,21 @@ import XCTest
 @_spi(PrivateStore) @testable import ByStoreInfrastructure
 
 final class BSTPRV0001Tests: XCTestCase {
+    func testEmptyOwnerInventoryAtInitialRevisionCanAttest() async throws {
+        let fixture = try ProvisioningRepositoryFixture()
+        defer { fixture.cleanup() }
+        let store = try await fixture.open()
+        let request = try await fixture.query(store)
+        XCTAssertEqual(request.query.view.revision.value, 0)
+        let page = try await fixture.owner(store).inventory(request)
+        XCTAssertTrue(page.entries.isEmpty)
+        guard case .complete(let summary) = page.end else { return XCTFail("Expected complete empty inventory") }
+        XCTAssertEqual(summary.query, request.query)
+        XCTAssertEqual(summary.scannedCount, 0)
+        XCTAssertGreaterThan(summary.inventoryRevision, 0)
+        try await store.close()
+    }
+
     func testExactDraftAndProfileCommitTogetherAndReopenAsHistorical() async throws {
         let fixture = try ProvisioningRepositoryFixture()
         defer { fixture.cleanup() }

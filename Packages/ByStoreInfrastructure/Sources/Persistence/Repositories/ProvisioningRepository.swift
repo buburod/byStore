@@ -180,6 +180,8 @@ public actor ProvisioningRepository: ResourceOwnerRecoveryPort {
         let view = request.query.view
         let snapshot = try await store.provisioningRecoverySnapshot(partition: partition, view: view, schema: schema)
         try view.validate(at: clock.now())
+        // The exact initial M17 view has revision zero; owner attestations start at one.
+        let inventoryRevision = max(1, view.revision.value)
         let ordered = try snapshot.references.map { (try RecoveryOwnerInventoryOrdering.fingerprint($0), $0) }
             .sorted { $0.0 < $1.0 }.map(\.1)
         let scanned = request.after?.scannedCount ?? 0
@@ -198,7 +200,7 @@ public actor ProvisioningRepository: ResourceOwnerRecoveryPort {
                 return try RecoveryInventoryPage(request: request, entries: entries, end: .incomplete(.partial))
             }
             let cursor = try RecoveryInventoryCursor(id: UUID(), query: request.query, scannedCount: UInt64(end),
-                                                     inventoryRevision: view.revision.value)
+                                                     inventoryRevision: inventoryRevision)
             cursors[cursor.id] = cursor
             return try RecoveryInventoryPage(request: request, entries: entries, end: .next(cursor))
         }
@@ -209,7 +211,7 @@ public actor ProvisioningRepository: ResourceOwnerRecoveryPort {
             guard attestations.count < PrivateStore.maximumConfigurationRows else {
                 return try RecoveryInventoryPage(request: request, entries: entries, end: .incomplete(.partial))
             }
-            attestation = RecoveryInventoryAttestation(id: UUID(), query: request.query, inventoryRevision: view.revision.value,
+            attestation = RecoveryInventoryAttestation(id: UUID(), query: request.query, inventoryRevision: inventoryRevision,
                                                        scannedCount: UInt64(end))
             attestations[request.query] = attestation
         }

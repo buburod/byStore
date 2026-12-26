@@ -574,10 +574,21 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
             operation: context.operationID
         )
         try validateRequestDeadline(context, scope: scope)
-        let operation = OperationIdentity(
-            operationID: context.operationID,
-            attemptID: AttemptID(rawValue: plan.id)
-        )
+        let originalOwner = plan.importCandidate?.registryFileName == nil ? artifactReader as? ArtifactsRepository : nil
+        let operation: OperationIdentity
+        if let originalOwner, let candidate = plan.importCandidate {
+            guard originalOwner.belongs(to: store) else {
+                throw ConfigurationRepositoryFailure.stale(operation: context.operationID, scope: scope.identity)
+            }
+            let deadline = try mutationDeadline(endingAt: context.deadline.instant, context: context, scope: scope)
+            operation = try await originalOwner.configurationImportOperation(
+                for: candidate.artifact, scope: scope, generations: generations, deadline: deadline)
+            guard operation.operationID == context.operationID, operation.attemptID.rawValue == plan.id else {
+                throw ConfigurationRepositoryFailure.stale(operation: context.operationID, scope: scope.identity)
+            }
+        } else {
+            operation = OperationIdentity(operationID: context.operationID, attemptID: AttemptID(rawValue: plan.id))
+        }
         let requestDigest = try ConfigurationCommitRequest(plan).digest()
 
         // An unknown-after-save retry may observe a later snapshot after another legitimate
@@ -668,14 +679,21 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
         do {
             let deadline: MonotonicDeadline
             let observedStoreRevision: StoreRevision
+            let mutationRevision: StoreRevision
             if let preparedRetention {
                 // M08 may durably prepare its retention approval in the same store. Take the
                 // final checkpoint after that step and prove the original base and owner
                 // generations are still current before using it.
                 observedStoreRevision = try await store.recoveryStoreRevision(schema: storeSchema)
                 let base = try await currentSnapshot(scope: scope, generations: generations, operation: operation.operationID)
+                mutationRevision = try await store.revision(for: scope.identity, generations: generations)
+                // A durable M08 approval advances the same scope's storage revision. The
+                // configuration base and generations must still match, and M17 verifies the
+                // exact approval and rechecks both revisions in its writer.
                 guard base.id == current.id,
-                      try await store.revision(for: scope.identity, generations: generations) == expectedStoreRevision else {
+                      originalOwner != nil
+                        ? mutationRevision.value >= preparedRetention.approval.authorityRevision
+                        : mutationRevision == expectedStoreRevision else {
                     throw ConfigurationRepositoryFailure.stale(operation: operation.operationID, scope: scope.identity)
                 }
                 try await verifyCurrentGenerations(scope: scope, expected: generations, operation: operation.operationID)
@@ -688,6 +706,7 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
             } else {
                 deadline = requestDeadline
                 observedStoreRevision = initialStoreRevision
+                mutationRevision = expectedStoreRevision
             }
             let mutation = try makeMutation(
                 plan: plan,
@@ -707,10 +726,11 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
             ) {
                 try await self.store.commitConfiguration(
                     mutation,
-                    expectedRevision: expectedStoreRevision,
+                    expectedRevision: mutationRevision,
                     observedStoreRevision: observedStoreRevision,
                     requestDigest: requestDigest,
-                    applicationMetadataOnly: allowsM01LaunchState, registryFiles: registryFiles
+                    applicationMetadataOnly: allowsM01LaunchState, registryFiles: registryFiles,
+                    artifactFiles: originalOwner?.configurationArtifactFiles
                 )
             }
             switch receipt.disposition {
@@ -1102,17 +1122,21 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
         }
         let generations = try await currentGenerations(for: scope)
         try await openStore(scope: scope.identity)
-        let planID = UUID()
-        let operation = OperationIdentity(
-            operationID: OperationID(rawValue: UUID()),
-            attemptID: AttemptID(rawValue: planID)
-        )
+        let deadline = try MonotonicDeadline.after(nanoseconds: 60_000_000_000, using: clock)
+        let operation: OperationIdentity
+        if let owner = artifactReader as? ArtifactsRepository {
+            guard owner.belongs(to: store) else { throw ConfigurationRepositoryFailure.stale(scope: scope.identity) }
+            operation = try await owner.configurationImportOperation(
+                for: file, scope: scope, generations: generations, deadline: deadline)
+        } else {
+            operation = OperationIdentity(operationID: OperationID(rawValue: UUID()), attemptID: AttemptID(rawValue: UUID()))
+        }
+        let planID = operation.attemptID.rawValue
         let current = try await currentSnapshot(
             scope: scope,
             generations: generations,
             operation: operation.operationID
         )
-        let deadline = try MonotonicDeadline.after(nanoseconds: 60_000_000_000, using: clock)
         let request = try ConfigurationArtifactReadRequest(
             artifact: file,
             operation: operation,

@@ -1,6 +1,6 @@
 import Foundation
 
-private enum ArtifactContractFailure {
+enum ArtifactContractFailure {
     static func make(
         _ code: FailureCode,
         domain: FailureDomain = .artifact,
@@ -236,6 +236,8 @@ public struct AcquisitionSpec: Hashable, Sendable, CustomStringConvertible, Cust
 /// Bounded acquisition policy. It can tighten accepted limits, but cannot raise hard ceilings or
 /// disable redirect, content-integrity or deadline checks.
 public struct AcquisitionPolicy: Hashable, Sendable {
+    static let maximumSupportedRedirects = 5
+
     public let maximumCompressedBytes: UInt64
     public let maximumRedirects: UInt8
     public let maximumElapsedNanoseconds: UInt64
@@ -248,7 +250,7 @@ public struct AcquisitionPolicy: Hashable, Sendable {
         httpOriginConsent: HTTPOriginConsent? = nil
     ) throws {
         guard (1...ArchivePolicy.maximumCompressedInputBytes).contains(maximumCompressedBytes),
-              maximumRedirects <= 5,
+              maximumRedirects <= Self.maximumSupportedRedirects,
               (1...1_200_000_000_000).contains(maximumElapsedNanoseconds) else {
             throw ArtifactContractFailure.invalid()
         }
@@ -1092,7 +1094,7 @@ public struct SigningArtifact: Hashable, Sendable, CustomStringConvertible, Cust
         verificationReport: VerificationReport?
     ) throws {
         guard id.contentDigest.digest == artifact.id.digest.digest,
-              artifact.manifestID == inputManifestID,
+              artifact.manifestID != nil,
               !profileBindings.isEmpty,
               Set(profileBindings.map(\.targetPath)).count == profileBindings.count,
               verificationReport.map({
