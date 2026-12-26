@@ -502,6 +502,14 @@ repaired M10 proxy. The original pinned proxy conflicts with cellular refresh. K
 separate evidence. Require live pairing, exact peer and service checks, interruption and reboot recovery for each
 combination. No auto-enable, silent VPN replacement or paid tunnel entitlement. DEP-038 covers external use only.
 
+**Guided WireGuard setup amendment.** Use the WireGuard app’s tunnel editor to generate the client
+key pair. The user supplies its public key to the selected byStore installation. M10 supplies the
+proxy public key, loopback endpoint and local IPv4 tunnel fields for the editor. Each app keeps its
+own private key. This public exchange requires no encrypted private-key export, recipient registration
+or bundled configuration. The user saves and activates the tunnel. Keep explicit SET-024, existing
+LocalDevVPN support and independent Wi-Fi and cellular qualification. Existing protection requirements
+continue to apply to sensitive data.
+
 **Rationale / evidence boundary:** LocalDevVPN provider reflects IPv4 packets; its callback delay and utun/TCP
 heuristics do not prove authenticated device service readiness.
 

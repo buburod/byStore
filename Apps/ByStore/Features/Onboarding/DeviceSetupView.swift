@@ -125,8 +125,10 @@ struct DeviceSetupView: View {
                     Button("Open LocalDevVPN Setup") { model.openVPNSetup() }
                         .disabled(model.busy)
                 }
-                Text("If you already use LocalDevVPN, keep it. Otherwise, install WireGuard and import the trusted local tunnel configuration for this device. Keep the file private.")
-                Text("For WireGuard, connect to Wi-Fi, enable the compatibility proxy in settings and activate only this tunnel. Check pairing and the required service again after a restart or network change.")
+                Text("Keep using LocalDevVPN if you already have it. For WireGuard, connect to Wi-Fi and enable the compatibility proxy in byStore.")
+                Text("Create a tunnel from scratch in WireGuard and generate its key pair. Copy its Public Key for byStore setup, then add a peer in WireGuard with byStore’s public key and local settings.")
+                    .font(.footnote)
+                Text("Activate the WireGuard tunnel and return here to check pairing and the requested service.")
                     .font(.footnote)
             }
             Text("Return here to check the selected device service after changing the connection.")
