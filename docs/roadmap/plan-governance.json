@@ -205248,6 +205248,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0022-P148-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0022",
+      "result": "PASS",
+      "revision": "a88030b6d81ef906d6a7a642f4970c1d2480fc7bd2cf9194b14de753e87bb5aa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0022",
+      "evidence_id": "BST-DEV-0022-P148-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed the real bounded Bonjour workflow with a controlled same-peer service, M02 explicit override before the verified retained port and canonical default, exact current M10 route and owner snapshots, and one independently authenticated retry. Foreign, expired and unsupported discovery cannot initiate a connection.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/RpPortOverrideAndRetry.swift": "4e9c9c8b50e258ecaa226c376d2d620abd26515ca2740860a0b9c619b07d4851",
+        "Tests/Integration/BSTDEV0022Tests.swift": "f57a44762f3ba2c66994420384c6889412f702b2c9884293e2923b581c341297"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0022/T07",
+          "scope": "685d366c789bb47f1ab8a4d410dc5bfb0dff9bdfa809c705b45b063abda62c7b",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0022-P148-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0022",
+      "result": "PASS",
+      "revision": "a88030b6d81ef906d6a7a642f4970c1d2480fc7bd2cf9194b14de753e87bb5aa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0022",
+      "evidence_id": "BST-DEV-0022-P148-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Verified selected M02 route compatibility, no fallback after submission or ambiguous outcomes, exact original failure identity, bounded discovery and preservation of the first failure if cleanup also fails. Cancellation or changed selection stops an unsubmitted retry without altering retained observations.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/RpPortOverrideAndRetry.swift": "4e9c9c8b50e258ecaa226c376d2d620abd26515ca2740860a0b9c619b07d4851",
+        "Tests/Integration/BSTDEV0022Tests.swift": "f57a44762f3ba2c66994420384c6889412f702b2c9884293e2923b581c341297"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0022/T08",
+          "scope": "95eccbef9ed7a0a17a8872cde5b837a74f89753c1a36f9fc368c417b5ce1a6dd",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0022-P148-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0022",
+      "result": "PASS",
+      "revision": "a88030b6d81ef906d6a7a642f4970c1d2480fc7bd2cf9194b14de753e87bb5aa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0022",
+      "evidence_id": "BST-DEV-0022-P148-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed signer-frozen profile renewal, separate application replacement authorization, exact readback and native service-owner regressions. Port verification admits only a read and cannot issue a mutation lease or replace the original submitted operation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/RpPortOverrideAndRetry.swift": "4e9c9c8b50e258ecaa226c376d2d620abd26515ca2740860a0b9c619b07d4851",
+        "Tests/Integration/BSTDEV0022Tests.swift": "f57a44762f3ba2c66994420384c6889412f702b2c9884293e2923b581c341297"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0022/T09",
+          "scope": "6e007c55076f62375f460f7f5cebee038df0dfff6a18849a1cd4b097a9fc0dac",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
