@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,062 staged task edges** (2570 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 205 DRAFT, 44 READY, 0 IN_PROGRESS, 149 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 205 DRAFT, 43 READY, 0 IN_PROGRESS, 150 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 59 NOT_RUN, 0 IN_PROGRESS, 39 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 39.
 
-42 committed historical positions. 44 tasks are READY. 44 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 43 tasks are READY. 43 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -190,7 +190,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 147 | [BST-DEV-0021](tasks-158-196.md#bst-dev-0021) | [RUN-040](execution.md#run-040) | Remote-server mode | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 148 | [BST-DEV-0022](tasks-158-196.md#bst-dev-0022) | [RUN-040](execution.md#run-040) | RP port override and retry | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 149 | [BST-DEV-0024](tasks-158-196.md#bst-dev-0024) | [RUN-041](execution.md#run-041) | EMProxy WireGuard compatibility | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 150 | [BST-DEV-0025](tasks-158-196.md#bst-dev-0025) | [RUN-041](execution.md#run-041) | Readiness recovery and reconnect | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 150 | [BST-DEV-0025](tasks-158-196.md#bst-dev-0025) | [RUN-041](execution.md#run-041) | Readiness recovery and reconnect | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 151 | [BST-DEV-0026](tasks-158-196.md#bst-dev-0026) | [RUN-041](execution.md#run-041) | AFC artifact upload | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 152 | [BST-IDN-0007](tasks-080-119.md#bst-idn-0007) | [RUN-043](execution.md#run-043) | Certificate reuse | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 153 | [BST-IDN-0003](tasks-080-119.md#bst-idn-0003) | [RUN-044](execution.md#run-044) | Implement authenticated BSTX v1 protected transfer codec | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
@@ -390,7 +390,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 347 | [BST-PRV-0007](tasks-120-157.md#bst-prv-0007) | [RUN-154](execution.md#run-154) | Profile dump/install/remove | M07 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 348 | [BST-DIA-0009](tasks-274-313.md#bst-dia-0009) | [RUN-155](execution.md#run-155) | Profile diagnostics export | M18 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 349 | [BST-VAL-0023](tasks-314-351.md#bst-val-0023) | [RUN-156](execution.md#run-156) | Budget, cellular and notification regressions | M14 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | WAITING | N/A | N/A |
-| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | N/A | N/A | N/A |
+| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 351 | [BST-BAK-0004](tasks-197-233.md#bst-bak-0004) | [RUN-158](execution.md#run-158) | Implement isolated helper launch and foreground continuation | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | N/A | WAITING |
 | 352 | [BST-BAK-0008](tasks-234-273.md#bst-bak-0008) | [RUN-159](execution.md#run-159) | App-data manual backup | M12 | DRAFT | BLOCKED | false | 8 | NOT_RUN | N/A | WAITING | N/A |
 | 353 | [BST-BAK-0011](tasks-234-273.md#bst-bak-0011) | [RUN-159](execution.md#run-159) | Manual app-data restore | M12 | DRAFT | BLOCKED | false | 7 | NOT_RUN | N/A | WAITING | N/A |

@@ -207959,6 +207959,84 @@
           "generation": 25
         }
       ]
+    },
+    "BST-DEV-0025-P150-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0025",
+      "result": "PASS",
+      "revision": "d51bc0668c6d759b3d951450d25e758da396aec9a217e60ddcb4c4cc04a1c641",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0025",
+      "evidence_id": "BST-DEV-0025-P150-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Composed the current recovery workflow with the actual retained native owner and a controlled in-flight borrow. Its original route generation closed and the late result became stale before the new connection. Verified native allocator and scoped pairing owner regressions.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/ReadinessRecoveryAndReconnect.swift": "1ee075770f84372dc2d5d1abdefc53bb2abaef7d0afbc39c84bb84d0ef66c2f6",
+        "Tests/Integration/BSTDEV0025Tests.swift": "271bd7d07e75294770eafd4279d541303c3f4ccbdcb933915eeddd064948c07f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0025/T07",
+          "scope": "4975e85da7d7c0ce1be1ffd3ddb21df45ff2d51df1dcb9de98ec9382aee3ddf9",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0025-P150-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0025",
+      "result": "PASS",
+      "revision": "d51bc0668c6d759b3d951450d25e758da396aec9a217e60ddcb4c4cc04a1c641",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0025",
+      "evidence_id": "BST-DEV-0025-P150-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed explicit retry, skip and cancellation, deadline and storage tests. Verified exact original device, attempt and parent/request scope, selected route/protocol/artifact and exact independently verified service capability under SET-032. A foreign reply cannot close work; cleanup retains the primary failure.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/ReadinessRecoveryAndReconnect.swift": "1ee075770f84372dc2d5d1abdefc53bb2abaef7d0afbc39c84bb84d0ef66c2f6",
+        "Tests/Integration/BSTDEV0025Tests.swift": "271bd7d07e75294770eafd4279d541303c3f4ccbdcb933915eeddd064948c07f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0025/T08",
+          "scope": "e21a472ff919228cd53678da8737152f179c2862fc3490a3caf39ab78499e622",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0025-P150-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0025",
+      "result": "PASS",
+      "revision": "d51bc0668c6d759b3d951450d25e758da396aec9a217e60ddcb4c4cc04a1c641",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0025",
+      "evidence_id": "BST-DEV-0025-P150-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Submitted and partial original effects use exact journal recovery identity. A new effect appearing during reconnect retires only that candidate and returns to the original owner for reconciliation. Verified complete/partial readback and separate normal renewal/full replacement semantics.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/ReadinessRecoveryAndReconnect.swift": "1ee075770f84372dc2d5d1abdefc53bb2abaef7d0afbc39c84bb84d0ef66c2f6",
+        "Tests/Integration/BSTDEV0025Tests.swift": "271bd7d07e75294770eafd4279d541303c3f4ccbdcb933915eeddd064948c07f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0025/T09",
+          "scope": "5c3e7de36945651a2e80f16c6f2339f5a5906aab73f7e385852dc87f1e835ee9",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
