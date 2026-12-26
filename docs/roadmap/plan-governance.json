@@ -204936,6 +204936,84 @@
           "generation": 5
         }
       ]
+    },
+    "BST-DEV-0009-P144-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0009",
+      "result": "PASS",
+      "revision": "999a726760f1ddfae3c028c4fbacfa5fad0e68ca5986bf58e26b8e7c0e6f3747",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0009",
+      "evidence_id": "BST-DEV-0009-P144-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native ABI, controlled loopback and owner regressions.",
+      "observation": "Verified the exact BoringTun 0.7.1 fixture ABI and its current macOS SDK 27.3 link. Real loopback passed with matching and wrong peers, correct packet reflection and teardown. Exact adapter tests passed disabled and unavailable admission, per-install key borrowing, malformed datagram and allocator/failure checks.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/ExternalRoutes/EMProxyAdapter.swift": "55b30948cb201d9078eb970faf250495a2f6b0484432ae000532b45d48d641ff",
+        "Tests/Integration/BSTDEV0009Tests.swift": "a8fba16fd0afd6816c89b41b4e54d9cadc8b0558c345f4f668eefa775dcfeea4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0009/T07",
+          "scope": "fb04aada2ebe6fe0a5b7653a68dd8c3af0ad21724a9f65e8195f4305993b39fa",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0009-P144-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0009",
+      "result": "PASS",
+      "revision": "999a726760f1ddfae3c028c4fbacfa5fad0e68ca5986bf58e26b8e7c0e6f3747",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0009",
+      "evidence_id": "BST-DEV-0009-P144-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native ABI, controlled loopback and owner regressions.",
+      "observation": "Executed exact M10 native lifetime, current typed route and stale/cancel guards, M17 owner persistence, and operation identity, exact installed-slot readback and unknown-effect recovery suites. The optional loopback submission produces no device-service authority.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/ExternalRoutes/EMProxyAdapter.swift": "55b30948cb201d9078eb970faf250495a2f6b0484432ae000532b45d48d641ff",
+        "Tests/Integration/BSTDEV0009Tests.swift": "a8fba16fd0afd6816c89b41b4e54d9cadc8b0558c345f4f668eefa775dcfeea4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0009/T08",
+          "scope": "78b8710cc58aa9d3d487e4ee6380ad9ec4affe18cbe57ae7e9e88f21d2654b87",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0009-P144-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0009",
+      "result": "PASS",
+      "revision": "999a726760f1ddfae3c028c4fbacfa5fad0e68ca5986bf58e26b8e7c0e6f3747",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0009",
+      "evidence_id": "BST-DEV-0009-P144-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native ABI, controlled loopback and owner regressions.",
+      "observation": "Executed signer-frozen profile renewal, separate application replacement authorization, and complete and partial exact profile UUID/digest readback. Released or stale route authority cannot provide a signing or installation observation.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/ExternalRoutes/EMProxyAdapter.swift": "55b30948cb201d9078eb970faf250495a2f6b0484432ae000532b45d48d641ff",
+        "Tests/Integration/BSTDEV0009Tests.swift": "a8fba16fd0afd6816c89b41b4e54d9cadc8b0558c345f4f668eefa775dcfeea4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0009/T09",
+          "scope": "a99e19ee3a574aff345e7eacf6f52428b7331318092772525ead541273df909a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
