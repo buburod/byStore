@@ -29,13 +29,14 @@
 #include <new>
 #include <memory>
 #include <atomic>
+#include <charconv>
 #include <stdexcept>
 #include <openssl/crypto.h>
 #include <openssl/sha.h>
 
 using namespace rppairing;
 
-static int g_debug_level = 0;
+static std::atomic<int> g_debug_level{0};
 
 #if defined(RPPAIRING_TESTING)
 static std::atomic<int> g_test_abi_exception{0};
@@ -51,7 +52,7 @@ static void maybe_throw_test_abi_exception() {
 static void maybe_throw_test_abi_exception() {}
 #endif
 
-#define LOG_DEBUG(msg) do { if (g_debug_level > 0) std::cout << "[librppairing] " << msg << std::endl; } while(0)
+#define LOG_DEBUG(msg) do { if (g_debug_level.load(std::memory_order_relaxed) > 0) std::cout << "[librppairing] " << msg << std::endl; } while(0)
 
 struct rppairing_client_s {
     Transport transport;
@@ -67,12 +68,14 @@ struct rppairing_client_s {
     bool has_pairing_context;
     bool has_pairing_result;
     bool pairing_started;
+    bool listener_dispatched;
     rppairing_pairing_context_t pairing_context;
     rppairing_pairing_result_t pairing_result;
 
     rppairing_client_s()
         : port(0), sequence_number(0), encrypted_sequence_number(0), is_paired(false),
           has_pairing_context(false), has_pairing_result(false), pairing_started(false),
+          listener_dispatched(false),
           pairing_context{}, pairing_result{} {}
 };
 
@@ -468,6 +471,7 @@ struct PairingJsonValue {
     enum class Kind { nullValue, boolean, number, string, array, object } kind = Kind::nullValue;
     bool boolean_value = false;
     std::string string_value;
+    std::string number_value;
     std::vector<PairingJsonValue> array_values;
     std::vector<std::pair<std::string, PairingJsonValue>> object_values;
 };
@@ -597,7 +601,7 @@ private:
         return false;
     }
 
-    bool parse_number() {
+    bool parse_number(std::string& value) {
         const size_t start = offset_;
         if (input_[offset_] == '-') ++offset_;
         if (offset_ >= input_.size()) return false;
@@ -621,7 +625,8 @@ private:
             while (offset_ < input_.size() && input_[offset_] >= '0' && input_[offset_] <= '9') ++offset_;
             if (offset_ == exponent) return false;
         }
-        return offset_ > start;
+        value.assign(input_, start, offset_ - start);
+        return true;
     }
 
     bool parse_value(PairingJsonValue& value, size_t depth) {
@@ -642,7 +647,10 @@ private:
             offset_ += 5; value.kind = PairingJsonValue::Kind::boolean; value.boolean_value = false; return true;
         }
         if (c == 'n' && input_.compare(offset_, 4, "null") == 0) { offset_ += 4; value.kind = PairingJsonValue::Kind::nullValue; return true; }
-        if (c == '-' || (c >= '0' && c <= '9')) { value.kind = PairingJsonValue::Kind::number; return parse_number(); }
+        if (c == '-' || (c >= '0' && c <= '9')) {
+            value.kind = PairingJsonValue::Kind::number;
+            return parse_number(value.number_value);
+        }
         return false;
     }
 
@@ -770,28 +778,55 @@ static bool parse_pairing_handshake_ack(const std::string& json) {
            handshake && handshake->kind == PairingJsonValue::Kind::object && acknowledgement;
 }
 
-// The encrypted tunnel listener is outside this pairing correction (BST-DEV-0030).
-static std::string extract_tunnel_field_legacy(const std::string& json, const std::string& field) {
-    size_t pos = json.find("\"" + field + "\"");
-    if (pos == std::string::npos) return "";
-    pos = json.find(":", pos);
-    if (pos == std::string::npos) return "";
-    pos = json.find("\"", pos);
-    if (pos == std::string::npos) return "";
-    size_t end = pos + 1;
-    while (end < json.size()) {
-        if (json[end] == '\"' && json[end - 1] != '\\') break;
-        end++;
+// Parse only the encrypted reply envelope for the listener request.
+static bool decode_listener_envelope(const std::string& json, std::vector<uint8_t>& ciphertext) {
+    PairingJsonValue root;
+    if (!PairingJsonParser(json).parse(root) || pairing_json_member(root, "event")) return false;
+    const auto* message = pairing_json_member(root, "message");
+    const auto* encrypted = message ? pairing_json_member(*message, "streamEncrypted") : nullptr;
+    const auto* payload = encrypted ? pairing_json_member(*encrypted, "_0") : nullptr;
+    return message && message->object_values.size() == 1 && encrypted &&
+           encrypted->object_values.size() == 1 && payload && payload->kind == PairingJsonValue::Kind::string &&
+           strict_base64_decode(payload->string_value, ciphertext);
+}
+
+static uint16_t parse_listener_port(const std::string& json) {
+    PairingJsonValue root;
+    if (!PairingJsonParser(json).parse(root)) return 0;
+    const auto* response = pairing_json_member(root, "response");
+    const auto* variant = response ? pairing_json_member(*response, "_1") : nullptr;
+    if (!variant) return 0;
+
+    // The pinned receiver accepts a listener reply under createListener or in the response variant itself.
+    const auto contains_port = [](const PairingJsonValue& value) {
+        return pairing_json_member(value, "port") || pairing_json_member(value, "listenerPort");
+    };
+    const auto* listener = pairing_json_member(*variant, "createListener");
+    if (listener && contains_port(*variant)) return 0;
+    if (!listener) listener = variant;
+    if (const auto* payload = pairing_json_member(*listener, "_0")) {
+        if (contains_port(*listener)) return 0;
+        listener = payload;
     }
-    if (end >= json.size()) return "";
-    std::string val = json.substr(pos + 1, end - pos - 1);
-    std::string clean;
-    for (size_t i = 0; i < val.size(); ++i) {
-        if (val[i] == '\\' && i + 1 < val.size() &&
-            (val[i + 1] == '/' || val[i + 1] == '\\' || val[i + 1] == '\"')) clean += val[++i];
-        else clean += val[i];
-    }
-    return clean;
+
+    const auto* port = pairing_json_member(*listener, "port");
+    const auto* alias = pairing_json_member(*listener, "listenerPort");
+    if (port && alias) return 0;
+    if (!port) port = alias;
+    if (!port || port->kind != PairingJsonValue::Kind::number) return 0;
+
+    uint32_t value = 0;
+    const auto& text = port->number_value;
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
+        value == 0 || value > std::numeric_limits<uint16_t>::max()) return 0;
+    return static_cast<uint16_t>(value);
+}
+
+static rppairing_error_t retire_listener_attempt(rppairing_client_s* client, rppairing_error_t failure) {
+    client->transport.disconnect();
+    reset_pairing_output(client);
+    return failure;
 }
 
 #if defined(RPPAIRING_ENABLE_TEST_FIXTURES)
@@ -832,7 +867,7 @@ static bool valid_setup_test_device_info(const PairingSetupTestDeviceInfo *info)
 extern "C" {
 
 void rppairing_set_debug_level(int level) try {
-    g_debug_level = level;
+    g_debug_level.store(level, std::memory_order_relaxed);
 } catch (...) { return; }
 
 rppairing_error_t rppairing_client_new(const char *device_host, uint16_t port, const char *hostname, rppairing_client_t *client) try {
@@ -863,6 +898,8 @@ void rppairing_client_free(rppairing_client_t client) try {
 rppairing_error_t rppairing_get_encryption_key(rppairing_client_t client, uint8_t *key_buf, size_t *key_len) try {
     if (!client || !key_buf || !key_len) return RPPAIRING_E_INVALID_ARG;
     if (client->encryption_key.empty()) return RPPAIRING_E_NOT_FOUND;
+    if (!client->has_pairing_context) return RPPAIRING_E_VERIFY_FAILED;
+    if (remaining_timeout_ms(client->pairing_context, 1) == 0) return RPPAIRING_E_TIMEOUT;
     if (*key_len < client->encryption_key.size()) return RPPAIRING_E_INVALID_ARG;
 
     std::memcpy(key_buf, client->encryption_key.data(), client->encryption_key.size());
@@ -1388,84 +1425,77 @@ rppairing_error_t rppairing_connect(
 rppairing_error_t rppairing_create_tunnel_listener(rppairing_client_t client, uint16_t *tunnel_port) try {
     if (tunnel_port) *tunnel_port = 0;
     if (!client || !tunnel_port) return RPPAIRING_E_INVALID_ARG;
-    if (!client->is_paired || client->encryption_key.empty()) return RPPAIRING_E_VERIFY_FAILED;
-
-    std::string key_b64 = Crypto::base64_encode(client->encryption_key.data(), client->encryption_key.size());
-    std::ostringstream oss;
-    oss << "{\"request\":{\"_0\":{\"createListener\":{\"key\":\"" << key_b64 << "\",\"transportProtocolType\":\"tcp\"}}}}";
-    std::string req_json = oss.str();
-
-    // Encrypt with client_key using 0-based encrypted sequence number
-    uint8_t nonce[12] = {0};
-    for (int i = 0; i < 8; ++i) {
-        nonce[i] = static_cast<uint8_t>((client->encrypted_sequence_number >> (i * 8)) & 0xFF);
+    if (!client->has_pairing_context || !client->has_pairing_result ||
+        !client->pairing_result.peer_key_authenticated || !client->is_paired ||
+        client->encryption_key.size() != 32 || client->client_key.size() != 32 || client->server_key.size() != 32) {
+        return RPPAIRING_E_VERIFY_FAILED;
     }
+    if (client->listener_dispatched) return RPPAIRING_E_INVALID_ARG;
+    constexpr int kListenerTimeoutMs = 15000;
+    if (remaining_timeout_ms(client->pairing_context, kListenerTimeoutMs) == 0) return RPPAIRING_E_TIMEOUT;
 
-    std::vector<uint8_t> ct;
-    if (!Crypto::chacha20_poly1305_encrypt(client->client_key.data(), nonce, NULL, 0, reinterpret_cast<const uint8_t*>(req_json.data()), req_json.size(), ct)) {
-        LOG_DEBUG("[RPPairing] create_tunnel_listener: encryption failed");
+    std::ostringstream request;
+    request << R"({"request":{"_0":{"createListener":{"key":")"
+            << Crypto::base64_encode(client->encryption_key.data(), client->encryption_key.size())
+            << R"(","transportProtocolType":"tcp"}}}})";
+    const std::string plaintext = request.str();
+
+    uint8_t nonce[12] = {};
+    for (size_t index = 0; index < 8; ++index) {
+        nonce[index] = static_cast<uint8_t>(client->encrypted_sequence_number >> (index * 8));
+    }
+    std::vector<uint8_t> ciphertext;
+    if (!Crypto::chacha20_poly1305_encrypt(client->client_key.data(), nonce, nullptr, 0,
+            reinterpret_cast<const uint8_t*>(plaintext.data()), plaintext.size(), ciphertext)) {
         return RPPAIRING_E_CRYPTO_ERROR;
     }
+    std::ostringstream envelope;
+    envelope << R"({"message":{"streamEncrypted":{"_0":")"
+             << Crypto::base64_encode(ciphertext.data(), ciphertext.size())
+             << R"("}},"originatedBy":"host","sequenceNumber":)" << client->sequence_number << "}";
+    const std::string frame = envelope.str();
 
-    std::string ct_b64 = Crypto::base64_encode(ct.data(), ct.size());
-    uint64_t seq = client->sequence_number++;
-    std::ostringstream env_oss;
-    env_oss << "{\"message\":{\"streamEncrypted\":{\"_0\":\"" << ct_b64 << "\"}},\"originatedBy\":\"host\",\"sequenceNumber\":" << seq << "}";
-
-    LOG_DEBUG("[RPPairing] create_tunnel_listener: sending encrypted createListener frame (seq " << seq << ")...");
-    if (!client->transport.send_message(env_oss.str())) {
-        LOG_DEBUG("[RPPairing] create_tunnel_listener: send_message failed");
-        return RPPAIRING_E_CONN_FAILED;
+    const int timeout = remaining_timeout_ms(client->pairing_context, kListenerTimeoutMs);
+    if (timeout == 0) return RPPAIRING_E_TIMEOUT;
+    // Once dispatched, this operation cannot reuse the same connection for another listener request.
+    client->listener_dispatched = true;
+    if (!client->transport.send_message(frame, timeout)) {
+        const auto failure = remaining_timeout_ms(client->pairing_context, 1) == 0
+            ? RPPAIRING_E_TIMEOUT : RPPAIRING_E_CONN_FAILED;
+        return retire_listener_attempt(client, failure);
     }
 
-    std::string resp_json;
-    if (!client->transport.recv_message(resp_json, 15000)) {
-        LOG_DEBUG("[RPPairing] create_tunnel_listener: recv_message failed or timed out");
-        return RPPAIRING_E_CONN_FAILED;
+    std::string response;
+    const auto received = receive_pairing_message(client, response, kListenerTimeoutMs);
+    if (received != RPPAIRING_E_SUCCESS) return retire_listener_attempt(client, received);
+    std::vector<uint8_t> response_ciphertext;
+    if (!decode_listener_envelope(response, response_ciphertext)) {
+        return retire_listener_attempt(client, RPPAIRING_E_MALFORMED_MESSAGE);
     }
-    LOG_DEBUG("[RPPairing] create_tunnel_listener response: " << resp_json);
-
-    std::string enc_resp_b64 = extract_tunnel_field_legacy(resp_json, "_0");
-    if (enc_resp_b64.empty()) {
-        LOG_DEBUG("[RPPairing] create_tunnel_listener: missing _0 field in response");
-        return RPPAIRING_E_TUNNEL_FAILED;
+    std::vector<uint8_t> response_plaintext;
+    if (!Crypto::chacha20_poly1305_decrypt(client->server_key.data(), nonce, nullptr, 0,
+            response_ciphertext.data(), response_ciphertext.size(), response_plaintext)) {
+        return retire_listener_attempt(client, RPPAIRING_E_CRYPTO_ERROR);
     }
-
-    std::vector<uint8_t> enc_resp_ct;
-    Crypto::base64_decode(enc_resp_b64, enc_resp_ct);
-
-    std::vector<uint8_t> pt_resp;
-    if (!Crypto::chacha20_poly1305_decrypt(client->server_key.data(), nonce, NULL, 0, enc_resp_ct.data(), enc_resp_ct.size(), pt_resp)) {
-        LOG_DEBUG("[RPPairing] create_tunnel_listener: decryption failed");
-        return RPPAIRING_E_CRYPTO_ERROR;
+    const std::string payload(response_plaintext.begin(), response_plaintext.end());
+    const uint16_t port = parse_listener_port(payload);
+    if (port == 0) return retire_listener_attempt(client, RPPAIRING_E_MALFORMED_MESSAGE);
+    if (remaining_timeout_ms(client->pairing_context, 1) == 0) {
+        return retire_listener_attempt(client, RPPAIRING_E_TIMEOUT);
     }
 
-    client->encrypted_sequence_number++;
-
-    std::string dec_json(reinterpret_cast<const char*>(pt_resp.data()), pt_resp.size());
-    LOG_DEBUG("[RPPairing] create_tunnel_listener decrypted response: " << dec_json);
-
-    size_t p_pos = dec_json.find("\"port\":");
-    if (p_pos == std::string::npos) p_pos = dec_json.find("\"port\" :");
-    if (p_pos == std::string::npos) return RPPAIRING_E_TUNNEL_FAILED;
-    p_pos = dec_json.find(":", p_pos);
-    while (p_pos < dec_json.size() && (dec_json[p_pos] == ':' || dec_json[p_pos] == ' ' || dec_json[p_pos] == '\t')) p_pos++;
-    size_t p_end = p_pos;
-    while (p_end < dec_json.size() && (dec_json[p_end] >= '0' && dec_json[p_end] <= '9')) p_end++;
-
-    if (p_end == p_pos) return RPPAIRING_E_TUNNEL_FAILED;
-    uint32_t port_value = 0;
-    for (size_t index = p_pos; index < p_end; ++index) {
-        const uint32_t digit = static_cast<uint32_t>(dec_json[index] - '0');
-        if (port_value > (UINT16_MAX - digit) / 10) return RPPAIRING_E_MALFORMED_MESSAGE;
-        port_value = port_value * 10 + digit;
-    }
-    if (port_value == 0) return RPPAIRING_E_MALFORMED_MESSAGE;
-    const uint16_t port_num = static_cast<uint16_t>(port_value);
-    *tunnel_port = port_num;
-    LOG_DEBUG("Tunnel listener created on device port: " << port_num);
+    ++client->sequence_number;
+    ++client->encrypted_sequence_number;
+    LOG_DEBUG("Tunnel listener reply accepted");
+    *tunnel_port = port;
     return RPPAIRING_E_SUCCESS;
-} catch (const std::bad_alloc&) { return RPPAIRING_E_UNAVAILABLE; } catch (...) { return RPPAIRING_E_UNKNOWN_ERROR; }
+} catch (const std::bad_alloc&) {
+    return client && client->listener_dispatched
+        ? retire_listener_attempt(client, RPPAIRING_E_UNAVAILABLE) : RPPAIRING_E_UNAVAILABLE;
+} catch (...) {
+    return client && client->listener_dispatched
+        ? retire_listener_attempt(client, RPPAIRING_E_UNKNOWN_ERROR) : RPPAIRING_E_UNKNOWN_ERROR;
+}
 
 rppairing_error_t rppairing_tunnel_connect(
     const char *device_host,

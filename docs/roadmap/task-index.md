@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,062 staged task edges** (2570 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 206 DRAFT, 50 READY, 0 IN_PROGRESS, 142 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 206 DRAFT, 49 READY, 0 IN_PROGRESS, 143 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 59 NOT_RUN, 0 IN_PROGRESS, 39 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 39.
 
-42 committed historical positions. 50 tasks are READY. 50 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 49 tasks are READY. 49 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -183,7 +183,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 140 | [BST-DEV-0020](tasks-158-196.md#bst-dev-0020) | [RUN-038](execution.md#run-038) | Local route override | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 141 | [BST-DEV-0004](tasks-158-196.md#bst-dev-0004) | [RUN-039](execution.md#run-039) | Complete residual native pairing scope and generation policy | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 142 | [BST-DEV-0005](tasks-158-196.md#bst-dev-0005) | [RUN-039](execution.md#run-039) | Expose installed-app and profile readback through exact FFI | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
-| 143 | [BST-DEV-0008](tasks-158-196.md#bst-dev-0008) | [RUN-039](execution.md#run-039) | Repair and qualify RemotePairingKit native path | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
+| 143 | [BST-DEV-0008](tasks-158-196.md#bst-dev-0008) | [RUN-039](execution.md#run-039) | Repair and qualify RemotePairingKit native path | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 144 | [BST-DEV-0009](tasks-158-196.md#bst-dev-0009) | [RUN-039](execution.md#run-039) | Repair and qualify optional EMProxy product | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 145 | [BST-DEV-0017](tasks-158-196.md#bst-dev-0017) | [RUN-040](execution.md#run-040) | Device identity lookup | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 146 | [BST-DEV-0019](tasks-158-196.md#bst-dev-0019) | [RUN-040](execution.md#run-040) | External LocalDevVPN setup | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -319,7 +319,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 276 | [BST-WGT-0009](tasks-274-313.md#bst-wgt-0009) | [RUN-108](execution.md#run-108) | Deliver the separate tvOS Top Shelf projection target | M16 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | WAITING |
 | 277 | [BST-DEV-0033](tasks-197-233.md#bst-dev-0033) | [RUN-109](execution.md#run-109) | Repair C AFC/proxy errors, framing and lifetime | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 278 | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [RUN-110](execution.md#run-110) | Repair and qualify explicit libimobiledevice backend | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
-| 279 | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [RUN-111](execution.md#run-111) | Qualify optional C/OpenSSL licensing and relink deliverables | M01 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | N/A | WAITING |
+| 279 | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [RUN-111](execution.md#run-111) | Qualify optional C/OpenSSL licensing and relink deliverables | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
 | 280 | [BST-ACC-0013](tasks-039-079.md#bst-acc-0013) | [RUN-112](execution.md#run-112) | Qualify SRP arithmetic, canonical inputs and SPD integrity assumptions | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
 | 281 | [BST-POR-0010](tasks-080-119.md#bst-por-0010) | [RUN-201](execution.md#run-201) | Adapt remaining scoped Developer Portal mutations | M05 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 282 | [BST-POR-0002](tasks-080-119.md#bst-por-0002) | [RUN-115](execution.md#run-115) | Device registration | M05 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -411,7 +411,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 369 | [BST-VAL-0029](tasks-314-351.md#bst-val-0029) | [RUN-167](execution.md#run-167) | Qualify G03: Anisette | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 370 | [BST-APP-0045](tasks-001-038.md#bst-app-0045) | [RUN-168](execution.md#run-168) | Bind the optional C device backend without automatic fallback | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
-| 371 | [BST-APP-0046](tasks-001-038.md#bst-app-0046) | [RUN-168](execution.md#run-168) | Bind the optional RemotePairingKit cell without automatic fallback | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 371 | [BST-APP-0046](tasks-001-038.md#bst-app-0046) | [RUN-168](execution.md#run-168) | Bind the optional RemotePairingKit cell without automatic fallback | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | PENDING_CODE | N/A |
 | 372 | [BST-APP-0047](tasks-001-038.md#bst-app-0047) | [RUN-168](execution.md#run-168) | Bind the optional EMProxy route without replacing peer proof | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 373 | [BST-VAL-0031](tasks-314-351.md#bst-val-0031) | [RUN-169](execution.md#run-169) | Qualify G05: Route and pairing | M10 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 374 | [BST-VAL-0028](tasks-314-351.md#bst-val-0028) | [RUN-170](execution.md#run-170) | Qualify G02: Account/Apple services | M03 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |

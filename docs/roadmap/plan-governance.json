@@ -204684,6 +204684,258 @@
           "generation": 24
         }
       ]
+    },
+    "BST-DEV-0008-P143-WWRG85M2-BST-DEV-0008-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0008",
+      "result": "PASS",
+      "revision": "302e49a956f2e4797ce83bd1c427325ccd1cdfa6088fad113d23881a4bddac29",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0008",
+      "evidence_id": "BST-DEV-0008-P143-WWRG85M2-BST-DEV-0008-T07",
+      "method": "Current host XCTest and controlled native fixtures on the approved Xcode 27.3 toolchain.",
+      "observation": "Verified 29 matching exports and exact C prototypes across three arm64 slices. The local host tests exercised the optional listener, exact allocator and owner lifetime, bounded inputs, invalid peer and reply outcomes, TLS and teardown with ASan, UBSan and TSan.",
+      "sha256": {
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "a911f793d979df416d8431db322022a0337ff29a6b913dc6d4f0ffaee2187e44",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "02a48a9c943ad0775d56234dc8f73d43d6d6f13e9f7d7e9a623182a30d84f311",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "9ce987500256de5fb165a0634326c09da22e0e325e5a50009c5e3c0fa4895864",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "3f756636c4259677343983b2a03dc29555c5aa8bbfc7c8e5f721beade7dc6489",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0008Tests.swift": "b3d7d5917211bba33048222ab767131a5bbbf6f7d2b8982c3254a513b6502ce1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0008/T07",
+          "scope": "1b26e322af9c3dcd21000d596816fb61a365485ec72d413eb004c13bc920fbf5",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0008-P143-WWRG85M2-BST-DEV-0008-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0008",
+      "result": "PASS",
+      "revision": "302e49a956f2e4797ce83bd1c427325ccd1cdfa6088fad113d23881a4bddac29",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0008",
+      "evidence_id": "BST-DEV-0008-P143-WWRG85M2-BST-DEV-0008-T08",
+      "method": "Current host XCTest and controlled native fixtures on the approved Xcode 27.3 toolchain.",
+      "observation": "Executed current M10 scoped native borrows, retained pairing and committed/unknown owner outcomes, exact installed-slot evidence after lost acknowledgement, and the original-operation journal and recovery regressions. Uncertain native listener dispatch is non-replayable.",
+      "sha256": {
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "a911f793d979df416d8431db322022a0337ff29a6b913dc6d4f0ffaee2187e44",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "02a48a9c943ad0775d56234dc8f73d43d6d6f13e9f7d7e9a623182a30d84f311",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "9ce987500256de5fb165a0634326c09da22e0e325e5a50009c5e3c0fa4895864",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "3f756636c4259677343983b2a03dc29555c5aa8bbfc7c8e5f721beade7dc6489",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0008Tests.swift": "b3d7d5917211bba33048222ab767131a5bbbf6f7d2b8982c3254a513b6502ce1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0008/T08",
+          "scope": "6cd2a4d8085130c7e7ebcdac611fe2f9bb874778b7aa574aa6ea7635d547a144",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0008-P143-WWRG85M2-BST-DEV-0008-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0008",
+      "result": "PASS",
+      "revision": "302e49a956f2e4797ce83bd1c427325ccd1cdfa6088fad113d23881a4bddac29",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0008",
+      "evidence_id": "BST-DEV-0008-P143-WWRG85M2-BST-DEV-0008-T09",
+      "method": "Current host XCTest and controlled native fixtures on the approved Xcode 27.3 toolchain.",
+      "observation": "Executed current signer-frozen renewal, normal profile-only command admission, separate explicitly scoped application-replacement authorization, and complete and partial independent profile UUID/container-digest readback. Fixtures grant no optional device capability.",
+      "sha256": {
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "a911f793d979df416d8431db322022a0337ff29a6b913dc6d4f0ffaee2187e44",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "02a48a9c943ad0775d56234dc8f73d43d6d6f13e9f7d7e9a623182a30d84f311",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "9ce987500256de5fb165a0634326c09da22e0e325e5a50009c5e3c0fa4895864",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "3f756636c4259677343983b2a03dc29555c5aa8bbfc7c8e5f721beade7dc6489",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0008Tests.swift": "b3d7d5917211bba33048222ab767131a5bbbf6f7d2b8982c3254a513b6502ce1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0008/T09",
+          "scope": "88b00dfc75666a6c17eb0c0e90c86eb6848ab93654fb57d77f71367b2f0a4524",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0029-P143-WWRG85M2-BST-DEV-0029-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-DEV-0029",
+      "result": "PASS",
+      "revision": "6e4ca8887f84da6913d570bd8f462c48e5bc56f14d06ccc355cf39f2fb80ca8c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0029",
+      "evidence_id": "BST-DEV-0029-P143-WWRG85M2-BST-DEV-0029-LOCAL-SCOPED",
+      "method": "Current host XCTest and controlled native fixtures on the approved Xcode 27.3 toolchain.",
+      "observation": "Both exact predecessor XCTest cases passed, including 335 native assertions for peer proof, pair-state and record validation with configured sanitizers.",
+      "sha256": {
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "Dependencies/RemotePairingKit/Package.swift": "4ab6b23b6ef59fda4c5ae6001574362b697d4882d396de4bdd93231e9eeb2dab",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "a911f793d979df416d8431db322022a0337ff29a6b913dc6d4f0ffaee2187e44",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_file.h": "7db620b1eda08af25facdfb225a594eb5d359394e137062753b488ea81f5c02f",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_types.h": "5357236cfd0738ca36cf1aa1603d607593bc3f7db4ef2cbe4064dfd7c913cdf8",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "02a48a9c943ad0775d56234dc8f73d43d6d6f13e9f7d7e9a623182a30d84f311",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.cpp": "8162d6635a7d64ad31127fc17f283b8ead5f5d8f4405ea93da99e261b9f474b1",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.h": "aba11673673b5e110ce1003225123f5054d89206c32ec0230f1dc8dd5d4901c8",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.cpp": "12a58e1391126f8cbae85dfe996e9370f33c29090e4b5e03735da3c65aba193e",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.h": "a27c544755b4d7dec950c8c3e6fc236f4f39a1014ac95725a60664df4b5a1ce4",
+        "Dependencies/RemotePairingKit/src/rppairing_file.cpp": "90ee1459a8d142fa2411df4a9f9289bef9bb10dab6ba2034328e63cec21d6479",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.cpp": "99dbd0fda0c31794e37e3b0c556acf74096d81161ab97bcf9a45733f7b485da2",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.h": "bb9c79a8325989aab41736cfa14187a98877343f43f45b379eb6901d8f4f721a",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.cpp": "ef84ec072b4dc92e7c2f5024d11236fb0dda83465cf59ef54b52c5589bc67b57",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.h": "d722ebb4dc74b65df8721d1f1e9ec0395ab00983bede2c5c7e22ccc7f3da3eae",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.cpp": "d168ac4426be02acaead0443b8b0d8f5d3ce72eec6716c970a841650c225ccb8",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.h": "e7972ca1368ed6730c8d6d4d6d33d2811c56bb90c32b125898c2ec5a9e2a3524",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.cpp": "af4d657d598f02c816c5bce887ab326df37c965798239064d3f0ef2ba10fb1cb",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.h": "5335286f8c24232d2124a46b2e89429b5e0ecd027421ed78da765613972982ad",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.cpp": "67431aed382b11df9327976b7a0303dc1226d07f05d919041d4c4e7fe34a2e49",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.h": "5747727a4482ab22ca5483334d5df36ffab8ebc3f6d4a6b67df10ed13836e204",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.cpp": "fd293f1846155a7833a867cb838eed957d2fff80157e6e3899119d611304d839",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.h": "dcfe00b6fc70d88c9ff28497c3e9bd141910e1bbc7745a0065755ca167166e5a",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "9ce987500256de5fb165a0634326c09da22e0e325e5a50009c5e3c0fa4895864",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "3f756636c4259677343983b2a03dc29555c5aa8bbfc7c8e5f721beade7dc6489",
+        "Dependencies/RemotePairingKit/tools/rppairing_cli.cpp": "45f24b16ca5c38123f3b08b698ef0f8d786e686aaf797294fb0ce2359c0619a8",
+        "Dependencies/RemotePairingKit/tools/test_tcp.cpp": "36dce2424b8724aca4902f170a3555777d4feed04127b5e6bd4dfe91f945db07",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0008Tests.swift": "b3d7d5917211bba33048222ab767131a5bbbf6f7d2b8982c3254a513b6502ce1",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0029Tests.swift": "ace81d2652af9ec54430ec6fb81cf965d3652b3610c9cb1d026c8c14e858d76d",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0029/LOCAL-SCOPED",
+          "scope": "b2f1392584932fea2ffa847d580ca97d99325e118361c87ddeaa7d06c1a51ec1",
+          "generation": 5
+        }
+      ]
+    },
+    "BST-DEV-0030-P143-WWRG85M2-BST-DEV-0030-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-DEV-0030",
+      "result": "PASS",
+      "revision": "d24160e018aad260135ff5d731e57ff1d798855f4a1f0ae83ca52e9c1a913ec7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0030",
+      "evidence_id": "BST-DEV-0030-P143-WWRG85M2-BST-DEV-0030-LOCAL-SCOPED",
+      "method": "Current host XCTest and controlled native fixtures on the approved Xcode 27.3 toolchain.",
+      "observation": "Both exact predecessor XCTest cases passed, including 464 native assertions for checked arithmetic, bounded RSD/service data and packet parsing, plus the C11 ABI layout.",
+      "sha256": {
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "Dependencies/RemotePairingKit/Package.swift": "4ab6b23b6ef59fda4c5ae6001574362b697d4882d396de4bdd93231e9eeb2dab",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "a911f793d979df416d8431db322022a0337ff29a6b913dc6d4f0ffaee2187e44",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_file.h": "7db620b1eda08af25facdfb225a594eb5d359394e137062753b488ea81f5c02f",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_types.h": "5357236cfd0738ca36cf1aa1603d607593bc3f7db4ef2cbe4064dfd7c913cdf8",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "02a48a9c943ad0775d56234dc8f73d43d6d6f13e9f7d7e9a623182a30d84f311",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.cpp": "8162d6635a7d64ad31127fc17f283b8ead5f5d8f4405ea93da99e261b9f474b1",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.h": "aba11673673b5e110ce1003225123f5054d89206c32ec0230f1dc8dd5d4901c8",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.cpp": "12a58e1391126f8cbae85dfe996e9370f33c29090e4b5e03735da3c65aba193e",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.h": "a27c544755b4d7dec950c8c3e6fc236f4f39a1014ac95725a60664df4b5a1ce4",
+        "Dependencies/RemotePairingKit/src/rppairing_file.cpp": "90ee1459a8d142fa2411df4a9f9289bef9bb10dab6ba2034328e63cec21d6479",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.cpp": "99dbd0fda0c31794e37e3b0c556acf74096d81161ab97bcf9a45733f7b485da2",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.h": "bb9c79a8325989aab41736cfa14187a98877343f43f45b379eb6901d8f4f721a",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.cpp": "ef84ec072b4dc92e7c2f5024d11236fb0dda83465cf59ef54b52c5589bc67b57",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.h": "d722ebb4dc74b65df8721d1f1e9ec0395ab00983bede2c5c7e22ccc7f3da3eae",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.cpp": "d168ac4426be02acaead0443b8b0d8f5d3ce72eec6716c970a841650c225ccb8",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.h": "e7972ca1368ed6730c8d6d4d6d33d2811c56bb90c32b125898c2ec5a9e2a3524",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.cpp": "af4d657d598f02c816c5bce887ab326df37c965798239064d3f0ef2ba10fb1cb",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.h": "5335286f8c24232d2124a46b2e89429b5e0ecd027421ed78da765613972982ad",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.cpp": "67431aed382b11df9327976b7a0303dc1226d07f05d919041d4c4e7fe34a2e49",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.h": "5747727a4482ab22ca5483334d5df36ffab8ebc3f6d4a6b67df10ed13836e204",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.cpp": "fd293f1846155a7833a867cb838eed957d2fff80157e6e3899119d611304d839",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.h": "dcfe00b6fc70d88c9ff28497c3e9bd141910e1bbc7745a0065755ca167166e5a",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "9ce987500256de5fb165a0634326c09da22e0e325e5a50009c5e3c0fa4895864",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "3f756636c4259677343983b2a03dc29555c5aa8bbfc7c8e5f721beade7dc6489",
+        "Dependencies/RemotePairingKit/tools/rppairing_cli.cpp": "45f24b16ca5c38123f3b08b698ef0f8d786e686aaf797294fb0ce2359c0619a8",
+        "Dependencies/RemotePairingKit/tools/test_tcp.cpp": "36dce2424b8724aca4902f170a3555777d4feed04127b5e6bd4dfe91f945db07",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0008Tests.swift": "b3d7d5917211bba33048222ab767131a5bbbf6f7d2b8982c3254a513b6502ce1",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0030Tests.swift": "ee09f3bdbf3943c96452855ca507ae05ddb35e0b38cca324a6719b080a9db35c",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0030/LOCAL-SCOPED",
+          "scope": "f406035a36ea576c1c8e60bdd582f16585fdfae29e209bb79103c92a57438f7d",
+          "generation": 5
+        }
+      ]
+    },
+    "BST-DEV-0031-P143-WWRG85M2-BST-DEV-0031-LOCAL-SCOPED": {
+      "kind": "execution",
+      "owner": "BST-DEV-0031",
+      "result": "PASS",
+      "revision": "2e9fa644406cb944bfd2dac7bd7ab69d110aae1fa7a7858673129ceb2657c592",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0031",
+      "evidence_id": "BST-DEV-0031-P143-WWRG85M2-BST-DEV-0031-LOCAL-SCOPED",
+      "method": "Current host XCTest and controlled native fixtures on the approved Xcode 27.3 toolchain.",
+      "observation": "The exact predecessor XCTest passed with 203 native assertions each under ASan/UBSan and TSan for TLS, ABI error handling and stop/join teardown.",
+      "sha256": {
+        "Dependencies/RemotePairingKit/LICENSE": "83be538eb205d07c2f52a5a87691e9d0234f0b79e46dc2b91096d620a85b9aef",
+        "Dependencies/RemotePairingKit/Package.swift": "4ab6b23b6ef59fda4c5ae6001574362b697d4882d396de4bdd93231e9eeb2dab",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing.h": "a911f793d979df416d8431db322022a0337ff29a6b913dc6d4f0ffaee2187e44",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_file.h": "7db620b1eda08af25facdfb225a594eb5d359394e137062753b488ea81f5c02f",
+        "Dependencies/RemotePairingKit/include/rppairing/rppairing_types.h": "5357236cfd0738ca36cf1aa1603d607593bc3f7db4ef2cbe4064dfd7c913cdf8",
+        "Dependencies/RemotePairingKit/src/rppairing.cpp": "02a48a9c943ad0775d56234dc8f73d43d6d6f13e9f7d7e9a623182a30d84f311",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.cpp": "8162d6635a7d64ad31127fc17f283b8ead5f5d8f4405ea93da99e261b9f474b1",
+        "Dependencies/RemotePairingKit/src/rppairing_cdtunnel.h": "aba11673673b5e110ce1003225123f5054d89206c32ec0230f1dc8dd5d4901c8",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.cpp": "12a58e1391126f8cbae85dfe996e9370f33c29090e4b5e03735da3c65aba193e",
+        "Dependencies/RemotePairingKit/src/rppairing_crypto.h": "a27c544755b4d7dec950c8c3e6fc236f4f39a1014ac95725a60664df4b5a1ce4",
+        "Dependencies/RemotePairingKit/src/rppairing_file.cpp": "90ee1459a8d142fa2411df4a9f9289bef9bb10dab6ba2034328e63cec21d6479",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.cpp": "99dbd0fda0c31794e37e3b0c556acf74096d81161ab97bcf9a45733f7b485da2",
+        "Dependencies/RemotePairingKit/src/rppairing_opack.h": "bb9c79a8325989aab41736cfa14187a98877343f43f45b379eb6901d8f4f721a",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.cpp": "ef84ec072b4dc92e7c2f5024d11236fb0dda83465cf59ef54b52c5589bc67b57",
+        "Dependencies/RemotePairingKit/src/rppairing_rsd.h": "d722ebb4dc74b65df8721d1f1e9ec0395ab00983bede2c5c7e22ccc7f3da3eae",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.cpp": "d168ac4426be02acaead0443b8b0d8f5d3ce72eec6716c970a841650c225ccb8",
+        "Dependencies/RemotePairingKit/src/rppairing_srp.h": "e7972ca1368ed6730c8d6d4d6d33d2811c56bb90c32b125898c2ec5a9e2a3524",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.cpp": "af4d657d598f02c816c5bce887ab326df37c965798239064d3f0ef2ba10fb1cb",
+        "Dependencies/RemotePairingKit/src/rppairing_tcp.h": "5335286f8c24232d2124a46b2e89429b5e0ecd027421ed78da765613972982ad",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.cpp": "67431aed382b11df9327976b7a0303dc1226d07f05d919041d4c4e7fe34a2e49",
+        "Dependencies/RemotePairingKit/src/rppairing_tls_psk.h": "5747727a4482ab22ca5483334d5df36ffab8ebc3f6d4a6b67df10ed13836e204",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.cpp": "fd293f1846155a7833a867cb838eed957d2fff80157e6e3899119d611304d839",
+        "Dependencies/RemotePairingKit/src/rppairing_tlv8.h": "dcfe00b6fc70d88c9ff28497c3e9bd141910e1bbc7745a0065755ca167166e5a",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.cpp": "9ce987500256de5fb165a0634326c09da22e0e325e5a50009c5e3c0fa4895864",
+        "Dependencies/RemotePairingKit/src/rppairing_transport.h": "3f756636c4259677343983b2a03dc29555c5aa8bbfc7c8e5f721beade7dc6489",
+        "Dependencies/RemotePairingKit/tools/rppairing_cli.cpp": "45f24b16ca5c38123f3b08b698ef0f8d786e686aaf797294fb0ce2359c0619a8",
+        "Dependencies/RemotePairingKit/tools/test_tcp.cpp": "36dce2424b8724aca4902f170a3555777d4feed04127b5e6bd4dfe91f945db07",
+        "Packages/ByStoreInfrastructure/Package.swift": "12a02fe75d30246a991fa1422b36f72577cba29b250524e76680431ab1b92dd9",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0008Tests.swift": "b3d7d5917211bba33048222ab767131a5bbbf6f7d2b8982c3254a513b6502ce1",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0031Tests.swift": "a12ca153c664fcdc53e4cb6f48d85f7aa6499686c845a3e37a94fc3c6e399145",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0031/LOCAL-SCOPED",
+          "scope": "df8c61968635138caf1386d705dad4c7ab767a7f6858479056d34b3ced3767b8",
+          "generation": 5
+        }
+      ]
     }
   },
   "version": 2

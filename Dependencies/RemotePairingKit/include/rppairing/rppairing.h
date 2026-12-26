@@ -76,6 +76,8 @@ rppairing_error_t rppairing_connect(
 rppairing_error_t rppairing_get_encryption_key(rppairing_client_t client, uint8_t *key_buf, size_t *key_len);
 
 // Tunnel Listener Creation & CDTunnel
+/* A verified client admits one listener dispatch before its frozen deadline.
+ * A failed dispatch retires its session and leaves tunnel_port zero. */
 rppairing_error_t rppairing_create_tunnel_listener(rppairing_client_t client, uint16_t *tunnel_port);
 
 // Connect to the TLS 1.2 PSK tunnel and perform CDTunnel handshake. On failure,

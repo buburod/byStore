@@ -36,12 +36,12 @@ public:
     bool is_connected() const { return (fd_ >= 0); }
 
     // Wire Framing: 9-byte magic "RPPairing" + 2-byte BE len + JSON payload
-    bool send_message(const std::string& json_str);
+    bool send_message(const std::string& json_str, int timeout_ms = 5000);
     bool recv_message(std::string& out_json_str, int timeout_ms = 5000);
     ReceiveStatus recv_message_status(std::string& out_json_str, int timeout_ms);
 
     // Raw read/write
-    bool send_exact(const uint8_t* data, size_t len);
+    bool send_exact(const uint8_t* data, size_t len, int timeout_ms = 5000);
     bool recv_exact(uint8_t* buf, size_t len, int timeout_ms = 5000);
 
 private:
