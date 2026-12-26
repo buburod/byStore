@@ -208505,6 +208505,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-IDN-0013-P156-WWRG85M2-T04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0013",
+      "result": "PASS",
+      "revision": "6ea15eca78e994966efcdc9be79138959d1d24434f374c17d6ecfcb4013d9ffd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0013",
+      "evidence_id": "BST-IDN-0013-P156-WWRG85M2-T04",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact M06/M17 repository and M03 logout/reopen fixtures.",
+      "observation": "Exact M06 signing-binding CAS and post-reopen history verified, including update, stale write, wrong-account and wrong-generation reads. Legacy serial and metadata remain scoped M06 hints. No global selection or key bytes in the workflow.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/SigningIdentityPersistence.swift": "ab644d9afd6ed43118a5ac295655a466883eb4280cbf6a5fcb5f8bb58cef7717",
+        "Tests/Integration/BSTIDN0013Tests.swift": "ecc1ac13a27cf04756f41a5f8e09f0b6e97f47725347ed6989bd2fe283b76997"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0013/T04",
+          "scope": "8a9441047678a36340ff62ee432ff79e0d87bd9a17241d2ddf55b9b0d4aa9e4b",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0013-P156-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0013",
+      "result": "PASS",
+      "revision": "6ea15eca78e994966efcdc9be79138959d1d24434f374c17d6ecfcb4013d9ffd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0013",
+      "evidence_id": "BST-IDN-0013-P156-WWRG85M2-T06",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact M06/M17 repository and M03 logout/reopen fixtures.",
+      "observation": "The exact selected retained reference can re-enter signing only through the existing current M06/M03 certificate revalidation. Both free and paid synthetic scopes passed. The M03 logout, reopen and fresh authentication fixture preserves the historical M06 key binding.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/SigningIdentityPersistence.swift": "ab644d9afd6ed43118a5ac295655a466883eb4280cbf6a5fcb5f8bb58cef7717",
+        "Tests/Integration/BSTIDN0013Tests.swift": "ecc1ac13a27cf04756f41a5f8e09f0b6e97f47725347ed6989bd2fe283b76997"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0013/T06",
+          "scope": "c450a5f4e9ff9532fcb36373851139cfc7b070a00c973df96140d7fa31b72d38",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0013-P156-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0013",
+      "result": "PASS",
+      "revision": "6ea15eca78e994966efcdc9be79138959d1d24434f374c17d6ecfcb4013d9ffd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0013",
+      "evidence_id": "BST-IDN-0013-P156-WWRG85M2-T15",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact M06/M17 repository and M03 logout/reopen fixtures.",
+      "observation": "Executed M17 scope and recovery inventory, protected key-reference preservation, actual scoped CAS rejection, injected write failure, wrong batch and unknown/late-cancel outcomes. Diagnostics retain typed errors without private metadata.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/SigningIdentityPersistence.swift": "ab644d9afd6ed43118a5ac295655a466883eb4280cbf6a5fcb5f8bb58cef7717",
+        "Tests/Integration/BSTIDN0013Tests.swift": "ecc1ac13a27cf04756f41a5f8e09f0b6e97f47725347ed6989bd2fe283b76997"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0013/T15",
+          "scope": "da51a91c818e628ecf15c222983e996b3850b338697b0e00fa5911c409fe25f6",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
