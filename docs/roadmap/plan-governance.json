@@ -208427,6 +208427,84 @@
           "generation": 2
         }
       ]
+    },
+    "BST-DEV-0010-P155-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0010",
+      "result": "PASS",
+      "revision": "ca7cece521e3ce632563943e7e939c7a0c99dbb3b301625f00c5980c6c789126",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0010",
+      "evidence_id": "BST-DEV-0010-P155-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with protected lease, pairing owner and exact profile operation fixtures.",
+      "observation": "Scoped M10 protected callback contract for Lockdown and Remote Pairing with the existing M17 export lease registry. Exact recipient, record and generation, approval, nonce, staged output and receipt checks pass. No device backend is selected by this local workflow scope. Retained native proof verified.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingExportCallback.swift": "269d89c76399f620c534bf8d4bf1463fb21558a1fe669efa08acb36eaf051cba",
+        "Tests/Integration/BSTDEV0010Tests.swift": "9e7f0a19fa0518e1bc7f6b9a43b8659c0376b07c434b0cd27bc2ec2a609fab26"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0010/T07",
+          "scope": "c890e763506a7a083026efaea81f6feb0dbf1ad874344b4cf7e83c83c03f214b",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0010-P155-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0010",
+      "result": "PASS",
+      "revision": "ca7cece521e3ce632563943e7e939c7a0c99dbb3b301625f00c5980c6c789126",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0010",
+      "evidence_id": "BST-DEV-0010-P155-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with protected lease, pairing owner and exact profile operation fixtures.",
+      "observation": "Executed scoped M10 repository and pairing maintenance tests alongside callback lease claim, cancellation, deadline, stale consent, foreign lease, protected write and cleanup failure, partial and uncertain delivery, and replay checks. Current independent BSTX pairing payload fixtures passed.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingExportCallback.swift": "269d89c76399f620c534bf8d4bf1463fb21558a1fe669efa08acb36eaf051cba",
+        "Tests/Integration/BSTDEV0010Tests.swift": "9e7f0a19fa0518e1bc7f6b9a43b8659c0376b07c434b0cd27bc2ec2a609fab26"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0010/T08",
+          "scope": "8e5ad635971844ffd09e7a1d536903b7891fd51962611b18e3829a779936231b",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0010-P155-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0010",
+      "result": "PASS",
+      "revision": "ca7cece521e3ce632563943e7e939c7a0c99dbb3b301625f00c5980c6c789126",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0010",
+      "evidence_id": "BST-DEV-0010-P155-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with protected lease, pairing owner and exact profile operation fixtures.",
+      "observation": "Normal renewal and full-resign fixtures remain distinct. Executed independent profile readback, preserved signer and effective bundle bindings, exact AFC directory fallback, no renewal upload authority, and scoped partial or unknown outcomes.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/PairingExportCallback.swift": "269d89c76399f620c534bf8d4bf1463fb21558a1fe669efa08acb36eaf051cba",
+        "Tests/Integration/BSTDEV0010Tests.swift": "9e7f0a19fa0518e1bc7f6b9a43b8659c0376b07c434b0cd27bc2ec2a609fab26"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0010/T09",
+          "scope": "20049a96ad9a9619d6120a1c46cad4262a4b16e0f39cec2a30f8966d6e48adf0",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2

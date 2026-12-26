@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,062 staged task edges** (2570 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 202 DRAFT, 42 READY, 0 IN_PROGRESS, 154 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 202 DRAFT, 41 READY, 0 IN_PROGRESS, 155 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 59 NOT_RUN, 0 IN_PROGRESS, 39 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 39.
 
-42 committed historical positions. 42 tasks are READY. 42 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 41 tasks are READY. 41 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -195,7 +195,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 152 | [BST-IDN-0007](tasks-080-119.md#bst-idn-0007) | [RUN-043](execution.md#run-043) | Certificate reuse | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 153 | [BST-IDN-0003](tasks-080-119.md#bst-idn-0003) | [RUN-044](execution.md#run-044) | Implement authenticated BSTX v1 protected transfer codec | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 154 | [BST-IDN-0004](tasks-080-119.md#bst-idn-0004) | [RUN-045](execution.md#run-045) | Certificate export callback | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 155 | [BST-DEV-0010](tasks-158-196.md#bst-dev-0010) | [RUN-046](execution.md#run-046) | Pairing export callback | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 155 | [BST-DEV-0010](tasks-158-196.md#bst-dev-0010) | [RUN-046](execution.md#run-046) | Pairing export callback | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 156 | [BST-IDN-0013](tasks-080-119.md#bst-idn-0013) | [RUN-047](execution.md#run-047) | Signing identity persistence | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 157 | [BST-IDN-0015](tasks-080-119.md#bst-idn-0015) | [RUN-047](execution.md#run-047) | Embedded identity convention | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 158 | [BST-PRV-0001](tasks-080-119.md#bst-prv-0001) | [RUN-049](execution.md#run-049) | Implement Provisioning owner repository and lifecycle | M07 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
