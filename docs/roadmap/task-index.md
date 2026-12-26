@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,062 staged task edges** (2570 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 205 DRAFT, 48 READY, 0 IN_PROGRESS, 145 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 205 DRAFT, 47 READY, 0 IN_PROGRESS, 146 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 59 NOT_RUN, 0 IN_PROGRESS, 39 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 39.
 
-42 committed historical positions. 48 tasks are READY. 48 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 47 tasks are READY. 47 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -186,7 +186,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 143 | [BST-DEV-0008](tasks-158-196.md#bst-dev-0008) | [RUN-039](execution.md#run-039) | Repair and qualify RemotePairingKit native path | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 144 | [BST-DEV-0009](tasks-158-196.md#bst-dev-0009) | [RUN-039](execution.md#run-039) | Repair and qualify optional EMProxy product | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 145 | [BST-DEV-0017](tasks-158-196.md#bst-dev-0017) | [RUN-040](execution.md#run-040) | Device identity lookup | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 146 | [BST-DEV-0019](tasks-158-196.md#bst-dev-0019) | [RUN-040](execution.md#run-040) | External LocalDevVPN setup | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 146 | [BST-DEV-0019](tasks-158-196.md#bst-dev-0019) | [RUN-040](execution.md#run-040) | External LocalDevVPN setup | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 147 | [BST-DEV-0021](tasks-158-196.md#bst-dev-0021) | [RUN-040](execution.md#run-040) | Remote-server mode | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 148 | [BST-DEV-0022](tasks-158-196.md#bst-dev-0022) | [RUN-040](execution.md#run-040) | RP port override and retry | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 149 | [BST-DEV-0024](tasks-158-196.md#bst-dev-0024) | [RUN-041](execution.md#run-041) | EMProxy WireGuard compatibility | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -390,7 +390,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 347 | [BST-PRV-0007](tasks-120-157.md#bst-prv-0007) | [RUN-154](execution.md#run-154) | Profile dump/install/remove | M07 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 348 | [BST-DIA-0009](tasks-274-313.md#bst-dia-0009) | [RUN-155](execution.md#run-155) | Profile diagnostics export | M18 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 349 | [BST-VAL-0023](tasks-314-351.md#bst-val-0023) | [RUN-156](execution.md#run-156) | Budget, cellular and notification regressions | M14 | DRAFT | NOT_RUN | false | 9 | NOT_RUN | WAITING | N/A | N/A |
-| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | N/A | N/A | N/A |
+| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
 | 351 | [BST-BAK-0004](tasks-197-233.md#bst-bak-0004) | [RUN-158](execution.md#run-158) | Implement isolated helper launch and foreground continuation | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | N/A | WAITING |
 | 352 | [BST-BAK-0008](tasks-234-273.md#bst-bak-0008) | [RUN-159](execution.md#run-159) | App-data manual backup | M12 | DRAFT | BLOCKED | false | 8 | NOT_RUN | N/A | WAITING | N/A |
 | 353 | [BST-BAK-0011](tasks-234-273.md#bst-bak-0011) | [RUN-159](execution.md#run-159) | Manual app-data restore | M12 | DRAFT | BLOCKED | false | 7 | NOT_RUN | N/A | WAITING | N/A |

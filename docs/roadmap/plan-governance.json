@@ -205092,6 +205092,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0019-P146-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0019",
+      "result": "PASS",
+      "revision": "2f10270eb1f237b7aca1cdf197901dad347e6871559610f3200dd0363f2a3d8b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0019",
+      "evidence_id": "BST-DEV-0019-P146-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Verified the exact foreground LocalDevVPN URI and bare return boundary through the real M10 readiness workflow and controlled owner ports. Scope, network, competing tunnel, installed or restored companion, wrong peer and service failures received distinct outcomes. Current lower native and TCP regressions passed.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/ExternalLocaldevvpnSetup.swift": "c99fecd72ce52f50c67a0fd75bef47b17293ab286da05ee28848f59bd03366d4",
+        "Tests/Integration/BSTDEV0019Tests.swift": "e1e214bebf9704c792a2e1e723f95cfc151072ab533fd3fa94803bc382506fed"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0019/T07",
+          "scope": "ba101457279f369332391ac85702c694be4ea11fa61d64928c8beae3af3de111",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0019-P146-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0019",
+      "result": "PASS",
+      "revision": "2f10270eb1f237b7aca1cdf197901dad347e6871559610f3200dd0363f2a3d8b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0019",
+      "evidence_id": "BST-DEV-0019-P146-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed current M10 explicit WireGuard Wi-Fi setup, default-off opt-in, saved versus active revision, scope, cancellation and uncertain handoff handling. LocalDevVPN return permits reobservation only. Current M17 owner and operation identity regressions passed.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/ExternalLocaldevvpnSetup.swift": "c99fecd72ce52f50c67a0fd75bef47b17293ab286da05ee28848f59bd03366d4",
+        "Tests/Integration/BSTDEV0019Tests.swift": "e1e214bebf9704c792a2e1e723f95cfc151072ab533fd3fa94803bc382506fed"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0019/T08",
+          "scope": "e6a65252b0ddf07143309f3d2ecaf2801a9a9e487548d3431449899b00b49b3b",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0019-P146-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0019",
+      "result": "PASS",
+      "revision": "2f10270eb1f237b7aca1cdf197901dad347e6871559610f3200dd0363f2a3d8b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0019",
+      "evidence_id": "BST-DEV-0019-P146-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact native owner, controlled peer and operation regressions.",
+      "observation": "Executed signer-frozen profile renewal, separate application replacement authorization, and complete and partial exact profile UUID/digest readback. External launch and return remain transport observations. Independent peer, service and mutation authority stay with their owners.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/ExternalLocaldevvpnSetup.swift": "c99fecd72ce52f50c67a0fd75bef47b17293ab286da05ee28848f59bd03366d4",
+        "Tests/Integration/BSTDEV0019Tests.swift": "e1e214bebf9704c792a2e1e723f95cfc151072ab533fd3fa94803bc382506fed"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0019/T09",
+          "scope": "c280b6717beef18aa7124840c9781bd1f6dd84f009bb2eee6ef4f0423cd62716",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
