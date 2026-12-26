@@ -208037,6 +208037,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-DEV-0026-P151-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0026",
+      "result": "PASS",
+      "revision": "efa0893c616f914b6c0333e473adfe2187213cb033853561f18ff0ef41a4b95d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0026",
+      "evidence_id": "BST-DEV-0026-P151-WWRG85M2-T07",
+      "method": "Current scoped host XCTest under Xcode 27.3 with deterministic AFC fixture and actual operation reducer and owner regressions.",
+      "observation": "Verified bounded exact ranges, short writes, verified artifact and per-entry digests, confined stage and precise service identity with the original selected IDevice seam. Scoped owner/native lifecycle regressions passed. Physical AFC remains a separate requirement.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/AfcArtifactUpload.swift": "95f4de830c054705abe1501c1faee67ca840129d8aa5e797f64182365a237dd7",
+        "Tests/Integration/BSTDEV0026Tests.swift": "5e7ff5fc70784cfa276c123ac4c8ed512b428c97ad430591c0bc2ebed1e7045c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0026/T07",
+          "scope": "0bdc7114f1d9b964b96f706fd8246e3a89943d950c902d7f49727434b9d1eba2",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0026-P151-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0026",
+      "result": "PASS",
+      "revision": "efa0893c616f914b6c0333e473adfe2187213cb033853561f18ff0ef41a4b95d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0026",
+      "evidence_id": "BST-DEV-0026-P151-WWRG85M2-T08",
+      "method": "Current scoped host XCTest under Xcode 27.3 with deterministic AFC fixture and actual operation reducer and owner regressions.",
+      "observation": "Executed original P18 CAS admission and readback with controlled transport. A second claimant cannot stage again. Disconnect, late generations, cancellation, deadline, cleanup and commit faults retain exact original bytes/evidence and never submit installation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/AfcArtifactUpload.swift": "95f4de830c054705abe1501c1faee67ca840129d8aa5e797f64182365a237dd7",
+        "Tests/Integration/BSTDEV0026Tests.swift": "5e7ff5fc70784cfa276c123ac4c8ed512b428c97ad430591c0bc2ebed1e7045c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0026/T08",
+          "scope": "cfc3215f794688faaf64653a8c097b00f82e7be9ba04f2578cddb16f2227cd2d",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0026-P151-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0026",
+      "result": "PASS",
+      "revision": "efa0893c616f914b6c0333e473adfe2187213cb033853561f18ff0ef41a4b95d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0026",
+      "evidence_id": "BST-DEV-0026-P151-WWRG85M2-T09",
+      "method": "Current scoped host XCTest under Xcode 27.3 with deterministic AFC fixture and actual operation reducer and owner regressions.",
+      "observation": "Full install and directory/IPA staging remain distinct from normal profile renewal. Executed independent profile readback, lifecycle, no replacement authority and exact scoped rejection of an AFC request from the profile-only plan.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Device/AfcArtifactUpload.swift": "95f4de830c054705abe1501c1faee67ca840129d8aa5e797f64182365a237dd7",
+        "Tests/Integration/BSTDEV0026Tests.swift": "5e7ff5fc70784cfa276c123ac4c8ed512b428c97ad430591c0bc2ebed1e7045c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0026/T09",
+          "scope": "5455673e1dce425cb155db448970ec25f8563bc28432de5431406b6a485db1de",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
