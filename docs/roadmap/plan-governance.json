@@ -216905,6 +216905,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-art-0020-p163-wwrg85m2-t05": {
+      "kind": "execution",
+      "owner": "BST-ART-0020",
+      "result": "PASS",
+      "revision": "8a759fba1dd0abc80a06b316a28d3ba7ab2fff37e1d67049b1cfea151abdfdf2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0020",
+      "evidence_id": "BST-ART-0020-P163-WWRG85M2-T05",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0020Tests (7 passed), BSTART0022Tests (15 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/CacheMaintenance.swift": "ef5b8f4b422f40a294b11efc7ccd11aefc3aff8b0c410f7dcf9974ba6f702d32",
+        "Tests/Integration/BSTART0020Tests.swift": "de4d252b4a184c22c51d997d1afc683f3951273983511c3a3989c37fd65fb78d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0020/T05",
+          "scope": "bc7052f0f91344dce67ee2503e912f51d14a7204ef8cf6e9d613dcf0d34968f8",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0020-p163-wwrg85m2-t06": {
+      "kind": "execution",
+      "owner": "BST-ART-0020",
+      "result": "PASS",
+      "revision": "8a759fba1dd0abc80a06b316a28d3ba7ab2fff37e1d67049b1cfea151abdfdf2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0020",
+      "evidence_id": "BST-ART-0020-P163-WWRG85M2-T06",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0020Tests (7 passed), BSTART0001Tests (13 passed), BSTART0012Tests (8 passed), CacheMaintenanceM17Qualification (2 passed), BSTPST0018Tests (34 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/CacheMaintenance.swift": "ef5b8f4b422f40a294b11efc7ccd11aefc3aff8b0c410f7dcf9974ba6f702d32",
+        "Tests/Integration/BSTART0020Tests.swift": "de4d252b4a184c22c51d997d1afc683f3951273983511c3a3989c37fd65fb78d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0020/T06",
+          "scope": "6adab0164e3caefcd3b2cb87037507e60a832fd19095c7e85c0c8f95b7566a33",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0020-p163-wwrg85m2-t15": {
+      "kind": "execution",
+      "owner": "BST-ART-0020",
+      "result": "PASS",
+      "revision": "8a759fba1dd0abc80a06b316a28d3ba7ab2fff37e1d67049b1cfea151abdfdf2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0020",
+      "evidence_id": "BST-ART-0020-P163-WWRG85M2-T15",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0020Tests (7 passed), CacheMaintenanceM17Qualification (2 passed), BSTPST0018Tests (34 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/CacheMaintenance.swift": "ef5b8f4b422f40a294b11efc7ccd11aefc3aff8b0c410f7dcf9974ba6f702d32",
+        "Tests/Integration/BSTART0020Tests.swift": "de4d252b4a184c22c51d997d1afc683f3951273983511c3a3989c37fd65fb78d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0020/T15",
+          "scope": "9c1906fd1032ac13e6fa3b5ae4362cdbcbd3fdea013d56fe3da835b2f27f9f3b",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2

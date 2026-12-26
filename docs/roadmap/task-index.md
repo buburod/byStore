@@ -3,13 +3,13 @@
 ## Task index and current counts
 
 <!-- BEGIN ROADMAP COUNTS -->
-**398 tasks** and **3,066 staged task edges** (2574 implementation, 391 qualification, 26 real use, 75 distribution).
+**398 tasks** and **3,067 staged task edges** (2575 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 193 DRAFT, 43 READY, 0 IN_PROGRESS, 162 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 193 DRAFT, 42 READY, 0 IN_PROGRESS, 163 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 57 NOT_RUN, 0 IN_PROGRESS, 41 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 41.
 
-42 committed historical positions. 43 tasks are READY. 43 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 42 tasks are READY. 42 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -203,7 +203,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 160 | [BST-ART-0012](tasks-120-157.md#bst-art-0012) | [RUN-051](execution.md#run-051) | Original payload cache | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 161 | [BST-ART-0013](tasks-120-157.md#bst-art-0013) | [RUN-051](execution.md#run-051) | Per-job staging and cleanup | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 162 | [BST-ART-0019](tasks-120-157.md#bst-art-0019) | [RUN-051](execution.md#run-051) | Catalog icon and Markdown cache | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 163 | [BST-ART-0020](tasks-120-157.md#bst-art-0020) | [RUN-051](execution.md#run-051) | Cache maintenance | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 163 | [BST-ART-0020](tasks-120-157.md#bst-art-0020) | [RUN-051](execution.md#run-051) | Cache maintenance | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 164 | [BST-ART-0002](tasks-120-157.md#bst-art-0002) | [RUN-052](execution.md#run-052) | Adapt ZIPFoundation with confined streaming archive policy | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 165 | [BST-ART-0003](tasks-120-157.md#bst-art-0003) | [RUN-052](execution.md#run-052) | Repair bounded Mach-O, FAT64 and signature-layout primitives | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 166 | [BST-ART-0004](tasks-120-157.md#bst-art-0004) | [RUN-052](execution.md#run-052) | Repair DER entitlement and designated-requirement encoding | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
@@ -405,7 +405,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
-| 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
+| 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | N/A | N/A | N/A |
 | 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 17 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
