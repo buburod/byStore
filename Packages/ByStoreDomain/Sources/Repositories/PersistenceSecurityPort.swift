@@ -1,6 +1,6 @@
 import Foundation
 
-private enum PersistenceContractFailure {
+enum PersistenceContractFailure {
     static func make(
         _ code: FailureCode,
         operation: OperationIdentity? = nil,
@@ -204,6 +204,7 @@ public enum StoreRecordKey: Hashable, Sendable {
     /// clients cannot manufacture owner recovery authority through an ordinary M17 batch.
     @_spi(PrivateStore) case identityLifecycle(OperationIdentity)
     case profileSet(operation: OperationIdentity, revision: UInt64)
+    @_spi(PrivateStore) case provisioningProfile(scope: Scope, generations: ContextGenerations, profile: ProfileID)
     case portalAppID(PortalResourceKey)
     case portalSnapshot(scope: Scope, kind: PortalResourceKind, revision: PortalSnapshotRevision)
     case device(DeviceID)
@@ -225,7 +226,7 @@ public enum StoreRecordKey: Hashable, Sendable {
         case .provider: .anisette
         case .identity: .identities
         case .identityLifecycle: .identities
-        case .profileSet: .provisioning
+        case .profileSet, .provisioningProfile: .provisioning
         case .portalAppID, .portalSnapshot: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
@@ -617,6 +618,8 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     /// This is deliberately private-store SPI; only the M06 repository may create it.
     @_spi(PrivateStore) case identityLifecycle(IdentityLifecycleRecord)
     case profileSet(ProfileSet)
+    @_spi(PrivateStore) case provisioningProfile(ProvisioningProfileRecord)
+    @_spi(PrivateStore) case provisioningAuthorization(ProvisioningAuthorizationRecord)
     case portalSnapshot(PortalSnapshot)
     case portalAppID(PortalAppIDRecord)
     case device(DeviceIdentitySnapshot)
@@ -638,7 +641,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .provider: .anisette
         case .identity, .identityKeyBinding: .identities
         case .identityLifecycle: .identities
-        case .profileSet: .provisioning
+        case .profileSet, .provisioningProfile, .provisioningAuthorization: .provisioning
         case .portalAppID, .portalSnapshot: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
@@ -664,6 +667,10 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .identityKeyBinding(let value): .identity(value.identity.identityID)
         case .identityLifecycle(let value): .identityLifecycle(value.operation)
         case .profileSet(let value): .profileSet(operation: value.operation, revision: value.revision)
+        case .provisioningProfile(let value):
+            .provisioningProfile(scope: value.file.scope, generations: value.file.generations, profile: value.profile.profileID)
+        case .provisioningAuthorization(let value):
+            .profileSet(operation: value.profiles.operation, revision: value.profiles.revision)
         case .portalAppID(let value): .portalAppID(value.descriptor.key)
         case .portalSnapshot(let value): .portalSnapshot(scope: value.scope.scope, kind: value.kind, revision: value.revision)
         case .device(let value): .device(value.peer.deviceID)
@@ -742,6 +749,15 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .profileSet(let value):
             guard value.scope.scope == scope, value.scope.generations == generations,
                   value.operation == operation else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .provisioningProfile(let value):
+            guard value.file.scope == scope, value.file.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .provisioningAuthorization(let value):
+            guard value.profiles.scope.scope == scope, value.profiles.scope.generations == generations,
+                  value.profiles.operation == operation else {
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
         case .portalAppID(let value):

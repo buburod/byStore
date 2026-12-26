@@ -680,8 +680,16 @@ public actor ProtectedFileStore {
 
     func verifyFileCommitments(
         _ files: [ProtectedFileReference], owner: ProtectedValueOwner, deadline: MonotonicDeadline,
-        operation: OperationIdentity, admission: PrivateStoreResourceAdmission
+        operation: OperationIdentity, admission: PrivateStoreResourceAdmission, requireUnleased: Bool = false
     ) throws {
+        if requireUnleased {
+            let now = clock.now()
+            pruneReadLeases(at: now)
+            let active = Set(readLeases.values.map { $0.file.id }).union(exportLeases.recoverySnapshot(at: now).activeOutputIDs)
+            guard files.allSatisfy({ !active.contains($0.id) }) else {
+                throw ProtectedFileFailure.make(.userRejected, operation: operation, scope: files.first?.scope)
+            }
+        }
         for file in files {
             let authorization = try FileScope(rootID: file.rootID, owner: owner, operation: file.operation,
                 scope: file.scope, generations: file.generations, allowedActions: [.read], deadline: deadline)

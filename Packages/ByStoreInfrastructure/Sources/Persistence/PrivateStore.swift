@@ -127,7 +127,9 @@ public actor PrivateStore {
     static let providerResetWriterSchemaVersion: UInt32 = 16
     // V16 does not enforce the independent M10 lineage and protected retirement witnesses.
     static let deviceLifecycleWriterSchemaVersion: UInt32 = 17
-    static let configurationWriterSchemaVersion: UInt32 = deviceLifecycleWriterSchemaVersion
+    // Older writers cannot interpret the M07 natural keys and exact protected-file bindings.
+    static let provisioningWriterSchemaVersion: UInt32 = 18
+    static let configurationWriterSchemaVersion: UInt32 = provisioningWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -138,6 +140,7 @@ public actor PrivateStore {
             || version == accountImportWriterSchemaVersion || version == accountSelectionWriterSchemaVersion
             || version == ownerContinuityWriterSchemaVersion || version == providerRegistryActivityWriterSchemaVersion
             || version == providerResetWriterSchemaVersion || version == deviceLifecycleWriterSchemaVersion
+            || version == provisioningWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -742,6 +745,15 @@ public actor PrivateStore {
         let reset: ADIResetReceipt?
     }
 
+    private struct ProvisioningCommitAdmission: Sendable {
+        let storeRevision: StoreRevision
+        let files: [ProtectedFileReference]
+        let fileStore: ProtectedFileStore
+        let retiring: Bool
+        let validUntil: Date?
+        let wallNow: @Sendable () -> Date
+    }
+
     private struct PortalAppIDCommitAdmission: Sendable {
         let storeRevision: StoreRevision
         let registrations: [UUID]
@@ -783,7 +795,8 @@ public actor PrivateStore {
         identityExportPolicyAdmission: Bool = false,
         portalAppIDAdmission: PortalAppIDCommitAdmission? = nil,
         accountImportAdmission: AccountImportAdmission? = nil,
-        providerAdmission: ProviderCommitAdmission? = nil
+        providerAdmission: ProviderCommitAdmission? = nil,
+        provisioningAdmission: ProvisioningCommitAdmission? = nil
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -797,6 +810,17 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         if case .ownerChanges(let plan) = batch {
+            if plan.owner == .provisioning {
+                let canWriteBindings = schema.version >= Self.provisioningWriterSchemaVersion
+                let legacyWrites = plan.mutations.allSatisfy {
+                    if case .upsert(.profileSet) = $0 { return true }
+                    if case .remove(let key, _) = $0, case .profileSet = key { return true }
+                    return false
+                }
+                guard canWriteBindings ? provisioningAdmission != nil : legacyWrites else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                }
+            }
             let containsPortalAppID = plan.mutations.contains {
                 if case .portalAppID = $0.key { return true }
                 return false
@@ -1035,6 +1059,19 @@ public actor PrivateStore {
                 throw error
             }
         }
+        if let admission = provisioningAdmission {
+            do {
+                guard case .ownerChanges(let plan) = batch else { throw PrivateStoreFailure.make(.invalidInput) }
+                let fence = try await processGate.providerFileObservationFence(scope: batch.scope)
+                try await admission.fileStore.verifyFileCommitments(
+                    admission.files, owner: .provisioning, deadline: plan.deadline, operation: plan.operation,
+                    admission: fence, requireUnleased: admission.retiring
+                )
+            } catch {
+                await processGate.release()
+                throw error
+            }
+        }
         if let configuration, let original = configuration.registryImport {
             do {
                 guard schema.version >= Self.providerRegistryActivityWriterSchemaVersion,
@@ -1054,7 +1091,7 @@ public actor PrivateStore {
         let outcome = await withTaskCancellationHandler {
           await context.perform {
             if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
-                || providerAdmission != nil || configuration?.registryImport != nil)
+                || providerAdmission != nil || provisioningAdmission != nil || configuration?.registryImport != nil)
                 && portalCancellation.isCancelled) {
                 return PrivateStoreSaveOutcome.cancelled
             }
@@ -1073,6 +1110,9 @@ public actor PrivateStore {
                     return .stale
                 }
                 if let providerAdmission, providerAdmission.storeRevision.value != storeRevision {
+                    return .stale
+                }
+                if let provisioningAdmission, provisioningAdmission.storeRevision.value != storeRevision {
                     return .stale
                 }
                 if let proposed = configuration?.applicationMetadataSnapshot {
@@ -1371,6 +1411,10 @@ public actor PrivateStore {
                             scope: batch.scope
                         )
                     }
+                    if let provisioningAdmission {
+                        try Self.validateProvisioningMutation(mutation, existing: existing, admission: provisioningAdmission,
+                            recovery: recovery, operation: batch.operation, scope: batch.scope, scopeBytes: scopeBytes, in: context)
+                    }
                     if case .remove = mutation.action, mutation.key.owner == .anisette,
                        recovery.ownerBindings.contains(where: {
                            $0.holder == .anisette && $0.sourceRecordDigest == mutation.keyFingerprint
@@ -1559,7 +1603,8 @@ public actor PrivateStore {
 #if DEBUG
                 portalBeforeSave?()
 #endif
-                if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil || providerAdmission != nil)
+                if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
+                    || providerAdmission != nil || provisioningAdmission != nil)
                 && portalCancellation.isCancelled) {
                     context.rollback()
                     return .cancelled
@@ -1567,7 +1612,8 @@ public actor PrivateStore {
                 if let generationDispatch, generationDispatch.deadline.isExpired(at: monotonicClock.now()) {
                     throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
-                if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil || providerAdmission != nil {
+                if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
+                    || providerAdmission != nil || provisioningAdmission != nil {
                     // File/owner evidence and the request expire at the same writer boundary.
                     let now = monotonicClock.now()
                     try batch.validate(expectedRevision: expectedRevision, at: now)
@@ -1578,6 +1624,10 @@ public actor PrivateStore {
                         case .tombstone(_, let authorization):
                             try authorization.session.validate(scope: authorization.session.scope, purpose: .portalRead, at: now)
                         }
+                    }
+                    if let admission = provisioningAdmission, let expiry = admission.validUntil,
+                       !(admission.wallNow() < expiry) {
+                        throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                     }
                 }
                 if saveFailedBeforeCommit {
@@ -1607,7 +1657,7 @@ public actor PrivateStore {
                 context.rollback()
                 context.refreshAllObjects()
                 if !saveAttempted, configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
-                    || providerAdmission != nil {
+                    || providerAdmission != nil || provisioningAdmission != nil {
                     // A failed recheck must not be covered up by an older scope ledger entry.
                     return .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
                         .persistenceFailure, operation: batch.operation, scope: batch.scope
@@ -4553,6 +4603,7 @@ public actor PrivateStore {
         var bindings: [RecoveryPhysicalResourceIdentity] = []
         var ownerBindings: [RecoveryBindingPayload] = []
         var inventoryIdentities: [RecoveryPhysicalResourceIdentity] = []
+        var journalHolds = Set<RecoveryPhysicalResourceIdentity>()
         var reservations: [UUID: RecoveryReservationPayload] = [:]
         var cleanupRecords: [String: ResourceCleanupDispatchRecord] = [:]
         var cleanupOperationIDs = Set<UUID>()
@@ -4666,9 +4717,9 @@ public actor PrivateStore {
                     }
                 }
                 for resource in value.resources {
-                    result.inventoryIdentities.append(
-                        try RecoveryPhysicalResourceIdentity.from(resource.value())
-                    )
+                    let identity = try RecoveryPhysicalResourceIdentity.from(resource.value())
+                    result.inventoryIdentities.append(identity)
+                    result.journalHolds.insert(identity)
                 }
             case .eventConsumerObligation:
                 let value = try RecoveryRecordCodec.decode(
@@ -4694,9 +4745,9 @@ public actor PrivateStore {
                     }
                 }
                 for obligation in value.obligations {
-                    result.inventoryIdentities.append(
-                        try RecoveryPhysicalResourceIdentity.from(obligation.resource.value())
-                    )
+                    let identity = try RecoveryPhysicalResourceIdentity.from(obligation.resource.value())
+                    result.inventoryIdentities.append(identity)
+                    result.journalHolds.insert(identity)
                 }
             case .historicalClassification:
                 let value = try RecoveryRecordCodec.decode(
@@ -4720,9 +4771,9 @@ public actor PrivateStore {
                 switch value.disposition {
                 case .explicitlyMapped(let resources, _):
                     for resource in resources {
-                        result.inventoryIdentities.append(
-                            try RecoveryPhysicalResourceIdentity.from(resource.value())
-                        )
+                        let identity = try RecoveryPhysicalResourceIdentity.from(resource.value())
+                        result.inventoryIdentities.append(identity)
+                        result.journalHolds.insert(identity)
                     }
                 case .ownerVerifiedResolution(let evidence):
                     for resolution in evidence {
@@ -7031,6 +7082,117 @@ public actor PrivateStore {
         }
     }
 
+    /// Reads the complete bounded M07 partition and its exact write-derived bindings under
+    /// one installation revision. The independent physical inventory checks storage and leases.
+    func provisioningRecoverySnapshot(
+        partition: RecoveryPartition, view: ResourceRecoveryView, schema: StoreSchema
+    ) async throws -> (references: [RecoveryOwnerReference], issue: RecoveryInventoryIssue?) {
+        let scope = partition.scope
+        let installation = installationID
+        guard schema.version >= Self.provisioningWriterSchemaVersion, scope.installationID == installation,
+              view.revision.scope == (try Scope(installationID: installation)), view.revision.generations == ContextGenerations(),
+              view.revision.schemaID == schema.id, view.revision.schemaVersion == schema.version,
+              case .files(let rootID) = partition.storage, partition.family == .provisioningFiles,
+              case .ready = readiness, openedSchema?.id == schema.id, openedSchema?.version == schema.version,
+              let context = writerContext else {
+            throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+        }
+        try view.validate(at: clock.now())
+        let scopeBytes = try PrivatePersistenceKey.encode(scope)
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let result = try await context.perform { () throws -> ([RecoveryOwnerReference], RecoveryInventoryIssue?) in
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                guard view.revision.value == revision else { throw PrivateStoreFailure.make(.staleGeneration, scope: scope) }
+                let recovery = try Self.readRecoveryRows(schema: schema, installationID: installation, revision: revision, in: context)
+                let bindings = Dictionary(grouping: recovery.ownerBindings.filter {
+                    $0.holder == .provisioning && $0.identity.scope == scope && $0.identity.rootID == rootID
+                }, by: \.sourceRecordDigest)
+                let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                query.predicate = NSPredicate(format: "ownerCode == %d AND scopeData == %@",
+                    PrivatePersistenceKey.ownerCode(.provisioning), scopeBytes as NSData)
+                query.fetchLimit = Self.maximumConfigurationRows + 1
+                query.fetchBatchSize = RecoveryInventoryPage<RecoveryOwnerReference>.capacity
+                let rows = try context.fetch(query)
+                guard rows.count <= Self.maximumConfigurationRows else {
+                    return ([RecoveryOwnerReference](), RecoveryInventoryIssue.partial)
+                }
+                var result: [RecoveryOwnerReference] = []
+                var issue: RecoveryInventoryIssue?
+                var validatedKeys = Set<String>()
+                for row in rows {
+                    guard let key = row.value(forKey: "keyFingerprint") as? String,
+                          validatedKeys.insert(key).inserted,
+                          let generationsData = row.value(forKey: "generationsData") as? Data,
+                          let operationData = row.value(forKey: "operationData") as? Data,
+                          let recordRevision = Self.parseRevision(row.value(forKey: "recordRevision")),
+                          let type = row.value(forKey: "recordTypeCode") as? Int16,
+                          let codec = row.value(forKey: "codecVersion") as? Int64,
+                          let data = row.value(forKey: "payload") as? Data,
+                          data.count <= Self.maximumEncodedRecordBytes else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    let generations = try PrivatePersistenceKey.decode(ContextGenerations.self, from: generationsData)
+                    let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                    let record = try PrivateOwnerRecordCodec.decode(typeCode: type, version: codec, payload: data)
+                    let scopedKey = try PrivatePersistenceKey.scope(scope, generations: generations)
+                    let scopedRevision = try Self.currentRevision(for: scopedKey, scopeBytes: scopeBytes,
+                        generationsBytes: generationsData, schema: schema, in: context)
+                    guard try PrivatePersistenceKey.record(record.key) == key, recordRevision > 0,
+                          recordRevision <= scopedRevision, scopedRevision <= revision else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    try record.validate(owner: .provisioning, operation: operation, scope: scope, generations: generations)
+                    let files: [ProtectedFileReference]
+                    let source: RecoveryOwnerReference.Source
+                    switch record {
+                    case .provisioningProfile(let profile):
+                        files = [profile.file]
+                        source = profile.retired ? .retained(record.key) : .committed(record.key)
+                    case .provisioningAuthorization(let authorization):
+                        files = authorization.files
+                        source = .committed(record.key)
+                    case .profileSet:
+                        issue = .unknownOwner
+                        continue
+                    default:
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    let scopedFiles = files.filter { $0.rootID == rootID }
+                    guard scopedFiles.count <= Self.maximumConfigurationRows - result.count else {
+                        return (result, .partial)
+                    }
+                    let mapped = bindings[key, default: []]
+                    if scopedFiles.count != mapped.count { issue = .unknownOwner }
+                    for file in scopedFiles {
+                        guard let physical = RecoveryPhysicalResourceIdentity.from(file),
+                              let binding = mapped.first(where: { $0.identity == physical && $0.operation == operation }),
+                              binding.sourceRevision <= scopedRevision else {
+                            issue = .unknownOwner
+                            continue
+                        }
+                        let resource = try RecoveryResource(partition: partition, reference: .file(file))
+                        result.append(try RecoveryOwnerReference(resource: resource, holder: .provisioning,
+                            source: source, committedRevision: StoreRevision(schemaID: schema.id, schemaVersion: schema.version,
+                                scope: scope, generations: generations, value: binding.sourceRevision)))
+                    }
+                }
+                if bindings.keys.contains(where: { !validatedKeys.contains($0) }) { issue = .unknownOwner }
+                if Dictionary(grouping: result, by: { $0.resource.key }).values.contains(where: {
+                    Set($0.map(\.resource)).count > 1
+                }) { issue = .conflicting }
+                return (result, issue)
+            }
+            await gate.release()
+            return (result.0, result.1)
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
     /// M04 reads one exact protected scope across all provider generations. Use
     /// the same store revision for the logical rows and their physical bindings.
     func providerOwnerSnapshot(
@@ -7170,13 +7332,153 @@ public actor PrivateStore {
             ))
     }
 
+    /// M07 joins verified protected files and owner rows under the existing M17 admission barrier.
+    func commitProvisioningOwnerMutation(
+        _ plan: OwnerMutationPlan, expected: StoreRevision, observed: StoreRevision,
+        files: [ProtectedFileReference], fileStore: ProtectedFileStore, retiring: Bool,
+        validUntil: Date?, wallNow: @escaping @Sendable () -> Date
+    ) async throws -> CommitReceipt {
+        guard let schema = openedSchema, schema.version >= Self.provisioningWriterSchemaVersion,
+              plan.owner == .provisioning, (1...ProfileSet.maximumAssignments).contains(files.count),
+              Set(files.map(\.id)).count == files.count,
+              files.allSatisfy({
+                  $0.owner == .provisioning && $0.scope == plan.scope && $0.generations == plan.generations && $0.revision == 2
+              }) else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        try observed.validate(schema: schema, scope: Scope(installationID: installationID), generations: ContextGenerations())
+        if retiring {
+            guard plan.mutations.count == 1, validUntil == nil else {
+                throw PrivateStoreFailure.make(.invalidInput, operation: plan.operation, scope: plan.scope)
+            }
+        } else {
+            let records = plan.mutations.compactMap { mutation -> ProvisioningProfileRecord? in
+                if case .upsert(.provisioningProfile(let record)) = mutation { return record }
+                return nil
+            }
+            let authorizations = plan.mutations.compactMap { mutation -> ProvisioningAuthorizationRecord? in
+                if case .upsert(.provisioningAuthorization(let record)) = mutation { return record }
+                return nil
+            }
+            guard records.count == files.count, records.allSatisfy({ !$0.retired }),
+                  let validUntil, validUntil.timeIntervalSince1970.isFinite,
+                  records.allSatisfy({ validUntil <= $0.profile.expiresAt }),
+                  Set(records.map(\.file)) == Set(files), authorizations.count <= 1,
+                  plan.mutations.count == records.count + authorizations.count,
+                  authorizations.allSatisfy({ row in
+                      Set(row.files) == Set(files) && row.profiles.assignments.allSatisfy { assignment in
+                          records.contains { $0.profile == assignment.profile }
+                      }
+                  }) else {
+                throw PrivateStoreFailure.make(.invalidInput, operation: plan.operation, scope: plan.scope)
+            }
+        }
+        return try await commit(.ownerChanges(plan), expectedRevision: expected, configuration: nil,
+            provisioningAdmission: ProvisioningCommitAdmission(storeRevision: observed, files: files,
+                fileStore: fileStore, retiring: retiring, validUntil: validUntil, wallNow: wallNow))
+    }
+
+    private static func validateProvisioningMutation(
+        _ mutation: PrivateEncodedMutation, existing: OwnerStoreRecord?, admission: ProvisioningCommitAdmission,
+        recovery: RecoveryRows, operation: OperationIdentity, scope: Scope, scopeBytes: Data,
+        in context: NSManagedObjectContext
+    ) throws {
+        func refused(_ code: FailureCode = .userRejected) -> Failure {
+            PrivateStoreFailure.make(code, operation: operation, scope: scope)
+        }
+        func checkRelease(_ files: [ProtectedFileReference], releasingProfile: Bool) throws {
+            guard Set(files) == Set(admission.files) else { throw refused() }
+            for file in files {
+                guard let identity = RecoveryPhysicalResourceIdentity.from(file) else { throw refused(.integrityFailure) }
+                let owners = recovery.ownerBindings.filter { $0.identity.conflicts(with: identity) }
+                guard owners.contains(where: { $0.sourceRecordDigest == mutation.keyFingerprint && $0.identity == identity }) else {
+                    throw refused(.integrityFailure)
+                }
+                guard !recovery.journalHolds.contains(where: { $0.conflicts(with: identity) }) else {
+                    throw refused()
+                }
+                if releasingProfile && owners.count != 1 { throw refused() }
+            }
+            if releasingProfile {
+                let legacy = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                legacy.predicate = NSPredicate(format: "recordTypeCode == %d AND scopeData == %@",
+                    PrivateOwnerRecordCodec.legacyProfileSetTypeCode, scopeBytes as NSData)
+                legacy.fetchLimit = Self.maximumConfigurationRows + 1
+                let rows = try context.fetch(legacy)
+                guard rows.count <= Self.maximumConfigurationRows else { throw refused(.unavailable) }
+                let digests = Set(files.map(\.digest))
+                for row in rows {
+                    guard let version = row.value(forKey: "codecVersion") as? Int64,
+                          let data = row.value(forKey: "payload") as? Data,
+                          case .profileSet(let value) = try PrivateOwnerRecordCodec.decode(
+                              typeCode: PrivateOwnerRecordCodec.legacyProfileSetTypeCode, version: version, payload: data
+                          ) else { throw refused(.integrityFailure) }
+                    guard !value.assignments.contains(where: { digests.contains($0.profile.profileID.digest) }) else {
+                        throw refused()
+                    }
+                }
+            }
+        }
+
+        switch mutation.action {
+        case .upsert(let encoded):
+            let proposed = try PrivateOwnerRecordCodec.decode(typeCode: encoded.recordTypeCode,
+                version: encoded.version, payload: encoded.data)
+            switch (proposed, existing) {
+            case (.provisioningProfile(let next), nil) where !admission.retiring && !next.retired:
+                break
+            case (.provisioningProfile(let next), .provisioningProfile(let prior)?):
+                guard next.profile == prior.profile, next.file == prior.file, !prior.retired else {
+                    throw refused(.conflictingIdentity)
+                }
+                if admission.retiring && next.retired {
+                    try checkRelease([prior.file], releasingProfile: true)
+                } else if admission.retiring || next.retired {
+                    throw refused()
+                }
+            case (.provisioningAuthorization, nil) where !admission.retiring:
+                break
+            case (.provisioningAuthorization(let next), .profileSet(let prior)?) where !admission.retiring:
+                guard next.profiles == prior else { throw refused(.conflictingIdentity) }
+            case (.provisioningAuthorization(let next), .provisioningAuthorization(let prior)?) where !admission.retiring:
+                guard next == prior else { throw refused(.conflictingIdentity) }
+            default:
+                throw refused()
+            }
+        case .remove:
+            guard admission.retiring else { throw refused() }
+            switch existing {
+            case .provisioningAuthorization(let prior)?:
+                try checkRelease(prior.files, releasingProfile: false)
+            default:
+                throw refused()
+            }
+        }
+    }
+
     /// A reconciliation read cannot dispatch the batch. If a newer batch replaced
     /// this scope's ledger and exact history is unavailable, the result stays unknown.
     func reconcileProviderOwnerMutation(
         _ plan: OwnerMutationPlan, expected: StoreRevision, schema: StoreSchema, files: [ProtectedFileReference]
     ) async throws -> CommitReceipt? {
+        guard plan.owner == .anisette else { throw PrivateStoreFailure.make(.userRejected, scope: plan.scope) }
+        return try await reconcileFileOwnerMutation(plan, expected: expected, schema: schema, providerFiles: files)
+    }
+
+    func reconcileProvisioningOwnerMutation(
+        _ plan: OwnerMutationPlan, expected: StoreRevision, schema: StoreSchema
+    ) async throws -> CommitReceipt? {
+        guard plan.owner == .provisioning, schema.version >= Self.provisioningWriterSchemaVersion else {
+            throw PrivateStoreFailure.make(.userRejected, scope: plan.scope)
+        }
+        return try await reconcileFileOwnerMutation(plan, expected: expected, schema: schema, providerFiles: [])
+    }
+
+    private func reconcileFileOwnerMutation(
+        _ plan: OwnerMutationPlan, expected: StoreRevision, schema: StoreSchema, providerFiles: [ProtectedFileReference]
+    ) async throws -> CommitReceipt? {
         let batch = OwnerMutationBatch.ownerChanges(plan)
-        guard plan.owner == .anisette, plan.scope.installationID == installationID,
+        guard plan.scope.installationID == installationID,
               case .ready = readiness, openedSchema?.id == schema.id, openedSchema?.version == schema.version,
               let context = writerContext else {
             throw PrivateStoreFailure.make(.unavailable, operation: plan.operation, scope: plan.scope)
@@ -7184,7 +7486,7 @@ public actor PrivateStore {
         try expected.validate(schema: schema, scope: plan.scope, generations: plan.generations)
         let encoded = try PrivateOwnerMutationCodec.encode(batch)
         let identity = try PrivateCommitIdentityBuilder.make(batch: batch, expectedRevision: expected,
-            schema: schema, encodedBatch: encoded, providerFiles: files)
+            schema: schema, encodedBatch: encoded, providerFiles: providerFiles)
         let scopeBytes = try PrivatePersistenceKey.encode(plan.scope)
         let generationsBytes = try PrivatePersistenceKey.encode(plan.generations)
         let scopeKey = try PrivatePersistenceKey.scope(plan.scope, generations: plan.generations)
@@ -12964,6 +13266,8 @@ private enum PrivateOwnerRecordCodec {
     static let identityKeyBindingRecordCode: Int16 = 22
     static let identityLifecycleRecordCode: Int16 = 23
     private static let portalAppIDRecordCode: Int16 = 24
+    private static let provisioningProfileRecordCode: Int16 = 25
+    private static let provisioningAuthorizationRecordCode: Int16 = 26
 
     static func isConfigurationSnapshot(_ typeCode: Int16) -> Bool {
         typeCode == configurationRecordCode
@@ -12977,6 +13281,7 @@ private enum PrivateOwnerRecordCodec {
     static var identityKeyBindingTypeCode: Int16 { identityKeyBindingRecordCode }
     static var identityLifecycleTypeCode: Int16 { identityLifecycleRecordCode }
     static var portalAppIDTypeCode: Int16 { portalAppIDRecordCode }
+    static var legacyProfileSetTypeCode: Int16 { profileSetRecordCode }
 
     static func validateRecordRevision(
         _ record: OwnerStoreRecord,
@@ -13145,6 +13450,14 @@ private enum PrivateOwnerRecordCodec {
                 recordTypeCode: profileSetRecordCode,
                 payload: try PrivatePersistenceKey.encode(PrivateProfileSetPayload(value))
             )
+        case .provisioningProfile(let value):
+            return try encoded(ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: provisioningProfileRecordCode,
+                payload: PrivatePersistenceKey.encode(PrivateProvisioningProfileRecordPayload(value)))
+        case .provisioningAuthorization(let value):
+            return try encoded(ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: provisioningAuthorizationRecordCode,
+                payload: PrivatePersistenceKey.encode(PrivateProvisioningAuthorizationPayload(value)))
         case .portalAppID(let value):
             return try encoded(
                 ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
@@ -13308,6 +13621,14 @@ private enum PrivateOwnerRecordCodec {
             if typeCode == profileSetRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateProfileSetPayload.self, from: envelope.payload)
                 return .profileSet(try value.reconstruct())
+            }
+            if typeCode == provisioningProfileRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateProvisioningProfileRecordPayload.self, from: envelope.payload)
+                return .provisioningProfile(try value.reconstruct())
+            }
+            if typeCode == provisioningAuthorizationRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateProvisioningAuthorizationPayload.self, from: envelope.payload)
+                return .provisioningAuthorization(try value.reconstruct())
             }
             if typeCode == portalAppIDRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivatePortalAppIDRecordPayload.self, from: envelope.payload)
@@ -14497,6 +14818,45 @@ private struct PrivateProfileSetPayload: Codable, Sendable {
             planRevision: planDigest, revision: revision,
             assignments: try assignments.map { try $0.reconstruct() }, receipt: receipt.reconstruct()
         )
+    }
+}
+
+private struct PrivateProvisioningProfileRecordPayload: Codable, Sendable {
+    let profile: PrivateProvisioningProfilePayload
+    let file: ProtectedFileReference
+    let retired: Bool
+
+    init(_ value: ProvisioningProfileRecord) {
+        profile = PrivateProvisioningProfilePayload(value.profile)
+        file = value.file
+        retired = value.retired
+    }
+
+    func reconstruct() throws -> ProvisioningProfileRecord {
+        try ProvisioningProfileRecord(profile: profile.reconstruct(), file: file, retired: retired)
+    }
+}
+
+private struct PrivateProvisioningAuthorizationPayload: Codable, Sendable {
+    struct Target: Codable, Sendable {
+        let path: String
+        let effectiveID: EffectiveBundleID
+    }
+
+    let profiles: PrivateProfileSetPayload
+    let targets: [Target]
+    let files: [ProtectedFileReference]
+
+    init(_ value: ProvisioningAuthorizationRecord) {
+        profiles = PrivateProfileSetPayload(value.profiles)
+        targets = value.targets.map { Target(path: $0.path.rawValue, effectiveID: $0.effectiveID) }
+        files = value.files
+    }
+
+    func reconstruct() throws -> ProvisioningAuthorizationRecord {
+        try ProvisioningAuthorizationRecord(profiles: profiles.reconstruct(), targets: targets.map {
+            try .init(path: BundleRelativePath(rawValue: $0.path), effectiveID: $0.effectiveID)
+        }, files: files)
     }
 }
 
@@ -17194,6 +17554,8 @@ enum PrivatePersistenceKey {
         case .identity(let value): kind = 6; components = [try encode(value)]
         case .identityLifecycle(let value): kind = 23; components = [try encode(value)]
         case .profileSet(let operation, let revision): kind = 7; components = [try encode(operation), try encode(revision)]
+        case .provisioningProfile(let scope, let generations, let profile):
+            kind = 25; components = [try encode(scope), try encode(generations), try encode(profile)]
         case .portalAppID(let value):
             kind = 24
             components = [try encode(PrivatePortalResourceKeyPayload(value))]
