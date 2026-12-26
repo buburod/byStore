@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,062 staged task edges** (2570 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 205 DRAFT, 41 READY, 0 IN_PROGRESS, 152 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 202 DRAFT, 43 READY, 0 IN_PROGRESS, 153 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 59 NOT_RUN, 0 IN_PROGRESS, 39 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 39.
 
-42 committed historical positions. 41 tasks are READY. 41 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 43 tasks are READY. 43 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -193,11 +193,11 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 150 | [BST-DEV-0025](tasks-158-196.md#bst-dev-0025) | [RUN-041](execution.md#run-041) | Readiness recovery and reconnect | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 151 | [BST-DEV-0026](tasks-158-196.md#bst-dev-0026) | [RUN-041](execution.md#run-041) | AFC artifact upload | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 152 | [BST-IDN-0007](tasks-080-119.md#bst-idn-0007) | [RUN-043](execution.md#run-043) | Certificate reuse | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 153 | [BST-IDN-0003](tasks-080-119.md#bst-idn-0003) | [RUN-044](execution.md#run-044) | Implement authenticated BSTX v1 protected transfer codec | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
-| 154 | [BST-IDN-0004](tasks-080-119.md#bst-idn-0004) | [RUN-045](execution.md#run-045) | Certificate export callback | M06 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 155 | [BST-DEV-0010](tasks-158-196.md#bst-dev-0010) | [RUN-046](execution.md#run-046) | Pairing export callback | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 153 | [BST-IDN-0003](tasks-080-119.md#bst-idn-0003) | [RUN-044](execution.md#run-044) | Implement authenticated BSTX v1 protected transfer codec | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
+| 154 | [BST-IDN-0004](tasks-080-119.md#bst-idn-0004) | [RUN-045](execution.md#run-045) | Certificate export callback | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 155 | [BST-DEV-0010](tasks-158-196.md#bst-dev-0010) | [RUN-046](execution.md#run-046) | Pairing export callback | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 156 | [BST-IDN-0013](tasks-080-119.md#bst-idn-0013) | [RUN-047](execution.md#run-047) | Signing identity persistence | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
-| 157 | [BST-IDN-0015](tasks-080-119.md#bst-idn-0015) | [RUN-047](execution.md#run-047) | Embedded identity convention | M06 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 157 | [BST-IDN-0015](tasks-080-119.md#bst-idn-0015) | [RUN-047](execution.md#run-047) | Embedded identity convention | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 158 | [BST-PRV-0001](tasks-080-119.md#bst-prv-0001) | [RUN-049](execution.md#run-049) | Implement Provisioning owner repository and lifecycle | M07 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 159 | [BST-ART-0001](tasks-120-157.md#bst-art-0001) | [RUN-050](execution.md#run-050) | Implement Artifacts and signing owner repository and lifecycle | M08 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 160 | [BST-ART-0012](tasks-120-157.md#bst-art-0012) | [RUN-051](execution.md#run-051) | Original payload cache | M08 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -245,12 +245,12 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 202 | [BST-OPS-0017](tasks-197-233.md#bst-ops-0017) | [RUN-065](execution.md#run-065) | Remove tracked record | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 203 | [BST-OPS-0018](tasks-197-233.md#bst-ops-0018) | [RUN-065](execution.md#run-065) | Active app limits | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 204 | [BST-BAK-0001](tasks-197-233.md#bst-bak-0001) | [RUN-066](execution.md#run-066) | Implement Backup and recovery owner repository and lifecycle | M12 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 205 | [BST-BAK-0002](tasks-197-233.md#bst-bak-0002) | [RUN-067](execution.md#run-067) | Stage and atomically publish owner-approved account transfers | M12 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
+| 205 | [BST-BAK-0002](tasks-197-233.md#bst-bak-0002) | [RUN-067](execution.md#run-067) | Stage and atomically publish owner-approved account transfers | M12 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 206 | [BST-BAK-0003](tasks-197-233.md#bst-bak-0003) | [RUN-067](execution.md#run-067) | Implement the minimal independent helper wire protocol | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 207 | [BST-BAK-0020](tasks-197-233.md#bst-bak-0020) | [RUN-068](execution.md#run-068) | Implement confined helper container copy and manifest verification | M12 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
-| 208 | [BST-BAK-0005](tasks-197-233.md#bst-bak-0005) | [RUN-069](execution.md#run-069) | Implement streaming authenticated BSTB v1 backup portability | M12 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
+| 208 | [BST-BAK-0005](tasks-197-233.md#bst-bak-0005) | [RUN-069](execution.md#run-069) | Implement streaming authenticated BSTB v1 backup portability | M12 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 209 | [BST-BAK-0006](tasks-197-233.md#bst-bak-0006) | [RUN-070](execution.md#run-070) | Backup result callback | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 210 | [BST-BAK-0007](tasks-197-233.md#bst-bak-0007) | [RUN-070](execution.md#run-070) | Account backup export/import | M12 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 210 | [BST-BAK-0007](tasks-197-233.md#bst-bak-0007) | [RUN-070](execution.md#run-070) | Account backup export/import | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 211 | [BST-BAK-0012](tasks-234-273.md#bst-bak-0012) | [RUN-070](execution.md#run-070) | Backup content semantics | M12 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 212 | [BST-BAK-0013](tasks-234-273.md#bst-bak-0013) | [RUN-070](execution.md#run-070) | Backup temporary promotion | M12 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 213 | [BST-BAK-0014](tasks-234-273.md#bst-bak-0014) | [RUN-071](execution.md#run-071) | Backup import/export | M12 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
@@ -336,7 +336,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 293 | [BST-IDN-0016](tasks-080-119.md#bst-idn-0016) | [RUN-120](execution.md#run-120) | Custom certificate assignment | M06 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 294 | [BST-POR-0006](tasks-080-119.md#bst-por-0006) | [RUN-121](execution.md#run-121) | Manual developer-device CRUD | M05 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 295 | [BST-ART-0017](tasks-120-157.md#bst-art-0017) | [RUN-122](execution.md#run-122) | Local signing and nested code | M08 | DRAFT | BLOCKED | false | 5 | NOT_RUN | N/A | WAITING | N/A |
-| 296 | [BST-VAL-0014](tasks-314-351.md#bst-val-0014) | [RUN-123](execution.md#run-123) | Identity, protected transfer and profile regressions | M06 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |
+| 296 | [BST-VAL-0014](tasks-314-351.md#bst-val-0014) | [RUN-123](execution.md#run-123) | Identity, protected transfer and profile regressions | M06 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | WAITING | N/A | N/A |
 | 297 | [BST-VAL-0016](tasks-314-351.md#bst-val-0016) | [RUN-123](execution.md#run-123) | Independent signing equivalence corpus | M08 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |
 | 298 | [BST-ART-0018](tasks-120-157.md#bst-art-0018) | [RUN-124](execution.md#run-124) | IPA repackaging and export | M08 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 299 | [BST-ART-0021](tasks-120-157.md#bst-art-0021) | [RUN-125](execution.md#run-125) | Cache item export and sharing | M08 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |

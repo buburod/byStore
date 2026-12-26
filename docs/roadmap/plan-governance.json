@@ -208193,6 +208193,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-IDN-0003-P153-WWRG85M2-APPROVED-T04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0003",
+      "result": "PASS",
+      "revision": "96193f66107bce05c9dc8497d414e74a5e5de5bc17b816f0e700f918e9d06d83",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0003",
+      "evidence_id": "BST-IDN-0003-P153-WWRG85M2-APPROVED-T04",
+      "method": "Current scoped host XCTest under Xcode 27.3, protected filesystem fixtures and independent pinned-runtime Node.js/OpenSSL interoperability.",
+      "observation": "Current host and independent Node.js/OpenSSL authenticated wire proofs. Both directions verified for four opaque envelope vectors and eight separate typed vectors. Bounded header, exact KDF/AAD/nonce/tag, strict accepted leaf schemas, exact UTF-8 passwords and no plaintext fallback.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTXCodec.swift": "ccc143c80ca922bc4130482d649ec6d48133b2632ccdbf6a12b97b13770199aa",
+        "Tests/Integration/BSTIDN0003Tests.swift": "5769c836cd074d75aca19a361ad25241970ea66e1bd75a0620b9249e9230f16e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0003/T04",
+          "scope": "da0e8c13b3d07081bc324cd320895df0d52e233b06eaffcccac4b9dac17169e1",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0003-P153-WWRG85M2-APPROVED-T06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0003",
+      "result": "PASS",
+      "revision": "96193f66107bce05c9dc8497d414e74a5e5de5bc17b816f0e700f918e9d06d83",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0003",
+      "evidence_id": "BST-IDN-0003-P153-WWRG85M2-APPROVED-T06",
+      "method": "Current scoped host XCTest under Xcode 27.3, protected filesystem fixtures and independent pinned-runtime Node.js/OpenSSL interoperability.",
+      "observation": "All four payload kinds and exact M06 RSA/certificate/SPKI binding verified. Account carries optional identity, separately scoped provider data and optional paired ADI. Backup and pairing metadata remain owner candidates. Current M06 scoped identity inventory and persistence cover replay and scope isolation.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTXCodec.swift": "ccc143c80ca922bc4130482d649ec6d48133b2632ccdbf6a12b97b13770199aa",
+        "Tests/Integration/BSTIDN0003Tests.swift": "5769c836cd074d75aca19a361ad25241970ea66e1bd75a0620b9249e9230f16e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0003/T06",
+          "scope": "96b0326511c826fddc3b67fc6a727afcfca98cf61898506a5c283e25a68871a0",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0003-P153-WWRG85M2-APPROVED-T15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0003",
+      "result": "PASS",
+      "revision": "96193f66107bce05c9dc8497d414e74a5e5de5bc17b816f0e700f918e9d06d83",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0003",
+      "evidence_id": "BST-IDN-0003-P153-WWRG85M2-APPROVED-T15",
+      "method": "Current scoped host XCTest under Xcode 27.3, protected filesystem fixtures and independent pinned-runtime Node.js/OpenSSL interoperability.",
+      "observation": "Executed protected M17 staging/readback and expiry under exact M06 scope/generations, typed wrong-owner and stale-generation rejection, injected write failure and lost stage acknowledgment with exact reference cleanup, redacted errors, password inclusion consent and no known password reuse.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTXCodec.swift": "ccc143c80ca922bc4130482d649ec6d48133b2632ccdbf6a12b97b13770199aa",
+        "Tests/Integration/BSTIDN0003Tests.swift": "5769c836cd074d75aca19a361ad25241970ea66e1bd75a0620b9249e9230f16e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0003/T15",
+          "scope": "62701d5b204ccefc8789ab2b3d7e4bed014d3b793b1b500bf1218463e70ec79a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
