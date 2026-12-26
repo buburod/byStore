@@ -685,7 +685,11 @@ extension BSTIDN0003Tests {
     private func stagingFixtureRoot() -> URL {
         let parent = ProcessInfo.processInfo.environment["BYSTORE_BSTX_TEST_ROOT"]
             .map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileManager.default.temporaryDirectory
-        return parent.standardizedFileURL.resolvingSymlinksInPath()
+        let path = parent.standardizedFileURL.resolvingSymlinksInPath().path
+        // Foundation can report the system's /var alias even after resolving the URL.
+        // The protected store deliberately opens every component without following symlinks.
+        let physicalPath = path.hasPrefix("/var/") ? "/private" + path : path
+        return URL(fileURLWithPath: physicalPath, isDirectory: true)
             .appendingPathComponent("bstx-stage-\(UUID().uuidString)", isDirectory: true)
     }
 }

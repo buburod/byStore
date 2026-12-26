@@ -208271,6 +208271,162 @@
           "generation": 1
         }
       ]
+    },
+    "BST-IDN-0004-P154-WWRG85M2-T04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0004",
+      "result": "PASS",
+      "revision": "1d4a03a9668783f1a31327c694d036e5fe5e8d6517980558e6854c3c601253a3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0004",
+      "evidence_id": "BST-IDN-0004-P154-WWRG85M2-T04",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact owner, PKCS#12 and protected file fixtures.",
+      "observation": "Scoped exact callback nonce and immutable original request correlation; no URL template, protected key material, passphrase or lease IDs in the callback projection. Current protected PKCS#12 profile, wrong-password rejection and separate BSTX interoperability regressions passed.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateExportCallback.swift": "e98c1d19842be024aabc57a93333b0785979939c31569a3d1f3e57abadbea4f7",
+        "Tests/Integration/BSTIDN0004Tests.swift": "d1b2d6c0d780906cfebb34353967d0d835d10d8db76c21553a35c44b5f552e93"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0004/T04",
+          "scope": "5ffb662a84029fd9eea9a3cfe5a376b64f86721bccfd2323f84c6e0eb9c7bc90",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0004-P154-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0004",
+      "result": "PASS",
+      "revision": "1d4a03a9668783f1a31327c694d036e5fe5e8d6517980558e6854c3c601253a3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0004",
+      "evidence_id": "BST-IDN-0004-P154-WWRG85M2-T06",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact owner, PKCS#12 and protected file fixtures.",
+      "observation": "The operation nonce reaches the full M06 protected export binding. Controlled owner and file integration verifies recipient admission, live consent and lease fences, one-use delivery and protected receipt. Changed recipients and unattributed replies cannot confirm.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateExportCallback.swift": "e98c1d19842be024aabc57a93333b0785979939c31569a3d1f3e57abadbea4f7",
+        "Tests/Integration/BSTIDN0004Tests.swift": "d1b2d6c0d780906cfebb34353967d0d835d10d8db76c21553a35c44b5f552e93"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0004/T06",
+          "scope": "6eed059ecc6dbdd4eed7115cf9bfcbe65a13d03c1377f1d150bd01899dac149f",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0004-P154-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0004",
+      "result": "PASS",
+      "revision": "1d4a03a9668783f1a31327c694d036e5fe5e8d6517980558e6854c3c601253a3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0004",
+      "evidence_id": "BST-IDN-0004-P154-WWRG85M2-T15",
+      "method": "Current scoped host XCTest under Xcode 27.3 with exact owner, PKCS#12 and protected file fixtures.",
+      "observation": "Executed M06/M17 protected file and lease regressions with current sources, wrong password, revoked claim and injected storage faults; scoped callback tests preserve failure certainty, hold original unknown outcomes, reject replay and redact private identifiers.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateExportCallback.swift": "e98c1d19842be024aabc57a93333b0785979939c31569a3d1f3e57abadbea4f7",
+        "Tests/Integration/BSTIDN0004Tests.swift": "d1b2d6c0d780906cfebb34353967d0d835d10d8db76c21553a35c44b5f552e93"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0004/T15",
+          "scope": "0c0b47a71173140f3e99757e95539f000de7c6dc3ba7e07c63811daefd415de7",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0003-P154-WWRG85M2-FIXTURE-T04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0003",
+      "result": "PASS",
+      "revision": "ebeab5ee1f36408efed9ddda8fd127436134e9d13c79aabcc370a6d86a730010",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0003",
+      "evidence_id": "BST-IDN-0003-P154-WWRG85M2-FIXTURE-T04",
+      "method": "Current scoped BSTX XCTest without an external fixture override and independent Node.js/OpenSSL readback.",
+      "observation": "Requalified the position 153 BSTX host scope after correcting the staged-file fixture's physical macOS temporary root spelling. All seventeen current BSTX tests pass without the external-root override, including protected staging and lost acknowledgment. Independent envelope and typed readback both pass.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTXCodec.swift": "ccc143c80ca922bc4130482d649ec6d48133b2632ccdbf6a12b97b13770199aa",
+        "Tests/Integration/BSTIDN0003Tests.swift": "aedcfaaba15772f5201a8232876efe9093bd53b90383f7678e250cf9dd2e517f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0003/T04",
+          "scope": "da0e8c13b3d07081bc324cd320895df0d52e233b06eaffcccac4b9dac17169e1",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-IDN-0003-P154-WWRG85M2-FIXTURE-T06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0003",
+      "result": "PASS",
+      "revision": "ebeab5ee1f36408efed9ddda8fd127436134e9d13c79aabcc370a6d86a730010",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0003",
+      "evidence_id": "BST-IDN-0003-P154-WWRG85M2-FIXTURE-T06",
+      "method": "Current scoped BSTX XCTest without an external fixture override and independent Node.js/OpenSSL readback.",
+      "observation": "Requalified the position 153 BSTX host scope after correcting the staged-file fixture's physical macOS temporary root spelling. All seventeen current BSTX tests pass without the external-root override, including protected staging and lost acknowledgment. Independent envelope and typed readback both pass.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTXCodec.swift": "ccc143c80ca922bc4130482d649ec6d48133b2632ccdbf6a12b97b13770199aa",
+        "Tests/Integration/BSTIDN0003Tests.swift": "aedcfaaba15772f5201a8232876efe9093bd53b90383f7678e250cf9dd2e517f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0003/T06",
+          "scope": "96b0326511c826fddc3b67fc6a727afcfca98cf61898506a5c283e25a68871a0",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-IDN-0003-P154-WWRG85M2-FIXTURE-T15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0003",
+      "result": "PASS",
+      "revision": "ebeab5ee1f36408efed9ddda8fd127436134e9d13c79aabcc370a6d86a730010",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0003",
+      "evidence_id": "BST-IDN-0003-P154-WWRG85M2-FIXTURE-T15",
+      "method": "Current scoped BSTX XCTest without an external fixture override and independent Node.js/OpenSSL readback.",
+      "observation": "Requalified the position 153 BSTX host scope after correcting the staged-file fixture's physical macOS temporary root spelling. All seventeen current BSTX tests pass without the external-root override, including protected staging and lost acknowledgment. Independent envelope and typed readback both pass.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTXCodec.swift": "ccc143c80ca922bc4130482d649ec6d48133b2632ccdbf6a12b97b13770199aa",
+        "Tests/Integration/BSTIDN0003Tests.swift": "aedcfaaba15772f5201a8232876efe9093bd53b90383f7678e250cf9dd2e517f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0003/T15",
+          "scope": "62701d5b204ccefc8789ab2b3d7e4bed014d3b793b1b500bf1218463e70ec79a",
+          "generation": 2
+        }
+      ]
     }
   },
   "version": 2
