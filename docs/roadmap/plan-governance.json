@@ -216434,6 +216434,198 @@
           "generation": 1
         }
       ]
+    },
+    "bst-art-0001-p160-wwrg85m2-t05": {
+      "kind": "execution",
+      "owner": "BST-ART-0001",
+      "result": "PASS",
+      "revision": "e3321ced92655ea78e544a2e6b6da105dcbcb86784b74526b62bb1d4d70dbac7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0001",
+      "evidence_id": "BST-ART-0001-P160-WWRG85M2-T05",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0001Tests (13 passed), BSTART0022Tests (15 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactPersistence.swift": "03a2a0eb6531c9dbc42948aed466685f014cf1c72bba211288a1157136e8bc36",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "6dc36a346f0275f7fe2ef0e1eef4cf3e355a2479475b0d5e06d7fa4dbbfbe43e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "4e212e66fbb46e29678ac4c4d9deeb2edf730e0a8bfb8d56d56944b6e4f02b85",
+        "Packages/ByStoreDomain/Tests/BSTPST0001ReconstructionTests.swift": "aa2e61af7c737ecbbcc6ad1f712985e62b9798f0e0f0e4790fb333643e263dfe",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "41da6116487bd16df3d3fd21baa4e2a98f9489aa2f1b9ded570fee29c43f42d6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "baba74a2aadee6746460dde1f915d3009dd6b2052f450540fce38b96712444fd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "ed49cfa751cabe086c91a31df0a502bfc280d6d66f12d6efcb0126b86c5eab84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ProvisioningRepository.swift": "1d555fd1146c7ba6bca04279626f7feb80ecbeb488c266e4877243939dd76ff6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "e9228c8a7639bd43f08efc17d1bf6ae01997acc449335613a2a3d6d50014d2a6",
+        "Tests/Integration/BSTART0001Tests.swift": "d24e98f01e25b75809502a710f052479368ed609cba7c3e99552580965de717a",
+        "Tests/Integration/BSTPRV0001Tests.swift": "35f408d20870a8f58887b0ed9a87059cf49c4c931d9f0335abd9d7d96b36c130"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0001/T05",
+          "scope": "114c760ebaf5fec4a10877d4f7455e22b433c2402508831c52cabc3696c191e0",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-art-0001-p160-wwrg85m2-t06": {
+      "kind": "execution",
+      "owner": "BST-ART-0001",
+      "result": "PASS",
+      "revision": "e3321ced92655ea78e544a2e6b6da105dcbcb86784b74526b62bb1d4d70dbac7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0001",
+      "evidence_id": "BST-ART-0001-P160-WWRG85M2-T06",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0001Tests (13 passed), BSTPRV0001Tests (9 passed), BSTCFG0003Tests (51 passed), BSTPST0001ReconstructionTests (4 passed), BSTPST0008Tests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactPersistence.swift": "03a2a0eb6531c9dbc42948aed466685f014cf1c72bba211288a1157136e8bc36",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "6dc36a346f0275f7fe2ef0e1eef4cf3e355a2479475b0d5e06d7fa4dbbfbe43e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "4e212e66fbb46e29678ac4c4d9deeb2edf730e0a8bfb8d56d56944b6e4f02b85",
+        "Packages/ByStoreDomain/Tests/BSTPST0001ReconstructionTests.swift": "aa2e61af7c737ecbbcc6ad1f712985e62b9798f0e0f0e4790fb333643e263dfe",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "41da6116487bd16df3d3fd21baa4e2a98f9489aa2f1b9ded570fee29c43f42d6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "baba74a2aadee6746460dde1f915d3009dd6b2052f450540fce38b96712444fd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "ed49cfa751cabe086c91a31df0a502bfc280d6d66f12d6efcb0126b86c5eab84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ProvisioningRepository.swift": "1d555fd1146c7ba6bca04279626f7feb80ecbeb488c266e4877243939dd76ff6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "e9228c8a7639bd43f08efc17d1bf6ae01997acc449335613a2a3d6d50014d2a6",
+        "Tests/Integration/BSTART0001Tests.swift": "d24e98f01e25b75809502a710f052479368ed609cba7c3e99552580965de717a",
+        "Tests/Integration/BSTPRV0001Tests.swift": "35f408d20870a8f58887b0ed9a87059cf49c4c931d9f0335abd9d7d96b36c130"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0001/T06",
+          "scope": "9aa0ccb0cffe557f35d1cf1023e7e14e82ff13e17879d9ff93c101f463696164",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-art-0001-p160-wwrg85m2-t15": {
+      "kind": "execution",
+      "owner": "BST-ART-0001",
+      "result": "PASS",
+      "revision": "e3321ced92655ea78e544a2e6b6da105dcbcb86784b74526b62bb1d4d70dbac7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0001",
+      "evidence_id": "BST-ART-0001-P160-WWRG85M2-T15",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0001Tests (13 passed), BSTPST0015Tests (15 passed), BSTCFG0003Tests (51 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactPersistence.swift": "03a2a0eb6531c9dbc42948aed466685f014cf1c72bba211288a1157136e8bc36",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "6dc36a346f0275f7fe2ef0e1eef4cf3e355a2479475b0d5e06d7fa4dbbfbe43e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "4e212e66fbb46e29678ac4c4d9deeb2edf730e0a8bfb8d56d56944b6e4f02b85",
+        "Packages/ByStoreDomain/Tests/BSTPST0001ReconstructionTests.swift": "aa2e61af7c737ecbbcc6ad1f712985e62b9798f0e0f0e4790fb333643e263dfe",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "41da6116487bd16df3d3fd21baa4e2a98f9489aa2f1b9ded570fee29c43f42d6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "baba74a2aadee6746460dde1f915d3009dd6b2052f450540fce38b96712444fd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "ed49cfa751cabe086c91a31df0a502bfc280d6d66f12d6efcb0126b86c5eab84",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ProvisioningRepository.swift": "1d555fd1146c7ba6bca04279626f7feb80ecbeb488c266e4877243939dd76ff6",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "e9228c8a7639bd43f08efc17d1bf6ae01997acc449335613a2a3d6d50014d2a6",
+        "Tests/Integration/BSTART0001Tests.swift": "d24e98f01e25b75809502a710f052479368ed609cba7c3e99552580965de717a",
+        "Tests/Integration/BSTPRV0001Tests.swift": "35f408d20870a8f58887b0ed9a87059cf49c4c931d9f0335abd9d7d96b36c130"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0001/T15",
+          "scope": "7aad8645110a778c1e124d8c5ee586dae3e19327c5b481251fa13bafecb9451d",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-art-0012-p160-wwrg85m2-t05": {
+      "kind": "execution",
+      "owner": "BST-ART-0012",
+      "result": "PASS",
+      "revision": "fe2b199e8d55c25f6c68ca6075b3dc18bdde941bbd28dc7a3409bd0babfffbfa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0012",
+      "evidence_id": "BST-ART-0012-P160-WWRG85M2-T05",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0012Tests (8 passed), BSTART0022Tests (15 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/OriginalPayloadAccess.swift": "e0af1679820d4fb9ce3aa7545be4939e93c090fb6a6e039c1bcd97ee5eab5153",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "baba74a2aadee6746460dde1f915d3009dd6b2052f450540fce38b96712444fd",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/OriginalPayloadCache.swift": "ae78f4b0f202c68ad69a40809064fb35db1768f1cc2ee99218d4cd199c08235a",
+        "Tests/Integration/BSTART0001Tests.swift": "d24e98f01e25b75809502a710f052479368ed609cba7c3e99552580965de717a",
+        "Tests/Integration/BSTART0012Tests.swift": "c1c10d51d78778d0d1e9390da786a2107988147f2db20ef41392eaaa25ea0c44"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0012/T05",
+          "scope": "e8178c8dbf5612cdc5e6fcbd98c59e63cdbd6f8441a92cb7a077a183389ab2d4",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0012-p160-wwrg85m2-t06": {
+      "kind": "execution",
+      "owner": "BST-ART-0012",
+      "result": "PASS",
+      "revision": "fe2b199e8d55c25f6c68ca6075b3dc18bdde941bbd28dc7a3409bd0babfffbfa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0012",
+      "evidence_id": "BST-ART-0012-P160-WWRG85M2-T06",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0012Tests (8 passed), BSTART0001Tests (13 passed), BSTPST0008Tests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/OriginalPayloadAccess.swift": "e0af1679820d4fb9ce3aa7545be4939e93c090fb6a6e039c1bcd97ee5eab5153",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "baba74a2aadee6746460dde1f915d3009dd6b2052f450540fce38b96712444fd",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/OriginalPayloadCache.swift": "ae78f4b0f202c68ad69a40809064fb35db1768f1cc2ee99218d4cd199c08235a",
+        "Tests/Integration/BSTART0001Tests.swift": "d24e98f01e25b75809502a710f052479368ed609cba7c3e99552580965de717a",
+        "Tests/Integration/BSTART0012Tests.swift": "c1c10d51d78778d0d1e9390da786a2107988147f2db20ef41392eaaa25ea0c44"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0012/T06",
+          "scope": "def0a94af74c3bc966ccfba328b0d4b9627b42624aa85987ade85c317986263c",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0012-p160-wwrg85m2-t15": {
+      "kind": "execution",
+      "owner": "BST-ART-0012",
+      "result": "PASS",
+      "revision": "fe2b199e8d55c25f6c68ca6075b3dc18bdde941bbd28dc7a3409bd0babfffbfa",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0012",
+      "evidence_id": "BST-ART-0012-P160-WWRG85M2-T15",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0012Tests (8 passed), BSTPST0015Tests (15 passed), BSTCFG0003Tests (51 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/OriginalPayloadAccess.swift": "e0af1679820d4fb9ce3aa7545be4939e93c090fb6a6e039c1bcd97ee5eab5153",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "baba74a2aadee6746460dde1f915d3009dd6b2052f450540fce38b96712444fd",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/OriginalPayloadCache.swift": "ae78f4b0f202c68ad69a40809064fb35db1768f1cc2ee99218d4cd199c08235a",
+        "Tests/Integration/BSTART0001Tests.swift": "d24e98f01e25b75809502a710f052479368ed609cba7c3e99552580965de717a",
+        "Tests/Integration/BSTART0012Tests.swift": "c1c10d51d78778d0d1e9390da786a2107988147f2db20ef41392eaaa25ea0c44"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0012/T15",
+          "scope": "e8d91b24b295cfb60ecb1343c77361495684e7a6ea79fa539d605be63e551154",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2

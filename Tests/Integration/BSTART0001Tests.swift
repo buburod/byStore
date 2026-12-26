@@ -89,7 +89,7 @@ extension BSTART0001Tests {
     }
 }
 
-private struct ArtifactRepositoryFixture: Sendable {
+struct ArtifactRepositoryFixture: Sendable {
     let root: URL
     let installation = InstallationID(UUID())
     let schemaID = StoreSchemaID(rawValue: UUID())
@@ -100,7 +100,7 @@ private struct ArtifactRepositoryFixture: Sendable {
     let team: AccountTeamScope?
     let schema: StoreSchema
     let files: ProtectedFileStore
-    let source = ArtifactFixtureSource()
+    private let source = ArtifactFixtureSource()
     let settingID: SettingID
     let clock = ArtifactRepositoryClock()
     let deadline = MonotonicDeadline(instant: .init(uptimeNanoseconds: 10_000_000_000))
@@ -176,7 +176,7 @@ private struct ArtifactRepositoryFixture: Sendable {
     }
 }
 
-private struct ArtifactRepositoryClock: MonotonicClock {
+struct ArtifactRepositoryClock: MonotonicClock {
     func now() -> MonotonicInstant { .init(uptimeNanoseconds: 10) }
 }
 

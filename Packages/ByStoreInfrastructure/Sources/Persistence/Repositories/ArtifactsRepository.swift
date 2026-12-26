@@ -3,7 +3,8 @@ import Foundation
 
 /// M08's durable ownership over files promoted by M17. Reads of history never restore an
 /// acquisition, signing, export or configuration authorization.
-public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRetentionAuthority, ResourceOwnerRecoveryPort {
+public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRetentionAuthority, ResourceOwnerRecoveryPort,
+                                  OriginalPayloadOwnerPort {
     public nonisolated var owner: ProtectedValueOwner { .artifacts }
     private let store: PrivateStore
     private let schema: StoreSchema
@@ -14,6 +15,8 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
     private let instance = UUID()
     private var leases: [UUID: ConfigurationArtifactLease] = [:]
     private var validatedLeases: Set<UUID> = []
+    private var originalLeases: [UUID: OriginalPayloadLease] = [:]
+    private var retiringFiles: Set<ProtectedFileReference> = []
     private var cursors: [UUID: RecoveryInventoryCursor] = [:]
     private var attestations: [RecoveryInventoryQuery: RecoveryInventoryAttestation] = [:]
 
@@ -115,9 +118,12 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
         }
         if case .retention = record.subject { throw failure(.userRejected, scope: expected.scope) }
         pruneLeases()
-        guard !leases.values.contains(where: { $0.protectedFile == record.file }) else {
+        guard !leases.values.contains(where: { $0.protectedFile == record.file }),
+              !originalLeases.values.contains(where: { $0.resource.reference == .file(record.file) }),
+              retiringFiles.insert(record.file).inserted else {
             throw failure(.userRejected, scope: expected.scope)
         }
+        defer { retiringFiles.remove(record.file) }
         let mutation: OwnerStoreMutation
         if remove {
             mutation = .remove(key, expectedRecordRevision: expectedRecordRevision)
@@ -152,6 +158,7 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
         try request.validate(at: now)
         pruneLeases()
         guard record.file.operation == request.operation,
+              !retiringFiles.contains(record.file),
               leases.count < PrivateStore.maximumConfigurationRows,
               !leases.values.contains(where: { $0.operation == request.operation && $0.scope == request.scope }) else {
             throw failure(.staleGeneration, scope: scope)
@@ -419,6 +426,108 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
         Failure(classification: .init(domain: code == .cancelled || code == .deadlineExceeded ? .cancellation : .persistence,
             code: code, phase: .acquiring, retry: .never,
             effectCertainty: code == .cancelled ? .cancelled : .unavailable, recoveryAction: .none), scope: scope)
+    }
+}
+
+extension ArtifactsRepository {
+    /// Commits a new cache entry or returns the already owned original for the exact bytes.
+    /// On reuse the separate candidate remains with its acquisition operation.
+    @_spi(PrivateStore)
+    public func rememberOriginal(_ artifact: ArtifactRef, file: ProtectedFileReference,
+                                 request: OriginalPayloadRequest, expected: StoreRevision,
+                                 batchID: UUID) async throws -> ArtifactRef {
+        try request.validate(at: clock.now())
+        guard artifact.id == request.artifactID, artifact.byteCount == request.byteCount,
+              file.scope == request.scope, file.generations == request.generations,
+              file.operation == request.operation, file.rootID == rootID else {
+            throw failure(.staleGeneration, scope: request.scope)
+        }
+        let candidate = try ArtifactOwnershipRecord(subject: .acquired(artifact), file: file)
+        let current = try await store.revision(for: request.scope, generations: request.generations)
+        guard current == expected else { throw failure(.staleGeneration, scope: request.scope) }
+        if let existing = try await retainOriginal(request) {
+            releaseOriginal(existing)
+            return existing.lease.artifact
+        }
+        let receipt = try await publish(candidate, operation: request.operation, expected: expected,
+                                        batchID: batchID, deadline: request.deadline)
+        try Self.requireCommit(receipt)
+        return artifact
+    }
+
+    public func retainOriginal(_ request: OriginalPayloadRequest) async throws -> OriginalPayloadLease? {
+        try request.validate(at: clock.now())
+        guard let prior = try await read(originalKey(request), scope: request.scope,
+                                         generations: request.generations) else {
+            try request.validate(at: clock.now())
+            return nil
+        }
+        guard case .artifactOwnership(let record) = prior.historicalRecord,
+              case .acquired(let artifact) = record.subject, record.file.rootID == rootID else {
+            throw failure(.integrityFailure, scope: request.scope)
+        }
+        let now = clock.now()
+        try request.validate(at: now)
+        guard !record.retired else { return nil }
+        guard artifact.id == request.artifactID, artifact.byteCount == request.byteCount else {
+            throw failure(.conflictingIdentity, scope: request.scope)
+        }
+        pruneLeases()
+        guard !retiringFiles.contains(record.file), originalLeases.count < ProtectedFileStore.maximumReadLeases else {
+            throw failure(.unavailable, scope: request.scope)
+        }
+        let lease = try ArtifactLease(id: UUID(), artifact: artifact, operation: request.operation, scope: request.scope,
+                                      generations: request.generations, deadline: request.deadline, issuedAt: now)
+        let original = try OriginalPayloadLease(lease: lease, file: record.file)
+        originalLeases[lease.id] = original
+        do {
+            try await files.verifyOriginal(record.file, request: request)
+            let (confirmed, revision) = try await boundInput(artifact, scope: request.scope, generations: request.generations)
+            try original.validate(for: request, at: clock.now())
+            guard confirmed == record, revision == prior.recordRevision, originalLeases[lease.id] == original else {
+                throw failure(.staleGeneration, scope: request.scope)
+            }
+            return original
+        } catch {
+            releaseOriginal(original)
+            throw error
+        }
+    }
+
+    public func releaseOriginal(_ original: OriginalPayloadLease) {
+        // Expiry closes admission to new work. The exact borrower releases its hold
+        // after any outstanding use has drained.
+        if originalLeases[original.lease.id] == original {
+            originalLeases.removeValue(forKey: original.lease.id)
+        }
+    }
+
+    /// Withdraws a cache entry through the existing M08 writer. M17 recovery separately
+    /// governs the physical bytes and any later reclaim accounting.
+    @_spi(PrivateStore)
+    public func retireOriginal(_ request: OriginalPayloadRequest, expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt {
+        try request.validate(at: clock.now())
+        guard expected.scope == request.scope, expected.generations == request.generations,
+              let prior = try await read(originalKey(request), scope: request.scope, generations: request.generations),
+              case .artifactOwnership(let record) = prior.historicalRecord,
+              case .acquired(let artifact) = record.subject, artifact.byteCount == request.byteCount else {
+            throw failure(.staleGeneration, scope: request.scope)
+        }
+        return try await retire(record.key, operation: request.operation, expected: expected,
+                                expectedRecordRevision: prior.recordRevision, batchID: batchID, deadline: request.deadline)
+    }
+
+    private func originalKey(_ request: OriginalPayloadRequest) -> StoreRecordKey {
+        .artifactOwner(scope: request.scope, generations: request.generations, subject: .acquired(request.artifactID))
+    }
+}
+
+private extension ProtectedFileStore {
+    func verifyOriginal(_ file: ProtectedFileReference, request: OriginalPayloadRequest) async throws {
+        try await PrivateStoreProcessGate.shared.withResourceAdmission(scope: request.scope, requireLoaded: true) { admission in
+            try verifyFileCommitments([file], owner: .artifacts, deadline: request.deadline,
+                                      operation: request.operation, admission: admission)
+        }
     }
 }
 
