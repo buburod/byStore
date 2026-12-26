@@ -3,13 +3,13 @@
 ## Task index and current counts
 
 <!-- BEGIN ROADMAP COUNTS -->
-**398 tasks** and **3,063 staged task edges** (2571 implementation, 391 qualification, 26 real use, 75 distribution).
+**398 tasks** and **3,065 staged task edges** (2573 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 202 DRAFT, 40 READY, 0 IN_PROGRESS, 156 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 202 DRAFT, 39 READY, 0 IN_PROGRESS, 157 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 59 NOT_RUN, 0 IN_PROGRESS, 39 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 39.
 
-42 committed historical positions. 40 tasks are READY. 40 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 39 tasks are READY. 39 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -197,7 +197,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 154 | [BST-IDN-0004](tasks-080-119.md#bst-idn-0004) | [RUN-045](execution.md#run-045) | Certificate export callback | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 155 | [BST-DEV-0010](tasks-158-196.md#bst-dev-0010) | [RUN-046](execution.md#run-046) | Pairing export callback | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 156 | [BST-IDN-0013](tasks-080-119.md#bst-idn-0013) | [RUN-047](execution.md#run-047) | Signing identity persistence | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 157 | [BST-IDN-0015](tasks-080-119.md#bst-idn-0015) | [RUN-047](execution.md#run-047) | Embedded identity convention | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 157 | [BST-IDN-0015](tasks-080-119.md#bst-idn-0015) | [RUN-047](execution.md#run-047) | Embedded identity convention | M06 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 158 | [BST-PRV-0001](tasks-080-119.md#bst-prv-0001) | [RUN-049](execution.md#run-049) | Implement Provisioning owner repository and lifecycle | M07 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 159 | [BST-ART-0001](tasks-120-157.md#bst-art-0001) | [RUN-050](execution.md#run-050) | Implement Artifacts and signing owner repository and lifecycle | M08 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 160 | [BST-ART-0012](tasks-120-157.md#bst-art-0012) | [RUN-051](execution.md#run-051) | Original payload cache | M08 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -347,7 +347,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 7 | NOT_RUN | WAITING | N/A | N/A |
-| 307 | [BST-APP-0051](tasks-001-038.md#bst-app-0051) | [RUN-131](execution.md#run-131) | Compose identity and provisioning behind the scoped Portal facade | M01 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | N/A | N/A | N/A |
+| 307 | [BST-APP-0051](tasks-001-038.md#bst-app-0051) | [RUN-131](execution.md#run-131) | Compose identity and provisioning behind the scoped Portal facade | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
 | 308 | [BST-DEV-0037](tasks-197-233.md#bst-dev-0037) | [RUN-132](execution.md#run-132) | Produce the final repaired IDevice source/artifact/ABI bundle | M10 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 309 | [BST-DEV-0006](tasks-158-196.md#bst-dev-0006) | [RUN-133](execution.md#run-133) | Factor Minimuxer selected products and preserve capability gateway | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 310 | [BST-DEV-0035](tasks-197-233.md#bst-dev-0035) | [RUN-134](execution.md#run-134) | Implement scoped app-container service capabilities | M10 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |

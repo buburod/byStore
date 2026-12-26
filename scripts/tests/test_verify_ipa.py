@@ -31,6 +31,7 @@ FRAMEWORK = f"{ROOT}/Frameworks/Example.framework"
 LIBRARY = f"{FRAMEWORK}/Example"
 SYSTEM_LINK = "/usr/lib/libSystem.B.dylib"
 FICTIONAL_REVISION = "a" * 40
+IDENTITY_FIXTURES = Path(__file__).resolve().parents[2] / "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002"
 
 
 def sha(value: bytes) -> str:
@@ -374,6 +375,44 @@ class IPAInspectionTests(unittest.TestCase):
         data = b"fixture".ljust(ipa.CHUNK - 9, b"0") + marker
         self.replace_archive({**contents(), ROOT + "/harmless.txt": data}, bind=True)
         self.rejected("protected_material")
+
+    def test_der_private_material_is_rejected_at_the_bound_output(self):
+        resource = f"{WIDGET}/continuity.dat"
+        for name in ("unprotected-nomac-keybag.p12", "legacy-3des.p12", "synthetic-key.pk8"):
+            with self.subTest(format=name):
+                entries = {**contents(), resource: (IDENTITY_FIXTURES / name).read_bytes()}
+                self.replace_archive(entries, bind=True)
+                self.rejected("protected_material")
+
+    def test_der_private_material_is_rejected_in_the_bound_loose_bundle(self):
+        resource = f"{ROOT}/continuity.dat"
+        entries = {**contents(), resource: (IDENTITY_FIXTURES / "synthetic-key.pk8").read_bytes()}
+        self.candidate = self.base / APP
+        for name, value in entries.items():
+            path = self.base / name.removeprefix("Payload/")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(value)
+            path.chmod(mode_for(name))
+        self.manifest = bind_with_receipts(self.receipts, product_tree_digest(entries), entries)
+        self.rejected("protected_material")
+
+    def test_public_der_certificate_is_admitted_at_the_bound_output(self):
+        digest_info = bytes.fromhex("3031300d060960864801650304020105000420") + bytes(32)
+        self.replace_archive({
+            **contents(), f"{WIDGET}/authority.der": (IDENTITY_FIXTURES / "synthetic-cert.der").read_bytes(),
+            f"{ROOT}/digestInfo.der": digest_info,
+        }, bind=True)
+        self.assertEqual(self.inspect()["status"], "verified_inspection")
+
+    def test_detached_der_key_bags_and_bstx_container_are_refused(self):
+        # Structural fixtures carry dummy bytes. Product inspection must never unpack key material.
+        bag = bytes.fromhex("3010060b2a864886f70d010c0a0101a00100")
+        encrypted = bytes.fromhex("3010300b06092a864886f70d01050d040100")
+        bstx = b"BSTX\x00\x01\x01" + bytes(32) + (1).to_bytes(8, "big") + bytes(17)
+        for name, payload in (("bag", bag), ("encrypted-key", encrypted), ("bstx", bstx)):
+            with self.subTest(format=name):
+                self.replace_archive({**contents(), f"{ROOT}/resource.bin": payload}, bind=True)
+                self.rejected("protected_material")
 
     def test_recognized_pairing_keys_in_a_binary_plist_are_refused_under_an_opaque_name(self):
         record = plistlib.dumps({"HostPrivateKey": b"synthetic protection sentinel", "HostID": "fixture"},

@@ -208583,6 +208583,324 @@
           "generation": 1
         }
       ]
+    },
+    "BST-IDN-0015-P157-WWRG85M2-T04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0015",
+      "result": "PASS",
+      "revision": "12e5563404487e75956a41257166b873b320df1b57ca0a8e0d60ea47fe89ddb2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0015",
+      "evidence_id": "BST-IDN-0015-P157-WWRG85M2-T04",
+      "method": "Current exact Swift and bounded product inspection regression suites under the pinned toolchain.",
+      "observation": "Foreground encrypted PKCS#12 recovery delegates to M06 candidate authenticity/key match, independent owner consent and commit. Missing MAC, plaintext key bag, absent/empty password, stale identity and interrupted or unknown operations do not publish.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/EmbeddedIdentityConvention.swift": "51e27d3225e2d4938a1efab31c9a10782952572bd659ade07684ed82bf658016",
+        "Tests/Integration/BSTIDN0015Tests.swift": "997a971491cbe037fae0f7d02d1498013e123a32bd4d8fe6e769254f751579ff",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0015/T04",
+          "scope": "05fda56a5d84994b33612860e7c0473add7126bc39f6bb0c155edfba1be868d3",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0015-P157-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0015",
+      "result": "PASS",
+      "revision": "12e5563404487e75956a41257166b873b320df1b57ca0a8e0d60ea47fe89ddb2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0015",
+      "evidence_id": "BST-IDN-0015-P157-WWRG85M2-T06",
+      "method": "Current exact Swift and bounded product inspection regression suites under the pinned toolchain.",
+      "observation": "The exact bound artifact verifier rejected renamed real synthetic plaintext/no-MAC and encrypted PFX, private PKCS#8, detached key bags and BSTX. Public certificate and digest controls passed. Exact IPA and loose product, nested bundles, four retained outputs and current pre-sign iOS app/widget verified.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/EmbeddedIdentityConvention.swift": "51e27d3225e2d4938a1efab31c9a10782952572bd659ade07684ed82bf658016",
+        "Tests/Integration/BSTIDN0015Tests.swift": "997a971491cbe037fae0f7d02d1498013e123a32bd4d8fe6e769254f751579ff",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0015/T06",
+          "scope": "5e1240fcb9acc0d43d767ea0bdf81addffe549b43f1751e7f4faa8462d07b432",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-IDN-0015-P157-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0015",
+      "result": "PASS",
+      "revision": "12e5563404487e75956a41257166b873b320df1b57ca0a8e0d60ea47fe89ddb2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0015",
+      "evidence_id": "BST-IDN-0015-P157-WWRG85M2-T15",
+      "method": "Current exact Swift and bounded product inspection regression suites under the pinned toolchain.",
+      "observation": "M17 journal bindings pin the exact protected key reference and original artifact digest/scope. Current failure, cancellation, storage/unknown recovery, owner publication/reopen, resource retention and redaction asserted. No signing authority is restored by these references.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/EmbeddedIdentityConvention.swift": "51e27d3225e2d4938a1efab31c9a10782952572bd659ade07684ed82bf658016",
+        "Tests/Integration/BSTIDN0015Tests.swift": "997a971491cbe037fae0f7d02d1498013e123a32bd4d8fe6e769254f751579ff",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0015/T15",
+          "scope": "5e146febf32b8ef4d6a53310e8b909ab43fe2aa306040c78dc07ea2a16f6de79",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-VAL-0026-T01-P157-WWRG85M2": {
+      "kind": "execution",
+      "owner": "BST-VAL-0026",
+      "result": "PASS",
+      "revision": "81d443d1a717678ea1e84d63e255667220bd8ac73a9877adedb2295fef102e39",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0026",
+      "evidence_id": "BST-VAL-0026-T01-P157-WWRG85M2",
+      "method": "Revalidated the changed inspection path on exact fixtures and applicable current host, build and Simulator scopes; preserved the independently verified unchanged prior proof.",
+      "observation": "Current host packaging regression passed 40 verifier, 20 recipe and 9 CLI tests plus 79 governance tests. Source-backed acceptance conditions and unchanged grant authority verified against current files.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreDeviceAcceptance.xcscheme": "ac8f99f8af5f5510edd45831dafd92b30ca5e62a85963c3e9136b4bf66c248bc",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift": "67e37bd3cdcf9e248a9959d3ef06ab770527d77915411e974e0674fbd3906e52",
+        "Tests/Fixtures/DeviceAcceptancePreflight.swift": "6c500f66201a30e48d333c9a0bb74efec10e4fab8f949b1679c4fb99e0386bcd",
+        "Tests/Integration/BSTAPP0014Tests.swift": "4e161943f537f9c8db38c87301dc5f8ed7e8fb92869bd84bb07cfd6cf13f68b4",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/BSTVAL0026Tests.swift": "226a9c83280555a3ce7e875a2822fa835d0c37afaa57c10d65ea596e501db4b9",
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "Tests/Integration/T16ContractAcceptanceTests.swift": "1f04f0154072105fe387800211827b9c52073a26ce843b393645ea4a1b6812c6",
+        "Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan": "1ea5de2b7a95a77f28d31d18448ef770a968321e29cad20330c8ead7f6d7f934",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "70fb66d9bcf7ffef5f4e8e4acc95ddc0e774460f2e57bc3fe0ecda6eef085bda",
+        "docs/DECISIONS.md": "459568149a904ccd0ca037dbe64464fd7662c4538eebf1d79f2cffca99791cd9",
+        "docs/STRUCTURE.md": "4e6ecc8328dd6441291350b6af5b9bc1d08c306edc508c08a78ba78bd3971f11",
+        "docs/roadmap/execution-contract-and-validation.md": "846c22f7d8faceac85467dfcf20b8a91e6bc92832a897c88b8d8b9e8dcfe92a2",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/check_task_index.py": "09b4985291a886c86edd7e86a781414e70205a0d8faa29ebe18b23638f7902d6",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/tests/test_check_task_index.py": "bc954015c02a7d963bfa2ec9662d22a0352d2696823f1314e05b0d91cf58b876",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0026/T01",
+          "scope": "dd072b74da5e6ceedc4db4290df75a94a6abea76e4e98f27168fb7f76dfce936",
+          "generation": 15
+        }
+      ]
+    },
+    "BST-VAL-0026-T14-P157-WWRG85M2": {
+      "kind": "execution",
+      "owner": "BST-VAL-0026",
+      "result": "PASS",
+      "revision": "81d443d1a717678ea1e84d63e255667220bd8ac73a9877adedb2295fef102e39",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0026",
+      "evidence_id": "BST-VAL-0026-T14-P157-WWRG85M2",
+      "method": "Revalidated the changed inspection path on exact fixtures and applicable current host, build and Simulator scopes; preserved the independently verified unchanged prior proof.",
+      "observation": "Re-executed the prior exact app-hosted, T01 and T16 selectors on the approved isolated iOS Simulator 27.3 (24C64). 784 passed, zero failures, and the macOS-only isolated Keychain check was skipped by its platform guard. Physical qualification remains separate.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreDeviceAcceptance.xcscheme": "ac8f99f8af5f5510edd45831dafd92b30ca5e62a85963c3e9136b4bf66c248bc",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift": "67e37bd3cdcf9e248a9959d3ef06ab770527d77915411e974e0674fbd3906e52",
+        "Tests/Fixtures/DeviceAcceptancePreflight.swift": "6c500f66201a30e48d333c9a0bb74efec10e4fab8f949b1679c4fb99e0386bcd",
+        "Tests/Integration/BSTAPP0014Tests.swift": "4e161943f537f9c8db38c87301dc5f8ed7e8fb92869bd84bb07cfd6cf13f68b4",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/BSTVAL0026Tests.swift": "226a9c83280555a3ce7e875a2822fa835d0c37afaa57c10d65ea596e501db4b9",
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "Tests/Integration/T16ContractAcceptanceTests.swift": "1f04f0154072105fe387800211827b9c52073a26ce843b393645ea4a1b6812c6",
+        "Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan": "1ea5de2b7a95a77f28d31d18448ef770a968321e29cad20330c8ead7f6d7f934",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "70fb66d9bcf7ffef5f4e8e4acc95ddc0e774460f2e57bc3fe0ecda6eef085bda",
+        "docs/DECISIONS.md": "459568149a904ccd0ca037dbe64464fd7662c4538eebf1d79f2cffca99791cd9",
+        "docs/STRUCTURE.md": "4e6ecc8328dd6441291350b6af5b9bc1d08c306edc508c08a78ba78bd3971f11",
+        "docs/roadmap/execution-contract-and-validation.md": "846c22f7d8faceac85467dfcf20b8a91e6bc92832a897c88b8d8b9e8dcfe92a2",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/check_task_index.py": "09b4985291a886c86edd7e86a781414e70205a0d8faa29ebe18b23638f7902d6",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/tests/test_check_task_index.py": "bc954015c02a7d963bfa2ec9662d22a0352d2696823f1314e05b0d91cf58b876",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0026/T14",
+          "scope": "db07f7d8629d248a93cae61ade98215cb638f5e41e3bffb9b13629f36b29d124",
+          "generation": 15
+        }
+      ]
+    },
+    "BST-VAL-0026-T16-P157-WWRG85M2": {
+      "kind": "execution",
+      "owner": "BST-VAL-0026",
+      "result": "PASS",
+      "revision": "81d443d1a717678ea1e84d63e255667220bd8ac73a9877adedb2295fef102e39",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0026",
+      "evidence_id": "BST-VAL-0026-T16-P157-WWRG85M2",
+      "method": "Revalidated the changed inspection path on exact fixtures and applicable current host, build and Simulator scopes; preserved the independently verified unchanged prior proof.",
+      "observation": "Rechecked four original held unsigned views and a freshly built exact app/widget under the changed verifier. Both platforms build; the isolated app-hosted run retains iOS 15, notices and test-role separation. Original independent grant/physical proof remains unchanged.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreDeviceAcceptance.xcscheme": "ac8f99f8af5f5510edd45831dafd92b30ca5e62a85963c3e9136b4bf66c248bc",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift": "67e37bd3cdcf9e248a9959d3ef06ab770527d77915411e974e0674fbd3906e52",
+        "Tests/Fixtures/DeviceAcceptancePreflight.swift": "6c500f66201a30e48d333c9a0bb74efec10e4fab8f949b1679c4fb99e0386bcd",
+        "Tests/Integration/BSTAPP0014Tests.swift": "4e161943f537f9c8db38c87301dc5f8ed7e8fb92869bd84bb07cfd6cf13f68b4",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/BSTVAL0026Tests.swift": "226a9c83280555a3ce7e875a2822fa835d0c37afaa57c10d65ea596e501db4b9",
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "Tests/Integration/T16ContractAcceptanceTests.swift": "1f04f0154072105fe387800211827b9c52073a26ce843b393645ea4a1b6812c6",
+        "Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan": "1ea5de2b7a95a77f28d31d18448ef770a968321e29cad20330c8ead7f6d7f934",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "70fb66d9bcf7ffef5f4e8e4acc95ddc0e774460f2e57bc3fe0ecda6eef085bda",
+        "docs/DECISIONS.md": "459568149a904ccd0ca037dbe64464fd7662c4538eebf1d79f2cffca99791cd9",
+        "docs/STRUCTURE.md": "4e6ecc8328dd6441291350b6af5b9bc1d08c306edc508c08a78ba78bd3971f11",
+        "docs/roadmap/execution-contract-and-validation.md": "846c22f7d8faceac85467dfcf20b8a91e6bc92832a897c88b8d8b9e8dcfe92a2",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/check_task_index.py": "09b4985291a886c86edd7e86a781414e70205a0d8faa29ebe18b23638f7902d6",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/tests/test_check_task_index.py": "bc954015c02a7d963bfa2ec9662d22a0352d2696823f1314e05b0d91cf58b876",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0026/T16",
+          "scope": "085f184cb33d533d02fddea27a4dfdde4e84ac8eb44e6e9017a322631565a9bb",
+          "generation": 15
+        }
+      ]
+    },
+    "BST-VAL-0048-T16-P157-WWRG85M2": {
+      "kind": "execution",
+      "owner": "BST-VAL-0048",
+      "result": "PASS",
+      "revision": "9c67adee56b93b752fa364ea77163ecc7327d5d0a88527db4b9001c03cab3bd3",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0048",
+      "evidence_id": "BST-VAL-0048-T16-P157-WWRG85M2",
+      "method": "Revalidated the changed inspection path on exact fixtures and applicable current host, build and Simulator scopes; preserved the independently verified unchanged prior proof.",
+      "observation": "All 40 current Python and five original Swift CLI inspector tests passed. Four independently held views reverified against exact manifests and receipts, and current unsigned app/widget output verified.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0048/T16",
+          "scope": "36ecf7c4c5ce862f2079cc0fec7b9a355387d52df7d8fac55fdbf67b700d423f",
+          "generation": 4
+        }
+      ]
+    },
+    "BST-VAL-0049-T16-P157-WWRG85M2": {
+      "kind": "execution",
+      "owner": "BST-VAL-0049",
+      "result": "PASS",
+      "revision": "aea13035c0d852a66d7588bfbc1422e5e47fcd110331deb99c02c1156365b3f3",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0049",
+      "evidence_id": "BST-VAL-0049-T16-P157-WWRG85M2",
+      "method": "Revalidated the changed inspection path on exact fixtures and applicable current host, build and Simulator scopes; preserved the independently verified unchanged prior proof.",
+      "observation": "All 20 Python recipe and four host CLI checks passed, and the fresh recipe-flags unsigned app/widget was read back under the changed observer. The verified original recipe archive binds unchanged executor, Debug QA, Release and external-approval behavior.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0049Tests.swift": "22b8d795680ef04baf0b477c3ec6ecfc93d4c777a4a0147c4da631242bf118de",
+        "scripts/build-release-candidate.sh": "59f7259034e22735c2ad73dc8d54b42a6417accd4151d991ae633f58e0449b10",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0049/T16",
+          "scope": "002217a8ec1fc71c94c2db8ddff688b52a4e007cbd7a92b3cb4c4920172e058a",
+          "generation": 2
+        }
+      ]
     }
   },
   "version": 2

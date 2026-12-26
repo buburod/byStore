@@ -71,7 +71,7 @@ FAT = {
 }
 OTHER_MACH = frozenset({b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce"})
 PROTECTED_SUFFIXES = frozenset({
-    ".p12", ".pfx", ".p8", ".pkcs12", ".pkcs8", ".key", ".keychain", ".keychain-db", ".pairing",
+    ".p12", ".pfx", ".p8", ".pkcs12", ".pkcs8", ".key", ".keychain", ".keychain-db", ".pairing", ".bstx",
     ".mobiledevicepairing", ".xctest", ".xctestrun", ".xctestplan", ".xcresult",
 })
 PROTECTED_NAMES = frozenset({
@@ -84,6 +84,11 @@ PROTECTED_MARKERS = tuple(
     for label in (b"PRIVATE KEY", b"RSA PRIVATE KEY", b"EC PRIVATE KEY",
                   b"ENCRYPTED PRIVATE KEY", b"OPENSSH PRIVATE KEY")
 ) + (b"<key>HostPrivateKey</key>", b"<key>RootPrivateKey</key>")
+PKCS12_CONTENT_OIDS = frozenset(bytes.fromhex(value) for value in ("2a864886f70d010701", "2a864886f70d010702"))
+PKCS12_KEY_BAG_OIDS = frozenset(bytes.fromhex(value) for value in ("2a864886f70d010c0a0101", "2a864886f70d010c0a0102"))
+PKCS8_PASSWORD_ENCRYPTION_OIDS = frozenset(
+    bytes.fromhex("2a864886f70d0105") + bytes((value,)) for value in (1, 3, 4, 6, 10, 11, 13)
+) | frozenset(bytes.fromhex("2a864886f70d010c01") + bytes((value,)) for value in range(1, 7))
 
 
 class Rejected(Exception):
@@ -199,6 +204,75 @@ def protected_path(parts: tuple[str, ...]) -> None:
             raise Rejected("protected_material")
 
 
+def der_field(data: bytes, offset: int, limit: int) -> tuple[int, int, int]:
+    """Read one bounded DER header. The payload need not fit in the sampled prefix."""
+    if offset + 2 > min(len(data), limit):
+        raise ValueError
+    tag, count = data[offset:offset + 2]
+    start = offset + 2
+    if count >= 128:
+        width = count - 128
+        if not 1 <= width <= 4 or start + width > min(len(data), limit) or data[start] == 0:
+            raise ValueError
+        count = int.from_bytes(data[start:start + width], "big")
+        if count < 128:
+            raise ValueError
+        start += width
+    end = start + count
+    if end > limit:
+        raise ValueError
+    return tag, start, end
+
+
+def protected_container(prefix: bytes, size: int) -> bool:
+    # BSTX v1 is a protected transfer. Identify its header/length without examining the payload.
+    if prefix.startswith(b"BSTX\x00\x01") and len(prefix) >= 47:
+        length = int.from_bytes(prefix[39:47], "big")
+        return prefix[6] in (1, 2, 3, 4) and size == 47 + length + 16
+    if not prefix.startswith(b"\x30"):
+        return False
+    try:
+        _, start, root = der_field(prefix, 0, size)
+        if root != size:
+            return False
+        first, a, b = der_field(prefix, start, root)
+        second, c, d = der_field(prefix, b, root)
+        if first == 0x06 and second == 0xA0:
+            # A detached keyBag or pkcs8ShroudedKeyBag (RFC 7292).
+            return prefix[a:b] in PKCS12_KEY_BAG_OIDS
+        if first == 0x30 and second == 0x04 and d == root:
+            # A password-encrypted EncryptedPrivateKeyInfo. A DigestInfo has the
+            # same shape, so distinguish it by the password-encryption algorithm.
+            tag, x, y = der_field(prefix, a, b)
+            return tag == 0x06 and prefix[x:y] in PKCS8_PASSWORD_ENCRYPTION_OIDS and d > c
+        if first != 0x02 or b - a != 1:
+            return False
+        version = prefix[a]
+        if version == 3 and second == 0x30:
+            # PKCS#12 PFX v3. Catch protected and legacy containers alike.
+            tag, x, y = der_field(prefix, c, d)
+            content, _, _ = der_field(prefix, y, d)
+            return tag == 0x06 and prefix[x:y] in PKCS12_CONTENT_OIDS and content == 0xA0
+        if version in (0, 1) and second == 0x30:
+            # PKCS#8 PrivateKeyInfo / OneAsymmetricKey (RFC 5958).
+            algorithm, _, _ = der_field(prefix, c, d)
+            key, x, y = der_field(prefix, d, root)
+            return algorithm == 0x06 and key == 0x04 and y > x
+        if version == 1 and second == 0x04:
+            # SEC 1 ECPrivateKey (RFC 5915) starts with v1 and the private octets.
+            return 1 <= d - c <= 128 and (d == root or prefix[d:d + 1] in (b"\xa0", b"\xa1"))
+        if version in (0, 1) and second == 0x02:
+            # PKCS#1 RSAPrivateKey (RFC 8017) has nine INTEGERs before optional other primes.
+            for _ in range(7):
+                tag, x, d = der_field(prefix, d, root)
+                if tag != 0x02 or d == x:
+                    return False
+            return d == root if version == 0 else prefix[d:d + 1] == b"\x30"
+    except (ValueError, IndexError):
+        pass
+    return False
+
+
 @dataclass(frozen=True)
 class File:
     sha256: str
@@ -255,14 +329,16 @@ class Product:
                 window = tail + block
                 require(not any(marker in window for marker in PROTECTED_MARKERS), "protected_material")
                 tail = window[-keep:]
-                lead = (lead + block)[:4] if len(lead) < 4 else lead
+                if len(lead) < CHUNK:
+                    lead += block[:CHUNK - len(lead)]
                 digest.update(block)
                 target.write(block)
         require(size == expected_size, "member_size_mismatch")
+        require(not protected_container(lead, size), "protected_material")
         if executable:
             path.chmod(0o700)
         self.total_bytes += size
-        self.files[name] = File(digest.hexdigest(), size, executable, lead)
+        self.files[name] = File(digest.hexdigest(), size, executable, lead[:4])
 
     def tree_digest(self) -> str:
         return canonical_digest({
