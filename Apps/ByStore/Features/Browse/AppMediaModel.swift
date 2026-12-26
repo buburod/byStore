@@ -1,8 +1,8 @@
 import Foundation
 import Combine
-import ImageIO
-import UniformTypeIdentifiers
+import CoreGraphics
 import ByStoreDomain
+import ByStoreInfrastructure
 
 /// The foreground catalog detail and the owner observations from which it was built.
 struct AppMediaPresentation: Hashable, Sendable, CustomStringConvertible {
@@ -105,11 +105,10 @@ struct AppMediaImageResult: Sendable, CustomStringConvertible {
 }
 
 struct AppMediaImage: Sendable, CustomStringConvertible {
-    // At most a single decoded rendition is retained by the presentation.
-    static let maximumBytes = 8 * 1_024 * 1_024
-    static let maximumSourceSide = 8_192
-    static let maximumSourcePixels = 16_777_216
-    static let maximumPreviewSide = 2_048
+    static let maximumBytes = CatalogDecodedImage.maximumBytes
+    static let maximumSourceSide = CatalogDecodedImage.maximumSourceSide
+    static let maximumSourcePixels = CatalogDecodedImage.maximumSourcePixels
+    static let maximumPreviewSide = CatalogDecodedImage.maximumPreviewSide
 
     let pixels: CGImage
     let width: Int
@@ -117,40 +116,11 @@ struct AppMediaImage: Sendable, CustomStringConvertible {
     let freshness: AppMediaFreshness
 
     init(data: Data, freshness: AppMediaFreshness) throws {
-        guard !data.isEmpty, data.count <= Self.maximumBytes,
-              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let identifier = CGImageSourceGetType(source),
-              let type = UTType(identifier as String), [.png, .jpeg, .heic, .webP].contains(type),
-              Self.hasCompleteFrame(in: data, type: type),
-              CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete,
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int,
-              width > 0, height > 0, width <= Self.maximumSourceSide, height <= Self.maximumSourceSide,
-              width <= Self.maximumSourcePixels / height else { throw CatalogScreenIssue.invalid }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: Self.maximumPreviewSide,
-            kCGImageSourceShouldCacheImmediately: true,
-        ]
-        guard let pixels = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-              pixels.width <= Self.maximumPreviewSide, pixels.height <= Self.maximumPreviewSide,
-              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { throw CatalogScreenIssue.invalid }
-        self.pixels = pixels
-        self.width = width
-        self.height = height
+        guard let decoded = try? CatalogDecodedImage(data: data) else { throw CatalogScreenIssue.invalid }
+        pixels = decoded.pixels
+        width = decoded.width
+        height = decoded.height
         self.freshness = freshness
-    }
-
-    private static func hasCompleteFrame(in data: Data, type: UTType) -> Bool {
-        // ImageIO may return a thumbnail and .statusComplete for a truncated PNG.
-        // Require the standard terminal PNG chunk or JPEG marker before decoding those formats.
-        switch type {
-        case .png: return data.suffix(12).elementsEqual([0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])
-        case .jpeg: return data.suffix(2).elementsEqual([255, 217])
-        default: return true
-        }
     }
 
     var description: String { "AppMediaImage(\(width) × \(height))" }

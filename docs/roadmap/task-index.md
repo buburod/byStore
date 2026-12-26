@@ -3,13 +3,13 @@
 ## Task index and current counts
 
 <!-- BEGIN ROADMAP COUNTS -->
-**398 tasks** and **3,065 staged task edges** (2573 implementation, 391 qualification, 26 real use, 75 distribution).
+**398 tasks** and **3,066 staged task edges** (2574 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 193 DRAFT, 44 READY, 0 IN_PROGRESS, 161 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 193 DRAFT, 43 READY, 0 IN_PROGRESS, 162 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 57 NOT_RUN, 0 IN_PROGRESS, 41 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 41.
 
-42 committed historical positions. 44 tasks are READY. 44 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 43 tasks are READY. 43 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -202,7 +202,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 159 | [BST-ART-0001](tasks-120-157.md#bst-art-0001) | [RUN-050](execution.md#run-050) | Implement Artifacts and signing owner repository and lifecycle | M08 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 160 | [BST-ART-0012](tasks-120-157.md#bst-art-0012) | [RUN-051](execution.md#run-051) | Original payload cache | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 161 | [BST-ART-0013](tasks-120-157.md#bst-art-0013) | [RUN-051](execution.md#run-051) | Per-job staging and cleanup | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 162 | [BST-ART-0019](tasks-120-157.md#bst-art-0019) | [RUN-051](execution.md#run-051) | Catalog icon and Markdown cache | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 162 | [BST-ART-0019](tasks-120-157.md#bst-art-0019) | [RUN-051](execution.md#run-051) | Catalog icon and Markdown cache | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 163 | [BST-ART-0020](tasks-120-157.md#bst-art-0020) | [RUN-051](execution.md#run-051) | Cache maintenance | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 164 | [BST-ART-0002](tasks-120-157.md#bst-art-0002) | [RUN-052](execution.md#run-052) | Adapt ZIPFoundation with confined streaming archive policy | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 165 | [BST-ART-0003](tasks-120-157.md#bst-art-0003) | [RUN-052](execution.md#run-052) | Repair bounded Mach-O, FAT64 and signature-layout primitives | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
@@ -222,7 +222,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 179 | [BST-VAL-0045](tasks-314-351.md#bst-val-0045) | [RUN-058](execution.md#run-058) | Qualify one real preservation-only recovery evidence chain | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 180 | [BST-CAT-0004](tasks-120-157.md#bst-cat-0004) | [RUN-059](execution.md#run-059) | Source discovery registry | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 181 | [BST-CAT-0008](tasks-120-157.md#bst-cat-0008) | [RUN-059](execution.md#run-059) | Legacy and modern source formats | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 182 | [BST-CAT-0011](tasks-120-157.md#bst-cat-0011) | [RUN-059](execution.md#run-059) | Screenshots and preview | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 182 | [BST-CAT-0011](tasks-120-157.md#bst-cat-0011) | [RUN-059](execution.md#run-059) | Screenshots and preview | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 183 | [BST-CAT-0005](tasks-120-157.md#bst-cat-0005) | [RUN-060](execution.md#run-060) | Source add validation | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 184 | [BST-CAT-0009](tasks-120-157.md#bst-cat-0009) | [RUN-060](execution.md#run-060) | Catalog app metadata | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 185 | [BST-CAT-0010](tasks-120-157.md#bst-cat-0010) | [RUN-060](execution.md#run-060) | Versions and release notes | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
@@ -343,7 +343,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | WAITING | N/A | N/A |
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |
-| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 11 | NOT_RUN | N/A | N/A | N/A |
+| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 10 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 7 | NOT_RUN | WAITING | N/A | N/A |
