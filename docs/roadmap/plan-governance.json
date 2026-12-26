@@ -216626,6 +216626,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-art-0013-p161-wwrg85m2-t05": {
+      "kind": "execution",
+      "owner": "BST-ART-0013",
+      "result": "PASS",
+      "revision": "6e2eab77df8939a321c6785fe8ccb6eb308309306daf9e407998b40e9136cd89",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0013",
+      "evidence_id": "BST-ART-0013-P161-WWRG85M2-T05",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0013Tests (7 passed), BSTART0022Tests (15 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/PerJobStagingAndCleanup.swift": "5420856e677f1431ea4a7c7e93e51ab5b1a57731369539043c2d88d1fabe9c5f",
+        "Tests/Integration/BSTART0013Tests.swift": "a7496d533174a55c34b25cb2666aae73f70b8962374d3e58d5e9f8e82a300ba0"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0013/T05",
+          "scope": "a865eda4837dcfa2406b132594a993aee58f42da48636776c5d3881df143eaeb",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0013-p161-wwrg85m2-t06": {
+      "kind": "execution",
+      "owner": "BST-ART-0013",
+      "result": "PASS",
+      "revision": "6e2eab77df8939a321c6785fe8ccb6eb308309306daf9e407998b40e9136cd89",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0013",
+      "evidence_id": "BST-ART-0013-P161-WWRG85M2-T06",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0013Tests (7 passed), BSTART0012Tests (8 passed), BSTPST0012Tests (20 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/PerJobStagingAndCleanup.swift": "5420856e677f1431ea4a7c7e93e51ab5b1a57731369539043c2d88d1fabe9c5f",
+        "Tests/Integration/BSTART0013Tests.swift": "a7496d533174a55c34b25cb2666aae73f70b8962374d3e58d5e9f8e82a300ba0"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0013/T06",
+          "scope": "87b3eb5c6fef4d6aa005a44e378517fa2961e552734146e3185d3f85f7276465",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0013-p161-wwrg85m2-t15": {
+      "kind": "execution",
+      "owner": "BST-ART-0013",
+      "result": "PASS",
+      "revision": "6e2eab77df8939a321c6785fe8ccb6eb308309306daf9e407998b40e9136cd89",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0013",
+      "evidence_id": "BST-ART-0013-P161-WWRG85M2-T15",
+      "method": "Executed the exact current scoped XCTest contracts against the pinned Apple host toolchain, protected store and isolated fixture roots.",
+      "observation": "Current exact test scope passed: BSTART0013Tests (7 passed), BSTPST0014Tests (21 passed), BSTPST0015Tests (15 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/PerJobStagingAndCleanup.swift": "5420856e677f1431ea4a7c7e93e51ab5b1a57731369539043c2d88d1fabe9c5f",
+        "Tests/Integration/BSTART0013Tests.swift": "a7496d533174a55c34b25cb2666aae73f70b8962374d3e58d5e9f8e82a300ba0"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0013/T15",
+          "scope": "329d40c4fee4465b0b0751b08f5573a97f108bd7f117b301b1c72104551628fe",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
