@@ -218384,6 +218384,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-ART-0007-P167-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0007",
+      "result": "PASS",
+      "revision": "d8dfe23bd2f8bfbd83b905e21dc5aa3ef07dbda4640e073f05a6d45879713404",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0007",
+      "evidence_id": "BST-ART-0007-P167-WWRG85M2-T05",
+      "method": "Pinned source review and current host XCTest with scoped owner fixtures and the existing archive adapter. Real file-grant and device installation scenarios stay under G13 and G04.",
+      "observation": "Ten scoped import cases passed for local files and deferred URLs, scene activation across suspension, denied and disappeared selections, deadline and cancellation. The current confined archive suite passed thirteen cases.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/DocumentAndUrlImport.swift": "548d30a36847d4f8425d334b73f143789acc51b7bcd9d00cf3b5c47e75e40675",
+        "Tests/Integration/BSTART0007Tests.swift": "2097c178e651e874a105e6e4c15c950f3f3d1d8658f2a49d3da584b81d4d6196"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0007/T05",
+          "scope": "556b9f2d186cfb6170d9ac25d791941853d853e019e1641e2df5bd01dc8c94e3",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0007-P167-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0007",
+      "result": "PASS",
+      "revision": "d8dfe23bd2f8bfbd83b905e21dc5aa3ef07dbda4640e073f05a6d45879713404",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0007",
+      "evidence_id": "BST-ART-0007-P167-WWRG85M2-T06",
+      "method": "Pinned source review and current host XCTest with scoped owner fixtures and the existing archive adapter. Real file-grant and device installation scenarios stay under G13 and G04.",
+      "observation": "The import workflow delivered only exact owner-attributed, inspected immutable bytes. The current independent signed host bundle archive round trip matched original bytes and passed strict and deep codesign verification.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/DocumentAndUrlImport.swift": "548d30a36847d4f8425d334b73f143789acc51b7bcd9d00cf3b5c47e75e40675",
+        "Tests/Integration/BSTART0007Tests.swift": "2097c178e651e874a105e6e4c15c950f3f3d1d8658f2a49d3da584b81d4d6196"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0007/T06",
+          "scope": "afae1f62b5e475802bf8322f1c8e552f327341fce6f8af460c7a44776fb67526",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0007-P167-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0007",
+      "result": "PASS",
+      "revision": "d8dfe23bd2f8bfbd83b905e21dc5aa3ef07dbda4640e073f05a6d45879713404",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0007",
+      "evidence_id": "BST-ART-0007-P167-WWRG85M2-T15",
+      "method": "Pinned source review and current host XCTest with scoped owner fixtures and the existing archive adapter. Real file-grant and device installation scenarios stay under G13 and G04.",
+      "observation": "Scope and attempt are checked before owner calls and on readback. A rejected or cancelled inspection releases only its own lease. Cold process restart preserved no transient URL, and an unknown effect remained attributable to its original owner without automatic replay.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/DocumentAndUrlImport.swift": "548d30a36847d4f8425d334b73f143789acc51b7bcd9d00cf3b5c47e75e40675",
+        "Tests/Integration/BSTART0007Tests.swift": "2097c178e651e874a105e6e4c15c950f3f3d1d8658f2a49d3da584b81d4d6196"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0007/T15",
+          "scope": "b189af068efdad181632033cb6b4ac947fb64bd00c33265b4eb4f7d386ae3c55",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
