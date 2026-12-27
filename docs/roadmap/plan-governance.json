@@ -218462,6 +218462,93 @@
           "generation": 1
         }
       ]
+    },
+    "BST-ART-0008-P168-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "793a8729994bfeef8114a176200a601183c1dd75e142397f707ea53247fd5e13",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P168-WWRG85M2-T05",
+      "method": "Pinned source review and current host XCTest with a bounded URLSession fixture and a protected M17 store. Real file-grant and device installation scenarios stay under G13 and G04.",
+      "observation": "Eleven acquisition cases passed using streamed HTTPS, a scoped IPA and a local app directory. Unsupported archives, interrupted downloads, denied file selection, exact scope, digest, size, redirects, stale observations, deadlines and cancellation were checked. Thirteen confined-archive cases passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "320bd8ccd48908c1dfcda9a9471f0e55478cfdf3d252fa7b9cb264336559ff8b",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T05",
+          "scope": "1c28e8c64a5a3b33b8b26355bb9fb990806025b58f8605512492e7e1ff55e0c9",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0008-P168-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "793a8729994bfeef8114a176200a601183c1dd75e142397f707ea53247fd5e13",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P168-WWRG85M2-T06",
+      "method": "Pinned source review and current host XCTest with a bounded URLSession fixture and a protected M17 store. Real file-grant and device installation scenarios stay under G13 and G04.",
+      "observation": "The acquired IPA bytes and local application tree passed confined extraction and protected M17 readback. The existing independent signed host bundle archive round trip and thirteen M08 owner repository cases passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "320bd8ccd48908c1dfcda9a9471f0e55478cfdf3d252fa7b9cb264336559ff8b",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T06",
+          "scope": "687ad917f91f90051ce31cd0e4ea713a37446f4961370356cf79c9e1f25eabe2",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0008-P168-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "793a8729994bfeef8114a176200a601183c1dd75e142397f707ea53247fd5e13",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P168-WWRG85M2-T15",
+      "method": "Pinned source review and current host XCTest with a bounded URLSession fixture and a protected M17 store. Real file-grant and device installation scenarios stay under G13 and G04.",
+      "observation": "The M08/M17 owner boundary preserved exact scope, generations, original bytes and last-good state. ENOSPC injection and an uncertain owner commit were exercised without publishing unconfirmed success. No private selection path or origin appeared in rendered failures.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "320bd8ccd48908c1dfcda9a9471f0e55478cfdf3d252fa7b9cb264336559ff8b",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T15",
+          "scope": "2aa45ff12a44f66b9b156841f120bc8906e343880bc47e55bc4e12ff4ad22691",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
