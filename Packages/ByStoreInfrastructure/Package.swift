@@ -9,7 +9,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../ByStoreDomain"),
-        .package(name: "ByStoreAnisetteKit", path: "../../Dependencies/AnisetteKit")
+        .package(name: "ByStoreAnisetteKit", path: "../../Dependencies/AnisetteKit"),
+        .package(path: "../../Dependencies/ZIPFoundation")
     ],
     targets: [
         .binaryTarget(
@@ -26,7 +27,8 @@ let package = Package(
             name: "ByStoreInfrastructure",
             dependencies: [
                 .product(name: "ByStoreDomain", package: "ByStoreDomain"),
-                "OpenSSLShim"
+                "OpenSSLShim",
+                .product(name: "ZIPFoundation", package: "ZIPFoundation")
             ],
             path: "Sources",
             exclude: ["OpenSSLShim"]
