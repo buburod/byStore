@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 160 DRAFT, 48 READY, 0 IN_PROGRESS, 186 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 160 DRAFT, 47 READY, 0 IN_PROGRESS, 187 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 55 NOT_RUN, 0 IN_PROGRESS, 44 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 44.
 
-42 committed historical positions. 48 tasks are READY. 48 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 47 tasks are READY. 47 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -242,7 +242,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 184 | [BST-CAT-0009](tasks-120-157.md#bst-cat-0009) | [RUN-060](execution.md#run-060) | Catalog app metadata | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 185 | [BST-CAT-0010](tasks-120-157.md#bst-cat-0010) | [RUN-060](execution.md#run-060) | Versions and release notes | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 186 | [BST-CAT-0016](tasks-158-196.md#bst-cat-0016) | [RUN-060](execution.md#run-060) | Source authentication and pledge heritage | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 187 | [BST-CAT-0002](tasks-120-157.md#bst-cat-0002) | [RUN-061](execution.md#run-061) | Deep-link source addition | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 187 | [BST-CAT-0002](tasks-120-157.md#bst-cat-0002) | [RUN-061](execution.md#run-061) | Deep-link source addition | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 188 | [BST-CAT-0003](tasks-120-157.md#bst-cat-0003) | [RUN-061](execution.md#run-061) | Source release selection | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 189 | [BST-CAT-0006](tasks-120-157.md#bst-cat-0006) | [RUN-061](execution.md#run-061) | Source refresh and per-source errors | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 190 | [BST-CAT-0012](tasks-158-196.md#bst-cat-0012) | [RUN-061](execution.md#run-061) | Search, category and sorting | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -353,7 +353,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 299 | [BST-ART-0021](tasks-120-157.md#bst-art-0021) | [RUN-125](execution.md#run-125) | Cache item export and sharing | M08 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
-| 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
+| 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
