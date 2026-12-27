@@ -231,7 +231,7 @@ public struct SourceAddValidation: Sendable {
                 developer: app.developer, subtitle: app.subtitle, localizedDescription: app.summary,
                 category: app.category, icon: app.icon,
                 permissions: app.entitlements + app.privacy, screenshots: app.screenshots.map(\.artwork), news: news,
-                marketplace: CatalogMarketplaceMetadata(isMarketplace: app.marketplaceID != nil)))
+                pledge: app.pledge, marketplace: CatalogMarketplaceMetadata(isMarketplace: app.marketplaceID != nil)))
             guard app.containsIOSMetadata else { continue }
             for (index, release) in app.releases.enumerated() {
                 releases.append(try ReleaseDescriptor(id: ReleaseID(UUID()), sourceAppID: id, sourceApplication: key,
@@ -243,7 +243,8 @@ public struct SourceAddValidation: Sendable {
             }
         }
         return try CatalogCorpus(revision: revision, schemaDigest: schema, applications: applications,
-                                 releases: releases, validators: validators)
+                                 releases: releases, validators: validators,
+                                 authenticationHeritage: feed.authenticationHeritage)
     }
 }
 

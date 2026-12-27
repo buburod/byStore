@@ -15864,10 +15864,42 @@ private struct PrivateCatalogOSRangePayload: Codable, Sendable {
 }
 
 private struct PrivateCatalogPledgePayload: Codable, Sendable {
+    private struct LegacyClaim: Codable, Sendable {
+        let isRequired: Bool?
+        let isPledged: Bool?
+        let isHidden: Bool?
+        let prefersCustomPledge: Bool?
+        let amount: Decimal?
+        let currency: String?
+
+        init(_ value: CatalogPledgeMetadata.LegacyClaim) {
+            isRequired = value.isRequired
+            isPledged = value.isPledged
+            isHidden = value.isHidden
+            prefersCustomPledge = value.prefersCustomPledge
+            amount = value.amount
+            currency = value.currency
+        }
+
+        func reconstruct() throws -> CatalogPledgeMetadata.LegacyClaim {
+            try .init(isRequired: isRequired, isPledged: isPledged, isHidden: isHidden,
+                prefersCustomPledge: prefersCustomPledge, amount: amount, currency: currency)
+        }
+    }
+
     let isRequired: Bool
     let link: URL?
-    init(_ value: CatalogPledgeMetadata) { isRequired = value.isRequired; link = value.link }
-    func reconstruct() throws -> CatalogPledgeMetadata { try CatalogPledgeMetadata(isRequired: isRequired, link: link) }
+    private let legacyClaim: LegacyClaim?
+
+    init(_ value: CatalogPledgeMetadata) {
+        isRequired = value.isRequired
+        link = value.link
+        legacyClaim = value.legacyClaim.map(LegacyClaim.init)
+    }
+
+    func reconstruct() throws -> CatalogPledgeMetadata {
+        try CatalogPledgeMetadata(isRequired: isRequired, link: link, legacyClaim: legacyClaim?.reconstruct())
+    }
 }
 
 private struct PrivateCatalogMarketplacePayload: Codable, Sendable {
@@ -15914,6 +15946,23 @@ private struct PrivateCatalogRegistryEntry: Codable, Sendable {
 }
 
 private struct PrivateCatalogSourcePayload: Codable, Sendable {
+    private struct AuthenticationHeritage: Codable, Sendable {
+        let supportURL: URL?
+        let legacyTokenFieldPresent: Bool
+        let skipPatreonDownloads: String?
+
+        init(_ value: CatalogSourceAuthenticationHeritage) {
+            supportURL = value.supportURL
+            legacyTokenFieldPresent = value.legacyTokenFieldPresent
+            skipPatreonDownloads = value.skipPatreonDownloads
+        }
+
+        func reconstruct() throws -> CatalogSourceAuthenticationHeritage {
+            try .init(supportURL: supportURL, legacyTokenFieldPresent: legacyTokenFieldPresent,
+                skipPatreonDownloads: skipPatreonDownloads)
+        }
+    }
+
     let installation: InstallationID
     let id: SourceID
     let originalURL: URL
@@ -15933,6 +15982,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
     let hasValidators: Bool
     let lastFailure: FailureClassification?
     let tombstoned: Bool
+    private let authenticationHeritage: AuthenticationHeritage?
 
     init(_ value: CatalogSourceRecord) {
         installation = value.installationID
@@ -15954,6 +16004,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
         hasValidators = value.validators != nil
         lastFailure = value.lastFailure
         tombstoned = value.tombstoned
+        authenticationHeritage = value.authenticationHeritage.map(AuthenticationHeritage.init)
     }
 
     func reconstruct() throws -> CatalogSourceRecord {
@@ -15966,7 +16017,8 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
             requested: requested.reconstruct(), finalIdentity: final.reconstruct(), declaredGroup: group.map(SourceGroupID.init),
             trust: trust, decisionID: decision, schemaDigest: schemaDigest, generation: generation, revision: revision,
             lastGood: lastGood?.reconstruct(), applications: applications, releases: releases, validators: validators,
-            lastFailure: lastFailure, tombstoned: tombstoned)
+            lastFailure: lastFailure, tombstoned: tombstoned,
+            authenticationHeritage: authenticationHeritage?.reconstruct())
     }
 }
 

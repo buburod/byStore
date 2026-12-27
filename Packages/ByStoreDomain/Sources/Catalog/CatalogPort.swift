@@ -850,11 +850,64 @@ public struct CatalogNewsItem: Hashable, Sendable, CustomStringConvertible, Cust
     public var debugDescription: String { description }
 }
 
+/// The legacy source fields are private catalog metadata. The token field is represented
+/// only by its presence. No credential or source-authentication capability is retained here.
+public struct CatalogSourceAuthenticationHeritage: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum Availability: Hashable, Sendable { case unavailable }
+
+    public let supportURL: URL?
+    public let legacyTokenFieldPresent: Bool
+    public let skipPatreonDownloads: String?
+    public var availability: Availability { .unavailable }
+
+    public init(supportURL: URL?, legacyTokenFieldPresent: Bool, skipPatreonDownloads: String?) throws {
+        if let supportURL, !catalogLinkIsValid(supportURL) { throw CatalogContractFailure.invalid() }
+        if let skipPatreonDownloads, !skipPatreonDownloads.isEmpty {
+            _ = try CatalogText(skipPatreonDownloads)
+        }
+        self.supportURL = supportURL
+        self.legacyTokenFieldPresent = legacyTokenFieldPresent
+        self.skipPatreonDownloads = skipPatreonDownloads
+    }
+
+    public var description: String { "CatalogSourceAuthenticationHeritage(unavailable, <redacted>)" }
+    public var debugDescription: String { description }
+}
+
 public struct CatalogPledgeMetadata: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum Enforcement: Hashable, Sendable { case inert }
+
+    /// Historical feed claims retain their original types, including explicit false and absence.
+    public struct LegacyClaim: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+        public let isRequired: Bool?
+        public let isPledged: Bool?
+        public let isHidden: Bool?
+        public let prefersCustomPledge: Bool?
+        public let amount: Decimal?
+        public let currency: String?
+
+        public init(isRequired: Bool?, isPledged: Bool?, isHidden: Bool?, prefersCustomPledge: Bool?,
+                    amount: Decimal?, currency: String?) throws {
+            guard amount?.isNaN != true else { throw CatalogContractFailure.invalid() }
+            if let currency, !currency.isEmpty { _ = try CatalogText(currency) }
+            self.isRequired = isRequired
+            self.isPledged = isPledged
+            self.isHidden = isHidden
+            self.prefersCustomPledge = prefersCustomPledge
+            self.amount = amount
+            self.currency = currency
+        }
+
+        public var description: String { "CatalogPledgeMetadata.LegacyClaim(<redacted>)" }
+        public var debugDescription: String { description }
+    }
+
     public let isRequired: Bool
     public let link: URL?
+    public let legacyClaim: LegacyClaim?
+    public var enforcement: Enforcement { .inert }
 
-    public init(isRequired: Bool = false, link: URL? = nil) throws {
+    public init(isRequired: Bool = false, link: URL? = nil, legacyClaim: LegacyClaim? = nil) throws {
         if let link {
             guard catalogLinkIsValid(link) else {
                 throw CatalogContractFailure.invalid()
@@ -862,9 +915,10 @@ public struct CatalogPledgeMetadata: Hashable, Sendable, CustomStringConvertible
         }
         self.isRequired = isRequired
         self.link = link
+        self.legacyClaim = legacyClaim
     }
 
-    public var description: String { "CatalogPledgeMetadata(<redacted>)" }
+    public var description: String { "CatalogPledgeMetadata(inert, <redacted>)" }
     public var debugDescription: String { description }
 }
 
@@ -943,7 +997,8 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
                   category: category,
                   icon: icon,
                   permissions: permissions,
-                  news: news
+                  news: news,
+                  pledgeCurrency: pledge?.legacyClaim?.currency
               ) <= 8 * 1_024 * 1_024 else {
             throw CatalogContractFailure.invalid()
         }
@@ -976,13 +1031,15 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
         category: CatalogText?,
         icon: CatalogArtwork?,
         permissions: [CatalogPermission],
-        news: [CatalogNewsItem]
+        news: [CatalogNewsItem],
+        pledgeCurrency: String?
     ) -> Int {
         var count = name.value.utf8.count
         count += developer?.value.utf8.count ?? 0
         count += subtitle?.value.utf8.count ?? 0
         count += localizedDescription?.value.utf8.count ?? 0
         count += category?.value.utf8.count ?? 0
+        count += pledgeCurrency?.utf8.count ?? 0
         count += icon?.url.absoluteString.utf8.count ?? 0
         count += icon?.accessibilityLabel?.value.utf8.count ?? 0
         count += permissions.reduce(0) { $0 + $1.identifier.value.utf8.count + ($1.explanation?.value.utf8.count ?? 0) }

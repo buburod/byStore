@@ -18,7 +18,8 @@ public struct DecodedCatalogSource: Hashable, Sendable, CustomStringConvertible,
     public let icon: CatalogArtwork?
     public let header: CatalogArtwork?
     public let website: URL?
-    public let supportURL: URL?
+    public let authenticationHeritage: CatalogSourceAuthenticationHeritage?
+    public var supportURL: URL? { authenticationHeritage?.supportURL }
     public let apps: [DecodedCatalogApp]
     public let news: [DecodedCatalogNews]
     public let featuredApps: [OriginalBundleID]?
@@ -43,6 +44,7 @@ public struct DecodedCatalogApp: Hashable, Sendable, CustomStringConvertible, Cu
     public let platformURLs: [DecodedCatalogPlatformURL]
     public let fallbackDownloadURL: URL?
     public let marketplaceID: CatalogText?
+    public let pledge: CatalogPledgeMetadata?
 
     /// A platform list can describe other platforms without authorizing any installation.
     public var containsIOSMetadata: Bool {
@@ -149,7 +151,9 @@ public enum LegacyAndModernSourceFormats {
                 groupID: wire.identifier.map(SourceGroupID.init), name: CatalogText(wire.name),
                 subtitle: SourceFormatWire.optionalText(wire.subtitle), summary: SourceFormatWire.optionalText(wire.summary),
                 icon: wire.iconURL.map(SourceFormatWire.artwork), header: wire.headerURL.map(SourceFormatWire.artwork),
-                website: wire.website.map(SourceFormatWire.link), supportURL: wire.patreonURL.map(SourceFormatWire.link),
+                website: wire.website.map(SourceFormatWire.link),
+                authenticationHeritage: SourceAuthenticationAndPledgeHeritage.source(
+                    supportURL: wire.patreonURL.map(SourceFormatWire.link), userInfo: wire.userInfo),
                 apps: apps, news: news, featuredApps: featured, validation: validation
             )
             guard decoded.schemaVersion > 0 else { throw SourceFormatWire.Rejection.invalid }

@@ -15,12 +15,13 @@ enum SourceFormatWire {
         let headerURL: String?
         let website: String?
         let patreonURL: String?
+        let userInfo: SourceAuthenticationAndPledgeHeritage.LegacyUserInfo?
         let apps: [App]
         let news: [News]
         let featuredApps: [String]?
 
         private enum CodingKeys: String, CodingKey {
-            case version, identifier, name, subtitle, iconURL, headerURL, website, patreonURL, apps, news, featuredApps
+            case version, identifier, name, subtitle, iconURL, headerURL, website, patreonURL, userInfo, apps, news, featuredApps
             case summary = "description"
         }
 
@@ -35,6 +36,7 @@ enum SourceFormatWire {
             headerURL = try fields.decodeIfPresent(String.self, forKey: .headerURL)
             website = try fields.decodeIfPresent(String.self, forKey: .website)
             patreonURL = try fields.decodeIfPresent(String.self, forKey: .patreonURL)
+            userInfo = try fields.decodeIfPresent(SourceAuthenticationAndPledgeHeritage.LegacyUserInfo.self, forKey: .userInfo)
             apps = try fields.decodeIfPresent([App].self, forKey: .apps) ?? []
             news = try fields.decodeIfPresent([News].self, forKey: .news) ?? []
             featuredApps = try fields.decodeIfPresent([String].self, forKey: .featuredApps)
@@ -46,6 +48,7 @@ enum SourceFormatWire {
             case name, bundleIdentifier, developerName, localizedDescription, subtitle, category, iconURL
             case screenshots, screenshotURLs, appPermissions, marketplaceID, platformURLs, downloadURL
             case releaseChannels, versions, version, versionDescription, versionDate, size, beta
+            case isPledgeRequired, isPledged, isHiddenWithoutPledge, prefersCustomPledge, pledgeAmount, pledgeCurrency
         }
 
         let name: String
@@ -58,6 +61,7 @@ enum SourceFormatWire {
         let screenshots: [Screenshot]
         let permissions: Permissions?
         let marketplaceID: String?
+        let pledge: CatalogPledgeMetadata?
         let platformURLs: [PlatformURL]?
         let downloadURL: String?
         let tracks: [Track]
@@ -79,6 +83,7 @@ enum SourceFormatWire {
             }
             permissions = try fields.decodeIfPresent(Permissions.self, forKey: .appPermissions)
             marketplaceID = try fields.decodeIfPresent(String.self, forKey: .marketplaceID)
+            pledge = try SourceAuthenticationAndPledgeHeritage.pledge(in: fields)
             platformURLs = try fields.decodeIfPresent([PlatformURL].self, forKey: .platformURLs)
             downloadURL = try fields.decodeIfPresent(String.self, forKey: .downloadURL)
             tracks = try Self.releaseTracks(in: fields)
@@ -131,7 +136,7 @@ enum SourceFormatWire {
                 category: optionalText(category?.lowercased()), icon: artwork(iconURL),
                 screenshots: screenshots.map { try $0.project() }, entitlements: entitlements, privacy: privacy,
                 releases: releases, platformURLs: downloads, fallbackDownloadURL: downloadURL.map(link),
-                marketplaceID: marketplaceID.map { try CatalogText($0, maximumUTF8Count: 256) })
+                marketplaceID: marketplaceID.map { try CatalogText($0, maximumUTF8Count: 256) }, pledge: pledge)
         }
     }
 

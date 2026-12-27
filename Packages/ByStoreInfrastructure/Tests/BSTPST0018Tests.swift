@@ -748,6 +748,9 @@ final class BSTPST0018Tests: XCTestCase {
         try Data("not-json".utf8).write(to: binding, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: binding.path)
 
+        #if os(macOS)
+        try await p18AwaitStableFixture(under: fixture.protectedFileRoot)
+        #endif
         let treeBefore = try p18FilesystemSnapshot(under: fixture.protectedFileRoot)
         let descriptorsBefore = p18OpenDescriptorPaths(matching: [target.path])
         for attempt in 0..<8 {

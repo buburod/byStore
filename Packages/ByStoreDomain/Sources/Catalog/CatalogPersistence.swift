@@ -87,6 +87,7 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
     public let validators: CatalogHTTPValidators?
     public let lastFailure: FailureClassification?
     public let tombstoned: Bool
+    public let authenticationHeritage: CatalogSourceAuthenticationHeritage?
 
     public init(
         installationID: InstallationID, id: SourceID, originalURL: URL,
@@ -95,7 +96,8 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
         generation: SourceGeneration, revision: UInt64, lastGood: CatalogRevision?,
         applications: [SourceApplicationKey] = [], releases: [SourceReleaseKey] = [],
         validators: CatalogHTTPValidators? = nil,
-        lastFailure: FailureClassification? = nil, tombstoned: Bool = false
+        lastFailure: FailureClassification? = nil, tombstoned: Bool = false,
+        authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil
     ) throws {
         let originalIdentity = try SourceURLIdentity(normalizing: originalURL)
         let activeApplications = Set(applications)
@@ -128,6 +130,7 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
         self.validators = validators
         self.lastFailure = lastFailure
         self.tombstoned = tombstoned
+        self.authenticationHeritage = authenticationHeritage
     }
 
     public var description: String { "CatalogSourceRecord(<redacted>)" }
@@ -142,9 +145,11 @@ public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
     public let applications: [SourceApplication]
     public let releases: [ReleaseDescriptor]
     public let validators: CatalogHTTPValidators?
+    public let authenticationHeritage: CatalogSourceAuthenticationHeritage?
 
     public init(revision: CatalogRevision, schemaDigest: SHA256Digest, applications: [SourceApplication],
-                releases: [ReleaseDescriptor], validators: CatalogHTTPValidators? = nil) throws {
+                releases: [ReleaseDescriptor], validators: CatalogHTTPValidators? = nil,
+                authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil) throws {
         guard applications.count < OwnerMutationPlan.maximumMutations,
               releases.count < OwnerMutationPlan.maximumMutations - applications.count,
               Set(applications.map(\.key)).count == applications.count,
@@ -161,6 +166,7 @@ public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
         self.applications = applications
         self.releases = releases
         self.validators = validators
+        self.authenticationHeritage = authenticationHeritage
     }
 
     public var debugDescription: String { "CatalogCorpus(<redacted>)" }
