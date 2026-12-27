@@ -218222,6 +218222,90 @@
           "generation": 38
         }
       ]
+    },
+    "BST-ART-0003-P165-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0003",
+      "result": "PASS",
+      "revision": "a0a6c5f032989cac3b20de80d4c12a82591856ba38cc23bab24f8ced85360ef8",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0003",
+      "evidence_id": "BST-ART-0003-P165-WWRG85M2-T05",
+      "method": "Pinned source review and current host XCTest with separately compiled and verified Apple fixtures. Production signing, integration with keys and physical qualification remain separate.",
+      "observation": "Six host cases passed. The checked reader distinguishes thin Mach-O, FAT32 and FAT64 and both byte orders. Host otool and lipo confirmed the generated layouts. Malformed bounds, overlap, unsupported encryption and insufficient header padding were rejected before mutation.",
+      "sha256": {
+        "Dependencies/CodeSignKit/Package.swift": "97091e416df84706b0a5a07a7a1011c104c747f32eb843bd5ec34a51c276c6bf",
+        "Dependencies/CodeSignKit/Sources/MachOSigningLayout.swift": "491a278dc44da58839a6fb3fd0e8fa5fb02dde8c06425213de780c57936882db",
+        "Dependencies/CodeSignKit/Sources/MachOValidation.swift": "d60c12d1454d6133a45f4d4bcb05767873f1b8ac5e4efeb11b608e584c54eabc",
+        "Dependencies/CodeSignKit/Tests/BSTART0003Tests.swift": "3d97a5097271a5118aa5d11b98982b99c68aea4a97b57993364dbd8c6917dea2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0003/T05",
+          "scope": "3fdf286a7210618609d3c833b5b87d1eef8ccc948b80f031a83466fcf1143922",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0003-P165-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0003",
+      "result": "PASS",
+      "revision": "a0a6c5f032989cac3b20de80d4c12a82591856ba38cc23bab24f8ced85360ef8",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0003",
+      "evidence_id": "BST-ART-0003-P165-WWRG85M2-T06",
+      "method": "Pinned source review and current host XCTest with separately compiled and verified Apple fixtures. Production signing, integration with keys and physical qualification remain separate.",
+      "observation": "The independently compiled macOS fixture passed host codesign verification after a byte-exact round trip. The writer preserved unrelated tail and gap bytes, maintained per-slice alignment and carried exact size and offset fields through both FAT layouts.",
+      "sha256": {
+        "Dependencies/CodeSignKit/Package.swift": "97091e416df84706b0a5a07a7a1011c104c747f32eb843bd5ec34a51c276c6bf",
+        "Dependencies/CodeSignKit/Sources/MachOSigningLayout.swift": "491a278dc44da58839a6fb3fd0e8fa5fb02dde8c06425213de780c57936882db",
+        "Dependencies/CodeSignKit/Sources/MachOValidation.swift": "d60c12d1454d6133a45f4d4bcb05767873f1b8ac5e4efeb11b608e584c54eabc",
+        "Dependencies/CodeSignKit/Tests/BSTART0003Tests.swift": "3d97a5097271a5118aa5d11b98982b99c68aea4a97b57993364dbd8c6917dea2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0003/T06",
+          "scope": "ba4d13ea2b9312e4a898d7c66be352d7b7c95acf10fa279228f757142ed78b83",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0003-P165-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0003",
+      "result": "PASS",
+      "revision": "a0a6c5f032989cac3b20de80d4c12a82591856ba38cc23bab24f8ced85360ef8",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0003",
+      "evidence_id": "BST-ART-0003-P165-WWRG85M2-T15",
+      "method": "Pinned source review and current host XCTest with separately compiled and verified Apple fixtures. Production signing, integration with keys and physical qualification remain separate.",
+      "observation": "Byte, record and output budgets, cooperative cancellation, immutable input, explicit unsupported outcomes and redacted candidate diagnostics passed. This pure byte boundary publishes no storage and has no profile, secret or trust authority.",
+      "sha256": {
+        "Dependencies/CodeSignKit/Package.swift": "97091e416df84706b0a5a07a7a1011c104c747f32eb843bd5ec34a51c276c6bf",
+        "Dependencies/CodeSignKit/Sources/MachOSigningLayout.swift": "491a278dc44da58839a6fb3fd0e8fa5fb02dde8c06425213de780c57936882db",
+        "Dependencies/CodeSignKit/Sources/MachOValidation.swift": "d60c12d1454d6133a45f4d4bcb05767873f1b8ac5e4efeb11b608e584c54eabc",
+        "Dependencies/CodeSignKit/Tests/BSTART0003Tests.swift": "3d97a5097271a5118aa5d11b98982b99c68aea4a97b57993364dbd8c6917dea2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0003/T15",
+          "scope": "62834219540dce8f3e2f1783d9088270a6fbbb3ef0247e392b3108798a495c50",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
