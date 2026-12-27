@@ -218306,6 +218306,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-ART-0004-P166-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0004",
+      "result": "PASS",
+      "revision": "d8010e1b36695064b6b545f2758f0ee6f28ed44651c72499a17b0c8d1c77ff23",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0004",
+      "evidence_id": "BST-ART-0004-P166-WWRG85M2-T05",
+      "method": "Pinned source review, fresh Apple codesign and csreq oracles, and current host XCTest including the preceding Mach-O suite. Signing and profile trust remain separate owner operations.",
+      "observation": "Five encoding and authorization assertions plus all six Mach-O regressions passed. XML and DER derive from the same bounded typed map. Nested string lists, signed integers, canonical ordering, cancellation and rejected invalid input preserve the original targets.",
+      "sha256": {
+        "Dependencies/CodeSignKit/Sources/SigningEncodingPolicy.swift": "ebc20e3c626ed85cc1378b1308fc0c9c9645da3e128dcba9bad6ac5287ec2d41",
+        "Dependencies/CodeSignKit/Tests/BSTART0004Tests.swift": "2b280072c34e5767b6275a70277c4222eb124d3f25b351c55ca4f735e871a518"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0004/T05",
+          "scope": "66b837b892a86bed9a9d63e828f9d1f3924bb28afd2a69854ce1d116bd678a1a",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0004-P166-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0004",
+      "result": "PASS",
+      "revision": "d8010e1b36695064b6b545f2758f0ee6f28ed44651c72499a17b0c8d1c77ff23",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0004",
+      "evidence_id": "BST-ART-0004-P166-WWRG85M2-T06",
+      "method": "Pinned source review, fresh Apple codesign and csreq oracles, and current host XCTest including the preceding Mach-O suite. Signing and profile trust remain separate owner operations.",
+      "observation": "The entitlement DER matches the current Apple codesign fixture byte for byte, including TRUE FF. The exact Apple csreq binary verifies the designated slot and leaf OU equality encoding. Previous type and match constants differ from the oracle.",
+      "sha256": {
+        "Dependencies/CodeSignKit/Sources/SigningEncodingPolicy.swift": "ebc20e3c626ed85cc1378b1308fc0c9c9645da3e128dcba9bad6ac5287ec2d41",
+        "Dependencies/CodeSignKit/Tests/BSTART0004Tests.swift": "2b280072c34e5767b6275a70277c4222eb124d3f25b351c55ca4f735e871a518"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0004/T06",
+          "scope": "90c6e4f9370c805c2be4d1165fb53fb5c09e2801969226da5da7c55f8cc1a7af",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0004-P166-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0004",
+      "result": "PASS",
+      "revision": "d8010e1b36695064b6b545f2758f0ee6f28ed44651c72499a17b0c8d1c77ff23",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0004",
+      "evidence_id": "BST-ART-0004-P166-WWRG85M2-T15",
+      "method": "Pinned source review, fresh Apple codesign and csreq oracles, and current host XCTest including the preceding Mach-O suite. Signing and profile trust remain separate owner operations.",
+      "observation": "Exact canonical target and M07-approved value comparison rejects wrong target, team, unapproved value and duplicate bindings. Aggregate bounds and redaction passed. The encoder has no independent authority to read a key or sign.",
+      "sha256": {
+        "Dependencies/CodeSignKit/Sources/SigningEncodingPolicy.swift": "ebc20e3c626ed85cc1378b1308fc0c9c9645da3e128dcba9bad6ac5287ec2d41",
+        "Dependencies/CodeSignKit/Tests/BSTART0004Tests.swift": "2b280072c34e5767b6275a70277c4222eb124d3f25b351c55ca4f735e871a518"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0004/T15",
+          "scope": "5936cd7600f50c37d0e4859130527a1db7f798b2dd9a91e0aeee7213d7dce077",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
