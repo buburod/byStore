@@ -175,10 +175,10 @@ byStore/
     └── TestPlans/                      # ByStoreLocal and separate ByStoreDeviceAcceptance plans
 ```
 
-A second native backend, tvOS app/Top Shelf target, packet tunnel or new package is not pre-created. Add one only when
-its accepted platform/capability contract requires it and integration/qualification costs are explicit. This does not
-remove
-alternate-backend/tvOS/optional transport requirements from the inventory. Existing `ref/` remains immutable reference
+[ADR-034](DECISIONS.md#adr-034) limits product targets to ByStore on iPhone and iPad,
+ByStoreWidgets and ByStoreBackupHelper. Keep alternate backends and optional transports under their
+existing capability contracts. A new package or packet tunnel requires explicit integration and qualification
+scope. Existing `ref/` remains immutable reference
 material; it is never an application source target or automatically modified/patched during feature work.
 
 

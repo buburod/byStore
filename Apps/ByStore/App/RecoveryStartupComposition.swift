@@ -82,6 +82,10 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
         try await storage.settingsConfiguration()
     }
 
+    func artifactOwners() async throws -> StartupArtifactOwners {
+        try await storage.artifactOwners()
+    }
+
     /// The owner cohorts supply their own authenticated registrations to these hooks.
     func registerRecoveryOwner(_ registration: RecoveryOwnerAuthorityRegistration) async throws {
         try await storage.registerRecoveryOwner(registration)
@@ -96,6 +100,12 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
     }
 }
 
+struct StartupArtifactOwners: Sendable {
+    let rootID: UUID
+    let artifacts: ArtifactsRepository
+    let catalog: CatalogRepository
+}
+
 private actor RecoveryStartupStorage {
     private struct Assembly {
         let binding: PrivateStore.ApplicationBinding
@@ -103,6 +113,7 @@ private actor RecoveryStartupStorage {
         let settingSchema: SettingSchema
         let recovery: StartupPreservation
         let lifecycle: AppShellLifecycle
+        let artifactOwners: StartupArtifactOwners
     }
 
     private let clock: any MonotonicClock
@@ -145,7 +156,7 @@ private actor RecoveryStartupStorage {
         let scope = try SettingScope(installationID: current.installationID)
         try revision.validate(schema: current.schema, scope: scope.identity, generations: ContextGenerations())
         if assembly == nil {
-            assembly = try install(current, scope: scope)
+            assembly = try await install(current, scope: scope, before: deadline)
         }
         guard let assembly else { throw startupFailure(.unavailable) }
         await assembly.lifecycle.transition(phase)
@@ -161,15 +172,25 @@ private actor RecoveryStartupStorage {
         }
     }
 
-    private func install(_ binding: PrivateStore.ApplicationBinding, scope: SettingScope) throws -> Assembly {
+    private func install(_ binding: PrivateStore.ApplicationBinding, scope: SettingScope,
+                         before deadline: MonotonicDeadline) async throws -> Assembly {
         let store = binding.store
         let schema = binding.schema
         let installation = binding.installationID
         let vault = try makeVault(clock)
         let files = makeFiles(installation, clock)
+        // The root identity belongs to this installation and must survive reopening.
+        let rootID = installation.rawValue
+        let artifacts = ArtifactsRepository(store: store, schema: schema, files: files, rootID: rootID,
+                                             clock: clock, requiresApplicationAdmission: true)
+        let catalog = try CatalogRepository(store: store, schema: schema, installationID: installation,
+                                            artifacts: artifacts, clock: clock)
+        let artifactOwners = StartupArtifactOwners(rootID: rootID, artifacts: artifacts, catalog: catalog)
         let inventory = try ResourceRecoveryStore(store: store, schema: schema, clock: clock,
                                                    vault: vault, protectedFiles: files, observesPartialStartupCatalog: true)
-        let recovery = StartupPreservation(installation: installation, inventory: inventory, clock: clock)
+        let recovery = StartupPreservation(installation: installation, inventory: inventory, catalog: catalog, clock: clock)
+        try await recovery.installOriginalOwners(before: deadline)
+        try check(deadline)
         let fence = ConfigurationGenerationFenceCoordinator(initial: [scope.identity: ContextGenerations()], clock: clock)
         let settingSchema = try Self.settingSchema()
         let configuration = ConfigurationRepository(
@@ -179,13 +200,13 @@ private actor RecoveryStartupStorage {
                 // cohorts establish current account, team and device evidence.
                 guard request == scope else { throw startupFailure(.unavailable) }
                 return ContextGenerations()
-            }, clock: clock, generationFence: fence
+            }, clock: clock, generationFence: fence, artifactReader: artifacts, retentionAuthority: artifacts
         )
         let lifecycle = try AppShellLifecycle(installationID: installation, configuration: configuration,
                                               launchStatePersistence: configuration, launchVault: vault,
                                               recoveryCoordinator: recovery, clock: clock)
         return Assembly(binding: binding, configuration: configuration, settingSchema: settingSchema,
-                        recovery: recovery, lifecycle: lifecycle)
+                        recovery: recovery, lifecycle: lifecycle, artifactOwners: artifactOwners)
     }
 
     private static func settingSchema() throws -> SettingSchema {
@@ -227,6 +248,12 @@ private actor RecoveryStartupStorage {
         return SettingsConfigurationAccess(scope: scope, configuration: assembly.configuration, schema: assembly.settingSchema)
     }
 
+    func artifactOwners() async throws -> StartupArtifactOwners {
+        guard await checkProtection(), let assembly else { throw startupFailure(.unavailable) }
+        try Task.checkCancellation()
+        return assembly.artifactOwners
+    }
+
     func transition(_ phase: AppScenePhase) async {
         self.phase = phase
         await assembly?.lifecycle.transition(phase)
@@ -259,23 +286,48 @@ private actor RecoveryStartupStorage {
 private actor StartupPreservation: ResourceRecoveryCoordinatorPort {
     private let installation: InstallationID
     private let inventory: ResourceRecoveryStore
+    private let catalog: CatalogRepository
     private let clock: any MonotonicClock
     private var occupied = false
+    private var originalRegistration: RecoveryOwnerAuthorityRegistration?
 
-    init(installation: InstallationID, inventory: ResourceRecoveryStore, clock: any MonotonicClock) {
+    init(installation: InstallationID, inventory: ResourceRecoveryStore, catalog: CatalogRepository,
+         clock: any MonotonicClock) {
         self.installation = installation
         self.inventory = inventory
+        self.catalog = catalog
         self.clock = clock
+    }
+
+    func installOriginalOwners(before deadline: MonotonicDeadline) async throws {
+        _ = try await refreshOriginalRegistration(before: deadline)
     }
 
     func recover(_ request: ResourceRecoveryRequest) async throws -> ResourceRecoveryReport {
         guard !occupied, request.installationID == installation else { throw startupFailure(.unavailable) }
         occupied = true
         defer { occupied = false }
+        let revision = try await refreshOriginalRegistration(before: request.deadline)
         let participants = await inventory.startupOwnerParticipants()
         let ports = try AppRecoveryPorts(persistence: inventory, journalDiscovery: inventory,
                                          outboxDiscovery: inventory, ownerParticipants: participants)
-        return try await ports.preservationCoordinator(clock: clock).recover(request)
+        let report = try await ports.preservationCoordinator(clock: clock).recover(request)
+        guard try await catalog.startupRecoveryRevision(before: request.deadline) == revision else {
+            throw startupFailure(.staleGeneration)
+        }
+        return report
+    }
+
+    private func refreshOriginalRegistration(before deadline: MonotonicDeadline) async throws -> StoreRevision {
+        let (candidate, revision) = try await catalog.startupRecoveryRegistration(before: deadline)
+        if let originalRegistration {
+            if originalRegistration.partitions == candidate.partitions { return revision }
+            try await inventory.removeOwnerAuthority(originalRegistration.id)
+            self.originalRegistration = nil
+        }
+        try await inventory.registerOwnerAuthority(candidate)
+        originalRegistration = candidate
+        return revision
     }
 
     func register(_ registration: RecoveryOwnerAuthorityRegistration) async throws {
@@ -293,7 +345,7 @@ private actor StartupPreservation: ResourceRecoveryCoordinatorPort {
     }
 
     func retire(_ id: UUID) async throws {
-        guard !occupied else { throw startupFailure(.unavailable) }
+        guard !occupied, id != originalRegistration?.id else { throw startupFailure(.unavailable) }
         occupied = true
         defer { occupied = false }
         try await inventory.removeOwnerAuthority(id)

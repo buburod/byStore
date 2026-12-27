@@ -103,14 +103,31 @@ export BYSTORE_RECOVERY_SNAPSHOT_ROOT="${BYSTORE_RECOVERY_SNAPSHOT_ROOT:?Set the
 export BYSTORE_EVIDENCE_ROOT="${BYSTORE_EVIDENCE_ROOT:?Set the canonical evidence root}"
 export BYSTORE_TASK_TMP_ROOT="${BYSTORE_TASK_TMP_ROOT:?Set the approved external task temporary root}"
 export TMPDIR="$BYSTORE_TASK_TMP_ROOT"
+python3 scripts/task_workspace.py inventory --preflight || exit $?
 workspace_record=$(python3 scripts/task_workspace.py create --task-id "${TASK_ID:?Set the current BST task id}") || exit 1
-task_workspace=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["workspace"])' <<<"$workspace_record")
+task_workspace=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["workspace"])' <<<"$workspace_record") || exit 1
+export TMPDIR="$task_workspace/tmp"
+mkdir -p "$TMPDIR" || exit 1
 ```
 
-Use a separate parent directory per incompatible build mode, with an exact `DerivedData` child in each.
-Keep all disposable task outputs below that unique workspace. Use `--scratch-path "$task_workspace/swiftpm"` for
-SwiftPM and `-derivedDataPath "$task_workspace/DerivedData"` plus a task-owned `-resultBundlePath` for Xcode. Do not
-put temporary output in the checkout, a linked worktree, canonical support storage or a shared build directory.
+Save the creation receipt outside the workspace. Before **each** expensive build, test, extraction or rehearsal,
+run the read-only `inventory --preflight` command above. It reports available bytes, capacity and marked children.
+Below 15% available it warns with exit 3. Pause the next expensive lane, review disposable output, then repeat
+the check. An inventory error requires investigation. Neither result grants deletion authority.
+
+Isolate Xcode by SDK and build mode with `-derivedDataPath "$task_workspace/Build/$sdk"` and a separate
+`-resultBundlePath`. Keep SwiftPM scratch, Rust target, native caches and all other disposable output inside
+the workspace. Record every output path and any temporary Simulator's exact creation identity. Do not mix in a
+checkout, shared build directory, persistent dependency store or canonical support storage.
+
+After each lane and at closure, compare the recorded paths with
+`python3 scripts/task_workspace.py inventory --workspace "$task_workspace"`. Account for all device, Simulator,
+runtime, test, release, SwiftPM, Rust and native variants, including custom build roots. For partial cleanup,
+publish and verify required outputs first. Audit references, process use, open handles and retention. Use
+`prune --workspace "$task_workspace" --path "$relative_generated_directory"` with all required `--retain` paths.
+Review each dry run before adding `--apply`. Save updated receipts, and use `resume-prune` for pending operations.
+Candidates are hints only. Never remove shared caches, pinned native products, retained result bundles or active
+outputs. Shut down and remove only a task-created Simulator after matching its creation receipt and collecting results.
 
 After validation finishes, collect required diagnostics, publish and verify immutable evidence, regenerate the roadmap,
 check current-source receipts, audit active evidence and recovery references, and identify artifacts needed for any
@@ -134,6 +151,17 @@ link is inside that same owned workspace.
 It never cleans `/private/var/tmp`, arbitrary historical task directories, Xcode/Simulator storage, or the task root.
 Classify legacy workspaces separately from their receipts and qualification state; absence of a process or an old mtime
 does not establish that an artifact is disposable.
+
+After cleanup, verify the journal, workspace absence, final checkout, recovery snapshot, archived evidence and
+references again. Record allocated bytes removed separately from the observed free-space change and remaining capacity.
+
+Keep each latest marker digest outside temporary storage. A changed device number fails normal ownership checks.
+After a remount use `rebind --workspace "$task_workspace" --manifest-sha256 "$prior_receipt_digest"` only after
+independent receipt and volume review. Inspect the dry run before applying. This updates device numbers only
+on the same volume UUID, paths, owner, inodes and creation times with no pending operations or active use.
+Preserve old and new receipts. Unknown volume identity, unbound legacy workspaces and interrupted cleanup remain
+blocked. Never edit a recovery manifest to accommodate a remount. Rehearse the preserved snapshot, compare
+all four worktrees and capture a fresh strict snapshot if live filesystem metadata changed.
 
 ### App-hosted execution for Portal qualification
 
@@ -494,8 +522,7 @@ xcodebuild -project ByStore.xcodeproj -scheme ByStoreDeviceAcceptance \
 
 For a host-replacing, kill/reboot, system extension or external companion action, record the separately authorized
 device procedure, before/after observations and subsequent launch or readback. A test process's disappearance
-or pre-action success cannot qualify that step. Use the separately planned tvOS target and its platform runner for
-tvOS delivery evidence. The iOS target can exercise only its own slice of G14.
+or pre-action success cannot qualify that step. G14 requires the exact retained iOS products under ADR-034.
 
 ### iOS 15 physical floor
 
@@ -749,7 +776,7 @@ signed-cell evidence requirements.
 | Shared protected values            | PST-0010 is the one new Domain task, in BATCH-003 and MS-01. ACC-0012, ANI-0012, IDN-0017, DEV-0028, BAK-0019, PST-0009 and DIA-0016 consume it. The full M17 port then takes the owner approval DTOs and precedes the store/vault/file implementations.                                                                                                                |
 | Device test execution              | APP-0014 supplies the isolated test target, shared scheme and test plan. The fourteen device suites and T16 build validation use its workspace output. G13 remains in the local integration target. Signed/device/service authorization and exact observed outcomes remain separate gates.                                                                              |
 | Other typed handoffs               | OPS-0025 owns SelectionContext used by BAK-0019 and consumes ART-0022, PRV-0010 and DEV-0028 for its frozen plan. ACC-0012 owns the transfer candidate returned by BAK-0019. M05/M06/M10 use the reducer's existing OperationEffectIntent. PST-0009 owns typed nontransfer storage payloads.                                                                            |
-| Wire and platform boundaries       | BAK-0003 and WGT-0005 own wire codecs. BAK-0006, BGD-0009 and APP-0035 map the protected callback or widget data at the app boundary. DEV-0027 owns the tvOS listener transport, while WGT-0009 wires the platform routes to M08/M10/M12 owners.                                                                                                                        |
+| Wire and platform boundaries       | BAK-0003 and WGT-0005 own wire codecs. BAK-0006, BGD-0009 and APP-0035 map the protected callback or widget data at the app boundary.                                                                                                                        |
 | Compilation versus qualification   | The regression tasks that create app-hosted XCTest files require the workspace and name the interfaces or fixtures they compile against. Actual selected adapter, hardware and signed artifact evidence stays scoped to its qualifying cell.                                                                                                                            |
 
 The first five positions retain the delivered history. BST-VAL-0002 has delivered its source-grant inventory; its
@@ -766,7 +793,7 @@ The four planning gaps have allocated producers and acceptance criteria. Under D
 compatible public corresponding-source terms for covered reuse or a source-restricted profile using independently
 implemented or separately permitted components, and select the delivery channel. The release remains gated by that
 choice and exact grant/channel evidence. The emulator/ADI/C paths still require the scoped rights, source, ABI and
-runtime evidence in ADR-025. Exact signed target/platform cells, including Q02/G14 tvOS, remain qualification work.
+runtime evidence in ADR-025. Exact signed iOS product cells under G14 remain qualification work.
 The next source inventory task can proceed independently.
 
 ### Stabilization verification

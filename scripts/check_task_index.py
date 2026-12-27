@@ -210,6 +210,7 @@ def baseline(root):
 
 
 def required_sources(root):
+    decisions = accepted_decisions(root)
     docs = {
         "docs/ARCHITECTURE.md": ARCH_ANCHOR,
         "docs/DECISIONS.md": re.compile(r'<a id="(adr-\d+)"'),
@@ -219,6 +220,7 @@ def required_sources(root):
         key.upper(): path
         for path, pattern in docs.items()
         for key in pattern.findall((root / path).read_text())
+        if decisions.get(key.upper()) != "SUPERSEDED"
     }
 
 
@@ -600,7 +602,6 @@ def check_target_release_policy(root, row):
         "ByStore": "qualified-ipa",
         "ByStoreWidgets": "embedded-signed-extension",
         "ByStoreBackupHelper": "separately-qualified-helper",
-        "tvOS and Top Shelf": "planned-platform-no-current-product",
         "Support source and recipes": "matching-source-and-build-inputs",
         "ByStoreIntegrationTests": "test-only",
         "ByStoreAccessibilityUITests": "test-only",
@@ -636,17 +637,36 @@ def check_target_release_policy(root, row):
     }, "BST-VAL-0050: missing downstream qualification owner")
 
 
-def check_history(root, cards, order, old, positions, policy):
+# ADR-034 withdrew only these unimplemented slots. Their complete pre-decision
+# contracts remain addressable in Git, outside the active graph and lifecycle.
+RETIRED_POSITIONS = {"BST-WGT-0008": 266, "BST-DEV-0027": 268, "BST-APP-0048": 275, "BST-WGT-0009": 276}
+RETIREMENT_BASE = "dc64bf30ae23cc9dd17e0b87111e4b7e3b09e378"
+
+
+def check_retirements(cards, policy, decisions):
+    record = policy.get("scope_retirement")
+    if record is None:
+        require("ADR-034" not in decisions, "Missing ADR-034 retirement record")
+        return {}
+    require(record == {"decision": "ADR-034", "revision": RETIREMENT_BASE, "positions": RETIRED_POSITIONS}
+            and decisions.get("ADR-034") == "ACCEPTED" and decisions.get("ADR-011") == "SUPERSEDED",
+            "Unapproved task retirement or missing platform decision")
+    require(not RETIRED_POSITIONS.keys() & cards.keys(), "Retired task re-enrolled")
+    return RETIRED_POSITIONS
+
+
+def check_history(root, cards, order, old, positions, policy, retired):
     protected = policy["baseline"]
     require(protected == {"revision": BASELINE, "historical_through": HISTORICAL_THROUGH}, "Protected baseline changed")
     through = positions[HISTORICAL_THROUGH][0]
     prefix = sorted((k for k, v in positions.items() if v[0] <= through), key=lambda k: positions[k][0])
     require(order[:through] == prefix, "Committed historical prefix order changed")
-    require(all(k in cards for k in old), f"Missing baseline task IDs: {sorted(set(old) - set(cards))}")
+    enrolled = set(cards) | set(retired)
+    require(set(old) <= enrolled, f"Missing baseline task IDs: {sorted(set(old) - enrolled)}")
     admitted = policy["admitted_tasks"]
     require(not (set(old) & set(admitted)), "Historical ID redeclared as a new issue")
-    require(set(cards) == set(old) | set(admitted),
-            f"Enrolled task IDs mismatch; missing {sorted(set(admitted) - set(cards))}, unexpected {sorted(set(cards) - set(old) - set(admitted))}")
+    require(enrolled == set(old) | set(admitted),
+            f"Enrolled task IDs mismatch; missing {sorted(set(admitted) - enrolled)}, unexpected {sorted(enrolled - set(old) - set(admitted))}")
     for k in order:
         card = cards[k]
         schedule = card.schedule
@@ -938,9 +958,11 @@ def validate(root, cards, policy, old, positions, sources, decisions, *, refresh
     for key, card in cards.items():
         outputs[key] = check_card(root, card, file_owners, output_owners, receipts, decisions)
     order = sorted(cards, key=lambda key: cards[key].schedule["position"])
-    require([cards[k].schedule["position"] for k in order] == list(range(1, len(cards) + 1)),
+    retired = check_retirements(cards, policy, decisions)
+    slots = [cards[k].schedule["position"] for k in order] + list(retired.values())
+    require(sorted(slots) == list(range(1, len(slots) + 1)),
             "Canonical positions must be unique and contiguous")
-    check_history(root, cards, order, old, positions, policy)
+    check_history(root, cards, order, old, positions, policy, retired)
     for key in order:
         card = cards[key]
         if card.schedule["historical"]:
@@ -1072,6 +1094,13 @@ def render(cards, policy, order, graph, missing, readiness, ancestors):
         (f"{cards[k].schedule['position']:03d}", link(cards[k]), item["type"], item["criterion"], ", ".join(item["gates"]))
         for k in order if (item := cards[k].row.get("review_checkpoint"))
     ]
+    if retirement := policy.get("scope_retirement"):
+        rows = [(f"{number:03d}", key) for key, number in
+                sorted(retirement["positions"].items(), key=lambda item: item[1])]
+        totals.extend(("", "### Reserved positions", "",
+                       f"[ADR-034](../DECISIONS.md#adr-034) retired these tasks before implementation. "
+                       f"The original contracts remain at `{retirement['revision']}`.",
+                       markdown_table(("Position", "Retired ID"), rows)))
     if checkpoint_rows:
         totals.extend(("", "### Formal review checkpoints", "",
                        markdown_table(("Position", "Task", "Review", "Criterion", "Mandatory gates"), checkpoint_rows)))

@@ -1092,6 +1092,12 @@ final class BSTPST0018Tests: XCTestCase {
                       "The successful independent readback is held before durable settlement")
         XCTAssertEqual(readbackBarrier.invocationCount, 1)
         XCTAssertEqual(removeProbe.count, 1)
+        // The barrier still holds the first readback. On macOS setting the
+        // backup-exclusion attribute can update directory ctime asynchronously.
+        // Establish a stable baseline before allowing any settlement or reopen.
+        #if os(macOS)
+        try await p18AwaitStableFixture(under: fixture.protectedFileRoot)
+        #endif
         let treeAtReadback = try p18FilesystemSnapshot(under: fixture.protectedFileRoot)
         XCTAssertTrue(treeAtReadback.contains { $0.relativePath.hasSuffix(".intent") })
         XCTAssertTrue(treeAtReadback.contains { $0.relativePath.hasSuffix(".done") })
@@ -2638,6 +2644,19 @@ private final class P18ExecutionAttemptProbe: @unchecked Sendable {
         completed.wait(timeout: .now() + timeout) == .success
     }
 }
+
+#if os(macOS)
+private func p18AwaitStableFixture(under root: URL) async throws {
+    var previous = try p18FilesystemSnapshot(under: root)
+    for _ in 0..<10 {
+        try await Task.sleep(nanoseconds: 200_000_000)
+        let current = try p18FilesystemSnapshot(under: root)
+        if current == previous { return }
+        previous = current
+    }
+    throw POSIXError(.ETIMEDOUT)
+}
+#endif
 
 private func p18FilesystemSnapshot(under root: URL) throws -> [P18FilesystemSnapshotEntry] {
     guard FileManager.default.fileExists(atPath: root.path) else { return [] }

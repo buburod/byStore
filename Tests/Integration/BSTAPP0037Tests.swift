@@ -281,6 +281,7 @@ private final class StartupStoreFixture: @unchecked Sendable {
 
     private let lock = NSLock()
     private var latest: PrivateStore.ApplicationBinding?
+    private var latestFiles: ProtectedFileStore?
     private var opens = 0
 
     init() throws {
@@ -300,7 +301,15 @@ private final class StartupStoreFixture: @unchecked Sendable {
         }
     }
 
-    func composition(protectedDataAvailable: Bool = true, openBarrier: PrivateStoreOpenBarrier? = nil) throws
+    func protectedFiles() throws -> ProtectedFileStore {
+        try lock.withLock {
+            guard let latestFiles else { throw StartupFixtureError.missingBinding }
+            return latestFiles
+        }
+    }
+
+    func composition(protectedDataAvailable: Bool = true, openBarrier: PrivateStoreOpenBarrier? = nil,
+                     fileRoot: URL? = nil, sourceAccess: (any ProtectedFileSourceAccess)? = nil) throws
         -> RecoveryStartupComposition {
         try RecoveryStartupComposition(
             clock: clock,
@@ -312,8 +321,16 @@ private final class StartupStoreFixture: @unchecked Sendable {
                 return binding
             },
             makeVault: { try ScopedVault(keychain: self.keychain, clock: $0) },
-            makeFiles: { ProtectedFileStore(rootURL: self.root.appendingPathComponent("ProtectedFiles"),
-                                            installationID: $0, clock: $1) },
+            makeFiles: {
+                let root = fileRoot ?? self.root.appendingPathComponent("ProtectedFiles")
+                let files = if let sourceAccess {
+                    ProtectedFileStore(rootURL: root, installationID: $0, sourceAccess: sourceAccess, clock: $1)
+                } else {
+                    ProtectedFileStore(rootURL: root, installationID: $0, clock: $1)
+                }
+                self.lock.withLock { self.latestFiles = files }
+                return files
+            },
             checkProtection: { protectedDataAvailable }
         )
     }
@@ -598,5 +615,377 @@ private struct CatalogRuntimeSource: ProtectedFileSourceAccess {
             throw CocoaError(.fileReadCorruptFile)
         }
         try bytes.withUnsafeBytes(body)
+    }
+}
+
+@MainActor
+final class BSTAPP0057Tests: XCTestCase {
+    func testStartupRetainsTheOriginalConfigurationAndCatalogHoldsAcrossReopen() async throws {
+        let fixture = try StartupStoreFixture()
+        let root = try protectedRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = CheckpointArtifactSource()
+        let app = try fixture.composition(fileRoot: root, sourceAccess: source)
+        await expectFailure(.unavailable) { try await app.artifactOwners() }
+        let initialResult = try await app.observe(StartupStoreFixture.launch)
+        guard case .admissionBlocked = initialResult else { return XCTFail("Missing generation owners admitted") }
+
+        let binding = try fixture.binding()
+        let access = try await app.settingsConfiguration()
+        let owners = try await app.artifactOwners()
+        XCTAssertEqual(owners.rootID, binding.installationID.rawValue)
+        let base = try await access.configuration.snapshot(access.scope)
+        let draft = try fixture.verbosityDraft(base)
+        let operation = OperationIdentity(operationID: draft.context.operationID, attemptID: .init(UUID()))
+        let (artifact, input) = try await stage(JSONEncoder().encode(ConfigurationCandidate(draft: draft)),
+            kind: "cfg", scope: base.scope.identity, operation: operation, source: source,
+            owners: owners, fixture: fixture, binding: binding)
+        await expectFailure(.unavailable) { try await access.configuration.importCandidate(artifact, scope: access.scope) }
+        let stillBase = try await access.configuration.snapshot(access.scope)
+        XCTAssertEqual(stillBase, base)
+
+        let generations = try CheckpointGenerationOwners(installation: binding.installationID)
+        try await generations.establish(in: binding, clock: fixture.clock)
+        let admitted = try await binding.store.observeApplicationWriterAdmission(schema: binding.schema)
+        XCTAssertTrue(admitted)
+        let plan = try await access.configuration.importCandidate(artifact, scope: access.scope)
+        XCTAssertEqual(plan.id, operation.attemptID.rawValue)
+        XCTAssertEqual(plan.importCandidate?.artifact, artifact)
+        let approved = try fixture.approve(plan)
+        let saved = try await access.configuration.commit(approved)
+        XCTAssertEqual(saved.revision.rawValue, base.revision.rawValue + 1)
+        let setting = try SettingID(M18Settings.sideStoreVerboseLoggingSettingID)
+        XCTAssertEqual(plan.validation.effectiveChangeIDs, [setting])
+        XCTAssertEqual(saved.settings.first { $0.identity.id == setting }?.value, SettingValue(boolean: true))
+        let retained = try await binding.store.configurationRetention(id: plan.id, scope: base.scope.identity,
+            generations: ContextGenerations())
+        let reference = try XCTUnwrap(retained)
+        XCTAssertEqual(reference.operation, operation)
+        XCTAssertEqual(reference.protectedFile, input)
+        XCTAssertEqual(reference.artifact, artifact)
+        await expectFailure(.staleGeneration) { try await access.configuration.importCandidate(artifact, scope: access.scope) }
+
+        let cache = try await saveCatalogCache(source: source, owners: owners, fixture: fixture, binding: binding)
+        let deadline = try deadline(using: fixture.clock)
+        let originalDetails = try await owners.catalog.startupRecoveryRegistration(before: deadline)
+        let cachePartition = try RecoveryPartition(family: .artifactFiles, scope: cache.scope,
+                                                   storage: .files(rootID: owners.rootID))
+        let retainedPartition = try RecoveryPartition(family: .configurationRetainedArtifacts, scope: input.scope,
+                                                       storage: .files(rootID: owners.rootID))
+        XCTAssertTrue(originalDetails.registration.partitions.isSuperset(of: [cachePartition, retainedPartition]))
+        let current = try await app.observe(StartupStoreFixture.launch)
+        guard case .observed(_, let refreshed) = current else { return XCTFail("Known artifact scopes failed to refresh") }
+        XCTAssertEqual(refreshed.configurationSnapshotID, saved.id)
+        XCTAssertTrue(refreshed.recoveryReport.findings.contains { finding in
+            switch finding {
+            case .resource(let key, _): return key.partition == cachePartition && key.id == cache.id
+            case .inventory, .cleanup: return false
+            }
+        })
+        let previousQuery = try RecoveryInventoryRequest(query: .init(
+            view: ResourceRecoveryView(id: UUID(), revision: originalDetails.revision, deadline: deadline),
+            target: .owner(cachePartition)))
+        try await binding.store.close()
+        let filesBeforeRecovery = try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted()
+
+        let restarted = try fixture.composition(fileRoot: root)
+        let beforeRegistration = try await restarted.observe(StartupStoreFixture.launch)
+        guard case .admissionBlocked = beforeRegistration else { return XCTFail("Prior registration survived reopen") }
+        let reopened = try fixture.binding()
+        let reopenedOwners = try await restarted.artifactOwners()
+        await expectFailure(.unavailable) {
+            try await (try await restarted.settingsConfiguration()).configuration.importCandidate(artifact, scope: access.scope)
+        }
+        await expectFailure(.staleGeneration) { try await owners.artifacts.inventory(previousQuery) }
+        try await generations.register(in: reopened, through: restarted, clock: fixture.clock)
+        let currentDetails = try await reopenedOwners.catalog.startupRecoveryRegistration(before: deadline)
+        XCTAssertEqual(currentDetails.registration.partitions, originalDetails.registration.partitions)
+        XCTAssertNotEqual(currentDetails.registration.instanceID, originalDetails.registration.instanceID)
+        let duplicate = currentDetails.registration
+        await expectFailure(.unavailable) { try await restarted.registerRecoveryOwner(duplicate) }
+
+        let final = try await restarted.observe(StartupStoreFixture.launch)
+        guard case .observed(_, let lifecycle) = final else { return XCTFail("Exact owner admission did not reopen") }
+        XCTAssertEqual(lifecycle.configurationSnapshotID, saved.id)
+        XCTAssertTrue(lifecycle.recoveryReport.isPendingRecovery)
+        XCTAssertEqual(final.launchSnapshot.configurationReadiness, .notReady)
+        XCTAssertTrue(lifecycle.recoveryReport.findings.contains(.inventory(.partitions, .partial)))
+        XCTAssertFalse(lifecycle.recoveryReport.findings.contains { if case .cleanup = $0 { return true }; return false })
+        let after = try await restarted.settingsConfiguration()
+        let lastGood = try await after.configuration.snapshot(after.scope)
+        XCTAssertEqual(lastGood, saved)
+        let restored = try await reopened.store.configurationRetention(id: plan.id, scope: input.scope,
+            generations: input.generations)
+        XCTAssertEqual(restored, reference)
+        try await reopenedOwners.artifacts.verifyRetainedOriginal(reference, deadline: deadline)
+        let view = try ResourceRecoveryView(id: UUID(), revision: currentDetails.revision, deadline: deadline)
+        let retainedPage = try await reopenedOwners.artifacts.inventory(RecoveryInventoryRequest(
+            query: .init(view: view, target: .owner(retainedPartition))))
+        XCTAssertEqual(retainedPage.entries.map(\.holder), [.artifacts])
+        XCTAssertEqual(retainedPage.entries.map(\.resource.reference), [.file(input)])
+        guard case .complete = retainedPage.end else { return XCTFail("Original retention readback was incomplete") }
+        let cachePage = try await reopenedOwners.artifacts.inventory(RecoveryInventoryRequest(
+            query: .init(view: view, target: .owner(cachePartition))))
+        XCTAssertEqual(Set(cachePage.entries.map(\.holder)), [.artifacts, .catalog])
+        XCTAssertTrue(cachePage.entries.allSatisfy { $0.resource.reference == .file(cache) })
+        guard case .complete = cachePage.end else { return XCTFail("M09 hold readback was incomplete") }
+        let afterRecovery = try await reopenedOwners.catalog.startupRecoveryRevision(before: deadline)
+        XCTAssertEqual(afterRecovery, view.revision)
+        let filesAfterRecovery = try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted()
+        XCTAssertTrue(filesAfterRecovery == filesBeforeRecovery, "Recovery must not initialize a staging session")
+        XCTAssertEqual(fixture.storeCalls, 2)
+        XCTAssertEqual(fixture.keychain.mutations, 0)
+        try await reopened.store.close()
+
+        // An unavailable physical root must preserve the committed configuration and its hold.
+        let unavailable = try fixture.composition(fileRoot: root.appendingPathComponent("unavailable"))
+        let blocked = try await unavailable.observe(StartupStoreFixture.launch)
+        guard case .admissionBlocked(_, let preservation) = blocked else { return XCTFail("Unexpected admission") }
+        XCTAssertEqual(preservation.configurationSnapshotID, saved.id)
+        XCTAssertTrue(preservation.recoveryReport.isPendingRecovery)
+        XCTAssertTrue(preservation.recoveryReport.findings.contains { finding in
+            if case .inventory(.owner(retainedPartition), _) = finding { return true }
+            return false
+        })
+        let unavailableBinding = try fixture.binding()
+        let surviving = try await unavailableBinding.store.configurationRetention(
+            id: plan.id, scope: input.scope, generations: input.generations)
+        XCTAssertEqual(surviving, reference)
+        try await unavailableBinding.store.close()
+    }
+
+    func testOriginalRegistrationCannotBeReusedAfterRetirementOrExpiry() async throws {
+        let fixture = try StartupStoreFixture()
+        let app = try fixture.composition()
+        _ = try await app.observe(StartupStoreFixture.launch)
+        let binding = try fixture.binding()
+        let owners = try await app.artifactOwners()
+        let deadline = try deadline(using: fixture.clock)
+        let inventory = try ResourceRecoveryStore(store: binding.store, schema: binding.schema,
+                                                  clock: fixture.clock, observesPartialStartupCatalog: true)
+        let original = try await owners.catalog.startupRecoveryRegistration(before: deadline).registration
+        XCTAssertEqual(original.operations, [.holdResolution])
+        try await inventory.registerOwnerAuthority(original)
+        try await inventory.removeOwnerAuthority(original.id)
+        let absent = await inventory.startupOwnerParticipants()
+        XCTAssertTrue(absent.isEmpty)
+        await expectFailure(.userRejected) { try await inventory.registerOwnerAuthority(original) }
+        let stale = try await owners.catalog.startupRecoveryRegistration(before: deadline).registration
+        await expectFailure(.staleGeneration) { try await inventory.registerOwnerAuthority(stale) }
+        await expectFailure(.deadlineExceeded) {
+            try await owners.catalog.startupRecoveryRegistration(before: .init(instant: fixture.clock.now()))
+        }
+        let completion = try await app.readOnboardingCompletion()
+        _ = try await app.writeOnboardingCompletion(true, expected: completion.snapshotID, before: deadline)
+        let current = try await owners.catalog.startupRecoveryRegistration(before: deadline).registration
+        XCTAssertGreaterThan(current.registrationRevision, original.registrationRevision)
+        try await inventory.registerOwnerAuthority(current)
+        let participants = await inventory.startupOwnerParticipants()
+        XCTAssertEqual(participants.map(\.owner), [.artifacts])
+        try await binding.store.close()
+    }
+
+    private func expectFailure<T>(_ code: FailureCode, _ work: () async throws -> T) async {
+        do {
+            _ = try await work()
+            XCTFail("Expected failure \(code)")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, code)
+        } catch {
+            XCTFail("Expected typed failure, got \(error)")
+        }
+    }
+
+    private func protectedRoot() throws -> URL {
+        let support = try XCTUnwrap(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        return support.resolvingSymlinksInPath().appendingPathComponent("ArtifactRecovery-" + UUID().uuidString)
+    }
+
+    private func deadline(using clock: any MonotonicClock) throws -> MonotonicDeadline {
+        try MonotonicDeadline.after(nanoseconds: 20_000_000_000, using: clock)
+    }
+
+    private func stage(_ bytes: Data, kind: String, scope: Scope, operation: OperationIdentity,
+                       source: CheckpointArtifactSource, owners: StartupArtifactOwners, fixture: StartupStoreFixture,
+                       binding: PrivateStore.ApplicationBinding) async throws -> (ArtifactRef, ProtectedFileReference) {
+        let deadline = try deadline(using: fixture.clock)
+        let digest = try CatalogRuntimeSource.digest(bytes)
+        let artifact = try ArtifactRef(id: .init(digest: .init(digest: digest), kind: .init(kind)),
+            byteCount: UInt64(bytes.count), manifestID: nil, storageReferenceID: UUID())
+        source.insert(bytes, for: artifact)
+        let generations = ContextGenerations()
+        let request = try ProtectedFileStage(id: artifact.storageReferenceID, source: .artifact(artifact), operation: operation,
+            scope: scope, generations: generations, digest: digest, byteCount: artifact.byteCount, deadline: deadline)
+        let authorization = try FileScope(rootID: owners.rootID, owner: .artifacts, operation: operation, scope: scope,
+            generations: generations, allowedActions: [.write, .rename], deadline: deadline)
+        let files = try fixture.protectedFiles()
+        let staged = try await files.files(.stage(request), authorization: authorization)
+        guard case .staged(let temporary) = staged.outcome else { throw StartupFixtureError.unexpectedResult }
+        let promoted = try await files.files(.promote(temporary, expectedRevision: temporary.revision), authorization: authorization)
+        guard case .promoted(let file) = promoted.outcome else { throw StartupFixtureError.unexpectedResult }
+        let record = try ArtifactOwnershipRecord(subject: .acquired(artifact), file: file)
+        let expected = try await binding.store.revision(for: scope, generations: generations)
+        let receipt = try await owners.artifacts.publish(record, operation: operation, expected: expected,
+                                                        batchID: UUID(), deadline: deadline)
+        XCTAssertEqual(receipt.disposition, .committed)
+        return (artifact, file)
+    }
+
+    private func saveCatalogCache(source: CheckpointArtifactSource, owners: StartupArtifactOwners,
+                                  fixture: StartupStoreFixture, binding: PrivateStore.ApplicationBinding) async throws
+        -> ProtectedFileReference {
+        let sourceID = SourceID(UUID())
+        let scope = try Scope(installationID: binding.installationID, sourceID: sourceID)
+        let operation = OperationIdentity(operationID: .init(UUID()), attemptID: .init(UUID()))
+        let deadline = try deadline(using: fixture.clock)
+        let context = CatalogRequestContext(operation: operation, scope: scope, generations: ContextGenerations(),
+                                             sourceGeneration: .init(rawValue: 1), deadline: deadline)
+        let url = try XCTUnwrap(URL(string: "https://checkpoint.example.invalid/feed"))
+        let normalized = try SourceURLIdentity(normalizing: url)
+        let digest = try CatalogRuntimeSource.digest(Data("checkpoint-feed".utf8))
+        let candidate = try SourceCandidate(id: UUID(), revision: digest, requestIdentity: normalized, finalIdentity: normalized,
+            redirects: [], schemaDigest: digest, declaredGroupID: nil, validation: SourceValidationReport(issues: []), context: context)
+        let consent = try SourceConsent(decisionID: .init(UUID()), candidate: candidate, trustChoice: .metadataAndReleaseSelection,
+                                        context: context, expiresAt: deadline)
+        let added = try await owners.catalog.add(sourceID, originalURL: url, candidate: candidate, consent: consent,
+            expected: owners.catalog.revision(deadline: deadline), batchID: UUID())
+        XCTAssertEqual(added.disposition, .committed)
+        let revision = CatalogRevision(sourceID: sourceID, revision: 2, sourceGeneration: context.sourceGeneration, corpusDigest: digest)
+        let corpus = try CatalogCorpus(revision: revision, schemaDigest: digest, applications: [], releases: [])
+        let merged = try await owners.catalog.merge(corpus, policy: FetchPolicy(context: context, expectedRevision: 1),
+            expected: owners.catalog.revision(deadline: deadline), batchID: UUID())
+        XCTAssertEqual(merged.disposition, .committed)
+        let (artifact, file) = try await stage(Data("checkpoint-catalog-cache".utf8), kind: "catalog-image",
+            scope: scope, operation: operation, source: source, owners: owners, fixture: fixture, binding: binding)
+        let request = try OriginalPayloadRequest(artifactID: artifact.id, byteCount: artifact.byteCount, operation: operation,
+            scope: scope, generations: context.generations, deadline: deadline)
+        let held = try await owners.catalog.holdCache(original: request, revision: revision, heldRelease: nil, context: context,
+            expected: binding.store.revision(for: scope, generations: context.generations), batchID: UUID())
+        XCTAssertEqual(held.disposition, .committed)
+        return file
+    }
+}
+
+private final class CheckpointArtifactSource: ProtectedFileSourceAccess, @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes: [ArtifactRef: Data] = [:]
+
+    func insert(_ value: Data, for artifact: ArtifactRef) {
+        lock.withLock { bytes[artifact] = value }
+    }
+
+    func withProtectedFileSource(_ source: ProtectedFileSource, authorization: FileScope,
+                                 using body: (UnsafeRawBufferPointer) throws -> Void) throws {
+        guard case .artifact(let artifact) = source, let value = lock.withLock({ bytes[artifact] }) else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        try CatalogRuntimeSource(bytes: value).withProtectedFileSource(source, authorization: authorization, using: body)
+    }
+}
+
+private struct CheckpointGenerationOwners {
+    let accountID = AccountID(UUID())
+    let deviceAuthorityID = UUID()
+    let pair: PairingRecordRef
+
+    init(installation: InstallationID) throws {
+        let device = DeviceID(UUID())
+        let scope = try Scope(installationID: installation, deviceID: device)
+        let generations = ContextGenerations(device: .init(rawValue: 1), pairing: .init(rawValue: 1))
+        let digest = try CatalogRuntimeSource.digest(Data("checkpoint-synthetic-peer".utf8))
+        let identity = PairingRecordIdentity(recordID: .init(UUID()), contentDigest: .init(digest: digest))
+        let peer = try PairingPeerBinding(deviceID: device, protocolKind: .remotePairing,
+            liveIdentifier: DevicePeerIdentifier("checkpoint-fixture"), publicKeyFingerprint: .init(digest: digest))
+        let credential = SecretRef(id: UUID(), owner: .pairing, purpose: .pairingCredential, scope: scope,
+                                   generations: generations, protectionClass: .pairingCredential)
+        pair = try PairingRecordRef(identity: identity, peer: peer, revision: 1, formatVersion: 1, credential: credential,
+                                   scope: scope, generations: generations, status: .unverified)
+    }
+
+    func establish(in binding: PrivateStore.ApplicationBinding, clock: any MonotonicClock) async throws {
+        let scope = try Scope(installationID: binding.installationID, accountID: accountID)
+        let generation = AccountGeneration(rawValue: 1)
+        let generations = ContextGenerations(account: generation)
+        let claim = try AppleAccountIdentityClaim(realmID: .init(rawValue: "checkpoint-fixture"),
+                                                   dsid: .init(rawValue: accountID.rawValue.uuidString))
+        let account = try AccountRecord(reference: .init(accountID: accountID, revision: .init(rawValue: 1), generation: generation),
+            installationID: binding.installationID, emailLocator: .init(rawValue: "checkpoint@example.invalid"),
+            displayName: "Checkpoint fixture", verifiedIdentity: VerifiedAppleAccountIdentity(claim: claim),
+            status: .verified, selectedMembership: nil, credentialReference: nil)
+        let deadline = try MonotonicDeadline.after(nanoseconds: 20_000_000_000, using: clock)
+        let plan = try OwnerMutationPlan(id: UUID(), owner: .accounts,
+            operation: .init(operationID: .init(UUID()), attemptID: .init(UUID())), scope: scope, generations: generations,
+            deadline: deadline, mutations: [.upsert(.account(account))])
+        let accounts = AccountsRepository(store: binding.store, schema: binding.schema, clock: clock)
+        let committed = try await accounts.commit(plan, expectedRevision: binding.store.revision(for: scope, generations: generations),
+            proposed: ConfigurationGenerationOwnerState(scope: scope, generations: generations, ownerRevision: 1))
+        XCTAssertNotNil(committed.ownerCommit)
+        let devices = repository(in: binding, clock: clock)
+        let context = DeviceRequestContext(operation: .init(operationID: .init(UUID()), attemptID: .init(UUID())),
+            scope: pair.scope, generations: pair.generations, deadline: deadline)
+        let staged = try await devices.commit(.stage(pair), context: context,
+            expected: binding.store.revision(for: pair.scope, generations: pair.generations), expectedSelectionRevision: 0)
+        XCTAssertNotNil(staged.ownerCommit)
+        let selection = DeviceRequestContext(operation: .init(operationID: .init(UUID()), attemptID: .init(UUID())),
+            scope: pair.scope, generations: pair.generations, deadline: deadline)
+        let selected = try await devices.commit(.select(pair), context: selection,
+            expected: binding.store.revision(for: pair.scope, generations: pair.generations), expectedSelectionRevision: 0)
+        XCTAssertNotNil(selected.ownerCommit)
+    }
+
+    func register(in binding: PrivateStore.ApplicationBinding, through app: RecoveryStartupComposition,
+                  clock: any MonotonicClock) async throws {
+        let accounts = AccountsRepository(store: binding.store, schema: binding.schema, clock: clock)
+        let devices = repository(in: binding, clock: clock)
+        _ = try await app.registerGenerationOwner(accounts.applicationRegistration)
+        _ = try await app.registerGenerationOwner(devices.applicationRegistration())
+    }
+
+    private func repository(in binding: PrivateStore.ApplicationBinding, clock: any MonotonicClock)
+        -> DeviceConnectivityRepository {
+        let fixture = CheckpointPairingFixture(pair: pair)
+        return DeviceConnectivityRepository(store: binding.store, schema: binding.schema, installation: binding.installationID,
+            vault: fixture, authority: fixture, authorityID: deviceAuthorityID, clock: clock)
+    }
+}
+
+/// Supplies exact protected metadata and a controlled peer observation to the real M10 writer.
+private struct CheckpointPairingFixture: DevicePairingMetadataReading, DeviceRepositoryAuthority {
+    let pair: PairingRecordRef
+
+    func recoveryMetadataInventoryPage(partition: RecoveryPartition, registeredBindings: [RecoveryPhysicalResourceIdentity],
+                                       afterAccount: String?, limit: Int) async throws -> ScopedVaultRecoveryMetadataPage {
+        guard partition.family == .pairingState, partition.scope == pair.scope, afterAccount == nil, limit > 0 else {
+            throw StartupFixtureError.unexpectedResult
+        }
+        let identity = try pair.recoveryIdentity()
+        let namespace = try ScopedVault.recoveryNamespaceDigest(for: .pairing(identity: pair.identity, protocolKind: pair.peer.protocolKind))
+        let resource = try RecoveryResource(partition: partition, reference: .vault(pair.credential, namespaceDigest: namespace))
+        let bound = registeredBindings.contains(identity)
+        let entry = try RecoveryStorageEntry(resource: resource, state: .stored, generation: bound ? .current : .unavailable,
+                                             lease: .unleased)
+        return ScopedVaultRecoveryMetadataPage(entries: [entry], revision: 1, nextAccount: nil, scannedCount: 1,
+            leaseEpoch: 1, protectionEpoch: 1, metadataEpoch: 1, issue: bound ? nil : .unknownOwner)
+    }
+
+    func verifiedPeer(for record: PairingRecordRef, storedIdentity: DeviceIdentitySnapshot?,
+                      context: DeviceRequestContext) async throws -> DeviceIdentitySnapshot {
+        guard record == pair, context.scope == pair.scope, context.generations == pair.generations,
+              storedIdentity == nil else { throw StartupFixtureError.unexpectedResult }
+        return try DeviceIdentitySnapshot(peer: pair.peer, model: "Checkpoint fixture",
+            productType: "SyntheticPhone1,1", operatingSystemBuild: "24C64",
+            evidence: RedactedEvidence(level: .cryptographicallyVerified))
+    }
+
+    func drain(scope: Scope, generations: ContextGenerations, context: DeviceRequestContext) async throws {
+        throw StartupFixtureError.unexpectedResult
+    }
+
+    func authorizeRetirement(_ record: PairingRecordRef, authorization: DeleteAuthorization) async throws {
+        throw StartupFixtureError.unexpectedResult
+    }
+
+    func authorizeForget(_ revision: StoreRevision, context: DeviceRequestContext) async throws {
+        throw StartupFixtureError.unexpectedResult
     }
 }

@@ -2,8 +2,8 @@
 
 The byStore-owned code that the project owner has authority to license is licensed under
 **AGPL-3.0-only** ([license text](LICENSE)). This covers the original application,
-backup helper, widget, shared packages, test fixtures and build or support code, and
-applies to original byStore tvOS code when delivered. It does not replace any
+backup helper, widget, shared packages, test fixtures and build or support code.
+It does not replace any
 third-party license, attribution, separately granted rights or trademark terms.
 
 ## Third-party source carried in this repository

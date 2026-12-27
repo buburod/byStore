@@ -52,6 +52,104 @@ class TaskWorkspaceTests(unittest.TestCase):
                 str(workspace), outcome=outcome, checks=checks, retained_paths=list(retained)
             )
 
+    def test_read_only_inventory_and_capacity_gate(self):
+        workspace = self._create()
+        marker = workspace / task_workspace.MANIFEST_NAME
+        original = marker.read_bytes()
+        (self.root / "unmarked").mkdir()
+        for free, status in [(15, 0), (14, 3)]:
+            capacity = mock.Mock(f_bavail=free, f_blocks=100, f_frsize=4096)
+            with mock.patch.object(os, "statvfs", return_value=capacity), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(task_workspace.main(["inventory", "--preflight"]), status)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["available_bytes"], free * 4096)
+            self.assertEqual(report["marked_workspaces"], [workspace.name])
+        self.assertEqual(original, marker.read_bytes())
+
+    def test_separate_sdk_package_and_native_variants_preserve_sources_and_results(self):
+        workspace = self._create()
+        candidates = [
+            "Build/iphoneos/Build", "Build/iphonesimulator/Build",
+            "host/Build/arm64-apple-macosx/debug", "swiftpm/arm64-apple-macosx/release",
+            "rust/target/aarch64-apple-ios/release/incremental", "native/host-clang-cache",
+            "RuntimeDerivedData/Build", "DeviceDerivedData/Build", "xcode/Build/Intermediates.noindex",
+            "host/other/out/v5", "swift/out/Intermediates.noindex",
+            "other/DerivedData/Build", ".build/arm64-apple-macosx/debug",
+        ]
+        protected = [
+            "Build/iphonesimulator/Logs/Test.xcresult", "native/lib", "rust/target/release",
+            "SourcePackages/checkouts/pkg/.build/debug", "backup.xcarchive/ModuleCache.noindex",
+        ]
+        for relative in candidates + protected:
+            directory = workspace / relative
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "sample").write_text("preserve on preview")
+        report = task_workspace.inventory(str(workspace))
+        self.assertEqual(report["generated_candidates"], sorted(candidates))
+        with mock.patch.object(task_workspace, "_check_no_open_files"):
+            for relative in candidates:
+                result = task_workspace.prune_workspace_artifact(str(workspace), relative)
+                self.assertTrue(result["dry_run"])
+                self.assertTrue((workspace / relative / "sample").exists())
+                task_workspace.prune_workspace_artifact(str(workspace), relative, apply=True)
+            for relative in protected:
+                with self.assertRaises(task_workspace.WorkspaceError):
+                    task_workspace.prune_workspace_artifact(str(workspace), relative)
+                self.assertTrue((workspace / relative / "sample").is_file())
+        self.assertEqual(task_workspace.inventory(str(workspace))["generated_candidates"], [])
+
+    def test_nested_protected_tree_blocks_variant_prune(self):
+        workspace = self._create()
+        path = "Build/iphoneos/Build"
+        (workspace / path / "checkouts").mkdir(parents=True)
+        with mock.patch.object(task_workspace, "_check_no_open_files"), self.assertRaisesRegex(
+            task_workspace.WorkspaceError, "protected subtree"
+        ):
+            task_workspace.prune_workspace_artifact(str(workspace), path, apply=True)
+        self.assertTrue((workspace / path).exists())
+
+    def test_process_reference_without_open_file_blocks_cleanup(self):
+        workspace = self._create()
+        empty = mock.Mock(stdout="", stderr="", returncode=1)
+        with mock.patch.object(shutil, "which", return_value="lsof"), mock.patch.object(
+            task_workspace.subprocess, "run", return_value=empty
+        ), mock.patch.object(task_workspace.subprocess, "check_output",
+                             return_value=f"0 compiler {workspace}/Build".encode()):
+            with self.assertRaisesRegex(task_workspace.WorkspaceError, "active process"):
+                task_workspace._check_no_open_files(workspace)
+
+    @unittest.skipUnless(hasattr(os.stat_result, "st_birthtime"), "volume identity uses macOS birth times")
+    def test_remount_requires_prior_receipt_same_volume_birth_and_inode(self):
+        volume = "ef297864-bee6-40a4-b69a-98845e2e4ad1"
+        with mock.patch.object(task_workspace, "_volume_id", return_value=volume), mock.patch.object(
+            task_workspace, "_check_no_open_files"
+        ):
+            workspace = self._create()
+            marker = workspace / task_workspace.MANIFEST_NAME
+            before = json.loads(marker.read_bytes())
+            older = before["root_device"] + 1
+            previous = dict(before, root_device=older, workspace_device=older)
+            for key, bad in [("volume_uuid", None), ("volume_uuid", "other"), ("root_inode", 0),
+                             ("workspace_inode", 0), ("workspace_birth", 0), ("root_birth", 0)]:
+                task_workspace._atomic_json(marker, dict(previous, **{key: bad}))
+                digest = task_workspace._marker_digest(workspace)
+                with self.assertRaises(task_workspace.WorkspaceError):
+                    task_workspace.rebind_workspace(str(workspace), digest, apply=True)
+                self.assertEqual(task_workspace._marker_digest(workspace), digest)
+            task_workspace._atomic_json(marker, previous)
+            digest = task_workspace._marker_digest(workspace)
+            with self.assertRaises(task_workspace.WorkspaceError):
+                task_workspace.inventory(str(workspace))
+            with self.assertRaises(task_workspace.WorkspaceError):
+                task_workspace.rebind_workspace(str(workspace), "0" * 64, apply=True)
+            preview = task_workspace.rebind_workspace(str(workspace), digest)
+            self.assertEqual(preview["manifest_sha256"], digest)
+            result = task_workspace.rebind_workspace(str(workspace), digest, apply=True)
+            self.assertEqual(result["previous_sha256"], digest)
+            self.assertEqual(task_workspace._read_manifest(workspace, self.root), before)
+            with self.assertRaises(task_workspace.WorkspaceError):
+                task_workspace.rebind_workspace(str(workspace), digest, apply=True)
+
     def test_targeted_prune_preserves_open_task_workspace_and_result_artifacts(self):
         workspace = self._create()
         product = workspace / "DerivedData" / "ByStore" / "Build" / "Products" / "Debug-iphonesimulator" / "ByStore.app"

@@ -191,7 +191,7 @@ public struct WidgetIconReference: Hashable, Sendable, CustomStringConvertible, 
     public var debugDescription: String { description }
 }
 
-/// The four iOS widget families accepted by CON-M16. tvOS Top Shelf is a separate target.
+/// The four iOS widget families accepted by CON-M16.
 public enum WidgetKind: String, CaseIterable, Hashable, Sendable {
     case appDetail
     case lockScreenIcon

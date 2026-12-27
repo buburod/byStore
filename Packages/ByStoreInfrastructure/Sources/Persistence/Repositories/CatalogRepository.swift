@@ -64,6 +64,25 @@ public actor CatalogRepository {
         return revision
     }
 
+    /// M09 cache records share the original M08 physical inventory on this writer.
+    @_spi(PrivateStore)
+    public func startupRecoveryRegistration(before deadline: MonotonicDeadline) async throws
+        -> (registration: RecoveryOwnerAuthorityRegistration, revision: StoreRevision) {
+        let revision = try await startupRecoveryRevision(before: deadline)
+        let registration = try await artifacts.recoveryRegistration(at: revision, before: deadline)
+        try check(deadline)
+        return (registration, revision)
+    }
+
+    @_spi(PrivateStore)
+    public func startupRecoveryRevision(before deadline: MonotonicDeadline) async throws -> StoreRevision {
+        try check(deadline)
+        let revision = try await store.recoveryStoreRevision(schema: schema)
+        try check(deadline)
+        guard revision.scope == installation else { throw catalogFailure(.staleGeneration) }
+        return revision
+    }
+
     @_spi(PrivateStore)
     public func source(_ id: SourceID, deadline: MonotonicDeadline) async throws -> CatalogSourceRecord? {
         try check(deadline)

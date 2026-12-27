@@ -11,6 +11,7 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
     private let files: ProtectedFileStore
     private let rootID: UUID
     private let clock: any MonotonicClock
+    private let requiresApplicationAdmission: Bool
     private let registration = UUID()
     private let instance = UUID()
     private var leases: [UUID: ConfigurationArtifactLease] = [:]
@@ -21,12 +22,13 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
     private var attestations: [RecoveryInventoryQuery: RecoveryInventoryAttestation] = [:]
 
     public init(store: PrivateStore, schema: StoreSchema, files: ProtectedFileStore, rootID: UUID,
-                clock: any MonotonicClock = ProtectedFileSystemClock()) {
+                clock: any MonotonicClock = ProtectedFileSystemClock(), requiresApplicationAdmission: Bool = false) {
         self.store = store
         self.schema = schema
         self.files = files
         self.rootID = rootID
         self.clock = clock
+        self.requiresApplicationAdmission = requiresApplicationAdmission
     }
 
     @_spi(PrivateStore)
@@ -141,7 +143,7 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
     /// The requested scope and generations must exactly identify that private record.
     func configurationImportOperation(for artifact: ArtifactRef, scope: SettingScope,
                                       generations: ContextGenerations, deadline: MonotonicDeadline) async throws -> OperationIdentity {
-        try check(deadline, scope: scope.identity)
+        try await checkImportAdmission(deadline, scope: scope.identity)
         let (record, _) = try await boundInput(artifact, scope: scope.identity, generations: generations)
         try check(deadline, scope: scope.identity)
         return record.file.operation
@@ -153,6 +155,7 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
     public func acquire(_ request: ConfigurationArtifactReadRequest) async throws -> ConfigurationArtifactLease {
         try request.validate(at: clock.now())
         let scope = request.scope.identity
+        try await checkImportAdmission(request.deadline, scope: scope)
         let (record, revision) = try await boundInput(request.artifact, scope: scope, generations: request.generations)
         let now = clock.now()
         try request.validate(at: now)
@@ -266,7 +269,15 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
         guard input.file == reference.protectedFile, revision == reference.artifactRevision else {
             throw failure(.staleGeneration, scope: scope)
         }
-        _ = try await protectedData(reference.protectedFile, deadline: deadline)
+        guard reference.protectedFile.byteCount <= ConfigurationArtifactReadRequest.maximumCandidateBytes else {
+            throw failure(.invalidInput, scope: scope)
+        }
+        // Recovery uses the observational path. Opening a normal read lease can
+        // initialize a staging session and reclaim an abandoned candidate.
+        let request = try OriginalPayloadRequest(artifactID: reference.artifact.id,
+            byteCount: reference.artifact.byteCount, operation: reference.operation, scope: scope,
+            generations: reference.generations, deadline: deadline)
+        try await files.verifyOriginal(reference.protectedFile, request: request)
         let last = try await store.recoveryStoreRevision(schema: schema)
         try check(deadline, scope: scope)
         guard first == last else { throw failure(.staleGeneration, scope: scope) }
@@ -300,6 +311,19 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
         let page = Array(ordered[start..<end])
         if let issue = snapshot.issue {
             return try RecoveryInventoryPage(request: request, entries: page, end: .incomplete(issue))
+        }
+        if requiresApplicationAdmission, partition.family == .configurationRetainedArtifacts {
+            for entry in page {
+                guard case .file(let file) = entry.resource.reference,
+                      let retained = try await store.configurationRetention(id: file.operation.attemptID.rawValue,
+                          scope: file.scope, generations: file.generations), retained.protectedFile == file else {
+                    return try RecoveryInventoryPage(request: request, entries: page, end: .incomplete(.unknownOwner))
+                }
+                try await verifyRetainedOriginal(retained, deadline: view.deadline)
+            }
+            guard try await store.recoveryStoreRevision(schema: schema) == view.revision else {
+                throw failure(.staleGeneration, scope: partition.scope)
+            }
         }
         if end < ordered.count {
             if let cursor = cursors.values.first(where: { $0.query == request.query && $0.scannedCount == UInt64(end) }) {
@@ -354,11 +378,45 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
 
     private func requireLease(_ lease: ConfigurationArtifactLease) async throws {
         let scope = lease.scope.identity
-        try check(lease.deadline, scope: scope)
+        try await checkImportAdmission(lease.deadline, scope: scope)
         let (record, revision) = try await boundInput(lease.artifact, scope: scope, generations: lease.generations)
         try check(lease.deadline, scope: scope)
         guard leases[lease.id] == lease, record.file == lease.protectedFile, revision == lease.artifactRevision,
               revision == lease.holderRevision else { throw failure(.staleGeneration, scope: scope) }
+    }
+
+    private func checkImportAdmission(_ deadline: MonotonicDeadline, scope: Scope) async throws {
+        try check(deadline, scope: scope)
+        if requiresApplicationAdmission,
+           !(try await store.observeApplicationWriterAdmission(schema: schema)) {
+            throw failure(.unavailable, scope: scope)
+        }
+        try check(deadline, scope: scope)
+    }
+
+    /// Partition membership is derived from exact M17 bindings in this protected root.
+    /// M09 cache custody shares the physical M08 partition while retaining its own holder.
+    func recoveryRegistration(at revision: StoreRevision, before deadline: MonotonicDeadline) async throws
+        -> RecoveryOwnerAuthorityRegistration {
+        let scope = revision.scope
+        try check(deadline, scope: scope)
+        let mappings = try await store.recoveryBindingSnapshot(schema: schema, expectedRevision: revision)
+        let families: Set<RecoveryResourceFamily> = [.artifactFiles, .configurationRetainedArtifacts]
+        let storage = RecoveryStorage.files(rootID: rootID)
+        var partitions = Set<RecoveryPartition>()
+        for identity in mappings.exactMappedIdentities where identity.rootID == rootID
+            && families.contains(identity.family) {
+            partitions.insert(try RecoveryPartition(family: identity.family, scope: identity.scope, storage: storage))
+        }
+        guard try await store.recoveryStoreRevision(schema: schema) == revision else {
+            throw failure(.staleGeneration, scope: scope)
+        }
+        try check(deadline, scope: scope)
+        let (registrationRevision, overflow) = revision.value.addingReportingOverflow(1)
+        guard !overflow else { throw failure(.invariantViolation, scope: scope) }
+        return try RecoveryOwnerAuthorityRegistration(id: UUID(), instanceID: UUID(), owner: owner,
+            families: families, scopes: Set(partitions.map(\.scope)).union([scope]), partitions: partitions,
+            operations: [.holdResolution], registrationRevision: registrationRevision, port: self)
     }
 
     private func pruneLeases() {

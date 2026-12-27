@@ -379,6 +379,24 @@ class RoadmapValidatorTests(unittest.TestCase):
         self.original["BST-APP-0001"] = self.original[BASE]
         self.fails("Missing baseline task IDs")
 
+    def test_only_the_owner_approved_retirements_reserve_positions(self):
+        decisions = {"ADR-034": "ACCEPTED", "ADR-011": "SUPERSEDED"}
+        slots = {"BST-WGT-0008": 266, "BST-DEV-0027": 268, "BST-APP-0048": 275, "BST-WGT-0009": 276}
+        record = {"decision": "ADR-034", "revision": roadmap.RETIREMENT_BASE, "positions": slots}
+        policy = {"scope_retirement": record}
+        self.assertEqual(roadmap.check_retirements(self.entries, policy, decisions), slots)
+        for change in ({"positions": {**slots, END: 4}}, {"positions": {**slots, "BST-WGT-0008": 267}},
+                       {"decision": "ADR-011"}, {"revision": "0" * 40}):
+            with self.assertRaises(roadmap.PlanError):
+                roadmap.check_retirements(self.entries, {"scope_retirement": {**record, **change}}, decisions)
+        with self.assertRaises(roadmap.PlanError):
+            roadmap.check_retirements({**self.entries, "BST-DEV-0027": self.entries[END]}, policy, decisions)
+        for invalid in ({}, {**decisions, "ADR-011": "ACCEPTED"}):
+            with self.assertRaises(roadmap.PlanError):
+                roadmap.check_retirements(self.entries, policy, invalid)
+        with self.assertRaises(roadmap.PlanError):
+            roadmap.check_retirements(self.entries, {}, decisions)
+
     def test_canonical_positions_are_contiguous_and_unique(self):
         self.row(END)["schedule"]["position"] = 2
         self.fails("positions must be unique and contiguous")
@@ -770,7 +788,6 @@ class TargetReleasePolicyTests(unittest.TestCase):
                 "ByStore": "qualified-ipa",
                 "ByStoreWidgets": "embedded-signed-extension",
                 "ByStoreBackupHelper": "separately-qualified-helper",
-                "tvOS and Top Shelf": "planned-platform-no-current-product",
                 "Support source and recipes": "matching-source-and-build-inputs",
                 "ByStoreIntegrationTests": "test-only",
                 "ByStoreAccessibilityUITests": "test-only",
@@ -812,6 +829,11 @@ class TargetReleasePolicyTests(unittest.TestCase):
     def test_missing_owner_decision_anchor_is_rejected(self):
         (self.root / "docs/DECISIONS.md").write_text("Unrelated historical profile")
         with self.assertRaisesRegex(roadmap.PlanError, "written project-owner approval"):
+            self.check()
+
+    def test_retired_platform_cannot_claim_a_delivery_role(self):
+        self.profile["target_roles"]["tvOS and Top Shelf"] = "planned-platform-no-current-product"
+        with self.assertRaisesRegex(roadmap.PlanError, "unmatched target"):
             self.check()
 
     def test_unmatched_policy_target_is_rejected(self):

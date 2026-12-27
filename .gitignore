@@ -61,6 +61,7 @@ Thumbs.db
 Desktop.ini
 
 # Editor and local developer state. Shared project settings remain visible.
+.idea/
 .idea/workspace.xml
 .idea/modules.xml
 .idea/tasks.xml
@@ -83,6 +84,7 @@ __pycache__/
 venv/
 coverage/
 htmlcov/
+.serena/
 
 # Logs, temporary files and editor swap/backup files.
 *.log

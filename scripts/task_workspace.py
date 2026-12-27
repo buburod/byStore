@@ -9,6 +9,7 @@ import hashlib
 import inspect
 import json
 import os
+import plistlib
 import re
 import shutil
 import stat
@@ -42,11 +43,13 @@ REQUIRED_CLOSURE = (
 )
 MAX_METADATA_BYTES = 256 * 1024
 MAX_PRUNE_OPERATIONS = 512
+WARNING_PERCENT = 15
 PRUNE_CACHE_DIR_NAMES = frozenset(
     {
         "modulecache.noindex",
         "index.noindex",
         "sdkexplicitprecompiledmodules",
+        "swiftexplicitprecompiledmodules",
         "sdkstatcaches.noindex",
         "compilationcache.noindex",
     }
@@ -60,6 +63,7 @@ PRUNE_SWIFTPM_OUTPUT_CHILDREN = frozenset(
         "modulecache.noindex",
         "index.noindex",
         "sdkexplicitprecompiledmodules",
+        "swiftexplicitprecompiledmodules",
         "sdkstatcaches.noindex",
         "compilationcache.noindex",
     }
@@ -236,7 +240,7 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _read_bounded_json(path: Path) -> tuple[dict[str, Any], os.stat_result]:
+def _read_bounded_json(path: Path) -> tuple[dict[str, Any], os.stat_result, str]:
     try:
         info = os.lstat(path)
         if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
@@ -264,12 +268,33 @@ def _read_bounded_json(path: Path) -> tuple[dict[str, Any], os.stat_result]:
         raise WorkspaceError("ownership metadata is missing or malformed") from error
     if not isinstance(value, dict):
         raise WorkspaceError("ownership metadata is malformed")
-    return value, info
+    return value, info, hashlib.sha256(data).hexdigest()
+
+
+def _volume_id(root: Path) -> str | None:
+    """Capture a stable macOS volume identifier when the OS can attest it."""
+    if sys.platform != "darwin":
+        return None
+    mount = root
+    while not mount.is_mount():
+        mount = mount.parent
+    try:
+        info = plistlib.loads(subprocess.check_output(
+            ["/usr/sbin/diskutil", "info", "-plist", str(mount)], stderr=subprocess.PIPE, timeout=10
+        ))
+        if info.get("MountPoint") == str(mount) and mount.stat().st_dev == root.stat().st_dev:
+            return str(uuid.UUID(info["VolumeUUID"]))
+    except (OSError, KeyError, ValueError, TypeError, plistlib.InvalidFileException, subprocess.SubprocessError):
+        pass
+    return None
 
 
 def _read_manifest(workspace: Path, root: Path) -> dict[str, Any]:
-    marker = workspace / MANIFEST_NAME
-    value, _ = _read_bounded_json(marker)
+    value, _, _ = _read_bounded_json(workspace / MANIFEST_NAME)
+    return _validate_manifest(value, workspace, root)
+
+
+def _validate_manifest(value: dict[str, Any], workspace: Path, root: Path) -> dict[str, Any]:
     task_id = value.get("task_id")
     try:
         workspace_id = str(uuid.UUID(str(value.get("workspace_id"))))
@@ -295,6 +320,12 @@ def _read_manifest(workspace: Path, root: Path) -> dict[str, Any]:
         or not isinstance(value.get("retained_paths"), list)
     ):
         raise WorkspaceError("workspace ownership metadata does not match the current workspace")
+    if value.get("volume_uuid") is not None and (
+        value["volume_uuid"] != _volume_id(root)
+        or value.get("root_birth") != getattr(root_info, "st_birthtime", None)
+        or value.get("workspace_birth") != getattr(workspace_info, "st_birthtime", None)
+    ):
+        raise WorkspaceError("workspace volume or creation identity changed")
     if value["state"] == "sealed":
         _validate_closure(value.get("closure_checks"))
     retained_paths = value["retained_paths"]
@@ -406,13 +437,32 @@ def _relative_workspace_path(raw: str) -> Path:
 def _is_generated_output_target(relative: Path) -> bool:
     parts = relative.parts
     folded = tuple(part.casefold() for part in parts)
-    if any(part in PRUNE_PROTECTED_COMPONENTS for part in folded):
+    if any(part in PRUNE_PROTECTED_COMPONENTS or part.endswith((".xcresult", ".xcarchive")) for part in folded):
         return False
     name = folded[-1]
     if name in PRUNE_CACHE_DIR_NAMES or name.endswith("-clang-cache"):
         return True
 
-    derived_index = next((index for index, part in enumerate(folded) if part == "deriveddata"), None)
+    # Older Xcode runs chose custom DerivedData names. Only the exact
+    # compiler/index leaves are eligible beneath an arbitrary build parent.
+    if folded[-2:] in {("build", "intermediates.noindex"), ("out", "intermediates.noindex"), ("out", "v5")}:
+        return True
+    # Xcode permits any -derivedDataPath. Our build matrix isolates the SDKs.
+    if len(folded) >= 3 and folded[-3] == "build" and folded[-2] in {"iphoneos", "iphonesimulator"}:
+        return name in {"build", "index.noindex"}
+    # Only intermediate caches qualify for partial cleanup. Retain linked native
+    # artifacts, source checkouts and package outputs until full task closure.
+    if len(folded) >= 3 and folded[-3] == "target" and folded[-2] in {"debug", "release"}:
+        return name == "incremental"
+    if len(folded) >= 4 and folded[-4] == "target" and re.fullmatch(r"[a-z0-9_]+-apple-[a-z0-9-]+", folded[-3]):
+        return folded[-2:] in {("debug", "incremental"), ("release", "incremental")}
+    if len(folded) >= 2 and folded[-2] in {"swiftpm", ".build", "build"}:
+        if name == "modulecache":
+            return True
+    if len(folded) >= 3 and folded[-3] in {"swiftpm", "build"} and name in {"debug", "release"}:
+        return re.fullmatch(r"[a-z0-9_]+-apple-[a-z0-9.-]+", folded[-2]) is not None
+
+    derived_index = next((index for index, part in enumerate(folded) if part in {"deriveddata", "runtimederiveddata", "devicederiveddata"}), None)
     if derived_index is not None:
         tail = folded[derived_index + 1 :]
         if tail and tail[-1] == "build":
@@ -467,8 +517,10 @@ def _validate_prune_target(workspace: Path, payload: dict[str, Any], raw_path: s
         or info.st_dev != workspace_info.st_dev
     ):
         raise WorkspaceError("prune target must be a current-user-owned directory on the workspace volume")
-    for current, directories, files in os.walk(target, followlinks=False):
-        bundles = [name for name in directories + files if name.endswith((".xcresult", ".xcarchive"))]
+    for current, directories, files in os.walk(target, followlinks=False, onerror=_scan_error):
+        if any(name.casefold() in PRUNE_PROTECTED_COMPONENTS for name in directories + files):
+            raise WorkspaceError("prune target contains a protected subtree")
+        bundles = [name for name in directories + files if name.casefold().endswith((".xcresult", ".xcarchive"))]
         if bundles:
             raise WorkspaceError("prune target contains a result/archive bundle; choose a narrower generated-output path")
     allocated_bytes, symlinks, hardlinks = _allocated_tree(target)
@@ -497,6 +549,21 @@ def _check_no_open_files(workspace: Path) -> None:
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise WorkspaceError("cannot verify active workspace use") from error
+    # A queued compiler can reference a path before it holds an open descriptor.
+    try:
+        processes = subprocess.check_output(
+            ["/bin/ps", "-axww", "-o", "pid=,command="], timeout=10, stderr=subprocess.PIPE
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise WorkspaceError("cannot establish workspace process ownership") from error
+    if not processes.strip():
+        raise WorkspaceError("cannot establish workspace process ownership")
+    for line in processes.splitlines():
+        if not line.strip():
+            continue
+        pid, *command = line.split(None, 1)
+        if command and pid != str(os.getpid()).encode() and os.fsencode(workspace) in command[0]:
+            raise WorkspaceError("workspace is referenced by an active process")
     rows = [line for line in result.stdout.splitlines() if line and not line.startswith("COMMAND")]
     if rows:
         raise WorkspaceError("workspace has open files and may still be active")
@@ -581,6 +648,82 @@ def _allocated_tree(path: Path) -> tuple[int, int, int]:
 def _available_bytes(path: Path) -> int:
     values = os.statvfs(path)
     return values.f_bavail * values.f_frsize
+
+
+def _capacity(root: Path) -> dict[str, Any]:
+    stats = os.statvfs(root)
+    if stats.f_blocks <= 0 or stats.f_frsize <= 0:
+        raise WorkspaceError("storage capacity is unavailable")
+    return {"capacity_bytes": stats.f_blocks * stats.f_frsize,
+            "available_bytes": stats.f_bavail * stats.f_frsize,
+            "warning_percent": WARNING_PERCENT, "low_space": stats.f_bavail * 100 < stats.f_blocks * WARNING_PERCENT}
+
+
+def _scan_error(error: OSError) -> None:
+    raise WorkspaceError("incomplete workspace inventory") from error
+
+
+def inventory(raw_workspace: str | None = None) -> dict[str, Any]:
+    """Read-only discovery. Matches are review candidates, never removal authority."""
+    root = _configured_root()
+    result = {"root": str(root), **_capacity(root)}
+    if raw_workspace is None:
+        with os.scandir(root) as entries:
+            result["marked_workspaces"] = sorted(
+                e.name for e in entries if e.is_dir(follow_symlinks=False)
+                and WORKSPACE_NAME.fullmatch(e.name) and os.path.lexists(Path(e.path) / MANIFEST_NAME)
+            )
+        return result
+    workspace = _workspace_path(raw_workspace, root, must_exist=True)
+    payload = _read_manifest(workspace, root)
+    candidates, retained = [], [Path(item) for item in payload["retained_paths"]]
+    allocated, _, _ = _allocated_tree(workspace)
+    for current, children, _ in os.walk(workspace, onerror=_scan_error, followlinks=False):
+        for name in children[:]:
+            path = Path(current) / name
+            relative = path.relative_to(workspace)
+            if (path.is_symlink() or name.casefold() in PRUNE_PROTECTED_COMPONENTS
+                    or name.casefold().endswith((".xcresult", ".xcarchive"))
+                    or any(_is_within(relative, item) for item in retained)):
+                children.remove(name)
+            elif _is_generated_output_target(relative) and not any(_overlaps(relative, item) for item in retained):
+                candidates.append(relative.as_posix())
+                children.remove(name)
+    return {**result, "workspace": str(workspace), "state": payload["state"],
+            "allocated_bytes": allocated, "retained_paths": payload["retained_paths"],
+            "generated_candidates": sorted(candidates)}
+
+
+def _pending_prune(payload: dict[str, Any]) -> bool:
+    return any(item["status"] == "pending" for item in payload.get("prune_operations", []))
+
+
+def _marker_digest(workspace: Path) -> str:
+    return _read_bounded_json(workspace / MANIFEST_NAME)[2]
+
+
+def rebind_workspace(raw: str, expected_digest: str, *, apply: bool = False) -> dict[str, Any]:
+    """Explicit, receipt-bound device-number transition. Never change recovery evidence."""
+    root = _configured_root()
+    workspace = _workspace_path(raw, root, must_exist=True)
+    value, _, digest = _read_bounded_json(workspace / MANIFEST_NAME)
+    previous = value.get("root_device")
+    current = root.stat().st_dev
+    if (type(previous) is not int or previous == current or previous != value.get("workspace_device")
+            or not value.get("volume_uuid") or digest != expected_digest):
+        raise WorkspaceError("remount requires the exact prior receipt and a known volume identity")
+    candidate = _validate_manifest(dict(value, root_device=current, workspace_device=current), workspace, root)
+    if _pending_prune(candidate) or _journal_for_name(root, workspace.name):
+        raise WorkspaceError("an interrupted workspace operation cannot be rebound")
+    _check_no_open_files(workspace)
+    _allocated_tree(workspace)
+    if apply:
+        if _marker_digest(workspace) != expected_digest:
+            raise WorkspaceError("workspace receipt changed during remount review")
+        _atomic_json(workspace / MANIFEST_NAME, _validate_manifest(candidate, workspace, root))
+        _read_manifest(workspace, root)
+    return {"workspace": str(workspace), "dry_run": not apply, "previous_device": previous,
+            "current_device": current, "previous_sha256": expected_digest, "manifest_sha256": _marker_digest(workspace)}
 
 
 def _remove_workspace_at_root(workspace_name: str, root_fd: int) -> None:
@@ -845,6 +988,9 @@ def create_workspace(task_id: str) -> dict[str, Any]:
         "state": "active",
         "retained_paths": [],
     }
+    if volume := _volume_id(root):
+        payload.update(volume_uuid=volume, root_birth=root_info.st_birthtime,
+                       workspace_birth=workspace_info.st_birthtime)
     try:
         _atomic_json(workspace / MANIFEST_NAME, payload)
     except BaseException:
@@ -855,7 +1001,8 @@ def create_workspace(task_id: str) -> dict[str, Any]:
             except OSError:
                 pass
         raise
-    return {"workspace": str(workspace), "task_id": task_id, "workspace_id": workspace_id}
+    return {"workspace": str(workspace), "task_id": task_id, "workspace_id": workspace_id,
+            "manifest_sha256": _marker_digest(workspace), "storage": _capacity(root)}
 
 
 def seal_workspace(
@@ -870,6 +1017,8 @@ def seal_workspace(
     payload = _read_manifest(workspace, root)
     if payload["state"] != "active":
         raise WorkspaceError("workspace has already been sealed")
+    if _pending_prune(payload):
+        raise WorkspaceError("resume the interrupted prune before sealing")
     if outcome not in {"completed", "failed", "cancelled"}:
         raise WorkspaceError("outcome must be completed, failed, or cancelled")
     if not isinstance(checks, dict) or set(checks) != set(REQUIRED_CLOSURE) or any(
@@ -899,7 +1048,8 @@ def seal_workspace(
         }
     )
     _atomic_json(workspace / MANIFEST_NAME, payload)
-    return {"workspace": str(workspace), "state": "sealed", "outcome": outcome, "retained_paths": payload["retained_paths"]}
+    return {"workspace": str(workspace), "state": "sealed", "outcome": outcome,
+            "retained_paths": payload["retained_paths"], "manifest_sha256": _marker_digest(workspace)}
 
 
 def release_retained_artifacts(raw_workspace: str, *, checks: dict[str, bool]) -> dict[str, Any]:
@@ -963,7 +1113,7 @@ def _journal_for_name(root: Path, workspace_name: str, *, status: str | None = N
             raise WorkspaceError("cleanup journal changed during inspection") from error
         if not stat.S_ISREG(item_info.st_mode) or item_info.st_uid != os.geteuid() or item_info.st_nlink != 1:
             raise WorkspaceError("cleanup journal ownership or file type is invalid")
-        record, _ = _read_bounded_json(item)
+        record, _, _ = _read_bounded_json(item)
         if record.get("workspace_name") == workspace_name and (status is None or record.get("status") == status):
             matches.append(item)
     if len(matches) > 1:
@@ -975,7 +1125,7 @@ def _read_journal(path: Path, root: Path) -> dict[str, Any]:
     if path.parent != root or _has_symlink_component(path) or not CLEANUP_JOURNAL.fullmatch(path.name):
         raise WorkspaceError("cleanup journal must be a direct child of the task root")
     try:
-        record, info = _read_bounded_json(path)
+        record, info, _ = _read_bounded_json(path)
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise WorkspaceError("cleanup journal is missing or malformed") from error
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1:
@@ -1021,6 +1171,8 @@ def cleanup_workspace(raw_workspace: str, *, apply: bool = False) -> dict[str, A
     if payload["state"] != "sealed":
         raise WorkspaceError("only sealed task-owned workspaces may be cleaned")
     _validate_closure(payload.get("closure_checks"))
+    if _pending_prune(payload):
+        raise WorkspaceError("resume the interrupted prune before cleanup")
     if payload.get("retained_paths"):
         raise WorkspaceError("workspace contains explicitly retained artifacts")
     prior_journal = _journal_for_name(root, workspace.name)
@@ -1062,7 +1214,7 @@ def cleanup_workspace(raw_workspace: str, *, apply: bool = False) -> dict[str, A
             "root_inode": root_fd_info.st_ino,
             "workspace_name": workspace.name,
             "task_id": payload["task_id"],
-            "manifest_sha256": hashlib.sha256((workspace / MANIFEST_NAME).read_bytes()).hexdigest(),
+            "manifest_sha256": _marker_digest(workspace),
             "workspace_device": current_workspace_info.st_dev,
             "workspace_inode": current_workspace_info.st_ino,
             "estimated_allocated_bytes": allocated_bytes,
@@ -1123,7 +1275,7 @@ def resume_cleanup(raw_journal: str, *, apply: bool = False) -> dict[str, Any]:
         manifest_exists = True
     if manifest_exists:
         manifest = _read_manifest(workspace, root)
-        digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        digest = _marker_digest(workspace)
         if digest != record["manifest_sha256"]:
             raise WorkspaceError("workspace ownership metadata changed after cleanup was journaled")
         if manifest["task_id"] != record["task_id"] or manifest["state"] != "sealed":
@@ -1188,6 +1340,13 @@ def _add_closure_args(parser: argparse.ArgumentParser) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    audit = commands.add_parser("inventory", help="read-only capacity and task build inventory")
+    audit.add_argument("--workspace", help="inspect all build variants in this exact owned workspace")
+    audit.add_argument("--preflight", action="store_true", help="exit 3 below 15 percent available")
+    rebind = commands.add_parser("rebind", help="review a verified workspace after a volume remount")
+    rebind.add_argument("--workspace", required=True)
+    rebind.add_argument("--manifest-sha256", required=True, help="digest from the independent prior receipt")
+    rebind.add_argument("--apply", action="store_true")
     create = commands.add_parser("create", help="create a unique task-owned workspace")
     create.add_argument("--task-id", required=True)
 
@@ -1239,7 +1398,14 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command == "create":
+        if args.command == "inventory":
+            result = inventory(args.workspace)
+            if args.preflight and result["low_space"]:
+                print(json.dumps(result, sort_keys=True))
+                return 3
+        elif args.command == "rebind":
+            result = rebind_workspace(args.workspace, args.manifest_sha256, apply=args.apply)
+        elif args.command == "create":
             result = create_workspace(args.task_id)
         elif args.command == "seal":
             result = seal_workspace(
@@ -1268,6 +1434,8 @@ def main(argv: list[str] | None = None) -> int:
             result = resume_cleanup(args.journal, apply=args.apply)
         else:
             raise WorkspaceError("unknown command")
+        if args.command in {"prune", "resume-prune", "release-retained"}:
+            result["manifest_sha256"] = _marker_digest(Path(result["workspace"]))
         print(json.dumps(result, sort_keys=True))
         return 0
     except (WorkspaceError, OSError) as error:

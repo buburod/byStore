@@ -39,7 +39,7 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-008 — Separate implementation from runtime qualification](#adr-008) | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
 | [ADR-009 — Four-document architecture and planning authority](#adr-009)  | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
 | [ADR-010 — Swift, UI, packages and deployment floor](#adr-010)           | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
-| [ADR-011 — tvOS and inherited platform branches](#adr-011)               | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
+| [ADR-011 — Inherited platform branches](#adr-011) | SUPERSEDED | [ADR-034](#adr-034) |
 | [ADR-012 — Independent persistence model](#adr-012)                      | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
 | [ADR-013 — Device backend and trust/readiness](#adr-013)                 | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
 | [ADR-014 — External LocalDevVPN boundary](#adr-014)                      | ACCEPTED | DESIGN_ACCEPTED; qualification separate           |
@@ -62,6 +62,8 @@ implementation-specific choices compatible with the contracts do not require new
 | [ADR-031 — Certificate revocation observation and admission](#adr-031) | ACCEPTED | Exact certificate target, owner authorization and durable local handoff |
 | [ADR-032 — Portal protocol evidence and operation availability](#adr-032) | ACCEPTED | Unversioned read evidence, conditional mutation policy and scoped qualification |
 | [ADR-033 — Verified publication of pending account imports](#adr-033) | ACCEPTED | M03 authentication, M12 pending state and atomic M17 publication |
+| [ADR-034 — iOS product boundary](#adr-034) | ACCEPTED | Supersedes ADR-011 at checkpoint 178 |
+
 <a id="adr-001"></a>
 
 ## ADR-001 — Independent byStore project
@@ -150,7 +152,7 @@ cannot remove functionality.
 runtime parity now. Granularity can be refined without losing IDs.
 
 **Relevant source
-evidence:** [EV-17](ARCHITECTURE.md#ev-17), [EV-19](ARCHITECTURE.md#ev-19), [EV-22](ARCHITECTURE.md#ev-22), [EV-23](ARCHITECTURE.md#ev-23), [EV-25](ARCHITECTURE.md#ev-25), [EV-28](ARCHITECTURE.md#ev-28), [EV-31](ARCHITECTURE.md#ev-31), [EV-35](ARCHITECTURE.md#ev-35).
+evidence:** [EV-17](ARCHITECTURE.md#ev-17), [EV-19](ARCHITECTURE.md#ev-19), [EV-22](ARCHITECTURE.md#ev-22), [EV-23](ARCHITECTURE.md#ev-23), [EV-25](ARCHITECTURE.md#ev-25), [EV-28](ARCHITECTURE.md#ev-28), [EV-31](ARCHITECTURE.md#ev-31).
 The accepted mission constraints additionally derive from the user instruction recorded in Architecture purpose/scope.
 
 **Validation / resolution gate:** Bidirectional inventory/settings/target/workflow closure and eventual full acceptance
@@ -342,7 +344,7 @@ implementation-vs-qualification dependencies; no tasks assigned in this phase.
 **Status:** ACCEPTED. **Qualification:** RUNTIME_PENDING for affected implementation gates; EXTERNAL_PENDING where
 issued grants/artifacts/services are required.
 
-**Context:** Source app targets declare iOS/tvOS15 and mixed Swift5/6; availability-specific intents/widgets/debug
+**Context:** Source app targets declare iOS 15 and mixed Swift5/6; availability-specific intents/widgets/debug
 features and newer toolchain annotations exist.
 
 **Options considered:** UIKit-only copied architecture; SwiftUI-first with bridges; raise minimum OS; retain iOS15 with
@@ -386,35 +388,10 @@ requalification process. No production security or architecture policy changes a
 
 <a id="adr-011"></a>
 
-## ADR-011 — tvOS and inherited platform branches
+## ADR-011 — Inherited platform branches
 
-**Status:** ACCEPTED. **Qualification:** RUNTIME_PENDING for affected implementation gates; EXTERNAL_PENDING where
-issued grants/artifacts/services are required.
-
-**Context:** Main/helper advertise tvOS and source has web transfer/Top Shelf; product goal is iOS and no separate Top
-Shelf target/apps route exists.
-
-**Options considered:** Promise all tvOS source works; silently omit; retain explicit compatibility requirements and
-decide platform product scope.
-
-**Decision:** Keep iOS as primary application delivery; preserve tvOS web transfer/Top Shelf requirements in
-availability-specific acquisition/projection adapters and eventual platform target qualification. Top Shelf requires a
-separate target before it can be reported implemented; unmatched apps route is diagnosed, not false success.
-
-**Rationale / evidence boundary:** Inspected project has three products, conditional tvOS branches and no Top Shelf
-product; source presence does not justify a current compatibility claim.
-
-**Consequences:** No new platform target now; Phase 2 allocates all branches and platform-specific tests. iOS contracts
-do not wait on tvOS hardware.
-
-**Relevant source
-evidence:** [EV-01](ARCHITECTURE.md#ev-01), [EV-35](ARCHITECTURE.md#ev-35), [EV-30](ARCHITECTURE.md#ev-30). The accepted
-mission constraints additionally derive from the user instruction recorded in Architecture purpose/scope.
-
-**Validation / resolution gate:** Q02; G14 target/availability/listener/route/device evidence.
-
-**Related modules:** M01,M10,M16. **Related roadmap requirements:** Contract/ENT/SET/WF coverage and scoped
-implementation-vs-qualification dependencies; no tasks assigned in this phase.
+**Status** SUPERSEDED by [ADR-034](#adr-034) on 2026-12-27. The prior decision allocated conditional
+tvOS transfer and Top Shelf delivery. Its original scope and Q02 remain in Git at `dc64bf30ae23`.
 
 <a id="adr-012"></a>
 
@@ -909,7 +886,7 @@ implementation-vs-qualification dependencies; no tasks assigned in this phase.
 issued grants/artifacts/services are required.
 
 **Context:** Rich source schemas, tracks/screenshots/permissions/news, special app IDs, pledge defaults false,
-unconsumed preferences, placeholders and tvOS unmatched route coexist.
+unconsumed preferences, placeholders and unmatched legacy routes coexist.
 
 **Options considered:** Copy inherited schema/UI; delete dormant features; independent model retaining observed
 capability/schema and explicit unavailable decisions.
@@ -926,7 +903,7 @@ sentinel and forced-off pledge requirement; duplicate bundle IDs do not prove sa
 writer/scope/migration/effect for all 187 settings, safety default overrides explicit.
 
 **Relevant source
-evidence:** [EV-13](ARCHITECTURE.md#ev-13), [EV-19](ARCHITECTURE.md#ev-19), [EV-20](ARCHITECTURE.md#ev-20), [EV-21](ARCHITECTURE.md#ev-21), [EV-22](ARCHITECTURE.md#ev-22), [EV-31](ARCHITECTURE.md#ev-31), [EV-34](ARCHITECTURE.md#ev-34), [EV-35](ARCHITECTURE.md#ev-35).
+evidence:** [EV-13](ARCHITECTURE.md#ev-13), [EV-19](ARCHITECTURE.md#ev-19), [EV-20](ARCHITECTURE.md#ev-20), [EV-21](ARCHITECTURE.md#ev-21), [EV-22](ARCHITECTURE.md#ev-22), [EV-31](ARCHITECTURE.md#ev-31), [EV-34](ARCHITECTURE.md#ev-34).
 The accepted mission constraints additionally derive from the user instruction recorded in Architecture purpose/scope.
 
 **Validation / resolution gate:** Q13/Q18; T01/T05/T10/T14, G01/G13/G14.
@@ -1439,7 +1416,7 @@ Implementation and runtime evidence remain in the individual roadmap tasks.
 | ADR-007/019 — operation lifecycle              | [BST-ART-0022](roadmap/tasks-120-157.md#bst-art-0022) publishes the common observation and recovery values for M08/M11/M12/M13. The M11 plan depends on M08 artifact values, so placing the common contract in the complete M11 port would make those port tasks depend on each other. BST-OPS-0001 stays the reducer and evidence producer. One committed event envelope gives replay its CAS cursor and terminal snapshot. M17 owns journal mechanics, and each owner chooses and authorizes its recovery. |
 | ADR-012/017/021 — protected inputs and exports | [BST-PST-0010](roadmap/tasks-274-313.md#bst-pst-0010) publishes protected values ahead of the full M17 port. The business port producers need those values before they can publish the approval DTOs required by BST-PST-0009. The separate Domain slice avoids that cycle. Owner authorization, scoped borrow/expiry, secret redaction, vault and protected file isolation remain mandatory. Widget and helper wire schemas stay independent.                                                               |
 | ADR-008/010/026 — device evidence              | [BST-APP-0014](roadmap/tasks-001-038.md#bst-app-0014) owns the opt-in app-hosted iOS device XCTest target and plan. All fourteen suites consume this runner. Signed authorized device execution and independent OS observations remain separate from generic SDK builds, deterministic fixtures and the local simulator plan.                                                                                                                                                                                |
-| ADR-011 — tvOS boundary                        | [BST-DEV-0027](roadmap/tasks-158-196.md#bst-dev-0027) owns the scoped listener transport under FEAT-168. The M08/M10/M12 payload owners retain their own validation and authorization. [BST-WGT-0009](roadmap/tasks-274-313.md#bst-wgt-0009) owns the separate projection-only Top Shelf extension. BST-APP-0048 owns the tvOS host and validated app route. Q02/G14 still require the exact platform and delivery evidence.                                                                                                                              |
+| ADR-034 — iOS product boundary | BST-APP-0038 defines the product inputs. BST-VAL-0052 integrates the signed app, widget and helper. BST-VAL-0040 qualifies their exact G14 scope. |
 
 
 ## BST-VAL-0001 — Owner-confirmed source/license and release profile
@@ -1527,7 +1504,6 @@ Free distribution describes the publisher's price. The AGPL grant places no nonc
 | `ByStore` for iOS and iPadOS | AGPL-3.0-only for byStore-owned code | Owner-controlled GitHub Release is the preferred host for a qualified byStore IPA and its matching source. Exact signers, target identifiers, entitlements, profiles and permitted install or re-sign route are established by VAL-0007, VAL-0052 and VAL-0042. The current `com.example.bystore.local` identifiers are development fixtures. |
 | `ByStoreWidgets` for iOS and iPadOS | Same grant for original extension and shared code | Extension deliverable within the main IPA. Include its source and resources and qualify its own signature, group permissions and nested identity with the app. There is no separately hosted widget binary planned. |
 | `ByStoreBackupHelper` for iOS and iPadOS | Same grant for original helper and shared code | Separate byStore-built helper application. Pin and qualify its own source, signature and digest for the approved M12 distribution or embedding path. Only a qualified first-party helper may be supplied with the release. The stock reference helper and other projects' helper IPAs are excluded. |
-| Planned tvOS app and Top Shelf availability cells | Same grant for any original byStore code delivered in this scope | No current tvOS or Top Shelf target or signed output. Keep Q02/G14 scope. A later tvOS product or extension needs its own build, entitlements, channel, artifact and acceptance checks before delivery. |
 | Support sources, build recipes and package inputs | Same grant for byStore-owned code | Publish the sources and build support required to reconstruct the approved targets. A separate executable, vendored library, resource or support download needs its own closure and matching terms. The `ByStoreIntegrationTests` target is test-only and is never a release binary. |
 
 LocalDevVPN, SideJITServer, Apple services and a user-selected Anisette service are operated or delivered externally.
@@ -1871,3 +1847,21 @@ without activation, reassignment, deletion or credential retirement.
 
 This supersedes only the login-after-publication account-import sequence in ADR-017 and CON-M12. CON-M03, P02, ENT-01,
 WF-35 and SET-003 follow this ordering. Existing independent M06 import decisions and protected export rules still apply.
+
+<a id="adr-034"></a>
+
+## ADR-034 — iOS product boundary
+
+**Status** ACCEPTED by the project owner on 2026-12-27 at checkpoint 178. Supersedes ADR-011.
+
+**Decision** byStore delivers the iOS app for iPhone and iPad, its embedded widget extension and its
+separately qualified backup helper. Preserve the iOS 15 floor and the three test-only targets. The owner
+withdrew tvOS and Top Shelf from product, feature, build and qualification scope. Retire FEAT-168, FEAT-169,
+WF-40 and Q02 and reserve the [four former positions](roadmap/task-index.md#reserved-positions).
+The pinned SideStore source, upstream availability declarations and historical evidence remain traceable.
+Platform recognition in untrusted archives and negative compatibility tests continues to guard iOS admission.
+
+**Consequences** M08, M10 and M12 retain the existing iOS acquisition, pairing and backup authorities.
+M16 remains a projection consumer. No listener or additional route is authorized. Apply G01, G12, G14
+and ADR-025 to the retained products and preserve device, rights and release gates. This scope decision
+grants no distribution rights or publication authority.

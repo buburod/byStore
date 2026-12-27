@@ -417,13 +417,18 @@ builder, unsafe archive/provider boundaries, native verifier/Finished gaps and h
 independent line-by-line re-audit of every native engine or every UI helper. Each task retains its own full source
 review requirement before reuse.
 
-No inventory discrepancy required deleting, renumbering or reopening an accepted contract. Reconciliation preserves 179
+No inventory discrepancy required deleting, renumbering or reopening an accepted contract. The original planning inventory recorded 179
 FEAT,187 SET,42 WF,18 M/CON-M,26 ENT,20 P,36 EV,26 ADR,16 T,14 G,24 Q,10 DG,51 DEP,609 CRATE and10 BIN records. Material
 source/design differences become explicit work: byStore source defaults differ only by accepted overrides;
 local/unselected static links need factoring; iOS17 IDevice/iOS26.5 Unicorn bytes are incompatible with floor15; backend
-readback needs actual ABI support; TopShelf lacks a reference product and matching apps route; old
+readback needs actual ABI support; old
 placeholders/inert/legacy/exploit flags are not working product behavior. No future OS/service availability is inferred
 from a pinned conditional.
+
+[ADR-034](../DECISIONS.md#adr-034) retires four unimplemented positions. The governance registry keeps
+their identity and last pre-decision revision. The checker counts each reserved slot once, outside the active
+graph, readiness, acceptance transfers and validation obligations. Later positions and checkpoints keep
+their numbers. Historical inventory counts describe the dates of their assessments.
 
 Source confirmation is distinguished from accepted byStore behavior and future runtime evidence. Unsafe original
 behavior is a negative regression, never a mandatory vulnerability or golden success fixture. All
