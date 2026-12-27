@@ -56,7 +56,7 @@ struct SupportMailDraft: Equatable, Sendable {
 }
 
 enum SupportNoticeDocument: String, CaseIterable, Identifiable, Sendable {
-    case projectLicense, notices, openSSL
+    case projectLicense, notices, openSSL, semanticVersion
 
     var id: Self { self }
 
@@ -65,6 +65,7 @@ enum SupportNoticeDocument: String, CaseIterable, Identifiable, Sendable {
         case .projectLicense: String(localized: "byStore License")
         case .notices: String(localized: "Third-Party Notices")
         case .openSSL: String(localized: "OpenSSL License")
+        case .semanticVersion: String(localized: "SemanticVersion License")
         }
     }
 
@@ -73,6 +74,7 @@ enum SupportNoticeDocument: String, CaseIterable, Identifiable, Sendable {
         case .projectLicense: ("LICENSE", nil)
         case .notices: ("THIRD_PARTY_NOTICES", "md")
         case .openSSL: ("LICENSE", "txt")
+        case .semanticVersion: ("SemanticVersion-LICENSE", "txt")
         }
     }
 

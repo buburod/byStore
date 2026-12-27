@@ -3390,6 +3390,23 @@
         }
       }
     },
+    "SemanticVersion License": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SemanticVersion License"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licença do SemanticVersion"
+          }
+        }
+      }
+    },
     "Operation": {
       "extractionState": "manual",
       "localizations": {

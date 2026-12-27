@@ -252,8 +252,8 @@ final class BSTAPP0013Tests: XCTestCase {
     }
 
     func testOfflineNoticeReadPreservesExactUTF8() throws {
-        let expected = ["License © 2026\n\nFull text.\n", "Local notices.\n", "OpenSSL text.\n"]
-        let files = Dictionary(uniqueKeysWithValues: zip(["LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSE.txt"], expected)
+        let expected = ["License © 2026\n\nFull text.\n", "Local notices.\n", "OpenSSL text.\n", "SemanticVersion text.\n"]
+        let files = Dictionary(uniqueKeysWithValues: zip(["LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSE.txt", "SemanticVersion-LICENSE.txt"], expected)
             .map { ($0, Data($1.utf8)) })
         let fixture = try NoticeBundleFixture(files: files)
         defer { fixture.remove() }

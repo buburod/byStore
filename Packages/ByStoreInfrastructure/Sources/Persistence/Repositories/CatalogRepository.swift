@@ -311,8 +311,19 @@ public actor CatalogRepository: SourceDiscoveryStore {
         let result = try await commit([.upsert(record(selected))], expected: expected, observed: observed,
             context: context, batchID: batchID)
         if case .unknown(let failure) = result.disposition { throw failure }
-        let current = try await activeSource(sourceID, context)
-        try await check(context, source: sourceID, current: current.generation)
+        do {
+            let current = try await activeSource(sourceID, context)
+            try await check(context, source: sourceID, current: current.generation)
+        } catch {
+            // The selection was committed. A failed final check stops acquisition and preserves recovery.
+            let classification = FailureClassification(domain: .persistence, code: .persistenceFailure,
+                phase: .committing, retry: .afterReconciliation, effectCertainty: .confirmed, recoveryAction: .reconcileEffect)
+            let failure = Failure.normalized(error, as: classification)
+            throw Failure(classification: .init(domain: failure.domain, code: failure.code, phase: .committing,
+                retry: .afterReconciliation, effectCertainty: .confirmed, recoveryAction: .reconcileEffect),
+                operationID: context.operation.operationID, attemptID: context.operation.attemptID,
+                scope: context.scope, backendCode: failure.backendCode)
+        }
         return immediate
     }
 

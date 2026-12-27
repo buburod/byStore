@@ -62,6 +62,7 @@
 		A01300000000000000000003 /* BSTAPP0013AccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000013 /* BSTAPP0013AccessibilityUITests.swift */; };
 		A01300000000000000000004 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000014 /* LICENSE */; };
 		A01300000000000000000005 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */; };
+		F188A1500000000000000005 /* SemanticVersion-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = F188A1500000000000000015 /* SemanticVersion-LICENSE.txt */; };
 		A01300000000000000000006 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A01300000000000000000016 /* LICENSE.txt */; };
 		A09D00000000000000000001 /* OnboardingPagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09D00000000000000000003 /* OnboardingPagesView.swift */; };
 		A07C00000000000000000002 /* BSTAPP0007Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07C00000000000000000004 /* BSTAPP0007Tests.swift */; };
@@ -76,6 +77,7 @@
 		F185C1000000000000000002 /* BSTCAT0010Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F185C1000000000000000004 /* BSTCAT0010Tests.swift */; };
 		F186C1600000000000000002 /* BSTCAT0016Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F186C1600000000000000004 /* BSTCAT0016Tests.swift */; };
 		F187C0200000000000000002 /* BSTCAT0002Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F187C0200000000000000004 /* BSTCAT0002Tests.swift */; };
+		F188C0300000000000000002 /* BSTCAT0003Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F188C0300000000000000004 /* BSTCAT0003Tests.swift */; };
 		A09C00000000000000000002 /* BSTAPP0009Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09C00000000000000000004 /* BSTAPP0009Tests.swift */; };
 		A10C00000000000000000002 /* BSTAPP0010Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10C00000000000000000004 /* BSTAPP0010Tests.swift */; };
 		B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000006 /* BSTAPP0004Tests.swift */; };
@@ -248,6 +250,7 @@
 		A01300000000000000000013 /* BSTAPP0013AccessibilityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BSTAPP0013AccessibilityUITests.swift; path = BSTAPP0013AccessibilityUITests.swift; sourceTree = "<group>"; };
 		A01300000000000000000014 /* LICENSE */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = LICENSE; path = LICENSE; sourceTree = "SOURCE_ROOT"; };
 		A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = THIRD_PARTY_NOTICES.md; path = THIRD_PARTY_NOTICES.md; sourceTree = "SOURCE_ROOT"; };
+		F188A1500000000000000015 /* SemanticVersion-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = SemanticVersion-LICENSE.txt; path = Dependencies/SemanticVersion/SemanticVersion-LICENSE.txt; sourceTree = "SOURCE_ROOT"; };
 		A01300000000000000000016 /* LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = LICENSE.txt; path = Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt; sourceTree = "SOURCE_ROOT"; };
 		A09D00000000000000000003 /* OnboardingPagesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingPagesView.swift; sourceTree = "<group>"; };
 		A07C00000000000000000004 /* BSTAPP0007Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0007Tests.swift; sourceTree = "<group>"; };
@@ -262,6 +265,7 @@
 		F185C1000000000000000004 /* BSTCAT0010Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTCAT0010Tests.swift; sourceTree = "<group>"; };
 		F186C1600000000000000004 /* BSTCAT0016Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTCAT0016Tests.swift; sourceTree = "<group>"; };
 		F187C0200000000000000004 /* BSTCAT0002Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTCAT0002Tests.swift; sourceTree = "<group>"; };
+		F188C0300000000000000004 /* BSTCAT0003Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTCAT0003Tests.swift; sourceTree = "<group>"; };
 		A09C00000000000000000004 /* BSTAPP0009Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0009Tests.swift; sourceTree = "<group>"; };
 		A10C00000000000000000004 /* BSTAPP0010Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0010Tests.swift; sourceTree = "<group>"; };
 		0DE4FF05F6C9C809AEC82BBE /* BSTAPP0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0001Tests.swift; sourceTree = "<group>"; };
@@ -516,6 +520,7 @@
 				F185C1000000000000000004 /* BSTCAT0010Tests.swift */,
 				F186C1600000000000000004 /* BSTCAT0016Tests.swift */,
 				F187C0200000000000000004 /* BSTCAT0002Tests.swift */,
+				F188C0300000000000000004 /* BSTCAT0003Tests.swift */,
 				A09C00000000000000000004 /* BSTAPP0009Tests.swift */,
 				A10C00000000000000000004 /* BSTAPP0010Tests.swift */,
 				A01100000000000000000008 /* BSTAPP0011Tests.swift */,
@@ -710,6 +715,7 @@
 				A0120000000000000000000A /* byStore-grayscale-1024.png */,
 				A01300000000000000000014 /* LICENSE */,
 				A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */,
+				F188A1500000000000000015 /* SemanticVersion-LICENSE.txt */,
 				A01300000000000000000016 /* LICENSE.txt */,
 			);
 			path = Resources;
@@ -951,6 +957,7 @@
 				A01200000000000000000009 /* byStore-grayscale-1024.png in Resources */,
 				A01300000000000000000004 /* LICENSE in Resources */,
 				A01300000000000000000005 /* THIRD_PARTY_NOTICES.md in Resources */,
+				F188A1500000000000000005 /* SemanticVersion-LICENSE.txt in Resources */,
 				A01300000000000000000006 /* LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1023,6 +1030,7 @@
 				F185C1000000000000000002 /* BSTCAT0010Tests.swift in Sources */,
 				F186C1600000000000000002 /* BSTCAT0016Tests.swift in Sources */,
 				F187C0200000000000000002 /* BSTCAT0002Tests.swift in Sources */,
+				F188C0300000000000000002 /* BSTCAT0003Tests.swift in Sources */,
 				A09C00000000000000000002 /* BSTAPP0009Tests.swift in Sources */,
 				A10C00000000000000000002 /* BSTAPP0010Tests.swift in Sources */,
 				B1B1A0000000000000000005 /* DeterministicOperationFixtures.swift in Sources */,

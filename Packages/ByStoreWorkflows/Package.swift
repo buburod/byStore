@@ -8,13 +8,15 @@ let package = Package(
         .library(name: "ByStoreWorkflows", targets: ["ByStoreWorkflows"])
     ],
     dependencies: [
-        .package(path: "../ByStoreDomain")
+        .package(path: "../ByStoreDomain"),
+        .package(path: "../../Dependencies/SemanticVersion")
     ],
     targets: [
         .target(
             name: "ByStoreWorkflows",
             dependencies: [
-                .product(name: "ByStoreDomain", package: "ByStoreDomain")
+                .product(name: "ByStoreDomain", package: "ByStoreDomain"),
+                .product(name: "SemanticVersion", package: "SemanticVersion")
             ],
             path: "Sources"
         ),

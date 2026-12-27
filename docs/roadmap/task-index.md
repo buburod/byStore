@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 160 DRAFT, 47 READY, 0 IN_PROGRESS, 187 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 160 DRAFT, 46 READY, 0 IN_PROGRESS, 188 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 55 NOT_RUN, 0 IN_PROGRESS, 44 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 44.
 
-42 committed historical positions. 47 tasks are READY. 47 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 46 tasks are READY. 46 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -243,7 +243,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 185 | [BST-CAT-0010](tasks-120-157.md#bst-cat-0010) | [RUN-060](execution.md#run-060) | Versions and release notes | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 186 | [BST-CAT-0016](tasks-158-196.md#bst-cat-0016) | [RUN-060](execution.md#run-060) | Source authentication and pledge heritage | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 187 | [BST-CAT-0002](tasks-120-157.md#bst-cat-0002) | [RUN-061](execution.md#run-061) | Deep-link source addition | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 188 | [BST-CAT-0003](tasks-120-157.md#bst-cat-0003) | [RUN-061](execution.md#run-061) | Source release selection | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 188 | [BST-CAT-0003](tasks-120-157.md#bst-cat-0003) | [RUN-061](execution.md#run-061) | Source release selection | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | WAITING |
 | 189 | [BST-CAT-0006](tasks-120-157.md#bst-cat-0006) | [RUN-061](execution.md#run-061) | Source refresh and per-source errors | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 190 | [BST-CAT-0012](tasks-158-196.md#bst-cat-0012) | [RUN-061](execution.md#run-061) | Search, category and sorting | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 191 | [BST-CAT-0007](tasks-120-157.md#bst-cat-0007) | [RUN-062](execution.md#run-062) | Source removal | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -256,7 +256,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 198 | [BST-OPS-0008](tasks-197-233.md#bst-ops-0008) | [RUN-064](execution.md#run-064) | Install progress and cancellation | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 199 | [BST-OPS-0009](tasks-197-233.md#bst-ops-0009) | [RUN-064](execution.md#run-064) | Installed app detection | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 200 | [BST-OPS-0010](tasks-197-233.md#bst-ops-0010) | [RUN-065](execution.md#run-065) | Installed details and expiration | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 201 | [BST-OPS-0011](tasks-197-233.md#bst-ops-0011) | [RUN-065](execution.md#run-065) | Update detection and UI | M11 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 201 | [BST-OPS-0011](tasks-197-233.md#bst-ops-0011) | [RUN-065](execution.md#run-065) | Update detection and UI | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 202 | [BST-OPS-0017](tasks-197-233.md#bst-ops-0017) | [RUN-065](execution.md#run-065) | Remove tracked record | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 203 | [BST-OPS-0018](tasks-197-233.md#bst-ops-0018) | [RUN-065](execution.md#run-065) | Active app limits | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 204 | [BST-BAK-0001](tasks-197-233.md#bst-bak-0001) | [RUN-066](execution.md#run-066) | Implement Backup and recovery owner repository and lifecycle | M12 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -353,7 +353,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 299 | [BST-ART-0021](tasks-120-157.md#bst-art-0021) | [RUN-125](execution.md#run-125) | Cache item export and sharing | M08 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
-| 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
+| 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
 | 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
@@ -376,7 +376,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 322 | [BST-VAL-0022](tasks-314-351.md#bst-val-0022) | [RUN-144](execution.md#run-144) | JIT/DDI and server protocol regressions | M13 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | WAITING | N/A | N/A |
 | 323 | [BST-OPS-0016](tasks-197-233.md#bst-ops-0016) | [RUN-145](execution.md#run-145) | Delete app from device | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 324 | [BST-OPS-0021](tasks-197-233.md#bst-ops-0021) | [RUN-145](execution.md#run-145) | Profile-only renewal | M11 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
-| 325 | [BST-OPS-0006](tasks-197-233.md#bst-ops-0006) | [RUN-146](execution.md#run-146) | Source-based installation | M11 | DRAFT | BLOCKED | false | 6 | NOT_RUN | N/A | WAITING | N/A |
+| 325 | [BST-OPS-0006](tasks-197-233.md#bst-ops-0006) | [RUN-146](execution.md#run-146) | Source-based installation | M11 | DRAFT | BLOCKED | false | 5 | NOT_RUN | N/A | WAITING | N/A |
 | 326 | [BST-OPS-0007](tasks-197-233.md#bst-ops-0007) | [RUN-146](execution.md#run-146) | Local IPA installation | M11 | DRAFT | BLOCKED | false | 4 | NOT_RUN | N/A | WAITING | N/A |
 | 327 | [BST-OPS-0013](tasks-197-233.md#bst-ops-0013) | [RUN-146](execution.md#run-146) | Full resign | M11 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 328 | [BST-OPS-0015](tasks-197-233.md#bst-ops-0015) | [RUN-146](execution.md#run-146) | Automatic open after install | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |

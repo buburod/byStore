@@ -197,6 +197,9 @@ final class BSTPST0018Tests: XCTestCase {
         XCTAssertTrue(removalBarrier.waitUntilSuspended(timeout: 5),
                       "The admitted dispatch pauses after its intent marker and before the protected-file effect")
         XCTAssertEqual(removalBarrier.suspensionCount, 1)
+        #if os(macOS)
+        try await p18AwaitStableFixture(under: fixture.protectedFileRoot)
+        #endif
         let suspendedTree = try p18FilesystemSnapshot(under: fixture.protectedFileRoot)
         XCTAssertNotEqual(suspendedTree, before)
         XCTAssertTrue(suspendedTree.contains { $0.relativePath.hasSuffix(".intent") })

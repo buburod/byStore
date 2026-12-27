@@ -6,8 +6,10 @@ public struct CatalogVersionTrack: Hashable, Sendable, CustomStringConvertible, 
     public let latestAvailable: ReleaseDescriptor
     public let latestCompatible: ReleaseDescriptor?
 
-    public var isRecognizedChannel: Bool {
-        switch channel.rawValue {
+    public var isRecognizedChannel: Bool { Self.recognizes(channel.rawValue) }
+
+    static func recognizes(_ channel: String) -> Bool {
+        switch channel {
         case "stable", "nightly", "alpha", "local": true
         default: false
         }
@@ -54,6 +56,28 @@ public struct VersionsAndReleaseNotes: Hashable, Sendable, CustomStringConvertib
         clock: any MonotonicClock,
         readHistory: ReadHistory
     ) async throws -> Self {
+        let history = try await validatedHistory(query, application: application,
+            configuration: configuration, clock: clock, readHistory: readHistory)
+        let ordered = history.sorted(by: ReleaseDescriptor.precedesInFeed)
+        let grouped = Dictionary(grouping: ordered) { $0.key.trackID }
+        var seen = Set<ReleaseTrackID>()
+        let tracks = ordered.compactMap { release -> CatalogVersionTrack? in
+            let channel = release.key.trackID
+            guard seen.insert(channel).inserted else { return nil }
+            let compatible = grouped[channel]?.first { $0.operatingSystems.contains(query.targetOS) }
+            return CatalogVersionTrack(channel: channel, latestAvailable: release, latestCompatible: compatible)
+        }
+        return Self(query: query, configuration: configuration,
+                    releases: Array(ordered.prefix(Int(query.limit))), tracks: tracks)
+    }
+
+    static func validatedHistory(
+        _ query: ReleaseQuery,
+        application: SourceApplication,
+        configuration: M09ResolvedSourceConfiguration,
+        clock: any MonotonicClock,
+        readHistory: ReadHistory
+    ) async throws -> [ReleaseDescriptor] {
         let context = query.context
         try validate(query, clock: clock)
         guard application.key == query.sourceApplication, application.revision == query.catalogRevision,
@@ -85,17 +109,7 @@ public struct VersionsAndReleaseNotes: Hashable, Sendable, CustomStringConvertib
             throw failure(.staleGeneration, context: context)
         }
 
-        let ordered = history.sorted(by: ReleaseDescriptor.precedesInFeed)
-        let grouped = Dictionary(grouping: ordered) { $0.key.trackID }
-        var seen = Set<ReleaseTrackID>()
-        let tracks = ordered.compactMap { release -> CatalogVersionTrack? in
-            let channel = release.key.trackID
-            guard seen.insert(channel).inserted else { return nil }
-            let compatible = grouped[channel]?.first { $0.operatingSystems.contains(query.targetOS) }
-            return CatalogVersionTrack(channel: channel, latestAvailable: release, latestCompatible: compatible)
-        }
-        return Self(query: query, configuration: configuration,
-                    releases: Array(ordered.prefix(Int(query.limit))), tracks: tracks)
+        return history
     }
 
     private static func validate(_ query: ReleaseQuery, clock: any MonotonicClock) throws {
