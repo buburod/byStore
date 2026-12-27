@@ -218717,6 +218717,90 @@
           "generation": 2
         }
       ]
+    },
+    "BST-ART-0010-P170-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "d94b33796127007f3b1b7aef2441a7f282c475869a8d7f611491cb9e5aa51f82",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-P170-WWRG85M2-T05",
+      "method": "Pinned behavioral review, controlled host XCTest using actual protected M17 reads and confined extraction, and independent archive verification. Device and full app-hosted qualification remain pending.",
+      "observation": "Nine current metadata cases cover protected originals, target graph identity, historical version defaults, multiple payload apps, oversized metadata, malformed and stale input, cancellation and scoped deadlines.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "32dde22376cd76ab4630b4335cc7b65dc6b1e6fc1e9d4a3c48530b5869f392e5",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T05",
+          "scope": "eae60d77a725466612150d7c9873603e987291c7a4a176f3fb7880d7783dac08",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0010-P170-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "d94b33796127007f3b1b7aef2441a7f282c475869a8d7f611491cb9e5aa51f82",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-P170-WWRG85M2-T06",
+      "method": "Pinned behavioral review, controlled host XCTest using actual protected M17 reads and confined extraction, and independent archive verification. Device and full app-hosted qualification remain pending.",
+      "observation": "Actual M17 retained originals and the confined archive adapter produced an immutable main, extension and framework manifest. Its readback matched the exact original digest, executable and plist bytes. The current independently signed host ZIP round trip passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "32dde22376cd76ab4630b4335cc7b65dc6b1e6fc1e9d4a3c48530b5869f392e5",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T06",
+          "scope": "969b38922cefbe2f06849febdae1f52e75c2ded5837ba105f86c9a467e0fdd80",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0010-P170-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "d94b33796127007f3b1b7aef2441a7f282c475869a8d7f611491cb9e5aa51f82",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-P170-WWRG85M2-T15",
+      "method": "Pinned behavioral review, controlled host XCTest using actual protected M17 reads and confined extraction, and independent archive verification. Device and full app-hosted qualification remain pending.",
+      "observation": "Exact scope, generations and artifact identity were checked. A mismatched observation or expired request delivered no manifest. A cleanup failure retained the quarantined stage and preserved the original failure and last-good ownership; diagnostics stayed redacted.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "32dde22376cd76ab4630b4335cc7b65dc6b1e6fc1e9d4a3c48530b5869f392e5",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T15",
+          "scope": "f4462aaf1902fec16f4db68a5d77203a548a9651fadaf76e71bbf5dd91ca190c",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
