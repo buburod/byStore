@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "ProvisioningProfileMetadata.h"
+#include "CodeSignatureCMS.h"
 
 typedef int (*BStorePKCS12Check)(void *context);
 

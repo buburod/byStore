@@ -220093,6 +220093,381 @@
           "generation": 2
         }
       ]
+    },
+    "BST-ART-0006-P175-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0006",
+      "result": "PASS",
+      "revision": "049079b15d41fd1d7c06e0b0288ba9663ec28daaf360834127c7ad46719337fb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0006",
+      "evidence_id": "BST-ART-0006-P175-WWRG85M2-T05",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "Twelve independently generated signed-output cases passed. Tampering with both code pages, raw Info.plist, resource seals and bytes, XML and DER entitlements, the designated requirement, embedded profile, nested code graph and CMS is rejected.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CodeSignatureCMS.c": "ddef536cb218d4bb9f3c548171b5cc048da1f5c17ff4ba4c3483e52c8bc70191",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CodeSignatureCMS.h": "abd11a6ba11b26bf17df38ea865c9f5c79c4bd2f181f6a16cf5b4db5f7ebb900",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "1049c3c4d459083c07d2ae1b2f9558e4732e00e7ba085fdf0089cd4af10e346f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedExecutable.swift": "a51dad190679729bf9ab25edd630c9cf8c99a290df64eaf22a9c3da74babad57",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedPolicyAssertions.swift": "0553728d44ad631612d341896ccc60469404e3bfd20b1b5eed2d07f8768aa7b7",
+        "Tests/Integration/BSTART0006Tests.swift": "deb7b8ed7b014b31eb927130f31eacd8de005857a71cb1619ccf855ecfc9b37d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0006/T05",
+          "scope": "e108f37a8bc2902eb9c9067464e8794d5d0bd85d359fb88b0be8d9e5d487b9f1",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0006-P175-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0006",
+      "result": "PASS",
+      "revision": "049079b15d41fd1d7c06e0b0288ba9663ec28daaf360834127c7ad46719337fb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0006",
+      "evidence_id": "BST-ART-0006-P175-WWRG85M2-T06",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "OpenSSL verified actual detached CMS against the expected leaf certificate and team. Apple csreq supplied the independent requirement vector. A protected M17 archive was promoted, read and confined before exact current-scope verification. Both generic iOS 15 variants compiled.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CodeSignatureCMS.c": "ddef536cb218d4bb9f3c548171b5cc048da1f5c17ff4ba4c3483e52c8bc70191",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CodeSignatureCMS.h": "abd11a6ba11b26bf17df38ea865c9f5c79c4bd2f181f6a16cf5b4db5f7ebb900",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "1049c3c4d459083c07d2ae1b2f9558e4732e00e7ba085fdf0089cd4af10e346f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedExecutable.swift": "a51dad190679729bf9ab25edd630c9cf8c99a290df64eaf22a9c3da74babad57",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedPolicyAssertions.swift": "0553728d44ad631612d341896ccc60469404e3bfd20b1b5eed2d07f8768aa7b7",
+        "Tests/Integration/BSTART0006Tests.swift": "deb7b8ed7b014b31eb927130f31eacd8de005857a71cb1619ccf855ecfc9b37d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0006/T06",
+          "scope": "cfedc1d6e3268345c5e3c8953ec7e8fa7a58c3e6668fa7e41ff45cb315b566e6",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0006-P175-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0006",
+      "result": "PASS",
+      "revision": "049079b15d41fd1d7c06e0b0288ba9663ec28daaf360834127c7ad46719337fb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0006",
+      "evidence_id": "BST-ART-0006-P175-WWRG85M2-T15",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "Scoped admission and late stale result rejection, bounded descriptor-relative file reads, strict profile binding and signed-resource coverage were exercised. An unauthenticated external trust claim cannot satisfy policy. Cancellation and deadline stop evidence delivery.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CodeSignatureCMS.c": "ddef536cb218d4bb9f3c548171b5cc048da1f5c17ff4ba4c3483e52c8bc70191",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CodeSignatureCMS.h": "abd11a6ba11b26bf17df38ea865c9f5c79c4bd2f181f6a16cf5b4db5f7ebb900",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "1049c3c4d459083c07d2ae1b2f9558e4732e00e7ba085fdf0089cd4af10e346f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedExecutable.swift": "a51dad190679729bf9ab25edd630c9cf8c99a290df64eaf22a9c3da74babad57",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedPolicyAssertions.swift": "0553728d44ad631612d341896ccc60469404e3bfd20b1b5eed2d07f8768aa7b7",
+        "Tests/Integration/BSTART0006Tests.swift": "deb7b8ed7b014b31eb927130f31eacd8de005857a71cb1619ccf855ecfc9b37d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0006/T15",
+          "scope": "bd6f033bde45181c02d016b4527ceb4d8a02bac81102cc22f8bc486276dedba3",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-DEV-0005-P175-WWRG85M2-T07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0005",
+      "result": "PASS",
+      "revision": "4b26facdc6bd66baa5ac8b9724a87aca78215b699291d24f64457ef4319a07a9",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0005",
+      "evidence_id": "BST-DEV-0005-P175-WWRG85M2-T07",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "Current installed-app and provisioning-profile readback, original device/provisioning lifecycle regressions and exact relocatable native ABI links passed with the additive OpenSSL header declaration.",
+      "sha256": {
+        "Dependencies/IDevice/Build/GeneratedHeaderManifest.json": "38b4b8d8ffa7aef4c383b3d1a6eb668116f4480e70c01581841e4a568b2d66b1",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0005.patch": "1cfa98902e86d8bbacdebca9123a396e3f2e09ec3cf18b60abd9abb557af3478",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "3fc979a99b094ed8aacc582d0ed099b215ae6bd632c240425411699c7924465b",
+        "Dependencies/IDevice/ffi/src/application_queries.rs": "341df40293bce4f283a4bdcb30b29afbc6dedb7d228e49c54410881866624723",
+        "Dependencies/IDevice/ffi/src/lib.rs": "bef397b4ccef4845b862b4c5c63f087bc46b8aac162d6251bf2e783c41621657",
+        "Dependencies/IDevice/idevice/src/lib.rs": "93b3f38b6e673849b1ed6dbbb01c8d3497fafce94c274847b9789703dc798843",
+        "Dependencies/IDevice/idevice/src/services/installation_proxy.rs": "bfa75eb03d7ecd50b85c3017736b3d0979390465da9bcbae5a849806980dbb56",
+        "Dependencies/IDevice/idevice/src/services/misagent.rs": "205354ede5cc5c5eaa335654b10858bc56a602e3068032c9ad65e201a22849ea",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/ProvisioningProfileMetadata.c": "17da768b4c64777d2c8d3074d0b495459bb94bf30f854fea3ddaf7c3462d32e1",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/ProvisioningProfileMetadata.h": "bb7d980afe56bf9416a27820cdb8bc525b8828c8e135d7b27f7af8f418f93f2b",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "162471cbad83dcc58604dc8b1763c23c18e3b47947bc4e1f2d3e79a08776888e",
+        "Tests/Integration/BSTDEV0005Tests.swift": "68bd7f948591669d549d34b9d73786d721e2739ddbef9f89a7e685f07e468b54"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0005/T07",
+          "scope": "c1209b69e86aedb65958a04dd74be3259fcf46e179c2f4715a3bb90a96a0cb46",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-DEV-0005-P175-WWRG85M2-T08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0005",
+      "result": "PASS",
+      "revision": "4b26facdc6bd66baa5ac8b9724a87aca78215b699291d24f64457ef4319a07a9",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0005",
+      "evidence_id": "BST-DEV-0005-P175-WWRG85M2-T08",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "Current installed-app and provisioning-profile readback, original device/provisioning lifecycle regressions and exact relocatable native ABI links passed with the additive OpenSSL header declaration.",
+      "sha256": {
+        "Dependencies/IDevice/Build/GeneratedHeaderManifest.json": "38b4b8d8ffa7aef4c383b3d1a6eb668116f4480e70c01581841e4a568b2d66b1",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0005.patch": "1cfa98902e86d8bbacdebca9123a396e3f2e09ec3cf18b60abd9abb557af3478",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "3fc979a99b094ed8aacc582d0ed099b215ae6bd632c240425411699c7924465b",
+        "Dependencies/IDevice/ffi/src/application_queries.rs": "341df40293bce4f283a4bdcb30b29afbc6dedb7d228e49c54410881866624723",
+        "Dependencies/IDevice/ffi/src/lib.rs": "bef397b4ccef4845b862b4c5c63f087bc46b8aac162d6251bf2e783c41621657",
+        "Dependencies/IDevice/idevice/src/lib.rs": "93b3f38b6e673849b1ed6dbbb01c8d3497fafce94c274847b9789703dc798843",
+        "Dependencies/IDevice/idevice/src/services/installation_proxy.rs": "bfa75eb03d7ecd50b85c3017736b3d0979390465da9bcbae5a849806980dbb56",
+        "Dependencies/IDevice/idevice/src/services/misagent.rs": "205354ede5cc5c5eaa335654b10858bc56a602e3068032c9ad65e201a22849ea",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/ProvisioningProfileMetadata.c": "17da768b4c64777d2c8d3074d0b495459bb94bf30f854fea3ddaf7c3462d32e1",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/ProvisioningProfileMetadata.h": "bb7d980afe56bf9416a27820cdb8bc525b8828c8e135d7b27f7af8f418f93f2b",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "162471cbad83dcc58604dc8b1763c23c18e3b47947bc4e1f2d3e79a08776888e",
+        "Tests/Integration/BSTDEV0005Tests.swift": "68bd7f948591669d549d34b9d73786d721e2739ddbef9f89a7e685f07e468b54"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0005/T08",
+          "scope": "f2885cfe1a1a90105ed5d4d61e7398aab61919cb1a0e3e03da2f34d1bee57527",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-DEV-0005-P175-WWRG85M2-T09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0005",
+      "result": "PASS",
+      "revision": "4b26facdc6bd66baa5ac8b9724a87aca78215b699291d24f64457ef4319a07a9",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0005",
+      "evidence_id": "BST-DEV-0005-P175-WWRG85M2-T09",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "Current installed-app and provisioning-profile readback, original device/provisioning lifecycle regressions and exact relocatable native ABI links passed with the additive OpenSSL header declaration.",
+      "sha256": {
+        "Dependencies/IDevice/Build/GeneratedHeaderManifest.json": "38b4b8d8ffa7aef4c383b3d1a6eb668116f4480e70c01581841e4a568b2d66b1",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0005.patch": "1cfa98902e86d8bbacdebca9123a396e3f2e09ec3cf18b60abd9abb557af3478",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "3fc979a99b094ed8aacc582d0ed099b215ae6bd632c240425411699c7924465b",
+        "Dependencies/IDevice/ffi/src/application_queries.rs": "341df40293bce4f283a4bdcb30b29afbc6dedb7d228e49c54410881866624723",
+        "Dependencies/IDevice/ffi/src/lib.rs": "bef397b4ccef4845b862b4c5c63f087bc46b8aac162d6251bf2e783c41621657",
+        "Dependencies/IDevice/idevice/src/lib.rs": "93b3f38b6e673849b1ed6dbbb01c8d3497fafce94c274847b9789703dc798843",
+        "Dependencies/IDevice/idevice/src/services/installation_proxy.rs": "bfa75eb03d7ecd50b85c3017736b3d0979390465da9bcbae5a849806980dbb56",
+        "Dependencies/IDevice/idevice/src/services/misagent.rs": "205354ede5cc5c5eaa335654b10858bc56a602e3068032c9ad65e201a22849ea",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/ProvisioningProfileMetadata.c": "17da768b4c64777d2c8d3074d0b495459bb94bf30f854fea3ddaf7c3462d32e1",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/ProvisioningProfileMetadata.h": "bb7d980afe56bf9416a27820cdb8bc525b8828c8e135d7b27f7af8f418f93f2b",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "162471cbad83dcc58604dc8b1763c23c18e3b47947bc4e1f2d3e79a08776888e",
+        "Tests/Integration/BSTDEV0005Tests.swift": "68bd7f948591669d549d34b9d73786d721e2739ddbef9f89a7e685f07e468b54"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0005/T09",
+          "scope": "302721f0db2228afbf99d1c14a6c8c643af4eee12e9689a4abff23886b682e2d",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-IDN-0002-P175-WWRG85M2-T04": {
+      "kind": "execution",
+      "owner": "BST-IDN-0002",
+      "result": "PASS",
+      "revision": "aaf8728467b7c31d997427db7a8c7c75af6c31521db9866674f8c5d5c5bbb9f2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0002",
+      "evidence_id": "BST-IDN-0002-P175-WWRG85M2-T04",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "All thirty-one current protected PKCS#12 host cases and the exact iOS 27.3 app-hosted interoperability case passed. Verified app, test and widget effective Keychain fixture identities.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "8c14c5c939687d8f0ae098092f5415a8d5408c2274a0e98dc1191e4e24ef9f5a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0017Tests.swift": "7fc72744672d688c37fe1f477484f6bc7c1e42de63e9eb8c23fa135f16b469a3",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "45162f73cdbff9e590c5de770a93504c6a30a1c56a36835b912a4c7a088a40f3",
+        "Packages/ByStoreInfrastructure/Package.swift": "07c7f257cba3bb1399b075c022dd0449f6090b00accfc523ffa5206e09542347",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/OpenSSLShim.c": "5c1bd3d63579e0fe2568f9eceeffa70f2bfc39a41b90ae2a8eee35da1a2561ff",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Sources/Signing/ProtectedPKCS12Codec.swift": "4c022409206ad0d771630855abecafb7533bc0c11a7fb6a61cdf1a9db9ac2c32",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTIDN0002Tests.swift": "0b27f873a1d65de8bb3d765dafa5bc464a48b1e6f1bb9b44cfdc44285d11ba84",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/generate-profiles.py": "b487574d8c5eb0bd6d666360f8b8dfb8b34f4a2e5a1af6a329bc2f9a70ad79d2",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/profile-sha256.txt": "a962238a2cef0f85e6534a75952aaf9b5ca24c8c8c3a3b12029b6eb3e9cc4651",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-cert.der": "1aec9e12ef0e7b73bbd4b4069d314178b4a11cf25ecc99a4bf2ded674429dcb9",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-key.pk8": "09a5487095656778dab7b4df7157e8b8dd3e68126915afc9cc55d3867d3dd305",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-pkcs12-vectors.json": "53dd14ebf79aac0211e09b3aa89ce112324a55f942a01ef4ae2585fe6c5b35d9",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/Info.plist": "ecf9a5b8707ae0e741ee9a007fbf1fb4723ed988290069c427ed33c704da96e3",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64/libcrypto.a": "35a4f32bb9f420c05168d198bee67971dbe29e62497d70cbb2235054218c9150",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64_x86_64-simulator/libcrypto.a": "347afabf2802082da91ca5e2b52a6ef774909b3903f7531a9d72fef47de1e8b4",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/macos-arm64_x86_64/libcrypto.a": "90b25a6d6b3a37c3b4c4b61602bb3219147d6fdfddd0ce7755141260a0a37c39",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/Integration/BSTIDN0002SimulatorTests.swift": "261ce2952c03546732e17b85045defac42e0d4090cf28abc292fb5d4bbb32800",
+        "docs/ARCHITECTURE.md": "70fb66d9bcf7ffef5f4e8e4acc95ddc0e774460f2e57bc3fe0ecda6eef085bda",
+        "docs/DECISIONS.md": "459568149a904ccd0ca037dbe64464fd7662c4538eebf1d79f2cffca99791cd9",
+        "scripts/build_openssl_xcframework.sh": "c4f306c169f896c0fc936022bb6fac5cf33a095dea1bfffcb7bd74c723bd4436",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0002/T04",
+          "scope": "c22d33863db752d88d2764a788709b5993319ecce6d04bbf5f1e7ff96f5e3ed6",
+          "generation": 57,
+          "requires": {
+            "BST-IDN-0001/T04": "BST-IDN-0001-P149-WWRG85M2-GUIDED-BST-IDN-0001-T04"
+          }
+        }
+      ]
+    },
+    "BST-IDN-0002-P175-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-IDN-0002",
+      "result": "PASS",
+      "revision": "aaf8728467b7c31d997427db7a8c7c75af6c31521db9866674f8c5d5c5bbb9f2",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0002",
+      "evidence_id": "BST-IDN-0002-P175-WWRG85M2-T06",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "All thirty-one current protected PKCS#12 host cases and the exact iOS 27.3 app-hosted interoperability case passed. Verified app, test and widget effective Keychain fixture identities.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "8c14c5c939687d8f0ae098092f5415a8d5408c2274a0e98dc1191e4e24ef9f5a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0017Tests.swift": "7fc72744672d688c37fe1f477484f6bc7c1e42de63e9eb8c23fa135f16b469a3",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "45162f73cdbff9e590c5de770a93504c6a30a1c56a36835b912a4c7a088a40f3",
+        "Packages/ByStoreInfrastructure/Package.swift": "07c7f257cba3bb1399b075c022dd0449f6090b00accfc523ffa5206e09542347",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/OpenSSLShim.c": "5c1bd3d63579e0fe2568f9eceeffa70f2bfc39a41b90ae2a8eee35da1a2561ff",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Sources/Signing/ProtectedPKCS12Codec.swift": "4c022409206ad0d771630855abecafb7533bc0c11a7fb6a61cdf1a9db9ac2c32",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTIDN0002Tests.swift": "0b27f873a1d65de8bb3d765dafa5bc464a48b1e6f1bb9b44cfdc44285d11ba84",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/generate-profiles.py": "b487574d8c5eb0bd6d666360f8b8dfb8b34f4a2e5a1af6a329bc2f9a70ad79d2",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/profile-sha256.txt": "a962238a2cef0f85e6534a75952aaf9b5ca24c8c8c3a3b12029b6eb3e9cc4651",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-cert.der": "1aec9e12ef0e7b73bbd4b4069d314178b4a11cf25ecc99a4bf2ded674429dcb9",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-key.pk8": "09a5487095656778dab7b4df7157e8b8dd3e68126915afc9cc55d3867d3dd305",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-pkcs12-vectors.json": "53dd14ebf79aac0211e09b3aa89ce112324a55f942a01ef4ae2585fe6c5b35d9",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/Info.plist": "ecf9a5b8707ae0e741ee9a007fbf1fb4723ed988290069c427ed33c704da96e3",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64/libcrypto.a": "35a4f32bb9f420c05168d198bee67971dbe29e62497d70cbb2235054218c9150",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64_x86_64-simulator/libcrypto.a": "347afabf2802082da91ca5e2b52a6ef774909b3903f7531a9d72fef47de1e8b4",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/macos-arm64_x86_64/libcrypto.a": "90b25a6d6b3a37c3b4c4b61602bb3219147d6fdfddd0ce7755141260a0a37c39",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/Integration/BSTIDN0002SimulatorTests.swift": "261ce2952c03546732e17b85045defac42e0d4090cf28abc292fb5d4bbb32800",
+        "docs/ARCHITECTURE.md": "70fb66d9bcf7ffef5f4e8e4acc95ddc0e774460f2e57bc3fe0ecda6eef085bda",
+        "docs/DECISIONS.md": "459568149a904ccd0ca037dbe64464fd7662c4538eebf1d79f2cffca99791cd9",
+        "scripts/build_openssl_xcframework.sh": "c4f306c169f896c0fc936022bb6fac5cf33a095dea1bfffcb7bd74c723bd4436",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0002/T06",
+          "scope": "f031d6fc95b74bbeb12b196da14742521362595bcb18dea314e13348660b0806",
+          "generation": 58,
+          "requires": {
+            "BST-IDN-0001/T06": "BST-IDN-0001-P149-WWRG85M2-GUIDED-BST-IDN-0001-T06"
+          }
+        }
+      ]
+    },
+    "BST-IDN-0002-P175-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-IDN-0002",
+      "result": "PASS",
+      "revision": "aaf8728467b7c31d997427db7a8c7c75af6c31521db9866674f8c5d5c5bbb9f2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0002",
+      "evidence_id": "BST-IDN-0002-P175-WWRG85M2-T15",
+      "method": "Current-source host XCTest, Apple requirement compiler, OpenSSL signed fixture and verification library, actual protected-file and confined archive readback, and generic iOS 15 builds. External and device authority remain unavailable.",
+      "observation": "All thirty-one current protected PKCS#12 host cases and the exact iOS 27.3 app-hosted interoperability case passed. Verified app, test and widget effective Keychain fixture identities.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "a428bda5bc17e5282956c22988d7e1c29f6da5f878637cf62b94c2b64e89fc03",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "8c14c5c939687d8f0ae098092f5415a8d5408c2274a0e98dc1191e4e24ef9f5a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "a4a38fa2f34176e890c869f585f2616fae8635f0643a7d4db92a2c752c13b493",
+        "Packages/ByStoreDomain/Tests/BSTIDN0017Tests.swift": "7fc72744672d688c37fe1f477484f6bc7c1e42de63e9eb8c23fa135f16b469a3",
+        "Packages/ByStoreDomain/Tests/BSTPST0009Tests.swift": "45162f73cdbff9e590c5de770a93504c6a30a1c56a36835b912a4c7a088a40f3",
+        "Packages/ByStoreInfrastructure/Package.swift": "07c7f257cba3bb1399b075c022dd0449f6090b00accfc523ffa5206e09542347",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/OpenSSLShim.c": "5c1bd3d63579e0fe2568f9eceeffa70f2bfc39a41b90ae2a8eee35da1a2561ff",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "ac5ff6882e3cf921f675c6ad7c8500c996ee79b5396599394e822ad86919d793",
+        "Packages/ByStoreInfrastructure/Sources/Signing/ProtectedPKCS12Codec.swift": "4c022409206ad0d771630855abecafb7533bc0c11a7fb6a61cdf1a9db9ac2c32",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTIDN0002Tests.swift": "0b27f873a1d65de8bb3d765dafa5bc464a48b1e6f1bb9b44cfdc44285d11ba84",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/generate-profiles.py": "b487574d8c5eb0bd6d666360f8b8dfb8b34f4a2e5a1af6a329bc2f9a70ad79d2",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/profile-sha256.txt": "a962238a2cef0f85e6534a75952aaf9b5ca24c8c8c3a3b12029b6eb3e9cc4651",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-cert.der": "1aec9e12ef0e7b73bbd4b4069d314178b4a11cf25ecc99a4bf2ded674429dcb9",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-key.pk8": "09a5487095656778dab7b4df7157e8b8dd3e68126915afc9cc55d3867d3dd305",
+        "Packages/ByStoreInfrastructure/Tests/Resources/BSTIDN0002/synthetic-pkcs12-vectors.json": "53dd14ebf79aac0211e09b3aa89ce112324a55f942a01ef4ae2585fe6c5b35d9",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/Info.plist": "ecf9a5b8707ae0e741ee9a007fbf1fb4723ed988290069c427ed33c704da96e3",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64/libcrypto.a": "35a4f32bb9f420c05168d198bee67971dbe29e62497d70cbb2235054218c9150",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/ios-arm64_x86_64-simulator/libcrypto.a": "347afabf2802082da91ca5e2b52a6ef774909b3903f7531a9d72fef47de1e8b4",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/libcrypto.xcframework/macos-arm64_x86_64/libcrypto.a": "90b25a6d6b3a37c3b4c4b61602bb3219147d6fdfddd0ce7755141260a0a37c39",
+        "THIRD_PARTY_NOTICES.md": "8fbc882e568f87c89c35096c4f1c4baf334accbb19c43bee06403366ab3efba1",
+        "Tests/Integration/BSTIDN0002SimulatorTests.swift": "261ce2952c03546732e17b85045defac42e0d4090cf28abc292fb5d4bbb32800",
+        "docs/ARCHITECTURE.md": "70fb66d9bcf7ffef5f4e8e4acc95ddc0e774460f2e57bc3fe0ecda6eef085bda",
+        "docs/DECISIONS.md": "459568149a904ccd0ca037dbe64464fd7662c4538eebf1d79f2cffca99791cd9",
+        "scripts/build_openssl_xcframework.sh": "c4f306c169f896c0fc936022bb6fac5cf33a095dea1bfffcb7bd74c723bd4436",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0002/T15",
+          "scope": "cb08c216fd6376d5b62ea4d06ba3b4c1116f8dba2fc6067f05a6ee8492c8c43f",
+          "generation": 57,
+          "requires": {
+            "BST-IDN-0001/T15": "BST-IDN-0001-P149-WWRG85M2-GUIDED-BST-IDN-0001-T15"
+          }
+        }
+      ]
     }
   },
   "version": 2
