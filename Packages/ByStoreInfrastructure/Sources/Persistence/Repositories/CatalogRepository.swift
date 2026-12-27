@@ -1,38 +1,6 @@
 @_spi(PrivateStore) import ByStoreDomain
 import Foundation
 
-/// A complete validated feed accepted together or left entirely unapplied.
-@_spi(PrivateStore)
-public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
-    public let revision: CatalogRevision
-    public let schemaDigest: SHA256Digest
-    public let applications: [SourceApplication]
-    public let releases: [ReleaseDescriptor]
-    public let validators: CatalogHTTPValidators?
-
-    public init(revision: CatalogRevision, schemaDigest: SHA256Digest, applications: [SourceApplication],
-                releases: [ReleaseDescriptor], validators: CatalogHTTPValidators? = nil) throws {
-        guard applications.count < OwnerMutationPlan.maximumMutations,
-              releases.count < OwnerMutationPlan.maximumMutations - applications.count,
-              Set(applications.map(\.key)).count == applications.count,
-              Set(applications.map(\.id)).count == applications.count,
-              Set(releases.map(\.key)).count == releases.count,
-              Set(releases.map(\.id)).count == releases.count,
-              applications.allSatisfy({ $0.revision == revision }) else { throw catalogFailure(.invalidInput) }
-        let appIDs = Dictionary(uniqueKeysWithValues: applications.map { ($0.key, $0.id) })
-        guard releases.allSatisfy({
-            $0.catalogRevision == revision && appIDs[$0.key.sourceApplication] == $0.sourceAppID
-        }) else { throw catalogFailure(.conflictingIdentity) }
-        self.revision = revision
-        self.schemaDigest = schemaDigest
-        self.applications = applications
-        self.releases = releases
-        self.validators = validators
-    }
-
-    public var debugDescription: String { "CatalogCorpus(<redacted>)" }
-}
-
 /// M09 supplies the validated catalog. M17 owns sqlite admission, record revisions and the
 /// commit ledger. A file remains M08-owned even when a distinct M09 record holds it.
 public actor CatalogRepository: SourceDiscoveryStore {
@@ -71,6 +39,21 @@ public actor CatalogRepository: SourceDiscoveryStore {
         let feed = try await registry().discovery
         guard try await revision(deadline: deadline) == expected else { throw catalogFailure(.staleGeneration) }
         return SourceDiscoverySnapshot(revision: expected, feed: feed)
+    }
+
+    /// Read the same registry used by admission, bound to one current installation revision.
+    @_spi(PrivateStore)
+    public func sourceAdmissionSnapshot(context: CatalogRequestContext) async throws
+        -> (revision: StoreRevision, registry: CatalogRegistryRecord) {
+        guard context.scope.appID == nil else { throw catalogFailure(.staleGeneration, context) }
+        try await check(context, source: nil)
+        let expected = try await revision(deadline: context.deadline)
+        let value = try await registry()
+        try await check(context, source: nil)
+        guard try await revision(deadline: context.deadline) == expected else {
+            throw catalogFailure(.staleGeneration, context)
+        }
+        return (expected, value)
     }
 
     public func commitDiscovery(_ feed: SourceDiscoveryFeed, replacing expected: StoreRevision,
@@ -116,7 +99,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
 
     @_spi(PrivateStore)
     public func add(_ id: SourceID, originalURL: URL, candidate: SourceCandidate, consent: SourceConsent,
-                    expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt {
+                    expected: StoreRevision, batchID: UUID, initialCorpus: CatalogCorpus? = nil) async throws -> CommitReceipt {
         let context = candidate.context
         try await check(context, source: id, allowUnassignedSource: true)
         guard try SourceURLIdentity(normalizing: originalURL) == candidate.requestIdentity else {
@@ -144,16 +127,29 @@ public actor CatalogRepository: SourceDiscoveryStore {
         }
         let entry = CatalogRegistryEntry(sourceID: id, identities: aliases, finalIdentity: candidate.finalIdentity)
         let nextRegistry = try updating(registry, with: entry)
+        let nextRevision = try successor(previous?.revision ?? 0, context)
+        var changes: [OwnerStoreMutation] = [.upsert(record(.registry(nextRegistry)))]
+        if let corpus = initialCorpus {
+            guard corpus.revision.sourceID == id, corpus.revision.sourceGeneration == context.sourceGeneration,
+                  corpus.revision.revision == nextRevision, corpus.revision.corpusDigest == candidate.revision,
+                  corpus.schemaDigest == candidate.schemaDigest else {
+                throw catalogFailure(.conflictingIdentity, context)
+            }
+            changes += try await corpusMutations(corpus, context: context)
+        }
         let next = try CatalogSourceRecord(installationID: installation.installationID, id: id,
             originalURL: originalURL, requested: candidate.requestIdentity, finalIdentity: candidate.finalIdentity,
             declaredGroup: candidate.declaredGroupID, trust: consent.trustChoice, decisionID: consent.decisionID,
             schemaDigest: candidate.schemaDigest, generation: context.sourceGeneration,
-            revision: successor(previous?.revision ?? 0, context), lastGood: nil)
+            revision: nextRevision, lastGood: initialCorpus?.revision,
+            applications: initialCorpus?.applications.map(\.key) ?? [], releases: initialCorpus?.releases.map(\.key) ?? [],
+            validators: initialCorpus?.validators)
+        changes.append(.upsert(record(.source(next))))
         try await check(context, source: id, allowUnassignedSource: true)
         try consent.validate(for: candidate, currentScope: context.scope, currentGenerations: context.generations,
             currentSourceGeneration: previous?.generation ?? context.sourceGeneration, at: clock.now())
-        return try await commit([.upsert(record(.registry(nextRegistry))), .upsert(record(.source(next)))],
-            expected: expected, observed: observed, context: context, batchID: batchID, deadline: consent.expiresAt)
+        return try await commit(changes, expected: expected, observed: observed, context: context,
+                                batchID: batchID, deadline: consent.expiresAt)
     }
 
     /// The caller has validated the complete candidate feed against the accepted source.
@@ -170,35 +166,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
         guard prior.revision == policy.expectedRevision,
               corpus.revision.revision == (try successor(prior.revision, context)),
               corpus.revision.sourceGeneration == prior.generation else { throw catalogFailure(.staleGeneration, context) }
-        var changes: [OwnerStoreMutation] = []
-        for app in corpus.applications {
-            try check(context.deadline)
-            try await validateApplication(app, context: context)
-            if let binding = try await stored(.applicationIdentity(app.id)) {
-                guard binding == .applicationIdentity(app.id, app.key) else {
-                    throw catalogFailure(.conflictingIdentity, context)
-                }
-            } else {
-                changes.append(.upsert(record(.applicationIdentity(app.id, app.key))))
-            }
-            changes.append(.upsert(record(.application(app))))
-        }
-        for release in corpus.releases {
-            try check(context.deadline)
-            if let existing = try await stored(.release(release.key)) {
-                guard case .release(let old) = existing, sameRelease(old, release) else {
-                    throw catalogFailure(.conflictingIdentity, context)
-                }
-            }
-            if let binding = try await stored(.releaseIdentity(release.id)) {
-                guard binding == .releaseIdentity(release.id, release.key) else {
-                    throw catalogFailure(.conflictingIdentity, context)
-                }
-            } else {
-                changes.append(.upsert(record(.releaseIdentity(release.id, release.key))))
-            }
-            changes.append(.upsert(record(.release(release))))
-        }
+        var changes = try await corpusMutations(corpus, context: context)
         let updated = try CatalogSourceRecord(installationID: prior.installationID, id: id,
             originalURL: prior.originalURL, requested: prior.requested, finalIdentity: prior.finalIdentity,
             declaredGroup: prior.declaredGroup, trust: prior.trust, decisionID: prior.decisionID,
@@ -398,6 +366,39 @@ public actor CatalogRepository: SourceDiscoveryStore {
               prior.historicalRecord == record(.cache(reference)) else { throw catalogFailure(.staleGeneration, context) }
         return try await commit([.remove(key, expectedRecordRevision: prior.recordRevision)], expected: expected,
             observed: observed, context: context, batchID: batchID, reference: reference, releasingCache: true)
+    }
+
+    private func corpusMutations(_ corpus: CatalogCorpus, context: CatalogRequestContext) async throws -> [OwnerStoreMutation] {
+        var changes: [OwnerStoreMutation] = []
+        for app in corpus.applications {
+            try check(context.deadline)
+            try await validateApplication(app, context: context)
+            if let binding = try await stored(.applicationIdentity(app.id)) {
+                guard binding == .applicationIdentity(app.id, app.key) else {
+                    throw catalogFailure(.conflictingIdentity, context)
+                }
+            } else {
+                changes.append(.upsert(record(.applicationIdentity(app.id, app.key))))
+            }
+            changes.append(.upsert(record(.application(app))))
+        }
+        for release in corpus.releases {
+            try check(context.deadline)
+            if let existing = try await stored(.release(release.key)) {
+                guard case .release(let old) = existing, sameRelease(old, release) else {
+                    throw catalogFailure(.conflictingIdentity, context)
+                }
+            }
+            if let binding = try await stored(.releaseIdentity(release.id)) {
+                guard binding == .releaseIdentity(release.id, release.key) else {
+                    throw catalogFailure(.conflictingIdentity, context)
+                }
+            } else {
+                changes.append(.upsert(record(.releaseIdentity(release.id, release.key))))
+            }
+            changes.append(.upsert(record(.release(release))))
+        }
+        return changes
     }
 
     private func validateApplication(_ app: SourceApplication, context: CatalogRequestContext) async throws {

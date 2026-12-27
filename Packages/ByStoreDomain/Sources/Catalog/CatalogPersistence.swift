@@ -134,6 +134,38 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
     public var debugDescription: String { description }
 }
 
+/// A complete validated feed accepted together or left entirely unapplied.
+@_spi(PrivateStore)
+public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
+    public let revision: CatalogRevision
+    public let schemaDigest: SHA256Digest
+    public let applications: [SourceApplication]
+    public let releases: [ReleaseDescriptor]
+    public let validators: CatalogHTTPValidators?
+
+    public init(revision: CatalogRevision, schemaDigest: SHA256Digest, applications: [SourceApplication],
+                releases: [ReleaseDescriptor], validators: CatalogHTTPValidators? = nil) throws {
+        guard applications.count < OwnerMutationPlan.maximumMutations,
+              releases.count < OwnerMutationPlan.maximumMutations - applications.count,
+              Set(applications.map(\.key)).count == applications.count,
+              Set(applications.map(\.id)).count == applications.count,
+              Set(releases.map(\.key)).count == releases.count,
+              Set(releases.map(\.id)).count == releases.count,
+              applications.allSatisfy({ $0.revision == revision }) else { throw catalogPersistenceFailure(.invalidInput) }
+        let appIDs = Dictionary(uniqueKeysWithValues: applications.map { ($0.key, $0.id) })
+        guard releases.allSatisfy({
+            $0.catalogRevision == revision && appIDs[$0.key.sourceApplication] == $0.sourceAppID
+        }) else { throw catalogPersistenceFailure(.conflictingIdentity) }
+        self.revision = revision
+        self.schemaDigest = schemaDigest
+        self.applications = applications
+        self.releases = releases
+        self.validators = validators
+    }
+
+    public var debugDescription: String { "CatalogCorpus(<redacted>)" }
+}
+
 /// The M09 holder is distinct from the M08 physical file owner. This is a durable
 /// reference to confirmed bytes and never restores the producing operation's lease.
 @_spi(PrivateStore)
