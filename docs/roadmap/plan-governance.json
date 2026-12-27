@@ -219835,6 +219835,87 @@
           "generation": 5
         }
       ]
+    },
+    "BST-ART-0015-P173-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0015",
+      "result": "PASS",
+      "revision": "b18844d89eaad409be72f8a383fc021a4c6a5e97e535d945143a709e820a5b79",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0015",
+      "evidence_id": "BST-ART-0015-P173-WWRG85M2-T05",
+      "method": "Pinned behavioral reference review, controlled host XCTest for extension graph and profile choice, and current protected acquisition, archive, metadata and plist integration regressions.",
+      "observation": "Eight current cases cover prompt/remove/keep/main-profile choices, exact attempt answers, nested and same-basename extensions, missing executable evidence, stale revisions and deadlines.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Signing/ExtensionGraphCustomizer.swift": "ee9b860dfef140774383038f96976845a8b1e0f13c23b1aac7b48e56c975283e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/AppExtensionPolicy.swift": "1c2d7ce10262b9e062d042b5a57b127be87744fcc3cc353c612b48e0b4c1a74c",
+        "Tests/Integration/BSTART0015Tests.swift": "41b5158560fb9e25eda09f94d8d988cbdb55585d33b2f6e091fa534d3b88ffea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0015/T05",
+          "scope": "e49a7b7f1c42ae7b3aa6e5fda56749e4db0420d8067581cdfb98231ad92bdb21",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0015-P173-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0015",
+      "result": "PASS",
+      "revision": "b18844d89eaad409be72f8a383fc021a4c6a5e97e535d945143a709e820a5b79",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0015",
+      "evidence_id": "BST-ART-0015-P173-WWRG85M2-T06",
+      "method": "Pinned behavioral reference review, controlled host XCTest for extension graph and profile choice, and current protected acquisition, archive, metadata and plist integration regressions.",
+      "observation": "The existing customization contract binds exact removal roots to the original graph and requires independent candidate readback. The same-basename and nested-resource cases preserve unrelated targets and the original protected artifact.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Signing/ExtensionGraphCustomizer.swift": "ee9b860dfef140774383038f96976845a8b1e0f13c23b1aac7b48e56c975283e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/AppExtensionPolicy.swift": "1c2d7ce10262b9e062d042b5a57b127be87744fcc3cc353c612b48e0b4c1a74c",
+        "Tests/Integration/BSTART0015Tests.swift": "41b5158560fb9e25eda09f94d8d988cbdb55585d33b2f6e091fa534d3b88ffea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0015/T06",
+          "scope": "2d31a4bd502153a2b2209fbe790704a73ba462ebdf00c08580e155334bcd991c",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0015-P173-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0015",
+      "result": "PASS",
+      "revision": "b18844d89eaad409be72f8a383fc021a4c6a5e97e535d945143a709e820a5b79",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0015",
+      "evidence_id": "BST-ART-0015-P173-WWRG85M2-T15",
+      "method": "Pinned behavioral reference review, controlled host XCTest for extension graph and profile choice, and current protected acquisition, archive, metadata and plist integration regressions.",
+      "observation": "Profile reuse remains a request for M07. A cancelled, stale or previously consumed answer cannot authorize a stage change. Missing executable evidence and changed graph or platform block delivery with redacted diagnostics.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Signing/ExtensionGraphCustomizer.swift": "ee9b860dfef140774383038f96976845a8b1e0f13c23b1aac7b48e56c975283e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/AppExtensionPolicy.swift": "1c2d7ce10262b9e062d042b5a57b127be87744fcc3cc353c612b48e0b4c1a74c",
+        "Tests/Integration/BSTART0015Tests.swift": "41b5158560fb9e25eda09f94d8d988cbdb55585d33b2f6e091fa534d3b88ffea"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0015/T15",
+          "scope": "427e831316d918f8ea730754758fc6a918097578767a87a8308b6798934ab476",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2

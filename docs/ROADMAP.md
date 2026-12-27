@@ -47,7 +47,7 @@ A later qualification gate can remain open after its implementation output is av
 <!-- BEGIN ROADMAP OVERVIEW -->
 The active sequence retains committed positions 001–042 and enrolls 398 issues.
 
-The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-ART-0015](roadmap/tasks-120-157.md#bst-art-0015) at 173.
+The first post-prefix issue is [BST-PST-0006](roadmap/tasks-274-313.md#bst-pst-0006) at 043, IMPLEMENTED / PASS. The first separately READY entry is [BST-ART-0016](roadmap/tasks-120-157.md#bst-art-0016) at 174.
 
 Terminal acceptance [BST-VAL-0043](roadmap/tasks-314-351.md#bst-val-0043) reaches all 397 preceding issues. The graph tracks exact deliverables and scope independently of execution, device, rights and release evidence.
 <!-- END ROADMAP OVERVIEW -->
