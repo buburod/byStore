@@ -13956,6 +13956,9 @@ private enum PrivateOwnerRecordCodec {
                 payload: try PrivatePersistenceKey.encode(PrivateInstalledApplicationPayload(value))
             )
         case .catalogApplication(let value):
+            guard value.category == nil, value.icon == nil else {
+                throw PrivateStoreFailure.make(.invalidInput)
+            }
             return try encoded(
                 ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
                 recordTypeCode: catalogApplicationRecordCode,
@@ -16041,6 +16044,10 @@ private struct PrivateCatalogOwnerPayload: Codable, Sendable {
     private let value: Value
     // Older registry payloads have no discovery observation.
     private let discovery: SourceDiscoveryFeed?
+    // App presentation fields are optional on the scoped owner row. Legacy app records
+    // retain their original payload and older scoped rows still decode without these fields.
+    private let applicationCategory: PrivateCatalogTextPayload?
+    private let applicationIcon: PrivateCatalogArtworkPayload?
 
     init(installation: InstallationID, record: CatalogOwnerRecord) {
         self.installation = installation
@@ -16048,6 +16055,13 @@ private struct PrivateCatalogOwnerPayload: Codable, Sendable {
             discovery = registry.discovery
         } else {
             discovery = nil
+        }
+        if case .application(let app) = record {
+            applicationCategory = app.category.map(PrivateCatalogTextPayload.init)
+            applicationIcon = app.icon.map(PrivateCatalogArtworkPayload.init)
+        } else {
+            applicationCategory = nil
+            applicationIcon = nil
         }
         switch record {
         case .registry(let registry): value = .registry(registry.entries.map(PrivateCatalogRegistryEntry.init))
@@ -16066,12 +16080,17 @@ private struct PrivateCatalogOwnerPayload: Codable, Sendable {
         if discovery != nil {
             guard case .registry = value else { throw StoreMigrationError.invalidSnapshot }
         }
+        if applicationCategory != nil || applicationIcon != nil {
+            guard case .application = value else { throw StoreMigrationError.invalidSnapshot }
+        }
         switch value {
         case .registry(let entries):
             record = try .registry(CatalogRegistryRecord(installationID: installation,
                 entries: entries.map { try $0.reconstruct() }, discovery: discovery))
         case .source(let source): record = try .source(source.reconstruct())
-        case .application(let app): record = try .application(app.reconstruct())
+        case .application(let app):
+            record = try .application(app.reconstruct(category: applicationCategory?.reconstruct(),
+                                                       icon: applicationIcon?.reconstruct()))
         case .applicationIdentity(let id, let key): record = .applicationIdentity(id, key)
         case .release(let release): record = try .release(release.reconstruct())
         case .releaseIdentity(let id, let key): record = .releaseIdentity(id, key)
@@ -16150,7 +16169,7 @@ private struct PrivateCatalogApplicationPayload: Codable, Sendable {
         marketplace = try container.decode(PrivateCatalogMarketplacePayload.self, forKey: PrivateStoreCodingKey("marketplace"))
     }
 
-    func reconstruct() throws -> SourceApplication {
+    func reconstruct(category: CatalogText? = nil, icon: CatalogArtwork? = nil) throws -> SourceApplication {
         try SourceApplication(
             id: id,
             key: key,
@@ -16164,6 +16183,8 @@ private struct PrivateCatalogApplicationPayload: Codable, Sendable {
             developer: try developer?.reconstruct(),
             subtitle: try subtitle?.reconstruct(),
             localizedDescription: try localizedDescription?.reconstruct(),
+            category: category,
+            icon: icon,
             websiteURL: websiteURL,
             permissions: try permissions.map { try $0.reconstruct() },
             screenshots: try screenshots.map { try $0.reconstruct() },

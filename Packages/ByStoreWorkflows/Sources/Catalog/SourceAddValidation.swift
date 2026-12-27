@@ -229,6 +229,7 @@ public struct SourceAddValidation: Sendable {
             let news = feed.news.filter { $0.appBundleID == app.bundleID }.map(\.item)
             applications.append(try SourceApplication(id: id, key: key, revision: revision, name: app.name,
                 developer: app.developer, subtitle: app.subtitle, localizedDescription: app.summary,
+                category: app.category, icon: app.icon,
                 permissions: app.entitlements + app.privacy, screenshots: app.screenshots.map(\.artwork), news: news,
                 marketplace: CatalogMarketplaceMetadata(isMarketplace: app.marketplaceID != nil)))
             guard app.containsIOSMetadata else { continue }

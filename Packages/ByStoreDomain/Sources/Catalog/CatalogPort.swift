@@ -900,6 +900,8 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
     public let developer: CatalogText?
     public let subtitle: CatalogText?
     public let localizedDescription: CatalogText?
+    public let category: CatalogText?
+    public let icon: CatalogArtwork?
     public let websiteURL: URL?
     public let permissions: [CatalogPermission]
     public let screenshots: [CatalogArtwork]
@@ -916,6 +918,8 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
         developer: CatalogText? = nil,
         subtitle: CatalogText? = nil,
         localizedDescription: CatalogText? = nil,
+        category: CatalogText? = nil,
+        icon: CatalogArtwork? = nil,
         websiteURL: URL? = nil,
         permissions: [CatalogPermission] = [],
         screenshots: [CatalogArtwork] = [],
@@ -936,6 +940,8 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
                   developer: developer,
                   subtitle: subtitle,
                   localizedDescription: localizedDescription,
+                  category: category,
+                  icon: icon,
                   permissions: permissions,
                   news: news
               ) <= 8 * 1_024 * 1_024 else {
@@ -951,6 +957,8 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
         self.developer = developer
         self.subtitle = subtitle
         self.localizedDescription = localizedDescription
+        self.category = category
+        self.icon = icon
         self.websiteURL = websiteURL
         self.permissions = permissions
         self.screenshots = screenshots
@@ -965,6 +973,8 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
         developer: CatalogText?,
         subtitle: CatalogText?,
         localizedDescription: CatalogText?,
+        category: CatalogText?,
+        icon: CatalogArtwork?,
         permissions: [CatalogPermission],
         news: [CatalogNewsItem]
     ) -> Int {
@@ -972,6 +982,9 @@ public struct SourceApplication: Hashable, Sendable, CustomStringConvertible, Cu
         count += developer?.value.utf8.count ?? 0
         count += subtitle?.value.utf8.count ?? 0
         count += localizedDescription?.value.utf8.count ?? 0
+        count += category?.value.utf8.count ?? 0
+        count += icon?.url.absoluteString.utf8.count ?? 0
+        count += icon?.accessibilityLabel?.value.utf8.count ?? 0
         count += permissions.reduce(0) { $0 + $1.identifier.value.utf8.count + ($1.explanation?.value.utf8.count ?? 0) }
         count += news.reduce(0) { $0 + $1.identifier.value.utf8.count + $1.title.value.utf8.count + $1.body.value.utf8.count }
         return count
