@@ -203,9 +203,8 @@ private struct InspectionInventory: Sendable {
         }
         guard let fields = declared[mainPath.rawValue] else { throw InspectionReadError.malformed }
         let platform = try fields.platform()
-        let id = try ByStoreDomain.SHA256Digest(bytes: Data(SHA256.hash(data:
-            Data(("byStore bundle manifest v1\n" + input.artifact.id.kind.rawValue + "\n").utf8) + input.artifact.id.digest.digest.bytes)))
-        let manifest = try BundleManifest(id: .init(digest: id), artifactID: input.artifact.id, revision: 1,
+        let id = try artifactManifestID(kind: input.artifact.id.kind.rawValue, digest: input.artifact.id.digest.digest)
+        let manifest = try BundleManifest(id: id, artifactID: input.artifact.id, revision: 1,
             originalMainBundleID: fields.id, targets: targets, platform: platform,
             minimumOSVersion: fields.minimumOSVersion, expandedByteCount: expanded)
         return try BundleMetadata(manifest: manifest, version: fields.version, build: fields.build)
@@ -325,4 +324,10 @@ private func inspectionFailure(_ input: ArtifactLease, _ code: FailureCode) -> F
     Failure(classification: .init(domain: code == .integrityFailure ? .security : code == .deadlineExceeded ? .cancellation : .artifact, code: code, phase: .inspected,
         retry: .never, effectCertainty: .unavailable, recoveryAction: .none),
         operationID: input.operation.operationID, attemptID: input.operation.attemptID, scope: input.scope)
+}
+
+
+func artifactManifestID(kind: String, digest: ByStoreDomain.SHA256Digest) throws -> ManifestID {
+    try ManifestID(digest: ByStoreDomain.SHA256Digest(bytes: Data(SHA256.hash(data:
+        Data(("byStore bundle manifest v1\n" + kind + "\n").utf8) + digest.bytes))))
 }

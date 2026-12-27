@@ -76,7 +76,7 @@ final class SignedBundleFiles {
         }
     }
 
-    private func withFile<T>(_ path: String, _ body: (Int32) throws -> T) throws -> T {
+    func withFile<T>(_ path: String, _ body: (Int32) throws -> T) throws -> T {
         guard case .regular(let size, let device, let inode)? = items[path] else { throw SignedOutputError.changed }
         let parts = path.split(separator: "/")
         guard let name = parts.last else { throw SignedOutputError.malformed }

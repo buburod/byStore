@@ -220468,6 +220468,444 @@
           }
         }
       ]
+    },
+    "BST-ART-0005-P176-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "23eb0a2c5927a40cc90a89b7f762dae6fd862077b5e395425eb51a9d938d27c4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-P176-WWRG85M2-T05",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "Ten signing transaction cases passed, including child-before-parent order, missing owner inspection or resource, escaping links, profile mismatch, stale owner context, driver failure, cancellation, invalid verification and uncertain commit.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "06879c62db6cf3535355fdc4515c298125dbbf1b6cb0fa37a786bb281842970e",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "9a9a4ac0af4dc47c63688c631d0e5c2bac78e44d5dd9586c00493fe194c5626f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "dc777ecdc54446a723f94466cae03ee42958ce580eaf69e625b15e478c2f9cde",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T05",
+          "scope": "a75cc8eb5068ed70249265e841335cc334db0d9eac5b4b99fea7e7a2009cad33",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0005-P176-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "23eb0a2c5927a40cc90a89b7f762dae6fd862077b5e395425eb51a9d938d27c4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-P176-WWRG85M2-T06",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "The existing Mach-O layout primitive and controlled OpenSSL engine signed a nested fixture. The exact protected stage was independently verified before promotion and committed through M17. Last-good original readback and current durable signed metadata were asserted.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "06879c62db6cf3535355fdc4515c298125dbbf1b6cb0fa37a786bb281842970e",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "9a9a4ac0af4dc47c63688c631d0e5c2bac78e44d5dd9586c00493fe194c5626f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "dc777ecdc54446a723f94466cae03ee42958ce580eaf69e625b15e478c2f9cde",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T06",
+          "scope": "39d5e2eb86e6de95c33bd6051b799e98515722d1869d2a00582726417a840ccd",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0005-P176-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "23eb0a2c5927a40cc90a89b7f762dae6fd862077b5e395425eb51a9d938d27c4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-P176-WWRG85M2-T15",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "M06 lease and M07 target/profile matching are mandatory. Cancellation drains the target driver; local verification failure leaves no promoted output. An uncertain commit preserves the original and produces an explicit reconciliation failure.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "06879c62db6cf3535355fdc4515c298125dbbf1b6cb0fa37a786bb281842970e",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "9a9a4ac0af4dc47c63688c631d0e5c2bac78e44d5dd9586c00493fe194c5626f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "dc777ecdc54446a723f94466cae03ee42958ce580eaf69e625b15e478c2f9cde",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T15",
+          "scope": "2e128084d17c245ae5d53551990612e6a8d8d55a4494462fc3d10fd9f990cecb",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0006-P176-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0006",
+      "result": "PASS",
+      "revision": "b506004d5d5c93f6e4cceb5ba47bbd626086b8266de9eb015e05cd711fe47621",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0006",
+      "evidence_id": "BST-ART-0006-P176-WWRG85M2-T05",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All twelve signature verifier cases passed on the shared descriptor-relative reader and the current protected candidate handoff. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CodeSignatureCMS.c": "ddef536cb218d4bb9f3c548171b5cc048da1f5c17ff4ba4c3483e52c8bc70191",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CodeSignatureCMS.h": "abd11a6ba11b26bf17df38ea865c9f5c79c4bd2f181f6a16cf5b4db5f7ebb900",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedExecutable.swift": "a51dad190679729bf9ab25edd630c9cf8c99a290df64eaf22a9c3da74babad57",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedPolicyAssertions.swift": "0553728d44ad631612d341896ccc60469404e3bfd20b1b5eed2d07f8768aa7b7",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0006/T05",
+          "scope": "e108f37a8bc2902eb9c9067464e8794d5d0bd85d359fb88b0be8d9e5d487b9f1",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0006-P176-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0006",
+      "result": "PASS",
+      "revision": "b506004d5d5c93f6e4cceb5ba47bbd626086b8266de9eb015e05cd711fe47621",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0006",
+      "evidence_id": "BST-ART-0006-P176-WWRG85M2-T06",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All twelve signature verifier cases passed on the shared descriptor-relative reader and the current protected candidate handoff. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CodeSignatureCMS.c": "ddef536cb218d4bb9f3c548171b5cc048da1f5c17ff4ba4c3483e52c8bc70191",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CodeSignatureCMS.h": "abd11a6ba11b26bf17df38ea865c9f5c79c4bd2f181f6a16cf5b4db5f7ebb900",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedExecutable.swift": "a51dad190679729bf9ab25edd630c9cf8c99a290df64eaf22a9c3da74babad57",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedPolicyAssertions.swift": "0553728d44ad631612d341896ccc60469404e3bfd20b1b5eed2d07f8768aa7b7",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0006/T06",
+          "scope": "cfedc1d6e3268345c5e3c8953ec7e8fa7a58c3e6668fa7e41ff45cb315b566e6",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0006-P176-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0006",
+      "result": "PASS",
+      "revision": "b506004d5d5c93f6e4cceb5ba47bbd626086b8266de9eb015e05cd711fe47621",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0006",
+      "evidence_id": "BST-ART-0006-P176-WWRG85M2-T15",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All twelve signature verifier cases passed on the shared descriptor-relative reader and the current protected candidate handoff. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CodeSignatureCMS.c": "ddef536cb218d4bb9f3c548171b5cc048da1f5c17ff4ba4c3483e52c8bc70191",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CodeSignatureCMS.h": "abd11a6ba11b26bf17df38ea865c9f5c79c4bd2f181f6a16cf5b4db5f7ebb900",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "8fcf753efd28a5414616d5c6b564172169000b675004cf6a00150bfe66af2d1f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedExecutable.swift": "a51dad190679729bf9ab25edd630c9cf8c99a290df64eaf22a9c3da74babad57",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedPolicyAssertions.swift": "0553728d44ad631612d341896ccc60469404e3bfd20b1b5eed2d07f8768aa7b7",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0006/T15",
+          "scope": "bd6f033bde45181c02d016b4527ceb4d8a02bac81102cc22f8bc486276dedba3",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0008-P176-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "c18f80d59e6f68841d319639661cc3271cd2505ceaf793b275b160b4f0e513cf",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P176-WWRG85M2-T05",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All eleven current IPA and app-directory acquisition cases passed with the same M17 byte lender. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T05",
+          "scope": "1c28e8c64a5a3b33b8b26355bb9fb990806025b58f8605512492e7e1ff55e0c9",
+          "generation": 3
+        }
+      ]
+    },
+    "BST-ART-0008-P176-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "c18f80d59e6f68841d319639661cc3271cd2505ceaf793b275b160b4f0e513cf",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P176-WWRG85M2-T06",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All eleven current IPA and app-directory acquisition cases passed with the same M17 byte lender. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T06",
+          "scope": "687ad917f91f90051ce31cd0e4ea713a37446f4961370356cf79c9e1f25eabe2",
+          "generation": 3
+        }
+      ]
+    },
+    "BST-ART-0008-P176-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "c18f80d59e6f68841d319639661cc3271cd2505ceaf793b275b160b4f0e513cf",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P176-WWRG85M2-T15",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All eleven current IPA and app-directory acquisition cases passed with the same M17 byte lender. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T15",
+          "scope": "2aa45ff12a44f66b9b156841f120bc8906e343880bc47e55bc4e12ff4ad22691",
+          "generation": 3
+        }
+      ]
+    },
+    "BST-ART-0009-P176-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0009",
+      "result": "PASS",
+      "revision": "d29cc84ee518c8a40977d5690d11c6de291985375167708684d399f47289c3bb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0009",
+      "evidence_id": "BST-ART-0009-P176-WWRG85M2-T05",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All ten current dependency download cases passed with the same M17 byte lender. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaDeclaredDependencyDownload.swift": "35dd2b080172e7c10037cb5f3d55b2ea94605a341541102ce80ddb544dbdd199",
+        "Tests/Integration/BSTART0009Tests.swift": "62f714b8602c3e9d18314c616134ff8a613cb8a16e5638eaa62e426ca9e02dd2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0009/T05",
+          "scope": "2961f7b031bc0a75bb07e75314a362ce1325d63ff5005f3ff95118ba9a5289e7",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0009-P176-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0009",
+      "result": "PASS",
+      "revision": "d29cc84ee518c8a40977d5690d11c6de291985375167708684d399f47289c3bb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0009",
+      "evidence_id": "BST-ART-0009-P176-WWRG85M2-T06",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All ten current dependency download cases passed with the same M17 byte lender. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaDeclaredDependencyDownload.swift": "35dd2b080172e7c10037cb5f3d55b2ea94605a341541102ce80ddb544dbdd199",
+        "Tests/Integration/BSTART0009Tests.swift": "62f714b8602c3e9d18314c616134ff8a613cb8a16e5638eaa62e426ca9e02dd2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0009/T06",
+          "scope": "f8ab3cc6abc6b33f4636c94b6fb83d7f7232205006079bd29842ba418fe155c8",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0009-P176-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0009",
+      "result": "PASS",
+      "revision": "d29cc84ee518c8a40977d5690d11c6de291985375167708684d399f47289c3bb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0009",
+      "evidence_id": "BST-ART-0009-P176-WWRG85M2-T15",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All ten current dependency download cases passed with the same M17 byte lender. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "8f458957dca3582fe91941ff8dc3abd53a72bd3446d68c26e71f96660633732e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaDeclaredDependencyDownload.swift": "35dd2b080172e7c10037cb5f3d55b2ea94605a341541102ce80ddb544dbdd199",
+        "Tests/Integration/BSTART0009Tests.swift": "62f714b8602c3e9d18314c616134ff8a613cb8a16e5638eaa62e426ca9e02dd2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0009/T15",
+          "scope": "2292928a7ab6a6e6fe19469c600b37b5439114aa144f3973c68cdc59678b3c27",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0010-P176-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "434d2eb266153eb79d0e2c99430b56dcee67e5ce1b30990d328028d15a897ed7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-P176-WWRG85M2-T05",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All nine current metadata inspection cases passed using the same canonical ManifestID calculation. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "06879c62db6cf3535355fdc4515c298125dbbf1b6cb0fa37a786bb281842970e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T05",
+          "scope": "eae60d77a725466612150d7c9873603e987291c7a4a176f3fb7880d7783dac08",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0010-P176-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "434d2eb266153eb79d0e2c99430b56dcee67e5ce1b30990d328028d15a897ed7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-P176-WWRG85M2-T06",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All nine current metadata inspection cases passed using the same canonical ManifestID calculation. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "06879c62db6cf3535355fdc4515c298125dbbf1b6cb0fa37a786bb281842970e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T06",
+          "scope": "969b38922cefbe2f06849febdae1f52e75c2ded5837ba105f86c9a467e0fdd80",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0010-P176-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "434d2eb266153eb79d0e2c99430b56dcee67e5ce1b30990d328028d15a897ed7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-P176-WWRG85M2-T15",
+      "method": "Current-source host XCTest using existing Mach-O layout primitives, pinned functional sources, a controlled synthetic cryptographic driver, a real protected file stage and owner repository, and unsigned generic iOS 15 builds.",
+      "observation": "All nine current metadata inspection cases passed using the same canonical ManifestID calculation. Current owner-store, archive, Workflows and both generic build regressions passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "06879c62db6cf3535355fdc4515c298125dbbf1b6cb0fa37a786bb281842970e",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T15",
+          "scope": "f4462aaf1902fec16f4db68a5d77203a548a9651fadaf76e71bbf5dd91ca190c",
+          "generation": 2
+        }
+      ]
     }
   },
   "version": 2

@@ -9,7 +9,7 @@ import ZIPFoundation
 @MainActor
 final class BSTART0006Tests: XCTestCase {
     func testIndependentVerificationWithNestedCodeDoesNotClaimExternalTrust() throws {
-        let fixture = try VerificationFixture(nested: true)
+        let fixture = try SignedVerificationFixture(nested: true)
         defer { fixture.remove() }
         let report = try fixture.report()
         XCTAssertTrue(report.satisfiesPolicy)
@@ -27,7 +27,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testEachExecutablePageIsBoundToCodeDirectory() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         for position in [1024, 6144] {
             var changed = fixture.executable
@@ -38,7 +38,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testResourceChangeExtraAndMissingResourceFailExactSeal() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         try fixture.write(Data([77]), at: "Art.png")
         assertFailure(.resources, try fixture.report())
@@ -51,7 +51,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testInfoPlistAndResourceSealHaveIndependentSpecialSlots() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         let modified = try PropertyListSerialization.data(fromPropertyList: [
             "CFBundleIdentifier": fixture.identifier, "CFBundleExecutable": "Demo", "Title": "private-sentinel change"
@@ -67,7 +67,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testXMLEntitlementsAndDEREntitlementsFailIndependently() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         for slot in [5, 7] {
             var altered = fixture.executable
@@ -81,7 +81,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testRequirementFromSystemCompilerIsCheckedAgainstExactTarget() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         var altered = fixture.executable
         let range = try XCTUnwrap(fixture.blobs[2])
@@ -93,7 +93,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testCMSRejectsChangedContentSignatureAndUnexpectedSigner() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         var altered = fixture.executable
         let cms = try XCTUnwrap(fixture.blobs[0x10000])
@@ -112,7 +112,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testEmbeddedProfileMustMatchTheFrozenBytesAndCurrentSubject() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         var bytes = fixture.profile
         bytes[bytes.count - 1] ^= 1
@@ -123,7 +123,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testVersionedFrameworkResourcesAndAliasesBindToTheSignedVersion() throws {
-        let fixture = try VerificationFixture(nested: true, versioned: true)
+        let fixture = try SignedVerificationFixture(nested: true, versioned: true)
         defer { fixture.remove() }
         XCTAssertTrue(try fixture.report().satisfiesPolicy)
         let alias = fixture.url("Frameworks/Child.framework/Versions/Current")
@@ -133,7 +133,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testNestedResourceAndUnexpectedCodeAreBothChecked() throws {
-        let fixture = try VerificationFixture(nested: true)
+        let fixture = try SignedVerificationFixture(nested: true)
         defer { fixture.remove() }
         try fixture.write(Data([1]), at: "Frameworks/Child.framework/Art.png")
         assertFailure(.resources, try fixture.report())
@@ -143,7 +143,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testCancellationAndDeadlineNeverPublishPartialEvidence() throws {
-        let fixture = try VerificationFixture()
+        let fixture = try SignedVerificationFixture()
         defer { fixture.remove() }
         for code in [FailureCode.cancelled, .deadlineExceeded] {
             var reads = 0
@@ -159,7 +159,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 
     func testProtectedArchiveDeliveryRevalidatesCurrentOwnerAfterVerification() async throws {
-        let signed = try VerificationFixture()
+        let signed = try SignedVerificationFixture()
         defer { signed.remove() }
         let storage = try ArtifactRepositoryFixture(teamScoped: true)
         defer { storage.cleanup() }
@@ -226,7 +226,7 @@ final class BSTART0006Tests: XCTestCase {
     }
 }
 
-private struct VerificationFixture {
+struct SignedVerificationFixture {
     let team = "FIXTUREM08"
     let identifier = "org.example.private-sentinel"
     let root: URL
@@ -404,7 +404,7 @@ private actor ScriptedVerificationContext {
     }
 }
 
-private struct FixtureCMS {
+struct FixtureCMS: Sendable {
     let root: URL
     let team: String
 
@@ -415,6 +415,11 @@ private struct FixtureCMS {
             "-days", "1", "-subj", "/CN=byStore Test Verification/OU=" + team,
             "-keyout", "fixture-key.pem", "-out", "fixture-certificate.pem"])
         try run("/usr/bin/openssl", ["x509", "-in", "fixture-certificate.pem", "-outform", "DER", "-out", "fixture-certificate.der"])
+    }
+
+    init(existing root: URL, team: String) {
+        self.root = root
+        self.team = team
     }
 
     func sign(_ bytes: Data, detached: Bool) throws -> Data {
@@ -428,7 +433,7 @@ private struct FixtureCMS {
 
     /// The fixture uses an inert Mach-O layout vector. The native requirement compiler
     /// and OpenSSL CLI generate independent blobs for the verifier to consume.
-    func executable(identifier: String, info: Data, seal: Data, withEntitlements: Bool, fileType: UInt32 = 2)
+    func executable(identifier: String, info: Data, seal: Data, withEntitlements: Bool, fileType: UInt32 = 2, preparedPages: Data? = nil)
         throws -> (bytes: Data, ranges: [Int: Range<Int>], cdhash: Data) {
         let requirementText = "identifier \"" + identifier + "\" and anchor apple generic and certificate leaf[subject.OU] = \"" + team + "\""
         try run("/usr/bin/csreq", ["-r", "=" + requirementText, "-b", "requirement.bin"])
@@ -453,6 +458,10 @@ private struct FixtureCMS {
         pages.append(segment("__LINKEDIT", offset: UInt32(codeLength), size: UInt32(reservation), protection: 1))
         pages.append(le(0x1d) + le(16) + le(UInt32(codeLength)) + le(UInt32(reservation)))
         pages.append(Data(repeating: 11, count: codeLength - pages.count))
+        if let preparedPages {
+            guard preparedPages.count == codeLength else { throw CocoaError(.fileReadCorruptFile) }
+            pages = preparedPages
+        }
         let identifierBytes = Data(identifier.utf8) + Data([0])
         let teamBytes = Data(team.utf8) + Data([0])
         let special = (1...7).reversed().reduce(into: Data()) { data, slot in

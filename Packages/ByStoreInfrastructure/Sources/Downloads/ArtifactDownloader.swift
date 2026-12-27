@@ -18,13 +18,13 @@ public final class ArtifactAcquisitionSources: ProtectedFileSourceAccess, @unche
 
     public init(other: (any ProtectedFileSourceAccess)? = nil) { self.other = other }
 
-    fileprivate func register(_ artifact: ArtifactRef, authorization: FileScope, writer: ArchiveStageWriter) {
+    func register(_ artifact: ArtifactRef, authorization: FileScope, writer: ArchiveStageWriter) {
         lock.withLock {
             entries[artifact.storageReferenceID] = Entry(artifact: artifact, authorization: authorization, writer: writer)
         }
     }
 
-    fileprivate func release(_ artifact: ArtifactRef) {
+    func release(_ artifact: ArtifactRef) {
         lock.withLock { _ = entries.removeValue(forKey: artifact.storageReferenceID) }
     }
 
