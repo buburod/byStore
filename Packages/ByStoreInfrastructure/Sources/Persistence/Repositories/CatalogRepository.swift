@@ -253,6 +253,18 @@ public actor CatalogRepository: SourceDiscoveryStore {
     }
 
     public func releases(_ query: ReleaseQuery) async throws -> [ReleaseDescriptor] {
+        let releases = try await readReleases(query, compatibleOnly: true)
+        return Array(releases.sorted(by: ReleaseDescriptor.precedesInFeed).prefix(Int(query.limit)))
+    }
+
+    /// The bounded corpus supplies incompatible releases for version history and fallback display.
+    /// The presentation applies the query's display limit after finding the latest compatible row.
+    @_spi(PrivateStore)
+    public func releaseHistory(_ query: ReleaseQuery) async throws -> [ReleaseDescriptor] {
+        try await readReleases(query, compatibleOnly: false)
+    }
+
+    private func readReleases(_ query: ReleaseQuery, compatibleOnly: Bool) async throws -> [ReleaseDescriptor] {
         let id = query.sourceApplication.sourceID
         let context = query.context
         try await check(context, source: id)
@@ -266,12 +278,10 @@ public actor CatalogRepository: SourceDiscoveryStore {
             guard case .release(let release)? = try await stored(.release(key)), release.catalogRevision == source.lastGood else {
                 throw catalogFailure(.integrityFailure, context)
             }
-            if release.operatingSystems.contains(query.targetOS) { result.append(release) }
+            if !compatibleOnly || release.operatingSystems.contains(query.targetOS) { result.append(release) }
         }
         try await finishRead(observed, context, source: id, generation: source.generation)
-        return Array(result.sorted {
-            ($0.feedOrder, $0.id.rawValue.uuidString) < ($1.feedOrder, $1.id.rawValue.uuidString)
-        }.prefix(Int(query.limit)))
+        return result
     }
 
     /// Freeze a selection by operation and attempt before handing it to acquisition.

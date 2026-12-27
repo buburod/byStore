@@ -15981,6 +15981,7 @@ private struct PrivateCatalogReleasePayload: Codable, Sendable {
     let systems: PrivateCatalogOSRangePayload
     let feedOrder: UInt32
     let publishedAt: Date?
+    let notes: PrivateCatalogTextPayload?
 
     init(_ value: ReleaseDescriptor) {
         id = value.id
@@ -15993,6 +15994,7 @@ private struct PrivateCatalogReleasePayload: Codable, Sendable {
         systems = PrivateCatalogOSRangePayload(value.operatingSystems)
         feedOrder = value.feedOrder
         publishedAt = value.publishedAt
+        notes = value.notes.map(PrivateCatalogTextPayload.init)
     }
 
     func reconstruct() throws -> ReleaseDescriptor {
@@ -16000,7 +16002,7 @@ private struct PrivateCatalogReleasePayload: Codable, Sendable {
             track: key.trackID, version: key.version, build: key.build, platform: key.platform,
             descriptorDigest: key.artifactDescriptorDigest, catalogRevision: revision.reconstruct(), artifactURL: url,
             contentDigest: digest, expectedByteCount: byteCount, operatingSystems: systems.reconstruct(),
-            feedOrder: feedOrder, publishedAt: publishedAt)
+            feedOrder: feedOrder, publishedAt: publishedAt, notes: notes?.reconstruct())
     }
 }
 

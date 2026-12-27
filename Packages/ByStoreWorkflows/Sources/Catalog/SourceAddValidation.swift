@@ -238,7 +238,8 @@ public struct SourceAddValidation: Sendable {
                     track: release.track, version: release.version, build: release.build, platform: ReleasePlatformID("ios"),
                     descriptorDigest: release.descriptorDigest, catalogRevision: revision, artifactURL: release.downloadURL,
                     contentDigest: release.contentDigest, expectedByteCount: release.byteCount,
-                    operatingSystems: release.operatingSystems, feedOrder: UInt32(index), publishedAt: release.date))
+                    operatingSystems: release.operatingSystems, feedOrder: UInt32(index), publishedAt: release.date,
+                    notes: release.notes))
             }
         }
         return try CatalogCorpus(revision: revision, schemaDigest: schema, applications: applications,

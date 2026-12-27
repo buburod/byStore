@@ -1107,6 +1107,7 @@ public struct ReleaseDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
     public let operatingSystems: CatalogOSRange
     public let feedOrder: UInt32
     public let publishedAt: Date?
+    public let notes: CatalogText?
 
     public init(
         id: ReleaseID,
@@ -1123,7 +1124,8 @@ public struct ReleaseDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         expectedByteCount: UInt64?,
         operatingSystems: CatalogOSRange,
         feedOrder: UInt32,
-        publishedAt: Date? = nil
+        publishedAt: Date? = nil,
+        notes: CatalogText? = nil
     ) throws {
         guard sourceApplication.sourceID == catalogRevision.sourceID,
               catalogBundleIdentifierIsValid(sourceApplication.originalBundleID.rawValue),
@@ -1152,6 +1154,11 @@ public struct ReleaseDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         self.operatingSystems = operatingSystems
         self.feedOrder = feedOrder
         self.publishedAt = publishedAt
+        self.notes = notes
+    }
+
+    public static func precedesInFeed(_ first: Self, _ second: Self) -> Bool {
+        (first.feedOrder, first.id.rawValue.uuidString) < (second.feedOrder, second.id.rawValue.uuidString)
     }
 
     public func select(for target: TargetCompatibility, at now: MonotonicInstant) throws -> AcquisitionSpec {
