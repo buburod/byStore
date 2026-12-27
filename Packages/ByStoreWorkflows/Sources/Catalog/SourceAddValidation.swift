@@ -105,15 +105,9 @@ public struct SourceAddValidation: Sendable {
             throw sourceAdmissionFailure(.transportFailure, context)
         }
         try check(context)
-        let final = try SourceURLIdentity(normalizing: response.finalURL)
-        guard response.redirects.count <= Int(policy.redirectLimit) else {
-            throw sourceAdmissionFailure(.invalidInput, context)
-        }
+        let final = try validatedCatalogFeedRoute(requested: requested, finalURL: response.finalURL,
+            redirects: response.redirects, policy: policy)
         let identities = [requested] + response.redirects.map(\.to)
-        guard Set(identities.map(\.normalizedURL)).count == identities.count,
-              response.redirects.allSatisfy({ safeRedirect($0) }) else {
-            throw sourceAdmissionFailure(.invalidInput, context)
-        }
         let decoded = try LegacyAndModernSourceFormats.decode(response.data, input: input, policy: policy, clock: clock)
         let schema = try LegacyAndModernSourceFormats.digest(Data(String(decoded.schemaVersion).utf8))
         let candidate = try SourceCandidate(id: UUID(), revision: decoded.payloadDigest, requestIdentity: requested,
@@ -122,8 +116,11 @@ public struct SourceAddValidation: Sendable {
         let latest = try await current(context)
         try validateAvailability(identities, sourceID: sourceID, registry: latest.registry, context: context)
         guard latest.revision == baseline.revision else { throw sourceAdmissionFailure(.staleGeneration, context) }
-        let corpus = try Self.initialCorpus(decoded, sourceID: sourceID, schema: schema,
-                                           validators: policy.responseCachingDisabled ? nil : response.validators)
+        let revision = CatalogRevision(sourceID: sourceID, revision: 1, sourceGeneration: context.sourceGeneration,
+            corpusDigest: decoded.payloadDigest)
+        let corpus = try Self.projectCorpus(decoded, revision: revision, schema: schema,
+                                           validators: policy.responseCachingDisabled ? nil : response.validators,
+                                           maximumEntries: (OwnerMutationPlan.maximumMutations - 2) / 2)
         try check(context)
         return ValidatedSourceAddition(candidate: candidate, sourceID: sourceID, feed: decoded,
                                        originalURL: input.url, corpus: corpus, expected: baseline.revision)
@@ -188,13 +185,6 @@ public struct SourceAddValidation: Sendable {
         }) else { throw sourceAdmissionFailure(.duplicateIdentity, context) }
     }
 
-    private func safeRedirect(_ redirect: SourceRedirectEvidence) -> Bool {
-        guard [301, 302, 303, 307, 308].contains(redirect.statusCode),
-              redirect.from.normalizerRevision == SourceURLIdentity.currentNormalizerRevision,
-              redirect.to.normalizerRevision == SourceURLIdentity.currentNormalizerRevision else { return false }
-        return redirect.from.requestURL?.scheme != "https" || redirect.to.requestURL?.scheme == "https"
-    }
-
     private func validate(_ consent: SourceConsent, candidate: SourceCandidate) throws {
         let context = candidate.context
         try consent.validate(for: candidate, currentScope: context.scope, currentGenerations: context.generations,
@@ -210,22 +200,19 @@ public struct SourceAddValidation: Sendable {
         }
     }
 
-    private static func initialCorpus(_ feed: DecodedCatalogSource, sourceID: SourceID, schema: SHA256Digest,
-                                      validators: CatalogHTTPValidators?) throws -> CatalogCorpus {
-        // Each new application and release consumes its content row and its identity binding.
-        // The source and registry rows are part of the same protected owner batch.
-        let entryLimit = (OwnerMutationPlan.maximumMutations - 2) / 2
+    static func projectCorpus(_ feed: DecodedCatalogSource, revision: CatalogRevision, schema: SHA256Digest,
+                              validators: CatalogHTTPValidators?,
+                              maximumEntries: Int = OwnerMutationPlan.maximumMutations - 1) throws -> CatalogCorpus {
         let eligibleReleases = feed.apps.reduce(0) { $0 + ($1.containsIOSMetadata ? $1.releases.count : 0) }
-        guard feed.apps.count + eligibleReleases <= entryLimit else {
+        guard feed.apps.count + eligibleReleases <= maximumEntries, revision.corpusDigest == feed.payloadDigest,
+              revision.sourceGeneration == feed.context.sourceGeneration else {
             throw sourceAdmissionFailure(.invalidInput, feed.context)
         }
-        let revision = CatalogRevision(sourceID: sourceID, revision: 1, sourceGeneration: feed.context.sourceGeneration,
-                                       corpusDigest: feed.payloadDigest)
         var applications: [SourceApplication] = []
         var releases: [ReleaseDescriptor] = []
         for app in feed.apps {
             let id = SourceAppID(UUID())
-            let key = SourceApplicationKey(sourceID: sourceID, originalBundleID: app.bundleID)
+            let key = SourceApplicationKey(sourceID: revision.sourceID, originalBundleID: app.bundleID)
             let news = feed.news.filter { $0.appBundleID == app.bundleID }.map(\.item)
             applications.append(try SourceApplication(id: id, key: key, revision: revision, name: app.name,
                 developer: app.developer, subtitle: app.subtitle, localizedDescription: app.summary,
@@ -246,6 +233,27 @@ public struct SourceAddValidation: Sendable {
                                  releases: releases, validators: validators,
                                  authenticationHeritage: feed.authenticationHeritage)
     }
+}
+
+/// Shared route checks for anonymous source admission and refresh.
+func validatedCatalogFeedRoute(requested: SourceURLIdentity, finalURL: URL, redirects: [SourceRedirectEvidence],
+                               policy: FetchPolicy) throws -> SourceURLIdentity {
+    let final = try SourceURLIdentity(normalizing: finalURL)
+    var current = requested
+    var visited = Set([requested.normalizedURL])
+    guard redirects.count <= Int(policy.redirectLimit) else { throw sourceAdmissionFailure(.invalidInput, policy.context) }
+    for hop in redirects {
+        guard hop.from == current, [301, 302, 303, 307, 308].contains(hop.statusCode),
+              hop.to.normalizerRevision == SourceURLIdentity.currentNormalizerRevision,
+              hop.from.normalizerRevision == SourceURLIdentity.currentNormalizerRevision,
+              hop.from.requestURL?.scheme != "https" || hop.to.requestURL?.scheme == "https",
+              visited.insert(hop.to.normalizedURL).inserted else {
+            throw sourceAdmissionFailure(.invalidInput, policy.context)
+        }
+        current = hop.to
+    }
+    guard current == final else { throw sourceAdmissionFailure(.invalidInput, policy.context) }
+    return final
 }
 
 private actor SourceAdmissionAttempt {

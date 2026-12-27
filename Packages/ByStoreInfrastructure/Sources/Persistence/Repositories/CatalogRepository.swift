@@ -152,6 +152,100 @@ public actor CatalogRepository: SourceDiscoveryStore {
                                 batchID: batchID, deadline: consent.expiresAt)
     }
 
+    /// Read one source and the current registry at the same protected revision.
+    @_spi(PrivateStore)
+    public func refreshBaseline(_ policy: FetchPolicy) async throws
+        -> (source: CatalogSourceRecord, registry: CatalogRegistryRecord, revision: StoreRevision) {
+        let context = policy.context
+        guard let id = context.scope.sourceID, context.scope.appID == nil else {
+            throw catalogFailure(.staleGeneration, context)
+        }
+        try await check(context, source: id)
+        try policy.validate(sourceID: id, at: clock.now())
+        let observed = try await store.recoveryStoreRevision(schema: schema)
+        let revision = try await self.revision(deadline: context.deadline)
+        let source = try await activeSource(id, context)
+        guard source.revision == policy.expectedRevision else { throw catalogFailure(.staleGeneration, context) }
+        let registry = try await registry()
+        guard let entry = registry.entries.first(where: { $0.sourceID == id }),
+              entry.identities.current == source.requested, entry.finalIdentity == source.finalIdentity else {
+            throw catalogFailure(.integrityFailure, context)
+        }
+        try await finishRead(observed, context, source: id, generation: source.generation)
+        return (source, registry, revision)
+    }
+
+    /// Keep persisted identities for matching natural keys, including rows retired from visibility.
+    @_spi(PrivateStore)
+    public func mergeRefresh(_ incoming: CatalogCorpus, policy: FetchPolicy, expected: StoreRevision,
+                             batchID: UUID) async throws -> CommitReceipt {
+        let context = policy.context
+        let sourceID = incoming.revision.sourceID
+        try policy.validate(sourceID: sourceID, at: clock.now())
+        let baseline = try await refreshBaseline(policy)
+        guard baseline.revision == expected else { throw catalogFailure(.staleGeneration, context) }
+
+        var applications: [SourceApplication] = []
+        for app in incoming.applications {
+            try check(context.deadline)
+            let id = try await priorApplication(app.key, context: context)?.id ?? app.id
+            applications.append(try SourceApplication(id: id, key: app.key, revision: app.revision,
+                name: app.name, developer: app.developer, subtitle: app.subtitle,
+                localizedDescription: app.localizedDescription, category: app.category, icon: app.icon,
+                websiteURL: app.websiteURL, permissions: app.permissions, screenshots: app.screenshots,
+                news: app.news, operatingSystems: app.operatingSystems, pledge: app.pledge, marketplace: app.marketplace))
+        }
+        let appIDs = Dictionary(uniqueKeysWithValues: applications.map { ($0.key, $0.id) })
+        var releases: [ReleaseDescriptor] = []
+        for release in incoming.releases {
+            try check(context.deadline)
+            guard let appID = appIDs[release.key.sourceApplication] else { throw catalogFailure(.conflictingIdentity, context) }
+            let id: ReleaseID
+            if let record = try await stored(.release(release.key)) {
+                guard case .release(let prior) = record else { throw catalogFailure(.integrityFailure, context) }
+                id = prior.id
+            } else {
+                id = release.id
+            }
+            releases.append(try ReleaseDescriptor(id: id, sourceAppID: appID, sourceApplication: release.key.sourceApplication,
+                track: release.key.trackID, version: release.key.version, build: release.key.build, platform: release.key.platform,
+                descriptorDigest: release.key.artifactDescriptorDigest, catalogRevision: release.catalogRevision,
+                artifactURL: release.artifactURL, contentDigest: release.contentDigest, expectedByteCount: release.expectedByteCount,
+                operatingSystems: release.operatingSystems, feedOrder: release.feedOrder,
+                publishedAt: release.publishedAt, notes: release.notes))
+        }
+        let corpus = try CatalogCorpus(revision: incoming.revision, schemaDigest: incoming.schemaDigest,
+            applications: applications, releases: releases, validators: incoming.validators,
+            authenticationHeritage: incoming.authenticationHeritage)
+        return try await merge(corpus, policy: policy, expected: expected, batchID: batchID)
+    }
+
+    /// A matching HTTP 304 can clear stale state without rewriting the validated corpus.
+    @_spi(PrivateStore)
+    public func confirmNotModified(_ retained: CatalogRevision, validators: CatalogHTTPValidators,
+                                   policy: FetchPolicy, expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt? {
+        let context = policy.context
+        let id = retained.sourceID
+        try await check(context, source: id)
+        try policy.validate(sourceID: id, at: clock.now())
+        let observed = try await begin(expected, context)
+        let source = try await activeSource(id, context)
+        guard !policy.responseCachingDisabled, source.revision == policy.expectedRevision,
+              source.lastGood == retained, source.requested == source.finalIdentity,
+              source.validators == validators, validators.entityTag != nil || validators.lastModified != nil else {
+            throw catalogFailure(.staleGeneration, context)
+        }
+        let registry = try await registry()
+        guard registry.discovery?.blocks(source.requested) != true else { throw catalogFailure(.userRejected, context) }
+        guard source.lastFailure != nil else {
+            try await finishRead(observed, context, source: id, generation: source.generation)
+            return nil
+        }
+        let updated = try revise(source, context: context, lastFailure: nil)
+        return try await commit([.upsert(record(.source(updated)))], expected: expected, observed: observed,
+            context: context, batchID: batchID)
+    }
+
     /// The caller has validated the complete candidate feed against the accepted source.
     /// A failed fetch has its own observation path and never supplies an empty corpus here.
     @_spi(PrivateStore)
@@ -424,20 +518,25 @@ public actor CatalogRepository: SourceDiscoveryStore {
     }
 
     private func validateApplication(_ app: SourceApplication, context: CatalogRequestContext) async throws {
-        if let stored = try await stored(.application(app.key)) {
-            guard case .application(let prior) = stored, prior.id == app.id else {
-                throw catalogFailure(.conflictingIdentity, context)
-            }
-            return
+        if let prior = try await priorApplication(app.key, context: context), prior.id != app.id {
+            throw catalogFailure(.conflictingIdentity, context)
+        }
+    }
+
+    private func priorApplication(_ key: SourceApplicationKey, context: CatalogRequestContext) async throws -> SourceApplication? {
+        if let row = try await stored(.application(key)) {
+            guard case .application(let prior) = row else { throw catalogFailure(.integrityFailure, context) }
+            return prior
         }
         // V1 knew only app metadata. It could not prove an original URL or a file hold.
-        // Confirm exact logical source identity and UUID before accepting fresh feed data.
-        let scope = try Scope(installationID: installation.installationID, sourceID: app.key.sourceID)
-        if let legacy = try await read(.catalogApplication(app.key), scope: scope, generations: ContextGenerations()) {
-            guard case .catalogApplication(let prior) = legacy.historicalRecord, prior.id == app.id else {
-                throw catalogFailure(.conflictingIdentity, context)
-            }
+        let scope = try Scope(installationID: installation.installationID, sourceID: key.sourceID)
+        guard let legacy = try await read(.catalogApplication(key), scope: scope, generations: ContextGenerations()) else {
+            return nil
         }
+        guard case .catalogApplication(let prior) = legacy.historicalRecord, prior.key == key else {
+            throw catalogFailure(.integrityFailure, context)
+        }
+        return prior
     }
 
     private func sameRelease(_ a: ReleaseDescriptor, _ b: ReleaseDescriptor) -> Bool {
