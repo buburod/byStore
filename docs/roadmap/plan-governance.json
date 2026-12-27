@@ -219916,6 +219916,183 @@
           "generation": 1
         }
       ]
+    },
+    "BST-ART-0016-P174-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0016",
+      "result": "PASS",
+      "revision": "b6771e68558003c0edb8532ebf8dfb7380efc7da42f494645cc5b1f757e714dd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0016",
+      "evidence_id": "BST-ART-0016-P174-WWRG85M2-T05",
+      "method": "Current-source host XCTest using ImageIO, protected M17 file and repository readback, pinned functional reference review and generic iOS 15 builds. Physical provisioning and owner runtime effects remain pending.",
+      "observation": "Ten current icon cases passed, including disabled, prompted, selected, reused and restored icon branches; exact scope/generation/deadline admission; protected file readback; collision, malformed/oversize input and cancellation. Eighty-five archive and customization regressions passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleIconRendering.swift": "07631430e5eddbfca4d526e35f79197e9620e3cef7fe7c3f8e1444a01d767c5a",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundleIconCustomizer.swift": "db4775569963428d817ee1bd792a9691808eb10cbcde52b4bc43ba0820e91b89",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundlePlistCustomizer.swift": "4c445e2d329928be1cd56476a37e30295925891b1926a644367fc4e86f106c47",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/AlternateApplicationIcon.swift": "d66b516e2693fd4d6a3421b5bf4d82b6f17cf39d10ec2541ef243ece41981571",
+        "Tests/Integration/BSTART0014Tests.swift": "cf2e7fe87b6608f39502d261cf071abe38e45ff08987cf806e5bb4dc8c963157",
+        "Tests/Integration/BSTART0016Tests.swift": "d6c8dfd7803ee6748a9fecc79b51c7ff59cf19b120d132284e8bd8e088e433cc"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0016/T05",
+          "scope": "f35ec995c0628b3aad616a491c604e7ed827316f8a8f8fab0ed0f399bba91553",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0016-P174-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0016",
+      "result": "PASS",
+      "revision": "b6771e68558003c0edb8532ebf8dfb7380efc7da42f494645cc5b1f757e714dd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0016",
+      "evidence_id": "BST-ART-0016-P174-WWRG85M2-T06",
+      "method": "Current-source host XCTest using ImageIO, protected M17 file and repository readback, pinned functional reference review and generic iOS 15 builds. Physical provisioning and owner runtime effects remain pending.",
+      "observation": "ImageIO rendered synthetic square PNG outputs at each supported scale; the exact candidate was promoted, durably committed and read back by the M08/M17 owner repository. The protected original, existing plist metadata and manifest-bound output stayed attributable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleIconRendering.swift": "07631430e5eddbfca4d526e35f79197e9620e3cef7fe7c3f8e1444a01d767c5a",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundleIconCustomizer.swift": "db4775569963428d817ee1bd792a9691808eb10cbcde52b4bc43ba0820e91b89",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundlePlistCustomizer.swift": "4c445e2d329928be1cd56476a37e30295925891b1926a644367fc4e86f106c47",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/AlternateApplicationIcon.swift": "d66b516e2693fd4d6a3421b5bf4d82b6f17cf39d10ec2541ef243ece41981571",
+        "Tests/Integration/BSTART0014Tests.swift": "cf2e7fe87b6608f39502d261cf071abe38e45ff08987cf806e5bb4dc8c963157",
+        "Tests/Integration/BSTART0016Tests.swift": "d6c8dfd7803ee6748a9fecc79b51c7ff59cf19b120d132284e8bd8e088e433cc"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0016/T06",
+          "scope": "34474e267cf2d5601e704e9ba36c12c7e550b723ffddb6c9b378de515dbe7642",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0016-P174-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0016",
+      "result": "PASS",
+      "revision": "b6771e68558003c0edb8532ebf8dfb7380efc7da42f494645cc5b1f757e714dd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0016",
+      "evidence_id": "BST-ART-0016-P174-WWRG85M2-T15",
+      "method": "Current-source host XCTest using ImageIO, protected M17 file and repository readback, pinned functional reference review and generic iOS 15 builds. Physical provisioning and owner runtime effects remain pending.",
+      "observation": "Scoped retained PNG lifecycle, foreign lease rejection, exact digest/size binding, protected bytes readback, failure redaction and no overwrite under a colliding destination were asserted.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleIconRendering.swift": "07631430e5eddbfca4d526e35f79197e9620e3cef7fe7c3f8e1444a01d767c5a",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundleIconCustomizer.swift": "db4775569963428d817ee1bd792a9691808eb10cbcde52b4bc43ba0820e91b89",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundlePlistCustomizer.swift": "4c445e2d329928be1cd56476a37e30295925891b1926a644367fc4e86f106c47",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/AlternateApplicationIcon.swift": "d66b516e2693fd4d6a3421b5bf4d82b6f17cf39d10ec2541ef243ece41981571",
+        "Tests/Integration/BSTART0014Tests.swift": "cf2e7fe87b6608f39502d261cf071abe38e45ff08987cf806e5bb4dc8c963157",
+        "Tests/Integration/BSTART0016Tests.swift": "d6c8dfd7803ee6748a9fecc79b51c7ff59cf19b120d132284e8bd8e088e433cc"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0016/T15",
+          "scope": "ec8c424e6bf98ec2203df24cfc8bea416a2e70791372e5fac3a2039503b3a047",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0014-P174-WWRG85M2-SHARED-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0014",
+      "result": "PASS",
+      "revision": "fd696e55f8906091948f0ca741fa91bf1392792bc8101a1cdd30c01a6d219da1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0014",
+      "evidence_id": "BST-ART-0014-P174-WWRG85M2-SHARED-T05",
+      "method": "Current-source host XCTest using ImageIO, protected M17 file and repository readback, pinned functional reference review and generic iOS 15 builds. Physical provisioning and owner runtime effects remain pending.",
+      "observation": "The same bounded plist edit and exact original verification now use typed deterministic binary encoding. The new prior-failing test ran 64 identical reconstructions, verified exact bytes and preserved nested typed values and fractional date precision. All ten current P172 tests, the related archive regressions and both generic builds passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "0e69f1ca8ee4cf923bea93516c08d58fcfd3b6e129690c8475b8348af4734db8",
+        "Packages/ByStoreDomain/Sources/Artifacts/PropertyListCustomization.swift": "d5b0e5c8ba8e02b6b01a0b58f1ed751d05b564b48629f17a6c95625036a76580",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundlePlistCustomizer.swift": "4c445e2d329928be1cd56476a37e30295925891b1926a644367fc4e86f106c47",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/InfoPlistCustomization.swift": "ce68b19f14cab97d79802ec7384d6a0aef344da23791191c3d5e421699fa7fc9",
+        "Tests/Integration/BSTART0014Tests.swift": "cf2e7fe87b6608f39502d261cf071abe38e45ff08987cf806e5bb4dc8c963157"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0014/T05",
+          "scope": "1f98c66c7cf402122c4900f8b1bc516b7fedc2c021d2b65078401b96e5435d1e",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0014-P174-WWRG85M2-SHARED-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0014",
+      "result": "PASS",
+      "revision": "fd696e55f8906091948f0ca741fa91bf1392792bc8101a1cdd30c01a6d219da1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0014",
+      "evidence_id": "BST-ART-0014-P174-WWRG85M2-SHARED-T06",
+      "method": "Current-source host XCTest using ImageIO, protected M17 file and repository readback, pinned functional reference review and generic iOS 15 builds. Physical provisioning and owner runtime effects remain pending.",
+      "observation": "The same bounded plist edit and exact original verification now use typed deterministic binary encoding. The new prior-failing test ran 64 identical reconstructions, verified exact bytes and preserved nested typed values and fractional date precision. All ten current P172 tests, the related archive regressions and both generic builds passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "0e69f1ca8ee4cf923bea93516c08d58fcfd3b6e129690c8475b8348af4734db8",
+        "Packages/ByStoreDomain/Sources/Artifacts/PropertyListCustomization.swift": "d5b0e5c8ba8e02b6b01a0b58f1ed751d05b564b48629f17a6c95625036a76580",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundlePlistCustomizer.swift": "4c445e2d329928be1cd56476a37e30295925891b1926a644367fc4e86f106c47",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/InfoPlistCustomization.swift": "ce68b19f14cab97d79802ec7384d6a0aef344da23791191c3d5e421699fa7fc9",
+        "Tests/Integration/BSTART0014Tests.swift": "cf2e7fe87b6608f39502d261cf071abe38e45ff08987cf806e5bb4dc8c963157"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0014/T06",
+          "scope": "2888efb02f62332d5a42d4105d17aeda3e1dd281562327eb0c8875e7f28729e6",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0014-P174-WWRG85M2-SHARED-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0014",
+      "result": "PASS",
+      "revision": "fd696e55f8906091948f0ca741fa91bf1392792bc8101a1cdd30c01a6d219da1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0014",
+      "evidence_id": "BST-ART-0014-P174-WWRG85M2-SHARED-T15",
+      "method": "Current-source host XCTest using ImageIO, protected M17 file and repository readback, pinned functional reference review and generic iOS 15 builds. Physical provisioning and owner runtime effects remain pending.",
+      "observation": "The same bounded plist edit and exact original verification now use typed deterministic binary encoding. The new prior-failing test ran 64 identical reconstructions, verified exact bytes and preserved nested typed values and fractional date precision. All ten current P172 tests, the related archive regressions and both generic builds passed.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "0e69f1ca8ee4cf923bea93516c08d58fcfd3b6e129690c8475b8348af4734db8",
+        "Packages/ByStoreDomain/Sources/Artifacts/PropertyListCustomization.swift": "d5b0e5c8ba8e02b6b01a0b58f1ed751d05b564b48629f17a6c95625036a76580",
+        "Packages/ByStoreInfrastructure/Sources/Signing/BundlePlistCustomizer.swift": "4c445e2d329928be1cd56476a37e30295925891b1926a644367fc4e86f106c47",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/InfoPlistCustomization.swift": "ce68b19f14cab97d79802ec7384d6a0aef344da23791191c3d5e421699fa7fc9",
+        "Tests/Integration/BSTART0014Tests.swift": "cf2e7fe87b6608f39502d261cf071abe38e45ff08987cf806e5bb4dc8c963157"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0014/T15",
+          "scope": "7af29109897fd2390f14635cd456e159e123d5ec0933f2343deb01945657a55c",
+          "generation": 2
+        }
+      ]
     }
   },
   "version": 2

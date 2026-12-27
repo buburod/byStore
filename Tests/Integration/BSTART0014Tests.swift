@@ -129,6 +129,34 @@ final class BSTART0014Tests: XCTestCase {
         XCTAssertNotEqual(originalPlan.digest, try fixture.plan(edited: [changed, ext]).digest)
     }
 
+    func testRepeatedReplacementPreservesNestedTypedValuesAndExactBytes() throws {
+        let fixture = try PlistFixture()
+        let nested = Dictionary(uniqueKeysWithValues: (0..<64).map {
+            ("PrivateKey\($0)", M08PropertyListValue.integer(Int64($0)))
+        })
+        let date = Date(timeIntervalSinceReferenceDate: 1.25)
+        let override = try fixture.override(fixture.main, values: [
+            "UserNested": .dictionary(nested), "UserDate": .date(date),
+            "UserArray": .array([.boolean(true), .integer(1), .real(1), .data(Data([0, 130, 255]))])
+        ])
+        let plan = try fixture.plan(edited: [override])
+        let first = try XCTUnwrap(fixture.replace(plan).first)
+        let repeated = try (0..<64).map { _ in try XCTUnwrap(fixture.replace(plan).first).data }
+        XCTAssertEqual(Set(repeated), [first.data])
+        let plist = try XCTUnwrap(try PropertyListSerialization.propertyList(from: first.data,
+            format: nil) as? [String: Any])
+        XCTAssertEqual(plist["UserNested"] as? [String: Int64], nested.mapValues {
+            if case .integer(let value) = $0 { return value }
+            return -1
+        })
+        XCTAssertEqual(plist["UserDate"] as? Date, date)
+        let array = try XCTUnwrap(plist["UserArray"] as? [Any])
+        XCTAssertEqual(array[0] as? Bool, true)
+        XCTAssertEqual(array[1] as? Int, 1)
+        XCTAssertEqual(array[2] as? Double, 1)
+        XCTAssertEqual(array[3] as? Data, Data([0, 130, 255]))
+    }
+
     func testExpiredStageRefusesPreparationAndReplacement() throws {
         let fixture = try PlistFixture()
         let front = try fixture.override(fixture.main, values: ["Flag": .boolean(false)])
