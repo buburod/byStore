@@ -211,6 +211,7 @@ public enum StoreRecordKey: Hashable, Sendable {
     case pairing(PairingRecordIdentity)
     case installedApplication(InstalledAppID)
     case catalogApplication(SourceApplicationKey)
+    @_spi(PrivateStore) case catalogOwner(InstallationID, CatalogOwnerKey)
     case artifact(ArtifactID)
     @_spi(PrivateStore) case artifactOwner(scope: Scope, generations: ContextGenerations, subject: ArtifactOwnerNaturalKey)
     case signingArtifact(SigningArtifactID)
@@ -231,7 +232,7 @@ public enum StoreRecordKey: Hashable, Sendable {
         case .portalAppID, .portalSnapshot: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
-        case .catalogApplication: .catalog
+        case .catalogApplication, .catalogOwner: .catalog
         case .artifact, .signingArtifact, .artifactOwner: .artifacts
         case .backup: .backups
         case .operation: .operations
@@ -627,6 +628,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     case pairing(PairingRecordRef)
     case installedApplication(InstalledApplicationRecord)
     case catalogApplication(SourceApplication)
+    @_spi(PrivateStore) case catalogOwner(InstallationID, CatalogOwnerRecord)
     case artifact(ArtifactRef)
     @_spi(PrivateStore) case artifactOwnership(ArtifactOwnershipRecord)
     case signingArtifact(SigningArtifact)
@@ -647,7 +649,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .portalAppID, .portalSnapshot: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
-        case .catalogApplication: .catalog
+        case .catalogApplication, .catalogOwner: .catalog
         case .artifact, .signingArtifact, .artifactOwnership: .artifacts
         case .backup: .backups
         case .operation: .operations
@@ -679,6 +681,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .pairing(let value): .pairing(value.identity)
         case .installedApplication(let value): .installedApplication(value.installedApplicationID)
         case .catalogApplication(let value): .catalogApplication(value.key)
+        case .catalogOwner(let installation, let value): .catalogOwner(installation, value.key)
         case .artifact(let value): .artifact(value.id)
         case .artifactOwnership(let value): value.key
         case .signingArtifact(let value): .signingArtifact(value.id)
@@ -783,6 +786,9 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
             guard value.scope == scope else { throw PersistenceContractFailure.stale(operation, scope: scope) }
         case .catalogApplication(let value):
             guard value.key.sourceID == scope.sourceID else { throw PersistenceContractFailure.stale(operation, scope: scope) }
+        case .catalogOwner(let installation, let value):
+            guard scope.installationID == installation else { throw PersistenceContractFailure.stale(operation, scope: scope) }
+            try value.validate(operation: operation, scope: scope, generations: generations)
         case .artifact:
             break // Legacy rows carry no proof of the physical owner binding.
         case .artifactOwnership(let value):

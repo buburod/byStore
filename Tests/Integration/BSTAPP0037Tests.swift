@@ -1,8 +1,9 @@
+import CryptoKit
 import Foundation
 import Security
 import XCTest
 @testable import ByStore
-import ByStoreDomain
+@_spi(PrivateStore) import ByStoreDomain
 @_spi(PrivateStore) @testable import ByStoreInfrastructure
 
 final class BSTAPP0037Tests: XCTestCase {
@@ -375,7 +376,7 @@ private final class StartupStoreFixture: @unchecked Sendable {
         let generations = ContextGenerations()
         let reference = SecretRef(id: UUID(), owner: .backup, purpose: .backup, scope: scope,
                                   generations: generations, protectionClass: .backupMaterial)
-        let digest = try SHA256Digest(bytes: Data(repeating: 0x37, count: 32))
+        let digest = try ByStoreDomain.SHA256Digest(bytes: Data(repeating: 0x37, count: 32))
         let resource = try RecoveryResource(partition: partition, reference: .vault(reference, namespaceDigest: digest))
         let operation = OperationID(UUID())
         let context = try FrozenContext(operationID: operation, scope: scope,
@@ -463,5 +464,139 @@ private actor StartupReadOnlyGenerationOwner: ConfigurationGenerationOwnerAuthor
         readbacks += 1
         return try .notStarted(intentDigest: intent.digest(), state: intent.previous,
                                observationDigest: String(repeating: "f", count: 64))
+    }
+}
+
+/// An app-hosted M09 run uses the production SQLite and protected-file implementations
+/// with an isolated installation, a typed synthetic feed and no network effects.
+@MainActor
+final class BSTCAT0001AppHostedTests: XCTestCase {
+    func testCatalogOwnerHoldAndSelectionSurviveAppHostedStoreReopen() async throws {
+        let sandbox = try StartupStoreFixture()
+        let installation = InstallationID(UUID())
+        let sourceID = SourceID(UUID())
+        let rootID = UUID()
+        let schema = try StoreSchema(id: StoreSchemaID(rawValue: UUID()),
+            version: PrivateStore.catalogWriterSchemaVersion, minimumReadableVersion: 1)
+        let deadline = try MonotonicDeadline.after(nanoseconds: 20_000_000_000, using: sandbox.clock)
+        let scope = try Scope(installationID: installation, sourceID: sourceID)
+        let generations = ContextGenerations()
+        let operation = OperationIdentity(operationID: .init(UUID()), attemptID: .init(UUID()))
+        let digest = try ByStoreDomain.SHA256Digest(bytes: Data(repeating: 0x37, count: 32))
+        let context = CatalogRequestContext(operation: operation, scope: scope, generations: generations,
+                                             sourceGeneration: .init(rawValue: 1), deadline: deadline)
+        let url = try XCTUnwrap(URL(string: "https://runtime.example/catalog"))
+        let normalized = try SourceURLIdentity(normalizing: url)
+        let candidate = try SourceCandidate(id: UUID(), revision: digest, requestIdentity: normalized, finalIdentity: normalized,
+            redirects: [], schemaDigest: digest, declaredGroupID: nil, validation: SourceValidationReport(issues: []), context: context)
+        let consent = try SourceConsent(decisionID: .init(UUID()), candidate: candidate, trustChoice: .metadataAndReleaseSelection,
+                                        context: context, expiresAt: deadline)
+        let bytes = Data("controlled-catalog-cache".utf8)
+        let fileDigest = try CatalogRuntimeSource.digest(bytes)
+        // Exercise the same backed-up container class as production. The system temp
+        // directory is already excluded from backup and cannot model the original root.
+        let support = try XCTUnwrap(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        let fileRoot = support.resolvingSymlinksInPath().appendingPathComponent("CatalogRuntime-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: fileRoot) }
+        let files = ProtectedFileStore(rootURL: fileRoot, installationID: installation,
+            sourceAccess: CatalogRuntimeSource(bytes: bytes), clock: sandbox.clock)
+        func open() async throws -> PrivateStore {
+            let store = PrivateStore(rootURL: sandbox.root, installationID: installation, clock: sandbox.clock)
+            let readiness = try await store.open(schema)
+            XCTAssertNotNil(readiness.revision)
+            return store
+        }
+        let store = try await open()
+        let artifacts = ArtifactsRepository(store: store, schema: schema, files: files, rootID: rootID, clock: sandbox.clock)
+        let catalog = try CatalogRepository(store: store, schema: schema, installationID: installation, artifacts: artifacts, clock: sandbox.clock)
+        let admitted = try await catalog.add(sourceID, originalURL: url, candidate: candidate, consent: consent,
+            expected: catalog.revision(deadline: deadline), batchID: UUID())
+        XCTAssertEqual(admitted.disposition, .committed)
+        let corpus = CatalogRevision(sourceID: sourceID, revision: 2, sourceGeneration: context.sourceGeneration, corpusDigest: digest)
+        let key = SourceApplicationKey(sourceID: sourceID, originalBundleID: .init("example.catalog.runtime"))
+        let app = try SourceApplication(id: .init(UUID()), key: key, revision: corpus, name: CatalogText("Catalog Runtime"))
+        let release = try ReleaseDescriptor(id: .init(UUID()), sourceAppID: app.id, sourceApplication: key,
+            track: .init("stable"), version: .init("1"), build: nil, platform: .init("ios"),
+            descriptorDigest: .init(digest: digest), catalogRevision: corpus, artifactURL: url, contentDigest: nil,
+            expectedByteCount: nil, operatingSystems: CatalogOSRange(), feedOrder: 0)
+        let merged = try await catalog.merge(CatalogCorpus(revision: corpus, schemaDigest: digest,
+            applications: [app], releases: [release]), policy: FetchPolicy(context: context, expectedRevision: 1),
+            expected: catalog.revision(deadline: deadline), batchID: UUID())
+        XCTAssertEqual(merged.disposition, .committed)
+        let appScope = try Scope(installationID: installation, appID: .catalog(key), sourceID: sourceID)
+        let selection = CatalogRequestContext(operation: .init(operationID: .init(UUID()), attemptID: .init(UUID())),
+            scope: appScope, generations: generations, sourceGeneration: context.sourceGeneration, deadline: deadline)
+        let target = try TargetCompatibility(sourceApplication: key, operatingSystem: CatalogOSVersion("15.0"),
+            platform: .init("ios"), catalogRevision: corpus, context: selection,
+            download: .init(downloadID: .init(UUID()), requestFingerprint: .init(digest: digest)))
+        let acquisition = try await catalog.select(release.id, target: target, expected: catalog.revision(deadline: deadline), batchID: UUID())
+        XCTAssertEqual(acquisition.releaseID, release.id)
+        XCTAssertNil(acquisition.expectedDigest)
+
+        let artifact = try ArtifactRef(id: .init(digest: .init(digest: fileDigest), kind: .init("catalog-image")),
+            byteCount: UInt64(bytes.count), manifestID: nil, storageReferenceID: UUID())
+        let draft = try ProtectedFileStage(id: artifact.storageReferenceID, source: .artifact(artifact), operation: operation,
+            scope: scope, generations: generations, digest: fileDigest, byteCount: artifact.byteCount, deadline: deadline)
+        let authorization = try FileScope(rootID: rootID, owner: .artifacts, operation: operation, scope: scope,
+            generations: generations, allowedActions: [.write,.rename], deadline: deadline)
+        let staged = try await files.files(.stage(draft), authorization: authorization)
+        guard case .staged(let temporary) = staged.outcome else { return XCTFail("Expected protected stage") }
+        let promoted = try await files.files(.promote(temporary, expectedRevision: temporary.revision), authorization: authorization)
+        guard case .promoted(let file) = promoted.outcome else { return XCTFail("Expected protected promotion") }
+        let original = try ArtifactOwnershipRecord(subject: .acquired(artifact), file: file)
+        let saved = try await artifacts.publish(original, operation: operation,
+            expected: store.revision(for: scope, generations: generations), batchID: UUID(), deadline: deadline)
+        XCTAssertEqual(saved.disposition, .committed)
+        let request = try OriginalPayloadRequest(artifactID: artifact.id, byteCount: artifact.byteCount, operation: operation,
+            scope: scope, generations: generations, deadline: deadline)
+        let held = try await catalog.holdCache(original: request, revision: corpus, heldRelease: release.key,
+            context: context, expected: store.revision(for: scope, generations: generations), batchID: UUID())
+        XCTAssertEqual(held.disposition, .committed)
+        try await store.close()
+
+        let reopened = try await open()
+        let physicalOwner = ArtifactsRepository(store: reopened, schema: schema, files: files, rootID: rootID, clock: sandbox.clock)
+        let owner = try CatalogRepository(store: reopened, schema: schema, installationID: installation,
+                                          artifacts: physicalOwner, clock: sandbox.clock)
+        let recovered = try await owner.historicalSelection(operation: selection.operation, deadline: deadline)
+        XCTAssertEqual(recovered, release)
+        let view = try await ResourceRecoveryView(id: UUID(), revision: reopened.recoveryStoreRevision(schema: schema), deadline: deadline)
+        let partition = try RecoveryPartition(family: .artifactFiles, scope: scope, storage: .files(rootID: rootID))
+        let inventory = try RecoveryInventoryRequest(query: .init(view: view, target: .owner(partition)))
+        let readback = try await physicalOwner.inventory(inventory)
+        XCTAssertEqual(Set(readback.entries.map(\.holder)), [.artifacts, .catalog])
+        XCTAssertTrue(readback.entries.allSatisfy { $0.resource.reference == .file(file) })
+        guard case .complete(let coverage) = readback.end else { return XCTFail("Expected exact terminal coverage") }
+        XCTAssertEqual(coverage.scannedCount, 2)
+        let removed = try await owner.remove(sourceID, context: context, expectedSourceRevision: 2,
+            expected: owner.revision(deadline: deadline), batchID: UUID())
+        XCTAssertEqual(removed.disposition, .committed)
+        let retained = try await owner.historicalSelection(operation: selection.operation, deadline: deadline)
+        XCTAssertEqual(retained, release)
+        do {
+            _ = try await physicalOwner.inventory(inventory)
+            XCTFail("Stale discovery cursor")
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, .staleGeneration)
+        }
+        try await reopened.close()
+    }
+}
+
+private struct CatalogRuntimeSource: ProtectedFileSourceAccess {
+    let bytes: Data
+
+    static func digest(_ bytes: Data) throws -> ByStoreDomain.SHA256Digest {
+        try ByStoreDomain.SHA256Digest(bytes: Data(CryptoKit.SHA256.hash(data: bytes)))
+    }
+
+    func withProtectedFileSource(_ source: ProtectedFileSource, authorization: FileScope,
+                                 using body: (UnsafeRawBufferPointer) throws -> Void) throws {
+        guard case .artifact(let artifact) = source,
+              artifact.byteCount == UInt64(bytes.count),
+              try Self.digest(bytes) == artifact.id.digest.digest else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        try bytes.withUnsafeBytes(body)
     }
 }

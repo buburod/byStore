@@ -744,3 +744,435 @@ extension BSTART0001Tests {
         try await store.close()
     }
 }
+
+/// The catalog and artifact suites share real promoted-file and M17 fixtures.
+@MainActor
+final class BSTCAT0001Tests: XCTestCase {
+    func testExactFeedIdentityImmutableSelectionAndTombstoneSurviveReopen() async throws {
+        let fixture = try CatalogRepositoryFixture()
+        defer { fixture.persistence.cleanup() }
+        var store = try await fixture.open()
+        var owner = try fixture.owner(store)
+        let first = fixture.source()
+        let other = fixture.source()
+        try await fixture.add(first, to: owner, url: "https://first.example/private-source-token")
+        try await fixture.add(other, to: owner, url: "https://other.example/private-source-token")
+        let feed = try fixture.corpus(first, revision: 2)
+        let sibling = try fixture.corpus(other, revision: 2)
+        try await fixture.merge(feed, into: owner, previous: 1)
+        try await fixture.merge(sibling, into: owner, previous: 1)
+
+        let query = try fixture.query(feed)
+        let matches = try await owner.releases(query)
+        XCTAssertEqual(matches, feed.releases)
+        let siblingQuery = try fixture.query(sibling)
+        let neighboring = try await owner.releases(siblingQuery)
+        XCTAssertEqual(neighboring, sibling.releases)
+        XCTAssertEqual(neighboring.first?.key.sourceApplication.originalBundleID,
+                       matches.first?.key.sourceApplication.originalBundleID)
+        XCTAssertNotEqual(neighboring.first?.id, matches.first?.id)
+
+        let release = try XCTUnwrap(matches.first)
+        let selection = try TargetCompatibility(sourceApplication: query.sourceApplication, operatingSystem: query.targetOS,
+            platform: query.platform, catalogRevision: query.catalogRevision, context: query.context,
+            download: DownloadIdentity(downloadID: .init(UUID()), requestFingerprint: .init(digest: fixture.digest(17))))
+        let spec = try await owner.select(release.id, target: selection, expected: fixture.revision(owner), batchID: UUID())
+        XCTAssertEqual(spec.releaseID, release.id)
+        XCTAssertEqual(spec.expectedDigest, release.contentDigest)
+        let revised = try fixture.corpus(first, revision: 3, previous: feed, changedDescriptor: true)
+        try await fixture.merge(revised, into: owner, previous: 2)
+        await expect(.staleGeneration) { _ = try await owner.releases(query) }
+        let current = try await owner.releases(fixture.query(revised))
+        XCTAssertEqual(current, revised.releases)
+        XCTAssertNotEqual(current.first?.key, release.key)
+        let retireContext = try fixture.context(first)
+        let removal = try await owner.remove(first, context: retireContext, expectedSourceRevision: 3,
+                                             expected: fixture.revision(owner), batchID: UUID())
+        XCTAssertEqual(removal.disposition, .committed)
+        try await store.close()
+
+        store = try await fixture.open()
+        owner = try fixture.owner(store)
+        let tombstone = try await owner.source(first, deadline: fixture.deadline)
+        XCTAssertEqual(tombstone?.lastGood, revised.revision)
+        XCTAssertEqual(tombstone?.tombstoned, true)
+        XCTAssertEqual(tombstone?.generation.rawValue, 2)
+        let recovered = try await owner.historicalSelection(operation: selection.context.operation, deadline: fixture.deadline)
+        XCTAssertEqual(recovered, release)
+        await expect(.unavailable) { _ = try await owner.releases(fixture.query(revised)) }
+        let surviving = try await owner.releases(siblingQuery)
+        XCTAssertEqual(surviving, sibling.releases)
+        try await store.close()
+    }
+
+    func testRegistryConflictAndConcurrentCASPreserveOriginalIdentity() async throws {
+        let fixture = try CatalogRepositoryFixture()
+        defer { fixture.persistence.cleanup() }
+        let store = try await fixture.open()
+        let owner = try fixture.owner(store)
+        let secondOwner = try fixture.owner(store)
+        let first = fixture.source()
+        let second = fixture.source()
+        let base = try await fixture.revision(owner)
+        async let left = captureCatalogResult { try await fixture.add(first, to: owner,
+            url: "https://EXAMPLE.test:443/path/../feed?q=private-registry", expected: base) }
+        async let right = captureCatalogResult { try await fixture.add(second, to: secondOwner,
+            url: "https://example.test/feed?q=private-registry", expected: base) }
+        let outcomes = await [left, right]
+        XCTAssertEqual(outcomes.filter { if case .success = $0 { return true }; return false }.count, 1)
+        XCTAssertEqual(outcomes.compactMap { result -> FailureCode? in
+            if case .failure(let failure) = result { return (failure as? Failure)?.code }
+            return nil
+        }, [.staleGeneration])
+        let firstRecord = try await owner.source(first, deadline: fixture.deadline)
+        let secondRecord = try await owner.source(second, deadline: fixture.deadline)
+        XCTAssertNotEqual(firstRecord != nil, secondRecord != nil)
+        let prior = try await fixture.revision(owner)
+        await expect(.conflictingIdentity, excluding: ["private-registry"]) {
+            try await fixture.add(fixture.source(), to: owner, url: "https://example.test/feed?q=private-registry")
+        }
+        let unchanged = try await fixture.revision(owner)
+        XCTAssertEqual(prior, unchanged)
+        let persisted = try XCTUnwrap(firstRecord ?? secondRecord)
+        XCTAssertFalse(String(describing: persisted).contains("private-registry"))
+        XCTAssertFalse(String(reflecting: persisted).contains("private-registry"))
+        let context = try fixture.context(persisted.id)
+        let noChange = try await owner.migrateURL(persisted.id, context: context, expectedSourceRevision: 1,
+                                                 expected: prior, batchID: UUID())
+        XCTAssertNil(noChange)
+        try await store.close()
+    }
+
+    func testScopeGenerationCancellationAndDeadlineNeverPublish() async throws {
+        let fixture = try CatalogRepositoryFixture()
+        defer { fixture.persistence.cleanup() }
+        let store = try await fixture.open()
+        let owner = try fixture.owner(store)
+        let id = fixture.source()
+        try await fixture.add(id, to: owner)
+        let corpus = try fixture.corpus(id, revision: 2)
+        let base = try await fixture.revision(owner)
+        let wrong = try Scope(installationID: .init(UUID()), sourceID: id)
+        await expect(.staleGeneration) {
+            _ = try await owner.merge(corpus, policy: FetchPolicy(context: fixture.context(id, scope: wrong), expectedRevision: 1),
+                                      expected: base, batchID: UUID())
+        }
+        let stale = try fixture.context(id, generation: 8)
+        await expect(.staleGeneration) {
+            _ = try await owner.merge(corpus, policy: FetchPolicy(context: stale, expectedRevision: 1), expected: base, batchID: UUID())
+        }
+        let expired = try fixture.context(id, deadline: .init(instant: MonotonicInstant(uptimeNanoseconds: 10)))
+        await expect(.deadlineExceeded) {
+            _ = try await owner.merge(corpus, policy: FetchPolicy(context: expired, expectedRevision: 1), expected: base, batchID: UUID())
+        }
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await fixture.merge(corpus, into: owner, previous: 1)
+        }
+        await expect(.cancelled) { try await cancelled.value }
+        let after = try await fixture.revision(owner)
+        XCTAssertEqual(after, base)
+        let source = try await owner.source(id, deadline: fixture.deadline)
+        XCTAssertNil(source?.lastGood)
+        try await store.close()
+    }
+
+    func testBadFeedAndMetadataOnlyTrustPreserveLastGood() async throws {
+        let fixture = try CatalogRepositoryFixture()
+        defer { fixture.persistence.cleanup() }
+        let store = try await fixture.open()
+        let owner = try fixture.owner(store)
+        let id = fixture.source()
+        try await fixture.add(id, to: owner, trust: .metadataOnly)
+        let feed = try fixture.corpus(id, revision: 2)
+        try await fixture.merge(feed, into: owner, previous: 1)
+        let colliding = try fixture.corpus(id, revision: 3, previous: feed, changedURLWithoutDescriptor: true)
+        await expect(.conflictingIdentity, excluding: ["private-feed-value"]) {
+            try await fixture.merge(colliding, into: owner, previous: 2)
+        }
+        XCTAssertThrowsError(try CatalogCorpus(revision: feed.revision, schemaDigest: feed.schemaDigest,
+            applications: feed.applications + feed.applications, releases: feed.releases))
+        let context = try fixture.context(id)
+        let failure = FailureClassification(domain: .transport, code: .transportFailure, phase: .acquiring,
+            retry: .safeRead, effectCertainty: .unavailable, recoveryAction: .retrySafeRead)
+        let receipt = try await owner.recordFailure(failure, policy: FetchPolicy(context: context, expectedRevision: 2),
+                                                    expected: fixture.revision(owner), batchID: UUID())
+        XCTAssertEqual(receipt.disposition, .committed)
+        let source = try await owner.source(id, deadline: fixture.deadline)
+        XCTAssertEqual(source?.lastGood, feed.revision)
+        XCTAssertEqual(source?.lastFailure, failure)
+        let query = try fixture.query(feed)
+        let fetched = try await owner.releases(query)
+        XCTAssertEqual(fetched, feed.releases)
+        let target = try TargetCompatibility(sourceApplication: query.sourceApplication, operatingSystem: query.targetOS,
+            platform: query.platform, catalogRevision: query.catalogRevision, context: query.context,
+            download: DownloadIdentity(downloadID: .init(UUID()), requestFingerprint: .init(digest: fixture.digest(17))))
+        await expect(.userRejected) {
+            _ = try await owner.select(feed.releases[0].id, target: target, expected: fixture.revision(owner), batchID: UUID())
+        }
+        try await store.close()
+    }
+
+    func testV19AppRequiresAuthoritativeFeedBeforeV20Adoption() async throws {
+        let fixture = try CatalogRepositoryFixture()
+        defer { fixture.persistence.cleanup() }
+        let id = fixture.source()
+        let feed = try fixture.corpus(id, revision: 2)
+        let legacy = try fixture.corpus(id, revision: 1, previous: feed).applications[0]
+        let previous = try await fixture.persistence.open()
+        let scope = try fixture.context(id).scope
+        let expected = try await previous.revision(for: scope, generations: ContextGenerations())
+        let legacyBatch = try OwnerMutationPlan(id: UUID(), owner: .catalog, operation: fixture.persistence.newOperation(),
+            scope: scope, generations: ContextGenerations(), deadline: fixture.deadline, mutations: [.upsert(.catalogApplication(legacy))])
+        let initial = try await previous.commit(.ownerChanges(legacyBatch), expectedRevision: expected)
+        XCTAssertEqual(initial.disposition, .committed)
+        try await previous.close()
+
+        let store = try await fixture.open()
+        let owner = try fixture.owner(store)
+        let absent = try await owner.source(id, deadline: fixture.deadline)
+        XCTAssertNil(absent)
+        try await fixture.add(id, to: owner)
+        let wrongIdentity = try fixture.corpus(id, revision: 2)
+        await expect(.conflictingIdentity) { try await fixture.merge(wrongIdentity, into: owner, previous: 1) }
+        try await fixture.merge(feed, into: owner, previous: 1)
+        let loaded = try await owner.application(legacy.key, context: fixture.context(id))
+        XCTAssertEqual(loaded, feed.applications[0])
+        let denied = try OwnerMutationPlan(id: UUID(), owner: .catalog, operation: fixture.persistence.newOperation(),
+            scope: scope, generations: ContextGenerations(), deadline: fixture.deadline, mutations: [.upsert(.catalogApplication(legacy))])
+        await expect(.userRejected) {
+            _ = try await store.commit(.ownerChanges(denied), expectedRevision: store.revision(for: scope, generations: ContextGenerations()))
+        }
+        try await store.close()
+    }
+
+    func testCommitFaultsDoNotInventPublicationOrLoseTheOtherRows() async throws {
+        for fault in [PrivateStoreFault.failAfterFirstMutation, .unknownBeforeSave, .unknownAfterSave] {
+            let fixture = try CatalogRepositoryFixture()
+            defer { fixture.persistence.cleanup() }
+            let store = try await fixture.open(fault: fault)
+            let owner = try fixture.owner(store)
+            let id = fixture.source()
+            switch fault {
+            case .failAfterFirstMutation:
+                await expect(.persistenceFailure) { try await fixture.add(id, to: owner) }
+            case .unknownBeforeSave:
+                let receipt = try await fixture.publish(id, to: owner)
+                guard case .unknown(let failure) = receipt.disposition else { return XCTFail("Expected unknown outcome") }
+                XCTAssertEqual(failure.retry, .afterReconciliation)
+            default:
+                try await fixture.add(id, to: owner)
+            }
+            let stored = try await owner.source(id, deadline: fixture.deadline)
+            let revision = try await fixture.revision(owner)
+            if fault == .unknownAfterSave {
+                XCTAssertEqual(stored?.id, id)
+                XCTAssertEqual(revision.value, 1)
+            } else {
+                XCTAssertNil(stored)
+                XCTAssertEqual(revision.value, 0)
+                try await fixture.add(id, to: owner)
+            }
+            try await store.close()
+        }
+    }
+
+    func testCacheHoldReopensWithExactPhysicalBindingAndRefusesLiveRelease() async throws {
+        let fixture = try CatalogRepositoryFixture()
+        defer { fixture.persistence.cleanup() }
+        var store = try await fixture.open()
+        var owner = try fixture.owner(store)
+        let id = fixture.source()
+        try await fixture.add(id, to: owner)
+        let feed = try fixture.corpus(id, revision: 2)
+        try await fixture.merge(feed, into: owner, previous: 1)
+        let primary = try fixture.context(id)
+        let capacity = RecoveryInventoryPage<RecoveryOwnerReference>.capacity
+        var references: [CatalogCacheReference] = []
+        for iteration in 0...capacity / 2 {
+            let request = try fixture.context(id)
+            let (artifact, file) = try await fixture.persistence.place(Data("catalog-cache-private-\(iteration)".utf8),
+                operation: request.operation, kind: "image", in: request.scope)
+            let bound = try ArtifactOwnershipRecord(subject: .acquired(artifact), file: file)
+            let acquisition = try await fixture.artifacts(store).publish(bound, operation: file.operation,
+                expected: store.revision(for: file.scope, generations: file.generations), batchID: UUID(), deadline: fixture.deadline)
+            XCTAssertEqual(acquisition.disposition, .committed)
+            let input = try OriginalPayloadRequest(artifactID: artifact.id, byteCount: artifact.byteCount,
+                operation: request.operation, scope: request.scope, generations: request.generations, deadline: fixture.deadline)
+            let receipt = try await owner.holdCache(original: input, revision: feed.revision, heldRelease: feed.releases[0].key,
+                context: request, expected: store.revision(for: file.scope, generations: file.generations), batchID: UUID())
+            XCTAssertEqual(receipt.disposition, .committed)
+            references.append(try CatalogCacheReference(sourceID: id, catalogRevision: feed.revision, artifact: artifact,
+                                                       file: file, heldRelease: feed.releases[0].key))
+        }
+        let first = try XCTUnwrap(references.first)
+        await expect(.userRejected) {
+            _ = try await owner.releaseCache(first, context: primary,
+                expected: store.revision(for: first.file.scope, generations: first.file.generations), batchID: UUID())
+        }
+        try await store.close()
+
+        store = try await fixture.open()
+        owner = try fixture.owner(store)
+        let artifacts = fixture.artifacts(store)
+        let view = try await ResourceRecoveryView(id: UUID(),
+            revision: store.recoveryStoreRevision(schema: fixture.schema), deadline: fixture.deadline)
+        let partition = try RecoveryPartition(family: .artifactFiles, scope: primary.scope,
+                                              storage: .files(rootID: fixture.persistence.rootID))
+        let request = try RecoveryInventoryRequest(query: .init(view: view, target: .owner(partition)))
+        let page = try await artifacts.inventory(request)
+        XCTAssertEqual(page.entries.count, capacity)
+        guard case .next(let continuation) = page.end else { return XCTFail("Expected bounded traversal") }
+        let last = try await artifacts.inventory(RecoveryInventoryRequest(query: request.query, after: continuation))
+        guard case .complete(let attestation) = last.end else { return XCTFail("Expected complete owner coverage") }
+        XCTAssertEqual(attestation.scannedCount, UInt64(references.count * 2))
+        let all = page.entries + last.entries
+        XCTAssertEqual(all.filter { $0.holder == .catalog }.count, references.count)
+        XCTAssertEqual(all.filter { $0.holder == .artifacts }.count, references.count)
+        for link in all where link.holder == .catalog {
+            guard case .file(let physical) = link.resource.reference else { return XCTFail("Expected physical hold") }
+            XCTAssertTrue(references.contains(where: { $0.file == physical }))
+            XCTAssertEqual(link.committedRevision.scope, primary.scope)
+        }
+
+        let removal = try await owner.remove(id, context: primary, expectedSourceRevision: 2,
+            expected: fixture.revision(owner), batchID: UUID())
+        XCTAssertEqual(removal.disposition, .committed)
+        await expect(.staleGeneration) { _ = try await artifacts.inventory(request) }
+        let afterRemoval = try fixture.context(id, generation: 2)
+        await expect(.unavailable) {
+            let resolution = try await RecoveryHoldResolutionRequest(owner: .artifacts, resource: all[0].resource,
+                subject: .operation(primary.operation), expectedStoreRevision: store.recoveryStoreRevision(schema: fixture.schema),
+                resolutionAttemptID: UUID())
+            _ = try await artifacts.authorizeHoldResolution(resolution)
+        }
+        let before = try await store.revision(for: first.file.scope, generations: first.file.generations)
+        let released = try await owner.releaseCache(first, context: afterRemoval, expected: before, batchID: UUID())
+        XCTAssertEqual(released.disposition, .committed)
+        let remaining = try await artifacts.historical(.artifactOwner(scope: first.file.scope, generations: first.file.generations,
+            subject: .acquired(first.artifact.id)), scope: first.file.scope, generations: first.file.generations, deadline: fixture.deadline)
+        XCTAssertNotNil(remaining)
+        try await store.close()
+    }
+
+    private func expect(_ code: FailureCode, excluding sentinel: [String] = [],
+                        file: StaticString = #filePath, line: UInt = #line, _ run: () async throws -> Void) async {
+        do {
+            try await run()
+            XCTFail("Expected \(code)", file: file, line: line)
+        } catch let failure as Failure {
+            XCTAssertEqual(failure.code, code, file: file, line: line)
+            for value in sentinel {
+                XCTAssertFalse(String(describing: failure).contains(value), file: file, line: line)
+                XCTAssertFalse(String(reflecting: failure).contains(value), file: file, line: line)
+            }
+        } catch {
+            XCTFail("Unexpected untyped error \(error)", file: file, line: line)
+        }
+    }
+}
+
+private struct CatalogRepositoryFixture: Sendable {
+    let persistence: ArtifactRepositoryFixture
+    let schema: StoreSchema
+    var deadline: MonotonicDeadline { persistence.deadline }
+
+    init() throws {
+        persistence = try ArtifactRepositoryFixture()
+        schema = try StoreSchema(id: persistence.schemaID, version: PrivateStore.catalogWriterSchemaVersion, minimumReadableVersion: 1)
+    }
+
+    func open(fault: PrivateStoreFault = .none) async throws -> PrivateStore {
+        try await persistence.open(version: schema.version, fault: fault)
+    }
+
+    func artifacts(_ store: PrivateStore) -> ArtifactsRepository {
+        ArtifactsRepository(store: store, schema: schema, files: persistence.files, rootID: persistence.rootID, clock: persistence.clock)
+    }
+
+    func owner(_ store: PrivateStore) throws -> CatalogRepository {
+        try CatalogRepository(store: store, schema: schema, installationID: persistence.installation,
+            artifacts: artifacts(store), clock: persistence.clock)
+    }
+
+    func revision(_ repository: CatalogRepository) async throws -> StoreRevision {
+        try await repository.revision(deadline: deadline)
+    }
+
+    func source() -> SourceID { .init(UUID()) }
+
+    func context(_ source: SourceID, scope: Scope? = nil, generation: UInt64 = 1,
+                 deadline: MonotonicDeadline? = nil) throws -> CatalogRequestContext {
+        try CatalogRequestContext(operation: persistence.newOperation(),
+            scope: scope ?? Scope(installationID: persistence.installation, sourceID: source), generations: ContextGenerations(),
+            sourceGeneration: .init(rawValue: generation), deadline: deadline ?? self.deadline)
+    }
+
+    func publish(_ id: SourceID, to owner: CatalogRepository, url: String = "https://example.test/feed",
+                 trust: SourceTrustChoice = .metadataAndReleaseSelection, expected: StoreRevision? = nil) async throws -> CommitReceipt {
+        let actual = try XCTUnwrap(URL(string: url))
+        let normalized = try SourceURLIdentity(normalizing: actual)
+        let request = try context(id)
+        let candidate = try SourceCandidate(id: UUID(), revision: digest(1), requestIdentity: normalized, finalIdentity: normalized,
+            redirects: [], schemaDigest: digest(2), declaredGroupID: SourceGroupID("example.group"),
+            validation: SourceValidationReport(issues: []), context: request)
+        let consent = try SourceConsent(decisionID: .init(UUID()), candidate: candidate, trustChoice: trust,
+            context: request, expiresAt: deadline)
+        let base: StoreRevision
+        if let expected { base = expected } else { base = try await revision(owner) }
+        return try await owner.add(id, originalURL: actual, candidate: candidate, consent: consent, expected: base, batchID: UUID())
+    }
+
+    func add(_ id: SourceID, to owner: CatalogRepository, url: String = "https://example.test/feed",
+             trust: SourceTrustChoice = .metadataAndReleaseSelection, expected: StoreRevision? = nil) async throws {
+        let result = try await publish(id, to: owner, url: url, trust: trust, expected: expected)
+        if case .unknown(let error) = result.disposition { throw error }
+    }
+
+    func merge(_ corpus: CatalogCorpus, into owner: CatalogRepository, previous: UInt64) async throws {
+        let request = try context(corpus.revision.sourceID)
+        let receipt = try await owner.merge(corpus, policy: FetchPolicy(context: request, expectedRevision: previous),
+                                            expected: revision(owner), batchID: UUID())
+        if case .unknown(let error) = receipt.disposition { throw error }
+    }
+
+    func digest(_ value: UInt8) throws -> ByStoreDomain.SHA256Digest {
+        try ByStoreDomain.SHA256Digest(bytes: Data(repeating: value, count: 32))
+    }
+
+    func corpus(_ source: SourceID, revision: UInt64, previous: CatalogCorpus? = nil, changedDescriptor: Bool = false,
+                changedURLWithoutDescriptor: Bool = false) throws -> CatalogCorpus {
+        let revision = try CatalogRevision(sourceID: source, revision: revision, sourceGeneration: .init(rawValue: 1),
+                                           corpusDigest: digest(UInt8(revision)))
+        let key = SourceApplicationKey(sourceID: source, originalBundleID: .init("example.catalog.same-bundle"))
+        let app = try SourceApplication(id: previous?.applications.first?.id ?? .init(UUID()), key: key,
+            revision: revision, name: CatalogText("Catalog Fixture"), pledge: CatalogPledgeMetadata(isRequired: true))
+        let prior = previous?.releases.first
+        let artifactURL = changedDescriptor || changedURLWithoutDescriptor
+            ? "https://example.test/revised?q=private-feed-value" : "https://example.test/original?q=private-feed-value"
+        let release = try ReleaseDescriptor(id: changedDescriptor ? .init(UUID()) : (prior?.id ?? .init(UUID())),
+            sourceAppID: app.id, sourceApplication: key, track: .init("stable"), version: .init("1"), build: nil,
+            platform: .init("ios"), descriptorDigest: ArtifactDescriptorDigest(digest: digest(changedDescriptor ? 6 : 5)),
+            catalogRevision: revision, artifactURL: XCTUnwrap(URL(string: artifactURL)),
+            contentDigest: ArtifactContentDigest(digest: digest(changedDescriptor ? 8 : 7)), expectedByteCount: 48,
+            operatingSystems: CatalogOSRange(minimum: CatalogOSVersion("15")), feedOrder: 0)
+        return try CatalogCorpus(revision: revision, schemaDigest: digest(2), applications: [app], releases: [release],
+                                 validators: CatalogHTTPValidators(entityTag: "\"private-etag\"", lastModified: nil))
+    }
+
+    func query(_ corpus: CatalogCorpus) throws -> ReleaseQuery {
+        let key = try XCTUnwrap(corpus.applications.first?.key)
+        let scope = try Scope(installationID: persistence.installation, appID: .catalog(key), sourceID: key.sourceID)
+        return try ReleaseQuery(sourceApplication: key, targetOS: CatalogOSVersion("15.0"), platform: .init("ios"),
+                                catalogRevision: corpus.revision, context: context(key.sourceID, scope: scope))
+    }
+}
+
+private func captureCatalogResult(_ action: @Sendable () async throws -> Void) async -> Result<Void, Error> {
+    do {
+        try await action()
+        return .success(())
+    } catch {
+        return .failure(error)
+    }
+}

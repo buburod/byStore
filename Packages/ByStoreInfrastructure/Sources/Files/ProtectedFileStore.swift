@@ -3034,7 +3034,7 @@ public actor ProtectedFileStore {
         try applyBackupExclusion(excludedFromBackup, path: path)
     }
 
-    private func applyProtection(_ protection: FileProtectionType, path: String, descriptor: Int32, directory: Bool) throws {
+    private func applyProtection(_ protection: URLFileProtection, path: String, descriptor: Int32, directory: Bool) throws {
         if let code = fault?(.protection) { throw ProtectedFilePOSIXError(code) }
         let expectedMode: mode_t = directory ? 0o700 : 0o600
         guard fchmod(descriptor, expectedMode) == 0 else { throw ProtectedFilePOSIXError(errno) }
@@ -3046,9 +3046,14 @@ public actor ProtectedFileStore {
         if let code = fault?(.protectionVerification) { throw ProtectedFilePOSIXError(code) }
         #if os(iOS)
         do {
-            try fileManager.setAttributes([.protectionKey: protection], ofItemAtPath: path)
-            let attributes = try fileManager.attributesOfItem(atPath: path)
-            guard let applied = attributes[.protectionKey] as? FileProtectionType, applied == protection else {
+            let writer = NSURL(fileURLWithPath: path, isDirectory: directory)
+            try writer.setResourceValue(protection, forKey: .fileProtectionKey)
+            // Read the applied class through a fresh URL so verification cannot use
+            // a value cached by the setter. Foundation exposes this field as a string.
+            let reader = NSURL(fileURLWithPath: path, isDirectory: directory)
+            var applied: AnyObject?
+            try reader.getResourceValue(&applied, forKey: .fileProtectionKey)
+            guard (applied as? URLFileProtection) == protection || (applied as? String) == protection.rawValue else {
                 throw ProtectedFilePOSIXError(EIO)
             }
         } catch let error as ProtectedFilePOSIXError {

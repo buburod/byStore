@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,067 staged task edges** (2575 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 180 DRAFT, 42 READY, 0 IN_PROGRESS, 176 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 176 DRAFT, 45 READY, 0 IN_PROGRESS, 177 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 57 NOT_RUN, 0 IN_PROGRESS, 41 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 41.
+Validation totals are 56 NOT_RUN, 0 IN_PROGRESS, 42 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 42.
 
-42 committed historical positions. 42 tasks are READY. 42 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 45 tasks are READY. 45 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -217,24 +217,24 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 174 | [BST-ART-0016](tasks-120-157.md#bst-art-0016) | [RUN-054](execution.md#run-054) | Alternate application icon | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 175 | [BST-ART-0006](tasks-120-157.md#bst-art-0006) | [RUN-055](execution.md#run-055) | Implement independent full signed-output verification | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 176 | [BST-ART-0005](tasks-120-157.md#bst-art-0005) | [RUN-055](execution.md#run-055) | Repair contained nested resource signing and transactional output | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
-| 177 | [BST-CAT-0001](tasks-120-157.md#bst-cat-0001) | [RUN-056](execution.md#run-056) | Implement Sources and catalog owner repository and lifecycle | M09 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 178 | [BST-APP-0057](tasks-001-038.md#bst-app-0057) | [RUN-057](execution.md#run-057) | Compose artifact and catalog recovery registrations | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
+| 177 | [BST-CAT-0001](tasks-120-157.md#bst-cat-0001) | [RUN-056](execution.md#run-056) | Implement Sources and catalog owner repository and lifecycle | M09 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
+| 178 | [BST-APP-0057](tasks-001-038.md#bst-app-0057) | [RUN-057](execution.md#run-057) | Compose artifact and catalog recovery registrations | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 179 | [BST-VAL-0045](tasks-314-351.md#bst-val-0045) | [RUN-058](execution.md#run-058) | Qualify one real preservation-only recovery evidence chain | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | N/A |
-| 180 | [BST-CAT-0004](tasks-120-157.md#bst-cat-0004) | [RUN-059](execution.md#run-059) | Source discovery registry | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 181 | [BST-CAT-0008](tasks-120-157.md#bst-cat-0008) | [RUN-059](execution.md#run-059) | Legacy and modern source formats | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 182 | [BST-CAT-0011](tasks-120-157.md#bst-cat-0011) | [RUN-059](execution.md#run-059) | Screenshots and preview | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 183 | [BST-CAT-0005](tasks-120-157.md#bst-cat-0005) | [RUN-060](execution.md#run-060) | Source add validation | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 184 | [BST-CAT-0009](tasks-120-157.md#bst-cat-0009) | [RUN-060](execution.md#run-060) | Catalog app metadata | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 185 | [BST-CAT-0010](tasks-120-157.md#bst-cat-0010) | [RUN-060](execution.md#run-060) | Versions and release notes | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 186 | [BST-CAT-0016](tasks-158-196.md#bst-cat-0016) | [RUN-060](execution.md#run-060) | Source authentication and pledge heritage | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 187 | [BST-CAT-0002](tasks-120-157.md#bst-cat-0002) | [RUN-061](execution.md#run-061) | Deep-link source addition | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 188 | [BST-CAT-0003](tasks-120-157.md#bst-cat-0003) | [RUN-061](execution.md#run-061) | Source release selection | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 189 | [BST-CAT-0006](tasks-120-157.md#bst-cat-0006) | [RUN-061](execution.md#run-061) | Source refresh and per-source errors | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 180 | [BST-CAT-0004](tasks-120-157.md#bst-cat-0004) | [RUN-059](execution.md#run-059) | Source discovery registry | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 181 | [BST-CAT-0008](tasks-120-157.md#bst-cat-0008) | [RUN-059](execution.md#run-059) | Legacy and modern source formats | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 182 | [BST-CAT-0011](tasks-120-157.md#bst-cat-0011) | [RUN-059](execution.md#run-059) | Screenshots and preview | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 183 | [BST-CAT-0005](tasks-120-157.md#bst-cat-0005) | [RUN-060](execution.md#run-060) | Source add validation | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 184 | [BST-CAT-0009](tasks-120-157.md#bst-cat-0009) | [RUN-060](execution.md#run-060) | Catalog app metadata | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 185 | [BST-CAT-0010](tasks-120-157.md#bst-cat-0010) | [RUN-060](execution.md#run-060) | Versions and release notes | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 186 | [BST-CAT-0016](tasks-158-196.md#bst-cat-0016) | [RUN-060](execution.md#run-060) | Source authentication and pledge heritage | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 187 | [BST-CAT-0002](tasks-120-157.md#bst-cat-0002) | [RUN-061](execution.md#run-061) | Deep-link source addition | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 188 | [BST-CAT-0003](tasks-120-157.md#bst-cat-0003) | [RUN-061](execution.md#run-061) | Source release selection | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 189 | [BST-CAT-0006](tasks-120-157.md#bst-cat-0006) | [RUN-061](execution.md#run-061) | Source refresh and per-source errors | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 190 | [BST-CAT-0012](tasks-158-196.md#bst-cat-0012) | [RUN-061](execution.md#run-061) | Search, category and sorting | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 191 | [BST-CAT-0007](tasks-120-157.md#bst-cat-0007) | [RUN-062](execution.md#run-062) | Source removal | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 192 | [BST-CAT-0013](tasks-158-196.md#bst-cat-0013) | [RUN-062](execution.md#run-062) | Featured and recently updated | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 193 | [BST-CAT-0014](tasks-158-196.md#bst-cat-0014) | [RUN-062](execution.md#run-062) | Source detail and external links | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 194 | [BST-CAT-0015](tasks-158-196.md#bst-cat-0015) | [RUN-062](execution.md#run-062) | News and linked installation | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 191 | [BST-CAT-0007](tasks-120-157.md#bst-cat-0007) | [RUN-062](execution.md#run-062) | Source removal | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 192 | [BST-CAT-0013](tasks-158-196.md#bst-cat-0013) | [RUN-062](execution.md#run-062) | Featured and recently updated | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 193 | [BST-CAT-0014](tasks-158-196.md#bst-cat-0014) | [RUN-062](execution.md#run-062) | Source detail and external links | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 194 | [BST-CAT-0015](tasks-158-196.md#bst-cat-0015) | [RUN-062](execution.md#run-062) | News and linked installation | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 195 | [BST-OPS-0002](tasks-197-233.md#bst-ops-0002) | [RUN-063](execution.md#run-063) | Implement Application operations owner repository and lifecycle | M11 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 196 | [BST-OPS-0003](tasks-197-233.md#bst-ops-0003) | [RUN-064](execution.md#run-064) | Foreground reconciliation | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 197 | [BST-OPS-0004](tasks-197-233.md#bst-ops-0004) | [RUN-064](execution.md#run-064) | Permission review | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -309,7 +309,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 266 | [BST-WGT-0008](tasks-274-313.md#bst-wgt-0008) | [RUN-099](execution.md#run-099) | tvOS Top Shelf | M16 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 267 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 268 | [BST-DEV-0027](tasks-158-196.md#bst-dev-0027) | [RUN-101](execution.md#run-101) | tvOS file transfer | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
-| 269 | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [RUN-102](execution.md#run-102) | Conditional source flavor validation | M09 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 269 | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [RUN-102](execution.md#run-102) | Conditional source flavor validation | M09 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 270 | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [RUN-103](execution.md#run-103) | Provider trust, state and mode regressions | M04 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 271 | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | [RUN-103](execution.md#run-103) | Catalog schema, identity and update regressions | M09 | DRAFT | NOT_RUN | false | 10 | NOT_RUN | WAITING | N/A | N/A |
 | 272 | [BST-DIA-0015](tasks-274-313.md#bst-dia-0015) | [RUN-104](execution.md#run-104) | Console and widget log analysis | M18 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -342,7 +342,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 299 | [BST-ART-0021](tasks-120-157.md#bst-art-0021) | [RUN-125](execution.md#run-125) | Cache item export and sharing | M08 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
-| 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |
+| 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 15 | NOT_RUN | N/A | N/A | N/A |
 | 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |

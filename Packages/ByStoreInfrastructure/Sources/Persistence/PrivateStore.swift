@@ -130,7 +130,8 @@ public actor PrivateStore {
     // Older writers cannot interpret the M07 natural keys and exact protected-file bindings.
     static let provisioningWriterSchemaVersion: UInt32 = 18
     static let artifactWriterSchemaVersion: UInt32 = 19
-    static let configurationWriterSchemaVersion: UInt32 = artifactWriterSchemaVersion
+    static let catalogWriterSchemaVersion: UInt32 = 20
+    static let configurationWriterSchemaVersion: UInt32 = catalogWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -142,6 +143,7 @@ public actor PrivateStore {
             || version == ownerContinuityWriterSchemaVersion || version == providerRegistryActivityWriterSchemaVersion
             || version == providerResetWriterSchemaVersion || version == deviceLifecycleWriterSchemaVersion
             || version == provisioningWriterSchemaVersion || version == artifactWriterSchemaVersion
+            || version == catalogWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -763,6 +765,13 @@ public actor PrivateStore {
         let validUntil: Date?
     }
 
+    private struct CatalogCommitAdmission: Sendable {
+        let observed: StoreRevision
+        let fileStore: ProtectedFileStore
+        let reference: CatalogCacheReference?
+        let releasingCache: Bool
+    }
+
     private struct ProvisioningCommitAdmission: Sendable {
         let storeRevision: StoreRevision
         let files: [ProtectedFileReference]
@@ -815,7 +824,8 @@ public actor PrivateStore {
         accountImportAdmission: AccountImportAdmission? = nil,
         providerAdmission: ProviderCommitAdmission? = nil,
         provisioningAdmission: ProvisioningCommitAdmission? = nil,
-        artifactAdmission: ArtifactCommitAdmission? = nil
+        artifactAdmission: ArtifactCommitAdmission? = nil,
+        catalogAdmission: CatalogCommitAdmission? = nil
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -829,6 +839,18 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         if case .ownerChanges(let plan) = batch {
+            if plan.owner == .catalog {
+                let scopedCatalog = plan.mutations.allSatisfy {
+                    if case .catalogOwner = $0.key { return true }
+                    return false
+                }
+                let allowed = schema.version >= Self.catalogWriterSchemaVersion
+                    ? catalogAdmission != nil && scopedCatalog
+                    : catalogAdmission == nil && !scopedCatalog
+                guard allowed else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                }
+            }
             if plan.owner == .artifacts {
                 let boundSchema = schema.version >= Self.artifactWriterSchemaVersion
                 let legacyWrites = plan.mutations.allSatisfy {
@@ -1120,6 +1142,17 @@ public actor PrivateStore {
                 throw error
             }
         }
+        if let admission = catalogAdmission, let reference = admission.reference {
+            do {
+                guard case .ownerChanges(let plan) = batch else { throw PrivateStoreFailure.make(.invalidInput) }
+                let fence = try await processGate.providerFileObservationFence(scope: batch.scope)
+                try await admission.fileStore.verifyFileCommitments([reference.file], owner: .artifacts,
+                    deadline: plan.deadline, operation: plan.operation, admission: fence, requireUnleased: admission.releasingCache)
+            } catch {
+                await processGate.release()
+                throw error
+            }
+        }
         if let configuration, let original = configuration.registryImport {
             do {
                 guard schema.version >= Self.providerRegistryActivityWriterSchemaVersion,
@@ -1152,7 +1185,7 @@ public actor PrivateStore {
         let outcome = await withTaskCancellationHandler {
           await context.perform {
             if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
-                || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || configuration?.registryImport != nil || configuration?.artifactImport != nil)
+                || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil || configuration?.registryImport != nil || configuration?.artifactImport != nil)
                 && portalCancellation.isCancelled) {
                 return PrivateStoreSaveOutcome.cancelled
             }
@@ -1177,6 +1210,7 @@ public actor PrivateStore {
                     return .stale
                 }
                 if let artifactAdmission, artifactAdmission.storeRevision.value != storeRevision { return .stale }
+                if let catalogAdmission, catalogAdmission.observed.value != storeRevision { return .stale }
                 if let proposed = configuration?.applicationMetadataSnapshot {
                     // The M01 launch-state path may preserve existing preferences while owner
                     // admission is unavailable. Check this against the committed base under CAS.
@@ -1486,6 +1520,12 @@ public actor PrivateStore {
                             recovery: recovery, operation: batch.operation, scope: batch.scope, scopeBytes: scopeBytes,
                             generationsBytes: generationsBytes, scopedRevision: currentRevision, schema: schema, in: context)
                     }
+                    if let admission = catalogAdmission, let reference = admission.reference {
+                        try Self.validateCatalogCacheMutation(mutation, existing: existing, reference: reference,
+                            releasing: admission.releasingCache, recovery: recovery,
+                            operation: batch.operation, scope: batch.scope, scopeBytes: scopeBytes,
+                            generationsBytes: generationsBytes, scopedRevision: currentRevision, schema: schema, in: context)
+                    }
                     if case .remove = mutation.action, mutation.key.owner == .anisette,
                        recovery.ownerBindings.contains(where: {
                            $0.holder == .anisette && $0.sourceRecordDigest == mutation.keyFingerprint
@@ -1675,7 +1715,7 @@ public actor PrivateStore {
                 portalBeforeSave?()
 #endif
                 if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
-                    || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil
+                    || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil
                     || configuration?.artifactImport != nil)
                 && portalCancellation.isCancelled) {
                     context.rollback()
@@ -1685,7 +1725,7 @@ public actor PrivateStore {
                     throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
                 }
                 if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
-                    || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil {
+                    || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil {
                     // File/owner evidence and the request expire at the same writer boundary.
                     let now = monotonicClock.now()
                     try batch.validate(expectedRevision: expectedRevision, at: now)
@@ -1732,7 +1772,7 @@ public actor PrivateStore {
                 context.rollback()
                 context.refreshAllObjects()
                 if !saveAttempted, configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
-                    || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil {
+                    || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil {
                     // A failed recheck must not be covered up by an older scope ledger entry.
                     return .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
                         .persistenceFailure, operation: batch.operation, scope: batch.scope
@@ -7172,8 +7212,12 @@ public actor PrivateStore {
         guard partition.family == .artifactFiles || partition.family == .configurationRetainedArtifacts else {
             throw PrivateStoreFailure.make(.invalidInput)
         }
-        return try await boundFileOwnerSnapshot(partition: partition, view: view, schema: schema,
+        let original = try await boundFileOwnerSnapshot(partition: partition, view: view, schema: schema,
             owner: .artifacts, minimumVersion: Self.artifactWriterSchemaVersion)
+        guard partition.family == .artifactFiles, schema.version >= Self.catalogWriterSchemaVersion else { return original }
+        let catalog = try await boundFileOwnerSnapshot(partition: partition, view: view, schema: schema,
+            owner: .catalog, minimumVersion: Self.catalogWriterSchemaVersion)
+        return (original.references + catalog.references, original.issue ?? catalog.issue)
     }
 
     private func boundFileOwnerSnapshot(
@@ -7248,7 +7292,12 @@ public actor PrivateStore {
                     case .provisioningAuthorization(let authorization):
                         files = authorization.files
                         source = .committed(record.key)
-                    case .profileSet, .artifact, .signingArtifact:
+                    case .catalogOwner(_, .cache(let value)):
+                        files = [value.file]
+                        source = .retained(record.key)
+                    case .catalogOwner:
+                        continue
+                    case .profileSet, .artifact, .signingArtifact, .catalogApplication:
                         issue = .unknownOwner
                         continue
                     case .artifactOwnership(let value):
@@ -7434,6 +7483,79 @@ public actor PrivateStore {
             configuration: nil, providerAdmission: ProviderCommitAdmission(
                 storeRevision: observed, files: files, fileStore: fileStore, deadline: plan.deadline, reset: reset
             ))
+    }
+
+    /// The M09 repository is the sole admission for catalog records. The scoped ledger,
+    /// physical holds and owner rows are committed by the existing M17 writer.
+    func commitCatalogOwnerMutation(
+        _ plan: OwnerMutationPlan, expected: StoreRevision, observed: StoreRevision,
+        files: ProtectedFileStore, reference: CatalogCacheReference? = nil, releasingCache: Bool = false
+    ) async throws -> CommitReceipt {
+        guard let schema = openedSchema, schema.version >= Self.catalogWriterSchemaVersion, plan.owner == .catalog else {
+            throw PrivateStoreFailure.make(.unavailable, operation: plan.operation, scope: plan.scope)
+        }
+        try observed.validate(schema: schema, scope: Scope(installationID: installationID), generations: ContextGenerations())
+        if let reference {
+            let key = StoreRecordKey.catalogOwner(installationID, CatalogOwnerRecord.cache(reference).key)
+            guard plan.mutations.map(\.key) == [key], plan.scope == reference.file.scope,
+                  plan.generations == reference.file.generations else {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
+        } else {
+            guard !releasingCache, plan.mutations.allSatisfy({
+                guard case .catalogOwner(_, let key) = $0.key else { return false }
+                if case .cache = key { return false }
+                if case .upsert = $0 { return true }
+                return false
+            }) else {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
+        }
+        return try await commit(.ownerChanges(plan), expectedRevision: expected, configuration: nil,
+            catalogAdmission: CatalogCommitAdmission(observed: observed, fileStore: files,
+                reference: reference, releasingCache: releasingCache))
+    }
+
+    func reconcileCatalogOwnerMutation(
+        _ plan: OwnerMutationPlan, expected: StoreRevision, schema: StoreSchema
+    ) async throws -> CommitReceipt? {
+        guard plan.owner == .catalog, schema.version >= Self.catalogWriterSchemaVersion else {
+            throw PrivateStoreFailure.make(.userRejected, scope: plan.scope)
+        }
+        return try await reconcileFileOwnerMutation(plan, expected: expected, schema: schema, providerFiles: [])
+    }
+
+    private static func validateCatalogCacheMutation(
+        _ mutation: PrivateEncodedMutation, existing: OwnerStoreRecord?, reference: CatalogCacheReference,
+        releasing: Bool, recovery: RecoveryRows, operation: OperationIdentity, scope: Scope, scopeBytes: Data,
+        generationsBytes: Data, scopedRevision: UInt64, schema: StoreSchema, in context: NSManagedObjectContext
+    ) throws {
+        func rejected(_ code: FailureCode = .userRejected) -> Failure {
+            PrivateStoreFailure.make(code, operation: operation, scope: scope)
+        }
+        guard let physical = RecoveryPhysicalResourceIdentity.from(reference.file) else { throw rejected(.integrityFailure) }
+        switch mutation.action {
+        case .remove:
+            guard releasing, case .catalogOwner(_, .cache(let prior))? = existing, prior == reference,
+                  recovery.ownerBindings.contains(where: {
+                      $0.holder == .catalog && $0.sourceRecordDigest == mutation.keyFingerprint && $0.identity == physical
+                  }),
+                  !recovery.journalHolds.contains(where: { $0.conflicts(with: physical) }) else { throw rejected() }
+        case .upsert(let payload):
+            guard !releasing, existing == nil, case .catalogOwner(_, .cache(let candidate)) =
+                try PrivateOwnerRecordCodec.decode(typeCode: payload.recordTypeCode, version: payload.version, payload: payload.data),
+                  candidate == reference else { throw rejected(.conflictingIdentity) }
+            let key = StoreRecordKey.artifactOwner(scope: reference.file.scope, generations: reference.file.generations,
+                                                   subject: .acquired(reference.artifact.id))
+            guard case .artifactOwnership(let original)? = try readValidatedRecord(key: key, owner: .artifacts,
+                      scopeBytes: scopeBytes, generationsBytes: generationsBytes, expectedScopeRevision: scopedRevision,
+                      expectedRecordRevision: nil, schema: schema, in: context),
+                  !original.retired, original.file == reference.file,
+                  case .acquired(let artifact) = original.subject, artifact == reference.artifact,
+                  recovery.ownerBindings.contains(where: {
+                      $0.holder == .artifacts && $0.identity == physical
+                  }) else { throw rejected(.staleGeneration) }
+        }
     }
 
     /// One M08 record and its write-derived physical mapping share the existing M17 CAS.
@@ -13571,6 +13693,7 @@ private enum PrivateOwnerRecordCodec {
     private static let catalogApplicationRecordCode: Int16 = 12
     private static let artifactRecordCode: Int16 = 13
     private static let artifactOwnershipRecordCode: Int16 = 27
+    private static let catalogOwnerRecordCode: Int16 = 28
     private static let signingArtifactRecordCode: Int16 = 14
     private static let backupRecordCode: Int16 = 15
     private static let operationRecordCode: Int16 = 16
@@ -13808,6 +13931,10 @@ private enum PrivateOwnerRecordCodec {
                 recordTypeCode: catalogApplicationRecordCode,
                 payload: try PrivatePersistenceKey.encode(PrivateCatalogApplicationPayload(value))
             )
+        case .catalogOwner(let installation, let record):
+            return try encoded(ownerCode: PrivatePersistenceKey.ownerCode(.catalog),
+                recordTypeCode: catalogOwnerRecordCode,
+                payload: PrivatePersistenceKey.encode(PrivateCatalogOwnerPayload(installation: installation, record: record)))
         case .artifactOwnership(let value):
             return try encoded(ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
                 recordTypeCode: artifactOwnershipRecordCode,
@@ -13967,6 +14094,13 @@ private enum PrivateOwnerRecordCodec {
             if typeCode == installedApplicationRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateInstalledApplicationPayload.self, from: envelope.payload)
                 return .installedApplication(try value.reconstruct())
+            }
+            if typeCode == catalogOwnerRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateCatalogOwnerPayload.self, from: envelope.payload)
+                guard try PrivatePersistenceKey.encode(value) == envelope.payload else {
+                    throw PrivateStoreFailure.make(.integrityFailure)
+                }
+                return try value.reconstruct()
             }
             if typeCode == catalogApplicationRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateCatalogApplicationPayload.self, from: envelope.payload)
@@ -15708,6 +15842,204 @@ private struct PrivateCatalogMarketplacePayload: Codable, Sendable {
     let link: URL?
     init(_ value: CatalogMarketplaceMetadata) { isMarketplace = value.isMarketplace; link = value.link }
     func reconstruct() throws -> CatalogMarketplaceMetadata { try CatalogMarketplaceMetadata(isMarketplace: isMarketplace, link: link) }
+}
+
+// Catalog payloads are reconstructed through the existing Domain validators.
+private struct PrivateCatalogURLIdentity: Codable, Sendable {
+    let url: NormalizedSourceURL
+    let version: UInt16
+
+    init(_ identity: SourceURLIdentity) {
+        url = identity.normalizedURL
+        version = identity.normalizerRevision
+    }
+
+    func reconstruct() throws -> SourceURLIdentity {
+        try SourceURLIdentity(acceptedNormalizedURL: url, normalizerRevision: version)
+    }
+}
+
+private struct PrivateCatalogRegistryEntry: Codable, Sendable {
+    let id: SourceID
+    let requested: PrivateCatalogURLIdentity
+    let aliases: [PrivateCatalogURLIdentity]
+    let final: PrivateCatalogURLIdentity
+
+    init(_ entry: CatalogRegistryEntry) {
+        id = entry.sourceID
+        requested = PrivateCatalogURLIdentity(entry.identities.current)
+        aliases = entry.identities.acceptedAliases.map(PrivateCatalogURLIdentity.init)
+        final = PrivateCatalogURLIdentity(entry.finalIdentity)
+    }
+
+    func reconstruct() throws -> CatalogRegistryEntry {
+        try CatalogRegistryEntry(sourceID: id,
+            identities: SourceURLAliasSet(current: requested.reconstruct(),
+                acceptedAliases: aliases.map { try $0.reconstruct() }),
+            finalIdentity: final.reconstruct())
+    }
+}
+
+private struct PrivateCatalogSourcePayload: Codable, Sendable {
+    let installation: InstallationID
+    let id: SourceID
+    let originalURL: URL
+    let requested: PrivateCatalogURLIdentity
+    let final: PrivateCatalogURLIdentity
+    let group: String?
+    let trust: String
+    let decision: DecisionID
+    let schemaDigest: ByStoreDomain.SHA256Digest
+    let generation: SourceGeneration
+    let revision: UInt64
+    let lastGood: PrivateNotificationRevisionPayload?
+    let applications: [SourceApplicationKey]
+    let releases: [SourceReleaseKey]
+    let entityTag: String?
+    let lastModified: String?
+    let hasValidators: Bool
+    let lastFailure: FailureClassification?
+    let tombstoned: Bool
+
+    init(_ value: CatalogSourceRecord) {
+        installation = value.installationID
+        id = value.id
+        originalURL = value.originalURL
+        requested = PrivateCatalogURLIdentity(value.requested)
+        final = PrivateCatalogURLIdentity(value.finalIdentity)
+        group = value.declaredGroup?.rawValue
+        trust = value.trust.rawValue
+        decision = value.decisionID
+        schemaDigest = value.schemaDigest
+        generation = value.generation
+        revision = value.revision
+        lastGood = value.lastGood.map(PrivateNotificationRevisionPayload.init)
+        applications = value.applications
+        releases = value.releases
+        entityTag = value.validators?.entityTag
+        lastModified = value.validators?.lastModified
+        hasValidators = value.validators != nil
+        lastFailure = value.lastFailure
+        tombstoned = value.tombstoned
+    }
+
+    func reconstruct() throws -> CatalogSourceRecord {
+        guard let trust = SourceTrustChoice(rawValue: trust),
+              hasValidators || (entityTag == nil && lastModified == nil) else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        let validators = hasValidators ? try CatalogHTTPValidators(entityTag: entityTag, lastModified: lastModified) : nil
+        return try CatalogSourceRecord(installationID: installation, id: id, originalURL: originalURL,
+            requested: requested.reconstruct(), finalIdentity: final.reconstruct(), declaredGroup: group.map(SourceGroupID.init),
+            trust: trust, decisionID: decision, schemaDigest: schemaDigest, generation: generation, revision: revision,
+            lastGood: lastGood?.reconstruct(), applications: applications, releases: releases, validators: validators,
+            lastFailure: lastFailure, tombstoned: tombstoned)
+    }
+}
+
+private struct PrivateCatalogReleasePayload: Codable, Sendable {
+    let id: ReleaseID
+    let application: SourceAppID
+    let key: SourceReleaseKey
+    let revision: PrivateNotificationRevisionPayload
+    let url: URL
+    let digest: ArtifactContentDigest?
+    let byteCount: UInt64?
+    let systems: PrivateCatalogOSRangePayload
+    let feedOrder: UInt32
+    let publishedAt: Date?
+
+    init(_ value: ReleaseDescriptor) {
+        id = value.id
+        application = value.sourceAppID
+        key = value.key
+        revision = PrivateNotificationRevisionPayload(value.catalogRevision)
+        url = value.artifactURL
+        digest = value.contentDigest
+        byteCount = value.expectedByteCount
+        systems = PrivateCatalogOSRangePayload(value.operatingSystems)
+        feedOrder = value.feedOrder
+        publishedAt = value.publishedAt
+    }
+
+    func reconstruct() throws -> ReleaseDescriptor {
+        try ReleaseDescriptor(id: id, sourceAppID: application, sourceApplication: key.sourceApplication,
+            track: key.trackID, version: key.version, build: key.build, platform: key.platform,
+            descriptorDigest: key.artifactDescriptorDigest, catalogRevision: revision.reconstruct(), artifactURL: url,
+            contentDigest: digest, expectedByteCount: byteCount, operatingSystems: systems.reconstruct(),
+            feedOrder: feedOrder, publishedAt: publishedAt)
+    }
+}
+
+private struct PrivateCatalogCachePayload: Codable, Sendable {
+    let source: SourceID
+    let revision: PrivateNotificationRevisionPayload
+    let artifact: PrivateArtifactRecordPayload
+    let file: ProtectedFileReference
+    let heldRelease: SourceReleaseKey?
+
+    init(_ value: CatalogCacheReference) {
+        source = value.sourceID
+        revision = PrivateNotificationRevisionPayload(value.catalogRevision)
+        artifact = PrivateArtifactRecordPayload(id: value.artifact.id, byteCount: value.artifact.byteCount,
+            manifestID: value.artifact.manifestID, storageReferenceID: value.artifact.storageReferenceID)
+        file = value.file
+        heldRelease = value.heldRelease
+    }
+
+    func reconstruct() throws -> CatalogCacheReference {
+        try CatalogCacheReference(sourceID: source, catalogRevision: revision.reconstruct(),
+            artifact: ArtifactRef(id: artifact.id, byteCount: artifact.byteCount,
+                manifestID: artifact.manifestID, storageReferenceID: artifact.storageReferenceID),
+            file: file, heldRelease: heldRelease)
+    }
+}
+
+private struct PrivateCatalogOwnerPayload: Codable, Sendable {
+    private enum Value: Codable, Sendable {
+        case registry([PrivateCatalogRegistryEntry])
+        case source(PrivateCatalogSourcePayload)
+        case application(PrivateCatalogApplicationPayload)
+        case applicationIdentity(SourceAppID, SourceApplicationKey)
+        case release(PrivateCatalogReleasePayload)
+        case releaseIdentity(ReleaseID, SourceReleaseKey)
+        case selected(OperationIdentity, PrivateCatalogReleasePayload)
+        case cache(PrivateCatalogCachePayload)
+    }
+
+    let installation: InstallationID
+    private let value: Value
+
+    init(installation: InstallationID, record: CatalogOwnerRecord) {
+        self.installation = installation
+        switch record {
+        case .registry(let registry): value = .registry(registry.entries.map(PrivateCatalogRegistryEntry.init))
+        case .source(let source): value = .source(PrivateCatalogSourcePayload(source))
+        case .application(let app): value = .application(PrivateCatalogApplicationPayload(app))
+        case .applicationIdentity(let id, let key): value = .applicationIdentity(id, key)
+        case .release(let release): value = .release(PrivateCatalogReleasePayload(release))
+        case .releaseIdentity(let id, let key): value = .releaseIdentity(id, key)
+        case .selected(let operation, let release): value = .selected(operation, PrivateCatalogReleasePayload(release))
+        case .cache(let cache): value = .cache(PrivateCatalogCachePayload(cache))
+        }
+    }
+
+    func reconstruct() throws -> OwnerStoreRecord {
+        let record: CatalogOwnerRecord
+        switch value {
+        case .registry(let entries):
+            record = try .registry(CatalogRegistryRecord(installationID: installation,
+                entries: entries.map { try $0.reconstruct() }))
+        case .source(let source): record = try .source(source.reconstruct())
+        case .application(let app): record = try .application(app.reconstruct())
+        case .applicationIdentity(let id, let key): record = .applicationIdentity(id, key)
+        case .release(let release): record = try .release(release.reconstruct())
+        case .releaseIdentity(let id, let key): record = .releaseIdentity(id, key)
+        case .selected(let operation, let release): record = try .selected(operation: operation, release: release.reconstruct())
+        case .cache(let cache): record = try .cache(cache.reconstruct())
+        }
+        return .catalogOwner(installation, record)
+    }
 }
 
 private struct PrivateCatalogApplicationPayload: Codable, Sendable {
@@ -18020,6 +18352,8 @@ enum PrivatePersistenceKey {
         case .pairing(let value): kind = 10; components = [try encode(value)]
         case .installedApplication(let value): kind = 11; components = [try encode(value)]
         case .catalogApplication(let value): kind = 12; components = [try encode(value)]
+        case .catalogOwner(let installation, let key):
+            kind = 28; components = [try encode(installation), try encode(key)]
         case .artifact(let value): kind = 13; components = [try encode(value)]
         case .artifactOwner(let scope, let generations, let subject):
             kind = 26; components = [try encode(scope), try encode(generations), try encode(subject)]

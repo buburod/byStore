@@ -802,6 +802,10 @@ extension OwnerStoreRecord {
             } else {
                 for file in value.files { index.add(file) }
             }
+        case .catalogOwner(_, .cache(let value)):
+            index.add(value.file)
+        case .catalogOwner:
+            break
         case .configurationRetention(let value):
             // The retained reference carries the exact M08 protected-file identity. Keep it in
             // a separate configuration-retention family so a discovery consumer cannot mistake
