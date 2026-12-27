@@ -218801,6 +218801,84 @@
           "generation": 1
         }
       ]
+    },
+    "BST-ART-0011-P171-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0011",
+      "result": "PASS",
+      "revision": "062467bb2fefab79b4d3f5cafba88429950917ded7e9ebf93d7782347ac7d338",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0011",
+      "evidence_id": "BST-ART-0011-P171-WWRG85M2-T05",
+      "method": "Pinned source review and current host XCTest with exact typed catalog and configuration fixtures, plus current protected archive and metadata integrations.",
+      "observation": "Eleven source verification cases cover exact version, build, size and digest checks, independent preference overrides, absent metadata, Ignited aliases, explicit Dolphin disposition, stale scope/generation, deadline and cancellation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/SourceIntegrityVerification.swift": "dc10cdacb04e06dc25ebe87b39ce0b73032c3cba33a83666a62939224b00af83",
+        "Tests/Integration/BSTART0011Tests.swift": "b87297bdefc94c7190d6b542b41da91748313a1c65286ceb8ed50161684fd894"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0011/T05",
+          "scope": "8f4630a5b9334ed00968ef832d7c7d4d936845d114157bf4384b5730511dcc41",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0011-P171-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0011",
+      "result": "PASS",
+      "revision": "062467bb2fefab79b4d3f5cafba88429950917ded7e9ebf93d7782347ac7d338",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0011",
+      "evidence_id": "BST-ART-0011-P171-WWRG85M2-T06",
+      "method": "Pinned source review and current host XCTest with exact typed catalog and configuration fixtures, plus current protected archive and metadata integrations.",
+      "observation": "The existing archive, protected acquisition, dependency and metadata integration fixtures passed against the same numeric constraints. The frozen selection binds the exact catalog release, target scope and original hash.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/SourceIntegrityVerification.swift": "dc10cdacb04e06dc25ebe87b39ce0b73032c3cba33a83666a62939224b00af83",
+        "Tests/Integration/BSTART0011Tests.swift": "b87297bdefc94c7190d6b542b41da91748313a1c65286ceb8ed50161684fd894"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0011/T06",
+          "scope": "9c6f8cc373c0e6c1964a915feb6cece523907d9f2f17ac624fc3b81f8a92c64a",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0011-P171-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0011",
+      "result": "PASS",
+      "revision": "062467bb2fefab79b4d3f5cafba88429950917ded7e9ebf93d7782347ac7d338",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0011",
+      "evidence_id": "BST-ART-0011-P171-WWRG85M2-T15",
+      "method": "Pinned source review and current host XCTest with exact typed catalog and configuration fixtures, plus current protected archive and metadata integrations.",
+      "observation": "Disabling optional source declarations leaves mandatory artifact identity, platform, scope and generation bindings intact. Metadata-less imports still enforce independently supplied integrity requirements. Diagnostics stay redacted.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/SourceIntegrityVerification.swift": "dc10cdacb04e06dc25ebe87b39ce0b73032c3cba33a83666a62939224b00af83",
+        "Tests/Integration/BSTART0011Tests.swift": "b87297bdefc94c7190d6b542b41da91748313a1c65286ceb8ed50161684fd894"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0011/T15",
+          "scope": "738c224f4e2850e356c33832d51298d4174a549da66d330a35f1cce4d8c08d14",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2
