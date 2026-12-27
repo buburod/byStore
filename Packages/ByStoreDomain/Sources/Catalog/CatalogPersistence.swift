@@ -35,14 +35,17 @@ public struct CatalogRegistryEntry: Hashable, Sendable {
 public struct CatalogRegistryRecord: Hashable, Sendable, CustomDebugStringConvertible {
     public let installationID: InstallationID
     public let entries: [CatalogRegistryEntry]
+    public let discovery: SourceDiscoveryFeed?
 
-    public init(installationID: InstallationID, entries: [CatalogRegistryEntry]) throws {
+    public init(installationID: InstallationID, entries: [CatalogRegistryEntry],
+                discovery: SourceDiscoveryFeed? = nil) throws {
         let urls = entries.flatMap(\.claimedURLs)
         guard Set(entries.map(\.sourceID)).count == entries.count, Set(urls).count == urls.count else {
             throw catalogPersistenceFailure(.conflictingIdentity)
         }
         self.installationID = installationID
         self.entries = entries.sorted { $0.sourceID.rawValue.uuidString < $1.sourceID.rawValue.uuidString }
+        self.discovery = discovery
     }
 
     public var debugDescription: String { "CatalogRegistryRecord(<redacted>)" }

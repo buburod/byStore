@@ -35,7 +35,7 @@ public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
 
 /// M09 supplies the validated catalog. M17 owns sqlite admission, record revisions and the
 /// commit ledger. A file remains M08-owned even when a distinct M09 record holds it.
-public actor CatalogRepository {
+public actor CatalogRepository: SourceDiscoveryStore {
     private let store: PrivateStore
     private let schema: StoreSchema
     private let installation: Scope
@@ -62,6 +62,29 @@ public actor CatalogRepository {
         let revision = try await store.revision(for: installation, generations: ContextGenerations())
         try check(deadline)
         return revision
+    }
+
+    public func discoverySnapshot(for scope: Scope, before deadline: MonotonicDeadline) async throws
+        -> SourceDiscoverySnapshot {
+        guard scope == installation else { throw catalogFailure(.staleGeneration) }
+        let expected = try await revision(deadline: deadline)
+        let feed = try await registry().discovery
+        guard try await revision(deadline: deadline) == expected else { throw catalogFailure(.staleGeneration) }
+        return SourceDiscoverySnapshot(revision: expected, feed: feed)
+    }
+
+    public func commitDiscovery(_ feed: SourceDiscoveryFeed, replacing expected: StoreRevision,
+                                context: CatalogRequestContext, batchID: UUID) async throws -> CommitReceipt {
+        guard context.scope == installation, context.generations == ContextGenerations() else {
+            throw catalogFailure(.staleGeneration, context)
+        }
+        try await check(context, source: nil)
+        let observed = try await begin(expected, context)
+        let current = try await registry()
+        let replacement = try CatalogRegistryRecord(installationID: installation.installationID,
+            entries: current.entries, discovery: feed)
+        return try await commit([.upsert(record(.registry(replacement)))], expected: expected,
+                                observed: observed, context: context, batchID: batchID)
     }
 
     /// M09 cache records share the original M08 physical inventory on this writer.
@@ -101,6 +124,7 @@ public actor CatalogRepository {
         }
         let observed = try await begin(expected, context)
         let registry = try await registry()
+        guard registry.discovery?.blocks(candidate) != true else { throw catalogFailure(.userRejected, context) }
         let previous = try await storedSource(id)
         let aliases: SourceURLAliasSet
         if let previous {
@@ -427,7 +451,7 @@ public actor CatalogRepository {
 
     private func updating(_ registry: CatalogRegistryRecord, with entry: CatalogRegistryEntry) throws -> CatalogRegistryRecord {
         try CatalogRegistryRecord(installationID: installation.installationID,
-            entries: registry.entries.filter { $0.sourceID != entry.sourceID } + [entry])
+            entries: registry.entries.filter { $0.sourceID != entry.sourceID } + [entry], discovery: registry.discovery)
     }
 
     private func storedSource(_ id: SourceID) async throws -> CatalogSourceRecord? {

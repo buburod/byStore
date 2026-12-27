@@ -16039,9 +16039,16 @@ private struct PrivateCatalogOwnerPayload: Codable, Sendable {
 
     let installation: InstallationID
     private let value: Value
+    // Older registry payloads have no discovery observation.
+    private let discovery: SourceDiscoveryFeed?
 
     init(installation: InstallationID, record: CatalogOwnerRecord) {
         self.installation = installation
+        if case .registry(let registry) = record {
+            discovery = registry.discovery
+        } else {
+            discovery = nil
+        }
         switch record {
         case .registry(let registry): value = .registry(registry.entries.map(PrivateCatalogRegistryEntry.init))
         case .source(let source): value = .source(PrivateCatalogSourcePayload(source))
@@ -16056,10 +16063,13 @@ private struct PrivateCatalogOwnerPayload: Codable, Sendable {
 
     func reconstruct() throws -> OwnerStoreRecord {
         let record: CatalogOwnerRecord
+        if discovery != nil {
+            guard case .registry = value else { throw StoreMigrationError.invalidSnapshot }
+        }
         switch value {
         case .registry(let entries):
             record = try .registry(CatalogRegistryRecord(installationID: installation,
-                entries: entries.map { try $0.reconstruct() }))
+                entries: entries.map { try $0.reconstruct() }, discovery: discovery))
         case .source(let source): record = try .source(source.reconstruct())
         case .application(let app): record = try .application(app.reconstruct())
         case .applicationIdentity(let id, let key): record = .applicationIdentity(id, key)
