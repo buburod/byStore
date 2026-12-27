@@ -71,6 +71,12 @@ public actor ArtifactDownloader {
     private let diskLane = DispatchQueue(label: "com.bystore.artifact-acquisition")
     private var running = false
 
+    private enum CaptureKind: String, Sendable {
+        case application = "ipa"
+        case dependency = "declared-dependency"
+        case catalogScreenshot = "catalog-screenshot"
+    }
+
     public init(
         repository: ArtifactsRepository, files: ProtectedFileStore, sources: ArtifactAcquisitionSources,
         archives: ConfinedArchiveAdapter, rootID: UUID, stageParent: URL, clock: any MonotonicClock,
@@ -106,7 +112,7 @@ public actor ArtifactDownloader {
         revalidate: @escaping @Sendable () async throws -> Void
     ) async throws -> ArtifactLease {
         try await capture(input, policy: policy, archive: archive, expected: expected,
-                          isDependency: false, revalidate: revalidate)
+                          kind: .application, revalidate: revalidate)
     }
 
     /// The same bounded transfer and protected writer admit an allowlisted declaration's
@@ -117,12 +123,28 @@ public actor ArtifactDownloader {
     ) async throws -> ArtifactLease {
         guard case .remote = input.source else { throw acquisitionFailure(.invalidInput, input) }
         return try await capture(input, policy: policy, archive: ArchivePolicy(compressedInputBytes: policy.maximumCompressedBytes),
-                                 expected: expected, isDependency: true, revalidate: revalidate)
+                                 expected: expected, kind: .dependency, revalidate: revalidate)
+    }
+
+    /// Admit a complete image through the existing M08 writer only after bounded decoding.
+    public func captureCatalogScreenshot(
+        _ input: AcquisitionSpec, policy: AcquisitionPolicy, expected: StoreRevision,
+        revalidate: @escaping @Sendable () async throws -> Void
+    ) async throws -> ArtifactLease {
+        guard case .remote = input.source, input.scope.sourceID != nil, input.releaseID == nil else {
+            throw acquisitionFailure(.invalidInput, input)
+        }
+        guard expected.scope == input.scope, expected.generations == input.generations else {
+            throw acquisitionFailure(.staleGeneration, input)
+        }
+        let limit = min(policy.maximumCompressedBytes, UInt64(CatalogDecodedImage.maximumBytes))
+        return try await capture(input, policy: policy, archive: ArchivePolicy(compressedInputBytes: limit),
+                                 expected: expected, kind: .catalogScreenshot, revalidate: revalidate)
     }
 
     private func capture(
         _ input: AcquisitionSpec, policy: AcquisitionPolicy, archive: ArchivePolicy, expected: StoreRevision,
-        isDependency: Bool, revalidate: @escaping @Sendable () async throws -> Void
+        kind captureKind: CaptureKind, revalidate: @escaping @Sendable () async throws -> Void
     ) async throws -> ArtifactLease {
         guard !running else { throw acquisitionFailure(.unavailable, input) }
         running = true
@@ -175,7 +197,7 @@ public actor ArtifactDownloader {
                 let transferred = output
                 output = -1
                 try await transfer.receive(url, to: transferred)
-                kind = isDependency ? "declared-dependency" : "ipa"
+                kind = captureKind.rawValue
             }
             let (digest, count, layout) = try await onDisk(input, check: check) { checkpoint in
                 try writer.seal(checkpoint: checkpoint)
@@ -192,7 +214,18 @@ public actor ArtifactDownloader {
                           input.expectedByteCount.map({ $0 == count }) ?? true else {
                         throw acquisitionFailure(.integrityFailure, input)
                     }
-                    let layout = try isDependency ? nil : AcquiredApplicationLayout(bytes: bytes, policy: archive, check: checkpoint)
+                    let layout: AcquiredApplicationLayout?
+                    switch captureKind {
+                    case .application:
+                        layout = try AcquiredApplicationLayout(bytes: bytes, policy: archive, check: checkpoint)
+                    case .dependency:
+                        layout = nil
+                    case .catalogScreenshot:
+                        do { _ = try CatalogDecodedImage(data: Data(bytes)) }
+                        catch { throw acquisitionFailure(.invalidInput, input) }
+                        try checkpoint()
+                        layout = nil
+                    }
                     return (digest, count, layout)
                 }
             }

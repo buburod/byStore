@@ -4,6 +4,7 @@ import Foundation
 
 public enum CatalogCacheContentKind: String, Hashable, Sendable {
     case icon = "catalog-icon"
+    case screenshot = "catalog-screenshot"
     case markdown = "catalog-markdown"
 
     public var artifactKind: ArtifactKindID { ArtifactKindID(rawValue: rawValue) }
@@ -43,7 +44,7 @@ public struct CatalogCachedContent: Hashable, Sendable, CustomStringConvertible,
     public init(key: CatalogCacheContentKey, revision: CatalogRevision, rootID: UUID, artifact: ArtifactRef,
                 accessibilityLabel: CatalogText? = nil) throws {
         guard key.sourceID == revision.sourceID, artifact.id.kind == key.kind.artifactKind,
-              artifact.id.digest == key.contentDigest, key.kind != .icon || accessibilityLabel != nil else {
+              artifact.id.digest == key.contentDigest, key.kind == .markdown || accessibilityLabel != nil else {
             throw catalogCacheFailure(.invalidInput)
         }
         self.key = key
@@ -59,6 +60,7 @@ public struct CatalogCachedContent: Hashable, Sendable, CustomStringConvertible,
 
 public enum CatalogCachedValue<Icon: Sendable>: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case icon(Icon, accessibilityLabel: CatalogText)
+    case screenshot(Icon, accessibilityLabel: CatalogText)
     /// Validated UTF-8 input to the existing catalog Markdown presentation.
     case markdown(CatalogText)
 
@@ -74,13 +76,13 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
     public typealias Read = @Sendable (ProtectedFileReference, CatalogRequestContext, Int) async throws -> Data
     public typealias Publish = @Sendable (ArtifactRef, ProtectedFileReference, OriginalPayloadRequest, StoreRevision, UUID) async throws -> ArtifactRef
 
-    private let rootID: UUID
+    let rootID: UUID
     private let cache: OriginalPayloadCache
     private let observe: Observe
     private let read: Read
     private let publish: Publish
     private let decodeIcon: @Sendable (Data) throws -> Icon
-    private let maximumIconBytes: Int
+    let maximumImageBytes: Int
     private let clock: any MonotonicClock
 
     public init(rootID: UUID, owner: any OriginalPayloadOwnerPort, clock: any MonotonicClock, maximumIconBytes: Int,
@@ -95,7 +97,7 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
         self.read = read
         self.publish = publish
         self.decodeIcon = decodeIcon
-        self.maximumIconBytes = maximumIconBytes
+        maximumImageBytes = maximumIconBytes
         self.clock = clock
     }
 
@@ -108,16 +110,16 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
             throw catalogCacheFailure(.staleGeneration, context: context)
         }
         try check(file, for: content, context: context)
-        guard try await freshness(content, context: context) == .current else {
+        guard try await freshness(for: content.revision, context: context) == .current else {
             throw catalogCacheFailure(.unavailable, context: context)
         }
         _ = try await validatedBytes(file, for: content, context: context)
-        guard try await freshness(content, context: context) == .current else {
+        guard try await freshness(for: content.revision, context: context) == .current else {
             throw catalogCacheFailure(.staleGeneration, context: context)
         }
         let saved = try await publish(content.artifact, file, request, expected, batchID)
         guard saved.id == request.artifactID, saved.byteCount == request.byteCount,
-              try await freshness(content, context: context) == .current else {
+              try await freshness(for: content.revision, context: context) == .current else {
             throw catalogCacheFailure(.staleGeneration, context: context)
         }
         return try CatalogCachedContent(key: content.key, revision: content.revision, rootID: content.rootID,
@@ -129,14 +131,14 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
         use: @Sendable (CatalogCachedValue<Icon>, CatalogFreshness) async throws -> Result
     ) async throws -> Result? {
         let request = try request(for: content, expected: expected, context: context)
-        guard try await freshness(content, context: context) != .unavailable else { return nil }
+        guard try await freshness(for: content.revision, context: context) != .unavailable else { return nil }
         return try await cache.withOriginal(request) { original in
             guard case .file(let file) = original.resource.reference else {
                 throw catalogCacheFailure(.integrityFailure, context: context)
             }
             try await self.check(file, for: content, context: context)
             let value = try await self.validatedBytes(file, for: content, context: context)
-            let freshness = try await self.freshness(content, context: context)
+            let freshness = try await self.freshness(for: content.revision, context: context)
             guard freshness != .unavailable else { throw catalogCacheFailure(.unavailable, context: context) }
             return try await use(value, freshness)
         }
@@ -157,16 +159,21 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
         return request
     }
 
-    private func freshness(_ content: CatalogCachedContent, context: CatalogRequestContext) async throws -> CatalogFreshness {
+    func freshness(for revision: CatalogRevision, context: CatalogRequestContext) async throws -> CatalogFreshness {
+        try context.validate(currentScope: context.scope, currentGenerations: context.generations,
+                             currentSourceGeneration: revision.sourceGeneration, at: clock.now())
+        guard revision.sourceID == context.scope.sourceID else {
+            throw catalogCacheFailure(.staleGeneration, context: context)
+        }
         let current = try await observe(context)
         let observation = current.observation
-        guard observation.sourceID == content.key.sourceID, context.operation == current.context.operation else {
+        guard observation.sourceID == revision.sourceID, context.operation == current.context.operation else {
             throw catalogCacheFailure(.staleGeneration, context: context)
         }
         try context.validate(currentScope: current.context.scope, currentGenerations: current.context.generations,
                              currentSourceGeneration: current.context.sourceGeneration, at: clock.now())
         guard observation.freshness != .unavailable else { return .unavailable }
-        guard observation.lastGoodRevision == content.revision else { throw catalogCacheFailure(.staleGeneration, context: context) }
+        guard observation.lastGoodRevision == revision else { throw catalogCacheFailure(.staleGeneration, context: context) }
         return observation.freshness
     }
 
@@ -181,7 +188,14 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
     private func validatedBytes(_ file: ProtectedFileReference, for content: CatalogCachedContent,
                                 context: CatalogRequestContext) async throws -> CatalogCachedValue<Icon> {
         let bound = limit(content.key.kind)
-        let bytes = try await read(file, context, bound)
+        let bytes: Data
+        do {
+            bytes = try await read(file, context, bound)
+        } catch {
+            throw Failure.normalized(error, as: .init(domain: .artifact, code: .persistenceFailure,
+                phase: .validating, retry: .never, effectCertainty: .unavailable, recoveryAction: .none),
+                operationID: context.operation.operationID, attemptID: context.operation.attemptID, scope: context.scope)
+        }
         try context.validate(currentScope: file.scope, currentGenerations: file.generations,
                              currentSourceGeneration: content.revision.sourceGeneration, at: clock.now())
         guard bytes.count <= bound, UInt64(bytes.count) == file.byteCount,
@@ -189,9 +203,11 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
             throw catalogCacheFailure(.integrityFailure, context: context)
         }
         switch content.key.kind {
-        case .icon:
+        case .icon, .screenshot:
             guard let label = content.accessibilityLabel else { throw catalogCacheFailure(.invalidInput, context: context) }
-            return try .icon(decodeIcon(bytes), accessibilityLabel: label)
+            let image = try decodeIcon(bytes)
+            return content.key.kind == .icon ? .icon(image, accessibilityLabel: label)
+                : .screenshot(image, accessibilityLabel: label)
         case .markdown:
             guard let string = String(data: bytes, encoding: .utf8) else {
                 throw catalogCacheFailure(.invalidInput, context: context)
@@ -201,7 +217,7 @@ public actor CatalogIconAndMarkdownCache<Icon: Sendable> {
     }
 
     private func limit(_ kind: CatalogCacheContentKind) -> Int {
-        kind == .icon ? maximumIconBytes : CatalogText.maximumUTF8Count
+        kind == .markdown ? CatalogText.maximumUTF8Count : maximumImageBytes
     }
 }
 

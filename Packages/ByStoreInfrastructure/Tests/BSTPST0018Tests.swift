@@ -538,6 +538,9 @@ final class BSTPST0018Tests: XCTestCase {
             ResourceRecoveryRequest(installationID: fixture.installation, deadline: fixture.deadline)
         )
 
+        #if os(macOS)
+        try await p18AwaitStableFixture(under: fixture.protectedFileRoot)
+        #endif
         let treeBefore = try p18FilesystemSnapshot(under: fixture.protectedFileRoot)
         let reconciled = try await reopenedRecovery.reconcileCleanup(fixture.identity, in: restoredView)
         let treeAfter = try p18FilesystemSnapshot(under: fixture.protectedFileRoot)
@@ -922,6 +925,9 @@ final class BSTPST0018Tests: XCTestCase {
         }
         XCTAssertEqual(writeProbe.count, 2, "Intent persisted; terminal marker write was interrupted")
         XCTAssertEqual(removeProbe.count, 1, "The protected-file removal boundary was entered exactly once")
+        #if os(macOS)
+        try await p18AwaitStableFixture(under: fixture.protectedFileRoot)
+        #endif
         let treeAfterEffect = try p18FilesystemSnapshot(under: fixture.protectedFileRoot)
         XCTAssertFalse(treeAfterEffect.contains {
             $0.relativePath.hasSuffix("/objects/\(file.id.uuidString.lowercased()).r2/data")
