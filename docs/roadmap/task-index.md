@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **398 tasks** and **3,067 staged task edges** (2575 implementation, 391 qualification, 26 real use, 75 distribution).
 
-Implementation totals are 182 DRAFT, 45 READY, 0 IN_PROGRESS, 171 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 182 DRAFT, 44 READY, 0 IN_PROGRESS, 172 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 57 NOT_RUN, 0 IN_PROGRESS, 41 PASS, 0 FAIL, 300 BLOCKED. Derived DONE is 41.
 
-42 committed historical positions. 45 tasks are READY. 45 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 44 tasks are READY. 44 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -212,7 +212,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 169 | [BST-ART-0009](tasks-120-157.md#bst-art-0009) | [RUN-053](execution.md#run-053) | IPA declared dependency download | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 170 | [BST-ART-0010](tasks-120-157.md#bst-art-0010) | [RUN-053](execution.md#run-053) | Metadata inspection | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 171 | [BST-ART-0011](tasks-120-157.md#bst-art-0011) | [RUN-054](execution.md#run-054) | Source integrity verification | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 172 | [BST-ART-0014](tasks-120-157.md#bst-art-0014) | [RUN-054](execution.md#run-054) | Info.plist customization | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 172 | [BST-ART-0014](tasks-120-157.md#bst-art-0014) | [RUN-054](execution.md#run-054) | Info.plist customization | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 173 | [BST-ART-0015](tasks-120-157.md#bst-art-0015) | [RUN-054](execution.md#run-054) | App extension policy | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 174 | [BST-ART-0016](tasks-120-157.md#bst-art-0016) | [RUN-054](execution.md#run-054) | Alternate application icon | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 175 | [BST-ART-0006](tasks-120-157.md#bst-art-0006) | [RUN-055](execution.md#run-055) | Implement independent full signed-output verification | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
@@ -343,7 +343,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | DRAFT | NOT_RUN | false | 16 | NOT_RUN | N/A | N/A | N/A |
-| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
+| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 7 | NOT_RUN | WAITING | N/A | N/A |

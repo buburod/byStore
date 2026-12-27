@@ -698,12 +698,13 @@ public struct StageLease: Hashable, Sendable, CustomStringConvertible, CustomDeb
 public enum CustomizationChange: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case removeExtension(BundleRelativePath)
     case setDisplayName(target: BundleRelativePath, value: String)
+    case applyPropertyList(target: BundleRelativePath, override: M08PropertyListOverride)
     case replaceIcon(target: BundleRelativePath, contentDigest: SHA256Digest)
 
     fileprivate var target: BundleRelativePath {
         switch self {
         case .removeExtension(let path): path
-        case .setDisplayName(let path, _), .replaceIcon(let path, _): path
+        case .setDisplayName(let path, _), .replaceIcon(let path, _), .applyPropertyList(let path, _): path
         }
     }
 
@@ -711,6 +712,7 @@ public enum CustomizationChange: Hashable, Sendable, CustomStringConvertible, Cu
         switch self {
         case .removeExtension: "removeExtension"
         case .setDisplayName: "setDisplayName"
+        case .applyPropertyList: "applyPropertyList"
         case .replaceIcon: "replaceIcon"
         }
     }
@@ -751,9 +753,28 @@ public struct CustomizationPlan: Hashable, Sendable, CustomStringConvertible, Cu
                       return target.kind != .nestedCode && artifactTextIsValid(value, maximumUTF8Count: 256)
                   case .replaceIcon:
                       return target.kind != .nestedCode
+                  case .applyPropertyList(let path, let override):
+                      return target.kind != .nestedCode && target.originalBundleID == override.bundleIdentifier
+                          && !override.values.isEmpty && !override.hasReservedCustomizationKeys
+                          && !changes.contains(where: {
+                              switch $0 {
+                              case .removeExtension(let removed):
+                                  path == removed || path.rawValue.hasPrefix(removed.rawValue + "/")
+                              case .setDisplayName(let edited, _):
+                                  edited == path && override.values["CFBundleDisplayName"] != nil
+                              default: false
+                              }
+                          })
                   }
               }) else {
             throw ArtifactContractFailure.invalid(operation: operation)
+        }
+        let propertyLists = changes.compactMap { change -> M08PropertyListOverride? in
+            if case .applyPropertyList(_, let override) = change { return override }
+            return nil
+        }
+        if !propertyLists.isEmpty {
+            _ = try M08ApplicationConfiguration.serializedPropertyListOverridesByteCount(for: propertyLists)
         }
         self.operation = operation
         sourceManifestID = manifest.id
