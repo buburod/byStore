@@ -1022,36 +1022,41 @@ public extension ProviderSettings {
 @_spi(BoundedInput)
 public enum BoundedJSONMembers {
     public static func accepts(
-        _ data: Data, maximumBytes: Int, maximumArrayCount: Int, maximumMembers: Int
+        _ data: Data, maximumBytes: Int, maximumArrayCount: Int, maximumMembers: Int, allowsJSON5: Bool = false
     ) -> Bool {
         guard data.count <= maximumBytes, maximumArrayCount > 0, maximumMembers > 0 else { return false }
-        var scanner = JSONDuplicateMemberScanner(
-            data: data, maximumArrayCount: maximumArrayCount, maximumMembers: maximumMembers
-        )
+        var scanner = JSONDuplicateMemberScanner(data: data, maximumArrayCount: maximumArrayCount,
+            maximumMembers: maximumMembers, allowsJSON5: allowsJSON5)
         return (try? scanner.validate()) == true
     }
 }
 
-/// A small bounded structural pass detects duplicate decoded object member names before Foundation's
-/// JSON object materializer can collapse them. Foundation then validates JSON grammar/types.
+/// A bounded structural pass checks member names before Foundation can collapse duplicates.
+/// Foundation still verifies the selected wire grammar and the caller's typed schema.
 private struct JSONDuplicateMemberScanner {
     private let bytes: [UInt8]
     private var index = 0
     private var memberCount = 0
     private let maximumArrayCount: Int
     private let maximumMembers: Int
+    private let allowsJSON5: Bool
+    private let stringDecoder: JSONDecoder
 
     init(data: Data, maximumArrayCount: Int = ProviderRegistryImportLimits.maximumSourceRows,
-         maximumMembers: Int = 16_384) {
+         maximumMembers: Int = 16_384, allowsJSON5: Bool = false) {
         bytes = Array(data)
         self.maximumArrayCount = maximumArrayCount
         self.maximumMembers = maximumMembers
+        self.allowsJSON5 = allowsJSON5
+        let decoder = JSONDecoder()
+        decoder.allowsJSON5 = allowsJSON5
+        stringDecoder = decoder
     }
 
     mutating func validate() throws -> Bool {
-        skipWhitespace()
+        try skipWhitespace()
         try scanValue(depth: 0)
-        skipWhitespace()
+        try skipWhitespace()
         return index == bytes.count
     }
 
@@ -1061,56 +1066,86 @@ private struct JSONDuplicateMemberScanner {
         case 0x7b: try scanObject(depth: depth + 1)
         case 0x5b: try scanArray(depth: depth + 1)
         case 0x22: _ = try scanString()
+        case 0x27 where allowsJSON5: _ = try scanString()
         default:
             let start = index
-            while index < bytes.count && ![0x2c, 0x5d, 0x7d, 0x20, 0x09, 0x0a, 0x0d].contains(bytes[index]) { index += 1 }
+            while index < bytes.count, whitespaceLength() == 0,
+                  ![0x2c, 0x5d, 0x7d].contains(bytes[index]), !(allowsJSON5 && bytes[index] == 0x2f) {
+                index += 1
+            }
             guard index > start else { throw ProviderSettingsContractFailure.invalid() }
         }
     }
 
     private mutating func scanObject(depth: Int) throws {
         index += 1
-        skipWhitespace()
+        try skipWhitespace()
         if consume(0x7d) { return }
         var names = Set<String>()
         while true {
-            skipWhitespace()
-            guard index < bytes.count, bytes[index] == 0x22 else { throw ProviderSettingsContractFailure.invalid() }
-            let name = try scanString()
-            memberCount += 1
-            guard memberCount <= maximumMembers, names.insert(name).inserted else {
-                throw ProviderSettingsContractFailure.invalid()
-            }
-            skipWhitespace()
+            try skipWhitespace()
+            guard index < bytes.count else { throw ProviderSettingsContractFailure.invalid() }
+            let name = try scanName()
+            try countMember()
+            guard names.insert(name).inserted else { throw ProviderSettingsContractFailure.invalid() }
+            try skipWhitespace()
             guard consume(0x3a) else { throw ProviderSettingsContractFailure.invalid() }
-            skipWhitespace()
+            try skipWhitespace()
             try scanValue(depth: depth)
-            skipWhitespace()
+            try skipWhitespace()
             if consume(0x7d) { return }
             guard consume(0x2c) else { throw ProviderSettingsContractFailure.invalid() }
+            if allowsJSON5 {
+                try skipWhitespace()
+                if consume(0x7d) { return }
+            }
         }
     }
 
     private mutating func scanArray(depth: Int) throws {
         index += 1
-        skipWhitespace()
+        try skipWhitespace()
         if consume(0x5d) { return }
         var count = 0
         while true {
             count += 1
-            guard count <= maximumArrayCount else {
-                throw ProviderSettingsContractFailure.invalid()
-            }
+            guard count <= maximumArrayCount else { throw ProviderSettingsContractFailure.invalid() }
+            // Catalog documents can contain nested arrays of optional metadata.
+            if allowsJSON5 { try countMember() }
             try scanValue(depth: depth)
-            skipWhitespace()
+            try skipWhitespace()
             if consume(0x5d) { return }
             guard consume(0x2c) else { throw ProviderSettingsContractFailure.invalid() }
-            skipWhitespace()
+            try skipWhitespace()
+            if allowsJSON5, consume(0x5d) { return }
         }
+    }
+
+    private mutating func countMember() throws {
+        guard memberCount < maximumMembers else { throw ProviderSettingsContractFailure.invalid() }
+        memberCount += 1
+    }
+
+    private mutating func scanName() throws -> String {
+        if bytes[index] == 0x22 || (allowsJSON5 && bytes[index] == 0x27) { return try scanString() }
+        guard allowsJSON5 else { throw ProviderSettingsContractFailure.invalid() }
+        let start = index
+        while index < bytes.count, whitespaceLength() == 0, ![0x3a, 0x2f].contains(bytes[index]) { index += 1 }
+        guard index > start else { throw ProviderSettingsContractFailure.invalid() }
+        let token = bytes[start..<index]
+        if token.contains(0x5c) {
+            var quoted = Data([0x22])
+            quoted.append(contentsOf: token)
+            quoted.append(0x22)
+            return try stringDecoder.decode(String.self, from: quoted)
+        }
+        guard let name = String(bytes: token, encoding: .utf8) else { throw ProviderSettingsContractFailure.invalid() }
+        return name
     }
 
     private mutating func scanString() throws -> String {
         let start = index
+        let quote = bytes[index]
         index += 1
         var escaped = false
         while index < bytes.count {
@@ -1118,19 +1153,62 @@ private struct JSONDuplicateMemberScanner {
             index += 1
             if escaped { escaped = false; continue }
             if byte == 0x5c { escaped = true; continue }
-            if byte == 0x22 {
+            if byte == quote {
                 let encoded = Data(bytes[start..<index])
-                guard let value = try? JSONDecoder().decode(String.self, from: encoded) else {
+                guard let name = try? stringDecoder.decode(String.self, from: encoded) else {
                     throw ProviderSettingsContractFailure.invalid()
                 }
-                return value
+                return name
             }
         }
         throw ProviderSettingsContractFailure.invalid()
     }
 
-    private mutating func skipWhitespace() {
-        while index < bytes.count && [0x20, 0x09, 0x0a, 0x0d].contains(bytes[index]) { index += 1 }
+    private func whitespaceLength() -> Int {
+        guard index < bytes.count else { return 0 }
+        let byte = bytes[index]
+        if [0x20, 0x09, 0x0a, 0x0d].contains(byte) { return 1 }
+        guard allowsJSON5 else { return 0 }
+        if byte == 0x0b || byte == 0x0c { return 1 }
+        let width: Int
+        switch byte {
+        case 0xc2...0xdf: width = 2
+        case 0xe0...0xef: width = 3
+        default: return 0
+        }
+        guard index + width <= bytes.count,
+              let scalar = String(bytes: bytes[index..<(index + width)], encoding: .utf8)?.unicodeScalars.first,
+              scalar.value == 0xfeff || CharacterSet.whitespacesAndNewlines.contains(scalar) else { return 0 }
+        return width
+    }
+
+    private mutating func skipWhitespace() throws {
+        while index < bytes.count {
+            let length = whitespaceLength()
+            if length > 0 {
+                index += length
+            } else if allowsJSON5 && index + 1 < bytes.count && bytes[index] == 0x2f {
+                switch bytes[index + 1] {
+                case 0x2f:
+                    index += 2
+                    while index < bytes.count, !isLineEnd() { index += 1 }
+                case 0x2a:
+                    index += 2
+                    while index + 1 < bytes.count && !(bytes[index] == 0x2a && bytes[index + 1] == 0x2f) { index += 1 }
+                    guard index + 1 < bytes.count else { throw ProviderSettingsContractFailure.invalid() }
+                    index += 2
+                default: return
+                }
+            } else {
+                return
+            }
+        }
+    }
+
+    private func isLineEnd() -> Bool {
+        if bytes[index] == 0x0a || bytes[index] == 0x0d { return true }
+        return index + 2 < bytes.count && bytes[index] == 0xe2 && bytes[index + 1] == 0x80
+            && (bytes[index + 2] == 0xa8 || bytes[index + 2] == 0xa9)
     }
 
     private mutating func consume(_ byte: UInt8) -> Bool {
