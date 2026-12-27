@@ -349,6 +349,57 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
         return try RecoveryInventoryPage(request: request, entries: page, end: .complete(attestation))
     }
 
+    /// Resolve an original acquisition hold only after M08 has durably published the
+    /// exact protected file and the matching owner operation has reached a known outcome.
+    /// The committed artifact reference remains a separate hold until explicitly retired.
+    public func authorizeHoldResolution(_ request: RecoveryHoldResolutionRequest) async throws
+        -> RecoveryHoldResolutionApproval {
+        let partition = request.resource.key.partition
+        let scope = partition.scope
+        guard !Task.isCancelled else { throw failure(.cancelled, scope: scope) }
+        guard request.owner == owner, partition.family == .artifactFiles,
+              partition.storage == .files(rootID: rootID),
+              case .file(let file) = request.resource.reference,
+              case .operation(let operation) = request.subject,
+              file.operation.operationID == operation.operationID,
+              file.operation.attemptID == operation.attemptID,
+              operation.requestID.map({ $0 == file.operation.requestID }) ?? true,
+              file.scope == scope, file.generations == request.resource.generations else {
+            throw failure(.unavailable, scope: scope)
+        }
+
+        let deadline = try MonotonicDeadline.after(
+            nanoseconds: ProtectedFileStore.maximumLeaseDurationNanoseconds, using: clock
+        )
+        let view = try ResourceRecoveryView(id: UUID(), revision: request.expectedStoreRevision, deadline: deadline)
+        let evidence = try await store.artifactRecoverySnapshot(partition: partition, view: view, schema: schema)
+        let exact = evidence.references.filter { entry in
+            guard entry.holder == .artifacts, entry.resource == request.resource,
+                  case .committed(.artifactOwner(_, _, .acquired)) = entry.source else { return false }
+            return true
+        }
+        try check(deadline, scope: scope)
+        guard evidence.issue == nil, exact.count == 1 else { throw failure(.unavailable, scope: scope) }
+
+        let journal = OperationJournalStore(store: store, schema: schema)
+        let receipt = try await journal.journal(
+            .read(operation.operationID, scope: scope, generations: file.generations, after: .init(rawValue: 0)),
+            owner: .artifacts
+        )
+        guard case .snapshot(let snapshot) = receipt.outcome,
+              snapshot.attemptID == operation.attemptID,
+              file.operation.requestID == snapshot.plan.requestID,
+              snapshot.state.isTerminal, !snapshot.hasUnresolvedEffects,
+              snapshot.effectCertainty != .unknown, snapshot.effectCertainty != .partial else {
+            throw failure(.userRejected, scope: scope)
+        }
+        guard try await store.recoveryStoreRevision(schema: schema) == view.revision else {
+            throw failure(.staleGeneration, scope: scope)
+        }
+        try check(deadline, scope: scope)
+        return try RecoveryHoldResolutionApproval(request: request, approvingOwner: owner)
+    }
+
     public func approveCleanup(_ proposal: ResourceCleanupProposal, proposed: ResourceCleanupReceipt,
                                deadline: MonotonicDeadline) async throws -> ResourceCleanupOwnerApprovalResult {
         try check(deadline, scope: proposal.identity.resource.key.partition.scope)

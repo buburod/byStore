@@ -3547,9 +3547,8 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
         }
     }
 
-    /// Persists a conservative physical fence only from the currently registered recovery
-    /// session. A successful reservation advances the installation revision and ends the old
-    /// view; callers must start a fresh view before any further recovery decision.
+    /// Reserves an unheld resource from the current recovery session. Persistence rechecks
+    /// the exact holds at the revision CAS. A successful reservation ends the old view.
     func reserveRecoveryResource(
         _ identity: RecoveryPhysicalResourceIdentity,
         id: UUID,
@@ -3576,7 +3575,8 @@ public actor ResourceRecoveryStore: PersistenceResourceRecoveryPort,
             operation: operation,
             expectedStoreRevision: view.revision,
             recoverySessionID: view.id,
-            schema: schema
+            schema: schema,
+            requiresUnheldResource: true
         )
         await endRecovery(view)
         return committed

@@ -4831,10 +4831,13 @@ public actor PrivateStore {
                         throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                     }
                 }
+                // Keep the historical physical identity for inventory. An exact V2
+                // resolution releases only its own hold; a V1 marker proves no release.
+                let resolved = Set(value.resolutions?.map(\.resource) ?? [])
                 for resource in value.resources {
                     let identity = try RecoveryPhysicalResourceIdentity.from(resource.value())
                     result.inventoryIdentities.append(identity)
-                    result.journalHolds.insert(identity)
+                    if !resolved.contains(resource) { result.journalHolds.insert(identity) }
                 }
             case .eventConsumerObligation:
                 let value = try RecoveryRecordCodec.decode(
@@ -4859,10 +4862,18 @@ public actor PrivateStore {
                         throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                     }
                 }
+                let resolved = Set((value.resolutions ?? []).compactMap { resolution in
+                    resolution.consumer.map {
+                        JournalStoredEventObligationIdentity(resource: resolution.resource, consumer: $0)
+                    }
+                })
                 for obligation in value.obligations {
                     let identity = try RecoveryPhysicalResourceIdentity.from(obligation.resource.value())
                     result.inventoryIdentities.append(identity)
-                    result.journalHolds.insert(identity)
+                    let hold = JournalStoredEventObligationIdentity(
+                        resource: obligation.resource, consumer: obligation.consumer
+                    )
+                    if !resolved.contains(hold) { result.journalHolds.insert(identity) }
                 }
             case .historicalClassification:
                 let value = try RecoveryRecordCodec.decode(
@@ -5484,8 +5495,14 @@ public actor PrivateStore {
     private static func validateUnreferencedReservation(
         _ identity: RecoveryPhysicalResourceIdentity,
         operation: OperationIdentity,
+        recovery: RecoveryRows,
+        schema: StoreSchema,
+        requiresUnheldResource: Bool = true,
         in context: NSManagedObjectContext
     ) throws {
+        if requiresUnheldResource, recovery.journalHolds.contains(where: { $0.conflicts(with: identity) }) {
+            throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: identity.scope)
+        }
         let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
         request.predicate = NSPredicate(format: "ownerCode != %d", Int16.min)
         request.fetchLimit = 100_001
@@ -5493,6 +5510,14 @@ public actor PrivateStore {
         let rows = try context.fetch(request)
         guard rows.count <= 100_000 else {
             throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: identity.scope)
+        }
+        // The global provider registry is an M02 companion, outside OwnerStoreRecord.
+        // Validate its exact pairing and typed payload before checking resource references.
+        do {
+            try Self.validateProviderRegistryCompanions(ownerRows: rows, schema: schema,
+                installationID: identity.installationID)
+        } catch {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: identity.scope)
         }
         for row in rows {
             guard let ownerCode = row.value(forKey: "ownerCode") as? Int16,
@@ -5504,6 +5529,7 @@ public actor PrivateStore {
                   scope.installationID == identity.installationID else {
                 throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: identity.scope)
             }
+            if kind == PrivateOwnerRecordCodec.providerRegistryTypeCode { continue }
             let record = try PrivateOwnerRecordCodec.decode(typeCode: kind, version: version, payload: payload)
             guard Self.owner(forPersistenceCode: ownerCode) == record.owner else {
                 throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: identity.scope)
@@ -6213,7 +6239,8 @@ public actor PrivateStore {
                               !recovery.bindings.contains(where: { $0.conflicts(with: physical) }) else {
                             return .failed(PrivateStoreFailure.make(.userRejected, operation: operation, scope: targetScope))
                         }
-                        try Self.validateUnreferencedReservation(physical, operation: operation, in: context)
+                        try Self.validateUnreferencedReservation(physical, operation: operation, recovery: recovery,
+                            schema: schema, in: context)
                         let reservation = RecoveryReservationPayload(
                             id: identity.operation.attemptID.rawValue,
                             identity: physical,
@@ -7953,14 +7980,16 @@ public actor PrivateStore {
     }
 
     /// Persists an exclusive physical reservation with the installation revision CAS. This is
-    /// an internal admission primitive; owner approval and deletion remain unavailable at P11.
+    /// an internal admission primitive. A preservation fence can coexist with historical
+    /// obligations. A reservation of an unheld resource must check current holds at the CAS.
     func reserveRecoveryResource(
         _ identity: RecoveryPhysicalResourceIdentity,
         id: UUID,
         operation: OperationIdentity,
         expectedStoreRevision: StoreRevision,
         recoverySessionID: UUID,
-        schema: StoreSchema
+        schema: StoreSchema,
+        requiresUnheldResource: Bool = false
     ) async throws -> StoreRevision {
         guard Self.supportsRecoveryProtocol(schema.version),
               identity.installationID == installationID,
@@ -8011,7 +8040,8 @@ public actor PrivateStore {
                               !recovery.bindings.contains(where: { $0.conflicts(with: identity) }) else {
                             throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: identity.scope)
                         }
-                        try Self.validateUnreferencedReservation(identity, operation: operation, in: context)
+                        try Self.validateUnreferencedReservation(identity, operation: operation, recovery: recovery,
+                            schema: schema, requiresUnheldResource: requiresUnheldResource, in: context)
                         let key = RecoveryRecordCodec.key(kind: .reservation, identity: identity.stableIdentity)
                         let payload = RecoveryReservationPayload(id: id, identity: identity, operation: operation,
                                                                  expectedStoreRevision: current,
