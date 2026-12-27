@@ -218549,6 +218549,174 @@
           "generation": 1
         }
       ]
+    },
+    "BST-ART-0009-P169-WWRG85M2-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0009",
+      "result": "PASS",
+      "revision": "3a4cd12485f6dc17a384baa3a401472e393400a80f857186159d1323a8e3f212",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0009",
+      "evidence_id": "BST-ART-0009-P169-WWRG85M2-T05",
+      "method": "Pinned source review and current host XCTest with controlled URLSession, real M17 protected readback and controlled staging owner. The owning physical and app-hosted qualification gates remain open.",
+      "observation": "Ten declaration and raw transfer cases passed for default and explicit paths, preflight allowlisting, malformed inputs, HTTPS policy, digest and aggregate limits, cancellation and scoped failures.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "92599ab9ffcff617f10b374fee27accb44ee093007b6a25dff2987eaa8262730",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaDeclaredDependencyDownload.swift": "35dd2b080172e7c10037cb5f3d55b2ea94605a341541102ce80ddb544dbdd199",
+        "Tests/Integration/BSTART0009Tests.swift": "62f714b8602c3e9d18314c616134ff8a613cb8a16e5638eaa62e426ca9e02dd2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0009/T05",
+          "scope": "2961f7b031bc0a75bb07e75314a362ce1325d63ff5005f3ff95118ba9a5289e7",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0009-P169-WWRG85M2-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0009",
+      "result": "PASS",
+      "revision": "3a4cd12485f6dc17a384baa3a401472e393400a80f857186159d1323a8e3f212",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0009",
+      "evidence_id": "BST-ART-0009-P169-WWRG85M2-T06",
+      "method": "Pinned source review and current host XCTest with controlled URLSession, real M17 protected readback and controlled staging owner. The owning physical and app-hosted qualification gates remain open.",
+      "observation": "The selected URLSession adapter streamed a non-IPA dependency into the existing M08/M17 original store and independent readback matched the exact protected reference. The controlled owner exercised atomic placement and readback. The current signed host archive regression passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "92599ab9ffcff617f10b374fee27accb44ee093007b6a25dff2987eaa8262730",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaDeclaredDependencyDownload.swift": "35dd2b080172e7c10037cb5f3d55b2ea94605a341541102ce80ddb544dbdd199",
+        "Tests/Integration/BSTART0009Tests.swift": "62f714b8602c3e9d18314c616134ff8a613cb8a16e5638eaa62e426ca9e02dd2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0009/T06",
+          "scope": "f8ab3cc6abc6b33f4636c94b6fb83d7f7232205006079bd29842ba418fe155c8",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0009-P169-WWRG85M2-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0009",
+      "result": "PASS",
+      "revision": "3a4cd12485f6dc17a384baa3a401472e393400a80f857186159d1323a8e3f212",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0009",
+      "evidence_id": "BST-ART-0009-P169-WWRG85M2-T15",
+      "method": "Pinned source review and current host XCTest with controlled URLSession, real M17 protected readback and controlled staging owner. The owning physical and app-hosted qualification gates remain open.",
+      "observation": "No rejected plan dispatched an unauthorized download or placement. The owner checked exact scope, generations, byte bounds and private diagnostic output. A failed stage readback retained its original attribution and stopped redispatch.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "92599ab9ffcff617f10b374fee27accb44ee093007b6a25dff2987eaa8262730",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaDeclaredDependencyDownload.swift": "35dd2b080172e7c10037cb5f3d55b2ea94605a341541102ce80ddb544dbdd199",
+        "Tests/Integration/BSTART0009Tests.swift": "62f714b8602c3e9d18314c616134ff8a613cb8a16e5638eaa62e426ca9e02dd2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0009/T15",
+          "scope": "2292928a7ab6a6e6fe19469c600b37b5439114aa144f3973c68cdc59678b3c27",
+          "generation": 1
+        }
+      ]
+    },
+    "BST-ART-0008-P169-WWRG85M2-SHARED-T05": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "8cf97b0a44f378af94dc9381e6b5df48b71f5805f6f02ee96fce2340a5d18331",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P169-WWRG85M2-SHARED-T05",
+      "method": "Pinned source review and current host XCTest with controlled URLSession, real M17 protected readback and controlled staging owner. The owning physical and app-hosted qualification gates remain open.",
+      "observation": "The same scoped capture checks continue to apply to IPA and directory inputs. The additional remote-dependency path is explicitly selected and does not change application admission. All eleven focused acquisition cases and twenty-six archive and owner cases passed on the shared source revision.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "92599ab9ffcff617f10b374fee27accb44ee093007b6a25dff2987eaa8262730",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T05",
+          "scope": "1c28e8c64a5a3b33b8b26355bb9fb990806025b58f8605512492e7e1ff55e0c9",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0008-P169-WWRG85M2-SHARED-T06": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "8cf97b0a44f378af94dc9381e6b5df48b71f5805f6f02ee96fce2340a5d18331",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P169-WWRG85M2-SHARED-T06",
+      "method": "Pinned source review and current host XCTest with controlled URLSession, real M17 protected readback and controlled staging owner. The owning physical and app-hosted qualification gates remain open.",
+      "observation": "The same scoped capture checks continue to apply to IPA and directory inputs. The additional remote-dependency path is explicitly selected and does not change application admission. All eleven focused acquisition cases and twenty-six archive and owner cases passed on the shared source revision.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "92599ab9ffcff617f10b374fee27accb44ee093007b6a25dff2987eaa8262730",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T06",
+          "scope": "687ad917f91f90051ce31cd0e4ea713a37446f4961370356cf79c9e1f25eabe2",
+          "generation": 2
+        }
+      ]
+    },
+    "BST-ART-0008-P169-WWRG85M2-SHARED-T15": {
+      "kind": "execution",
+      "owner": "BST-ART-0008",
+      "result": "PASS",
+      "revision": "8cf97b0a44f378af94dc9381e6b5df48b71f5805f6f02ee96fce2340a5d18331",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0008",
+      "evidence_id": "BST-ART-0008-P169-WWRG85M2-SHARED-T15",
+      "method": "Pinned source review and current host XCTest with controlled URLSession, real M17 protected readback and controlled staging owner. The owning physical and app-hosted qualification gates remain open.",
+      "observation": "The same scoped capture checks continue to apply to IPA and directory inputs. The additional remote-dependency path is explicitly selected and does not change application admission. All eleven focused acquisition cases and twenty-six archive and owner cases passed on the shared source revision.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "92599ab9ffcff617f10b374fee27accb44ee093007b6a25dff2987eaa8262730",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactHTTPTransfer.swift": "e26255c509184d12155d39c0438de1fbb4ae3000b4026fc3a458174f35ba68a5",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/LocalArtifactCapture.swift": "4cac5dcef3585d7c9dca812e62fd8cf82ff12d0a5bd25cc9a8a596c89691334b",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Tests/Integration/BSTART0008Tests.swift": "71036c365e56d31b5c343ed1c48903d7a4f90e2e62d13aefe6e5bc1e756fc8e7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0008/T15",
+          "scope": "2aa45ff12a44f66b9b156841f120bc8906e343880bc47e55bc4e12ff4ad22691",
+          "generation": 2
+        }
+      ]
     }
   },
   "version": 2

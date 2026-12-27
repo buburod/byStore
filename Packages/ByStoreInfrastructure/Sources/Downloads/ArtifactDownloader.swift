@@ -105,6 +105,25 @@ public actor ArtifactDownloader {
         _ input: AcquisitionSpec, policy: AcquisitionPolicy, archive: ArchivePolicy, expected: StoreRevision,
         revalidate: @escaping @Sendable () async throws -> Void
     ) async throws -> ArtifactLease {
+        try await capture(input, policy: policy, archive: archive, expected: expected,
+                          isDependency: false, revalidate: revalidate)
+    }
+
+    /// The same bounded transfer and protected writer admit an allowlisted declaration's
+    /// individual bytes. This path does not interpret them as an application archive.
+    public func captureDependency(
+        _ input: AcquisitionSpec, policy: AcquisitionPolicy, expected: StoreRevision,
+        revalidate: @escaping @Sendable () async throws -> Void
+    ) async throws -> ArtifactLease {
+        guard case .remote = input.source else { throw acquisitionFailure(.invalidInput, input) }
+        return try await capture(input, policy: policy, archive: ArchivePolicy(compressedInputBytes: policy.maximumCompressedBytes),
+                                 expected: expected, isDependency: true, revalidate: revalidate)
+    }
+
+    private func capture(
+        _ input: AcquisitionSpec, policy: AcquisitionPolicy, archive: ArchivePolicy, expected: StoreRevision,
+        isDependency: Bool, revalidate: @escaping @Sendable () async throws -> Void
+    ) async throws -> ArtifactLease {
         guard !running else { throw acquisitionFailure(.unavailable, input) }
         running = true
         defer { running = false }
@@ -156,7 +175,7 @@ public actor ArtifactDownloader {
                 let transferred = output
                 output = -1
                 try await transfer.receive(url, to: transferred)
-                kind = "ipa"
+                kind = isDependency ? "declared-dependency" : "ipa"
             }
             let (digest, count, layout) = try await onDisk(input, check: check) { checkpoint in
                 try writer.seal(checkpoint: checkpoint)
@@ -173,7 +192,7 @@ public actor ArtifactDownloader {
                           input.expectedByteCount.map({ $0 == count }) ?? true else {
                         throw acquisitionFailure(.integrityFailure, input)
                     }
-                    let layout = try AcquiredApplicationLayout(bytes: bytes, policy: archive, check: checkpoint)
+                    let layout = try isDependency ? nil : AcquiredApplicationLayout(bytes: bytes, policy: archive, check: checkpoint)
                     return (digest, count, layout)
                 }
             }
@@ -203,14 +222,16 @@ public actor ArtifactDownloader {
             try await revalidate()
             let lease = try ArtifactLease(id: UUID(), artifact: artifact, operation: input.operation, scope: input.scope,
                 generations: input.generations, deadline: deadline, issuedAt: clock.now())
-            let readLease = try await read(file, authorization: authorization)
-            let application = try await archives.extract(readLease, for: lease, authorization: authorization,
-                policy: archive, linkBoundary: layout.root)
-            do { try await archives.release(application, authorization: authorization) }
-            catch {
-                // A quarantined extraction retains the exact original for owner recovery.
-                candidate = nil
-                throw error
+            if let layout {
+                let readLease = try await read(file, authorization: authorization)
+                let application = try await archives.extract(readLease, for: lease, authorization: authorization,
+                    policy: archive, linkBoundary: layout.root)
+                do { try await archives.release(application, authorization: authorization) }
+                catch {
+                    // A quarantined extraction retains the exact original for owner recovery.
+                    candidate = nil
+                    throw error
+                }
             }
             try await revalidate()
             try check()
