@@ -450921,6 +450921,84 @@
           "generation": 3
         }
       ]
+    },
+    "bst-bak-0013-t05-p212-scoped-568e3047c3fb": {
+      "kind": "execution",
+      "owner": "BST-BAK-0013",
+      "result": "PASS",
+      "revision": "92908969a4f2ed9902f0df2111cfe1549a86f1322a664659e2907f1c642fd3bd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0013",
+      "evidence_id": "BST-BAK-0013-T05-P212-SCOPED-568E3047C3FB",
+      "method": "Current macOS owner promotion and durable protected file/repository integration.",
+      "observation": "Current exact test scope passed. BSTBAK0013Tests (6 passed). First capture, replacement, disk-full, rollback, stale admission and lost acknowledgement preserved the exact previous generation on durable readback.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupTemporaryPromotion.swift": "57153f4f6b0cfdabacaafea5f6b9e7ad7e021a7eade7afafdd38ddd8ec461bf3",
+        "Tests/Integration/BSTBAK0013Tests.swift": "cbb6792c1b7c79a4286fc49ae8e40e05470cbd1e56ce4abdb6a89b3f59bc0a99"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0013/T05",
+          "scope": "395d69ec53f6e76f16681cc771eac3eafbeb5fe0ed89bc1e7a791c586d6ef0f2",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0013-t11-p212-scoped-568e3047c3fb": {
+      "kind": "execution",
+      "owner": "BST-BAK-0013",
+      "result": "PASS",
+      "revision": "92908969a4f2ed9902f0df2111cfe1549a86f1322a664659e2907f1c642fd3bd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0013",
+      "evidence_id": "BST-BAK-0013-T11-P212-SCOPED-568E3047C3FB",
+      "method": "Current macOS owner promotion and durable protected file/repository integration.",
+      "observation": "Current exact test scope passed. BSTBAK0013Tests (6 passed). First capture, replacement, disk-full, rollback, stale admission and lost acknowledgement preserved the exact previous generation on durable readback.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupTemporaryPromotion.swift": "57153f4f6b0cfdabacaafea5f6b9e7ad7e021a7eade7afafdd38ddd8ec461bf3",
+        "Tests/Integration/BSTBAK0013Tests.swift": "cbb6792c1b7c79a4286fc49ae8e40e05470cbd1e56ce4abdb6a89b3f59bc0a99"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0013/T11",
+          "scope": "583972f2a77be70905e2607f92a8731d27cb81288d826f928b9ab187b0a8016e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0013-t15-p212-scoped-568e3047c3fb": {
+      "kind": "execution",
+      "owner": "BST-BAK-0013",
+      "result": "PASS",
+      "revision": "92908969a4f2ed9902f0df2111cfe1549a86f1322a664659e2907f1c642fd3bd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0013",
+      "evidence_id": "BST-BAK-0013-T15-P212-SCOPED-568E3047C3FB",
+      "method": "Current macOS owner promotion and durable protected file/repository integration.",
+      "observation": "Current exact test scope passed. BSTBAK0013Tests (6 passed). First capture, replacement, disk-full, rollback, stale admission and lost acknowledgement preserved the exact previous generation on durable readback.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupTemporaryPromotion.swift": "57153f4f6b0cfdabacaafea5f6b9e7ad7e021a7eade7afafdd38ddd8ec461bf3",
+        "Tests/Integration/BSTBAK0013Tests.swift": "cbb6792c1b7c79a4286fc49ae8e40e05470cbd1e56ce4abdb6a89b3f59bc0a99"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0013/T15",
+          "scope": "11e8aa8ff23f32b74b04a7be762a66e842a09cda88d2ba08d777ffcfd182de3f",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
