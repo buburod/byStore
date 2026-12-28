@@ -120,6 +120,8 @@ public typealias AccountTeamResourceID = ExternalIdentifier<ExternalIdentifierTa
 
 /// The 32-byte result of SHA-256. This value represents a digest; it does not compute one.
 public struct SHA256Digest: Hashable, Codable, Sendable {
+    private static let hexadecimalDigits = Array("0123456789abcdef".utf8)
+
     public let bytes: Data
 
     public init(bytes: Data) throws {
@@ -147,7 +149,13 @@ public struct SHA256Digest: Hashable, Codable, Sendable {
     }
 
     public var hex: String {
-        bytes.map { String(format: "%02x", $0) }.joined()
+        var result: [UInt8] = []
+        result.reserveCapacity(64)
+        for byte in bytes {
+            result.append(Self.hexadecimalDigits[Int(byte >> 4)])
+            result.append(Self.hexadecimalDigits[Int(byte & 0x0f)])
+        }
+        return String(decoding: result, as: UTF8.self)
     }
 
     public init(from decoder: Decoder) throws {

@@ -1558,6 +1558,37 @@ public actor ScopedVault: LaunchVaultObservationPort {
         try ByStoreDomain.SHA256Digest(bytes: Data(Self.digest(of: VaultNamespaceRecord(binding: nil))))
     }
 
+    /// M17 calls under its admission barrier. Prove exact escrow metadata without borrowing
+    /// any secret or changing the vault's lease or storage state.
+    func verifyBackupCommitment(
+        _ resource: RecoveryResource, namespace: VaultNamespaceBinding, deadline: MonotonicDeadline,
+        operation: OperationIdentity, admission: PrivateStoreResourceAdmission
+    ) throws {
+        let scope = resource.key.partition.scope
+        if Task.isCancelled {
+            throw failure(.cancelled, operation: operation, scope: scope, domain: .cancellation, certainty: .cancelled)
+        }
+        guard !deadline.isExpired(at: clock.now()) else {
+            throw failure(.deadlineExceeded, operation: operation, scope: scope)
+        }
+        guard case .vault(let reference, let digest) = resource.reference,
+              resource.key.partition.family == .backupState || resource.key.partition.family == .accountTransferState,
+              Self.validNamespace(VaultNamespaceRecord(binding: namespace), for: reference.purpose),
+              digest == (try Self.recoveryNamespaceDigest(for: namespace)) else {
+            throw failure(.staleGeneration, operation: operation, scope: scope)
+        }
+        try admission.validate(RecoveryPhysicalResourceIdentity.from(resource), scope: scope, storage: .vault)
+        let account = try lookupAccount(for: reference, namespace: namespace)
+        switch keychain.copy(account: account, includeSecret: false) {
+        case .success(let item):
+            guard try metadata(item, account: account, matches: reference, namespace: namespace) else {
+                throw failure(.integrityFailure, operation: operation, scope: scope)
+            }
+        case .failure:
+            throw failure(.unavailable, operation: operation, scope: scope)
+        }
+    }
+
     private static func encode<Value: Encodable>(_ value: Value) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

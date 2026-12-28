@@ -463,6 +463,11 @@ public actor ProtectedFileStore {
                 if case .stage(let staged) = command, case .transfer = staged.source {
                     try admission.validate(nil, scope: authorization.scope)
                 }
+                switch command {
+                case .remove(let file, _), .cleanupStage(let file, _), .cleanup(let file, _, _):
+                    try admission.validateBackupFileRemoval(file)
+                default: break
+                }
                 let root = try rootContext(for: authorization, admission: admission)
                 switch command {
                 case .stage(let stage):
@@ -696,7 +701,7 @@ public actor ProtectedFileStore {
             try validateAgain(.read(file, leaseDeadline: deadline), authorization: authorization)
             try admission.validate(RecoveryPhysicalResourceIdentity.from(file), scope: file.scope, storage: .files)
             do {
-                let root = try observationalRootContext(for: authorization, requiringStaging: false)
+                let root = try observationalRootContext(for: authorization, requiringStaging: file.revision == 1)
                 let location = try locate(file, root: root)
                 defer { location.close() }
                 try withVerifiedMapping(file, location: location, until: deadline) { _ in }
@@ -2343,7 +2348,8 @@ public actor ProtectedFileStore {
             if !admission.hasProtectedFileReservations {
                 // The legacy session sweep can touch any candidate in the root, including
                 // candidates without a complete binding. Preserve them while files are fenced.
-                try recoverAbandonedStages(stagingFD: stagingFD, sessionsFD: sessionsFD, currentSession: currentSession)
+                try recoverAbandonedStages(stagingFD: stagingFD, sessionsFD: sessionsFD, currentSession: currentSession,
+                                           preserving: admission.preservedBackupCandidates(in: authorization))
             }
             let context = ProtectedFileRootContext(
                 key: digest, path: path, rootFD: rootFD, stagingFD: stagingFD, objectsFD: objectsFD,
@@ -2459,7 +2465,9 @@ public actor ProtectedFileStore {
     }
 
 
-    private func recoverAbandonedStages(stagingFD: Int32, sessionsFD: Int32, currentSession: String) throws {
+    private func recoverAbandonedStages(
+        stagingFD: Int32, sessionsFD: Int32, currentSession: String, preserving candidates: Set<UUID>
+    ) throws {
         let staleSessions = try directoryNames(stagingFD).filter { UUID(uuidString: $0) != nil && $0 != currentSession }
         for session in staleSessions {
             let lockName = session + ".lock"
@@ -2488,8 +2496,14 @@ public actor ProtectedFileStore {
             guard let sessionFD = try openDirectoryIfPresent(stagingFD, name: session) else { continue }
             defer { Darwin.close(sessionFD) }
             try validateDirectoryEntry(sessionFD, parentFD: stagingFD, name: session)
+            var hasRetainedCandidate = false
             for candidate in try directoryNames(sessionFD) where candidate != "." && candidate != ".." {
                 guard isRecoverableStageDirectory(candidate) else { throw ProtectedFilePOSIXError(EBADMSG) }
+                if candidate.hasSuffix(".candidate"),
+                   let id = UUID(uuidString: String(candidate.dropLast(".candidate".count))), candidates.contains(id) {
+                    hasRetainedCandidate = true
+                    continue
+                }
                 try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
                 guard try entryType(sessionFD, name: candidate) == S_IFDIR else { throw ProtectedFilePOSIXError(ELOOP) }
                 let candidateFD = try openDirectory(sessionFD, name: candidate)
@@ -2510,6 +2524,7 @@ public actor ProtectedFileStore {
             }
             try validateRecoveryLock(sessionLock, name: lockName, sessionsFD: sessionsFD)
             guard fsync(sessionFD) == 0 else { throw ProtectedFilePOSIXError(errno) }
+            if hasRetainedCandidate { continue }
             try validateDirectoryEntry(sessionFD, parentFD: stagingFD, name: session)
             if let code = fault?(.recoverySessionRemoval) { throw ProtectedFilePOSIXError(code) }
             guard unlinkat(stagingFD, session, AT_REMOVEDIR) == 0,

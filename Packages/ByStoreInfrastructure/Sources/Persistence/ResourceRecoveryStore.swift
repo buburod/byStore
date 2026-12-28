@@ -792,6 +792,14 @@ extension OwnerStoreRecord {
             // These DTOs contain business-side handles. Their owners have not established
             // that any handle is the protected file ID or that its root is the transfer root.
             index.uncertainStorage.insert(.files)
+        case .backupOwner(let value):
+            for resource in value.heldResources {
+                if let identity = try? RecoveryPhysicalResourceIdentity.from(resource) {
+                    index.references.insert(identity)
+                } else {
+                    index.uncertainFamilies.insert(resource.key.partition.family)
+                }
+            }
         case .artifactOwnership(let value):
             if case .retention = value.subject {
                 if !value.retired, let identity = RecoveryPhysicalResourceIdentity.from(

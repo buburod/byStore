@@ -216,6 +216,7 @@ public enum StoreRecordKey: Hashable, Sendable {
     @_spi(PrivateStore) case artifactOwner(scope: Scope, generations: ContextGenerations, subject: ArtifactOwnerNaturalKey)
     case signingArtifact(SigningArtifactID)
     case backup(BackupID)
+    @_spi(PrivateStore) case backupMaterial(BackupMaterialKey)
     case operation(OperationID)
     case notification(RequestID)
     case widget(WidgetProjectionIdentity)
@@ -234,7 +235,7 @@ public enum StoreRecordKey: Hashable, Sendable {
         case .installedApplication: .appManagement
         case .catalogApplication, .catalogOwner: .catalog
         case .artifact, .signingArtifact, .artifactOwner: .artifacts
-        case .backup: .backups
+        case .backup, .backupMaterial: .backups
         case .operation: .operations
         case .notification: .notifications
         case .widget: .widgets
@@ -633,6 +634,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     @_spi(PrivateStore) case artifactOwnership(ArtifactOwnershipRecord)
     case signingArtifact(SigningArtifact)
     case backup(BackupManifest)
+    @_spi(PrivateStore) case backupOwner(BackupOwnerRecord)
     case operation(OperationSnapshot)
     case notificationProjection(NotificationProjection)
     case widgetProjection(WidgetProjection)
@@ -651,7 +653,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .installedApplication: .appManagement
         case .catalogApplication, .catalogOwner: .catalog
         case .artifact, .signingArtifact, .artifactOwnership: .artifacts
-        case .backup: .backups
+        case .backup, .backupOwner: .backups
         case .operation: .operations
         case .notificationProjection: .notifications
         case .widgetProjection: .widgets
@@ -686,6 +688,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .artifactOwnership(let value): value.key
         case .signingArtifact(let value): .signingArtifact(value.id)
         case .backup(let value): .backup(value.id)
+        case .backupOwner(let value): value.key
         case .operation(let value): .operation(value.operationID)
         case .notificationProjection(let value): .notification(value.idempotencyKey)
         case .widgetProjection(let value): .widget(value.identity)
@@ -800,6 +803,10 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .backup(let value):
             guard value.scope == scope, value.generations == generations,
                   value.operation == operation else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .backupOwner(let value):
+            guard value.scope == scope, value.generations == generations, value.lastMutation == operation else {
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
         case .operation(let value):
