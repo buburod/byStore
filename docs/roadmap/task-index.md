@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 152 DRAFT, 46 READY, 0 IN_PROGRESS, 196 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 152 DRAFT, 45 READY, 0 IN_PROGRESS, 197 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 54 NOT_RUN, 0 IN_PROGRESS, 45 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 45.
 
-42 committed historical positions. 46 tasks are READY. 46 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 45 tasks are READY. 45 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -252,7 +252,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 194 | [BST-CAT-0015](tasks-158-196.md#bst-cat-0015) | [RUN-062](execution.md#run-062) | News and linked installation | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 195 | [BST-OPS-0002](tasks-197-233.md#bst-ops-0002) | [RUN-063](execution.md#run-063) | Implement Application operations owner repository and lifecycle | M11 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 196 | [BST-OPS-0003](tasks-197-233.md#bst-ops-0003) | [RUN-064](execution.md#run-064) | Foreground reconciliation | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 197 | [BST-OPS-0004](tasks-197-233.md#bst-ops-0004) | [RUN-064](execution.md#run-064) | Permission review | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 197 | [BST-OPS-0004](tasks-197-233.md#bst-ops-0004) | [RUN-064](execution.md#run-064) | Permission review | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 198 | [BST-OPS-0008](tasks-197-233.md#bst-ops-0008) | [RUN-064](execution.md#run-064) | Install progress and cancellation | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 199 | [BST-OPS-0009](tasks-197-233.md#bst-ops-0009) | [RUN-064](execution.md#run-064) | Installed app detection | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 200 | [BST-OPS-0010](tasks-197-233.md#bst-ops-0010) | [RUN-065](execution.md#run-065) | Installed details and expiration | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -354,7 +354,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
+| 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 7 | NOT_RUN | WAITING | N/A | N/A |
@@ -376,8 +376,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 322 | [BST-VAL-0022](tasks-314-351.md#bst-val-0022) | [RUN-144](execution.md#run-144) | JIT/DDI and server protocol regressions | M13 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | WAITING | N/A | N/A |
 | 323 | [BST-OPS-0016](tasks-197-233.md#bst-ops-0016) | [RUN-145](execution.md#run-145) | Delete app from device | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 324 | [BST-OPS-0021](tasks-197-233.md#bst-ops-0021) | [RUN-145](execution.md#run-145) | Profile-only renewal | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 325 | [BST-OPS-0006](tasks-197-233.md#bst-ops-0006) | [RUN-146](execution.md#run-146) | Source-based installation | M11 | DRAFT | BLOCKED | false | 4 | NOT_RUN | N/A | WAITING | N/A |
-| 326 | [BST-OPS-0007](tasks-197-233.md#bst-ops-0007) | [RUN-146](execution.md#run-146) | Local IPA installation | M11 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 325 | [BST-OPS-0006](tasks-197-233.md#bst-ops-0006) | [RUN-146](execution.md#run-146) | Source-based installation | M11 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 326 | [BST-OPS-0007](tasks-197-233.md#bst-ops-0007) | [RUN-146](execution.md#run-146) | Local IPA installation | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 327 | [BST-OPS-0013](tasks-197-233.md#bst-ops-0013) | [RUN-146](execution.md#run-146) | Full resign | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 328 | [BST-OPS-0015](tasks-197-233.md#bst-ops-0015) | [RUN-146](execution.md#run-146) | Automatic open after install | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 329 | [BST-OPS-0012](tasks-197-233.md#bst-ops-0012) | [RUN-147](execution.md#run-147) | Reinstall from cache or source | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -409,7 +409,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 355 | [BST-BAK-0010](tasks-234-273.md#bst-bak-0010) | [RUN-160](execution.md#run-160) | Activation with restore | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 356 | [BST-BAK-0018](tasks-234-273.md#bst-bak-0018) | [RUN-160](execution.md#run-160) | Previous backup recovery and deletion | M12 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 357 | [BST-VAL-0021](tasks-314-351.md#bst-val-0021) | [RUN-161](execution.md#run-161) | Backup/helper/restore and previous-generation regressions | M12 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | WAITING | N/A | N/A |
-| 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 30 | NOT_RUN | N/A | N/A | N/A |
+| 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 29 | NOT_RUN | N/A | N/A | N/A |
 | 359 | [BST-APP-0041](tasks-001-038.md#bst-app-0041) | [RUN-163](execution.md#run-163) | Compose the direct and explicit server developer-tool routes | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
