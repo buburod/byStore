@@ -459340,6 +459340,165 @@
           "generation": 1
         }
       ]
+    },
+    "bst-jit-0004-t07-p221-scoped-aa6a9d95ee3b": {
+      "kind": "execution",
+      "owner": "BST-JIT-0004",
+      "result": "PASS",
+      "revision": "9e672f0702898765b2d5d39b87d6b5a24f40ad28762d2850f282cbdb59776f1d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0004",
+      "evidence_id": "BST-JIT-0004-T07-P221-SCOPED-AA6A9D95EE3B",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTJIT0004Tests (8 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0004Tests.swift": "379c0edb995d4893424fe32b72b4517ceb14c918bf5f49da93213d762107ebb6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0004/T07",
+          "scope": "4e16aff76fcfe55779b4b4bcc0c4f478603afb83a48aac275774ed5d2f6a469b",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-jit-0004-t12-p221-scoped-aa6a9d95ee3b": {
+      "kind": "execution",
+      "owner": "BST-JIT-0004",
+      "result": "PASS",
+      "revision": "9e672f0702898765b2d5d39b87d6b5a24f40ad28762d2850f282cbdb59776f1d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0004",
+      "evidence_id": "BST-JIT-0004-T12-P221-SCOPED-AA6A9D95EE3B",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTJIT0004Tests (8 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0004Tests.swift": "379c0edb995d4893424fe32b72b4517ceb14c918bf5f49da93213d762107ebb6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0004/T12",
+          "scope": "9fe5c2911dbe08b6aa4432533aea44662b04ad14c1ca57fa4fdd583b941931de",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-jit-0004-t15-p221-scoped-aa6a9d95ee3b": {
+      "kind": "execution",
+      "owner": "BST-JIT-0004",
+      "result": "PASS",
+      "revision": "9e672f0702898765b2d5d39b87d6b5a24f40ad28762d2850f282cbdb59776f1d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0004",
+      "evidence_id": "BST-JIT-0004-T15-P221-SCOPED-AA6A9D95EE3B",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTJIT0004Tests (8 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0004Tests.swift": "379c0edb995d4893424fe32b72b4517ceb14c918bf5f49da93213d762107ebb6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0004/T15",
+          "scope": "0a1dca7f880c4ea56a6273669dce65c2802f80905a688c24e8151480527d3abf",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-jit-0007-t07-p221-scoped-aa6a9d95ee3b": {
+      "kind": "execution",
+      "owner": "BST-JIT-0007",
+      "result": "PASS",
+      "revision": "beefae1b27df6f40a2f0e4da9950923cab34eaa0a3ed581902f163b0f01aadcd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0007",
+      "evidence_id": "BST-JIT-0007-T07-P221-SCOPED-AA6A9D95EE3B",
+      "method": "Current-source host fixtures check independent actions, selected authority, report and copy redaction, bounded HTTP and exact owner scope. Re-execute the exact earlier SideJIT integration scope.",
+      "observation": "Current exact test scope passed. BSTJIT0007Tests (7 passed). Ping, refresh and version routes, HTTP errors, binary and misleading text, typed version projection, credential URLs, redirects, maximum body, expired or changed selection, cancellation, scope, plaintext consumption and uncertainty without retry.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitDiagnosticsAndResponseInspector.swift": "c1f5fb36ac84b5e209fe6a30e4e6e05a3d43115c3b481876b1f5d4fa9e4cc735",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0007Tests.swift": "550ec5f09172310f38754e97e8cc77d8d53b93cb1cb0b6ca4de1d9c8951285f2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0007/T07",
+          "scope": "605279b4bcae2b2d0da937c21dc665a08a6165d9f21b48ffe3ea2be5fca5abf4",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0007-t12-p221-scoped-aa6a9d95ee3b": {
+      "kind": "execution",
+      "owner": "BST-JIT-0007",
+      "result": "PASS",
+      "revision": "beefae1b27df6f40a2f0e4da9950923cab34eaa0a3ed581902f163b0f01aadcd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0007",
+      "evidence_id": "BST-JIT-0007-T12-P221-SCOPED-AA6A9D95EE3B",
+      "method": "Current-source host fixtures check independent actions, selected authority, report and copy redaction, bounded HTTP and exact owner scope. Re-execute the exact earlier SideJIT integration scope.",
+      "observation": "Current exact test scope passed. BSTJIT0007Tests (7 passed). Ping, refresh and version routes, HTTP errors, binary and misleading text, typed version projection, credential URLs, redirects, maximum body, expired or changed selection, cancellation, scope, plaintext consumption and uncertainty without retry.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitDiagnosticsAndResponseInspector.swift": "c1f5fb36ac84b5e209fe6a30e4e6e05a3d43115c3b481876b1f5d4fa9e4cc735",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0007Tests.swift": "550ec5f09172310f38754e97e8cc77d8d53b93cb1cb0b6ca4de1d9c8951285f2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0007/T12",
+          "scope": "e64c67d23c9cbeb8b032c816aa5353872620616515b734bb6ab86c8359e1f84f",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0007-t15-p221-scoped-aa6a9d95ee3b": {
+      "kind": "execution",
+      "owner": "BST-JIT-0007",
+      "result": "PASS",
+      "revision": "beefae1b27df6f40a2f0e4da9950923cab34eaa0a3ed581902f163b0f01aadcd",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0007",
+      "evidence_id": "BST-JIT-0007-T15-P221-SCOPED-AA6A9D95EE3B",
+      "method": "Current-source host fixtures check independent actions, selected authority, report and copy redaction, bounded HTTP and exact owner scope. Re-execute the exact earlier SideJIT integration scope.",
+      "observation": "Current exact test scope passed. BSTJIT0007Tests (7 passed). Ping, refresh and version routes, HTTP errors, binary and misleading text, typed version projection, credential URLs, redirects, maximum body, expired or changed selection, cancellation, scope, plaintext consumption and uncertainty without retry.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitDiagnosticsAndResponseInspector.swift": "c1f5fb36ac84b5e209fe6a30e4e6e05a3d43115c3b481876b1f5d4fa9e4cc735",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0007Tests.swift": "550ec5f09172310f38754e97e8cc77d8d53b93cb1cb0b6ca4de1d9c8951285f2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0007/T15",
+          "scope": "e353a204605ab46f248608993872b6aa61221cb2b6c76435eb941c0228c31979",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

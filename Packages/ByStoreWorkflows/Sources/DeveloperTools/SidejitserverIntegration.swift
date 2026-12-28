@@ -77,7 +77,7 @@ public struct SideJITServerIntegration: Sendable {
     /// The original decision owner consumes consent for the exact selected origin and attempt.
     public typealias ConsumeLegacyConsent = @Sendable (JITServerConsent, DeviceRequestContext) async throws -> Void
 
-    private static let maximumResponseBytes = 4_096
+    static let maximumResponseBytes = 4_096
     private let journal: Journal
     private let current: @Sendable (JITRequest) async throws -> LiveTarget
     private let consumeLegacyConsent: ConsumeLegacyConsent?
@@ -371,8 +371,8 @@ public struct SideJITServerIntegration: Sendable {
             attemptID: request.context.operation.attemptID, scope: request.context.scope)
     }
 
-    private static func send(
-        _ url: URL, deadline: MonotonicDeadline, clock: any MonotonicClock
+    static func send(
+        _ url: URL, deadline: MonotonicDeadline, clock: any MonotonicClock, inspectErrorBody: Bool = false
     ) async throws -> Response {
         try Task.checkCancellation()
         let now = clock.now()
@@ -390,7 +390,7 @@ public struct SideJITServerIntegration: Sendable {
         request.httpMethod = "GET"
         let (bytes, result) = try await session.bytes(for: request)
         guard let http = result as? HTTPURLResponse, http.url == url else { throw URLError(.badServerResponse) }
-        if !(200..<300).contains(http.statusCode) {
+        if !inspectErrorBody && !(200..<300).contains(http.statusCode) {
             return Response(url: url, statusCode: http.statusCode, body: Data())
         }
         guard http.expectedContentLength <= maximumResponseBytes else { throw URLError(.dataLengthExceedsMaximum) }
