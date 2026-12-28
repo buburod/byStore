@@ -460187,6 +460187,84 @@
           "generation": 48
         }
       ]
+    },
+    "bst-bgd-0002-t08-p223-scoped-9e5563ec54db": {
+      "kind": "execution",
+      "owner": "BST-BGD-0002",
+      "result": "PASS",
+      "revision": "3900917a143b2c717ccbacf7911a6ecb081e30194a8d8d17725bddf355f49239",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0002",
+      "evidence_id": "BST-BGD-0002-T08-P223-SCOPED-9E5563EC54DB",
+      "method": "Current-source host fixtures use the existing protected owner journal and scoped lifecycle/diagnostics callbacks. Cover both interruption paths, independent P19 cleanup failures and exact replay refusal.",
+      "observation": "Current exact test scope passed. BSTBGD0002Tests (8 passed). Suspension and termination with and without a budget, exact release and duplicate callback refusal, post-read generation revalidation, expiry and cancellation, storage/retention/capture failure isolation, and interrupted submission observed after closing and reopening the private store.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Background/SuspensionAndTermination.swift": "8592e2864067bb5bdae6b3fa8c5df10c22f50b13f629ecae198fdeccea72647e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0002/T08",
+          "scope": "a381961c2dfbf437715ea9446d2a0fdf26e17b718425f2acd8b9ed199f25b911",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0002-t13-p223-scoped-9e5563ec54db": {
+      "kind": "execution",
+      "owner": "BST-BGD-0002",
+      "result": "PASS",
+      "revision": "3900917a143b2c717ccbacf7911a6ecb081e30194a8d8d17725bddf355f49239",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0002",
+      "evidence_id": "BST-BGD-0002-T13-P223-SCOPED-9E5563EC54DB",
+      "method": "Current-source host fixtures use the existing protected owner journal and scoped lifecycle/diagnostics callbacks. Cover both interruption paths, independent P19 cleanup failures and exact replay refusal.",
+      "observation": "Current exact test scope passed. BSTBGD0002Tests (8 passed). Suspension and termination with and without a budget, exact release and duplicate callback refusal, post-read generation revalidation, expiry and cancellation, storage/retention/capture failure isolation, and interrupted submission observed after closing and reopening the private store.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Background/SuspensionAndTermination.swift": "8592e2864067bb5bdae6b3fa8c5df10c22f50b13f629ecae198fdeccea72647e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0002/T13",
+          "scope": "72db8ea1a2a6320183c60b5246ec40c97f1ceef7791ac1601474884979daf13d",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0002-t14-p223-scoped-9e5563ec54db": {
+      "kind": "execution",
+      "owner": "BST-BGD-0002",
+      "result": "PASS",
+      "revision": "3900917a143b2c717ccbacf7911a6ecb081e30194a8d8d17725bddf355f49239",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0002",
+      "evidence_id": "BST-BGD-0002-T14-P223-SCOPED-9E5563EC54DB",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTBGD0002Tests (8 passed). Suspension and termination with and without a budget, exact release and duplicate callback refusal, post-read generation revalidation, expiry and cancellation, storage/retention/capture failure isolation, and interrupted submission observed after closing and reopening the private store.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Background/SuspensionAndTermination.swift": "8592e2864067bb5bdae6b3fa8c5df10c22f50b13f629ecae198fdeccea72647e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0002/T14",
+          "scope": "7cfaf6a988c46878f3be9abfc8a10d532cb05a082b3b4c28ef371ead7d8f77ee",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

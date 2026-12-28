@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 131 DRAFT, 41 READY, 0 IN_PROGRESS, 222 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 131 DRAFT, 40 READY, 0 IN_PROGRESS, 223 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 47 NOT_RUN, 0 IN_PROGRESS, 52 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 52.
 
-42 committed historical positions. 41 tasks are READY. 41 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 40 tasks are READY. 40 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -278,7 +278,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 220 | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [RUN-074](execution.md#run-074) | Implement trusted developer image acquisition and staging | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 221 | [BST-JIT-0007](tasks-234-273.md#bst-jit-0007) | [RUN-075](execution.md#run-075) | SideJIT diagnostics and response inspector | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 222 | [BST-BGD-0001](tasks-234-273.md#bst-bgd-0001) | [RUN-076](execution.md#run-076) | Persist background trigger references through their owning contracts | M14 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 223 | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [RUN-077](execution.md#run-077) | Suspension and termination | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 223 | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [RUN-077](execution.md#run-077) | Suspension and termination | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 224 | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [RUN-077](execution.md#run-077) | Background eligible-app selection | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 225 | [BST-BGD-0008](tasks-234-273.md#bst-bgd-0008) | [RUN-077](execution.md#run-077) | Idle-timer management | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 226 | [BST-NTF-0001](tasks-234-273.md#bst-ntf-0001) | [RUN-078](execution.md#run-078) | Implement Notifications owner repository and lifecycle | M15 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -411,7 +411,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 357 | [BST-VAL-0021](tasks-314-351.md#bst-val-0021) | [RUN-161](execution.md#run-161) | Backup/helper/restore and previous-generation regressions | M12 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |
 | 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 23 | NOT_RUN | N/A | N/A | N/A |
 | 359 | [BST-APP-0041](tasks-001-038.md#bst-app-0041) | [RUN-163](execution.md#run-163) | Compose the direct and explicit server developer-tool routes | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
-| 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
+| 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
