@@ -119,13 +119,6 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
             throw failure(.staleGeneration, scope: expected.scope)
         }
         if case .retention = record.subject { throw failure(.userRejected, scope: expected.scope) }
-        pruneLeases()
-        guard !leases.values.contains(where: { $0.protectedFile == record.file }),
-              !originalLeases.values.contains(where: { $0.resource.reference == .file(record.file) }),
-              retiringFiles.insert(record.file).inserted else {
-            throw failure(.userRejected, scope: expected.scope)
-        }
-        defer { retiringFiles.remove(record.file) }
         let mutation: OwnerStoreMutation
         if remove {
             mutation = .remove(key, expectedRecordRevision: expectedRecordRevision)
@@ -135,8 +128,29 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
         }
         let plan = try OwnerMutationPlan(id: batchID, owner: .artifacts, operation: operation, scope: expected.scope,
             generations: expected.generations, deadline: deadline, mutations: [mutation])
-        return try await commit(plan, expected: expected, observed: observed,
-            references: remove ? [] : record.files, released: [record.file])
+        guard let receipt = try await withUnleasedFile(record.file, deadline: deadline, perform: {
+            try await self.commit(plan, expected: expected, observed: observed,
+                references: remove ? [] : record.files, released: [record.file])
+        }) else { throw failure(.userRejected, scope: expected.scope) }
+        return receipt
+    }
+
+    /// The M08 owner keeps the file unavailable to new borrowers for the duration of a hold
+    /// withdrawal. A nil receipt indicates that an existing M08 borrower still owns a lease.
+    func withUnleasedFile<Result: Sendable>(_ file: ProtectedFileReference, deadline: MonotonicDeadline,
+                                           perform: @Sendable () async throws -> Result) async throws -> Result? {
+        try check(deadline, scope: file.scope)
+        guard file.owner == .artifacts, file.rootID == rootID else {
+            throw failure(.staleGeneration, scope: file.scope)
+        }
+        pruneLeases()
+        if leases.values.contains(where: { $0.protectedFile == file })
+            || originalLeases.values.contains(where: { $0.resource.reference == .file(file) }) {
+            return nil
+        }
+        guard retiringFiles.insert(file).inserted else { throw failure(.userRejected, scope: file.scope) }
+        defer { retiringFiles.remove(file) }
+        return try await perform()
     }
 
     /// Config import uses the original artifact operation, previously committed by M08.

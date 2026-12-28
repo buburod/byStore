@@ -314,17 +314,66 @@ public actor CatalogRepository: SourceDiscoveryStore {
             expected: expected, observed: observed, context: context, batchID: batchID)
     }
 
-    /// Catalog removal only changes visibility. Installed metadata, selected releases,
-    /// journal holds and independently owned protected files survive this transaction.
+    /// Observe the exact source at one M17 revision before asking for its removal.
+    @_spi(PrivateStore)
+    public func removalBaseline(_ id: SourceID, context: CatalogRequestContext) async throws
+        -> (source: CatalogSourceRecord, revision: StoreRevision) {
+        try await checkRemovalScope(id, context)
+        let observed = try await store.recoveryStoreRevision(schema: schema)
+        let revision = try await self.revision(deadline: context.deadline)
+        let source = try await removableSource(id, context: context)
+        try await finishRead(observed, context, source: id, generation: source.generation)
+        return (source, revision)
+    }
+
+    /// The catalog tombstone retains the exact URL reservation and last-good release history.
+    /// The transaction touches only the catalog's own source row.
     public func remove(_ id: SourceID, context: CatalogRequestContext, expectedSourceRevision: UInt64,
                        expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt {
-        try await check(context, source: id)
+        try await checkRemovalScope(id, context)
         let observed = try await begin(expected, context)
-        let source = try await activeSource(id, context)
+        let source = try await removableSource(id, context: context)
         guard source.revision == expectedSourceRevision else { throw catalogFailure(.staleGeneration, context) }
         let tombstone = try revise(source, context: context, tombstone: true, lastFailure: source.lastFailure)
         return try await commit([.upsert(record(.source(tombstone)))],
             expected: expected, observed: observed, context: context, batchID: batchID)
+    }
+
+    /// Reopen the original M17 ledger using the exact tombstone, source generation and operation.
+    /// A time limit for the read does not alter the original dispatch identity.
+    @_spi(PrivateStore)
+    public func reconcileRemoval(_ id: SourceID, context: CatalogRequestContext, expectedSourceRevision: UInt64,
+                                 expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt? {
+        try await checkRemovalScope(id, context)
+        try expected.validate(schema: schema, scope: installation, generations: .init())
+        let sourceRevision = try successor(expectedSourceRevision, context)
+        let generation = try successor(context.sourceGeneration.rawValue, context)
+        guard let source = try await storedSource(id), source.tombstoned, source.revision == sourceRevision,
+              source.generation.rawValue == generation else { return nil }
+        let plan = try OwnerMutationPlan(id: batchID, owner: .catalog, operation: context.operation,
+            scope: expected.scope, generations: expected.generations, deadline: context.deadline,
+            mutations: [.upsert(record(.source(source)))])
+        let receipt = try await store.reconcileCatalogOwnerMutation(plan, expected: expected, schema: schema)
+        try await checkRemovalScope(id, context)
+        return receipt
+    }
+
+    private func checkRemovalScope(_ id: SourceID, _ context: CatalogRequestContext) async throws {
+        guard context.scope.appID == nil else { throw catalogFailure(.staleGeneration, context) }
+        try await check(context, source: id)
+    }
+
+    private func removableSource(_ id: SourceID, context: CatalogRequestContext) async throws -> CatalogSourceRecord {
+        guard let source = try await storedSource(id), !source.tombstoned else {
+            throw catalogFailure(.unavailable, context)
+        }
+        guard source.generation == context.sourceGeneration else { throw catalogFailure(.staleGeneration, context) }
+        let registry = try await registry()
+        guard let entry = registry.entries.first(where: { $0.sourceID == id }),
+              entry.identities.current == source.requested, entry.finalIdentity == source.finalIdentity else {
+            throw catalogFailure(.integrityFailure, context)
+        }
+        return source
     }
 
     public func application(_ key: SourceApplicationKey, context: CatalogRequestContext) async throws -> SourceApplication? {
@@ -467,6 +516,16 @@ public actor CatalogRepository: SourceDiscoveryStore {
     @_spi(PrivateStore)
     public func releaseCache(_ reference: CatalogCacheReference, context: CatalogRequestContext,
                              expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt {
+        guard let receipt = try await releaseCacheIfUnleased(reference, context: context, expected: expected, batchID: batchID)
+        else { throw catalogFailure(.userRejected, context) }
+        return receipt
+    }
+
+    /// A nil result preserves a known M08 borrower. The M17 transaction also checks physical
+    /// leases and durable journal holds before it can remove the catalog reference.
+    @_spi(PrivateStore)
+    public func releaseCacheIfUnleased(_ reference: CatalogCacheReference, context: CatalogRequestContext,
+                                      expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt? {
         let id = reference.sourceID
         try await check(context, source: id)
         guard reference.file.scope == context.scope, reference.file.generations == context.generations else {
@@ -480,8 +539,10 @@ public actor CatalogRepository: SourceDiscoveryStore {
         let key = record(.cache(reference)).key
         guard let prior = try await read(key, scope: reference.file.scope, generations: reference.file.generations),
               prior.historicalRecord == record(.cache(reference)) else { throw catalogFailure(.staleGeneration, context) }
-        return try await commit([.remove(key, expectedRecordRevision: prior.recordRevision)], expected: expected,
-            observed: observed, context: context, batchID: batchID, reference: reference, releasingCache: true)
+        return try await artifacts.withUnleasedFile(reference.file, deadline: context.deadline) {
+            try await self.commit([.remove(key, expectedRecordRevision: prior.recordRevision)], expected: expected,
+                observed: observed, context: context, batchID: batchID, reference: reference, releasingCache: true)
+        }
     }
 
     private func corpusMutations(_ corpus: CatalogCorpus, context: CatalogRequestContext) async throws -> [OwnerStoreMutation] {
@@ -554,10 +615,11 @@ public actor CatalogRepository: SourceDiscoveryStore {
 
     private func revise(_ source: CatalogSourceRecord, context: CatalogRequestContext, requested: SourceURLIdentity? = nil,
                         tombstone: Bool = false, lastFailure: FailureClassification?) throws -> CatalogSourceRecord {
-        try CatalogSourceRecord(installationID: source.installationID, id: source.id,
+        let generation = tombstone ? try successor(source.generation.rawValue, context) : source.generation.rawValue
+        return try CatalogSourceRecord(installationID: source.installationID, id: source.id,
             originalURL: source.originalURL, requested: requested ?? source.requested, finalIdentity: source.finalIdentity,
             declaredGroup: source.declaredGroup, trust: source.trust, decisionID: source.decisionID,
-            schemaDigest: source.schemaDigest, generation: tombstone ? source.generation.successor() : source.generation,
+            schemaDigest: source.schemaDigest, generation: .init(rawValue: generation),
             revision: successor(source.revision, context), lastGood: source.lastGood,
             applications: tombstone ? [] : source.applications, releases: tombstone ? [] : source.releases,
             validators: tombstone ? nil : source.validators, lastFailure: lastFailure, tombstoned: tombstone,

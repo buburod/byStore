@@ -106,7 +106,9 @@ public actor SourceRefreshAndPerSourceErrors {
     private let merge: Merge
     private let confirm: Confirm
     private let recordFailure: RecordFailure
-    private var activeSources = Set<SourceID>()
+    private var activeSources: [SourceID: SourceGeneration] = [:]
+    private var activeFetches: [SourceID: Task<SourceRefreshResponse, Error>] = [:]
+    private var removedSources: Set<SourceID> = []
 
     public init(installation: InstallationID, clock: any MonotonicClock,
                 observe: @escaping Observe, fetch: @escaping Fetch, merge: @escaping Merge,
@@ -132,9 +134,16 @@ public actor SourceRefreshAndPerSourceErrors {
             throw refreshFailure(.duplicateIdentity, requests.first?.policy.context)
         }
 
-        let admitted = ids.subtracting(activeSources)
-        activeSources.formUnion(admitted)
-        defer { activeSources.subtract(admitted) }
+        let admitted = ids.subtracting(activeSources.keys)
+        for request in requests where admitted.contains(request.sourceID) {
+            activeSources[request.sourceID] = request.policy.context.sourceGeneration
+        }
+        defer {
+            for id in admitted {
+                activeSources[id] = nil
+                removedSources.remove(id)
+            }
+        }
         return try await withThrowingTaskGroup(of: (Int, Prepared).self) { tasks in
             var remaining = requests.enumerated().makeIterator()
             for _ in 0..<Self.concurrentFetches {
@@ -153,6 +162,52 @@ public actor SourceRefreshAndPerSourceErrors {
             }
             return completed.sorted { $0.key < $1.key }.map(\.value)
         }
+    }
+
+    /// Called after the catalog writer confirms the exact source generation was removed.
+    public func cancelForRemoval(_ source: SourceID, generation: SourceGeneration) {
+        guard activeSources[source] == generation else { return }
+        removedSources.insert(source)
+        activeFetches[source]?.cancel()
+    }
+
+    private func fetchCurrent(_ request: SourceRefreshFetchRequest, source: SourceID) async throws -> SourceRefreshResponse {
+        let context = request.input.context
+        try checkRemoval(source, context: context)
+        try request.policy.validate(sourceID: source, at: clock.now())
+        let fetch = self.fetch
+        let clock = self.clock
+        let work = Task {
+            try request.policy.validate(sourceID: source, at: clock.now())
+            let response: Result<SourceRefreshResponse, Error>
+            do {
+                response = .success(try await fetch(request))
+            } catch {
+                response = .failure(error)
+            }
+            // The transport can cancel its own task. Validate on that task before its
+            // result crosses back to the refresh worker.
+            try request.policy.validate(sourceID: source, at: clock.now())
+            return try response.get()
+        }
+        activeFetches[source] = work
+        defer { activeFetches[source] = nil }
+        do {
+            let response = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            try checkRemoval(source, context: context)
+            return response
+        } catch {
+            try checkRemoval(source, context: context)
+            throw error
+        }
+    }
+
+    private func checkRemoval(_ source: SourceID, context: CatalogRequestContext) throws {
+        if removedSources.contains(source) { throw refreshFailure(.cancelled, context) }
     }
 
     private struct Prepared: Sendable {
@@ -183,8 +238,8 @@ public actor SourceRefreshAndPerSourceErrors {
             let input = SourceInput(url: url, context: context)
             let response: SourceRefreshResponse
             do {
-                response = try await fetch(.init(input: input, policy: policy,
-                    approvedFinalIdentity: source.finalIdentity, validators: validators))
+                response = try await fetchCurrent(.init(input: input, policy: policy,
+                    approvedFinalIdentity: source.finalIdentity, validators: validators), source: source.id)
             } catch {
                 try check(request)
                 throw bind(error, fallback: .transportFailure, context: context)
@@ -229,7 +284,9 @@ public actor SourceRefreshAndPerSourceErrors {
         }
         var attemptedBatchID: UUID?
         do {
+            try checkRemoval(request.sourceID, context: context)
             let current = try await current(request)
+            try checkRemoval(request.sourceID, context: context)
             guard current.source == preparation.source else { throw refreshFailure(.staleGeneration, context) }
             let batchID = request.writeID
             let commit: CommitReceipt?
@@ -263,6 +320,7 @@ public actor SourceRefreshAndPerSourceErrors {
             }
             do {
                 try check(request)
+                try checkRemoval(request.sourceID, context: context)
             } catch {
                 let interruption = bind(error, fallback: .persistenceFailure, context: context)
                 let failure = commit == nil ? interruption : refreshFailure(interruption.code, context, certainty: .confirmed)
@@ -284,7 +342,9 @@ public actor SourceRefreshAndPerSourceErrors {
         }
         var attemptedBatchID: UUID?
         do {
+            try checkRemoval(request.sourceID, context: context)
             let latest = try await current(request)
+            try checkRemoval(request.sourceID, context: context)
             guard latest.source == baseline else { throw refreshFailure(.staleGeneration, context) }
             try check(request)
             let batchID = request.writeID
