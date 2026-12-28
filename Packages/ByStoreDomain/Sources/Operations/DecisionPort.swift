@@ -19,9 +19,15 @@ public protocol DecisionPort: Sendable {
     func request(_ prompt: IdentityCertificateRevocationPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
     /// Separate disclosure for changing the persisted key policy.
     func request(_ prompt: IdentityExportabilityConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
+    /// Explicit local record removal against one installed-record revision.
+    func request(_ prompt: ForgetRecordPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer
 }
 
 public extension DecisionPort {
+    func request(_ prompt: ForgetRecordPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
+        throw prompt.intent.failure(.unavailable)
+    }
+
     func request(_ prompt: ADIResetConsentPrompt, interaction: InteractionPolicy) async throws -> DecisionAnswer {
         throw prompt.reset.failure(.unavailable)
     }

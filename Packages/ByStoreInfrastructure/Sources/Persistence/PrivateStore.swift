@@ -9095,6 +9095,14 @@ extension PrivateStore {
             throw PrivateStoreFailure.make(.cancelled, operation: Self.journalIdentity(command))
         }
         try recovery?.validate(command: command, owner: owner)
+        // A forget operation can only enter through the local terminal publication.
+        switch command {
+        case .admit(let plan, _), .admitBackupChild(let plan, _, _), .authorizeBackupChild(_, let plan, _):
+            guard plan.kind != .forgetRecord else {
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command))
+            }
+        default: break
+        }
         switch command {
         case .transition(_, let event, _) where owner == .appManagement && event.payload.requiresAppRecoveryAuthorization:
             guard appRecovery != nil else {
@@ -9117,7 +9125,9 @@ extension PrivateStore {
         }
         if let appInstallation {
             guard schema.version >= Self.appManagementWriterSchemaVersion, owner == .appManagement,
-                  case .commitOutcome(_, .some) = command, recovery != nil else {
+                  case .commitOutcome(let event, let state) = command, recovery != nil,
+                  (state != nil && appInstallation.forgetRecord == nil)
+                    || (state == nil && appInstallation.forgetRecord?.event == event) else {
                 throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command))
             }
             try appInstallation.storeRevision.validate(schema: schema, scope: Scope(installationID: installationID),
@@ -9173,6 +9183,11 @@ extension PrivateStore {
                     let revision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
                     if let expected = appInstallation?.storeRevision ?? appRecovery?.storeRevision, revision != expected.value {
                         throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command))
+                    }
+                    if let forget = appInstallation?.forgetRecord {
+                        try Self.stageForgetRecord(forget, at: monotonicClock.now(), wallTime: wallTime,
+                            clock: monotonicClock, cancellation: cancellation, failAfterFirstMutation: fault == .failAfterFirstMutation,
+                            schema: schema, processIncarnation: processIncarnation, context: context)
                     }
                     let output = try Self.applyJournalCommand(
                         command,
@@ -10366,6 +10381,7 @@ extension PrivateStore {
         failBeforeSave: Bool,
         unknownAfterSave: Bool,
         processIncarnation: UUID,
+        deferSave: Bool = false,
         context: NSManagedObjectContext
     ) throws -> PrivateJournalSaveDisposition {
         let operationRecord = try fetchJournalRecord(
@@ -10976,7 +10992,7 @@ extension PrivateStore {
                   stored.generations == generations else {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
             }
-            let installationHolds = appInstallation.map { JournalInstalledArtifactHold.ordered($0.holds) }
+            let installationHolds = appInstallation?.holdArchive
             let eventKey = JournalStorageCodec.eventKey(command.operationID, event.committedRevision)
             let outboxKey = JournalStorageCodec.outboxKey(command.operationID, event.committedRevision)
             if let existing = try fetchJournalRecord(key: outboxKey, kind: .outbox, as: JournalStoredOutbox.self, context: context) {
@@ -11004,7 +11020,10 @@ extension PrivateStore {
             guard acceptedEvent == event else {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
             }
-            if let appInstallation, let installedState {
+            if let forget = appInstallation?.forgetRecord {
+                try publishForgottenRecord(forget.intent, scopeRevision: currentScopeRevision, schema: schema, context: context)
+                try checkpoint()
+            } else if let appInstallation, let installedState {
                 try publishInstalledApplication(state: installedState, terminal: terminal, holds: appInstallation.holds,
                     operation: operationIdentity, outboxKey: outboxKey, scopeRevision: currentScopeRevision,
                     nextScopeRevision: nextScopeRevision, storeRevision: storeRevision, schema: schema, context: context)
@@ -11190,6 +11209,9 @@ extension PrivateStore {
            terminal.plan.deadline.isExpired(at: publicationClock.now()) {
             throw PrivateStoreFailure.make(.deadlineExceeded, operation: operationIdentity, scope: scope)
         }
+        if let forget = appInstallation?.forgetRecord {
+            try validateForgetRecordWindow(forget, at: publicationClock.now(), wallTime: wallTime())
+        }
         if let appRecovery, let persistedSnapshot {
             try validateAppRecoveryWindow(appRecovery, snapshot: persistedSnapshot, at: publicationClock.now(), wallTime: wallTime())
         }
@@ -11199,6 +11221,7 @@ extension PrivateStore {
             throw PrivateStoreFailure.make(.persistenceFailure, operation: operationIdentity, scope: scope, certainty: .unavailable)
         }
         let committedReceipt = try makeReceipt(command, owner: owner, revision: committedRevision, outcome: output)
+        if deferSave { return .committed(committedReceipt) }
         var unknownAfterSaveReceipt: JournalReceipt?
         if unknownAfterSave {
             let failure = JournalInfrastructureFailure.make(.unknownOutcome, operationID: command.operationID, attemptID: operationIdentity.attemptID, scope: scope, certainty: .unknown)
@@ -11425,7 +11448,7 @@ extension PrivateStore {
                   archivedEvent == event,
                   outbox.committedEvent == eventRecord.archive,
                   outbox.installedState == expectedInstalledState,
-                  outbox.installationHolds == appInstallation.map({ JournalInstalledArtifactHold.ordered($0.holds) }) else { return false }
+                  outbox.installationHolds == appInstallation?.holdArchive else { return false }
             try validateDuplicateJournalRecoveryMetadata(
                 recovery, command: command, owner: owner,
                 operation: OperationIdentity(operationID: terminal.operationID, attemptID: terminal.attemptID),
@@ -11492,7 +11515,8 @@ extension PrivateStore {
     }
 
     private static func conflictKey(for plan: OperationPlan) -> JournalConflictKey? {
-        guard [.install, .reinstall, .update, .selfUpdate, .profileRefresh, .fullResign, .remove, .backup, .activate, .deactivate, .restore].contains(plan.kind),
+        guard [.install, .reinstall, .update, .selfUpdate, .profileRefresh, .fullResign, .remove, .forgetRecord,
+               .backup, .activate, .deactivate, .restore].contains(plan.kind),
               case .installed(let appKey) = plan.context.scope.appID else { return nil }
         return JournalConflictKey(installationID: plan.context.scope.installationID, deviceID: appKey.deviceID, effectiveBundleID: appKey.effectiveBundleID)
     }
@@ -21040,7 +21064,76 @@ extension PrivateStore {
     ) async throws -> AppInstallationPublication {
         let registrations = try await prepareConfigurationGenerationAdmission(at: observed, scope: scope,
             generations: generations, requireBothOwners: requiresApplicationOwnerAdmission)
-        return AppInstallationPublication(storeRevision: observed, registrations: registrations, holds: holds)
+        return AppInstallationPublication(storeRevision: observed, registrations: registrations, holds: holds, forgetRecord: nil)
+    }
+
+    func prepareForgetRecordPublication(
+        _ intent: ForgetRecordIntent, approval: AppDecisionApproval, at observed: StoreRevision
+    ) async throws -> AppInstallationPublication {
+        let selection = intent.selection
+        let registrations = try await prepareConfigurationGenerationAdmission(at: observed, scope: selection.scope,
+            generations: selection.generations, requireBothOwners: requiresApplicationOwnerAdmission)
+        let forget = try AppRecordForgetPublication(intent: intent, approval: approval, at: clock.now(), recordedAt: journalWallTime())
+        return AppInstallationPublication(storeRevision: observed, registrations: registrations, holds: [], forgetRecord: forget)
+    }
+
+    private static func validateForgetRecordWindow(
+        _ forget: AppRecordForgetPublication, at now: MonotonicInstant, wallTime: Date
+    ) throws {
+        let intent = forget.intent
+        guard !intent.plan.context.isExpired(at: wallTime) else { throw intent.failure(.deadlineExceeded) }
+        try intent.validate(forget.approval, at: now)
+    }
+
+    private static func stageForgetRecord(
+        _ forget: AppRecordForgetPublication, at now: MonotonicInstant, wallTime: @Sendable () -> Date,
+        clock: any MonotonicClock, cancellation: ConfigurationGenerationCancellation, failAfterFirstMutation: Bool,
+        schema: StoreSchema, processIncarnation: UUID, context: NSManagedObjectContext
+    ) throws {
+        let intent = forget.intent
+        let installation = intent.selection.scope.installationID
+        try validateForgetRecordWindow(forget, at: now, wallTime: wallTime())
+        guard try loadOperation(intent.operation.operationID, installationID: installation, context: context) == nil else {
+            throw intent.failure(.staleGeneration)
+        }
+        let admissionResources = try JournalRecoveryMetadata(operationResources: .resourceFree)
+        let eventResources = try JournalRecoveryMetadata(operationResources: .unchanged, eventResources: .resourceFree)
+        for command in [forget.admission] + forget.transitions {
+            let recovery = command == forget.admission ? admissionResources : eventResources
+            // These pending writes are visible to the reducer in this context alone.
+            _ = try applyJournalCommand(command, owner: .appManagement, recovery: recovery,
+                appInstallation: nil, appRecovery: nil, installationID: installation, schema: schema,
+                now: now, wallTime: wallTime, publicationClock: clock, cancellation: cancellation,
+                failAfterFirstMutation: failAfterFirstMutation, failAfterOutboxWrite: false,
+                failBeforeSave: false, unknownAfterSave: false, processIncarnation: processIncarnation,
+                deferSave: true, context: context)
+        }
+    }
+
+    private static func publishForgottenRecord(
+        _ intent: ForgetRecordIntent, scopeRevision: UInt64, schema: StoreSchema, context: NSManagedObjectContext
+    ) throws {
+        let selection = intent.selection
+        let scope = selection.scope
+        let rows = try installedApplications(schema: schema, installation: scope.installationID,
+                                             slot: intent.expectedRecord.key, context: context)
+        guard rows.count <= 1 else { throw intent.failure(.conflictingIdentity) }
+        guard let existing = rows.first, existing.generations == selection.generations else {
+            throw intent.failure(.staleGeneration)
+        }
+        try intent.validate(existing.record)
+        let prior = existing.record
+        let tombstone = try installedActivity(prior, .tombstone, evidence: prior.evidence)
+        let key = StoreRecordKey.installedApplication(tombstone.installedApplicationID)
+        let payload = try PrivateOwnerRecordCodec.encode(.installedApplication(tombstone))
+        let mutation = PrivateEncodedMutation(keyFingerprint: try PrivatePersistenceKey.record(key), ownerCode: payload.ownerCode,
+                                             key: key, action: .upsert(payload))
+        // Existing M08 holds and independently owned backup/source/customization records
+        // remain authoritative. A local tombstone makes no device observation.
+        try apply(mutation, scopeBytes: PrivatePersistenceKey.encode(scope),
+                  generationsBytes: PrivatePersistenceKey.encode(selection.generations),
+                  operationBytes: PrivatePersistenceKey.encode(intent.operation), expectedScopeRevision: scopeRevision,
+                  requireInsert: false, schema: schema, in: context)
     }
 
     private struct StoredInstalledApplication {

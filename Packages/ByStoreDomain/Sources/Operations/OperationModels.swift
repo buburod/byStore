@@ -47,6 +47,7 @@ public enum OperationKind: String, CaseIterable, Hashable, Sendable {
     case profileRefresh
     case fullResign
     case remove
+    case forgetRecord
     case signExport
     case backup
     case deactivate

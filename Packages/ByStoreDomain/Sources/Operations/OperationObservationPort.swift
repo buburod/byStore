@@ -83,7 +83,7 @@ public enum OperationOwner: String, CaseIterable, Hashable, Sendable {
         switch kind {
         case .signExport:
             .artifacts
-        case .install, .reinstall, .update, .selfUpdate, .profileRefresh, .fullResign, .remove:
+        case .install, .reinstall, .update, .selfUpdate, .profileRefresh, .fullResign, .remove, .forgetRecord:
             .appManagement
         case .backup, .deactivate, .activate, .restore:
             .backups

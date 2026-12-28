@@ -419,7 +419,7 @@ final class BSTOPS0002Tests: XCTestCase {
     }
 }
 
-private struct InstalledRepositoryFixture: Sendable {
+struct InstalledRepositoryFixture: Sendable {
     let persistence: ArtifactRepositoryFixture
     let scope: Scope
     let schema: StoreSchema
@@ -499,7 +499,8 @@ private struct InstalledRepositoryFixture: Sendable {
     }
 
     func record(_ revision: UInt64, hold: InstalledArtifactHold? = nil, scope: Scope? = nil,
-                id: InstalledAppID? = nil, signing: UInt8? = nil, profileRevision: UInt64? = nil) throws -> InstalledApplicationRecord {
+                id: InstalledAppID? = nil, signing: UInt8? = nil, profileRevision: UInt64? = nil,
+                activity: InstalledApplicationActivity = .active) throws -> InstalledApplicationRecord {
         let scope = scope ?? self.scope
         guard case .installed(let key) = scope.appID else { throw CocoaError(.validationMissingMandatoryProperty) }
         let original = OriginalBundleID(rawValue: "example.private.original")
@@ -529,7 +530,7 @@ private struct InstalledRepositoryFixture: Sendable {
         return try InstalledApplicationRecord(installedApplicationID: id ?? installedID, key: key,
             revision: .init(rawValue: revision), scope: scope, mainBundlePath: path, originalMainBundleID: original,
             extensions: [], artifactID: hold?.artifactID, manifestID: hold?.manifestID, signer: signer,
-            profileBindings: profiles, version: "PrivatePackageVersion", installedAt: date, activity: .active,
+            profileBindings: profiles, version: "PrivatePackageVersion", installedAt: date, activity: activity,
             evidence: .init(level: .independentlyObserved))
     }
 

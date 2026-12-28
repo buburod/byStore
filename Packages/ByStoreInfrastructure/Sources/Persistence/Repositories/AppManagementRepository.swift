@@ -26,6 +26,47 @@ struct AppInstallationPublication: Sendable {
     let storeRevision: StoreRevision
     let registrations: [UUID]
     let holds: [InstalledArtifactHold]
+    let forgetRecord: AppRecordForgetPublication?
+
+    var holdArchive: [JournalInstalledArtifactHold]? {
+        forgetRecord == nil ? JournalInstalledArtifactHold.ordered(holds) : nil
+    }
+}
+
+/// All events for an effect-free local operation are staged before the single writer save.
+struct AppRecordForgetPublication: Sendable {
+    let intent: ForgetRecordIntent
+    let approval: AppDecisionApproval
+    let admission: JournalCommand
+    let transitions: [JournalCommand]
+    let event: CommittedOperationEvent
+
+    init(intent: ForgetRecordIntent, approval: AppDecisionApproval, at now: MonotonicInstant, recordedAt: Date) throws {
+        let plan = intent.plan
+        let initial = try OperationSnapshot(plan: plan, attemptID: intent.operation.attemptID)
+        func transition(_ from: OperationSnapshot, to state: OperationState, evidence: OperationTransitionEvidence)
+            -> OperationEvent {
+            OperationEvent(operationID: from.operationID, attemptID: from.attemptID, expectedRevision: from.revision,
+                           payload: .transition(to: state, evidence: evidence))
+        }
+        let reducer = OperationReducer()
+        let queue = transition(initial, to: .queued, evidence: .planAdmitted(
+            .init(requestID: plan.requestID, version: plan.version, disposition: .accepted, at: now)))
+        let queued = try reducer.reduce(initial, queue)
+        let start = transition(queued, to: .running, evidence: .readiness(
+            .init(dependencies: .satisfied, conflictLock: .satisfied, preconditions: .satisfied,
+                  currentGenerations: queued.generations, at: now)))
+        let running = try reducer.reduce(queued, start)
+        let receipt = OperationCommitReceipt(operationID: running.operationID, attemptID: running.attemptID,
+            planVersion: plan.version, observedEffectIDs: [], outcomeDigest: plan.version.digest, committedAt: recordedAt)
+        let finish = transition(running, to: .succeeded, evidence: .committed(receipt, at: now))
+        self.intent = intent
+        self.approval = approval
+        admission = .admit(plan: plan, initialSnapshot: initial)
+        transitions = [.transition(before: initial, event: queue, committedSnapshot: queued),
+                       .transition(before: queued, event: start, committedSnapshot: running)]
+        event = try CommittedOperationEvent(before: running, event: finish, committedSnapshot: reducer.reduce(running, finish))
+    }
 }
 
 struct AppRecoveryPublication: Sendable {
@@ -118,6 +159,43 @@ public struct AppManagementRepository: AppRecoveryJournalPort, AppOperationProgr
         )
         try await check(terminal.scope, terminal.generations, deadline: deadline)
         return try await journal.commitAppInstallation(command, recovery: recovery, publication: publication)
+    }
+
+    /// Performs an effect-free local tombstone using the existing scoped slot lock, reducer,
+    /// and journal outbox. The decision has no authority outside this exact request.
+    public func commitForgetRecord(_ intent: ForgetRecordIntent, approval: AppDecisionApproval) async throws -> JournalReceipt {
+        let selection = intent.selection
+        try await check(selection.scope, selection.generations, deadline: selection.deadline)
+        try intent.validate(approval, at: clock.now())
+        let observed = try await store.recoveryStoreRevision(schema: schema)
+        let publication = try await store.prepareForgetRecordPublication(intent, approval: approval, at: observed)
+        guard let forget = publication.forgetRecord else { throw intent.failure(.invariantViolation) }
+        try await check(selection.scope, selection.generations, deadline: selection.deadline)
+        let recovery = try JournalRecoveryMetadata(operationResources: .unchanged, eventResources: .resourceFree)
+        return try await journal.commitAppInstallation(.commitOutcome(event: forget.event, installedState: nil),
+                                                       recovery: recovery, publication: publication)
+    }
+
+    /// Uses the existing committed outbox to resolve an uncertain acknowledgement without
+    /// repeating the request. The caller supplies a new read deadline after a restart.
+    public func reconcileForgottenRecord(_ intent: ForgetRecordIntent, deadline: MonotonicDeadline) async throws
+        -> CommittedOperationEvent {
+        let selection = intent.selection
+        try await check(selection.scope, selection.generations, deadline: deadline)
+        let request = CommittedEventReplayRequest(operationID: intent.operation.operationID, owner: .appManagement,
+            scope: selection.scope, generations: selection.generations, after: .init(rawValue: 0))
+        let result = try await outbox.replay(request)
+        try await check(selection.scope, selection.generations, deadline: deadline)
+        guard case .events(let page) = result, !page.hasMore,
+              let terminal = page.terminalSnapshot, let event = page.events.last, event.terminalSnapshot == terminal else {
+            throw intent.failure(.unavailable)
+        }
+        guard terminal.plan == intent.plan, terminal.attemptID == intent.operation.attemptID,
+              terminal.state == .succeeded, terminal.effects.isEmpty,
+              terminal.completion?.outcomeDigest == intent.plan.version.digest else {
+            throw intent.failure(.staleGeneration)
+        }
+        return event
     }
 
     /// Resolve an uncertain save by exact readback, including after the operation's original
