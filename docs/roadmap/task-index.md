@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 137 DRAFT, 40 READY, 0 IN_PROGRESS, 217 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 135 DRAFT, 41 READY, 0 IN_PROGRESS, 218 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 49 NOT_RUN, 0 IN_PROGRESS, 50 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 50.
+Validation totals are 48 NOT_RUN, 0 IN_PROGRESS, 51 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 51.
 
-42 committed historical positions. 40 tasks are READY. 40 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 41 tasks are READY. 41 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -273,10 +273,10 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 215 | [BST-BAK-0017](tasks-234-273.md#bst-bak-0017) | [RUN-071](execution.md#run-071) | Backup settings placeholders | M12 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 216 | [BST-ACC-0006](tasks-039-079.md#bst-acc-0006) | [RUN-072](execution.md#run-072) | Team selection | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 217 | [BST-ACC-0011](tasks-039-079.md#bst-acc-0011) | [RUN-072](execution.md#run-072) | Account configuration bootstrap | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 218 | [BST-JIT-0001](tasks-234-273.md#bst-jit-0001) | [RUN-073](execution.md#run-073) | Bind durable developer artifacts and operation holds | M13 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 219 | [BST-JIT-0004](tasks-234-273.md#bst-jit-0004) | [RUN-074](execution.md#run-074) | SideJITServer integration | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 220 | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [RUN-074](execution.md#run-074) | Implement trusted developer image acquisition and staging | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 221 | [BST-JIT-0007](tasks-234-273.md#bst-jit-0007) | [RUN-075](execution.md#run-075) | SideJIT diagnostics and response inspector | M13 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 218 | [BST-JIT-0001](tasks-234-273.md#bst-jit-0001) | [RUN-073](execution.md#run-073) | Bind durable developer artifacts and operation holds | M13 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
+| 219 | [BST-JIT-0004](tasks-234-273.md#bst-jit-0004) | [RUN-074](execution.md#run-074) | SideJITServer integration | M13 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 220 | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [RUN-074](execution.md#run-074) | Implement trusted developer image acquisition and staging | M13 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 221 | [BST-JIT-0007](tasks-234-273.md#bst-jit-0007) | [RUN-075](execution.md#run-075) | SideJIT diagnostics and response inspector | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 222 | [BST-BGD-0001](tasks-234-273.md#bst-bgd-0001) | [RUN-076](execution.md#run-076) | Persist background trigger references through their owning contracts | M14 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 223 | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [RUN-077](execution.md#run-077) | Suspension and termination | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 224 | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [RUN-077](execution.md#run-077) | Background eligible-app selection | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -363,7 +363,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 309 | [BST-DEV-0006](tasks-158-196.md#bst-dev-0006) | [RUN-133](execution.md#run-133) | Factor Minimuxer selected products and preserve capability gateway | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 310 | [BST-DEV-0035](tasks-197-233.md#bst-dev-0035) | [RUN-134](execution.md#run-134) | Implement scoped app-container service capabilities | M10 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 311 | [BST-DEV-0036](tasks-197-233.md#bst-dev-0036) | [RUN-135](execution.md#run-135) | Implement bounded device diagnostics and heartbeat leases | M10 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
-| 312 | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [RUN-136](execution.md#run-136) | Developer Mode and permissions | M13 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 312 | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [RUN-136](execution.md#run-136) | Developer Mode and permissions | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 313 | [BST-VAL-0017](tasks-314-351.md#bst-val-0017) | [RUN-137](execution.md#run-137) | Native ABI, protocol and lifetime regressions | M10 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 314 | [BST-DEV-0023](tasks-158-196.md#bst-dev-0023) | [RUN-138](execution.md#run-138) | Backend selection | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 315 | [BST-DEV-0034](tasks-197-233.md#bst-dev-0034) | [RUN-138](execution.md#run-138) | Implement selected installation, removal and transfer outcomes | M10 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
@@ -371,8 +371,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 317 | [BST-DEV-0039](tasks-197-233.md#bst-dev-0039) | [RUN-139](execution.md#run-139) | Deliver scoped selected developer-image and debug service adapters | M10 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
 | 318 | [BST-OPS-0005](tasks-197-233.md#bst-ops-0005) | [RUN-140](execution.md#run-140) | Installation Proxy completion | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 319 | [BST-JIT-0009](tasks-234-273.md#bst-jit-0009) | [RUN-141](execution.md#run-141) | Authorize personalized image preparation and scoped mounting | M13 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
-| 320 | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [RUN-142](execution.md#run-142) | Direct device JIT | M13 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
-| 321 | [BST-JIT-0003](tasks-234-273.md#bst-jit-0003) | [RUN-143](execution.md#run-143) | JIT protocol selection | M13 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 320 | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [RUN-142](execution.md#run-142) | Direct device JIT | M13 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 321 | [BST-JIT-0003](tasks-234-273.md#bst-jit-0003) | [RUN-143](execution.md#run-143) | JIT protocol selection | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 322 | [BST-VAL-0022](tasks-314-351.md#bst-val-0022) | [RUN-144](execution.md#run-144) | JIT/DDI and server protocol regressions | M13 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | WAITING | N/A | N/A |
 | 323 | [BST-OPS-0016](tasks-197-233.md#bst-ops-0016) | [RUN-145](execution.md#run-145) | Delete app from device | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 324 | [BST-OPS-0021](tasks-197-233.md#bst-ops-0021) | [RUN-145](execution.md#run-145) | Profile-only renewal | M11 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
@@ -429,7 +429,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 375 | [BST-VAL-0032](tasks-314-351.md#bst-val-0032) | [RUN-170](execution.md#run-170) | Qualify G06: Device backend | M10 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 376 | [BST-VAL-0030](tasks-314-351.md#bst-val-0030) | [RUN-171](execution.md#run-171) | Qualify G04: Identity and output | M08 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 377 | [BST-APP-0049](tasks-001-038.md#bst-app-0049) | [RUN-172](execution.md#run-172) | Compose credential and provisioning recovery registrations | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
-| 378 | [BST-APP-0050](tasks-001-038.md#bst-app-0050) | [RUN-172](execution.md#run-172) | Compose device and application recovery registrations | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
+| 378 | [BST-APP-0050](tasks-001-038.md#bst-app-0050) | [RUN-172](execution.md#run-172) | Compose device and application recovery registrations | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 379 | [BST-APP-0056](tasks-001-038.md#bst-app-0056) | [RUN-172](execution.md#run-172) | Compose transfer and event-consumer recovery registrations | M01 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | N/A | N/A | N/A |
 | 380 | [BST-VAL-0053](tasks-314-351.md#bst-val-0053) | [RUN-173](execution.md#run-173) | Qualify all required recovery authorities and partition coverage | M01 | DRAFT | BLOCKED | false | 3 | NOT_RUN | PENDING_CODE | WAITING | N/A |
 | 381 | [BST-VAL-0010](tasks-314-351.md#bst-val-0010) | [RUN-174](execution.md#run-174) | Assemble exact pre-sign notices, SBOM and corresponding source | M17 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | N/A | WAITING |

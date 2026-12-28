@@ -459106,6 +459106,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-jit-0001-t07-p218-scoped-15d51cd1e4e6-two-deliveries": {
+      "kind": "execution",
+      "owner": "BST-JIT-0001",
+      "result": "PASS",
+      "revision": "956998f3f53b561ed7a58b3828d7c77cbd51bc40d9225e5122101aa04df2cde3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0001",
+      "evidence_id": "BST-JIT-0001-T07-P218-SCOPED-15D51CD1E4E6-TWO-DELIVERIES",
+      "method": "Current-source host fixtures use actual protected bytes, M08 retain/release verification and M17 journal/outbox reopen, with existing recovery paging and typed JIT identity regressions.",
+      "observation": "Current exact test scope passed. BSTJIT0001Tests (7 passed). Atomic publication, readback after restart and lost acknowledgement, distinct device attempts, exact image/manifest/trustcache references, generation change, cancellation, deadline, receipt redaction, refusal and incomplete legacy inventory. The real journal rejected the first terminal write through the nonterminal transition command; terminal snapshots now use its existing atomic outcome command and keep the original holds.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperResourceLifecycle.swift": "17e2608dfa75b2cf63c5cd00d648371ec2af05a5b2e19a95b8308077a979882f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0001/T07",
+          "scope": "cb43937e8ab103aaf51405b80bdc17faa7034ac767eea56925f71057d08e04f6",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0001-t12-p218-scoped-15d51cd1e4e6-two-deliveries": {
+      "kind": "execution",
+      "owner": "BST-JIT-0001",
+      "result": "PASS",
+      "revision": "956998f3f53b561ed7a58b3828d7c77cbd51bc40d9225e5122101aa04df2cde3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0001",
+      "evidence_id": "BST-JIT-0001-T12-P218-SCOPED-15D51CD1E4E6-TWO-DELIVERIES",
+      "method": "Current-source host fixtures use actual protected bytes, M08 retain/release verification and M17 journal/outbox reopen, with existing recovery paging and typed JIT identity regressions.",
+      "observation": "Current exact test scope passed. BSTJIT0001Tests (7 passed). Atomic publication, readback after restart and lost acknowledgement, distinct device attempts, exact image/manifest/trustcache references, generation change, cancellation, deadline, receipt redaction, refusal and incomplete legacy inventory. The real journal rejected the first terminal write through the nonterminal transition command; terminal snapshots now use its existing atomic outcome command and keep the original holds.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperResourceLifecycle.swift": "17e2608dfa75b2cf63c5cd00d648371ec2af05a5b2e19a95b8308077a979882f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0001/T12",
+          "scope": "a59ec24cb86566015d27a05f32c91f9d592e859130a762cf2dc69ae82fd02b4c",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0001-t15-p218-scoped-15d51cd1e4e6-two-deliveries": {
+      "kind": "execution",
+      "owner": "BST-JIT-0001",
+      "result": "PASS",
+      "revision": "956998f3f53b561ed7a58b3828d7c77cbd51bc40d9225e5122101aa04df2cde3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0001",
+      "evidence_id": "BST-JIT-0001-T15-P218-SCOPED-15D51CD1E4E6-TWO-DELIVERIES",
+      "method": "Current-source host fixtures use actual protected bytes, M08 retain/release verification and M17 journal/outbox reopen, with existing recovery paging and typed JIT identity regressions.",
+      "observation": "Current exact test scope passed. BSTJIT0001Tests (7 passed). Atomic publication, readback after restart and lost acknowledgement, distinct device attempts, exact image/manifest/trustcache references, generation change, cancellation, deadline, receipt redaction, refusal and incomplete legacy inventory. The real journal rejected the first terminal write through the nonterminal transition command; terminal snapshots now use its existing atomic outcome command and keep the original holds.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperResourceLifecycle.swift": "17e2608dfa75b2cf63c5cd00d648371ec2af05a5b2e19a95b8308077a979882f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0001/T15",
+          "scope": "a1723cc45a60721f396598acfcd0615b89a45f16de2e1d43deeac4822b09816b",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
