@@ -458950,6 +458950,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0006-t02-p216-scoped-9194762bf4b1": {
+      "kind": "execution",
+      "owner": "BST-ACC-0006",
+      "result": "PASS",
+      "revision": "0320112906ebd73cbec9b69e85a8bc5c8e25b72b52fe7be06306d94b2521c36e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0006",
+      "evidence_id": "BST-ACC-0006-T02-P216-SCOPED-9194762BF4B1",
+      "method": "Current macOS owner, scoped Portal read and private-store regression validation.",
+      "observation": "Current exact test scope passed. BSTACC0006Tests (7 passed). Zero, one and several teams, free and paid metadata, cancel/timeout/headless, duplicate and foreign membership, stale selection and exact writer readback. The real listTeams fixture exposed that the pinned classic adapter reports unknown operational status even for verified membership. Such a team can be selected without granting Portal capabilities. Explicit suspension still prevents selection.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/TeamSelection.swift": "c057d627f33ae7166c363a9414674aaf2ad2a10db8a7f8cab591845f531271a5",
+        "Tests/Integration/BSTACC0006Tests.swift": "5f62621c00fe33598b2244ce91695fd7e9d4ccedc79f8ed8b9a480d902901425"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0006/T02",
+          "scope": "7003aa1071c80394c3d99dd0bca397621dd1e9738a3d945558ea7e2c7060bee6",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0006-t03-p216-scoped-9194762bf4b1": {
+      "kind": "execution",
+      "owner": "BST-ACC-0006",
+      "result": "PASS",
+      "revision": "0320112906ebd73cbec9b69e85a8bc5c8e25b72b52fe7be06306d94b2521c36e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0006",
+      "evidence_id": "BST-ACC-0006-T03-P216-SCOPED-9194762BF4B1",
+      "method": "Current macOS owner, scoped Portal read and private-store regression validation.",
+      "observation": "Current exact test scope passed. BSTACC0006Tests (7 passed). Zero, one and several teams, free and paid metadata, cancel/timeout/headless, duplicate and foreign membership, stale selection and exact writer readback. The real listTeams fixture exposed that the pinned classic adapter reports unknown operational status even for verified membership. Such a team can be selected without granting Portal capabilities. Explicit suspension still prevents selection.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/TeamSelection.swift": "c057d627f33ae7166c363a9414674aaf2ad2a10db8a7f8cab591845f531271a5",
+        "Tests/Integration/BSTACC0006Tests.swift": "5f62621c00fe33598b2244ce91695fd7e9d4ccedc79f8ed8b9a480d902901425"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0006/T03",
+          "scope": "051a72b9eab881a0756d022bbfcfa7d279a50ce92320dff18469b8f85c48cad0",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0006-t15-p216-scoped-9194762bf4b1": {
+      "kind": "execution",
+      "owner": "BST-ACC-0006",
+      "result": "PASS",
+      "revision": "0320112906ebd73cbec9b69e85a8bc5c8e25b72b52fe7be06306d94b2521c36e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0006",
+      "evidence_id": "BST-ACC-0006-T15-P216-SCOPED-9194762BF4B1",
+      "method": "Current macOS owner, scoped Portal read and private-store regression validation.",
+      "observation": "Current exact test scope passed. BSTACC0006Tests (7 passed). Zero, one and several teams, free and paid metadata, cancel/timeout/headless, duplicate and foreign membership, stale selection and exact writer readback. The real listTeams fixture exposed that the pinned classic adapter reports unknown operational status even for verified membership. Such a team can be selected without granting Portal capabilities. Explicit suspension still prevents selection.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/TeamSelection.swift": "c057d627f33ae7166c363a9414674aaf2ad2a10db8a7f8cab591845f531271a5",
+        "Tests/Integration/BSTACC0006Tests.swift": "5f62621c00fe33598b2244ce91695fd7e9d4ccedc79f8ed8b9a480d902901425"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0006/T15",
+          "scope": "d191a5abee74aee0b4589603f2cadbacbef169a084b82b6180b6bdbbbf5caa4d",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
