@@ -193,12 +193,19 @@ public struct SourceReleaseSelection: Hashable, Sendable, CustomStringConvertibl
     }
 
     private static func compare(_ lhs: ReleaseDescriptor, _ rhs: ReleaseDescriptor) -> ComparisonResult? {
-        let order = semanticOrder(lhs, rhs)
+        precedence(lhs, relativeToVersion: rhs.key.version.rawValue, build: rhs.key.build?.rawValue)
+    }
+
+    /// The installed owner can compare a live version/build without inventing a catalog descriptor.
+    static func precedence(_ release: ReleaseDescriptor, relativeToVersion version: String, build: String?) -> ComparisonResult? {
+        guard let candidate = CatalogSemanticVersion(release.key.version.rawValue),
+              let installed = CatalogSemanticVersion(version) else { return nil }
+        let order = candidate.compare(to: installed)
         guard order == .orderedSame else { return order }
-        if lhs.key.build == rhs.key.build { return .orderedSame }
-        guard let leftBuild = lhs.key.build.flatMap({ CatalogReleaseNumber.buildComponents($0.rawValue) }),
-              let rightBuild = rhs.key.build.flatMap({ CatalogReleaseNumber.buildComponents($0.rawValue) }) else { return nil }
-        return catalogComponentOrder(leftBuild, rightBuild)
+        if release.key.build?.rawValue == build { return .orderedSame }
+        guard let proposed = release.key.build.flatMap({ CatalogReleaseNumber.buildComponents($0.rawValue) }),
+              let current = build.flatMap(CatalogReleaseNumber.buildComponents) else { return nil }
+        return catalogComponentOrder(proposed, current)
     }
 
     private static func failure(_ code: FailureCode, _ context: CatalogRequestContext) -> Failure {
