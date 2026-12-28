@@ -459028,6 +459028,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0011-t02-p217-scoped-4987c7198443": {
+      "kind": "execution",
+      "owner": "BST-ACC-0011",
+      "result": "PASS",
+      "revision": "c055dbd2e37b91361e8766f6157bef798a688f85f1246acedf6b1c2beb2290b7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0011",
+      "evidence_id": "BST-ACC-0011-T02-P217-SCOPED-4987C7198443",
+      "method": "Current macOS exact artifact and scope readback, durable owner publication, and protected transfer security regressions.",
+      "observation": "Current exact test scope passed. BSTACC0011Tests (7 passed). No-file launch, changed fingerprint, exact publication after reopen, independent scopes, pending/cancelled/uncertain state, exact user decision, stale capture and partial-identity rejection.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/AccountConfigurationBootstrap.swift": "11f7bbad07093a30644256b2c6315afaa682b30740fb7ae70460fb431d760452",
+        "Tests/Integration/BSTACC0011Tests.swift": "5913a9dd5ad2f6a635476b81c4f8be23f46b8c482aa9851bbe2df515570d117f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0011/T02",
+          "scope": "8ae092e97b54b933a2a8c8021a3c85c12c746ab0aba81028daeb3db65da709a1",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0011-t03-p217-scoped-4987c7198443": {
+      "kind": "execution",
+      "owner": "BST-ACC-0011",
+      "result": "PASS",
+      "revision": "c055dbd2e37b91361e8766f6157bef798a688f85f1246acedf6b1c2beb2290b7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0011",
+      "evidence_id": "BST-ACC-0011-T03-P217-SCOPED-4987C7198443",
+      "method": "Current macOS exact artifact and scope readback, durable owner publication, and protected transfer security regressions.",
+      "observation": "Current exact test scope passed. BSTACC0011Tests (7 passed). No-file launch, changed fingerprint, exact publication after reopen, independent scopes, pending/cancelled/uncertain state, exact user decision, stale capture and partial-identity rejection.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/AccountConfigurationBootstrap.swift": "11f7bbad07093a30644256b2c6315afaa682b30740fb7ae70460fb431d760452",
+        "Tests/Integration/BSTACC0011Tests.swift": "5913a9dd5ad2f6a635476b81c4f8be23f46b8c482aa9851bbe2df515570d117f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0011/T03",
+          "scope": "58354a74a328503969fd22280dcc92671281a0490a9841b29d984d89ba3b2163",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0011-t15-p217-scoped-4987c7198443": {
+      "kind": "execution",
+      "owner": "BST-ACC-0011",
+      "result": "PASS",
+      "revision": "c055dbd2e37b91361e8766f6157bef798a688f85f1246acedf6b1c2beb2290b7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0011",
+      "evidence_id": "BST-ACC-0011-T15-P217-SCOPED-4987C7198443",
+      "method": "Current macOS exact artifact and scope readback, durable owner publication, and protected transfer security regressions.",
+      "observation": "Current exact test scope passed. BSTACC0011Tests (7 passed). No-file launch, changed fingerprint, exact publication after reopen, independent scopes, pending/cancelled/uncertain state, exact user decision, stale capture and partial-identity rejection.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/AccountConfigurationBootstrap.swift": "11f7bbad07093a30644256b2c6315afaa682b30740fb7ae70460fb431d760452",
+        "Tests/Integration/BSTACC0011Tests.swift": "5913a9dd5ad2f6a635476b81c4f8be23f46b8c482aa9851bbe2df515570d117f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0011/T15",
+          "scope": "160ea073086d48ff70de5fb94a903f3300b6fa119629bd8c2b4bc3b88308ffa8",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
