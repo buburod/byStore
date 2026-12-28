@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 125 DRAFT, 40 READY, 0 IN_PROGRESS, 229 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 125 DRAFT, 39 READY, 0 IN_PROGRESS, 230 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 46 NOT_RUN, 0 IN_PROGRESS, 53 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 53.
 
-42 committed historical positions. 40 tasks are READY. 40 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 39 tasks are READY. 39 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -285,7 +285,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 227 | [BST-NTF-0002](tasks-234-273.md#bst-ntf-0002) | [RUN-079](execution.md#run-079) | Update and news notifications | M15 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 228 | [BST-NTF-0003](tasks-234-273.md#bst-ntf-0003) | [RUN-079](execution.md#run-079) | JIT success/error reporting | M15 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 229 | [BST-NTF-0004](tasks-234-273.md#bst-ntf-0004) | [RUN-079](execution.md#run-079) | Notification authorization | M15 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 230 | [BST-NTF-0007](tasks-234-273.md#bst-ntf-0007) | [RUN-079](execution.md#run-079) | Install/update results | M15 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 230 | [BST-NTF-0007](tasks-234-273.md#bst-ntf-0007) | [RUN-079](execution.md#run-079) | Install/update results | M15 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 231 | [BST-NTF-0005](tasks-234-273.md#bst-ntf-0005) | [RUN-080](execution.md#run-080) | Expiration warning milestones | M15 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 232 | [BST-NTF-0006](tasks-234-273.md#bst-ntf-0006) | [RUN-080](execution.md#run-080) | Refresh result notifications | M15 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 233 | [BST-WGT-0001](tasks-234-273.md#bst-wgt-0001) | [RUN-081](execution.md#run-081) | Implement Widgets owner repository and lifecycle | M16 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
@@ -413,7 +413,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 359 | [BST-APP-0041](tasks-001-038.md#bst-app-0041) | [RUN-163](execution.md#run-163) | Compose the direct and explicit server developer-tool routes | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
-| 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
+| 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | N/A | N/A | N/A |
