@@ -442914,6 +442914,84 @@
           "generation": 29
         }
       ]
+    },
+    "bst-bak-0005-t05-p208-scoped-82723c2beb66": {
+      "kind": "execution",
+      "owner": "BST-BAK-0005",
+      "result": "PASS",
+      "revision": "b131657af9df08b3654f65d1a130e97cbe791be7b36cd248414e158347fd63ca",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0005",
+      "evidence_id": "BST-BAK-0005-T05-P208-SCOPED-82723C2BEB66",
+      "method": "Current macOS codec XCTest, M08 confined ZIP extraction, and independent Node.js/OpenSSL interoperability readback.",
+      "observation": "Current exact test scope passed. BSTBAK0005Tests (8 passed). Verified the exact manifest through safe extraction and processed 2,147,483,651 bytes in bounded 1 MiB reads.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTBCodec.swift": "8f044cdaef40c8adc9d3ac57435199314021b17661931ee1ad87918f977aa171",
+        "Tests/Integration/BSTBAK0005Tests.swift": "ab0f74c6cd5813f71ee9e240a38144f02c3c49d3983102e6e886f59812fb803c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0005/T05",
+          "scope": "5497331a074714f17527bb0f9661e75d7f9f30e60406e713f4cee553debc983e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0005-t11-p208-scoped-82723c2beb66": {
+      "kind": "execution",
+      "owner": "BST-BAK-0005",
+      "result": "PASS",
+      "revision": "b131657af9df08b3654f65d1a130e97cbe791be7b36cd248414e158347fd63ca",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0005",
+      "evidence_id": "BST-BAK-0005-T11-P208-SCOPED-82723C2BEB66",
+      "method": "Current macOS codec XCTest, M08 confined ZIP extraction, and independent Node.js/OpenSSL interoperability readback.",
+      "observation": "Current exact test scope passed. BSTBAK0005Tests (8 passed). Verified the exact manifest through safe extraction and processed 2,147,483,651 bytes in bounded 1 MiB reads.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTBCodec.swift": "8f044cdaef40c8adc9d3ac57435199314021b17661931ee1ad87918f977aa171",
+        "Tests/Integration/BSTBAK0005Tests.swift": "ab0f74c6cd5813f71ee9e240a38144f02c3c49d3983102e6e886f59812fb803c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0005/T11",
+          "scope": "534431e32acf574c5a3c79f5940ad77c4a540d4e699174539c47d89e12bc824f",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0005-t15-p208-scoped-82723c2beb66": {
+      "kind": "execution",
+      "owner": "BST-BAK-0005",
+      "result": "PASS",
+      "revision": "b131657af9df08b3654f65d1a130e97cbe791be7b36cd248414e158347fd63ca",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0005",
+      "evidence_id": "BST-BAK-0005-T15-P208-SCOPED-82723C2BEB66",
+      "method": "Current macOS codec XCTest, M08 confined ZIP extraction, and independent Node.js/OpenSSL interoperability readback.",
+      "observation": "Current exact test scope passed. BSTBAK0005Tests (8 passed). Verified the exact manifest through safe extraction and processed 2,147,483,651 bytes in bounded 1 MiB reads.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Security/BSTBCodec.swift": "8f044cdaef40c8adc9d3ac57435199314021b17661931ee1ad87918f977aa171",
+        "Tests/Integration/BSTBAK0005Tests.swift": "ab0f74c6cd5813f71ee9e240a38144f02c3c49d3983102e6e886f59812fb803c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0005/T15",
+          "scope": "a3206cf8fae3c9d788fd4ad4e62ed01a72a43ed60cd2b57f84e5af5d9334df04",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
