@@ -6,6 +6,8 @@
 	<string>$(BYSTORE_VARIANT)</string>
 	<key>ByStoreProductRole</key>
 	<string>backup-helper</string>
+	<key>ByStoreHelperWireVersion</key>
+	<integer>1</integer>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
