@@ -15946,6 +15946,30 @@ private struct PrivateCatalogRegistryEntry: Codable, Sendable {
 }
 
 private struct PrivateCatalogSourcePayload: Codable, Sendable {
+    private struct Metadata: Codable, Sendable {
+        let name: PrivateCatalogTextPayload
+        let subtitle: PrivateCatalogTextPayload?
+        let localizedDescription: PrivateCatalogTextPayload?
+        let icon: PrivateCatalogArtworkPayload?
+        let header: PrivateCatalogArtworkPayload?
+        let website: URL?
+
+        init(_ value: CatalogSourceMetadata) {
+            name = PrivateCatalogTextPayload(value.name)
+            subtitle = value.subtitle.map(PrivateCatalogTextPayload.init)
+            localizedDescription = value.localizedDescription.map(PrivateCatalogTextPayload.init)
+            icon = value.icon.map(PrivateCatalogArtworkPayload.init)
+            header = value.header.map(PrivateCatalogArtworkPayload.init)
+            website = value.website
+        }
+
+        func reconstruct() throws -> CatalogSourceMetadata {
+            try .init(name: name.reconstruct(), subtitle: subtitle?.reconstruct(),
+                      localizedDescription: localizedDescription?.reconstruct(),
+                      icon: icon?.reconstruct(), header: header?.reconstruct(), website: website)
+        }
+    }
+
     private struct AuthenticationHeritage: Codable, Sendable {
         let supportURL: URL?
         let legacyTokenFieldPresent: Bool
@@ -15984,6 +16008,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
     let tombstoned: Bool
     private let authenticationHeritage: AuthenticationHeritage?
     private let featuredApps: [OriginalBundleID]?
+    private let metadata: Metadata?
 
     init(_ value: CatalogSourceRecord) {
         installation = value.installationID
@@ -16007,6 +16032,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
         tombstoned = value.tombstoned
         authenticationHeritage = value.authenticationHeritage.map(AuthenticationHeritage.init)
         featuredApps = value.featuredApps
+        metadata = value.metadata.map(Metadata.init)
     }
 
     func reconstruct() throws -> CatalogSourceRecord {
@@ -16020,7 +16046,8 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
             trust: trust, decisionID: decision, schemaDigest: schemaDigest, generation: generation, revision: revision,
             lastGood: lastGood?.reconstruct(), applications: applications, releases: releases, validators: validators,
             lastFailure: lastFailure, tombstoned: tombstoned,
-            authenticationHeritage: authenticationHeritage?.reconstruct(), featuredApps: featuredApps)
+            authenticationHeritage: authenticationHeritage?.reconstruct(), featuredApps: featuredApps,
+            metadata: metadata?.reconstruct())
     }
 }
 

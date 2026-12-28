@@ -68,6 +68,34 @@ public struct CatalogHTTPValidators: Hashable, Sendable, CustomStringConvertible
     public var description: String { "CatalogHTTPValidators(<redacted>)" }
 }
 
+/// Display metadata admitted with the same revision as the source's catalog rows.
+@_spi(PrivateStore)
+public struct CatalogSourceMetadata: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let name: CatalogText
+    public let subtitle: CatalogText?
+    public let localizedDescription: CatalogText?
+    public let icon: CatalogArtwork?
+    public let header: CatalogArtwork?
+    public let website: URL?
+
+    public init(name: CatalogText, subtitle: CatalogText? = nil, localizedDescription: CatalogText? = nil,
+                icon: CatalogArtwork? = nil, header: CatalogArtwork? = nil, website: URL? = nil) throws {
+        if let website {
+            guard website.baseURL == nil else { throw catalogPersistenceFailure(.invalidInput) }
+            _ = try SourceURLIdentity(normalizing: website)
+        }
+        self.name = name
+        self.subtitle = subtitle
+        self.localizedDescription = localizedDescription
+        self.icon = icon
+        self.header = header
+        self.website = website
+    }
+
+    public var description: String { "CatalogSourceMetadata(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 @_spi(PrivateStore)
 public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public let installationID: InstallationID
@@ -90,6 +118,7 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
     public let authenticationHeritage: CatalogSourceAuthenticationHeritage?
     /// Ordered, source-local featured identifiers. A missing list retains feed-order fallback.
     public let featuredApps: [OriginalBundleID]?
+    public let metadata: CatalogSourceMetadata?
 
     public init(
         installationID: InstallationID, id: SourceID, originalURL: URL,
@@ -99,7 +128,8 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
         applications: [SourceApplicationKey] = [], releases: [SourceReleaseKey] = [],
         validators: CatalogHTTPValidators? = nil,
         lastFailure: FailureClassification? = nil, tombstoned: Bool = false,
-        authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil, featuredApps: [OriginalBundleID]? = nil
+        authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil, featuredApps: [OriginalBundleID]? = nil,
+        metadata: CatalogSourceMetadata? = nil
     ) throws {
         let originalIdentity = try SourceURLIdentity(normalizing: originalURL)
         let activeApplications = Set(applications)
@@ -111,7 +141,7 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
               Set(releases).count == releases.count,
               applications.allSatisfy({ $0.sourceID == id }),
               validFeaturedApps(featuredApps, in: applications),
-              featuredApps == nil || (lastGood != nil && !tombstoned),
+              (featuredApps == nil && metadata == nil) || (lastGood != nil && !tombstoned),
               releases.allSatisfy({ activeApplications.contains($0.sourceApplication) }),
               lastGood.map({ $0.sourceID == id && $0.revision > 0 && $0.revision <= revision &&
                   ($0.sourceGeneration == generation || tombstoned) }) ?? true,
@@ -136,6 +166,7 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
         self.tombstoned = tombstoned
         self.authenticationHeritage = authenticationHeritage
         self.featuredApps = featuredApps
+        self.metadata = metadata
     }
 
     public var description: String { "CatalogSourceRecord(<redacted>)" }
@@ -153,11 +184,12 @@ public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
     public let authenticationHeritage: CatalogSourceAuthenticationHeritage?
     /// Ordered, source-local featured identifiers. A missing list retains feed-order fallback.
     public let featuredApps: [OriginalBundleID]?
+    public let metadata: CatalogSourceMetadata?
 
     public init(revision: CatalogRevision, schemaDigest: SHA256Digest, applications: [SourceApplication],
                 releases: [ReleaseDescriptor], validators: CatalogHTTPValidators? = nil,
                 authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil,
-                featuredApps: [OriginalBundleID]? = nil) throws {
+                featuredApps: [OriginalBundleID]? = nil, metadata: CatalogSourceMetadata? = nil) throws {
         guard applications.count < OwnerMutationPlan.maximumMutations,
               releases.count < OwnerMutationPlan.maximumMutations - applications.count,
               Set(applications.map(\.key)).count == applications.count,
@@ -177,6 +209,7 @@ public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
         self.validators = validators
         self.authenticationHeritage = authenticationHeritage
         self.featuredApps = featuredApps
+        self.metadata = metadata
     }
 
     public var debugDescription: String { "CatalogCorpus(<redacted>)" }

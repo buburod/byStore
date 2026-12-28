@@ -97,6 +97,29 @@ public actor CatalogRepository: SourceDiscoveryStore {
         return source
     }
 
+    /// The detail header and ordered app rows come from one committed catalog observation.
+    @_spi(PrivateStore)
+    public func sourceDetails(_ context: CatalogRequestContext) async throws
+        -> (source: CatalogSourceRecord, applications: [SourceApplication]) {
+        guard let id = context.scope.sourceID, context.scope.appID == nil else {
+            throw catalogFailure(.staleGeneration, context)
+        }
+        try await check(context, source: id)
+        let observed = try await store.recoveryStoreRevision(schema: schema)
+        let source = try await activeSource(id, context)
+        var applications: [SourceApplication] = []
+        applications.reserveCapacity(source.applications.count)
+        for key in source.applications {
+            try check(context.deadline)
+            guard case .application(let app)? = try await stored(.application(key)), app.revision == source.lastGood else {
+                throw catalogFailure(.integrityFailure, context)
+            }
+            applications.append(app)
+        }
+        try await finishRead(observed, context, source: id, generation: source.generation)
+        return (source, applications)
+    }
+
     @_spi(PrivateStore)
     public func add(_ id: SourceID, originalURL: URL, candidate: SourceCandidate, consent: SourceConsent,
                     expected: StoreRevision, batchID: UUID, initialCorpus: CatalogCorpus? = nil) async throws -> CommitReceipt {
@@ -144,7 +167,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
             revision: nextRevision, lastGood: initialCorpus?.revision,
             applications: initialCorpus?.applications.map(\.key) ?? [], releases: initialCorpus?.releases.map(\.key) ?? [],
             validators: initialCorpus?.validators, authenticationHeritage: initialCorpus?.authenticationHeritage,
-            featuredApps: initialCorpus?.featuredApps)
+            featuredApps: initialCorpus?.featuredApps, metadata: initialCorpus?.metadata)
         changes.append(.upsert(record(.source(next))))
         try await check(context, source: id, allowUnassignedSource: true)
         try consent.validate(for: candidate, currentScope: context.scope, currentGenerations: context.generations,
@@ -217,7 +240,8 @@ public actor CatalogRepository: SourceDiscoveryStore {
         }
         let corpus = try CatalogCorpus(revision: incoming.revision, schemaDigest: incoming.schemaDigest,
             applications: applications, releases: releases, validators: incoming.validators,
-            authenticationHeritage: incoming.authenticationHeritage, featuredApps: incoming.featuredApps)
+            authenticationHeritage: incoming.authenticationHeritage, featuredApps: incoming.featuredApps,
+            metadata: incoming.metadata)
         return try await merge(corpus, policy: policy, expected: expected, batchID: batchID)
     }
 
@@ -268,7 +292,8 @@ public actor CatalogRepository: SourceDiscoveryStore {
             schemaDigest: corpus.schemaDigest, generation: prior.generation, revision: corpus.revision.revision,
             lastGood: corpus.revision, applications: corpus.applications.map(\.key), releases: corpus.releases.map(\.key),
             validators: policy.responseCachingDisabled ? nil : corpus.validators,
-            authenticationHeritage: corpus.authenticationHeritage, featuredApps: corpus.featuredApps)
+            authenticationHeritage: corpus.authenticationHeritage, featuredApps: corpus.featuredApps,
+            metadata: corpus.metadata)
         changes.append(.upsert(record(.source(updated))))
         try await check(context, source: id, current: prior.generation)
         return try await commit(changes, expected: expected, observed: observed, context: context, batchID: batchID)
@@ -624,7 +649,8 @@ public actor CatalogRepository: SourceDiscoveryStore {
             revision: successor(source.revision, context), lastGood: source.lastGood,
             applications: tombstone ? [] : source.applications, releases: tombstone ? [] : source.releases,
             validators: tombstone ? nil : source.validators, lastFailure: lastFailure, tombstoned: tombstone,
-            authenticationHeritage: source.authenticationHeritage, featuredApps: tombstone ? nil : source.featuredApps)
+            authenticationHeritage: source.authenticationHeritage, featuredApps: tombstone ? nil : source.featuredApps,
+            metadata: tombstone ? nil : source.metadata)
     }
 
     private func registry() async throws -> CatalogRegistryRecord {

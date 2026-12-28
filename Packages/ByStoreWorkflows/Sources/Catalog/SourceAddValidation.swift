@@ -28,7 +28,7 @@ public struct ValidatedSourceAddition: Sendable, CustomStringConvertible, Custom
     public let sourceID: SourceID
     public let feed: DecodedCatalogSource
     fileprivate let originalURL: URL
-    fileprivate let corpus: CatalogCorpus
+    let corpus: CatalogCorpus
     fileprivate let expected: StoreRevision
     fileprivate let attempt: SourceAdmissionAttempt
 
@@ -132,10 +132,7 @@ public struct SourceAddValidation: Sendable {
         let context = candidate.context
         try check(context)
         try validate(consent, candidate: candidate)
-        let observed = try await current(context)
-        try validateAvailability([candidate.requestIdentity] + candidate.redirects.map(\.to), sourceID: addition.sourceID,
-                                 registry: observed.registry, context: context)
-        guard observed.revision == addition.expected else { throw sourceAdmissionFailure(.staleGeneration, context) }
+        try await validatePending(addition, context: context)
         let admitted = await addition.attempt.consume()
         try check(context)
         guard admitted else { throw sourceAdmissionFailure(.unavailable, context) }
@@ -152,6 +149,19 @@ public struct SourceAddValidation: Sendable {
         } catch {
             throw sourceAdmissionFailure(.unknownOutcome, context)
         }
+    }
+
+    func validatePending(_ addition: ValidatedSourceAddition, context: CatalogRequestContext) async throws {
+        let candidate = addition.candidate
+        let original = candidate.context
+        try context.validate(currentScope: original.scope, currentGenerations: original.generations,
+                             currentSourceGeneration: original.sourceGeneration, at: clock.now())
+        let observed = try await current(context)
+        try candidate.validate(currentScope: context.scope, currentGenerations: context.generations,
+                               currentSourceGeneration: context.sourceGeneration, at: clock.now())
+        try validateAvailability([candidate.requestIdentity] + candidate.redirects.map(\.to), sourceID: addition.sourceID,
+                                 registry: observed.registry, context: context)
+        guard observed.revision == addition.expected else { throw sourceAdmissionFailure(.staleGeneration, context) }
     }
 
     private func current(_ context: CatalogRequestContext) async throws
@@ -231,7 +241,9 @@ public struct SourceAddValidation: Sendable {
         }
         return try CatalogCorpus(revision: revision, schemaDigest: schema, applications: applications,
                                  releases: releases, validators: validators,
-                                 authenticationHeritage: feed.authenticationHeritage, featuredApps: feed.featuredApps)
+                                 authenticationHeritage: feed.authenticationHeritage, featuredApps: feed.featuredApps,
+                                 metadata: .init(name: feed.name, subtitle: feed.subtitle, localizedDescription: feed.summary,
+                                                 icon: feed.icon, header: feed.header, website: feed.website))
     }
 }
 
