@@ -231,7 +231,7 @@ public struct SourceAddValidation: Sendable {
         }
         return try CatalogCorpus(revision: revision, schemaDigest: schema, applications: applications,
                                  releases: releases, validators: validators,
-                                 authenticationHeritage: feed.authenticationHeritage)
+                                 authenticationHeritage: feed.authenticationHeritage, featuredApps: feed.featuredApps)
     }
 }
 

@@ -91,11 +91,51 @@ public struct SearchCategoryAndSorting: Sendable, CustomStringConvertible, Custo
         let selected = sourceID ?? context.scope.sourceID
         let sorting: M09AppSorting = configuration.preferredAppSorting == .default && selected == nil
             ? .lastUpdated : configuration.preferredAppSorting
+        let visible = try validatedVisibleSources(sources, context: context,
+            operatingSystem: operatingSystem, platform: platform, sourceID: sourceID, clock: clock)
+        var categories = Set<Category>()
+        var results: [Entry] = []
+        for source in visible {
+            for entry in source.entries {
+                try check(context, clock)
+                categories.insert(entry.category)
+                guard category == nil || category == entry.category,
+                      try matches(terms, app: entry.application, locale: locale, context: context, clock: clock) else { continue }
+                results.append(entry)
+            }
+        }
+
+        let entries = try results.sorted { lhs, rhs in
+            try check(context, clock)
+            return precedes(lhs, rhs, sorting: sorting, locale: locale)
+        }
+        let sortedCategories = categories.sorted { lhs, rhs in
+            if lhs == .other || rhs == .other { return rhs == .other && lhs != .other }
+            let left = localizedCategories[lhs]?.value ?? lhs.rawValue
+            let right = localizedCategories[rhs]?.value ?? rhs.rawValue
+            let order = left.compare(right, options: [.numeric], locale: locale)
+            return order == .orderedSame ? lhs.rawValue < rhs.rawValue : order == .orderedAscending
+        }
+        try check(context, clock)
+        return Self(context: context, configurationRevision: configuration.revision, appliedSorting: sorting,
+                    entries: entries, availableCategories: sortedCategories)
+    }
+
+    /// Shared admission for catalog collections and search. Each supplied row belongs to the
+    /// exact current observation even when a view will exclude that row.
+    static func validatedVisibleSources(_ sources: [Source], context: CatalogRequestContext,
+                                        operatingSystem: CatalogOSVersion, platform: ReleasePlatformID,
+                                        sourceID: SourceID?, clock: any MonotonicClock) throws -> [Source] {
+        try check(context, clock)
+        guard context.scope.appID == nil,
+              (context.scope.sourceID == nil || sourceID == nil || context.scope.sourceID == sourceID) else {
+            throw failure(.staleGeneration, context)
+        }
+        let selected = sourceID ?? context.scope.sourceID
         var sourcesSeen = Set<SourceID>()
         var appsSeen = Set<SourceApplicationKey>()
         var identitiesSeen = Set<SourceAppID>()
-        var categories = Set<Category>()
-        var results: [Entry] = []
+        var result: [Source] = []
 
         for source in sources {
             let id = source.observation.sourceID
@@ -113,7 +153,6 @@ public struct SearchCategoryAndSorting: Sendable, CustomStringConvertible, Custo
             guard sourcesSeen.insert(id).inserted, source.entries.count < OwnerMutationPlan.maximumMutations else {
                 throw failure(.integrityFailure, context)
             }
-            let visible = source.trust != .blocked && (selected == nil || selected == id)
             for entry in source.entries {
                 try check(context, clock)
                 let app = entry.application
@@ -133,28 +172,11 @@ public struct SearchCategoryAndSorting: Sendable, CustomStringConvertible, Custo
                         throw failure(.staleGeneration, context)
                     }
                 }
-                guard visible else { continue }
-                categories.insert(entry.category)
-                guard category == nil || category == entry.category,
-                      try matches(terms, app: app, locale: locale, context: context, clock: clock) else { continue }
-                results.append(entry)
             }
-        }
-
-        let entries = try results.sorted { lhs, rhs in
-            try check(context, clock)
-            return precedes(lhs, rhs, sorting: sorting, locale: locale)
-        }
-        let sortedCategories = categories.sorted { lhs, rhs in
-            if lhs == .other || rhs == .other { return rhs == .other && lhs != .other }
-            let left = localizedCategories[lhs]?.value ?? lhs.rawValue
-            let right = localizedCategories[rhs]?.value ?? rhs.rawValue
-            let order = left.compare(right, options: [.numeric], locale: locale)
-            return order == .orderedSame ? lhs.rawValue < rhs.rawValue : order == .orderedAscending
+            if source.trust != .blocked && (selected == nil || selected == id) { result.append(source) }
         }
         try check(context, clock)
-        return Self(context: context, configurationRevision: configuration.revision, appliedSorting: sorting,
-                    entries: entries, availableCategories: sortedCategories)
+        return result
     }
 
     private static func searchTerms(_ text: String, locale: Locale, context: CatalogRequestContext) throws -> [String] {
@@ -181,7 +203,7 @@ public struct SearchCategoryAndSorting: Sendable, CustomStringConvertible, Custo
         return true
     }
 
-    private static func precedes(_ lhs: Entry, _ rhs: Entry, sorting: M09AppSorting, locale: Locale) -> Bool {
+    static func precedes(_ lhs: Entry, _ rhs: Entry, sorting: M09AppSorting, locale: Locale) -> Bool {
         switch sorting {
         case .default:
             if lhs.feedOrder != rhs.feedOrder { return lhs.feedOrder < rhs.feedOrder }

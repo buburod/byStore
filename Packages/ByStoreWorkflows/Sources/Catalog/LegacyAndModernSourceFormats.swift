@@ -139,7 +139,12 @@ public enum LegacyAndModernSourceFormats {
             guard wire.news.count <= SourceApplication.maximumNewsItems else { throw SourceFormatWire.Rejection.invalid }
             let news = try wire.news.map { try $0.project() }
             guard Set(news.map(\.item.identifier)).count == news.count else { throw SourceFormatWire.Rejection.duplicate }
-            let featured = try wire.featuredApps?.map(SourceFormatWire.bundleID).filter { bundleIDs.contains($0) }
+            var represented = Set<OriginalBundleID>()
+            let featured = try wire.featuredApps?.compactMap { raw -> OriginalBundleID? in
+                try check(context, clock)
+                let id = try SourceFormatWire.bundleID(raw)
+                return bundleIDs.contains(id) && represented.insert(id).inserted ? id : nil
+            }
             let warnsAboutPlatform = apps.contains { app in
                 app.platformURLs.contains { $0.platform.rawValue != "ios" }
             }

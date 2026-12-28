@@ -15983,6 +15983,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
     let lastFailure: FailureClassification?
     let tombstoned: Bool
     private let authenticationHeritage: AuthenticationHeritage?
+    private let featuredApps: [OriginalBundleID]?
 
     init(_ value: CatalogSourceRecord) {
         installation = value.installationID
@@ -16005,6 +16006,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
         lastFailure = value.lastFailure
         tombstoned = value.tombstoned
         authenticationHeritage = value.authenticationHeritage.map(AuthenticationHeritage.init)
+        featuredApps = value.featuredApps
     }
 
     func reconstruct() throws -> CatalogSourceRecord {
@@ -16018,7 +16020,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
             trust: trust, decisionID: decision, schemaDigest: schemaDigest, generation: generation, revision: revision,
             lastGood: lastGood?.reconstruct(), applications: applications, releases: releases, validators: validators,
             lastFailure: lastFailure, tombstoned: tombstoned,
-            authenticationHeritage: authenticationHeritage?.reconstruct())
+            authenticationHeritage: authenticationHeritage?.reconstruct(), featuredApps: featuredApps)
     }
 }
 

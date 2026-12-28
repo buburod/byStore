@@ -88,6 +88,8 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
     public let lastFailure: FailureClassification?
     public let tombstoned: Bool
     public let authenticationHeritage: CatalogSourceAuthenticationHeritage?
+    /// Ordered, source-local featured identifiers. A missing list retains feed-order fallback.
+    public let featuredApps: [OriginalBundleID]?
 
     public init(
         installationID: InstallationID, id: SourceID, originalURL: URL,
@@ -97,7 +99,7 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
         applications: [SourceApplicationKey] = [], releases: [SourceReleaseKey] = [],
         validators: CatalogHTTPValidators? = nil,
         lastFailure: FailureClassification? = nil, tombstoned: Bool = false,
-        authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil
+        authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil, featuredApps: [OriginalBundleID]? = nil
     ) throws {
         let originalIdentity = try SourceURLIdentity(normalizing: originalURL)
         let activeApplications = Set(applications)
@@ -108,6 +110,8 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
               activeApplications.count == applications.count,
               Set(releases).count == releases.count,
               applications.allSatisfy({ $0.sourceID == id }),
+              validFeaturedApps(featuredApps, in: applications),
+              featuredApps == nil || (lastGood != nil && !tombstoned),
               releases.allSatisfy({ activeApplications.contains($0.sourceApplication) }),
               lastGood.map({ $0.sourceID == id && $0.revision > 0 && $0.revision <= revision &&
                   ($0.sourceGeneration == generation || tombstoned) }) ?? true,
@@ -131,6 +135,7 @@ public struct CatalogSourceRecord: Hashable, Sendable, CustomStringConvertible, 
         self.lastFailure = lastFailure
         self.tombstoned = tombstoned
         self.authenticationHeritage = authenticationHeritage
+        self.featuredApps = featuredApps
     }
 
     public var description: String { "CatalogSourceRecord(<redacted>)" }
@@ -146,16 +151,20 @@ public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
     public let releases: [ReleaseDescriptor]
     public let validators: CatalogHTTPValidators?
     public let authenticationHeritage: CatalogSourceAuthenticationHeritage?
+    /// Ordered, source-local featured identifiers. A missing list retains feed-order fallback.
+    public let featuredApps: [OriginalBundleID]?
 
     public init(revision: CatalogRevision, schemaDigest: SHA256Digest, applications: [SourceApplication],
                 releases: [ReleaseDescriptor], validators: CatalogHTTPValidators? = nil,
-                authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil) throws {
+                authenticationHeritage: CatalogSourceAuthenticationHeritage? = nil,
+                featuredApps: [OriginalBundleID]? = nil) throws {
         guard applications.count < OwnerMutationPlan.maximumMutations,
               releases.count < OwnerMutationPlan.maximumMutations - applications.count,
               Set(applications.map(\.key)).count == applications.count,
               Set(applications.map(\.id)).count == applications.count,
               Set(releases.map(\.key)).count == releases.count,
               Set(releases.map(\.id)).count == releases.count,
+              validFeaturedApps(featuredApps, in: applications.map(\.key)),
               applications.allSatisfy({ $0.revision == revision }) else { throw catalogPersistenceFailure(.invalidInput) }
         let appIDs = Dictionary(uniqueKeysWithValues: applications.map { ($0.key, $0.id) })
         guard releases.allSatisfy({
@@ -167,6 +176,7 @@ public struct CatalogCorpus: Sendable, CustomDebugStringConvertible {
         self.releases = releases
         self.validators = validators
         self.authenticationHeritage = authenticationHeritage
+        self.featuredApps = featuredApps
     }
 
     public var debugDescription: String { "CatalogCorpus(<redacted>)" }
@@ -247,6 +257,13 @@ public enum CatalogOwnerRecord: Hashable, Sendable, CustomDebugStringConvertible
     }
 
     public var debugDescription: String { "CatalogOwnerRecord(<redacted>)" }
+}
+
+private func validFeaturedApps(_ featured: [OriginalBundleID]?, in applications: [SourceApplicationKey]) -> Bool {
+    guard let featured else { return true }
+    guard featured.count <= applications.count else { return false }
+    let ids = Set(featured)
+    return ids.count == featured.count && ids.isSubset(of: Set(applications.map(\.originalBundleID)))
 }
 
 private func catalogPersistenceFailure(_ code: FailureCode) -> Failure {

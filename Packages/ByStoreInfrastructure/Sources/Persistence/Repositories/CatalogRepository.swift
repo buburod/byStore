@@ -143,7 +143,8 @@ public actor CatalogRepository: SourceDiscoveryStore {
             schemaDigest: candidate.schemaDigest, generation: context.sourceGeneration,
             revision: nextRevision, lastGood: initialCorpus?.revision,
             applications: initialCorpus?.applications.map(\.key) ?? [], releases: initialCorpus?.releases.map(\.key) ?? [],
-            validators: initialCorpus?.validators, authenticationHeritage: initialCorpus?.authenticationHeritage)
+            validators: initialCorpus?.validators, authenticationHeritage: initialCorpus?.authenticationHeritage,
+            featuredApps: initialCorpus?.featuredApps)
         changes.append(.upsert(record(.source(next))))
         try await check(context, source: id, allowUnassignedSource: true)
         try consent.validate(for: candidate, currentScope: context.scope, currentGenerations: context.generations,
@@ -216,7 +217,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
         }
         let corpus = try CatalogCorpus(revision: incoming.revision, schemaDigest: incoming.schemaDigest,
             applications: applications, releases: releases, validators: incoming.validators,
-            authenticationHeritage: incoming.authenticationHeritage)
+            authenticationHeritage: incoming.authenticationHeritage, featuredApps: incoming.featuredApps)
         return try await merge(corpus, policy: policy, expected: expected, batchID: batchID)
     }
 
@@ -267,7 +268,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
             schemaDigest: corpus.schemaDigest, generation: prior.generation, revision: corpus.revision.revision,
             lastGood: corpus.revision, applications: corpus.applications.map(\.key), releases: corpus.releases.map(\.key),
             validators: policy.responseCachingDisabled ? nil : corpus.validators,
-            authenticationHeritage: corpus.authenticationHeritage)
+            authenticationHeritage: corpus.authenticationHeritage, featuredApps: corpus.featuredApps)
         changes.append(.upsert(record(.source(updated))))
         try await check(context, source: id, current: prior.generation)
         return try await commit(changes, expected: expected, observed: observed, context: context, batchID: batchID)
@@ -623,7 +624,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
             revision: successor(source.revision, context), lastGood: source.lastGood,
             applications: tombstone ? [] : source.applications, releases: tombstone ? [] : source.releases,
             validators: tombstone ? nil : source.validators, lastFailure: lastFailure, tombstoned: tombstone,
-            authenticationHeritage: source.authenticationHeritage)
+            authenticationHeritage: source.authenticationHeritage, featuredApps: tombstone ? nil : source.featuredApps)
     }
 
     private func registry() async throws -> CatalogRegistryRecord {
