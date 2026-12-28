@@ -5,7 +5,7 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 138 DRAFT, 48 READY, 0 IN_PROGRESS, 208 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 137 DRAFT, 48 READY, 0 IN_PROGRESS, 209 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 50 NOT_RUN, 0 IN_PROGRESS, 49 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 49.
 
@@ -264,12 +264,12 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 206 | [BST-BAK-0003](tasks-197-233.md#bst-bak-0003) | [RUN-067](execution.md#run-067) | Implement the minimal independent helper wire protocol | M12 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 207 | [BST-BAK-0020](tasks-197-233.md#bst-bak-0020) | [RUN-068](execution.md#run-068) | Implement confined helper container copy and manifest verification | M12 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 208 | [BST-BAK-0005](tasks-197-233.md#bst-bak-0005) | [RUN-069](execution.md#run-069) | Implement streaming authenticated BSTB v1 backup portability | M12 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 209 | [BST-BAK-0006](tasks-197-233.md#bst-bak-0006) | [RUN-070](execution.md#run-070) | Backup result callback | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 209 | [BST-BAK-0006](tasks-197-233.md#bst-bak-0006) | [RUN-070](execution.md#run-070) | Backup result callback | M12 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 210 | [BST-BAK-0007](tasks-197-233.md#bst-bak-0007) | [RUN-070](execution.md#run-070) | Account backup export/import | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 211 | [BST-BAK-0012](tasks-234-273.md#bst-bak-0012) | [RUN-070](execution.md#run-070) | Backup content semantics | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 212 | [BST-BAK-0013](tasks-234-273.md#bst-bak-0013) | [RUN-070](execution.md#run-070) | Backup temporary promotion | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 213 | [BST-BAK-0014](tasks-234-273.md#bst-bak-0014) | [RUN-071](execution.md#run-071) | Backup import/export | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
-| 214 | [BST-BAK-0015](tasks-234-273.md#bst-bak-0015) | [RUN-071](execution.md#run-071) | Helper callback and progress | M12 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 214 | [BST-BAK-0015](tasks-234-273.md#bst-bak-0015) | [RUN-071](execution.md#run-071) | Helper callback and progress | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 215 | [BST-BAK-0017](tasks-234-273.md#bst-bak-0017) | [RUN-071](execution.md#run-071) | Backup settings placeholders | M12 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 216 | [BST-ACC-0006](tasks-039-079.md#bst-acc-0006) | [RUN-072](execution.md#run-072) | Team selection | M03 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 217 | [BST-ACC-0011](tasks-039-079.md#bst-acc-0011) | [RUN-072](execution.md#run-072) | Account configuration bootstrap | M03 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -417,7 +417,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | N/A | N/A | N/A |
-| 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 15 | NOT_RUN | N/A | N/A | N/A |
+| 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 14 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 369 | [BST-VAL-0029](tasks-314-351.md#bst-val-0029) | [RUN-167](execution.md#run-167) | Qualify G03: Anisette | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
