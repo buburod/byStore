@@ -459499,6 +459499,694 @@
           "generation": 1
         }
       ]
+    },
+    "bst-app-0002-t01-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0002",
+      "result": "PASS",
+      "revision": "97e33e85ae79c0029b514120250249a2bfc946146a574ade84b5297cc92837a2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0002",
+      "evidence_id": "BST-APP-0002-T01-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTAPP0002Tests (8 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreDomain/Sources/Identity/EffectEvidence.swift": "f9e777af2e2778fc56d0cd2caea7cd2869305509dff557f96efd4d2e1255f707",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Identity/ScopedIdentifiers.swift": "38e1127d67ea27f587716d175ec0070a468a658a3a8073849b3a7ccd67d098df",
+        "Packages/ByStoreDomain/Tests/BSTAPP0002Tests.swift": "34594706a115cbd2e04384ed2c8173a80e208519ec2479a4c936ca2478ebbc29",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0002/T01",
+          "scope": "59e7d1a6e6b0d58d013fb8bdd21a3cb6d493a0b9e4e590d7e59f4d5b227cf118",
+          "generation": 6
+        }
+      ]
+    },
+    "bst-app-0002-t16-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0002",
+      "result": "PASS",
+      "revision": "5904e3153d4b3665b6c23372c295bf01fc02c6ec465b7d772db0af92e87fcb08",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0002",
+      "evidence_id": "BST-APP-0002-T16-P222-SCOPED-E7676991BB7E",
+      "method": "Rebuilt the pinned iOS and Simulator product matrix and the app-hosted test bundle.",
+      "observation": "All 15 builds passed, including unsigned iOS builds and Simulator build-for-testing. The app deployment floor remains iOS 15.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Identity/EffectEvidence.swift": "f9e777af2e2778fc56d0cd2caea7cd2869305509dff557f96efd4d2e1255f707",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Identity/ScopedIdentifiers.swift": "38e1127d67ea27f587716d175ec0070a468a658a3a8073849b3a7ccd67d098df",
+        "Packages/ByStoreDomain/Tests/BSTAPP0002Tests.swift": "34594706a115cbd2e04384ed2c8173a80e208519ec2479a4c936ca2478ebbc29",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0002/T16",
+          "scope": "f93351d19ba707c7f74d63b21634f15edde3854e80d14b9cd57b2f86765283aa",
+          "generation": 10
+        }
+      ]
+    },
+    "bst-bgd-0001-t08-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-BGD-0001",
+      "result": "PASS",
+      "revision": "dda04e9dffd53dcd8c38622f4c5b2a82e9368eaa8e8c96072a8431ab156a707d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0001",
+      "evidence_id": "BST-BGD-0001-T08-P222-SCOPED-E7676991BB7E",
+      "method": "Current-source host fixtures use the real owner journal and private store, verify close/reopen, abort invalid intent and separate finite local assertions from durable child correlation.",
+      "observation": "Current exact test scope passed. BSTBGD0001Tests (8 passed). Exact child admission and duplicate, lost acknowledgement, submitted outcome reconciliation, stale CFG and wrong trigger fences, legacy context decoding, finite assertion lifetime and exact-once cleanup after cancellation. Reproduced and corrected the macOS host identity-retirement regression while preserving the previous journal encoding.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundTriggerLifecycle.swift": "a040c4481a5a34a61b4e35f7f1a9c5a765ac59e57ed472c308ca02a728b6b89c",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0001/T08",
+          "scope": "43a6478d0224fae1116b50adf16f770601f8441e72660ffba1d5d85f99925f06",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0001-t13-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-BGD-0001",
+      "result": "PASS",
+      "revision": "dda04e9dffd53dcd8c38622f4c5b2a82e9368eaa8e8c96072a8431ab156a707d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0001",
+      "evidence_id": "BST-BGD-0001-T13-P222-SCOPED-E7676991BB7E",
+      "method": "Current-source host fixtures use the real owner journal and private store, verify close/reopen, abort invalid intent and separate finite local assertions from durable child correlation.",
+      "observation": "Current exact test scope passed. BSTBGD0001Tests (8 passed). Exact child admission and duplicate, lost acknowledgement, submitted outcome reconciliation, stale CFG and wrong trigger fences, legacy context decoding, finite assertion lifetime and exact-once cleanup after cancellation. Reproduced and corrected the macOS host identity-retirement regression while preserving the previous journal encoding.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundTriggerLifecycle.swift": "a040c4481a5a34a61b4e35f7f1a9c5a765ac59e57ed472c308ca02a728b6b89c",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0001/T13",
+          "scope": "4e2e8b81966f30545d641cfd9c55a90697e7560d179f26c7eefb17ec0cc3bb55",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0001-t14-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-BGD-0001",
+      "result": "PASS",
+      "revision": "dda04e9dffd53dcd8c38622f4c5b2a82e9368eaa8e8c96072a8431ab156a707d",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0001",
+      "evidence_id": "BST-BGD-0001-T14-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTBGD0001Tests (8 passed). Exact child admission and duplicate, lost acknowledgement, submitted outcome reconciliation, stale CFG and wrong trigger fences, legacy context decoding, finite assertion lifetime and exact-once cleanup after cancellation. Reproduced and corrected the macOS host identity-retirement regression while preserving the previous journal encoding.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundTriggerLifecycle.swift": "a040c4481a5a34a61b4e35f7f1a9c5a765ac59e57ed472c308ca02a728b6b89c",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0001/T14",
+          "scope": "f483c8299dcbd0c2a9a5a02cde4bff278c8a3c84daa46619aa8cc80d72374459",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-app-0011-t01-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0011",
+      "result": "PASS",
+      "revision": "699044b9aabc9f35734d6e1e0da893da733fc6956c35e8b6789ecd99b71ed117",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0011",
+      "evidence_id": "BST-APP-0011-T01-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTAPP0010Tests (17 passed), BSTAPP0011Tests (12 passed), BSTAPP0022Tests (26 passed).",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/App/ViewAppAndShortcutDonation.swift": "e3609aecf06076aace6f5db3199b01328c5503c128e8cd3e46ef231642a0a5b2",
+        "Apps/ByStore/Configuration/Info.plist": "547260062e488ae50f10386021ff7e6bcdd1454d65b11a50fc39c0f05f21c631",
+        "Apps/ByStore/Features/InstalledApps/InstalledAppsModel.swift": "35988665ac0ede792697c6c49ff029d8228219ed5772ef557bca31568e10ec49",
+        "Apps/ByStore/Features/InstalledApps/InstalledAppsPresentation.swift": "cb3e57b8ad9ccb1d598da6720639a5334656c5ace76059e8aaff4a3fed69a8ad",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/AppShellPort.swift": "4bc98cf8d8a57f3060daf84f1193bcd2fe9f1ffc20192c3710862a1344688947",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/WidgetBridgePort.swift": "9528c806d25ed67b72667d9d23f787c8e82bec7af40b11f551d16cbbc130a065",
+        "Tests/Integration/BSTAPP0011Tests.swift": "46cf53c64cd638434cb06c35f15470cb866e17d9679fd5b70fa40271bad38a44",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0011/T01",
+          "scope": "85c3468f3043b70d1fddcbdd0fe8708d87dbe12127219ce0c1a3eac99dd73285",
+          "generation": 46
+        }
+      ]
+    },
+    "bst-app-0011-t14-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0011",
+      "result": "PASS",
+      "revision": "699044b9aabc9f35734d6e1e0da893da733fc6956c35e8b6789ecd99b71ed117",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0011",
+      "evidence_id": "BST-APP-0011-T14-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTAPP0011Tests (14 passed).",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/App/ViewAppAndShortcutDonation.swift": "e3609aecf06076aace6f5db3199b01328c5503c128e8cd3e46ef231642a0a5b2",
+        "Apps/ByStore/Configuration/Info.plist": "547260062e488ae50f10386021ff7e6bcdd1454d65b11a50fc39c0f05f21c631",
+        "Apps/ByStore/Features/InstalledApps/InstalledAppsModel.swift": "35988665ac0ede792697c6c49ff029d8228219ed5772ef557bca31568e10ec49",
+        "Apps/ByStore/Features/InstalledApps/InstalledAppsPresentation.swift": "cb3e57b8ad9ccb1d598da6720639a5334656c5ace76059e8aaff4a3fed69a8ad",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/AppShellPort.swift": "4bc98cf8d8a57f3060daf84f1193bcd2fe9f1ffc20192c3710862a1344688947",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/WidgetBridgePort.swift": "9528c806d25ed67b72667d9d23f787c8e82bec7af40b11f551d16cbbc130a065",
+        "Tests/Integration/BSTAPP0011Tests.swift": "46cf53c64cd638434cb06c35f15470cb866e17d9679fd5b70fa40271bad38a44",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0011/T14",
+          "scope": "048ed270a025c07232abe9e3818318843c86f5236f8332c039553aa7d553e0df",
+          "generation": 46
+        }
+      ]
+    },
+    "bst-app-0011-t16-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0011",
+      "result": "PASS",
+      "revision": "699044b9aabc9f35734d6e1e0da893da733fc6956c35e8b6789ecd99b71ed117",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0011",
+      "evidence_id": "BST-APP-0011-T16-P222-SCOPED-E7676991BB7E",
+      "method": "Rebuilt the pinned iOS and Simulator product matrix and the app-hosted test bundle.",
+      "observation": "All 15 builds passed, including unsigned iOS builds and Simulator build-for-testing. The app deployment floor remains iOS 15.",
+      "sha256": {
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/App/ViewAppAndShortcutDonation.swift": "e3609aecf06076aace6f5db3199b01328c5503c128e8cd3e46ef231642a0a5b2",
+        "Apps/ByStore/Configuration/Info.plist": "547260062e488ae50f10386021ff7e6bcdd1454d65b11a50fc39c0f05f21c631",
+        "Apps/ByStore/Features/InstalledApps/InstalledAppsModel.swift": "35988665ac0ede792697c6c49ff029d8228219ed5772ef557bca31568e10ec49",
+        "Apps/ByStore/Features/InstalledApps/InstalledAppsPresentation.swift": "cb3e57b8ad9ccb1d598da6720639a5334656c5ace76059e8aaff4a3fed69a8ad",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/AppShellPort.swift": "4bc98cf8d8a57f3060daf84f1193bcd2fe9f1ffc20192c3710862a1344688947",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/WidgetBridgePort.swift": "9528c806d25ed67b72667d9d23f787c8e82bec7af40b11f551d16cbbc130a065",
+        "Tests/Integration/BSTAPP0011Tests.swift": "46cf53c64cd638434cb06c35f15470cb866e17d9679fd5b70fa40271bad38a44",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0011/T16",
+          "scope": "85e4c342f75db689e9d6958afab41494be5e8d0bd46a8f864403e23cc94c405c",
+          "generation": 46
+        }
+      ]
+    },
+    "bst-app-0012-t01-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0012",
+      "result": "PASS",
+      "revision": "bcf66830c299cdcd18764a5fdc9cf0e3b56ae1340d93b0408d219abfbcadbe82",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0012",
+      "evidence_id": "BST-APP-0012-T01-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTAPP0012Tests (13 passed), BSTAPP0038Tests (17 passed), BSTCFG0004Tests (14 passed).",
+      "sha256": {
+        "Apps/ByStore/App/AlternateAppIcon.swift": "7a5a1dd2b7a90324dbff1ecb6d6aa316c2679a20f76e11d983c601e9b2eaedf6",
+        "Apps/ByStore/App/AppearanceSettingsView.swift": "5c3af8bc225e5f73b749925bc74829d6742af618c5064eaf102eef68576521aa",
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStore/App/RecoveryStartupComposition.swift": "a2a6e3ab6d0f28b29ba8f28efd90c453dcd1cf21ef33a1c6df2cc9c8aef9623a",
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/App/ThemesAndAlternateBystoreIcon.swift": "af91c462830ca4c9e620bf660a48bd9e707ff4646cd7400f71a530831e92189a",
+        "Apps/ByStore/Configuration/Info.plist": "547260062e488ae50f10386021ff7e6bcdd1454d65b11a50fc39c0f05f21c631",
+        "Apps/ByStore/Resources/ArtworkSource/byStore-official-icon.png": "4942c807a442eafaf80583a8596e1acd9ffbcf8e2e03dd807145e0de02d8b49e",
+        "Apps/ByStore/Resources/Assets.xcassets/AccentColor.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/byStore-app-icon-1024.png": "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIconGrayscale.appiconset/Contents.json": "02dfe76b059aeef1e2485f4ddd6cf061d8eb324d64725fa3fba2e34527057184",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIconGrayscale.appiconset/byStore-grayscale-1024.png": "899bff6d2c96ca98c39cb60a4fb70941a567595ecebb7884a42d4025d0f636f5",
+        "Apps/ByStore/Resources/Assets.xcassets/Primary.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "f0d2f39c0e17301ae33f62ac030a69c0511441e1c6ea87dacdb4ecddf4acad06",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "61d88bafd71dec35c4eecd00d88213d274ea9c1a1be82e1ff6f92b96e32cae0c",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "ed49cfa751cabe086c91a31df0a502bfc280d6d66f12d6efcb0126b86c5eab84",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Tests/Integration/BSTAPP0012Tests.swift": "7ae5a60a94e7c55054cb73853dc72a8934ae263f1553b694f7644ee8ae5af481",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0012/T01",
+          "scope": "03073677b164fd39938694d89ce7c5420aff861fc6950e8d325adce9955317ed",
+          "generation": 49
+        }
+      ]
+    },
+    "bst-app-0012-t14-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0012",
+      "result": "PASS",
+      "revision": "bcf66830c299cdcd18764a5fdc9cf0e3b56ae1340d93b0408d219abfbcadbe82",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0012",
+      "evidence_id": "BST-APP-0012-T14-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTAPP0012Tests (15 passed), BSTAPP0038Tests (17 passed).",
+      "sha256": {
+        "Apps/ByStore/App/AlternateAppIcon.swift": "7a5a1dd2b7a90324dbff1ecb6d6aa316c2679a20f76e11d983c601e9b2eaedf6",
+        "Apps/ByStore/App/AppearanceSettingsView.swift": "5c3af8bc225e5f73b749925bc74829d6742af618c5064eaf102eef68576521aa",
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStore/App/RecoveryStartupComposition.swift": "a2a6e3ab6d0f28b29ba8f28efd90c453dcd1cf21ef33a1c6df2cc9c8aef9623a",
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/App/ThemesAndAlternateBystoreIcon.swift": "af91c462830ca4c9e620bf660a48bd9e707ff4646cd7400f71a530831e92189a",
+        "Apps/ByStore/Configuration/Info.plist": "547260062e488ae50f10386021ff7e6bcdd1454d65b11a50fc39c0f05f21c631",
+        "Apps/ByStore/Resources/ArtworkSource/byStore-official-icon.png": "4942c807a442eafaf80583a8596e1acd9ffbcf8e2e03dd807145e0de02d8b49e",
+        "Apps/ByStore/Resources/Assets.xcassets/AccentColor.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/byStore-app-icon-1024.png": "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIconGrayscale.appiconset/Contents.json": "02dfe76b059aeef1e2485f4ddd6cf061d8eb324d64725fa3fba2e34527057184",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIconGrayscale.appiconset/byStore-grayscale-1024.png": "899bff6d2c96ca98c39cb60a4fb70941a567595ecebb7884a42d4025d0f636f5",
+        "Apps/ByStore/Resources/Assets.xcassets/Primary.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "f0d2f39c0e17301ae33f62ac030a69c0511441e1c6ea87dacdb4ecddf4acad06",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "61d88bafd71dec35c4eecd00d88213d274ea9c1a1be82e1ff6f92b96e32cae0c",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "ed49cfa751cabe086c91a31df0a502bfc280d6d66f12d6efcb0126b86c5eab84",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Tests/Integration/BSTAPP0012Tests.swift": "7ae5a60a94e7c55054cb73853dc72a8934ae263f1553b694f7644ee8ae5af481",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0012/T14",
+          "scope": "83a4797383567c034df848169ec4eaccc1b83d4bfe72804ecd4e8f4a5daa2256",
+          "generation": 49
+        }
+      ]
+    },
+    "bst-app-0012-t16-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-APP-0012",
+      "result": "PASS",
+      "revision": "bcf66830c299cdcd18764a5fdc9cf0e3b56ae1340d93b0408d219abfbcadbe82",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0012",
+      "evidence_id": "BST-APP-0012-T16-P222-SCOPED-E7676991BB7E",
+      "method": "Rebuilt the pinned iOS and Simulator product matrix and the app-hosted test bundle.",
+      "observation": "All 15 builds passed, including unsigned iOS builds and Simulator build-for-testing. The app deployment floor remains iOS 15.",
+      "sha256": {
+        "Apps/ByStore/App/AlternateAppIcon.swift": "7a5a1dd2b7a90324dbff1ecb6d6aa316c2679a20f76e11d983c601e9b2eaedf6",
+        "Apps/ByStore/App/AppearanceSettingsView.swift": "5c3af8bc225e5f73b749925bc74829d6742af618c5064eaf102eef68576521aa",
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStore/App/RecoveryStartupComposition.swift": "a2a6e3ab6d0f28b29ba8f28efd90c453dcd1cf21ef33a1c6df2cc9c8aef9623a",
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/App/ThemesAndAlternateBystoreIcon.swift": "af91c462830ca4c9e620bf660a48bd9e707ff4646cd7400f71a530831e92189a",
+        "Apps/ByStore/Configuration/Info.plist": "547260062e488ae50f10386021ff7e6bcdd1454d65b11a50fc39c0f05f21c631",
+        "Apps/ByStore/Resources/ArtworkSource/byStore-official-icon.png": "4942c807a442eafaf80583a8596e1acd9ffbcf8e2e03dd807145e0de02d8b49e",
+        "Apps/ByStore/Resources/Assets.xcassets/AccentColor.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIcon.appiconset/byStore-app-icon-1024.png": "73aa2c6fb9bc66146f9bf88478323e4552e33aa034a398d44246a21e13b8c3e7",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIconGrayscale.appiconset/Contents.json": "02dfe76b059aeef1e2485f4ddd6cf061d8eb324d64725fa3fba2e34527057184",
+        "Apps/ByStore/Resources/Assets.xcassets/AppIconGrayscale.appiconset/byStore-grayscale-1024.png": "899bff6d2c96ca98c39cb60a4fb70941a567595ecebb7884a42d4025d0f636f5",
+        "Apps/ByStore/Resources/Assets.xcassets/Primary.colorset/Contents.json": "7ed8ba1d73c619a7d0a5a0201d470549751f0a61b93fe9d4e361bc9e947aa564",
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "f0d2f39c0e17301ae33f62ac030a69c0511441e1c6ea87dacdb4ecddf4acad06",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "61d88bafd71dec35c4eecd00d88213d274ea9c1a1be82e1ff6f92b96e32cae0c",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ConfigurationRepository.swift": "ed49cfa751cabe086c91a31df0a502bfc280d6d66f12d6efcb0126b86c5eab84",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Tests/Integration/BSTAPP0012Tests.swift": "7ae5a60a94e7c55054cb73853dc72a8934ae263f1553b694f7644ee8ae5af481",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0012/T16",
+          "scope": "dae0a15905c7513486a5c178fe8302d11d59492dd19fc17832a512fd86d2302a",
+          "generation": 49
+        }
+      ]
+    },
+    "bst-val-0011-t01-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-VAL-0011",
+      "result": "PASS",
+      "revision": "355edf4e2c7dd1bd957c59622fe2beff1932483cf4a4971cbb87c110024ee2a5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0011",
+      "evidence_id": "BST-VAL-0011-T01-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTAPP0002Tests (8 passed), BSTAPP0003Tests (10 passed), BSTAPP0004Tests (10 passed), BSTCFG0001Tests (19 passed), BSTCFG0002Tests (24 passed), BSTCFG0004Tests (14 passed), BSTCFG0005Tests (10 passed), BSTCFG0006Tests (21 passed), BSTCFG0007Tests (13 passed), BSTCFG0008Tests (24 passed), BSTCFG0009Tests (12 passed), BSTCFG0010Tests (17 passed), BSTCFG0011Tests (13 passed), BSTCFG0012Tests (13 passed), BSTCFG0013Tests (19 passed), BSTCFG0014Tests (29 passed), BSTCFG0015Tests (25 passed), BSTCFG0016Tests (31 passed), BSTCFG0017Tests (23 passed), BSTCFG0018Tests (15 passed), BSTCFG0019Tests (18 passed), BSTCFG0020Tests (18 passed), BSTCFG0021Tests (19 passed), BSTCFG0022Tests (11 passed), BSTCFG0023Tests (8 passed), BSTOPS0001Tests (42 passed), BSTVAL0011Tests (3 passed), T01ContractAcceptanceTests (2 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreDomain/Sources/Settings/LoggingSettings.swift": "dd6b2382fe9e74a1e5dfb9c577c909b0efb093d5f96e2baee77fee94bd279a1a",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "f0d2f39c0e17301ae33f62ac030a69c0511441e1c6ea87dacdb4ecddf4acad06",
+        "Packages/ByStoreDomain/Sources/Settings/M03Settings.swift": "d032ca817356f52637f1c400e53ed75b79856fe9c813d5cb78d6b4c0163b6ecd",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/M06Settings.swift": "9c52d5f38ca11c0e4b0d8167b5f6e49d6b0bef7bd209160b84f15a5e0d5c2e8f",
+        "Packages/ByStoreDomain/Sources/Settings/M07Settings.swift": "a2bf22c6415c5f1688c0bcc09a198cebbbab43b758e0335e55ee752a2ea4e8d6",
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "28bc8404b1418dc7a4279cf1b281b52ab2272c29f5dea10365b0b1b09fa60b1d",
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "aaf414bb5bd7e3cf38eea0f9c5295598160a8baa8bc40b719a72439733d9ade7",
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Sources/Settings/M11Settings.swift": "9fa32a69d5379281192608ebad4cbf65ef69e139ab28408443f0634acf7e1ed6",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreDomain/Sources/Settings/M13Settings.swift": "cbd958f634ec55c8981496ad4df783ab0cc3eef9d49418d828ad3bd0130fa005",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/M15Settings.swift": "fdadfd53e23758ccdf4b1bfc07cbd252771fd8d24c14a941f9bae1e4785b475a",
+        "Packages/ByStoreDomain/Sources/Settings/M16Settings.swift": "17bd3797f2a8cd3cf299a70f7721f47f31bfc967e1b5afd5fe9452a6859dfa15",
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "b9ff35740e71c4dba51894b9331671a68cdadc5280348836fc59cdc62f2093cf",
+        "Packages/ByStoreDomain/Sources/Settings/M18Settings.swift": "250f373b4d08c916872f4e187c075994defbcc164e4ba9f0fcb3ae034655a3e5",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "b3e28ed67553a9ef1beb158453d82acf6c40ba72a60a855cd8dc8720fb33b6a6",
+        "Packages/ByStoreDomain/Sources/Settings/SessionSettings.swift": "e3bcb1103fdbda6d06f6f9c89d0c801f72193bc9b3f528ebf75bff324f233e3e",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "61d88bafd71dec35c4eecd00d88213d274ea9c1a1be82e1ff6f92b96e32cae0c",
+        "Packages/ByStoreDomain/Tests/BSTAPP0002Tests.swift": "34594706a115cbd2e04384ed2c8173a80e208519ec2479a4c936ca2478ebbc29",
+        "Packages/ByStoreDomain/Tests/BSTAPP0003Tests.swift": "15b32160a2226a0079f178012d3c846ccf987069ed05153cde4f72dd527517ca",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "acdefb9a97fc2928a33acdd70f9da7aaa6ba4d5826ef4b1440845ec091e7a168",
+        "Packages/ByStoreDomain/Tests/BSTCFG0004Tests.swift": "8821cf5254f94f4a8a944cba2c73811d85abdd59a60673806071f856f50ee05b",
+        "Packages/ByStoreDomain/Tests/BSTCFG0005Tests.swift": "15942ae0df4bb0164de7ae5d9dd896e94ef24c225df79cfff9335c28195d196a",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0007Tests.swift": "b57d50b2c2e89c2e815089542ad512ade7c752930bf7cd7ebac707c4be66def7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "e4b86200d440b5198076b0c3ab6c59a8cd8ec62b7c2b826cdb402da578bdd8f3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0009Tests.swift": "66ba9888a26a93ef1dbf56c397a950e980bf01cb1186027d6f879bda0444b3a7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0010Tests.swift": "cc7d54998368fdb3b3e3b013bd37c6fda945ae0cd1abc5f690d8327a98415f75",
+        "Packages/ByStoreDomain/Tests/BSTCFG0011Tests.swift": "1c828b155469f5fee00e1427bda466ef8daf4c30de6721eaf8c1096c6d6d630e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0012Tests.swift": "f4e38daa01980a9ee40c7582384df7fd4eaebe663158b9961bbb4c46dc8388b7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0013Tests.swift": "44b7e5809a7028a331d86dda112c26d4559aaefacde93c312962e2e259743086",
+        "Packages/ByStoreDomain/Tests/BSTCFG0014Tests.swift": "56c2a9bfa1b3052ff2edb5e387b68895ab4d90c8b783dfcf67fd1c006f070ea3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0015Tests.swift": "a98379f5cb12be8b232c4076329d0c7f12ff62365ad2f09f8b6485da4f7c1996",
+        "Packages/ByStoreDomain/Tests/BSTCFG0016Tests.swift": "af644488dc29c1455ac84e496a875807651fcd8d7b8222f2a8484f29aae34401",
+        "Packages/ByStoreDomain/Tests/BSTCFG0017Tests.swift": "a77e67705a8be4979f62337adf9b99abca02f2db6d56b981ef60b228e02c19f8",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "fdcdb89fbcf3276f71d2ad0e5a4bc0f4fad440a8f892a976028b7bf2056e1ea3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0019Tests.swift": "38c7471a86f67bd816ca63fe10622d8b8881b6d4f559635d425ab82843eb1489",
+        "Packages/ByStoreDomain/Tests/BSTCFG0020Tests.swift": "8fb172705261e584d6a4ef354e11c32a39e0240f393e02e37eafed8733fb8c61",
+        "Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift": "35c8c6bd2480c400efe3cb813ab44fa382b8b334c186008947076b2e0d306937",
+        "Packages/ByStoreDomain/Tests/BSTCFG0022Tests.swift": "dadf1e49b17f151386aad98314c57ff442a08ba6b53e475f2bddd2943bac8bb6",
+        "Packages/ByStoreDomain/Tests/BSTCFG0023Tests.swift": "abf86c13b71e02491ec17e1c04589d0d0ba4e87f95dee249e08f257c2614fa90",
+        "Packages/ByStoreDomain/Tests/BSTOPS0001Tests.swift": "0db2012876393511b68478c48103d971c41e7b1d2b2c6a10cc77e87ae4094059",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "ec18f7fecb7233fdfcfd6703a4126881fc7d70f6e4bf47a122c99cfaf58c62c2",
+        "Tests/Integration/BSTAPP0004Tests.swift": "bacb47bcbde3cabf20ce00cdcbec56ddf01dcb1eb7e3e03d5d964bd523318089",
+        "Tests/Integration/BSTVAL0011Tests.swift": "224194f5f8b461fbf54ece168d79af3266384c54f310e0367994191c39f16da9",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/Integration/T01ContractAcceptanceTests.swift": "1bf27f7a25ee95dd111d0fa3f4904bd07d83d2f8d40f99ef55265be59fc7f41e",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "b1720024c19c0a89c7232762440772cfba2de41553b30fd0177745c5890768f0",
+        "docs/roadmap/crosswalks-features-settings.md": "18bcc15bfc4598abb9d74f09af9fd62e60cf3421be0b66964ee9e79c6f9d90c3",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0011/T01",
+          "scope": "9806967d88ea8a089371e308bfac1bd9356b6f9aa0edc8d7adc494cc503ab09f",
+          "generation": 48
+        }
+      ]
+    },
+    "bst-val-0011-t14-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-VAL-0011",
+      "result": "PASS",
+      "revision": "355edf4e2c7dd1bd957c59622fe2beff1932483cf4a4971cbb87c110024ee2a5",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0011",
+      "evidence_id": "BST-VAL-0011-T14-P222-SCOPED-E7676991BB7E",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTAPP0001Tests (1 passed), BSTAPP0004Tests (10 passed), BSTAPP0005Tests (22 passed), BSTAPP0006Tests (24 passed), BSTAPP0007Tests (10 passed), BSTAPP0008Tests (14 passed), BSTAPP0009AccessibilityUITests (1 passed), BSTAPP0009Tests (11 passed), BSTAPP0010AccessibilityUITests (1 passed), BSTAPP0010Tests (17 passed), BSTAPP0011Tests (14 passed), BSTAPP0012Tests (15 passed), BSTAPP0013AccessibilityUITests (1 passed), BSTAPP0013Tests (16 passed), BSTAPP0014Tests (15 passed), BSTAPP0015Tests (32 passed), BSTAPP0016AccessibilityUITests (1 passed), BSTAPP0016Tests (53 passed), BSTAPP0017Tests (40 passed), BSTAPP0018Tests (49 passed), BSTAPP0019Tests (21 passed), BSTAPP0020Tests (21 passed), BSTAPP0021Tests (23 passed), BSTAPP0022Tests (27 passed), BSTAPP0023Tests (17 passed), BSTAPP0024Tests (24 passed), BSTAPP0025Tests (25 passed), BSTAPP0026Tests (25 passed), BSTAPP0027AccessibilityUITests (1 passed), BSTAPP0027Tests (11 passed), BSTAPP0028Tests (15 passed), BSTAPP0029Tests (11 passed), BSTAPP0037Tests (7 passed), BSTAPP0038Tests (17 passed), BSTAPP0057Tests (2 passed), BSTCAT0001AppHostedTests (1 passed), BSTIDN0001Tests (24 passed), BSTIDN0002SimulatorTests (1 passed), BSTIDN0008Tests (22 passed), BSTIDN0009Tests (1 passed), BSTIDN0010Tests (5 passed), BSTIDN0011Tests (5 passed), BSTIDN0012Tests (4 passed), BSTOPS0001Tests (21 passed), BSTPOR0001Tests (17 passed), BSTPOR0008Tests (21 passed), BSTPST0002Tests (44 passed), BSTPST0004Tests (26 passed), BSTVAL0011Tests (3 passed), BSTVAL0026Tests (3 passed), T01ContractAcceptanceTests (2 passed), T16ContractAcceptanceTests (2 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreDomain/Sources/Settings/LoggingSettings.swift": "dd6b2382fe9e74a1e5dfb9c577c909b0efb093d5f96e2baee77fee94bd279a1a",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "f0d2f39c0e17301ae33f62ac030a69c0511441e1c6ea87dacdb4ecddf4acad06",
+        "Packages/ByStoreDomain/Sources/Settings/M03Settings.swift": "d032ca817356f52637f1c400e53ed75b79856fe9c813d5cb78d6b4c0163b6ecd",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/M06Settings.swift": "9c52d5f38ca11c0e4b0d8167b5f6e49d6b0bef7bd209160b84f15a5e0d5c2e8f",
+        "Packages/ByStoreDomain/Sources/Settings/M07Settings.swift": "a2bf22c6415c5f1688c0bcc09a198cebbbab43b758e0335e55ee752a2ea4e8d6",
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "28bc8404b1418dc7a4279cf1b281b52ab2272c29f5dea10365b0b1b09fa60b1d",
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "aaf414bb5bd7e3cf38eea0f9c5295598160a8baa8bc40b719a72439733d9ade7",
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Sources/Settings/M11Settings.swift": "9fa32a69d5379281192608ebad4cbf65ef69e139ab28408443f0634acf7e1ed6",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreDomain/Sources/Settings/M13Settings.swift": "cbd958f634ec55c8981496ad4df783ab0cc3eef9d49418d828ad3bd0130fa005",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/M15Settings.swift": "fdadfd53e23758ccdf4b1bfc07cbd252771fd8d24c14a941f9bae1e4785b475a",
+        "Packages/ByStoreDomain/Sources/Settings/M16Settings.swift": "17bd3797f2a8cd3cf299a70f7721f47f31bfc967e1b5afd5fe9452a6859dfa15",
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "b9ff35740e71c4dba51894b9331671a68cdadc5280348836fc59cdc62f2093cf",
+        "Packages/ByStoreDomain/Sources/Settings/M18Settings.swift": "250f373b4d08c916872f4e187c075994defbcc164e4ba9f0fcb3ae034655a3e5",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "b3e28ed67553a9ef1beb158453d82acf6c40ba72a60a855cd8dc8720fb33b6a6",
+        "Packages/ByStoreDomain/Sources/Settings/SessionSettings.swift": "e3bcb1103fdbda6d06f6f9c89d0c801f72193bc9b3f528ebf75bff324f233e3e",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "61d88bafd71dec35c4eecd00d88213d274ea9c1a1be82e1ff6f92b96e32cae0c",
+        "Packages/ByStoreDomain/Tests/BSTAPP0002Tests.swift": "34594706a115cbd2e04384ed2c8173a80e208519ec2479a4c936ca2478ebbc29",
+        "Packages/ByStoreDomain/Tests/BSTAPP0003Tests.swift": "15b32160a2226a0079f178012d3c846ccf987069ed05153cde4f72dd527517ca",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "acdefb9a97fc2928a33acdd70f9da7aaa6ba4d5826ef4b1440845ec091e7a168",
+        "Packages/ByStoreDomain/Tests/BSTCFG0004Tests.swift": "8821cf5254f94f4a8a944cba2c73811d85abdd59a60673806071f856f50ee05b",
+        "Packages/ByStoreDomain/Tests/BSTCFG0005Tests.swift": "15942ae0df4bb0164de7ae5d9dd896e94ef24c225df79cfff9335c28195d196a",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0007Tests.swift": "b57d50b2c2e89c2e815089542ad512ade7c752930bf7cd7ebac707c4be66def7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "e4b86200d440b5198076b0c3ab6c59a8cd8ec62b7c2b826cdb402da578bdd8f3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0009Tests.swift": "66ba9888a26a93ef1dbf56c397a950e980bf01cb1186027d6f879bda0444b3a7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0010Tests.swift": "cc7d54998368fdb3b3e3b013bd37c6fda945ae0cd1abc5f690d8327a98415f75",
+        "Packages/ByStoreDomain/Tests/BSTCFG0011Tests.swift": "1c828b155469f5fee00e1427bda466ef8daf4c30de6721eaf8c1096c6d6d630e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0012Tests.swift": "f4e38daa01980a9ee40c7582384df7fd4eaebe663158b9961bbb4c46dc8388b7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0013Tests.swift": "44b7e5809a7028a331d86dda112c26d4559aaefacde93c312962e2e259743086",
+        "Packages/ByStoreDomain/Tests/BSTCFG0014Tests.swift": "56c2a9bfa1b3052ff2edb5e387b68895ab4d90c8b783dfcf67fd1c006f070ea3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0015Tests.swift": "a98379f5cb12be8b232c4076329d0c7f12ff62365ad2f09f8b6485da4f7c1996",
+        "Packages/ByStoreDomain/Tests/BSTCFG0016Tests.swift": "af644488dc29c1455ac84e496a875807651fcd8d7b8222f2a8484f29aae34401",
+        "Packages/ByStoreDomain/Tests/BSTCFG0017Tests.swift": "a77e67705a8be4979f62337adf9b99abca02f2db6d56b981ef60b228e02c19f8",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "fdcdb89fbcf3276f71d2ad0e5a4bc0f4fad440a8f892a976028b7bf2056e1ea3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0019Tests.swift": "38c7471a86f67bd816ca63fe10622d8b8881b6d4f559635d425ab82843eb1489",
+        "Packages/ByStoreDomain/Tests/BSTCFG0020Tests.swift": "8fb172705261e584d6a4ef354e11c32a39e0240f393e02e37eafed8733fb8c61",
+        "Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift": "35c8c6bd2480c400efe3cb813ab44fa382b8b334c186008947076b2e0d306937",
+        "Packages/ByStoreDomain/Tests/BSTCFG0022Tests.swift": "dadf1e49b17f151386aad98314c57ff442a08ba6b53e475f2bddd2943bac8bb6",
+        "Packages/ByStoreDomain/Tests/BSTCFG0023Tests.swift": "abf86c13b71e02491ec17e1c04589d0d0ba4e87f95dee249e08f257c2614fa90",
+        "Packages/ByStoreDomain/Tests/BSTOPS0001Tests.swift": "0db2012876393511b68478c48103d971c41e7b1d2b2c6a10cc77e87ae4094059",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "ec18f7fecb7233fdfcfd6703a4126881fc7d70f6e4bf47a122c99cfaf58c62c2",
+        "Tests/Integration/BSTAPP0004Tests.swift": "bacb47bcbde3cabf20ce00cdcbec56ddf01dcb1eb7e3e03d5d964bd523318089",
+        "Tests/Integration/BSTVAL0011Tests.swift": "224194f5f8b461fbf54ece168d79af3266384c54f310e0367994191c39f16da9",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/Integration/T01ContractAcceptanceTests.swift": "1bf27f7a25ee95dd111d0fa3f4904bd07d83d2f8d40f99ef55265be59fc7f41e",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "b1720024c19c0a89c7232762440772cfba2de41553b30fd0177745c5890768f0",
+        "docs/roadmap/crosswalks-features-settings.md": "18bcc15bfc4598abb9d74f09af9fd62e60cf3421be0b66964ee9e79c6f9d90c3",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0011/T14",
+          "scope": "04bf6ddb51ad7c001593be68e479f6098efea975f89d9878470ab01405089739",
+          "generation": 48
+        }
+      ]
+    },
+    "bst-val-0011-t16-p222-scoped-e7676991bb7e": {
+      "kind": "execution",
+      "owner": "BST-VAL-0011",
+      "result": "PASS",
+      "revision": "355edf4e2c7dd1bd957c59622fe2beff1932483cf4a4971cbb87c110024ee2a5",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0011",
+      "evidence_id": "BST-VAL-0011-T16-P222-SCOPED-E7676991BB7E",
+      "method": "Rebuilt the pinned iOS and Simulator product matrix and the app-hosted test bundle.",
+      "observation": "All 15 builds passed, including unsigned iOS builds and Simulator build-for-testing. The app deployment floor remains iOS 15.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Packages/ByStoreDomain/Sources/Identity/FrozenContext.swift": "e377aff39f306157fdebf94b2db08124afb294224516307a054156ab0f03caff",
+        "Packages/ByStoreDomain/Sources/Identity/Scope.swift": "f520944c151fc8ee73c56e8a6156a3c885170f933b4e526d0461801d3c20cbf0",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Settings/AppleheadersSettings.swift": "9ac9416b57d853a0aa9226bf3e23733b21211ff6ebd93c36b0d44907dd515070",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationOwnerTransitionPort.swift": "fe8da6f681d2ead9503f6d3dd7b62adbf57686795769301c72713528f893af90",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreDomain/Sources/Settings/LoggingSettings.swift": "dd6b2382fe9e74a1e5dfb9c577c909b0efb093d5f96e2baee77fee94bd279a1a",
+        "Packages/ByStoreDomain/Sources/Settings/M01Settings.swift": "f0d2f39c0e17301ae33f62ac030a69c0511441e1c6ea87dacdb4ecddf4acad06",
+        "Packages/ByStoreDomain/Sources/Settings/M03Settings.swift": "d032ca817356f52637f1c400e53ed75b79856fe9c813d5cb78d6b4c0163b6ecd",
+        "Packages/ByStoreDomain/Sources/Settings/M05Settings.swift": "7c45140aa05e2ed4610c85052dfd174891065458da6736a10598794647f8a90f",
+        "Packages/ByStoreDomain/Sources/Settings/M06Settings.swift": "9c52d5f38ca11c0e4b0d8167b5f6e49d6b0bef7bd209160b84f15a5e0d5c2e8f",
+        "Packages/ByStoreDomain/Sources/Settings/M07Settings.swift": "a2bf22c6415c5f1688c0bcc09a198cebbbab43b758e0335e55ee752a2ea4e8d6",
+        "Packages/ByStoreDomain/Sources/Settings/M08Settings.swift": "28bc8404b1418dc7a4279cf1b281b52ab2272c29f5dea10365b0b1b09fa60b1d",
+        "Packages/ByStoreDomain/Sources/Settings/M09Settings.swift": "aaf414bb5bd7e3cf38eea0f9c5295598160a8baa8bc40b719a72439733d9ade7",
+        "Packages/ByStoreDomain/Sources/Settings/M10Settings.swift": "85a5971d77827c6bb9a613cec4225983fce5a153eedadcf1a9edf6b10fed912d",
+        "Packages/ByStoreDomain/Sources/Settings/M11Settings.swift": "9fa32a69d5379281192608ebad4cbf65ef69e139ab28408443f0634acf7e1ed6",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreDomain/Sources/Settings/M13Settings.swift": "cbd958f634ec55c8981496ad4df783ab0cc3eef9d49418d828ad3bd0130fa005",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Sources/Settings/M15Settings.swift": "fdadfd53e23758ccdf4b1bfc07cbd252771fd8d24c14a941f9bae1e4785b475a",
+        "Packages/ByStoreDomain/Sources/Settings/M16Settings.swift": "17bd3797f2a8cd3cf299a70f7721f47f31bfc967e1b5afd5fe9452a6859dfa15",
+        "Packages/ByStoreDomain/Sources/Settings/M17Settings.swift": "b9ff35740e71c4dba51894b9331671a68cdadc5280348836fc59cdc62f2093cf",
+        "Packages/ByStoreDomain/Sources/Settings/M18Settings.swift": "250f373b4d08c916872f4e187c075994defbcc164e4ba9f0fcb3ae034655a3e5",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "b3e28ed67553a9ef1beb158453d82acf6c40ba72a60a855cd8dc8720fb33b6a6",
+        "Packages/ByStoreDomain/Sources/Settings/SessionSettings.swift": "e3bcb1103fdbda6d06f6f9c89d0c801f72193bc9b3f528ebf75bff324f233e3e",
+        "Packages/ByStoreDomain/Sources/Settings/SettingSchema.swift": "61d88bafd71dec35c4eecd00d88213d274ea9c1a1be82e1ff6f92b96e32cae0c",
+        "Packages/ByStoreDomain/Tests/BSTAPP0002Tests.swift": "34594706a115cbd2e04384ed2c8173a80e208519ec2479a4c936ca2478ebbc29",
+        "Packages/ByStoreDomain/Tests/BSTAPP0003Tests.swift": "15b32160a2226a0079f178012d3c846ccf987069ed05153cde4f72dd527517ca",
+        "Packages/ByStoreDomain/Tests/BSTCFG0001Tests.swift": "acdefb9a97fc2928a33acdd70f9da7aaa6ba4d5826ef4b1440845ec091e7a168",
+        "Packages/ByStoreDomain/Tests/BSTCFG0004Tests.swift": "8821cf5254f94f4a8a944cba2c73811d85abdd59a60673806071f856f50ee05b",
+        "Packages/ByStoreDomain/Tests/BSTCFG0005Tests.swift": "15942ae0df4bb0164de7ae5d9dd896e94ef24c225df79cfff9335c28195d196a",
+        "Packages/ByStoreDomain/Tests/BSTCFG0006Tests.swift": "3654a07b51f21c3411a0cfd14ed0161b2b647f625bfb8b9269f4c9d6c243dc4e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0007Tests.swift": "b57d50b2c2e89c2e815089542ad512ade7c752930bf7cd7ebac707c4be66def7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "e4b86200d440b5198076b0c3ab6c59a8cd8ec62b7c2b826cdb402da578bdd8f3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0009Tests.swift": "66ba9888a26a93ef1dbf56c397a950e980bf01cb1186027d6f879bda0444b3a7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0010Tests.swift": "cc7d54998368fdb3b3e3b013bd37c6fda945ae0cd1abc5f690d8327a98415f75",
+        "Packages/ByStoreDomain/Tests/BSTCFG0011Tests.swift": "1c828b155469f5fee00e1427bda466ef8daf4c30de6721eaf8c1096c6d6d630e",
+        "Packages/ByStoreDomain/Tests/BSTCFG0012Tests.swift": "f4e38daa01980a9ee40c7582384df7fd4eaebe663158b9961bbb4c46dc8388b7",
+        "Packages/ByStoreDomain/Tests/BSTCFG0013Tests.swift": "44b7e5809a7028a331d86dda112c26d4559aaefacde93c312962e2e259743086",
+        "Packages/ByStoreDomain/Tests/BSTCFG0014Tests.swift": "56c2a9bfa1b3052ff2edb5e387b68895ab4d90c8b783dfcf67fd1c006f070ea3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0015Tests.swift": "a98379f5cb12be8b232c4076329d0c7f12ff62365ad2f09f8b6485da4f7c1996",
+        "Packages/ByStoreDomain/Tests/BSTCFG0016Tests.swift": "af644488dc29c1455ac84e496a875807651fcd8d7b8222f2a8484f29aae34401",
+        "Packages/ByStoreDomain/Tests/BSTCFG0017Tests.swift": "a77e67705a8be4979f62337adf9b99abca02f2db6d56b981ef60b228e02c19f8",
+        "Packages/ByStoreDomain/Tests/BSTCFG0018Tests.swift": "fdcdb89fbcf3276f71d2ad0e5a4bc0f4fad440a8f892a976028b7bf2056e1ea3",
+        "Packages/ByStoreDomain/Tests/BSTCFG0019Tests.swift": "38c7471a86f67bd816ca63fe10622d8b8881b6d4f559635d425ab82843eb1489",
+        "Packages/ByStoreDomain/Tests/BSTCFG0020Tests.swift": "8fb172705261e584d6a4ef354e11c32a39e0240f393e02e37eafed8733fb8c61",
+        "Packages/ByStoreDomain/Tests/BSTCFG0021Tests.swift": "35c8c6bd2480c400efe3cb813ab44fa382b8b334c186008947076b2e0d306937",
+        "Packages/ByStoreDomain/Tests/BSTCFG0022Tests.swift": "dadf1e49b17f151386aad98314c57ff442a08ba6b53e475f2bddd2943bac8bb6",
+        "Packages/ByStoreDomain/Tests/BSTCFG0023Tests.swift": "abf86c13b71e02491ec17e1c04589d0d0ba4e87f95dee249e08f257c2614fa90",
+        "Packages/ByStoreDomain/Tests/BSTOPS0001Tests.swift": "0db2012876393511b68478c48103d971c41e7b1d2b2c6a10cc77e87ae4094059",
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationService.swift": "aa089a8ac08b05b0e438eb7a7f6527701d48cc6508c627263dc3c14676e20972",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0002Tests.swift": "ec18f7fecb7233fdfcfd6703a4126881fc7d70f6e4bf47a122c99cfaf58c62c2",
+        "Tests/Integration/BSTAPP0004Tests.swift": "bacb47bcbde3cabf20ce00cdcbec56ddf01dcb1eb7e3e03d5d964bd523318089",
+        "Tests/Integration/BSTVAL0011Tests.swift": "224194f5f8b461fbf54ece168d79af3266384c54f310e0367994191c39f16da9",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Tests/Integration/T01ContractAcceptanceTests.swift": "1bf27f7a25ee95dd111d0fa3f4904bd07d83d2f8d40f99ef55265be59fc7f41e",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "b1720024c19c0a89c7232762440772cfba2de41553b30fd0177745c5890768f0",
+        "docs/roadmap/crosswalks-features-settings.md": "18bcc15bfc4598abb9d74f09af9fd62e60cf3421be0b66964ee9e79c6f9d90c3",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0011/T16",
+          "scope": "0001510dbf4cfd36bbbd1c1439b302e90a0f0aca613da9e8bf5d22aab9e6fcad",
+          "generation": 48
+        }
+      ]
     }
   },
   "version": 2,

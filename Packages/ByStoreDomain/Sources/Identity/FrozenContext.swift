@@ -123,17 +123,43 @@ public enum FrozenContextError: Error, Equatable, Sendable {
     case teamGenerationRequiresAccountAndTeam
     case deviceGenerationRequiresDevice
     case pairingGenerationRequiresDevice
+    case backgroundTriggerRequiresDeviceGeneration
 }
 
 /// Immutable operation references and plan digests; credentials and raw payloads have no fields here.
 public struct FrozenContext: Hashable, Codable, Sendable {
+    // Keep scope correlation out of the inline journal value so nested owner records remain
+    // safe to copy on a persistence queue. The binding compares by value.
+    private final class ScopeBinding: Hashable, Sendable {
+        let scope: Scope
+        let triggerID: TriggerID?
+
+        init(scope: Scope, triggerID: TriggerID?) {
+            self.scope = scope
+            self.triggerID = triggerID
+        }
+
+        static func == (lhs: ScopeBinding, rhs: ScopeBinding) -> Bool {
+            lhs.scope == rhs.scope && lhs.triggerID == rhs.triggerID
+        }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(scope)
+            hasher.combine(triggerID)
+        }
+    }
+
+    private let binding: ScopeBinding
+
     public let operationID: OperationID
-    public let scope: Scope
+    public var scope: Scope { binding.scope }
     public let configurationRevision: ConfigurationRevision
     public let generations: ContextGenerations
     public let deadline: OperationDeadline
     public let interactionPolicy: InteractionPolicy
     public let planDigests: OperationPlanDigests
+    /// A durable P18 correlation for an M11 child. No OS assertion or completion token is persisted.
+    public var backgroundTriggerID: TriggerID? { binding.triggerID }
 
     public init(
         operationID: OperationID,
@@ -142,7 +168,8 @@ public struct FrozenContext: Hashable, Codable, Sendable {
         generations: ContextGenerations,
         deadline: OperationDeadline,
         interactionPolicy: InteractionPolicy,
-        planDigests: OperationPlanDigests = OperationPlanDigests()
+        planDigests: OperationPlanDigests = OperationPlanDigests(),
+        backgroundTriggerID: TriggerID? = nil
     ) throws {
         if generations.account != nil && scope.accountID == nil {
             throw FrozenContextError.accountGenerationRequiresAccount
@@ -160,8 +187,12 @@ public struct FrozenContext: Hashable, Codable, Sendable {
             throw FrozenContextError.pairingGenerationRequiresDevice
         }
 
+        if backgroundTriggerID != nil && (scope.deviceID == nil || generations.device == nil) {
+            throw FrozenContextError.backgroundTriggerRequiresDeviceGeneration
+        }
+
         self.operationID = operationID
-        self.scope = scope
+        binding = ScopeBinding(scope: scope, triggerID: backgroundTriggerID)
         self.configurationRevision = configurationRevision
         self.generations = generations
         self.deadline = deadline
@@ -186,6 +217,7 @@ public struct FrozenContext: Hashable, Codable, Sendable {
         let deadline = try container.decode(OperationDeadline.self, forKey: .deadline)
         let interactionPolicy = try container.decode(InteractionPolicy.self, forKey: .interactionPolicy)
         let planDigests = try container.decode(OperationPlanDigests.self, forKey: .planDigests)
+        let backgroundTriggerID = try container.decodeIfPresent(TriggerID.self, forKey: .backgroundTriggerID)
 
         do {
             try self.init(
@@ -195,7 +227,8 @@ public struct FrozenContext: Hashable, Codable, Sendable {
                 generations: generations,
                 deadline: deadline,
                 interactionPolicy: interactionPolicy,
-                planDigests: planDigests
+                planDigests: planDigests,
+                backgroundTriggerID: backgroundTriggerID
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -206,6 +239,18 @@ public struct FrozenContext: Hashable, Codable, Sendable {
         }
     }
 
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(operationID, forKey: .operationID)
+        try container.encode(scope, forKey: .scope)
+        try container.encode(configurationRevision, forKey: .configurationRevision)
+        try container.encode(generations, forKey: .generations)
+        try container.encode(deadline, forKey: .deadline)
+        try container.encode(interactionPolicy, forKey: .interactionPolicy)
+        try container.encode(planDigests, forKey: .planDigests)
+        try container.encodeIfPresent(backgroundTriggerID, forKey: .backgroundTriggerID)
+    }
+
     private enum CodingKeys: String, CodingKey {
         case operationID
         case scope
@@ -214,6 +259,7 @@ public struct FrozenContext: Hashable, Codable, Sendable {
         case deadline
         case interactionPolicy
         case planDigests
+        case backgroundTriggerID
     }
 }
 

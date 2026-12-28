@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 134 DRAFT, 39 READY, 0 IN_PROGRESS, 221 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 131 DRAFT, 41 READY, 0 IN_PROGRESS, 222 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 48 NOT_RUN, 0 IN_PROGRESS, 51 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 51.
+Validation totals are 47 NOT_RUN, 0 IN_PROGRESS, 52 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 52.
 
-42 committed historical positions. 39 tasks are READY. 39 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 41 tasks are READY. 41 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -277,10 +277,10 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 219 | [BST-JIT-0004](tasks-234-273.md#bst-jit-0004) | [RUN-074](execution.md#run-074) | SideJITServer integration | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 220 | [BST-JIT-0005](tasks-234-273.md#bst-jit-0005) | [RUN-074](execution.md#run-074) | Implement trusted developer image acquisition and staging | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 221 | [BST-JIT-0007](tasks-234-273.md#bst-jit-0007) | [RUN-075](execution.md#run-075) | SideJIT diagnostics and response inspector | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 222 | [BST-BGD-0001](tasks-234-273.md#bst-bgd-0001) | [RUN-076](execution.md#run-076) | Persist background trigger references through their owning contracts | M14 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 223 | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [RUN-077](execution.md#run-077) | Suspension and termination | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 224 | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [RUN-077](execution.md#run-077) | Background eligible-app selection | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 225 | [BST-BGD-0008](tasks-234-273.md#bst-bgd-0008) | [RUN-077](execution.md#run-077) | Idle-timer management | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 222 | [BST-BGD-0001](tasks-234-273.md#bst-bgd-0001) | [RUN-076](execution.md#run-076) | Persist background trigger references through their owning contracts | M14 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
+| 223 | [BST-BGD-0002](tasks-234-273.md#bst-bgd-0002) | [RUN-077](execution.md#run-077) | Suspension and termination | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 224 | [BST-BGD-0003](tasks-234-273.md#bst-bgd-0003) | [RUN-077](execution.md#run-077) | Background eligible-app selection | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 225 | [BST-BGD-0008](tasks-234-273.md#bst-bgd-0008) | [RUN-077](execution.md#run-077) | Idle-timer management | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 226 | [BST-NTF-0001](tasks-234-273.md#bst-ntf-0001) | [RUN-078](execution.md#run-078) | Implement Notifications owner repository and lifecycle | M15 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 227 | [BST-NTF-0002](tasks-234-273.md#bst-ntf-0002) | [RUN-079](execution.md#run-079) | Update and news notifications | M15 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 228 | [BST-NTF-0003](tasks-234-273.md#bst-ntf-0003) | [RUN-079](execution.md#run-079) | JIT success/error reporting | M15 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -387,15 +387,15 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 333 | [BST-BAK-0016](tasks-234-273.md#bst-bak-0016) | [RUN-148](execution.md#run-148) | Legacy deactivation/activation | M12 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 334 | [BST-OPS-0020](tasks-197-233.md#bst-ops-0020) | [RUN-149](execution.md#run-149) | Refresh all and partial results | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 335 | [BST-OPS-0024](tasks-197-233.md#bst-ops-0024) | [RUN-149](execution.md#run-149) | Install IPA shortcut | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 336 | [BST-BGD-0004](tasks-234-273.md#bst-bgd-0004) | [RUN-150](execution.md#run-150) | Automatic/background refresh trigger | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 337 | [BST-BGD-0005](tasks-234-273.md#bst-bgd-0005) | [RUN-150](execution.md#run-150) | Cellular refresh choreography | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 338 | [BST-BGD-0009](tasks-234-273.md#bst-bgd-0009) | [RUN-150](execution.md#run-150) | Widget refresh routing | M14 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
-| 339 | [BST-BGD-0010](tasks-234-273.md#bst-bgd-0010) | [RUN-150](execution.md#run-150) | Siri/Shortcuts refresh | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 336 | [BST-BGD-0004](tasks-234-273.md#bst-bgd-0004) | [RUN-150](execution.md#run-150) | Automatic/background refresh trigger | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 337 | [BST-BGD-0005](tasks-234-273.md#bst-bgd-0005) | [RUN-150](execution.md#run-150) | Cellular refresh choreography | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 338 | [BST-BGD-0009](tasks-234-273.md#bst-bgd-0009) | [RUN-150](execution.md#run-150) | Widget refresh routing | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 339 | [BST-BGD-0010](tasks-234-273.md#bst-bgd-0010) | [RUN-150](execution.md#run-150) | Siri/Shortcuts refresh | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 340 | [BST-VAL-0018](tasks-314-351.md#bst-val-0018) | [RUN-151](execution.md#run-151) | Install journal and unknown-effect recovery regressions | M11 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |
 | 341 | [BST-VAL-0019](tasks-314-351.md#bst-val-0019) | [RUN-151](execution.md#run-151) | Profile-only and full-resign separation regressions | M11 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | WAITING | N/A | N/A |
 | 342 | [BST-VAL-0024](tasks-314-351.md#bst-val-0024) | [RUN-151](execution.md#run-151) | Widget, intent and independent UI regressions | M16 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
-| 343 | [BST-BGD-0006](tasks-234-273.md#bst-bgd-0006) | [RUN-152](execution.md#run-152) | Background audio keepalive | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 344 | [BST-BGD-0007](tasks-234-273.md#bst-bgd-0007) | [RUN-152](execution.md#run-152) | Background location keepalive | M14 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 343 | [BST-BGD-0006](tasks-234-273.md#bst-bgd-0006) | [RUN-152](execution.md#run-152) | Background audio keepalive | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 344 | [BST-BGD-0007](tasks-234-273.md#bst-bgd-0007) | [RUN-152](execution.md#run-152) | Background location keepalive | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 345 | [BST-VAL-0003](tasks-274-313.md#bst-val-0003) | [RUN-153](execution.md#run-153) | Qualify exact Rust/native target and feature closure | M17 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | N/A | WAITING |
 | 346 | [BST-VAL-0005](tasks-274-313.md#bst-val-0005) | [RUN-153](execution.md#run-153) | Qualify all ten BIN records and selected artifact correspondences | M17 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | N/A | WAITING |
 | 347 | [BST-PRV-0007](tasks-120-157.md#bst-prv-0007) | [RUN-154](execution.md#run-154) | Profile dump/install/remove | M07 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
