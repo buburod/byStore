@@ -450706,6 +450706,84 @@
           "generation": 30
         }
       ]
+    },
+    "bst-bak-0007-t05-p210-scoped-f6591aaba2bf": {
+      "kind": "execution",
+      "owner": "BST-BAK-0007",
+      "result": "PASS",
+      "revision": "6d7af1c14207761b7e99f92a0ed2100501ee1f193b9362c26086c6bed794c3e2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0007",
+      "evidence_id": "BST-BAK-0007-T05-P210-SCOPED-F6591AABA2BF",
+      "method": "Current macOS owner workflow, BSTX and legacy codec, protected file stage and one-use handoff, and durable predecessor transfer assertions.",
+      "observation": "Current exact test scope passed. BSTBAK0007Tests (9 passed). Verified format isolation, protected output readback, and preservation of the active account on rejected import.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/AccountBackupExportImport.swift": "ec13e557824c2eeff4a31d1b9f40163c0681ed0f7a0ec097165abf6944dc1999",
+        "Tests/Integration/BSTBAK0007Tests.swift": "2f97053baa6db684823ec38132445c8725ffd56d7018f726a8bef7ccc086d188"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0007/T05",
+          "scope": "d06a855bf0ad55b917fe1c4b938d3dbdad1be005960d8e27ede27094303ecf61",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0007-t11-p210-scoped-f6591aaba2bf": {
+      "kind": "execution",
+      "owner": "BST-BAK-0007",
+      "result": "PASS",
+      "revision": "6d7af1c14207761b7e99f92a0ed2100501ee1f193b9362c26086c6bed794c3e2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0007",
+      "evidence_id": "BST-BAK-0007-T11-P210-SCOPED-F6591AABA2BF",
+      "method": "Current macOS owner workflow, BSTX and legacy codec, protected file stage and one-use handoff, and durable predecessor transfer assertions.",
+      "observation": "Current exact test scope passed. BSTBAK0007Tests (9 passed). Verified format isolation, protected output readback, and preservation of the active account on rejected import.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/AccountBackupExportImport.swift": "ec13e557824c2eeff4a31d1b9f40163c0681ed0f7a0ec097165abf6944dc1999",
+        "Tests/Integration/BSTBAK0007Tests.swift": "2f97053baa6db684823ec38132445c8725ffd56d7018f726a8bef7ccc086d188"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0007/T11",
+          "scope": "28865da495ae445bdd4a524bc464205965c4d3305b23e67f125cc0c91dfab85e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0007-t15-p210-scoped-f6591aaba2bf": {
+      "kind": "execution",
+      "owner": "BST-BAK-0007",
+      "result": "PASS",
+      "revision": "6d7af1c14207761b7e99f92a0ed2100501ee1f193b9362c26086c6bed794c3e2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0007",
+      "evidence_id": "BST-BAK-0007-T15-P210-SCOPED-F6591AABA2BF",
+      "method": "Current macOS owner workflow, BSTX and legacy codec, protected file stage and one-use handoff, and durable predecessor transfer assertions.",
+      "observation": "Current exact test scope passed. BSTBAK0007Tests (9 passed). Verified format isolation, protected output readback, and preservation of the active account on rejected import.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/AccountBackupExportImport.swift": "ec13e557824c2eeff4a31d1b9f40163c0681ed0f7a0ec097165abf6944dc1999",
+        "Tests/Integration/BSTBAK0007Tests.swift": "2f97053baa6db684823ec38132445c8725ffd56d7018f726a8bef7ccc086d188"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0007/T15",
+          "scope": "15703b9290fb6c834120f9f88837fce4c4e4077ee8209d575fa65915fc0547e2",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
