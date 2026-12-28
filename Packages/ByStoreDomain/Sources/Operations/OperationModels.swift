@@ -749,13 +749,18 @@ public struct OperationSnapshot: Hashable, Sendable {
         self.retryOf = retryOf
     }
 
+    var effectsForCommit: [OperationEffect] {
+        effects.filter { $0.intent.attemptID == attemptID || ($0.status != .intended && $0.status != .compensated) }
+    }
+
     private var isValidRestoration: Bool {
         guard progress.sequence.rawValue <= revision.rawValue,
               Set(effects.map { $0.intent.effectID }).count == effects.count,
               effects.allSatisfy({ effect in
                   let intent = effect.intent
                   return intent.operationID == operationID
-                      && intent.attemptID == attemptID
+                      && (intent.attemptID == attemptID
+                          || (!effect.isUnresolved && effect.certainty != .unknown && effect.certainty != .partial))
                       && intent.planVersion == plan.version
                       && intent.scope == scope
                       && intent.generations == generations
@@ -768,7 +773,9 @@ public struct OperationSnapshot: Hashable, Sendable {
               (state == .succeeded) == (completion != nil),
               (state == .failed) == (failure != nil),
               executionMode != .observationOnly
-                || (state == .running && phase == .observing && recoveryReason != nil),
+                || (recoveryReason != nil
+                    && ((state == .running && phase == .observing)
+                        || (state == .cancelling && (phase == .observing || phase == .cleaning)))),
               state != .recoveryRequired || recoveryReason != nil else { return false }
 
         if let failure {
@@ -785,11 +792,13 @@ public struct OperationSnapshot: Hashable, Sendable {
 
         if let recoveryReason {
             let valid: Bool
+            // The recorded reason explains entry into recovery. Exact independent evidence
+            // can settle the effect before the next owner transition is committed.
             switch recoveryReason {
             case .effectOutcomeUnknown:
-                valid = hasUnresolvedEffects
+                valid = effects.contains { $0.status != .intended }
             case .partialEffect:
-                valid = effects.contains { $0.certainty == .partial }
+                valid = effects.contains { $0.certainty == .partial || $0.status == .observed || $0.status == .compensated }
             case .commitOutcomeUnknown:
                 valid = !hasUnresolvedEffects && completion == nil
             case .restoreStateUncertain:
@@ -806,12 +815,13 @@ public struct OperationSnapshot: Hashable, Sendable {
         }
 
         if state == .succeeded, let completion {
-            let observedEffectIDs = Set(effects.filter { $0.status == .observed }.map { $0.intent.effectID })
+            let committedEffects = effectsForCommit
+            let observedEffectIDs = Set(committedEffects.filter { $0.status == .observed }.map { $0.intent.effectID })
             guard completion.operationID == operationID,
                   completion.attemptID == attemptID,
                   completion.planVersion == plan.version,
                   completion.observedEffectIDs == observedEffectIDs,
-                  effects.allSatisfy({ effect in
+                  committedEffects.allSatisfy({ effect in
                       !effect.isUnresolved && effect.certainty == .confirmed
                           && (effect.status == .observed
                               || (effect.status == .acknowledged && !effect.intent.requiresObservation))

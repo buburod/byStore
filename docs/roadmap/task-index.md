@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 152 DRAFT, 47 READY, 0 IN_PROGRESS, 195 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 152 DRAFT, 46 READY, 0 IN_PROGRESS, 196 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 54 NOT_RUN, 0 IN_PROGRESS, 45 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 45.
 
-42 committed historical positions. 47 tasks are READY. 47 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 46 tasks are READY. 46 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -251,7 +251,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 193 | [BST-CAT-0014](tasks-158-196.md#bst-cat-0014) | [RUN-062](execution.md#run-062) | Source detail and external links | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 194 | [BST-CAT-0015](tasks-158-196.md#bst-cat-0015) | [RUN-062](execution.md#run-062) | News and linked installation | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 195 | [BST-OPS-0002](tasks-197-233.md#bst-ops-0002) | [RUN-063](execution.md#run-063) | Implement Application operations owner repository and lifecycle | M11 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 196 | [BST-OPS-0003](tasks-197-233.md#bst-ops-0003) | [RUN-064](execution.md#run-064) | Foreground reconciliation | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 196 | [BST-OPS-0003](tasks-197-233.md#bst-ops-0003) | [RUN-064](execution.md#run-064) | Foreground reconciliation | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 197 | [BST-OPS-0004](tasks-197-233.md#bst-ops-0004) | [RUN-064](execution.md#run-064) | Permission review | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 198 | [BST-OPS-0008](tasks-197-233.md#bst-ops-0008) | [RUN-064](execution.md#run-064) | Install progress and cancellation | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 199 | [BST-OPS-0009](tasks-197-233.md#bst-ops-0009) | [RUN-064](execution.md#run-064) | Installed app detection | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -409,7 +409,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 355 | [BST-BAK-0010](tasks-234-273.md#bst-bak-0010) | [RUN-160](execution.md#run-160) | Activation with restore | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 356 | [BST-BAK-0018](tasks-234-273.md#bst-bak-0018) | [RUN-160](execution.md#run-160) | Previous backup recovery and deletion | M12 | DRAFT | BLOCKED | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 357 | [BST-VAL-0021](tasks-314-351.md#bst-val-0021) | [RUN-161](execution.md#run-161) | Backup/helper/restore and previous-generation regressions | M12 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | WAITING | N/A | N/A |
-| 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 31 | NOT_RUN | N/A | N/A | N/A |
+| 358 | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 30 | NOT_RUN | N/A | N/A | N/A |
 | 359 | [BST-APP-0041](tasks-001-038.md#bst-app-0041) | [RUN-163](execution.md#run-163) | Compose the direct and explicit server developer-tool routes | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |

@@ -423,3 +423,89 @@ public protocol OperationObservationPort: Sendable {
     func cancel(_ id: OperationID) async throws -> CancelDisposition
     func reconcile(_ id: OperationID) async throws -> RecoveryPlan
 }
+
+/// The M11 owner uses this seam to bind an approved foreground decision to the existing
+/// M17 journal. Approval and consumption must compare the exact committed operation.
+@_spi(PrivateStore)
+public protocol AppRecoveryJournalPort: Sendable {
+    func recoverySnapshot(
+        _ id: OperationID, scope: Scope, generations: ContextGenerations, deadline: MonotonicDeadline
+    ) async throws -> OperationSnapshot
+    func saveRecoveryProposal(_ plan: RecoveryPlan) async throws
+    func issueRecoveryAuthorization(
+        _ plan: RecoveryPlan, request: DecisionRequest, answer: DecisionAnswer
+    ) async throws -> RecoveryAuthorization
+    func commitRecovery(
+        _ plan: RecoveryPlan, authorization: RecoveryAuthorization, before: OperationSnapshot
+    ) async throws -> OperationHandle
+}
+
+@_spi(PrivateStore)
+public extension OperationEventPayload {
+    var requiresAppRecoveryAuthorization: Bool {
+        guard case .transition(_, let evidence) = self else { return false }
+        switch evidence {
+        case .localCheckpointResumable, .recoveryResolvedForNewAttempt, .beginObserveOnlyReconciliation:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+@_spi(PrivateStore)
+public extension OperationSnapshot {
+    /// An acknowledgment is insufficient to resume local work or retry an effect.
+    var hasIndependentlySettledEffects: Bool {
+        effects.allSatisfy {
+            $0.status == .intended || (($0.status == .observed || $0.status == .compensated) && $0.certainty == .confirmed)
+        }
+    }
+
+    /// A retry must not repeat an effect already observed at its desired state.
+    var permitsAppRecoveryRetry: Bool {
+        hasIndependentlySettledEffects && effects.allSatisfy { $0.status == .intended || $0.status == .compensated }
+    }
+}
+
+@_spi(PrivateStore)
+public extension RecoveryAuthorization {
+    /// Produces the exact event for the approved action. M17 still compares the stored
+    /// proposal and approval in the transaction before it invokes the reducer.
+    func appRecoveryEvent(
+        for plan: RecoveryPlan, snapshot: OperationSnapshot, newAttemptID: AttemptID, at now: MonotonicInstant
+    ) throws -> OperationEvent {
+        try validate(plan: plan, snapshot: snapshot, currentScope: snapshot.scope,
+                     currentGenerations: snapshot.generations, at: now)
+        try OperationOwner.appManagement.validate(owns: snapshot.plan.kind, operation: snapshot)
+
+        let payload: OperationEventPayload
+        switch plan.action {
+        case .resumeLocalCheckpoint:
+            guard !snapshot.cancellationRequested, snapshot.hasIndependentlySettledEffects, let digest = plan.checkpointDigest else {
+                throw OperationObservationFailure.invalid(snapshot)
+            }
+            guard !snapshot.plan.deadline.isExpired(at: now) else { throw OperationObservationFailure.expired(snapshot) }
+            let evidence = OperationResumeEvidence(attemptID: snapshot.attemptID, planVersion: snapshot.plan.version,
+                currentGenerations: snapshot.generations, at: now, checkpointDigest: digest,
+                reconciledEffectIDs: Set(snapshot.effects.filter { $0.status != .intended }.map(\.intent.effectID)))
+            payload = .transition(to: .queued, evidence: .localCheckpointResumable(evidence))
+        case .startNewAttempt:
+            guard snapshot.permitsAppRecoveryRetry else { throw OperationObservationFailure.invalid(snapshot) }
+            guard !snapshot.plan.deadline.isExpired(at: now) else { throw OperationObservationFailure.expired(snapshot) }
+            let evidence = OperationRecoveryResumeEvidence(attemptID: snapshot.attemptID, newAttemptID: newAttemptID,
+                planVersion: snapshot.plan.version, currentGenerations: snapshot.generations, at: now,
+                authorization: .startNewAttempt)
+            payload = .transition(to: .queued, evidence: .recoveryResolvedForNewAttempt(evidence))
+        case .reconcileEffects:
+            guard plan.effectIDs == Set(snapshot.effects.filter(\.isUnresolved).map(\.intent.effectID)),
+                  !plan.effectIDs.isEmpty else { throw OperationObservationFailure.invalid(snapshot) }
+            payload = .transition(to: .running, evidence: .beginObserveOnlyReconciliation)
+        case .requireUserAction:
+            throw OperationObservationFailure.make(.userRejected, domain: .authorization,
+                operationID: operationID, attemptID: attemptID, scope: scope)
+        }
+        return OperationEvent(operationID: snapshot.operationID, attemptID: snapshot.attemptID,
+                              expectedRevision: snapshot.revision, payload: payload)
+    }
+}

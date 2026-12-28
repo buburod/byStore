@@ -177,6 +177,7 @@ public actor PrivateStore {
     private let clock: any MonotonicClock
     private let writerAuthorized: Bool
     private let journalProcessIncarnation: UUID
+    private let journalWallTime: @Sendable () -> Date
     private let openBarrier: PrivateStoreOpenBarrier?
     private let migrationFaults: StoreMigrationFaultPlan
     private let afterReservationSave: (@Sendable () async throws -> Void)?
@@ -233,6 +234,7 @@ public actor PrivateStore {
         self.clock = PrivateStoreSystemClock()
         self.writerAuthorized = Self.writerRoleIsAuthorized(in: Bundle.main.infoDictionary)
         self.journalProcessIncarnation = Self.currentJournalProcessIncarnation
+        self.journalWallTime = Date.init
         self.openBarrier = nil
         self.migrationFaults = .none
         self.afterReservationSave = nil
@@ -258,6 +260,7 @@ public actor PrivateStore {
         openBarrier: PrivateStoreOpenBarrier? = nil,
         writerAuthorized: Bool = true,
         journalProcessIncarnation: UUID = PrivateStore.currentJournalProcessIncarnation,
+        journalWallTime: @escaping @Sendable () -> Date = Date.init,
         migrationFaults: StoreMigrationFaultPlan = .none,
         afterReservationSave: (@Sendable () async throws -> Void)? = nil,
         afterJournalRecoveryRead: (@Sendable (PrivateJournalRecoveryRow) async -> Void)? = nil,
@@ -273,6 +276,7 @@ public actor PrivateStore {
         self.clock = clock
         self.writerAuthorized = writerAuthorized
         self.journalProcessIncarnation = journalProcessIncarnation
+        self.journalWallTime = journalWallTime
         self.openBarrier = openBarrier
         self.migrationFaults = migrationFaults
         self.afterReservationSave = afterReservationSave
@@ -4112,6 +4116,14 @@ public actor PrivateStore {
                 throw StoreMigrationError.invalidSnapshot
             }
             _ = try plan.planVersion.reconstruct()
+            if let approval = row.approval {
+                guard row.owner == OperationOwner.appManagement.rawValue, row.processIncarnation != nil,
+                      plan.action != RecoveryPlanAction.requireUserAction.rawValue,
+                      approval.expiresAt <= plan.expiresAtUptimeNanoseconds,
+                      try approval.consumedRevision.map({ $0 == (try plan.committedRevision.successor()) }) ?? true else {
+                    throw StoreMigrationError.invalidSnapshot
+                }
+            }
         case .parentLockCapability:
             let row = try JournalStorageCodec.decode(JournalStoredParentLockCapability.self, from: bytes)
             guard row.scope == scope, row.generations == generations, row.proofDigest.count == 32,
@@ -9069,6 +9081,7 @@ extension PrivateStore {
         owner: OperationOwner,
         recovery: JournalRecoveryMetadata? = nil,
         appInstallation: AppInstallationPublication? = nil,
+        appRecovery: AppRecoveryPublication? = nil,
         schema: StoreSchema
     ) async throws -> JournalReceipt {
         guard case .ready = readiness,
@@ -9082,6 +9095,26 @@ extension PrivateStore {
             throw PrivateStoreFailure.make(.cancelled, operation: Self.journalIdentity(command))
         }
         try recovery?.validate(command: command, owner: owner)
+        switch command {
+        case .transition(_, let event, _) where owner == .appManagement && event.payload.requiresAppRecoveryAuthorization:
+            guard appRecovery != nil else {
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command))
+            }
+        case .saveRecoveryProposal:
+            break
+        default:
+            guard appRecovery == nil else {
+                throw PrivateStoreFailure.make(.invalidInput, operation: Self.journalIdentity(command))
+            }
+        }
+        if let appRecovery {
+            guard schema.version >= Self.appManagementWriterSchemaVersion, owner == .appManagement,
+                  recovery != nil, appRecovery.plan.operationID == command.operationID else {
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command))
+            }
+            try appRecovery.storeRevision.validate(schema: schema, scope: Scope(installationID: installationID),
+                                                   generations: ContextGenerations())
+        }
         if let appInstallation {
             guard schema.version >= Self.appManagementWriterSchemaVersion, owner == .appManagement,
                   case .commitOutcome(_, .some) = command, recovery != nil else {
@@ -9106,11 +9139,16 @@ extension PrivateStore {
             throw PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command), certainty: .unavailable)
         }
 
-        let fault = armedFault
-        if fault == .diskFullBeforeSave || fault == .saveFailedBeforeCommit
-            || fault == .unknownAfterSave || fault == .failAfterFirstMutation
-            || fault == .failAfterOutboxWrite {
-            armedFault = .none
+        let fault: PrivateStoreFault
+        if case .read = command {
+            fault = .none
+        } else {
+            fault = armedFault
+            if fault == .diskFullBeforeSave || fault == .saveFailedBeforeCommit
+                || fault == .unknownAfterSave || fault == .failAfterFirstMutation
+                || fault == .failAfterOutboxWrite {
+                armedFault = .none
+            }
         }
         if fault == .diskFullBeforeSave {
             throw PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command))
@@ -9119,10 +9157,11 @@ extension PrivateStore {
         let installationID = self.installationID
         let monotonicClock = clock
         let processIncarnation = journalProcessIncarnation
+        let wallTime = journalWallTime
         let gate = PrivateStoreProcessGate.shared
         await gate.acquire()
-        if let appInstallation,
-           !(await gate.hasConfigurationGenerationAuthorities(appInstallation.registrations, store: processStoreIdentity)) {
+        if let registrations = appInstallation?.registrations ?? appRecovery?.registrations,
+           !(await gate.hasConfigurationGenerationAuthorities(registrations, store: processStoreIdentity)) {
             await gate.release()
             throw PrivateStoreFailure.make(.unavailable, operation: Self.journalIdentity(command))
         }
@@ -9132,7 +9171,7 @@ extension PrivateStore {
                 do {
                     context.refreshAllObjects()
                     let revision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
-                    if let appInstallation, revision != appInstallation.storeRevision.value {
+                    if let expected = appInstallation?.storeRevision ?? appRecovery?.storeRevision, revision != expected.value {
                         throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command))
                     }
                     let output = try Self.applyJournalCommand(
@@ -9140,9 +9179,11 @@ extension PrivateStore {
                         owner: owner,
                         recovery: recovery,
                         appInstallation: appInstallation,
+                        appRecovery: appRecovery,
                         installationID: installationID,
                         schema: schema,
                         now: monotonicClock.now(),
+                        wallTime: wallTime,
                         publicationClock: monotonicClock,
                         cancellation: cancellation,
                         failAfterFirstMutation: fault == .failAfterFirstMutation,
@@ -10313,9 +10354,11 @@ extension PrivateStore {
         owner: OperationOwner,
         recovery: JournalRecoveryMetadata?,
         appInstallation: AppInstallationPublication?,
+        appRecovery: AppRecoveryPublication?,
         installationID: InstallationID,
         schema: StoreSchema,
         now: MonotonicInstant,
+        wallTime: @Sendable () -> Date,
         publicationClock: any MonotonicClock,
         cancellation: ConfigurationGenerationCancellation,
         failAfterFirstMutation: Bool,
@@ -10424,6 +10467,7 @@ extension PrivateStore {
         case .read: throw PrivateStoreFailure.make(.invariantViolation, operation: Self.journalIdentity(command), scope: scope)
         }
 
+        var committedRecovery = recovery
         var mutationCount = 0
         func checkpoint() throws {
             mutationCount += 1
@@ -10802,6 +10846,40 @@ extension PrivateStore {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
             }
             try validateStoredOperation(operationRecord, snapshot: current, owner: owner, scope: scope, generations: generations)
+            if let appRecovery {
+                guard current == before else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: operationIdentity, scope: scope)
+                }
+                try validateAppRecoveryWindow(appRecovery, snapshot: before, at: now, wallTime: wallTime())
+                let expectedAt: MonotonicInstant
+                switch event.payload {
+                case .transition(.queued, .localCheckpointResumable(let evidence)): expectedAt = evidence.at
+                case .transition(.queued, .recoveryResolvedForNewAttempt(let evidence)): expectedAt = evidence.at
+                case .transition(.running, .beginObserveOnlyReconciliation): expectedAt = now
+                default: throw PrivateStoreFailure.make(.invalidInput, operation: operationIdentity, scope: scope)
+                }
+                guard expectedAt <= now, try appRecovery.authorization.appRecoveryEvent(for: appRecovery.plan,
+                    snapshot: current, newAttemptID: committedSnapshot.attemptID, at: expectedAt) == event else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: operationIdentity, scope: scope)
+                }
+                let key = JournalStorageCodec.recoveryKey(appRecovery.plan.operationID, appRecovery.plan.id)
+                var proposal = try scopedAppRecoveryProposal(appRecovery.plan, key: key,
+                                                              processIncarnation: processIncarnation, context: context)
+                guard proposal.approval == JournalStoredRecoveryApproval(appRecovery.authorization) else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: operationIdentity, scope: scope)
+                }
+                if committedSnapshot.attemptID != before.attemptID {
+                    guard before.plan.parentOperationID == nil else {
+                        // A fresh inherited-lock attempt needs its own parent admission.
+                        throw PrivateStoreFailure.make(.userRejected, operation: operationIdentity, scope: scope)
+                    }
+                    committedRecovery = try appRecoveryRetryResources(from: before, at: storeRevision, context: context)
+                }
+                proposal.approval?.consumedRevision = committedSnapshot.revision
+                try writeJournalRecord(proposal, key: key, kind: .recoveryProposal, scope: scope, generations: generations,
+                                       operation: operationIdentity, revision: nextScopeRevision, context: context)
+                try checkpoint()
+            }
             let archive = try JournalStorageCodec.committedEvent(before: before, event: event, committedSnapshot: committedSnapshot)
             let eventKey = JournalStorageCodec.eventKey(command.operationID, committedSnapshot.revision)
             let outboxKey = JournalStorageCodec.outboxKey(command.operationID, committedSnapshot.revision)
@@ -11030,6 +11108,26 @@ extension PrivateStore {
             let proposal = JournalRecoveryPlanArchive(plan)
             let payload = try proposal.encode()
             let key = JournalStorageCodec.recoveryKey(plan.operationID, plan.id)
+            if let appRecovery {
+                let snapshot = try JournalStorageCodec.snapshot(from: stored.snapshot)
+                guard appRecovery.plan == plan, plan.action != .requireUserAction,
+                      plan.action != .startNewAttempt || snapshot.plan.parentOperationID == nil else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: operationIdentity, scope: scope)
+                }
+                try validateAppRecoveryWindow(appRecovery, snapshot: snapshot, at: now, wallTime: wallTime())
+                // Validate the action before issuing the grant. This pure event never enters the journal.
+                _ = try appRecovery.authorization.appRecoveryEvent(for: plan, snapshot: snapshot, newAttemptID: .init(UUID()), at: now)
+                var prior = try scopedAppRecoveryProposal(plan, key: key, processIncarnation: processIncarnation, context: context)
+                guard prior.approval == nil else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: operationIdentity, scope: scope)
+                }
+                prior.approval = JournalStoredRecoveryApproval(appRecovery.authorization)
+                try writeJournalRecord(prior, key: key, kind: .recoveryProposal, scope: scope, generations: generations,
+                                       operation: operationIdentity, revision: nextScopeRevision, context: context)
+                try checkpoint()
+                output = .recoveryStored(plan)
+                break
+            }
             if let prior = try fetchJournalRecord(key: key, kind: .recoveryProposal, as: JournalStoredRecoveryProposal.self, context: context) {
                 guard prior.operationID == plan.operationID,
                       prior.owner == owner.rawValue,
@@ -11046,7 +11144,9 @@ extension PrivateStore {
                 let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
                 return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .recoveryStored(plan)))
             }
-            let storedProposal = JournalStoredRecoveryProposal(operationID: plan.operationID, owner: owner.rawValue, planID: plan.id, scope: scope, generations: generations, plan: payload)
+            let storedProposal = JournalStoredRecoveryProposal(operationID: plan.operationID, owner: owner.rawValue,
+                planID: plan.id, scope: scope, generations: generations, plan: payload,
+                processIncarnation: owner == .appManagement ? processIncarnation : nil, approval: nil)
             try writeJournalRecord(storedProposal, key: key, kind: .recoveryProposal, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
             try checkpoint()
             output = .recoveryStored(plan)
@@ -11055,7 +11155,7 @@ extension PrivateStore {
             throw PrivateStoreFailure.make(.invariantViolation, operation: Self.journalIdentity(command), scope: scope)
         }
 
-        if let recovery {
+        if let recovery = committedRecovery {
             let currentSnapshot = try Self.recoverySnapshot(for: command, fallback: persistedSnapshot)
             try persistJournalRecoveryMetadata(
                 recovery,
@@ -11090,6 +11190,9 @@ extension PrivateStore {
            terminal.plan.deadline.isExpired(at: publicationClock.now()) {
             throw PrivateStoreFailure.make(.deadlineExceeded, operation: operationIdentity, scope: scope)
         }
+        if let appRecovery, let persistedSnapshot {
+            try validateAppRecoveryWindow(appRecovery, snapshot: persistedSnapshot, at: publicationClock.now(), wallTime: wallTime())
+        }
         if failBeforeSave {
             context.rollback()
             context.refreshAllObjects()
@@ -11119,8 +11222,10 @@ extension PrivateStore {
                 exactCommittedState = try Self.journalCommandMatchesCommittedState(
                     command,
                     owner: owner,
-                    recovery: recovery,
+                    recovery: committedRecovery,
                     appInstallation: appInstallation,
+                    appRecovery: appRecovery,
+                    processIncarnation: processIncarnation,
                     installationID: installationID,
                     issuedCapability: issuedCapabilityForCommand,
                     context: context
@@ -11169,6 +11274,8 @@ extension PrivateStore {
         owner: OperationOwner,
         recovery: JournalRecoveryMetadata?,
         appInstallation: AppInstallationPublication?,
+        appRecovery: AppRecoveryPublication?,
+        processIncarnation: UUID,
         installationID: InstallationID,
         issuedCapability: ParentLockCapability?,
         context: NSManagedObjectContext
@@ -11275,6 +11382,14 @@ extension PrivateStore {
                   outbox.scope == committedSnapshot.scope, outbox.generations == committedSnapshot.generations else {
                 return false
             }
+            if let appRecovery {
+                let key = JournalStorageCodec.recoveryKey(appRecovery.plan.operationID, appRecovery.plan.id)
+                let proposal = try scopedAppRecoveryProposal(appRecovery.plan, key: key,
+                                                             processIncarnation: processIncarnation, context: context)
+                guard proposal.approval == JournalStoredRecoveryApproval(
+                    appRecovery.authorization, consumedRevision: committedSnapshot.revision
+                ) else { return false }
+            }
             try validateDuplicateJournalRecoveryMetadata(
                 recovery, command: command, owner: owner,
                 operation: OperationIdentity(operationID: committedSnapshot.operationID, attemptID: committedSnapshot.attemptID),
@@ -11327,6 +11442,10 @@ extension PrivateStore {
                 context: context
             ) else { return false }
             let expectedPayload = try JournalRecoveryPlanArchive(plan).encode()
+            if let appRecovery {
+                guard stored.processIncarnation == processIncarnation,
+                      stored.approval == JournalStoredRecoveryApproval(appRecovery.authorization) else { return false }
+            }
             guard stored.owner == owner.rawValue && stored.planID == plan.id
                     && stored.scope == plan.scope && stored.generations == plan.generations
                     && stored.plan == expectedPayload,
@@ -20856,6 +20975,65 @@ extension PrivateStore {
 }
 
 extension PrivateStore {
+    func prepareAppRecoveryPublication(
+        at observed: StoreRevision, plan: RecoveryPlan, authorization: RecoveryAuthorization
+    ) async throws -> AppRecoveryPublication {
+        let registrations = try await prepareConfigurationGenerationAdmission(at: observed, scope: plan.scope,
+            generations: plan.generations, requireBothOwners: requiresApplicationOwnerAdmission)
+        return AppRecoveryPublication(storeRevision: observed, registrations: registrations, plan: plan, authorization: authorization)
+    }
+
+    private static func scopedAppRecoveryProposal(
+        _ plan: RecoveryPlan, key: String, processIncarnation: UUID, context: NSManagedObjectContext
+    ) throws -> JournalStoredRecoveryProposal {
+        guard let stored = try fetchJournalRecord(key: key, kind: .recoveryProposal,
+                                                   as: JournalStoredRecoveryProposal.self, context: context),
+              stored.operationID == plan.operationID, stored.planID == plan.id,
+              stored.owner == OperationOwner.appManagement.rawValue, stored.scope == plan.scope,
+              stored.generations == plan.generations, stored.plan == (try JournalRecoveryPlanArchive(plan).encode()),
+              stored.processIncarnation == processIncarnation else {
+            throw PrivateStoreFailure.make(.staleGeneration,
+                operation: OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID), scope: plan.scope)
+        }
+        return stored
+    }
+
+    private static func validateAppRecoveryWindow(
+        _ publication: AppRecoveryPublication, snapshot: OperationSnapshot, at now: MonotonicInstant, wallTime: Date
+    ) throws {
+        let plan = publication.plan
+        try publication.authorization.validate(plan: plan, snapshot: snapshot, currentScope: snapshot.scope,
+                                                currentGenerations: snapshot.generations, at: now)
+        if plan.action == .startNewAttempt || plan.action == .resumeLocalCheckpoint {
+            guard !snapshot.plan.context.isExpired(at: wallTime), !snapshot.plan.deadline.isExpired(at: now) else {
+                throw PrivateStoreFailure.make(.deadlineExceeded,
+                    operation: OperationIdentity(operationID: plan.operationID, attemptID: plan.attemptID), scope: plan.scope)
+            }
+        }
+    }
+
+    private static func appRecoveryRetryResources(
+        from before: OperationSnapshot, at storeRevision: UInt64, context: NSManagedObjectContext
+    ) throws -> JournalRecoveryMetadata {
+        let operation = OperationIdentity(operationID: before.operationID, attemptID: before.attemptID)
+        guard let bindings = try fetchJournalRecoveryRecord(JournalStoredOperationBindings.self,
+            kind: .journalOperationBinding, key: operationBindingKey(operation), scope: before.scope,
+            generations: before.generations, operation: operation, maximumRevision: storeRevision, context: context),
+              bindings.owner == OperationOwner.appManagement.rawValue,
+              bindings.operationRevision == before.revision.rawValue, bindings.resolutions?.isEmpty == true else {
+            throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: before.scope)
+        }
+        try bindings.validate()
+        switch bindings.state {
+        case .resourceFree: return try .init(operationResources: .resourceFree, eventResources: .resourceFree)
+        case .bound:
+            let resources = try bindings.resources.map { try $0.value() }
+            return try .init(operationResources: .replace(resources), eventResources: .resourceFree)
+        case .ownerResolved:
+            throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: before.scope)
+        }
+    }
+
     func prepareAppInstallationPublication(
         at observed: StoreRevision, scope: Scope, generations: ContextGenerations, holds: [InstalledArtifactHold]
     ) async throws -> AppInstallationPublication {

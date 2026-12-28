@@ -254,7 +254,8 @@ private extension OperationReducer {
             .safeBoundary(let prerequisite, let currentGenerations, let at, let pendingCallCount)
         ):
             try validateGenerationAndDeadline(currentGenerations, at: at, draft: draft)
-            guard !draft.cancellationRequested,
+            guard draft.executionMode == .normal,
+                  !draft.cancellationRequested,
                   pendingCallCount == 0,
                   !draft.hasUnresolvedEffects,
                   !hasUncertainOrPartialEffects(draft) else {
@@ -424,6 +425,8 @@ private extension OperationReducer {
         default:
             throw rejection(draft.snapshot, code: .invariantViolation)
         }
+        if draft.state.isTerminal { draft.recoveryReason = nil }
+        if draft.state != .running && draft.state != .cancelling { draft.executionMode = .normal }
     }
 
     func updatePhase(_ phase: OperationPhase, draft: inout OperationDraft) throws {
@@ -479,7 +482,7 @@ private extension OperationReducer {
         at: MonotonicInstant,
         draft: inout OperationDraft
     ) throws {
-        guard (draft.state == .running && draft.executionMode == .normal) || draft.state == .cancelling,
+        guard draft.executionMode == .normal, draft.state == .running || draft.state == .cancelling,
               attemptID == draft.attemptID,
               let index = effectIndex(effectID, attemptID: attemptID, in: draft.effects),
               draft.effects[index].status == .intended else {
@@ -540,6 +543,9 @@ private extension OperationReducer {
             throw rejection(draft.snapshot, code: .staleGeneration)
         }
         let effect = draft.effects[index]
+        if let service = effect.receipt?.serviceGeneration, observation.serviceGeneration != service {
+            throw rejection(draft.snapshot, code: .staleGeneration)
+        }
         let priorStatusAllowsObservation = effect.status == .submitted
             || effect.status == .unknown
             || effect.status == .acknowledged
@@ -688,7 +694,7 @@ private extension OperationReducer {
             throw rejection(draft.snapshot, code: .unknownOutcome, certainty: .unknown)
         }
 
-        let allEffects = draft.effects
+        let allEffects = draft.snapshot.effectsForCommit
         let requiredObserved = Set(allEffects.filter { $0.status == .observed }.map { $0.intent.effectID })
         guard receipt.observedEffectIDs == requiredObserved,
               allEffects.allSatisfy({ effect in

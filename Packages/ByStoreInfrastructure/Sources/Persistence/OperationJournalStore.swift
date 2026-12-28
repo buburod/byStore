@@ -32,11 +32,18 @@ public actor OperationJournalStore {
         try await execute(command, owner: .appManagement, recovery: recovery, appInstallation: publication)
     }
 
+    func commitAppRecovery(
+        _ command: JournalCommand, recovery: JournalRecoveryMetadata, publication: AppRecoveryPublication
+    ) async throws -> JournalReceipt {
+        try await execute(command, owner: .appManagement, recovery: recovery, appRecovery: publication)
+    }
+
     private func execute(
         _ command: JournalCommand,
         owner: OperationOwner,
         recovery: JournalRecoveryMetadata?,
-        appInstallation: AppInstallationPublication? = nil
+        appInstallation: AppInstallationPublication? = nil,
+        appRecovery: AppRecoveryPublication? = nil
     ) async throws -> JournalReceipt {
         do {
             let readiness = try await store.open(schema)
@@ -48,6 +55,7 @@ public actor OperationJournalStore {
                     owner: owner,
                     recovery: recovery,
                     appInstallation: appInstallation,
+                    appRecovery: appRecovery,
                     schema: schema
                 )
             case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
@@ -368,6 +376,21 @@ struct JournalStoredRecoveryProposal: Codable, Sendable {
     let scope: Scope
     let generations: ContextGenerations
     let plan: Data
+    /// Proposals from older writers have no process binding and confer no approval.
+    let processIncarnation: UUID?
+    var approval: JournalStoredRecoveryApproval?
+}
+
+struct JournalStoredRecoveryApproval: Codable, Hashable, Sendable {
+    let id: UUID
+    let expiresAt: UInt64
+    var consumedRevision: EventSequence?
+
+    init(_ authorization: RecoveryAuthorization, consumedRevision: EventSequence? = nil) {
+        id = authorization.id
+        expiresAt = authorization.expiresAt.instant.uptimeNanoseconds
+        self.consumedRevision = consumedRevision
+    }
 }
 
 /// Secret-free persistent representation of an exact protected reference.

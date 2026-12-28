@@ -446,7 +446,7 @@ final class InstalledOperationsModel: ObservableObject {
             do {
                 try self.requireCurrent(snapshot, command: command, lifetime: lifetime)
                 try Self.validate(proposal, snapshot: snapshot, at: access.clock.now())
-                let request = try DecisionRequest(id: DecisionID(rawValue: UUID()), operationID: id,
+                let request = try DecisionRequest(id: DecisionID(rawValue: proposal.id), operationID: id,
                     attemptID: snapshot.attemptID, generations: snapshot.generations,
                     deadline: proposal.expiresAt, choices: [.approve, .reject])
                 let answer = try await decide(request, InstalledOperationDisclosure(purpose: .recovery(proposal.action)), origin, validity)

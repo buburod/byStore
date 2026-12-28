@@ -28,10 +28,17 @@ struct AppInstallationPublication: Sendable {
     let holds: [InstalledArtifactHold]
 }
 
+struct AppRecoveryPublication: Sendable {
+    let storeRevision: StoreRevision
+    let registrations: [UUID]
+    let plan: RecoveryPlan
+    let authorization: RecoveryAuthorization
+}
+
 /// M11's local P08/P18 repository. The protected store remains the sole writer.
 /// Reads return metadata and observations. They cannot restore a session or authorize an effect.
 @_spi(PrivateStore)
-public struct AppManagementRepository: Sendable {
+public struct AppManagementRepository: AppRecoveryJournalPort, Sendable {
     private let store: PrivateStore
     private let schema: StoreSchema
     private let installationID: InstallationID
@@ -129,10 +136,95 @@ public struct AppManagementRepository: Sendable {
         return receipt
     }
 
-    private func check(_ scope: Scope, _ expected: ContextGenerations, deadline: MonotonicDeadline?) async throws {
+    public func recoverySnapshot(
+        _ id: OperationID, scope: Scope, generations: ContextGenerations, deadline: MonotonicDeadline
+    ) async throws -> OperationSnapshot {
+        try await check(scope, generations, deadline: deadline, requiresInstalledSlot: false)
+        let response = try await journal.journal(.read(id, scope: scope, generations: generations, after: .init(rawValue: 0)),
+                                                 owner: .appManagement)
+        try await check(scope, generations, deadline: deadline, requiresInstalledSlot: false)
+        guard case .snapshot(let snapshot) = response.outcome else {
+            throw AppManagementRepositoryFailure.make(.integrityFailure, scope: scope)
+        }
+        return snapshot
+    }
+
+    public func saveRecoveryProposal(_ plan: RecoveryPlan) async throws {
+        try await check(plan.scope, plan.generations, deadline: plan.expiresAt, requiresInstalledSlot: false)
+        let receipt = try await journal.journal(.saveRecoveryProposal(plan), owner: .appManagement,
+                                                recovery: JournalRecoveryMetadata(operationResources: .unchanged))
+        try requireStoredProposal(plan, receipt: receipt)
+        try await check(plan.scope, plan.generations, deadline: plan.expiresAt, requiresInstalledSlot: false)
+    }
+
+    public func issueRecoveryAuthorization(
+        _ plan: RecoveryPlan, request: DecisionRequest, answer: DecisionAnswer
+    ) async throws -> RecoveryAuthorization {
+        guard plan.owner == .appManagement, plan.action != .requireUserAction,
+              request.id.rawValue == plan.id, request.deadline == plan.expiresAt,
+              request.choices == [.approve, .reject] else {
+            throw AppManagementRepositoryFailure.make(.userRejected, scope: plan.scope)
+        }
+        try checkDeadline(plan.expiresAt, scope: plan.scope)
+        let chosen: DecisionChoice
+        do {
+            chosen = try request.validate(answer, in: DecisionValidationContext(operationID: plan.operationID,
+                attemptID: plan.attemptID, generations: plan.generations), at: clock.now())
+        } catch {
+            throw AppManagementRepositoryFailure.make(.staleGeneration, scope: plan.scope)
+        }
+        guard chosen == .approve else { throw AppManagementRepositoryFailure.make(.userRejected, scope: plan.scope) }
+        let authorization = try RecoveryAuthorization(id: UUID(), plan: plan, expiresAt: request.deadline, authorizedAt: clock.now())
+        let publication = try await recoveryPublication(plan, authorization: authorization)
+        let result = try await journal.commitAppRecovery(.saveRecoveryProposal(plan),
+            recovery: JournalRecoveryMetadata(operationResources: .unchanged), publication: publication)
+        try requireStoredProposal(plan, receipt: result)
+        return authorization
+    }
+
+    public func commitRecovery(
+        _ plan: RecoveryPlan, authorization: RecoveryAuthorization, before: OperationSnapshot
+    ) async throws -> OperationHandle {
+        let publication = try await recoveryPublication(plan, authorization: authorization)
+        let event = try authorization.appRecoveryEvent(for: plan, snapshot: before,
+            newAttemptID: .init(UUID()), at: clock.now())
+        let after = try OperationReducer().reduce(before, event)
+        let result = try await journal.commitAppRecovery(.transition(before: before, event: event, committedSnapshot: after),
+            recovery: JournalRecoveryMetadata(operationResources: .unchanged, eventResources: .resourceFree),
+            publication: publication)
+        if case .unknown(let failure) = result.outcome { throw failure }
+        guard case .transitioned(let committed) = result.outcome else {
+            throw AppManagementRepositoryFailure.make(.integrityFailure, scope: plan.scope)
+        }
+        return OperationHandle(operationID: committed.operationID, cursor: committed.committedRevision)
+    }
+
+    private func recoveryPublication(_ plan: RecoveryPlan, authorization: RecoveryAuthorization) async throws -> AppRecoveryPublication {
+        try await check(plan.scope, plan.generations, deadline: authorization.expiresAt, requiresInstalledSlot: false)
+        let revision = try await store.recoveryStoreRevision(schema: schema)
+        let publication = try await store.prepareAppRecoveryPublication(
+            at: revision, plan: plan, authorization: authorization
+        )
+        try await check(plan.scope, plan.generations, deadline: authorization.expiresAt, requiresInstalledSlot: false)
+        return publication
+    }
+
+    private func requireStoredProposal(_ plan: RecoveryPlan, receipt: JournalReceipt) throws {
+        if case .unknown(let failure) = receipt.outcome { throw failure }
+        guard case .recoveryStored(plan) = receipt.outcome else {
+            throw AppManagementRepositoryFailure.make(.integrityFailure, scope: plan.scope)
+        }
+    }
+
+    private func check(
+        _ scope: Scope, _ expected: ContextGenerations, deadline: MonotonicDeadline?, requiresInstalledSlot: Bool = true
+    ) async throws {
         try checkDeadline(deadline, scope: scope)
-        guard scope.installationID == installationID, case .installed = scope.appID else {
+        guard scope.installationID == installationID, scope.deviceID != nil, expected.device != nil else {
             throw AppManagementRepositoryFailure.make(.invalidInput, scope: scope)
+        }
+        if requiresInstalledSlot {
+            guard case .installed = scope.appID else { throw AppManagementRepositoryFailure.make(.invalidInput, scope: scope) }
         }
         _ = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope,
                               generations: expected, value: 0)

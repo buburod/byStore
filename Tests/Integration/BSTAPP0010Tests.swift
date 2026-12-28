@@ -296,6 +296,33 @@ final class BSTAPP0010Tests: XCTestCase {
         XCTAssertNil(router.activeRoute)
     }
 
+    func testColdAndAlreadyActiveSceneIngressDrainOneAuthorizedInstall() async throws {
+        for cold in [true, false] {
+            let gate = DeepLinkSubmitGate()
+            let owner = try DeepLinkOwnerFixture(submitGate: gate)
+            let router = SceneRouter(sceneID: ScenePresentationID(), appShell: DeepLinkRouterShell(),
+                                     broker: DeepLinkRouterBroker(), installation: makeFlow(owner))
+            if cold {
+                router.receiveInstallLink(link)
+                await router.start(phase: .background)
+                let beforeActivation = await owner.events
+                XCTAssertTrue(beforeActivation.isEmpty)
+                await router.transitionScene(to: .active)
+            } else {
+                await router.start(phase: .active)
+                router.receiveInstallLink(link)
+            }
+            await gate.waitForSubmission()
+            let admitted = await owner.events
+            XCTAssertEqual(admitted, ["acquire", "inspect", "prepare", "submit"])
+            router.receiveInstallLink(link)
+            let duplicate = await owner.events
+            XCTAssertEqual(duplicate, admitted)
+            await gate.finish()
+            await router.stop()
+        }
+    }
+
     func testSceneRetirementAfterSubmissionDetachesWithoutCancellingOwner() async throws {
         let gate = DeepLinkSubmitGate()
         let owner = try DeepLinkOwnerFixture(submitGate: gate)

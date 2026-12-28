@@ -491,6 +491,8 @@ final class BSTAPP0022Tests: XCTestCase {
         let owner = InstalledOwner(f, installed: snapshot)
         let projection = f.progress(owner, authorize: { plan, request, answer in
             XCTAssertEqual(request.operationID, plan.operationID)
+            XCTAssertEqual(request.id.rawValue, plan.id)
+            XCTAssertEqual(answer.requestID, request.id)
             XCTAssertEqual(answer.choice, .approve)
             _ = await probe.next()
             return try RecoveryAuthorization(id: f.ids.request(5).rawValue, plan: plan,
