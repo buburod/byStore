@@ -850,6 +850,29 @@ public struct CatalogNewsItem: Hashable, Sendable, CustomStringConvertible, Cust
     public var debugDescription: String { description }
 }
 
+/// One source story. A publisher's optional bundle identifier refers only to the same source.
+public struct CatalogSourceNews: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let item: CatalogNewsItem
+    public let appBundleID: OriginalBundleID?
+    public let artwork: CatalogArtwork?
+    public let requestsNotification: Bool
+
+    public init(item: CatalogNewsItem, appBundleID: OriginalBundleID?, artwork: CatalogArtwork?,
+                requestsNotification: Bool) throws {
+        guard appBundleID.map({ catalogBundleIdentifierIsValid($0.rawValue) }) ?? true,
+              item.publishedAt?.timeIntervalSinceReferenceDate.isFinite != false else {
+            throw CatalogContractFailure.invalid()
+        }
+        self.item = item
+        self.appBundleID = appBundleID
+        self.artwork = artwork
+        self.requestsNotification = requestsNotification
+    }
+
+    public var description: String { "CatalogSourceNews(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
 /// The legacy source fields are private catalog metadata. The token field is represented
 /// only by its presence. No credential or source-authentication capability is retained here.
 public struct CatalogSourceAuthenticationHeritage: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {

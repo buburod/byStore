@@ -15946,6 +15946,25 @@ private struct PrivateCatalogRegistryEntry: Codable, Sendable {
 }
 
 private struct PrivateCatalogSourcePayload: Codable, Sendable {
+    private struct News: Codable, Sendable {
+        let item: PrivateCatalogNewsPayload
+        let appBundleID: OriginalBundleID?
+        let artwork: PrivateCatalogArtworkPayload?
+        let requestsNotification: Bool
+
+        init(_ value: CatalogSourceNews) {
+            item = PrivateCatalogNewsPayload(value.item)
+            appBundleID = value.appBundleID
+            artwork = value.artwork.map(PrivateCatalogArtworkPayload.init)
+            requestsNotification = value.requestsNotification
+        }
+
+        func reconstruct() throws -> CatalogSourceNews {
+            try .init(item: item.reconstruct(), appBundleID: appBundleID, artwork: artwork?.reconstruct(),
+                      requestsNotification: requestsNotification)
+        }
+    }
+
     private struct Metadata: Codable, Sendable {
         let name: PrivateCatalogTextPayload
         let subtitle: PrivateCatalogTextPayload?
@@ -16009,6 +16028,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
     private let authenticationHeritage: AuthenticationHeritage?
     private let featuredApps: [OriginalBundleID]?
     private let metadata: Metadata?
+    private let news: [News]?
 
     init(_ value: CatalogSourceRecord) {
         installation = value.installationID
@@ -16033,6 +16053,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
         authenticationHeritage = value.authenticationHeritage.map(AuthenticationHeritage.init)
         featuredApps = value.featuredApps
         metadata = value.metadata.map(Metadata.init)
+        news = value.news?.map(News.init)
     }
 
     func reconstruct() throws -> CatalogSourceRecord {
@@ -16047,7 +16068,7 @@ private struct PrivateCatalogSourcePayload: Codable, Sendable {
             lastGood: lastGood?.reconstruct(), applications: applications, releases: releases, validators: validators,
             lastFailure: lastFailure, tombstoned: tombstoned,
             authenticationHeritage: authenticationHeritage?.reconstruct(), featuredApps: featuredApps,
-            metadata: metadata?.reconstruct())
+            metadata: metadata?.reconstruct(), news: news?.map { try $0.reconstruct() })
     }
 }
 

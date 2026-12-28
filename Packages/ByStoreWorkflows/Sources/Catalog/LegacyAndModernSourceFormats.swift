@@ -94,15 +94,7 @@ public struct DecodedCatalogScreenshot: Hashable, Sendable, CustomStringConverti
     public var debugDescription: String { description }
 }
 
-public struct DecodedCatalogNews: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    public let item: CatalogNewsItem
-    public let appBundleID: OriginalBundleID?
-    public let artwork: CatalogArtwork?
-    public let requestsNotification: Bool
-
-    public var description: String { "DecodedCatalogNews(<redacted>)" }
-    public var debugDescription: String { description }
-}
+public typealias DecodedCatalogNews = CatalogSourceNews
 
 /// The scoped parse is pure. An original M09 owner still validates admission, identifies
 /// catalog rows, and commits a revision through the existing writer.

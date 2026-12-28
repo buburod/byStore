@@ -351,11 +351,11 @@ final class BSTCAT0014Tests: XCTestCase {
     }
 }
 
-private struct SourceDetailFixture: Sendable {
+struct SourceDetailFixture: Sendable {
     let installation = InstallationID(UUID())
     let schema: StoreSchema
     let root: URL
-    let clock = SourceDetailClock()
+    let clock: any MonotonicClock = SourceDetailClock()
     let deadline = MonotonicDeadline(instant: .init(uptimeNanoseconds: 200))
     let title = "PRIVATE_CATALOG_TITLE"
     let summary = "Literal [rich text](https://unselected.example) <strong>is inert</strong>"
@@ -381,7 +381,7 @@ private struct SourceDetailFixture: Sendable {
 
     func cleanup() { try? FileManager.default.removeItem(at: root) }
 
-    func open(fault: PrivateStoreFault = .none) async throws -> Opened {
+    func open(fault: PrivateStoreFault = .none, generations: (any ConfigurationGenerationFence)? = nil) async throws -> Opened {
         let store = PrivateStore(rootURL: root.appendingPathComponent("store"), installationID: installation,
             clock: clock, fault: fault)
         guard case .ready = try await store.open(schema) else { throw SourceDetailFixtureError.unexpected }
@@ -389,16 +389,17 @@ private struct SourceDetailFixture: Sendable {
             sourceAccess: SourceDetailFiles(), clock: clock)
         let artifacts = ArtifactsRepository(store: store, schema: schema, files: files, rootID: installation.rawValue, clock: clock)
         return .init(store: store, catalog: try CatalogRepository(store: store, schema: schema,
-            installationID: installation, artifacts: artifacts, clock: clock))
+            installationID: installation, artifacts: artifacts, clock: clock, generations: generations))
     }
 
     func context(source: SourceID? = nil, app: SourceApplicationKey? = nil,
                  generation: SourceGeneration = .init(rawValue: 1), installation: InstallationID? = nil,
-                 deadline: MonotonicDeadline? = nil) throws -> CatalogRequestContext {
-        let scope = try Scope(installationID: installation ?? self.installation, appID: app.map(ApplicationScopeID.catalog),
+                 deadline: MonotonicDeadline? = nil, device: DeviceID? = nil,
+                 generations: ContextGenerations = .init()) throws -> CatalogRequestContext {
+        let scope = try Scope(installationID: installation ?? self.installation, deviceID: device, appID: app.map(ApplicationScopeID.catalog),
                               sourceID: source)
         return .init(operation: .init(operationID: .init(UUID()), attemptID: .init(UUID()), requestID: .init(UUID())),
-            scope: scope, generations: .init(), sourceGeneration: generation, deadline: deadline ?? self.deadline)
+            scope: scope, generations: generations, sourceGeneration: generation, deadline: deadline ?? self.deadline)
     }
 
     func feed(website: String? = "https://web.example:8443/docs?article=PRIVATE_SITE_QUERY#details",
@@ -456,26 +457,35 @@ private struct SourceDetailFixture: Sendable {
 
     func refresh(_ source: CatalogSourceRecord, _ opened: Opened,
                  fetch: @escaping SourceRefreshAndPerSourceErrors.Fetch) async throws -> SourceRefreshResult {
+        let results = try await refresh([source], opened, fetch: fetch)
+        return try XCTUnwrap(results.first)
+    }
+
+    func refresh(_ sources: [CatalogSourceRecord], _ opened: Opened,
+                 fetch: @escaping SourceRefreshAndPerSourceErrors.Fetch) async throws -> [SourceRefreshResult] {
         let globalScope = try SettingScope(identity: Scope(installationID: installation))
-        let sourceScope = try SettingScope(identity: Scope(installationID: installation, sourceID: source.id))
         let revision = ConfigurationRevision(rawValue: 1)
         func snapshot(_ scope: SettingScope) throws -> ConfigSnapshot {
             try .init(id: .init(scope: scope.identity, schemaVersion: SettingSchema.v1Version, revision: revision),
                       scope: scope, settings: [])
         }
-        let config = try SourceDetailConfiguration(snapshots: [globalScope: snapshot(globalScope), sourceScope: snapshot(sourceScope)],
-            schema: M09Settings.configurationSchema())
-        let global = try await M09Settings.loadGlobalConfiguration(from: config, expectedScope: globalScope, expectedRevision: revision)
-        let scoped = try await M09Settings.loadSourceOverrides(from: config, expectedScope: sourceScope, expectedRevision: revision)
-        let policy = try FetchPolicy(context: context(source: source.id, generation: source.generation), expectedRevision: source.revision)
-        let request = try SourceRefreshRequest(policy: policy, configuration: .init(global: global, source: scoped))
+        let schema = try M09Settings.configurationSchema()
+        var requests: [SourceRefreshRequest] = []
+        for source in sources {
+            let sourceScope = try SettingScope(identity: Scope(installationID: installation, sourceID: source.id))
+            let config = try SourceDetailConfiguration(snapshots: [globalScope: snapshot(globalScope), sourceScope: snapshot(sourceScope)],
+                schema: schema)
+            let global = try await M09Settings.loadGlobalConfiguration(from: config, expectedScope: globalScope, expectedRevision: revision)
+            let scoped = try await M09Settings.loadSourceOverrides(from: config, expectedScope: sourceScope, expectedRevision: revision)
+            let policy = try FetchPolicy(context: context(source: source.id, generation: source.generation), expectedRevision: source.revision)
+            requests.append(try SourceRefreshRequest(policy: policy, configuration: .init(global: global, source: scoped)))
+        }
         let owner = SourceRefreshAndPerSourceErrors(installation: installation, clock: clock,
             observe: { try await opened.catalog.refreshBaseline($0) }, fetch: fetch,
             merge: { try await opened.catalog.mergeRefresh($0, policy: $1, expected: $2, batchID: $3) },
             confirm: { try await opened.catalog.confirmNotModified($0, validators: $1, policy: $2, expected: $3, batchID: $4) },
             recordFailure: { try await opened.catalog.recordFailure($0, policy: $1, expected: $2, batchID: $3) })
-        let results = try await owner.refresh([request])
-        return try XCTUnwrap(results.first)
+        return try await owner.refresh(requests)
     }
 }
 

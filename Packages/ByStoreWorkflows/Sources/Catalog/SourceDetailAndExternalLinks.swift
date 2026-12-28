@@ -143,15 +143,20 @@ public struct SourceDetailAndExternalLinks: Sendable, CustomStringConvertible, C
               current.metadata?.website == url else {
             throw Self.failure(.staleGeneration, action)
         }
+        return try Self.browserDestination(url, presentation: presentation, context: action)
+    }
+
+    static func browserDestination(_ url: URL, presentation: WebPresentation,
+                                   context: CatalogRequestContext) throws -> WebsiteDestination {
         let identity = try SourceURLIdentity(normalizing: url)
         guard let normalizedURL = identity.requestURL,
               var origin = URLComponents(url: normalizedURL, resolvingAgainstBaseURL: false) else {
-            throw Self.failure(.invalidInput, action)
+            throw failure(.invalidInput, context)
         }
         origin.path = ""
         origin.query = nil
         origin.fragment = nil
-        guard let display = origin.string else { throw Self.failure(.invalidInput, action) }
+        guard let display = origin.string else { throw failure(.invalidInput, context) }
         return WebsiteDestination(url: url, origin: display, presentation: presentation)
     }
 

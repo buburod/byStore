@@ -243,7 +243,8 @@ public struct SourceAddValidation: Sendable {
                                  releases: releases, validators: validators,
                                  authenticationHeritage: feed.authenticationHeritage, featuredApps: feed.featuredApps,
                                  metadata: .init(name: feed.name, subtitle: feed.subtitle, localizedDescription: feed.summary,
-                                                 icon: feed.icon, header: feed.header, website: feed.website))
+                                                 icon: feed.icon, header: feed.header, website: feed.website),
+                                 news: feed.news)
     }
 }
 

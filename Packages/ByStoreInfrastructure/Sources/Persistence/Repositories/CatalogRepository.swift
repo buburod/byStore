@@ -107,6 +107,33 @@ public actor CatalogRepository: SourceDiscoveryStore {
         try await check(context, source: id)
         let observed = try await store.recoveryStoreRevision(schema: schema)
         let source = try await activeSource(id, context)
+        let applications = try await storedApplications(source, context: context)
+        try await finishRead(observed, context, source: id, generation: source.generation)
+        return (source, applications)
+    }
+
+    /// Read source-level news and the app rows needed to interpret an older source record.
+    @_spi(PrivateStore)
+    public func newsSource(_ id: SourceID, context: CatalogRequestContext) async throws
+        -> (source: CatalogSourceRecord, legacyApplications: [SourceApplication])? {
+        guard context.scope.appID == nil else { throw catalogFailure(.staleGeneration, context) }
+        try await check(context, source: id, allowUnassignedSource: true)
+        let observed = try await store.recoveryStoreRevision(schema: schema)
+        let source = try await storedSource(id)
+        if let source, context.scope.sourceID != nil, source.generation != context.sourceGeneration {
+            throw catalogFailure(.staleGeneration, context)
+        }
+        let legacy: [SourceApplication]
+        if let source, !source.tombstoned, source.trust != .blocked, source.news == nil {
+            legacy = try await storedApplications(source, context: context)
+        } else {
+            legacy = []
+        }
+        try await finishRead(observed, context, source: context.scope.sourceID, generation: context.sourceGeneration)
+        return source.map { ($0, legacy) }
+    }
+
+    private func storedApplications(_ source: CatalogSourceRecord, context: CatalogRequestContext) async throws -> [SourceApplication] {
         var applications: [SourceApplication] = []
         applications.reserveCapacity(source.applications.count)
         for key in source.applications {
@@ -116,8 +143,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
             }
             applications.append(app)
         }
-        try await finishRead(observed, context, source: id, generation: source.generation)
-        return (source, applications)
+        return applications
     }
 
     @_spi(PrivateStore)
@@ -167,7 +193,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
             revision: nextRevision, lastGood: initialCorpus?.revision,
             applications: initialCorpus?.applications.map(\.key) ?? [], releases: initialCorpus?.releases.map(\.key) ?? [],
             validators: initialCorpus?.validators, authenticationHeritage: initialCorpus?.authenticationHeritage,
-            featuredApps: initialCorpus?.featuredApps, metadata: initialCorpus?.metadata)
+            featuredApps: initialCorpus?.featuredApps, metadata: initialCorpus?.metadata, news: initialCorpus?.news)
         changes.append(.upsert(record(.source(next))))
         try await check(context, source: id, allowUnassignedSource: true)
         try consent.validate(for: candidate, currentScope: context.scope, currentGenerations: context.generations,
@@ -241,7 +267,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
         let corpus = try CatalogCorpus(revision: incoming.revision, schemaDigest: incoming.schemaDigest,
             applications: applications, releases: releases, validators: incoming.validators,
             authenticationHeritage: incoming.authenticationHeritage, featuredApps: incoming.featuredApps,
-            metadata: incoming.metadata)
+            metadata: incoming.metadata, news: incoming.news)
         return try await merge(corpus, policy: policy, expected: expected, batchID: batchID)
     }
 
@@ -293,7 +319,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
             lastGood: corpus.revision, applications: corpus.applications.map(\.key), releases: corpus.releases.map(\.key),
             validators: policy.responseCachingDisabled ? nil : corpus.validators,
             authenticationHeritage: corpus.authenticationHeritage, featuredApps: corpus.featuredApps,
-            metadata: corpus.metadata)
+            metadata: corpus.metadata, news: corpus.news)
         changes.append(.upsert(record(.source(updated))))
         try await check(context, source: id, current: prior.generation)
         return try await commit(changes, expected: expected, observed: observed, context: context, batchID: batchID)
@@ -650,7 +676,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
             applications: tombstone ? [] : source.applications, releases: tombstone ? [] : source.releases,
             validators: tombstone ? nil : source.validators, lastFailure: lastFailure, tombstoned: tombstone,
             authenticationHeritage: source.authenticationHeritage, featuredApps: tombstone ? nil : source.featuredApps,
-            metadata: tombstone ? nil : source.metadata)
+            metadata: tombstone ? nil : source.metadata, news: tombstone ? nil : source.news)
     }
 
     private func registry() async throws -> CatalogRegistryRecord {
@@ -711,7 +737,7 @@ public actor CatalogRepository: SourceDiscoveryStore {
     }
 
     private func finishRead(_ observed: StoreRevision, _ context: CatalogRequestContext,
-                            source: SourceID, generation: SourceGeneration) async throws {
+                            source: SourceID?, generation: SourceGeneration) async throws {
         try await check(context, source: source, current: generation)
         guard try await store.recoveryStoreRevision(schema: schema) == observed else {
             throw catalogFailure(.staleGeneration, context)
