@@ -2085,6 +2085,79 @@ public actor PrivateStore {
         return try result.valueForCurrentWork()
     }
 
+    /// Finds the current ENT-26 revision for this installation. A row outside the requested
+    /// context supplies the revision fence only. Its presentation contents stay private.
+    func widgetProjectionHead(
+        context requested: WidgetProjectionContext,
+        deadline: MonotonicDeadline
+    ) async throws -> (identity: WidgetProjectionIdentity, current: WidgetProjection?)? {
+        let scope = requested.scope
+        guard scope.installationID == installationID, case .ready = readiness,
+              let schema = openedSchema, let writer = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        let installationID = self.installationID
+        let clock = self.clock
+        await PrivateStoreProcessGate.shared.acquire()
+        do {
+            let result = try await writer.perform { () throws -> (WidgetProjectionIdentity, WidgetProjection?)? in
+                if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+                guard !deadline.isExpired(at: clock.now()) else {
+                    throw PrivateStoreFailure.make(.deadlineExceeded, scope: scope)
+                }
+                writer.refreshAllObjects()
+                let storeRevision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: writer)
+                let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+                query.predicate = NSPredicate(format: "ownerCode == %d", PrivatePersistenceKey.ownerCode(.widgets))
+                query.fetchBatchSize = 32
+                var latest: WidgetProjection?
+                for row in try writer.fetch(query) {
+                    if Task.isCancelled { throw PrivateStoreFailure.make(.cancelled, scope: scope) }
+                    guard !deadline.isExpired(at: clock.now()) else {
+                        throw PrivateStoreFailure.make(.deadlineExceeded, scope: scope)
+                    }
+                    guard let key = row.value(forKey: "keyFingerprint") as? String,
+                          let scopeBytes = row.value(forKey: "scopeData") as? Data,
+                          let generationBytes = row.value(forKey: "generationsData") as? Data,
+                          let revision = Self.parseRevision(row.value(forKey: "recordRevision")),
+                          revision > 0, revision <= storeRevision,
+                          let type = row.value(forKey: "recordTypeCode") as? Int16,
+                          let version = row.value(forKey: "codecVersion") as? Int64,
+                          let operationData = row.value(forKey: "operationData") as? Data,
+                          let payload = row.value(forKey: "payload") as? Data,
+                          case .widgetProjection(let projection) = try PrivateOwnerRecordCodec.decode(
+                            typeCode: type, version: version, payload: payload),
+                          key == (try PrivatePersistenceKey.record(.widget(projection.identity))),
+                          projection.context.scope.installationID == installationID,
+                          scopeBytes == (try PrivatePersistenceKey.encode(projection.context.scope)),
+                          generationBytes == (try PrivatePersistenceKey.encode(projection.context.generations)) else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    let operation = try PrivatePersistenceKey.decode(OperationIdentity.self, from: operationData)
+                    let record = OwnerStoreRecord.widgetProjection(projection)
+                    try PrivateOwnerRecordCodec.validateRecordRevision(record, recordRevision: revision, scope: projection.context.scope)
+                    try record.validate(owner: .widgets, operation: operation, scope: projection.context.scope,
+                        generations: projection.context.generations)
+                    let revisionKey = try PrivatePersistenceKey.scope(projection.context.scope,
+                        generations: projection.context.generations)
+                    guard revision <= (try Self.currentRevision(for: revisionKey, scopeBytes: scopeBytes,
+                        generationsBytes: generationBytes, schema: schema, in: writer)) else {
+                        throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+                    }
+                    if projection.identity.revision.rawValue > (latest?.identity.revision.rawValue ?? 0) {
+                        latest = projection
+                    }
+                }
+                return latest.map { ($0.identity, $0.context == requested ? $0 : nil) }
+            }
+            await PrivateStoreProcessGate.shared.release()
+            return result
+        } catch {
+            await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
     /// Owner-bound historical read. The wrapper preserves the exact DTO and makes restart
     /// invalidation explicit; callers must use `valueForCurrentWork()` before authorizing work.
     func readHistorical(
