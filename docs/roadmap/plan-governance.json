@@ -460424,6 +460424,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ntf-0001-t13-p226-scoped-5934b51ee7e6": {
+      "kind": "execution",
+      "owner": "BST-NTF-0001",
+      "result": "PASS",
+      "revision": "fdc4d41cddfdc3e999bdbaf4653a9dd36481fb4ecbe59bc4f979c4362b056baf",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0001",
+      "evidence_id": "BST-NTF-0001-T13-P226-SCOPED-5934B51EE7E6",
+      "method": "Current-source host fixtures use the real versioned private store, original P18 write-ahead event mapping and the revision-bound M17 outbox discovery port. Verify M15 desired-state CAS, protected replay and refusal evidence.",
+      "observation": "Current exact test scope passed. BSTNTF0001Tests (8 passed). Create/read/update/tombstone/remove, cross-scope and stale revisions, uncertain save exact readback, retained projection without cached authorization, actual cursor preservation, notification replay holds across reopening and acknowledgement, original-owner release refusal, unknown legacy and terminal pagination.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/NotificationsRepository.swift": "1f17dd664a841b6f8fd605cf3156777a3c1100776e227eb067c2d630159b23c1",
+        "Tests/Integration/BSTNTF0001Tests.swift": "f3484bf1c7e188f5706e06041fab4eeb6bbb0a5b35951ddaf97d3f80f886fd97"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0001/T13",
+          "scope": "f4b9ab3bf5b2aefeb9626d7d9061f9d37b1cea1a35381600324971434f6b0990",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0001-t14-p226-scoped-5934b51ee7e6": {
+      "kind": "execution",
+      "owner": "BST-NTF-0001",
+      "result": "PASS",
+      "revision": "fdc4d41cddfdc3e999bdbaf4653a9dd36481fb4ecbe59bc4f979c4362b056baf",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0001",
+      "evidence_id": "BST-NTF-0001-T14-P226-SCOPED-5934B51EE7E6",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTNTF0001Tests (8 passed). Create/read/update/tombstone/remove, cross-scope and stale revisions, uncertain save exact readback, retained projection without cached authorization, actual cursor preservation, notification replay holds across reopening and acknowledgement, original-owner release refusal, unknown legacy and terminal pagination.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/NotificationsRepository.swift": "1f17dd664a841b6f8fd605cf3156777a3c1100776e227eb067c2d630159b23c1",
+        "Tests/Integration/BSTNTF0001Tests.swift": "f3484bf1c7e188f5706e06041fab4eeb6bbb0a5b35951ddaf97d3f80f886fd97"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0001/T14",
+          "scope": "419282b963a90c7f047bff8d577b8978ebeabd99c841a3c4a44265a22e537787",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0001-t15-p226-scoped-5934b51ee7e6": {
+      "kind": "execution",
+      "owner": "BST-NTF-0001",
+      "result": "PASS",
+      "revision": "fdc4d41cddfdc3e999bdbaf4653a9dd36481fb4ecbe59bc4f979c4362b056baf",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0001",
+      "evidence_id": "BST-NTF-0001-T15-P226-SCOPED-5934B51EE7E6",
+      "method": "Current-source host fixtures use the real versioned private store, original P18 write-ahead event mapping and the revision-bound M17 outbox discovery port. Verify M15 desired-state CAS, protected replay and refusal evidence.",
+      "observation": "Current exact test scope passed. BSTNTF0001Tests (8 passed). Create/read/update/tombstone/remove, cross-scope and stale revisions, uncertain save exact readback, retained projection without cached authorization, actual cursor preservation, notification replay holds across reopening and acknowledgement, original-owner release refusal, unknown legacy and terminal pagination.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/NotificationsRepository.swift": "1f17dd664a841b6f8fd605cf3156777a3c1100776e227eb067c2d630159b23c1",
+        "Tests/Integration/BSTNTF0001Tests.swift": "f3484bf1c7e188f5706e06041fab4eeb6bbb0a5b35951ddaf97d3f80f886fd97"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0001/T15",
+          "scope": "eb619d17185264d919e9212e9b6ca0b554e800503721735b7aa478ca66954bf7",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
