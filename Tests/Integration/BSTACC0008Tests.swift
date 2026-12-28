@@ -348,13 +348,14 @@ final class BSTACC0008Tests: XCTestCase {
     }
 
     func testSwitchPreservesInstalledHistorySigningIdentityAndEachProviderBinding() async throws {
-        let f = try await BSTAccountContinuityFixture.open()
-        let (a, b) = try await f.seedTwo()
-        let aProvider = try f.provider(a.scope, ordinal: 1)
-        let bProvider = try f.provider(b.scope, ordinal: 2)
+        // The installed record represents history written before the M11 journal became the sole writer.
+        let legacy = try await BSTAccountContinuityFixture.open(version: PrivateStore.catalogWriterSchemaVersion)
+        let (a, b) = try await legacy.seedTwo()
+        let aProvider = try legacy.provider(a.scope, ordinal: 1)
+        let bProvider = try legacy.provider(b.scope, ordinal: 2)
         for (account, provider) in [(a, aProvider), (b, bProvider)] {
             let storageScope = try provider.scope.protectedStorageScope()
-            try await f.seed(.provider(provider), scope: storageScope, generations: account.scope.generations,
+            try await legacy.seed(.provider(provider), scope: storageScope, generations: account.scope.generations,
                              attempt: account.scope.accountID == a.scope.accountID ? 6 : 7)
         }
         let identityFixture = try PST0001StoreFixture(generations: ContextGenerations(account: a.scope.generations.account))
@@ -363,15 +364,17 @@ final class BSTACC0008Tests: XCTestCase {
         let binding = try IdentityKeyBindingRecord(identity: signing, keyReference: SecretRef(
             id: PST0001StoreFixture.uuid(146), owner: .identities, purpose: .signingKey,
             scope: signing.scope, generations: signing.generations, protectionClass: .signingKey))
-        try await f.seed(.identityKeyBinding(binding), scope: signing.scope, generations: signing.generations, attempt: 8)
+        try await legacy.seed(.identityKeyBinding(binding), scope: signing.scope, generations: signing.generations, attempt: 8)
 
         let installedFixture = try PST0001StoreFixture(generations: ContextGenerations(
             account: a.scope.generations.account, session: a.scope.generations.session,
             device: DeviceGeneration(rawValue: 1)), deviceID: DeviceID(rawValue: PST0001StoreFixture.uuid(154)),
             installedBundleID: "org.example.synthetic")
         let installed = try installedFixture.installedApplication()
-        try await f.seed(.installedApplication(installed), scope: installed.scope,
+        try await legacy.seed(.installedApplication(installed), scope: installed.scope,
                          generations: installedFixture.generations, attempt: 9)
+        try await legacy.store.close()
+        let f = try await BSTAccountContinuityFixture.open(storage: legacy.storage)
         let returnToA = try f.candidate(account: 1, revision: 2, generation: 2, session: 2, attempt: 3)
         _ = try await f.select(returnToA, source: b, selection: 2, destination: .existing(a.account.reference))
 

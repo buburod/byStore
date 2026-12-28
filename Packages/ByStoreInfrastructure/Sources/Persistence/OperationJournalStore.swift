@@ -26,10 +26,17 @@ public actor OperationJournalStore {
         return try await execute(command, owner: owner, recovery: recovery)
     }
 
+    func commitAppInstallation(
+        _ command: JournalCommand, recovery: JournalRecoveryMetadata, publication: AppInstallationPublication
+    ) async throws -> JournalReceipt {
+        try await execute(command, owner: .appManagement, recovery: recovery, appInstallation: publication)
+    }
+
     private func execute(
         _ command: JournalCommand,
         owner: OperationOwner,
-        recovery: JournalRecoveryMetadata?
+        recovery: JournalRecoveryMetadata?,
+        appInstallation: AppInstallationPublication? = nil
     ) async throws -> JournalReceipt {
         do {
             let readiness = try await store.open(schema)
@@ -40,6 +47,7 @@ public actor OperationJournalStore {
                     command,
                     owner: owner,
                     recovery: recovery,
+                    appInstallation: appInstallation,
                     schema: schema
                 )
             case .locked(let failure), .unavailable(let failure), .corrupt(let failure):
@@ -314,6 +322,34 @@ struct JournalStoredOutbox: Codable, Sendable {
     let generations: ContextGenerations
     let committedEvent: Data
     let installedState: JournalInstalledStateArchive?
+    /// Nil is a legacy row whose installed artifact links were never attested.
+    let installationHolds: [JournalInstalledArtifactHold]?
+}
+
+struct JournalInstalledArtifactHold: Codable, Hashable, Sendable {
+    let artifactID: ArtifactID
+    let manifestID: ManifestID
+    let file: ProtectedFileReference
+
+    init(_ hold: InstalledArtifactHold) {
+        artifactID = hold.artifactID
+        manifestID = hold.manifestID
+        file = hold.file
+    }
+
+    static func ordered(_ holds: [InstalledArtifactHold]) -> [Self] {
+        holds.map(Self.init).sorted { $0.sortKey < $1.sortKey }
+    }
+
+    var sortKey: (String, String, String) {
+        (file.id.uuidString, artifactID.kind.rawValue, manifestID.digest.hex)
+    }
+
+    func resource() throws -> RecoveryResource {
+        let partition = try RecoveryPartition(family: .artifactFiles, scope: file.scope,
+                                              storage: .files(rootID: file.rootID))
+        return try RecoveryResource(partition: partition, reference: .file(file))
+    }
 }
 
 struct JournalStoredCommittedEvent: Codable, Sendable {

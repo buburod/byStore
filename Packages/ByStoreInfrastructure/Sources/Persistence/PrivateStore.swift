@@ -131,7 +131,9 @@ public actor PrivateStore {
     static let provisioningWriterSchemaVersion: UInt32 = 18
     static let artifactWriterSchemaVersion: UInt32 = 19
     static let catalogWriterSchemaVersion: UInt32 = 20
-    static let configurationWriterSchemaVersion: UInt32 = catalogWriterSchemaVersion
+    // V21 recognizes M11's atomic installed-slot publication and retained artifact holds.
+    static let appManagementWriterSchemaVersion: UInt32 = 21
+    static let configurationWriterSchemaVersion: UInt32 = appManagementWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -143,7 +145,7 @@ public actor PrivateStore {
             || version == ownerContinuityWriterSchemaVersion || version == providerRegistryActivityWriterSchemaVersion
             || version == providerResetWriterSchemaVersion || version == deviceLifecycleWriterSchemaVersion
             || version == provisioningWriterSchemaVersion || version == artifactWriterSchemaVersion
-            || version == catalogWriterSchemaVersion
+            || version == catalogWriterSchemaVersion || version == appManagementWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -839,6 +841,13 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         if case .ownerChanges(let plan) = batch {
+            if schema.version >= Self.appManagementWriterSchemaVersion, plan.owner == .appManagement,
+               plan.mutations.contains(where: {
+                   if case .installedApplication = $0.key { return true }
+                   return false
+               }) {
+                throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
             if plan.owner == .catalog {
                 let scopedCatalog = plan.mutations.allSatisfy {
                     if case .catalogOwner = $0.key { return true }
@@ -3761,15 +3770,7 @@ public actor PrivateStore {
                 }
 
                 if let owner = Self.owner(forPersistenceCode: ownerCode),
-                   (1...18).contains(typeCode)
-                   || (schema.version >= Self.identityBindingWriterSchemaVersion
-                       && typeCode == PrivateOwnerRecordCodec.identityKeyBindingTypeCode)
-                   || (schema.version >= Self.identityLifecycleWriterSchemaVersion
-                       && typeCode == PrivateOwnerRecordCodec.identityLifecycleTypeCode)
-                   || (schema.version >= Self.portalAppIDWriterSchemaVersion
-                       && typeCode == PrivateOwnerRecordCodec.portalAppIDTypeCode)
-                   || (Self.supportsRecoveryProtocol(schema.version)
-                       && typeCode == PrivateOwnerRecordCodec.configurationRetentionTypeCode) {
+                   PrivateOwnerRecordCodec.isAllowedDuringWriterUpgrade(typeCode, version: schema.version) {
                     guard key.utf8.count == 64 else { throw StoreMigrationError.invalidSnapshot }
                     let record = try PrivateOwnerRecordCodec.decode(typeCode: typeCode, version: codecVersion, payload: payload)
                     let expectedKey: String
@@ -4093,7 +4094,8 @@ public actor PrivateStore {
                 matchesRow = row.operationID == event.operationID && row.revision == event.committedRevision
                     && row.owner == event.owner.rawValue && row.scope == scope && row.generations == generations
                     && key == JournalStorageCodec.outboxKey(row.operationID, row.revision)
-                _ = try JournalStorageCodec.installedState(from: row.installedState)
+                let state = try JournalStorageCodec.installedState(from: row.installedState)
+                try validateInstallationHoldArchive(row.installationHolds, state: state, event: event, scope: scope)
             }
             guard matchesRow, event.operationID == operation.operationID, event.attemptID == operation.attemptID,
                   event.terminalSnapshot.map({ $0.scope == scope }) ?? true, event.generations == generations else {
@@ -7244,7 +7246,9 @@ public actor PrivateStore {
         guard partition.family == .artifactFiles, schema.version >= Self.catalogWriterSchemaVersion else { return original }
         let catalog = try await boundFileOwnerSnapshot(partition: partition, view: view, schema: schema,
             owner: .catalog, minimumVersion: Self.catalogWriterSchemaVersion)
-        return (original.references + catalog.references, original.issue ?? catalog.issue)
+        let installed = try await installedArtifactInventory(partition: partition, view: view, schema: schema)
+        return (original.references + catalog.references + installed.references,
+                original.issue ?? catalog.issue ?? installed.issue)
     }
 
     private func boundFileOwnerSnapshot(
@@ -9064,6 +9068,7 @@ extension PrivateStore {
         _ command: JournalCommand,
         owner: OperationOwner,
         recovery: JournalRecoveryMetadata? = nil,
+        appInstallation: AppInstallationPublication? = nil,
         schema: StoreSchema
     ) async throws -> JournalReceipt {
         guard case .ready = readiness,
@@ -9077,6 +9082,22 @@ extension PrivateStore {
             throw PrivateStoreFailure.make(.cancelled, operation: Self.journalIdentity(command))
         }
         try recovery?.validate(command: command, owner: owner)
+        if let appInstallation {
+            guard schema.version >= Self.appManagementWriterSchemaVersion, owner == .appManagement,
+                  case .commitOutcome(_, .some) = command, recovery != nil else {
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command))
+            }
+            try appInstallation.storeRevision.validate(schema: schema, scope: Scope(installationID: installationID),
+                                                       generations: ContextGenerations())
+        } else if schema.version >= Self.appManagementWriterSchemaVersion, owner == .appManagement {
+            switch command {
+            case .commitOutcome(let event, let state) where state != nil || event.terminalSnapshot?.state == .succeeded:
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command))
+            case .transition(_, _, let after) where after.state == .succeeded:
+                throw PrivateStoreFailure.make(.userRejected, operation: Self.journalIdentity(command))
+            default: break
+            }
+        }
         do {
             try applyFileProtectionIfPresent(phase: .beforeCommit)
         } catch let failure as Failure {
@@ -9098,41 +9119,52 @@ extension PrivateStore {
         let installationID = self.installationID
         let monotonicClock = clock
         let processIncarnation = journalProcessIncarnation
-        await PrivateStoreProcessGate.shared.acquire()
-        let result = await context.perform { () -> Result<PrivateJournalSaveDisposition, Failure> in
-            do {
-                context.refreshAllObjects()
-                _ = try Self.storeMetadataRevision(
-                    schema: schema,
-                    installationID: installationID,
-                    in: context
-                )
-                let output = try Self.applyJournalCommand(
-                    command,
-                    owner: owner,
-                    recovery: recovery,
-                    installationID: installationID,
-                    schema: schema,
-                    now: monotonicClock.now(),
-                    failAfterFirstMutation: fault == .failAfterFirstMutation,
-                    failAfterOutboxWrite: fault == .failAfterOutboxWrite,
-                    failBeforeSave: fault == .saveFailedBeforeCommit,
-                    unknownAfterSave: fault == .unknownAfterSave,
-                    processIncarnation: processIncarnation,
-                    context: context
-                )
-                return .success(output)
-            } catch let failure as Failure {
-                context.rollback()
-                context.refreshAllObjects()
-                return .failure(failure)
-            } catch {
-                context.rollback()
-                context.refreshAllObjects()
-                return .failure(PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command)))
-            }
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        if let appInstallation,
+           !(await gate.hasConfigurationGenerationAuthorities(appInstallation.registrations, store: processStoreIdentity)) {
+            await gate.release()
+            throw PrivateStoreFailure.make(.unavailable, operation: Self.journalIdentity(command))
         }
-        await PrivateStoreProcessGate.shared.release()
+        let cancellation = ConfigurationGenerationCancellation()
+        let result = await withTaskCancellationHandler {
+            await context.perform { () -> Result<PrivateJournalSaveDisposition, Failure> in
+                do {
+                    context.refreshAllObjects()
+                    let revision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
+                    if let appInstallation, revision != appInstallation.storeRevision.value {
+                        throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command))
+                    }
+                    let output = try Self.applyJournalCommand(
+                        command,
+                        owner: owner,
+                        recovery: recovery,
+                        appInstallation: appInstallation,
+                        installationID: installationID,
+                        schema: schema,
+                        now: monotonicClock.now(),
+                        publicationClock: monotonicClock,
+                        cancellation: cancellation,
+                        failAfterFirstMutation: fault == .failAfterFirstMutation,
+                        failAfterOutboxWrite: fault == .failAfterOutboxWrite,
+                        failBeforeSave: fault == .saveFailedBeforeCommit,
+                        unknownAfterSave: fault == .unknownAfterSave,
+                        processIncarnation: processIncarnation,
+                        context: context
+                    )
+                    return .success(output)
+                } catch let failure as Failure {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .failure(failure)
+                } catch {
+                    context.rollback()
+                    context.refreshAllObjects()
+                    return .failure(PrivateStoreFailure.make(.persistenceFailure, operation: Self.journalIdentity(command)))
+                }
+            }
+        } onCancel: { cancellation.cancel() }
+        await gate.release()
 
         switch result {
         case .success(.committed(let receipt)):
@@ -10280,9 +10312,12 @@ extension PrivateStore {
         _ command: JournalCommand,
         owner: OperationOwner,
         recovery: JournalRecoveryMetadata?,
+        appInstallation: AppInstallationPublication?,
         installationID: InstallationID,
         schema: StoreSchema,
         now: MonotonicInstant,
+        publicationClock: any MonotonicClock,
+        cancellation: ConfigurationGenerationCancellation,
         failAfterFirstMutation: Bool,
         failAfterOutboxWrite: Bool,
         failBeforeSave: Bool,
@@ -10832,7 +10867,8 @@ extension PrivateStore {
                 scope: scope,
                 generations: generations,
                 committedEvent: archive,
-                installedState: nil
+                installedState: nil,
+                installationHolds: nil
             )
             try writeJournalRecord(
                 outbox,
@@ -10862,6 +10898,7 @@ extension PrivateStore {
                   stored.generations == generations else {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
             }
+            let installationHolds = appInstallation.map { JournalInstalledArtifactHold.ordered($0.holds) }
             let eventKey = JournalStorageCodec.eventKey(command.operationID, event.committedRevision)
             let outboxKey = JournalStorageCodec.outboxKey(command.operationID, event.committedRevision)
             if let existing = try fetchJournalRecord(key: outboxKey, kind: .outbox, as: JournalStoredOutbox.self, context: context) {
@@ -10873,7 +10910,8 @@ extension PrivateStore {
                       existing.scope == scope,
                       existing.generations == generations,
                       current == terminal,
-                      existing.installedState == (try installedState.map(JournalStorageCodec.installedState)) else {
+                      existing.installedState == (try installedState.map(JournalStorageCodec.installedState)),
+                      existing.installationHolds == installationHolds else {
                     throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
                 }
                 try validateDuplicateJournalRecoveryMetadata(
@@ -10887,6 +10925,12 @@ extension PrivateStore {
             let acceptedEvent = try CommittedOperationEvent(before: current, event: event.event, committedSnapshot: terminal)
             guard acceptedEvent == event else {
                 throw PrivateStoreFailure.make(.staleGeneration, operation: Self.journalIdentity(command), scope: scope)
+            }
+            if let appInstallation, let installedState {
+                try publishInstalledApplication(state: installedState, terminal: terminal, holds: appInstallation.holds,
+                    operation: operationIdentity, outboxKey: outboxKey, scopeRevision: currentScopeRevision,
+                    nextScopeRevision: nextScopeRevision, storeRevision: storeRevision, schema: schema, context: context)
+                try checkpoint()
             }
             let eventArchive = try JournalStorageCodec.committedEvent(before: current, event: event.event, committedSnapshot: terminal)
             if let previousEvent = try fetchJournalRecord(key: eventKey, kind: .committedEvent, as: JournalStoredCommittedEvent.self, context: context) {
@@ -10938,10 +10982,14 @@ extension PrivateStore {
                 scope: scope,
                 generations: generations,
                 committedEvent: eventArchive,
-                installedState: updated.installedState
+                installedState: updated.installedState,
+                installationHolds: installationHolds
             )
             try writeJournalRecord(outbox, key: outboxKey, kind: .outbox, scope: scope, generations: generations, operation: OperationIdentity(operationID: command.operationID, attemptID: terminal.attemptID), revision: nextScopeRevision, context: context)
             try checkpoint()
+            if failAfterOutboxWrite {
+                throw PrivateStoreFailure.make(.persistenceFailure, operation: operationIdentity, scope: scope)
+            }
             try updateLock(for: updated, snapshot: terminal, releasing: terminal.state.isTerminal, revision: nextScopeRevision, context: context)
             output = .outcomeCommitted(event, installedState: installedState)
 
@@ -10965,7 +11013,7 @@ extension PrivateStore {
                 let duplicateRevision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope, generations: generations, value: currentScopeRevision)
                 return try .committed(makeReceipt(command, owner: owner, revision: duplicateRevision, outcome: .outboxPublished(event)))
             }
-            let outbox = JournalStoredOutbox(operationID: event.operationID, revision: event.committedRevision, owner: owner.rawValue, scope: scope, generations: generations, committedEvent: archive, installedState: nil)
+            let outbox = JournalStoredOutbox(operationID: event.operationID, revision: event.committedRevision, owner: owner.rawValue, scope: scope, generations: generations, committedEvent: archive, installedState: nil, installationHolds: nil)
             try writeJournalRecord(outbox, key: key, kind: .outbox, scope: scope, generations: generations, operation: operationIdentity, revision: nextScopeRevision, context: context)
             try checkpoint()
             output = .outboxPublished(event)
@@ -11033,9 +11081,14 @@ extension PrivateStore {
             in: context
         )
         try incrementStoreRevision(schema: schema, installationID: installationID, in: context)
-        if Task.isCancelled {
+        if cancellation.isCancelled || Task.isCancelled {
             context.rollback()
             throw PrivateStoreFailure.make(.cancelled, operation: Self.journalIdentity(command), scope: scope)
+        }
+        if appInstallation != nil, case .commitOutcome(let event, _) = command,
+           let terminal = event.terminalSnapshot, terminal.state == .succeeded,
+           terminal.plan.deadline.isExpired(at: publicationClock.now()) {
+            throw PrivateStoreFailure.make(.deadlineExceeded, operation: operationIdentity, scope: scope)
         }
         if failBeforeSave {
             context.rollback()
@@ -11067,6 +11120,7 @@ extension PrivateStore {
                     command,
                     owner: owner,
                     recovery: recovery,
+                    appInstallation: appInstallation,
                     installationID: installationID,
                     issuedCapability: issuedCapabilityForCommand,
                     context: context
@@ -11114,6 +11168,7 @@ extension PrivateStore {
         _ command: JournalCommand,
         owner: OperationOwner,
         recovery: JournalRecoveryMetadata?,
+        appInstallation: AppInstallationPublication?,
         installationID: InstallationID,
         issuedCapability: ParentLockCapability?,
         context: NSManagedObjectContext
@@ -11254,7 +11309,8 @@ extension PrivateStore {
             guard outbox.owner == owner.rawValue,
                   archivedEvent == event,
                   outbox.committedEvent == eventRecord.archive,
-                  outbox.installedState == expectedInstalledState else { return false }
+                  outbox.installedState == expectedInstalledState,
+                  outbox.installationHolds == appInstallation.map({ JournalInstalledArtifactHold.ordered($0.holds) }) else { return false }
             try validateDuplicateJournalRecoveryMetadata(
                 recovery, command: command, owner: owner,
                 operation: OperationIdentity(operationID: terminal.operationID, attemptID: terminal.attemptID),
@@ -13738,6 +13794,29 @@ private enum PrivateOwnerRecordCodec {
 
     static func isConfigurationSnapshot(_ typeCode: Int16) -> Bool {
         typeCode == configurationRecordCode
+    }
+
+    static func isAllowedDuringWriterUpgrade(_ typeCode: Int16, version: UInt32) -> Bool {
+        switch typeCode {
+        case 1...18, m17DatabaseMaintenanceRecordCode:
+            return true
+        case configurationRetentionRecordCode:
+            return PrivateStore.supportsRecoveryProtocol(version)
+        case identityKeyBindingRecordCode:
+            return version >= PrivateStore.identityBindingWriterSchemaVersion
+        case identityLifecycleRecordCode:
+            return version >= PrivateStore.identityLifecycleWriterSchemaVersion
+        case portalAppIDRecordCode:
+            return version >= PrivateStore.portalAppIDWriterSchemaVersion
+        case provisioningProfileRecordCode, provisioningAuthorizationRecordCode:
+            return version >= PrivateStore.provisioningWriterSchemaVersion
+        case artifactOwnershipRecordCode:
+            return version >= PrivateStore.artifactWriterSchemaVersion
+        case catalogOwnerRecordCode:
+            return version >= PrivateStore.catalogWriterSchemaVersion
+        default:
+            return false
+        }
     }
 
     static var configurationSnapshotTypeCode: Int16 { configurationRecordCode }
@@ -20773,5 +20852,462 @@ extension PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, scope: pair.scope)
         }
         guard !overflow, pair.revision == next else { throw PrivateStoreFailure.make(.staleGeneration, scope: pair.scope) }
+    }
+}
+
+extension PrivateStore {
+    func prepareAppInstallationPublication(
+        at observed: StoreRevision, scope: Scope, generations: ContextGenerations, holds: [InstalledArtifactHold]
+    ) async throws -> AppInstallationPublication {
+        let registrations = try await prepareConfigurationGenerationAdmission(at: observed, scope: scope,
+            generations: generations, requireBothOwners: requiresApplicationOwnerAdmission)
+        return AppInstallationPublication(storeRevision: observed, registrations: registrations, holds: holds)
+    }
+
+    private struct StoredInstalledApplication {
+        let row: NSManagedObject
+        let record: InstalledApplicationRecord
+        let generations: ContextGenerations
+    }
+
+    private static func installedApplications(
+        schema: StoreSchema, installation: InstallationID, slot: InstalledApplicationKey? = nil,
+        context: NSManagedObjectContext
+    ) throws -> [StoredInstalledApplication] {
+        let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        query.predicate = NSPredicate(format: "ownerCode == %d AND recordTypeCode == %d",
+                                      PrivatePersistenceKey.ownerCode(.appManagement), 11)
+        query.fetchLimit = Self.maximumConfigurationRows + 1
+        query.fetchBatchSize = RecoveryInventoryPage<RecoveryOwnerReference>.capacity
+        let rows = try context.fetch(query)
+        guard rows.count <= Self.maximumConfigurationRows else {
+            throw AppManagementRepositoryFailure.make(.unavailable)
+        }
+        var records: [StoredInstalledApplication] = []
+        for row in rows {
+            guard let scopeBytes = row.value(forKey: "scopeData") as? Data,
+                  let generationBytes = row.value(forKey: "generationsData") as? Data,
+                  let scope = try? PrivatePersistenceKey.decode(Scope.self, from: scopeBytes),
+                  try PrivatePersistenceKey.encode(scope) == scopeBytes, scope.installationID == installation,
+                  case .installed(let key) = scope.appID else {
+                throw AppManagementRepositoryFailure.make(.integrityFailure)
+            }
+            if let slot, slot != key { continue }
+            guard let fingerprint = row.value(forKey: "keyFingerprint") as? String,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes,
+                  let revision = parseRevision(row.value(forKey: "recordRevision")), revision > 0,
+                  let generations = try? PrivatePersistenceKey.decode(ContextGenerations.self, from: generationBytes),
+                  try PrivatePersistenceKey.encode(generations) == generationBytes,
+                  case .installedApplication(let record) = try PrivateOwnerRecordCodec.decode(
+                      typeCode: 11, version: version, payload: payload),
+                  record.scope == scope, record.key == key,
+                  fingerprint == (try PrivatePersistenceKey.record(.installedApplication(record.installedApplicationID))),
+                  revision <= (try currentRevision(for: PrivatePersistenceKey.scope(scope, generations: generations),
+                      scopeBytes: scopeBytes, generationsBytes: generationBytes, schema: schema, in: context)) else {
+                throw AppManagementRepositoryFailure.make(.integrityFailure, scope: scope)
+            }
+            records.append(StoredInstalledApplication(row: row, record: record, generations: generations))
+        }
+        return records
+    }
+
+    /// The reducer, ENT-16 slot, M08 pins and P18 outbox are validated and changed under one
+    /// Core Data writer gate. Any late conflict rolls back the complete transaction.
+    private static func publishInstalledApplication(
+        state: AppInstalledStateSnapshot, terminal: OperationSnapshot, holds: [InstalledArtifactHold],
+        operation: OperationIdentity, outboxKey: String, scopeRevision: UInt64, nextScopeRevision: UInt64,
+        storeRevision: UInt64, schema: StoreSchema, context: NSManagedObjectContext
+    ) throws {
+        let scope = terminal.scope
+        let generations = terminal.generations
+        func failure(_ code: FailureCode) -> Failure {
+            AppManagementRepositoryFailure.make(code, scope: scope, operation: operation)
+        }
+        guard terminal.scope.appID == .installed(state.key), state.operationID == terminal.operationID,
+              state.scope == scope, state.generations == generations,
+              state.currentRecord?.scope == nil || state.currentRecord?.scope == scope else {
+            throw failure(.staleGeneration)
+        }
+        let rows = try installedApplications(schema: schema, installation: scope.installationID,
+                                              slot: state.key, context: context)
+        guard rows.count <= 1 else { throw failure(.conflictingIdentity) }
+        let existing = rows.first
+        if let existing, existing.record.scope != scope { throw failure(.conflictingIdentity) }
+        guard state.lastKnownGoodRecord == existing?.record else { throw failure(.staleGeneration) }
+
+        let independent = state.evidence.level == .independentlyObserved || state.evidence.level == .cryptographicallyVerified
+        if terminal.state == .succeeded {
+            let effectKind: OperationEffectKind
+            switch terminal.plan.kind {
+            case .remove: effectKind = .deviceRemove
+            case .profileRefresh: effectKind = .profileMutation
+            default: effectKind = .deviceInstall
+            }
+            guard terminal.effects.contains(where: {
+                $0.status == .observed && $0.intent.kind == effectKind
+                    && $0.observation.map { $0.observedAt <= state.observedAt } == true
+                    && $0.intent.subjectIDs.contains(.installedApplication(state.key))
+                    && terminal.completion?.observedEffectIDs.contains($0.intent.effectID) == true
+            }) else { throw failure(.userRejected) }
+        }
+        let record: InstalledApplicationRecord?
+        switch (terminal.state, state.presence) {
+        case (.succeeded, .present):
+            guard terminal.plan.kind != .remove, independent, terminal.effectCertainty == .confirmed,
+                  !terminal.hasUnresolvedEffects, let current = state.currentRecord,
+                  current.activity == .active || current.activity == .inactive else { throw failure(.userRejected) }
+            record = current
+        case (.succeeded, .absent):
+            guard terminal.plan.kind == .remove, independent, terminal.effectCertainty == .confirmed,
+                  !terminal.hasUnresolvedEffects, let prior = existing?.record,
+                  prior.activity != .tombstone else { throw failure(.userRejected) }
+            record = try installedActivity(prior, .tombstone, evidence: state.evidence)
+        case (.succeeded, _):
+            throw failure(.userRejected)
+        case (_, .absent) where independent && !terminal.hasUnresolvedEffects && terminal.effectCertainty == .confirmed:
+            if let prior = existing?.record, prior.activity != .missing, prior.activity != .tombstone {
+                record = try installedActivity(prior, .missing, evidence: state.evidence)
+            } else {
+                record = nil
+            }
+        default:
+            record = nil
+        }
+
+        if let record {
+            let previous = existing?.record
+            let expected = try incremented(previous?.revision.rawValue ?? 0, scope: scope)
+            guard record.revision.rawValue == expected,
+                  previous.map({ $0.installedApplicationID == record.installedApplicationID
+                      && $0.originalMainBundleID == record.originalMainBundleID }) ?? true else {
+                throw failure(.staleGeneration)
+            }
+            if terminal.plan.kind == .profileRefresh {
+                guard let previous, record.signer == previous.signer, record.artifactID == previous.artifactID,
+                      record.manifestID == previous.manifestID, record.releaseID == previous.releaseID,
+                      record.mainBundlePath == previous.mainBundlePath,
+                      record.extensions == previous.extensions, record.appGroups == previous.appGroups,
+                      record.version == previous.version, record.build == previous.build,
+                      record.installedAt == previous.installedAt else { throw failure(.userRejected) }
+            }
+        }
+
+        let subjects = [state.currentRecord, state.lastKnownGoodRecord].compactMap { $0 }
+        let referenced = subjects.filter { $0.artifactID != nil }
+        guard holds.count <= 2,
+              Dictionary(grouping: holds, by: \.file.id).values.allSatisfy({ Set($0.map(\.file)).count == 1 }),
+              referenced.allSatisfy({ subject in
+                  holds.filter { $0.artifactID == subject.artifactID && $0.manifestID == subject.manifestID }.count == 1
+              }),
+              holds.allSatisfy({ hold in
+                  referenced.contains { $0.artifactID == hold.artifactID && $0.manifestID == hold.manifestID }
+              }) else { throw failure(.unavailable) }
+        let recovery = try readRecoveryRows(schema: schema, installationID: scope.installationID,
+                                            revision: storeRevision, in: context)
+        var identities = Set<RecoveryPhysicalResourceIdentity>()
+        for hold in holds {
+            let file = hold.file
+            let resource = try JournalInstalledArtifactHold(hold).resource()
+            let committed = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: scope,
+                                              generations: generations, value: nextScopeRevision)
+            guard let subject = referenced.first(where: { $0.artifactID == hold.artifactID && $0.manifestID == hold.manifestID }),
+                  let physical = RecoveryPhysicalResourceIdentity.from(file, family: .artifactFiles),
+                  file.revision == 2, file.digest == hold.artifactID.digest.digest else {
+                throw failure(.staleGeneration)
+            }
+            _ = try RecoveryOwnerReference(resource: resource, holder: .appManagement,
+                source: .retained(.installedApplication(subject.installedApplicationID)), committedRevision: committed)
+            try requireUnreserved(resource, operation: operation, recovery: recovery)
+            let alreadyRetained = existing?.record.artifactID == hold.artifactID
+                && existing?.record.manifestID == hold.manifestID
+                && recovery.ownerBindings.contains { $0.holder == .appManagement && $0.identity == physical }
+            try validateInstalledArtifact(hold, physical: physical, alreadyRetained: alreadyRetained,
+                                          recovery: recovery, schema: schema, context: context)
+            identities.insert(physical)
+        }
+
+        if let record {
+            let key = StoreRecordKey.installedApplication(record.installedApplicationID)
+            let fingerprint = try PrivatePersistenceKey.record(key)
+            let payload = try PrivateOwnerRecordCodec.encode(.installedApplication(record))
+            let scopeBytes = try PrivatePersistenceKey.encode(scope)
+            let generationBytes = try PrivatePersistenceKey.encode(generations)
+            let operationBytes = try PrivatePersistenceKey.encode(operation)
+            if let existing, existing.generations != generations {
+                // A fresh independently admitted readback may move the same logical owner slot
+                // to current generations. The old generation retains its outbox history.
+                guard independent, terminal.state == .succeeded else { throw failure(.staleGeneration) }
+                existing.row.setValue(generationBytes, forKey: "generationsData")
+                existing.row.setValue(operationBytes, forKey: "operationData")
+                existing.row.setValue("1", forKey: "recordRevision")
+                existing.row.setValue(payload.version, forKey: "codecVersion")
+                existing.row.setValue(payload.data, forKey: "payload")
+            } else {
+                let mutation = PrivateEncodedMutation(keyFingerprint: fingerprint, ownerCode: payload.ownerCode,
+                                                     key: key, action: .upsert(payload))
+                try apply(mutation, scopeBytes: scopeBytes, generationsBytes: generationBytes,
+                          operationBytes: operationBytes, expectedScopeRevision: scopeRevision,
+                          requireInsert: existing == nil, schema: schema, in: context)
+            }
+        }
+        if !identities.isEmpty {
+            try replaceRecoveryBindings(for: outboxKey, holder: .appManagement, identities: Array(identities),
+                sourceScope: scope, sourceGenerations: generations, operation: operation, revision: nextScopeRevision,
+                keepSuperseded: true, in: context)
+        }
+    }
+
+    private static func installedActivity(
+        _ prior: InstalledApplicationRecord, _ activity: InstalledApplicationActivity, evidence: RedactedEvidence
+    ) throws -> InstalledApplicationRecord {
+        try InstalledApplicationRecord(installedApplicationID: prior.installedApplicationID, key: prior.key,
+            revision: InstalledApplicationRevision(rawValue: incremented(prior.revision.rawValue, scope: prior.scope)),
+            scope: prior.scope, mainBundlePath: prior.mainBundlePath, originalMainBundleID: prior.originalMainBundleID,
+            extensions: prior.extensions, appGroups: prior.appGroups, releaseID: prior.releaseID,
+            artifactID: prior.artifactID, manifestID: prior.manifestID, signer: prior.signer,
+            profileBindings: prior.profileBindings, version: prior.version, build: prior.build,
+            installedAt: prior.installedAt, lastRefreshAt: prior.lastRefreshAt, expiresAt: prior.expiresAt,
+            activity: activity, evidence: evidence)
+    }
+
+    private static func validateInstalledArtifact(
+        _ hold: InstalledArtifactHold, physical: RecoveryPhysicalResourceIdentity, alreadyRetained: Bool,
+        recovery: RecoveryRows,
+        schema: StoreSchema, context: NSManagedObjectContext
+    ) throws {
+        let file = hold.file
+        let key = StoreRecordKey.artifactOwner(scope: file.scope, generations: file.generations, subject: hold.ownerKey)
+        let fingerprint = try PrivatePersistenceKey.record(key)
+        let scopeBytes = try PrivatePersistenceKey.encode(file.scope)
+        let generationsBytes = try PrivatePersistenceKey.encode(file.generations)
+        let revision = try currentRevision(for: PrivatePersistenceKey.scope(file.scope, generations: file.generations),
+            scopeBytes: scopeBytes, generationsBytes: generationsBytes, schema: schema, in: context)
+        guard case .artifactOwnership(let record)? = try readValidatedRecord(key: key, fingerprint: fingerprint,
+                  owner: .artifacts, scopeBytes: scopeBytes, generationsBytes: generationsBytes,
+                  expectedScopeRevision: revision, schema: schema, in: context),
+              record.file == file, !record.retired || alreadyRetained,
+              recovery.ownerBindings.contains(where: {
+                  $0.holder == .artifacts && $0.sourceRecordDigest == fingerprint && $0.identity == physical
+              }) else { throw AppManagementRepositoryFailure.make(.unavailable, scope: file.scope) }
+        let matches: Bool
+        switch record.subject {
+        case .acquired(let artifact):
+            matches = artifact.id == hold.artifactID && artifact.manifestID == hold.manifestID
+        case .inspected(let manifest, let parent):
+            matches = parent.id == hold.artifactID && manifest.id == hold.manifestID
+        case .signed(let output, _, _):
+            matches = output.artifact.id == hold.artifactID && output.artifact.manifestID == hold.manifestID
+        case .download, .retention:
+            matches = false
+        }
+        guard matches else { throw AppManagementRepositoryFailure.make(.staleGeneration, scope: file.scope) }
+    }
+}
+
+extension PrivateStore {
+    private static func validateInstallationHoldArchive(
+        _ holds: [JournalInstalledArtifactHold]?, state: AppInstalledStateSnapshot?,
+        event: CommittedOperationEvent, scope: Scope
+    ) throws {
+        guard let holds else { return }
+        guard let state, event.owner == .appManagement, event.isTerminal,
+              state.operationID == event.operationID, state.scope == scope,
+              state.generations == event.generations, scope.appID == .installed(state.key),
+              holds.count <= 2, holds == holds.sorted(by: { $0.sortKey < $1.sortKey }),
+              Dictionary(grouping: holds, by: \.file.id).values.allSatisfy({ Set($0.map(\.file)).count == 1 }) else {
+            throw AppManagementRepositoryFailure.make(.integrityFailure, scope: scope)
+        }
+        let subjects = [state.currentRecord, state.lastKnownGoodRecord].compactMap { $0 }
+        guard subjects.filter({ $0.artifactID != nil }).allSatisfy({ subject in
+                  holds.filter { $0.artifactID == subject.artifactID && $0.manifestID == subject.manifestID }.count == 1
+              }),
+              holds.allSatisfy({ hold in
+                  hold.file.digest == hold.artifactID.digest.digest && hold.file.revision == 2
+                      && subjects.contains { $0.artifactID == hold.artifactID && $0.manifestID == hold.manifestID }
+              }) else { throw AppManagementRepositoryFailure.make(.integrityFailure, scope: scope) }
+    }
+
+    private func installedArtifactInventory(
+        partition: RecoveryPartition, view: ResourceRecoveryView, schema: StoreSchema
+    ) async throws -> (references: [RecoveryOwnerReference], issue: RecoveryInventoryIssue?) {
+        guard schema.version >= Self.appManagementWriterSchemaVersion else { return ([], nil) }
+        let scope = partition.scope
+        let installation = installationID
+        guard case .ready = readiness, openedSchema?.id == schema.id,
+              openedSchema?.version == schema.version, let context = writerContext else {
+            throw AppManagementRepositoryFailure.make(.unavailable, scope: scope)
+        }
+        try view.validate(at: clock.now())
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let result = try await context.perform { () throws -> ([RecoveryOwnerReference], RecoveryInventoryIssue?) in
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                guard revision == view.revision.value else {
+                    throw AppManagementRepositoryFailure.make(.staleGeneration, scope: scope)
+                }
+                return try Self.installedArtifactReferences(partition: partition, installation: installation,
+                    schema: schema, storeRevision: revision, context: context)
+            }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    private static func installedArtifactReferences(
+        partition: RecoveryPartition, installation: InstallationID, schema: StoreSchema, storeRevision: UInt64,
+        context: NSManagedObjectContext
+    ) throws -> ([RecoveryOwnerReference], RecoveryInventoryIssue?) {
+        let scope = partition.scope
+        // A legacy row has no physical key. Search only records capable of protecting this exact
+        // M08 partition and mark that coverage incomplete until exact evidence exists.
+        func compatible(_ holder: Scope) -> Bool {
+            holder.installationID == scope.installationID
+                && (scope.accountID == nil || holder.accountID == scope.accountID)
+                && (scope.teamID == nil || holder.teamID == scope.teamID)
+                && (scope.deviceID == nil || holder.deviceID == scope.deviceID)
+                && (scope.appID == nil || holder.appID == scope.appID)
+                && (scope.sourceID == nil || holder.sourceID == scope.sourceID)
+        }
+        let current = try installedApplications(schema: schema, installation: installation, context: context)
+            .filter { compatible($0.record.scope) }
+        if Dictionary(grouping: current, by: { $0.record.key }).values.contains(where: { $0.count > 1 }) {
+            return ([], .conflicting)
+        }
+        let recovery = try readRecoveryRows(schema: schema, installationID: installation, revision: storeRevision, in: context)
+        let bindingGroups = Dictionary(grouping: recovery.ownerBindings.filter {
+            $0.holder == .appManagement && $0.identity.family == .artifactFiles
+        }, by: \.sourceRecordDigest)
+        let relevantBindingKeys = Set(bindingGroups.filter { _, bindings in
+            bindings.contains { $0.identity.scope == scope && $0.identity.rootID.map {
+                partition.storage == .files(rootID: $0)
+            } == true }
+        }.keys)
+        let currentByID = Dictionary(uniqueKeysWithValues: current.map { ($0.record.installedApplicationID, $0) })
+        let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        query.predicate = NSPredicate(format: "recordTypeCode == %d", JournalRecordKind.outbox.rawValue)
+        query.fetchLimit = Self.maximumConfigurationRows + 1
+        query.fetchBatchSize = RecoveryInventoryPage<RecoveryOwnerReference>.capacity
+        let rows = try context.fetch(query)
+        guard rows.count <= Self.maximumConfigurationRows else { return ([], .partial) }
+        var references = Set<RecoveryOwnerReference>()
+        var proven = Set<InstalledAppID>()
+        var coveredBindings = Set<String>()
+        var issue: RecoveryInventoryIssue?
+        for row in rows {
+            guard let key = row.value(forKey: "keyFingerprint") as? String else {
+                throw AppManagementRepositoryFailure.make(.integrityFailure, scope: scope)
+            }
+            let outbox = try validateJournalStorageRow(row, key: key, kind: .outbox, as: JournalStoredOutbox.self)
+            guard outbox.owner == OperationOwner.appManagement.rawValue, compatible(outbox.scope) else { continue }
+            let state = try JournalStorageCodec.installedState(from: outbox.installedState)
+            guard let state else { continue }
+            let subjects = [state.currentRecord, state.lastKnownGoodRecord].compactMap { $0 }
+            guard subjects.contains(where: { $0.artifactID != nil }) else { continue }
+            guard let holds = outbox.installationHolds else {
+                issue = .unknownOwner
+                continue
+            }
+            let event = try JournalStorageCodec.committedEvent(from: outbox.committedEvent)
+            try validateInstallationHoldArchive(holds, state: state, event: event, scope: outbox.scope)
+            guard key == JournalStorageCodec.outboxKey(outbox.operationID, outbox.revision),
+                  event.operationID == outbox.operationID, event.committedRevision == outbox.revision,
+                  event.terminalSnapshot?.scope == outbox.scope, event.generations == outbox.generations,
+                  let rowRevision = parseRevision(row.value(forKey: "recordRevision")),
+                  rowRevision > 0, rowRevision <= storeRevision else {
+                throw AppManagementRepositoryFailure.make(.integrityFailure, scope: scope)
+            }
+            let mapped = bindingGroups[key, default: []]
+            guard mapped.count == Set(holds.map(\.file)).count else {
+                issue = .unknownOwner
+                continue
+            }
+            let committed = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: outbox.scope,
+                                               generations: outbox.generations, value: rowRevision)
+            for hold in holds {
+                let resource = try hold.resource()
+                let physical = try RecoveryPhysicalResourceIdentity.from(resource)
+                guard mapped.contains(where: {
+                    $0.identity == physical && $0.sourceRevision == rowRevision
+                        && $0.operation.operationID == event.operationID && $0.operation.attemptID == event.attemptID
+                }), let subject = subjects.first(where: { $0.artifactID == hold.artifactID && $0.manifestID == hold.manifestID }) else {
+                    issue = .unknownOwner
+                    continue
+                }
+                let id = subject.installedApplicationID
+                let sourceKey = StoreRecordKey.installedApplication(id)
+                let currentRecord = currentByID[id]?.record
+                if currentRecord?.artifactID == hold.artifactID && currentRecord?.manifestID == hold.manifestID {
+                    proven.insert(id)
+                }
+                guard resource.key.partition == partition else { continue }
+                let live = currentRecord == state.currentRecord && state.currentRecord != nil
+                references.insert(try RecoveryOwnerReference(resource: resource, holder: .appManagement,
+                    source: live ? .committed(sourceKey) : .retained(sourceKey), committedRevision: committed))
+            }
+            coveredBindings.insert(key)
+        }
+        if !relevantBindingKeys.isSubset(of: coveredBindings)
+            || current.contains(where: { $0.record.artifactID != nil && !proven.contains($0.record.installedApplicationID) }) {
+            issue = .unknownOwner
+        }
+        if Dictionary(grouping: references, by: { $0.resource.key }).values.contains(where: {
+            Set($0.map(\.resource)).count > 1
+        }) { issue = .conflicting }
+        return (Array(references), issue)
+    }
+}
+
+extension PrivateStore {
+    func readAppInstallationOutcome(
+        _ event: CommittedOperationEvent, state: AppInstalledStateSnapshot, at observed: StoreRevision, schema: StoreSchema
+    ) async throws -> JournalReceipt? {
+        guard let terminal = event.terminalSnapshot, event.owner == .appManagement,
+              case .ready = readiness, openedSchema?.id == schema.id,
+              openedSchema?.version == schema.version, let context = writerContext else {
+            throw AppManagementRepositoryFailure.make(.unavailable, scope: state.scope)
+        }
+        let installation = installationID
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let result = try await context.perform { () throws -> JournalReceipt? in
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                guard revision == observed.value else {
+                    throw AppManagementRepositoryFailure.make(.staleGeneration, scope: terminal.scope)
+                }
+                let key = JournalStorageCodec.outboxKey(event.operationID, event.committedRevision)
+                guard let outbox = try Self.fetchJournalRecord(key: key, kind: .outbox,
+                    as: JournalStoredOutbox.self, context: context) else { return nil }
+                guard outbox.owner == OperationOwner.appManagement.rawValue, outbox.scope == terminal.scope,
+                      outbox.generations == terminal.generations, outbox.operationID == event.operationID,
+                      outbox.revision == event.committedRevision,
+                      try JournalStorageCodec.committedEvent(from: outbox.committedEvent) == event,
+                      try JournalStorageCodec.installedState(from: outbox.installedState) == state,
+                      let holds = outbox.installationHolds else {
+                    throw AppManagementRepositoryFailure.make(.staleGeneration, scope: terminal.scope)
+                }
+                try Self.validateInstallationHoldArchive(holds, state: state, event: event, scope: terminal.scope)
+                let scopeBytes = try PrivatePersistenceKey.encode(terminal.scope)
+                let generationsBytes = try PrivatePersistenceKey.encode(terminal.generations)
+                let value = try Self.currentRevision(for: PrivatePersistenceKey.scope(terminal.scope, generations: terminal.generations),
+                    scopeBytes: scopeBytes, generationsBytes: generationsBytes, schema: schema, in: context)
+                let scoped = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: terminal.scope,
+                                               generations: terminal.generations, value: value)
+                return try JournalReceipt(command: .commitOutcome(event: event, installedState: state), owner: .appManagement,
+                                          revision: scoped, outcome: .outcomeCommitted(event, installedState: state))
+            }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            throw error
+        }
     }
 }
