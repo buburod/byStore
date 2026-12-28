@@ -15509,16 +15509,17 @@ private struct PrivateInstalledExtensionPayload: Codable, Sendable {
     let effectiveBundleID: EffectiveBundleID
     let profileID: ProfileID?
     let appGroups: [AccountTeamResourceKey]
+    let version: String?
     init(_ value: InstalledExtensionRecord) {
         path = value.path.rawValue; parentPath = value.parentPath.rawValue
         originalBundleID = value.originalBundleID; effectiveBundleID = value.effectiveBundleID
-        profileID = value.profileID; appGroups = value.appGroups
+        profileID = value.profileID; appGroups = value.appGroups; version = value.version
     }
     func reconstruct() throws -> InstalledExtensionRecord {
         try InstalledExtensionRecord(
             path: BundleRelativePath(rawValue: path), parentPath: BundleRelativePath(rawValue: parentPath),
             originalBundleID: originalBundleID, effectiveBundleID: effectiveBundleID,
-            profileID: profileID, appGroups: appGroups
+            profileID: profileID, appGroups: appGroups, version: version
         )
     }
 }
@@ -21165,8 +21166,8 @@ extension PrivateStore {
                 guard let previous, record.signer == previous.signer, record.artifactID == previous.artifactID,
                       record.manifestID == previous.manifestID, record.releaseID == previous.releaseID,
                       record.mainBundlePath == previous.mainBundlePath,
-                      record.extensions == previous.extensions, record.appGroups == previous.appGroups,
-                      record.version == previous.version, record.build == previous.build,
+                      preservesExtensionsDuringProfileRefresh(record, previous: previous, operation: terminal, observedAt: state.observedAt),
+                      record.appGroups == previous.appGroups, record.version == previous.version, record.build == previous.build,
                       record.installedAt == previous.installedAt else { throw failure(.userRejected) }
             }
         }
@@ -21233,6 +21234,35 @@ extension PrivateStore {
             try replaceRecoveryBindings(for: outboxKey, holder: .appManagement, identities: Array(identities),
                 sourceScope: scope, sourceGenerations: generations, operation: operation, revision: nextScopeRevision,
                 keepSuperseded: true, in: context)
+        }
+    }
+
+    private static func preservesExtensionsDuringProfileRefresh(
+        _ record: InstalledApplicationRecord, previous: InstalledApplicationRecord,
+        operation: OperationSnapshot, observedAt: Date
+    ) -> Bool {
+        guard record.extensions.count == previous.extensions.count else { return false }
+        return zip(record.extensions, previous.extensions).allSatisfy { current, old in
+            guard current.path == old.path, current.parentPath == old.parentPath,
+                  current.originalBundleID == old.originalBundleID, current.effectiveBundleID == old.effectiveBundleID,
+                  current.appGroups == old.appGroups, current.version == old.version else { return false }
+            if current.profileID == old.profileID { return true }
+            guard let profile = current.profileID, let signer = record.signer,
+                  let binding = record.profileBindings.first(where: { $0.target.path == current.path }),
+                  binding.profileID == profile, binding.identity.identityID == signer.identityID,
+                  binding.identity.signingKey == signer.signingKey else { return false }
+
+            // Only independent outcome evidence for this exact slot and new profile can
+            // replace the extension assignment on the profile-only path.
+            return operation.effects.contains { effect in
+                guard effect.intent.kind == .profileMutation, effect.status == .observed, effect.certainty == .confirmed,
+                      operation.completion?.observedEffectIDs.contains(effect.intent.effectID) == true,
+                      let receipt = effect.observation, receipt.observedAt <= observedAt,
+                      (receipt.evidence.level == .independentlyObserved || receipt.evidence.level == .cryptographicallyVerified) else {
+                    return false
+                }
+                return receipt.subjectIDs.contains(.installedApplication(record.key)) && receipt.subjectIDs.contains(.profile(profile))
+            }
         }
     }
 

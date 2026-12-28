@@ -1083,8 +1083,12 @@ public struct InstalledProfileBinding: Hashable, Sendable, CustomStringConvertib
         certificateID: CertificateID,
         revision: ProfileAssignmentRevision
     ) throws {
+        // A distinct extension uses its parent's natural slot. The installed record
+        // verifies the exact target path and identifiers when it accepts the binding.
+        let belongsToSlot = application.effectiveBundleID == target.effectiveBundleID
+            || (target.kind == .appExtension && scope.scope.appID == .installed(application))
         guard let team = accountTeam(for: scope),
-              application.effectiveBundleID == target.effectiveBundleID,
+              belongsToSlot,
               identity.signingKey.accountTeam == team,
               identity.signingKey.certificateID == certificateID else {
             throw ProvisioningContractFailure.stale(scope: scope.scope)

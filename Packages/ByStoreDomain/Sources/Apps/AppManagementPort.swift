@@ -338,6 +338,7 @@ public struct InstalledExtensionRecord: Hashable, Sendable, CustomStringConverti
     public let effectiveBundleID: EffectiveBundleID
     public let profileID: ProfileID?
     public let appGroups: [AccountTeamResourceKey]
+    public let version: String?
 
     public init(
         path: BundleRelativePath,
@@ -345,12 +346,14 @@ public struct InstalledExtensionRecord: Hashable, Sendable, CustomStringConverti
         originalBundleID: OriginalBundleID,
         effectiveBundleID: EffectiveBundleID,
         profileID: ProfileID? = nil,
-        appGroups: [AccountTeamResourceKey] = []
+        appGroups: [AccountTeamResourceKey] = [],
+        version: String? = nil
     ) throws {
         guard path.rawValue.hasPrefix(parentPath.rawValue + "/PlugIns/"),
               path.rawValue.hasSuffix(".appex"),
               appManagementBundleIDIsValid(originalBundleID.rawValue),
               appManagementBundleIDIsValid(effectiveBundleID.rawValue),
+              version.map({ appManagementTextIsValid($0, maximumUTF8Count: 128) }) ?? true,
               appGroups.count <= 128,
               Set(appGroups).count == appGroups.count,
               appGroups.allSatisfy({ $0.kind == .appGroup }) else {
@@ -362,6 +365,7 @@ public struct InstalledExtensionRecord: Hashable, Sendable, CustomStringConverti
         self.effectiveBundleID = effectiveBundleID
         self.profileID = profileID
         self.appGroups = appGroups.sorted { $0.resourceID.rawValue < $1.resourceID.rawValue }
+        self.version = version
     }
 
     public var description: String { "InstalledExtensionRecord(<redacted>)" }
@@ -452,10 +456,25 @@ public struct InstalledApplicationRecord: Hashable, Sendable, CustomStringConver
         activity: InstalledApplicationActivity,
         evidence: RedactedEvidence
     ) throws {
-        let knownPaths = Set(extensions.map(\.path))
         let profilePaths = profileBindings.map { $0.target.path }
         let accountTeam = scope.accountID.flatMap { account in
             scope.teamID.map { AccountTeamKey(accountID: account, appleTeamID: $0) }
+        }
+        func hasExactProfileTarget(_ binding: InstalledProfileBinding) -> Bool {
+            if case .installed(let scopedApplication) = binding.scope.scope.appID, scopedApplication != key {
+                return false
+            }
+            let target = binding.target
+            switch target.kind {
+            case .application:
+                return target.path == mainBundlePath && target.originalBundleID == originalMainBundleID
+                    && target.effectiveBundleID == key.effectiveBundleID
+            case .appExtension:
+                guard let installed = extensions.first(where: { $0.path == target.path }) else { return false }
+                return target.parentPath == installed.parentPath && target.originalBundleID == installed.originalBundleID
+                    && target.effectiveBundleID == installed.effectiveBundleID
+                    && (installed.profileID.map { $0 == binding.profileID } ?? true)
+            }
         }
         guard key.deviceID == scope.deviceID,
               scope.appID == .installed(key),
@@ -479,9 +498,9 @@ public struct InstalledApplicationRecord: Hashable, Sendable, CustomStringConver
               }),
               profileBindings.count <= Self.maximumProfiles,
               Set(profilePaths).count == profilePaths.count,
-              profilePaths.allSatisfy({ $0 == mainBundlePath || knownPaths.contains($0) }),
               profileBindings.allSatisfy({
-                  $0.application == key
+                  hasExactProfileTarget($0)
+                      && $0.application == key
                       && $0.scope.scope.installationID == scope.installationID
                       && $0.scope.scope.accountID == scope.accountID
                       && $0.scope.scope.teamID == scope.teamID
