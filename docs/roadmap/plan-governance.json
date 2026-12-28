@@ -459184,6 +459184,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-jit-0004-t07-p219-scoped-40ad525bbc5d": {
+      "kind": "execution",
+      "owner": "BST-JIT-0004",
+      "result": "PASS",
+      "revision": "8caa6d4b83d6c2b2f2cb4f806dbdcf39eb58bb72a759397d53f3df3ec85a3cb4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0004",
+      "evidence_id": "BST-JIT-0004-T07-P219-SCOPED-40AD525BBC5D",
+      "method": "Current-source host tests use the actual private M17 journal and a deterministic transport, with pinned request compatibility and exact lifecycle, rejection and readback assertions.",
+      "observation": "Current exact test scope passed. BSTJIT0004Tests (8 passed). Explicit HTTPS selection, scoped one-use legacy consent, wrong device and stale context, journal reopen, status, false-positive text, invalid replies, no redispatch, deadline, cancellation, storage failure, and independent verification. Pre-fix host readback showed a refused plaintext dispatch left a created attempt. Known pre-dispatch refusal now commits a terminal failure without an external effect.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "5883d6488b8be2aeeb65951cebfd0b28d4ae4e651cc00d93dcf3e4c99d736856",
+        "Tests/Integration/BSTJIT0004Tests.swift": "379c0edb995d4893424fe32b72b4517ceb14c918bf5f49da93213d762107ebb6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0004/T07",
+          "scope": "4e16aff76fcfe55779b4b4bcc0c4f478603afb83a48aac275774ed5d2f6a469b",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0004-t12-p219-scoped-40ad525bbc5d": {
+      "kind": "execution",
+      "owner": "BST-JIT-0004",
+      "result": "PASS",
+      "revision": "8caa6d4b83d6c2b2f2cb4f806dbdcf39eb58bb72a759397d53f3df3ec85a3cb4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0004",
+      "evidence_id": "BST-JIT-0004-T12-P219-SCOPED-40AD525BBC5D",
+      "method": "Current-source host tests use the actual private M17 journal and a deterministic transport, with pinned request compatibility and exact lifecycle, rejection and readback assertions.",
+      "observation": "Current exact test scope passed. BSTJIT0004Tests (8 passed). Explicit HTTPS selection, scoped one-use legacy consent, wrong device and stale context, journal reopen, status, false-positive text, invalid replies, no redispatch, deadline, cancellation, storage failure, and independent verification. Pre-fix host readback showed a refused plaintext dispatch left a created attempt. Known pre-dispatch refusal now commits a terminal failure without an external effect.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "5883d6488b8be2aeeb65951cebfd0b28d4ae4e651cc00d93dcf3e4c99d736856",
+        "Tests/Integration/BSTJIT0004Tests.swift": "379c0edb995d4893424fe32b72b4517ceb14c918bf5f49da93213d762107ebb6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0004/T12",
+          "scope": "9fe5c2911dbe08b6aa4432533aea44662b04ad14c1ca57fa4fdd583b941931de",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0004-t15-p219-scoped-40ad525bbc5d": {
+      "kind": "execution",
+      "owner": "BST-JIT-0004",
+      "result": "PASS",
+      "revision": "8caa6d4b83d6c2b2f2cb4f806dbdcf39eb58bb72a759397d53f3df3ec85a3cb4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0004",
+      "evidence_id": "BST-JIT-0004-T15-P219-SCOPED-40AD525BBC5D",
+      "method": "Current-source host tests use the actual private M17 journal and a deterministic transport, with pinned request compatibility and exact lifecycle, rejection and readback assertions.",
+      "observation": "Current exact test scope passed. BSTJIT0004Tests (8 passed). Explicit HTTPS selection, scoped one-use legacy consent, wrong device and stale context, journal reopen, status, false-positive text, invalid replies, no redispatch, deadline, cancellation, storage failure, and independent verification. Pre-fix host readback showed a refused plaintext dispatch left a created attempt. Known pre-dispatch refusal now commits a terminal failure without an external effect.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "5883d6488b8be2aeeb65951cebfd0b28d4ae4e651cc00d93dcf3e4c99d736856",
+        "Tests/Integration/BSTJIT0004Tests.swift": "379c0edb995d4893424fe32b72b4517ceb14c918bf5f49da93213d762107ebb6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0004/T15",
+          "scope": "0a1dca7f880c4ea56a6273669dce65c2802f80905a688c24e8151480527d3abf",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
