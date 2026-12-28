@@ -135,6 +135,7 @@
 		F207A0000000000000000003 /* ContainerCopyEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F207A0000000000000000001 /* ContainerCopyEngine.swift */; };
 		F209A0000000000000000002 /* BackupCallbackAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F209A0000000000000000001 /* BackupCallbackAdapter.swift */; };
 		F209A0000000000000000004 /* BSTBAK0006Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F209A0000000000000000003 /* BSTBAK0006Tests.swift */; };
+		F214A0000000000000000002 /* BSTBAK0015Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F214A0000000000000000001 /* BSTBAK0015Tests.swift */; };
 		F207A0000000000000000005 /* BSTBAK0020Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F207A0000000000000000004 /* BSTBAK0020Tests.swift */; };
 		EA3071DE5ED32CF0553A6219 /* ByStoreInfrastructure in Frameworks */ = {isa = PBXBuildFile; productRef = 2D8DFDD7E5E233391A6E39D7 /* ByStoreInfrastructure */; };
 		F40B28E6F07379E6DF57DBCD /* ByStoreWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = C0E6156C58E32D12055CC40E /* ByStoreWidgetShared */; };
@@ -354,6 +355,7 @@
 		F207A0000000000000000001 /* ContainerCopyEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContainerCopyEngine.swift; sourceTree = "<group>"; };
 		F209A0000000000000000001 /* BackupCallbackAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCallbackAdapter.swift; sourceTree = "<group>"; };
 		F209A0000000000000000003 /* BSTBAK0006Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTBAK0006Tests.swift; sourceTree = "<group>"; };
+		F214A0000000000000000001 /* BSTBAK0015Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTBAK0015Tests.swift; sourceTree = "<group>"; };
 		F207A0000000000000000004 /* BSTBAK0020Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSTBAK0020Tests.swift; sourceTree = "<group>"; };
 		B8D67A9F1D1B7A68E0F8BE06 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		DC089D6F5F6CA96172896259 /* Base.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
@@ -590,6 +592,7 @@
 				F205A0200000000000000004 /* BSTBAK0002Tests.swift */,
 				F206A0000000000000000004 /* BSTBAK0003Tests.swift */,
 				F209A0000000000000000003 /* BSTBAK0006Tests.swift */,
+				F214A0000000000000000001 /* BSTBAK0015Tests.swift */,
 				F207A0000000000000000004 /* BSTBAK0020Tests.swift */,
 				F205A0300000000000000004 /* BSTACC0001Tests.swift */,
 				F198A0200000000000000004 /* BSTOPS0008Tests.swift */,
@@ -1127,6 +1130,7 @@
 				F206A0000000000000000003 /* HelperRequestRouter.swift in Sources */,
 				F207A0000000000000000003 /* ContainerCopyEngine.swift in Sources */,
 				F209A0000000000000000004 /* BSTBAK0006Tests.swift in Sources */,
+				F214A0000000000000000002 /* BSTBAK0015Tests.swift in Sources */,
 				F207A0000000000000000005 /* BSTBAK0020Tests.swift in Sources */,
 				F205A0300000000000000002 /* BSTACC0001Tests.swift in Sources */,
 				F198A0200000000000000002 /* BSTOPS0008Tests.swift in Sources */,
