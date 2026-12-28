@@ -465790,6 +465790,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ntf-0005-t13-p231-scoped-702cf06240f9": {
+      "kind": "execution",
+      "owner": "BST-NTF-0005",
+      "result": "PASS",
+      "revision": "1e7e6458b2273c0dac98b6630822ae9055593ec6224699cd79707c958c583bf0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0005",
+      "evidence_id": "BST-NTF-0005-T13-P231-SCOPED-702CF06240F9",
+      "method": "M15 and P14 tests with the existing immutable notification request, projection and receipt contracts and deterministic owner and system fixtures. Includes exact submitted effects, scoped readback and replay.",
+      "observation": "Current exact test scope passed. BSTNTF0005Tests (12 passed). 24h, 6h and expiry offsets, exact future boundaries, clock changes, replacement, independent scope preservation, absent host, permission revocation, stale or mismatched records, lost callback, missing removal evidence, deadline, cancellation and redaction.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/NotificationScheduleAdapter.swift": "ccc8ce0c05a81348a83fb4e6b6ab7a0d91793cfa9ef28c7f6e74a54151b93f32",
+        "Packages/ByStoreWorkflows/Sources/Notifications/ExpirationWarningMilestones.swift": "ee7e1f5712e67d94ab4e387349d68e4f7e6d140f59f8e4bc5701cb49ee796fd2",
+        "Tests/Integration/BSTNTF0005Tests.swift": "a309b3602c020860724b4be1eccbe44289ec11210306db51f9bce33416a918cb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0005/T13",
+          "scope": "16083bdf19c39bb4e4467cb44200fe9d12e7245a63bc719a727fe8fceaa2f6a8",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0005-t14-p231-scoped-702cf06240f9": {
+      "kind": "execution",
+      "owner": "BST-NTF-0005",
+      "result": "PASS",
+      "revision": "1e7e6458b2273c0dac98b6630822ae9055593ec6224699cd79707c958c583bf0",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0005",
+      "evidence_id": "BST-NTF-0005-T14-P231-SCOPED-702CF06240F9",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTNTF0005Tests (12 passed). 24h, 6h and expiry offsets, exact future boundaries, clock changes, replacement, independent scope preservation, absent host, permission revocation, stale or mismatched records, lost callback, missing removal evidence, deadline, cancellation and redaction.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/NotificationScheduleAdapter.swift": "ccc8ce0c05a81348a83fb4e6b6ab7a0d91793cfa9ef28c7f6e74a54151b93f32",
+        "Packages/ByStoreWorkflows/Sources/Notifications/ExpirationWarningMilestones.swift": "ee7e1f5712e67d94ab4e387349d68e4f7e6d140f59f8e4bc5701cb49ee796fd2",
+        "Tests/Integration/BSTNTF0005Tests.swift": "a309b3602c020860724b4be1eccbe44289ec11210306db51f9bce33416a918cb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0005/T14",
+          "scope": "012bf8dae6e98775dc0b3d8f3b4a32cda14ad7578334266a52c7f29492ee832f",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0005-t15-p231-scoped-702cf06240f9": {
+      "kind": "execution",
+      "owner": "BST-NTF-0005",
+      "result": "PASS",
+      "revision": "1e7e6458b2273c0dac98b6630822ae9055593ec6224699cd79707c958c583bf0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0005",
+      "evidence_id": "BST-NTF-0005-T15-P231-SCOPED-702CF06240F9",
+      "method": "M15 and P14 tests with the existing immutable notification request, projection and receipt contracts and deterministic owner and system fixtures. Includes exact submitted effects, scoped readback and replay.",
+      "observation": "Current exact test scope passed. BSTNTF0005Tests (12 passed). 24h, 6h and expiry offsets, exact future boundaries, clock changes, replacement, independent scope preservation, absent host, permission revocation, stale or mismatched records, lost callback, missing removal evidence, deadline, cancellation and redaction.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/NotificationScheduleAdapter.swift": "ccc8ce0c05a81348a83fb4e6b6ab7a0d91793cfa9ef28c7f6e74a54151b93f32",
+        "Packages/ByStoreWorkflows/Sources/Notifications/ExpirationWarningMilestones.swift": "ee7e1f5712e67d94ab4e387349d68e4f7e6d140f59f8e4bc5701cb49ee796fd2",
+        "Tests/Integration/BSTNTF0005Tests.swift": "a309b3602c020860724b4be1eccbe44289ec11210306db51f9bce33416a918cb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0005/T15",
+          "scope": "2ebb23c6d5d9d37bfa7f813eb474aa8d304fc6f430544a2a27bb6049023fb278",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
