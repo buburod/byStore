@@ -719,6 +719,8 @@ private struct Fixture {
                 selectedRoute = .installedApplication(binding.installedApplicationID)
             case .catalogApplication(_, let applicationID, _):
                 selectedRoute = .catalogApplication(applicationID)
+            case .catalogNews:
+                selectedRoute = .none
             case .device:
                 selectedRoute = .notificationSettings
             case .operation(let identity):

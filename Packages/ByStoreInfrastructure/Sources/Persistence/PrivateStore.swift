@@ -16913,10 +16913,16 @@ private struct PrivateNotificationSubjectPayload: Codable, Sendable {
     let catalogSourceID: SourceID?
     let catalogApplicationID: SourceAppID?
     let catalogRevision: PrivateNotificationRevisionPayload?
+    let article: ByStoreDomain.SHA256Digest?
     let deviceID: DeviceID?
     let operation: OperationIdentity?
 
     init(_ value: NotificationSubjectReference) {
+        if case .catalogNews(_, let digest) = value {
+            article = digest
+        } else {
+            article = nil
+        }
         switch value {
         case .installedApplication(let binding):
             kind = "installedApplication"; installed = PrivateNotificationBindingPayload(binding)
@@ -16924,6 +16930,10 @@ private struct PrivateNotificationSubjectPayload: Codable, Sendable {
         case .catalogApplication(let sourceID, let applicationID, let revision):
             kind = "catalogApplication"; installed = nil; catalogSourceID = sourceID
             catalogApplicationID = applicationID; catalogRevision = PrivateNotificationRevisionPayload(revision)
+            deviceID = nil; operation = nil
+        case .catalogNews(let revision, _):
+            kind = "catalogNews"; installed = nil; catalogSourceID = revision.sourceID
+            catalogApplicationID = nil; catalogRevision = PrivateNotificationRevisionPayload(revision)
             deviceID = nil; operation = nil
         case .device(let value):
             kind = "device"; installed = nil; catalogSourceID = nil; catalogApplicationID = nil
@@ -16934,7 +16944,7 @@ private struct PrivateNotificationSubjectPayload: Codable, Sendable {
         }
     }
 
-    private enum Keys: String, CaseIterable { case kind, installed, catalogSourceID, catalogApplicationID, catalogRevision, deviceID, operation }
+    private enum Keys: String, CaseIterable { case kind, installed, catalogSourceID, catalogApplicationID, catalogRevision, article, deviceID, operation }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: PrivateStoreCodingKey.self)
@@ -16944,12 +16954,14 @@ private struct PrivateNotificationSubjectPayload: Codable, Sendable {
         catalogSourceID = try container.decodeIfPresent(SourceID.self, forKey: PrivateStoreCodingKey("catalogSourceID"))
         catalogApplicationID = try container.decodeIfPresent(SourceAppID.self, forKey: PrivateStoreCodingKey("catalogApplicationID"))
         catalogRevision = try container.decodeIfPresent(PrivateNotificationRevisionPayload.self, forKey: PrivateStoreCodingKey("catalogRevision"))
+        article = try container.decodeIfPresent(ByStoreDomain.SHA256Digest.self, forKey: PrivateStoreCodingKey("article"))
         deviceID = try container.decodeIfPresent(DeviceID.self, forKey: PrivateStoreCodingKey("deviceID"))
         operation = try container.decodeIfPresent(OperationIdentity.self, forKey: PrivateStoreCodingKey("operation"))
         _ = try reconstruct()
     }
 
     func reconstruct() throws -> NotificationSubjectReference {
+        guard kind == "catalogNews" || article == nil else { throw Self.invalid() }
         switch kind {
         case "installedApplication":
             guard let installed, catalogSourceID == nil, catalogApplicationID == nil, catalogRevision == nil, deviceID == nil, operation == nil else { throw Self.invalid() }
@@ -16958,6 +16970,11 @@ private struct PrivateNotificationSubjectPayload: Codable, Sendable {
             guard installed == nil, let catalogSourceID, let catalogApplicationID, let catalogRevision, deviceID == nil, operation == nil,
                   catalogRevision.sourceID == catalogSourceID else { throw Self.invalid() }
             return .catalogApplication(sourceID: catalogSourceID, applicationID: catalogApplicationID, revision: catalogRevision.reconstruct())
+        case "catalogNews":
+            guard installed == nil, let catalogSourceID, catalogApplicationID == nil, let catalogRevision,
+                  let article, deviceID == nil, operation == nil,
+                  catalogRevision.sourceID == catalogSourceID else { throw Self.invalid() }
+            return .catalogNews(revision: catalogRevision.reconstruct(), article: article)
         case "device":
             guard installed == nil, catalogSourceID == nil, catalogApplicationID == nil, catalogRevision == nil, let deviceID, operation == nil else { throw Self.invalid() }
             return .device(deviceID)
@@ -16975,6 +16992,7 @@ private struct PrivateNotificationSubjectPayload: Codable, Sendable {
         try container.encodeIfPresent(catalogSourceID, forKey: PrivateStoreCodingKey("catalogSourceID"))
         try container.encodeIfPresent(catalogApplicationID, forKey: PrivateStoreCodingKey("catalogApplicationID"))
         try container.encodeIfPresent(catalogRevision, forKey: PrivateStoreCodingKey("catalogRevision"))
+        try container.encodeIfPresent(article, forKey: PrivateStoreCodingKey("article"))
         try container.encodeIfPresent(deviceID, forKey: PrivateStoreCodingKey("deviceID"))
         try container.encodeIfPresent(operation, forKey: PrivateStoreCodingKey("operation"))
     }

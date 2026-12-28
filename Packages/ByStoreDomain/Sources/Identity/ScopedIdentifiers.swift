@@ -516,6 +516,7 @@ public enum NotificationSubjectID: Hashable, Codable, Sendable {
     case installedApplication(InstalledAppID)
     case source(SourceID)
     case sourceApplication(SourceAppID)
+    case catalogNews(sourceID: SourceID, article: SHA256Digest)
     case operation(OperationID)
     case backup(BackupRecordID)
     case signingIdentity(IdentityID)

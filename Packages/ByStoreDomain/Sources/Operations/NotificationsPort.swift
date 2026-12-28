@@ -345,6 +345,7 @@ public struct NotificationScheduleConstraints: Hashable, Sendable {
 public enum NotificationSubjectReference: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case installedApplication(InstalledApplicationRevisionBinding)
     case catalogApplication(sourceID: SourceID, applicationID: SourceAppID, revision: CatalogRevision)
+    case catalogNews(revision: CatalogRevision, article: SHA256Digest)
     case device(DeviceID)
     case operation(OperationIdentity)
 
@@ -354,6 +355,8 @@ public enum NotificationSubjectReference: Hashable, Sendable, CustomStringConver
             .installedApplication(binding.installedApplicationID)
         case .catalogApplication(_, let applicationID, _):
             .sourceApplication(applicationID)
+        case .catalogNews(let revision, let article):
+            .catalogNews(sourceID: revision.sourceID, article: article)
         case .device(let deviceID):
             .device(deviceID)
         case .operation(let identity):
@@ -374,6 +377,9 @@ public enum NotificationSubjectReference: Hashable, Sendable, CustomStringConver
                 return key.sourceID == sourceID
             }
             return true
+        case .catalogNews(let revision, _):
+            return context.scope.appID == nil && context.scope.sourceID == revision.sourceID
+                && context.sourceGeneration == revision.sourceGeneration
         case .device(let deviceID):
             return context.scope.deviceID == deviceID
         case .operation:
@@ -477,7 +483,8 @@ public struct NotificationRequest: Hashable, Sendable, CustomStringConvertible, 
         switch (category, subject) {
         case (.expirationWarning, .installedApplication(_)):
             return true
-        case (.catalogUpdate, .sourceApplication(_)), (.catalogNews, .sourceApplication(_)):
+        case (.catalogUpdate, .sourceApplication(_)), (.catalogNews, .sourceApplication(_)),
+             (.catalogNews, .catalogNews(_, _)):
             return true
         case (.operationOutcome, .operation(_)):
             return true
@@ -520,6 +527,7 @@ public enum NotificationOperationOutcome: String, CaseIterable, Hashable, Sendab
 public enum NotificationCommittedEvent: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case installedApplication(InstalledApplicationRevisionBinding)
     case catalog(sourceID: SourceID, applicationID: SourceAppID, revision: CatalogRevision)
+    case catalogNews(revision: CatalogRevision, article: SHA256Digest)
     case operation(
         identity: OperationIdentity,
         kind: OperationKind,
@@ -624,6 +632,10 @@ public struct NotificationEvent: Hashable, Sendable, CustomStringConvertible, Cu
                         applicationID: applicationID,
                         revision: revision
                     )
+            }
+        case .catalogNews(let revision, let article):
+            return requests.allSatisfy {
+                $0.kind == .catalogNews && $0.subject == .catalogNews(revision: revision, article: article)
             }
         case .operation(let identity, _, let outcome, let receipt):
             guard receipt.operationID == identity.operationID,
@@ -863,7 +875,8 @@ public struct NotificationScheduleReceipt: Hashable, Sendable, CustomStringConve
 
     private func itemsMatch(_ requests: [NotificationRequest]) -> Bool {
         let requestKeys = Dictionary(uniqueKeysWithValues: requests.map { ($0.id, $0.idempotencyKey) })
-        return items.allSatisfy { requestKeys[$0.notificationID] == $0.idempotencyKey }
+        return items.count == requestKeys.count
+            && items.allSatisfy { requestKeys[$0.notificationID] == $0.idempotencyKey }
     }
 
     public var description: String { "NotificationScheduleReceipt(<redacted>)" }
