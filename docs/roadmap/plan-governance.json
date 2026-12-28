@@ -458872,6 +458872,84 @@
           "generation": 31
         }
       ]
+    },
+    "bst-bak-0017-t05-p215-scoped-992781f99f5c": {
+      "kind": "execution",
+      "owner": "BST-BAK-0017",
+      "result": "PASS",
+      "revision": "115e2309070fc30d4561f4f8b4a029dec6019cd9b29ef91b6647ce1ae3c50599",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0017",
+      "evidence_id": "BST-BAK-0017-T05-P215-SCOPED-992781F99F5C",
+      "method": "Current macOS owner fixture and durable M17 preservation regressions.",
+      "observation": "Current exact test scope passed. BSTBAK0017Tests (4 passed). Both source placeholders remain unavailable, recorded zero dispatches, support cancellation, redact private contexts, and preserve the original store revision.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupSettingsPlaceholders.swift": "a05b019bfec4e67184ecd3fb36423547125ee5c52501106ab33d3c80429fd170",
+        "Tests/Integration/BSTBAK0017Tests.swift": "8e040ea374a9568561b729ae60374b39577ee213a093f2560aa03885af108e9e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0017/T05",
+          "scope": "60dd8cd099368c8acb1dfd3ebb16936eb93971cc9483016f4ef1c98c64ef4796",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0017-t11-p215-scoped-992781f99f5c": {
+      "kind": "execution",
+      "owner": "BST-BAK-0017",
+      "result": "PASS",
+      "revision": "115e2309070fc30d4561f4f8b4a029dec6019cd9b29ef91b6647ce1ae3c50599",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0017",
+      "evidence_id": "BST-BAK-0017-T11-P215-SCOPED-992781F99F5C",
+      "method": "Current macOS owner fixture and durable M17 preservation regressions.",
+      "observation": "Current exact test scope passed. BSTBAK0017Tests (4 passed). Both source placeholders remain unavailable, recorded zero dispatches, support cancellation, redact private contexts, and preserve the original store revision.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupSettingsPlaceholders.swift": "a05b019bfec4e67184ecd3fb36423547125ee5c52501106ab33d3c80429fd170",
+        "Tests/Integration/BSTBAK0017Tests.swift": "8e040ea374a9568561b729ae60374b39577ee213a093f2560aa03885af108e9e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0017/T11",
+          "scope": "fd09104c2b9d5463dbd380996ba879c78054e7b475b2b432cb3f5c940c15650d",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0017-t15-p215-scoped-992781f99f5c": {
+      "kind": "execution",
+      "owner": "BST-BAK-0017",
+      "result": "PASS",
+      "revision": "115e2309070fc30d4561f4f8b4a029dec6019cd9b29ef91b6647ce1ae3c50599",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0017",
+      "evidence_id": "BST-BAK-0017-T15-P215-SCOPED-992781F99F5C",
+      "method": "Current macOS owner fixture and durable M17 preservation regressions.",
+      "observation": "Current exact test scope passed. BSTBAK0017Tests (4 passed). Both source placeholders remain unavailable, recorded zero dispatches, support cancellation, redact private contexts, and preserve the original store revision.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupSettingsPlaceholders.swift": "a05b019bfec4e67184ecd3fb36423547125ee5c52501106ab33d3c80429fd170",
+        "Tests/Integration/BSTBAK0017Tests.swift": "8e040ea374a9568561b729ae60374b39577ee213a093f2560aa03885af108e9e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0017/T15",
+          "scope": "f261ed06837cf0b6c392d8ba32367556b7695813799a5edec6a426eecc649d7b",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
