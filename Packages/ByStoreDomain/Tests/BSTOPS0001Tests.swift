@@ -292,6 +292,66 @@ final class BSTOPS0001Tests: XCTestCase {
         }
     }
 
+    func testOperationSnapshotDiagnosticsRedactPrivateIdentity() throws {
+        let snapshot = try Fixture().snapshot(state: .running)
+        let descriptions = [String(describing: snapshot), String(reflecting: snapshot)]
+        for description in descriptions {
+            for id in [snapshot.scope.installationID.rawValue, snapshot.operationID.rawValue, snapshot.attemptID.rawValue] {
+                XCTAssertFalse(description.contains(id.uuidString))
+            }
+        }
+    }
+
+    func testInterruptedCancellationCanFinishAfterRestartWithoutExternalEffects() throws {
+        let fixture = try Fixture()
+        let running = fixture.snapshot(state: .running)
+        let cancelling = try reducer.reduce(running, fixture.event(running, .transition(to: .cancelling, evidence: .cancellationRequested)))
+        let interrupted = try reducer.reduce(cancelling, fixture.event(cancelling, .transition(to: .interrupted, evidence: .processRestarted)))
+        XCTAssertTrue(interrupted.cancellationRequested)
+
+        let cancelled = try reducer.reduce(
+            interrupted,
+            fixture.event(interrupted, .transition(to: .cancelled, evidence: .cancelledWithoutExternalEffects))
+        )
+        XCTAssertEqual(cancelled.state, .cancelled)
+        XCTAssertTrue(cancelled.cancellationRequested)
+        XCTAssertTrue(cancelled.effects.isEmpty)
+    }
+
+    func testCancellationAtSafeWaitOrAfterRequeueRetainsSettledEffects() throws {
+        let fixture = try Fixture()
+        let running = fixture.snapshot(state: .running)
+        let digest = try Fixture.digest(10)
+        let intent = fixture.intent(for: running, effect: 1, desiredDigest: digest, requiresObservation: true)
+        let submitted = try fixture.submit(intent, from: running)
+        let receipt = fixture.receipt(for: submitted, intent: intent, certainty: .confirmed)
+        let acknowledged = try reducer.reduce(
+            submitted,
+            fixture.event(submitted, .effectAcknowledged(receipt, attemptID: submitted.attemptID))
+        )
+        let observation = fixture.observation(for: acknowledged, intent: intent, expected: digest, actual: digest)
+        let observed = try reducer.reduce(
+            acknowledged,
+            fixture.event(acknowledged, .effectObserved(observation, attemptID: acknowledged.attemptID))
+        )
+        let waiting = try reducer.reduce(observed, fixture.event(observed, .transition(
+            to: .waitingPrerequisites, evidence: .safeBoundary(prerequisite: .deviceReadiness,
+                currentGenerations: observed.generations, at: fixture.now, pendingCallCount: 0)
+        )))
+        let queued = try reducer.reduce(waiting, fixture.event(waiting, .transition(
+            to: .queued, evidence: .prerequisiteResolved(.init(currentGenerations: waiting.generations, at: fixture.now))
+        )))
+        for snapshot in [waiting, queued] {
+            let cancelled = try reducer.reduce(
+                snapshot, fixture.event(snapshot, .transition(to: .cancelled, evidence: .cancellationRequested))
+            )
+            XCTAssertEqual(cancelled.state, .cancelled)
+            XCTAssertTrue(cancelled.cancellationRequested)
+            XCTAssertEqual(cancelled.effects, observed.effects)
+            XCTAssertNil(cancelled.waitingPrerequisite)
+        }
+    }
+
     func testRestartWithUncertainEffectRequiresRecoveryInsteadOfInterruption() throws {
         let fixture = try Fixture()
         let running = fixture.snapshot(state: .running)
@@ -566,6 +626,12 @@ final class BSTOPS0001Tests: XCTestCase {
         )
         XCTAssertEqual(succeeded.state, .succeeded)
         XCTAssertTrue(succeeded.cancellationRequested, "A committed result remains authoritative after cancellation was requested.")
+        let restored = try OperationSnapshot(restoring: succeeded.plan, attemptID: succeeded.attemptID,
+            revision: succeeded.revision, state: succeeded.state, phase: succeeded.phase, progress: succeeded.progress,
+            effects: succeeded.effects, cancellationRequested: succeeded.cancellationRequested, failure: succeeded.failure,
+            completion: succeeded.completion, waitingPrerequisite: succeeded.waitingPrerequisite,
+            recoveryReason: succeeded.recoveryReason, executionMode: succeeded.executionMode, retryOf: succeeded.retryOf)
+        XCTAssertEqual(restored, succeeded)
     }
 
     func testTerminalStatesAreImmutableAndRetryCreatesNewLinkedIdentity() throws {

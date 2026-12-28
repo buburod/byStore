@@ -424,6 +424,19 @@ public protocol OperationObservationPort: Sendable {
     func reconcile(_ id: OperationID) async throws -> RecoveryPlan
 }
 
+/// M11 observation and cancellation use the same M17 journal and committed event stream.
+@_spi(PrivateStore)
+public protocol AppOperationProgressJournalPort: Sendable {
+    func recoverySnapshot(
+        _ id: OperationID, scope: Scope, generations: ContextGenerations, deadline: MonotonicDeadline
+    ) async throws -> OperationSnapshot
+    func progressEvents(
+        _ id: OperationID, scope: Scope, generations: ContextGenerations, after: EventSequence,
+        deadline: MonotonicDeadline
+    ) async throws -> AsyncThrowingStream<CommittedOperationEvent, Error>
+    func commitCancellation(_ command: JournalCommand, deadline: MonotonicDeadline) async throws -> JournalReceipt
+}
+
 /// The M11 owner uses this seam to bind an approved foreground decision to the existing
 /// M17 journal. Approval and consumption must compare the exact committed operation.
 @_spi(PrivateStore)

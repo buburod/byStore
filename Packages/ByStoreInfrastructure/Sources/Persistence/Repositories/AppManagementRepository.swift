@@ -38,13 +38,14 @@ struct AppRecoveryPublication: Sendable {
 /// M11's local P08/P18 repository. The protected store remains the sole writer.
 /// Reads return metadata and observations. They cannot restore a session or authorize an effect.
 @_spi(PrivateStore)
-public struct AppManagementRepository: AppRecoveryJournalPort, Sendable {
+public struct AppManagementRepository: AppRecoveryJournalPort, AppOperationProgressJournalPort, Sendable {
     private let store: PrivateStore
     private let schema: StoreSchema
     private let installationID: InstallationID
     private let generations: any ConfigurationGenerationFence
     private let clock: any MonotonicClock
     private let journal: OperationJournalStore
+    private let outbox: CommittedEventOutbox
 
     public init(store: PrivateStore, schema: StoreSchema, installationID: InstallationID,
                 generations: any ConfigurationGenerationFence,
@@ -57,7 +58,9 @@ public struct AppManagementRepository: AppRecoveryJournalPort, Sendable {
         self.installationID = installationID
         self.generations = generations
         self.clock = clock
-        journal = OperationJournalStore(store: store, schema: schema)
+        let journal = OperationJournalStore(store: store, schema: schema)
+        self.journal = journal
+        outbox = CommittedEventOutbox(journal: journal)
     }
 
     public func record(
@@ -147,6 +150,58 @@ public struct AppManagementRepository: AppRecoveryJournalPort, Sendable {
             throw AppManagementRepositoryFailure.make(.integrityFailure, scope: scope)
         }
         return snapshot
+    }
+
+    public func progressEvents(
+        _ id: OperationID, scope: Scope, generations: ContextGenerations, after: EventSequence,
+        deadline: MonotonicDeadline
+    ) async throws -> AsyncThrowingStream<CommittedOperationEvent, Error> {
+        _ = try await recoverySnapshot(id, scope: scope, generations: generations, deadline: deadline)
+        let request = CommittedEventReplayRequest(operationID: id, owner: .appManagement, scope: scope,
+                                                  generations: generations, after: after)
+        return try await outbox.events(for: request, validateRegistration: {
+            try await check(scope, generations, deadline: deadline, requiresInstalledSlot: false)
+        }, validateDelivery: {
+            try await check(scope, generations, deadline: nil, requiresInstalledSlot: false)
+        })
+    }
+
+    public func commitCancellation(_ command: JournalCommand, deadline: MonotonicDeadline) async throws -> JournalReceipt {
+        let scope: Scope
+        let expected: ContextGenerations
+        switch command {
+        case .transition(let before, let event, _):
+            switch event.payload {
+            case .transition(to: .cancelling, evidence: .cancellationRequested):
+                break
+            case .transition(to: .recoveryRequired, evidence: .uncertainOutcome)
+                where before.state == .cancelling && before.cancellationRequested:
+                break
+            default:
+                throw AppManagementRepositoryFailure.make(.userRejected, scope: before.scope)
+            }
+            scope = before.scope
+            expected = before.generations
+        case .commitOutcome(let event, installedState: nil):
+            guard let terminal = event.terminalSnapshot, terminal.state == .cancelled, terminal.cancellationRequested,
+                  case .transition(to: .cancelled, let evidence) = event.event.payload else {
+                throw AppManagementRepositoryFailure.make(.userRejected, scope: event.terminalSnapshot?.scope)
+            }
+            switch evidence {
+            case .cancelledBeforeStart, .cancellationRequested, .cancelledWithoutExternalEffects, .callsDrained:
+                break
+            default:
+                // A cancellation command cannot replace the separate recovery decision.
+                throw AppManagementRepositoryFailure.make(.userRejected, scope: terminal.scope)
+            }
+            scope = terminal.scope
+            expected = terminal.generations
+        default:
+            throw AppManagementRepositoryFailure.make(.invalidInput)
+        }
+        try await check(scope, expected, deadline: deadline, requiresInstalledSlot: false)
+        let recovery = try JournalRecoveryMetadata(operationResources: .unchanged, eventResources: .resourceFree)
+        return try await journal.journal(command, owner: .appManagement, recovery: recovery)
     }
 
     public func saveRecoveryProposal(_ plan: RecoveryPlan) async throws {

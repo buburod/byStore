@@ -124,8 +124,22 @@ public actor CommittedEventOutbox {
     public func events(
         for request: CommittedEventReplayRequest
     ) async throws -> AsyncThrowingStream<CommittedOperationEvent, Error> {
+        try await events(for: request, validateRegistration: {}, validateDelivery: {})
+    }
+
+    func events(
+        for request: CommittedEventReplayRequest,
+        validateRegistration: @Sendable () async throws -> Void,
+        validateDelivery: @escaping @Sendable () async throws -> Void
+    ) async throws -> AsyncThrowingStream<CommittedOperationEvent, Error> {
         let subscription = try await journal.observeCommittedChanges(for: request.operationID)
         let journal = self.journal
+        do {
+            try await validateRegistration()
+        } catch {
+            await journal.detachCommittedChanges(subscription.id)
+            throw error
+        }
         let subscriptionID = subscription.id
         return AsyncThrowingStream(bufferingPolicy: .bufferingOldest(Self.observerBufferCapacity)) { continuation in
             let worker = Task { [weak self] in
@@ -133,7 +147,8 @@ public actor CommittedEventOutbox {
                     continuation.finish()
                     return
                 }
-                await self.runObservation(request, changes: subscription.stream, continuation: continuation)
+                await self.runObservation(request, changes: subscription.stream, validateDelivery: validateDelivery,
+                                          continuation: continuation)
             }
             continuation.onTermination = { @Sendable _ in
                 worker.cancel()
@@ -556,6 +571,7 @@ public actor CommittedEventOutbox {
     private func runObservation(
         _ request: CommittedEventReplayRequest,
         changes: AsyncStream<Void>,
+        validateDelivery: @Sendable () async throws -> Void,
         continuation: AsyncThrowingStream<CommittedOperationEvent, Error>.Continuation
     ) async {
         var cursor = request.after
@@ -570,7 +586,10 @@ public actor CommittedEventOutbox {
                         generations: request.generations,
                         after: cursor
                     )
-                    switch try await replay(nextRequest) {
+                    let result = try await replay(nextRequest)
+                    try await validateDelivery()
+                    if Task.isCancelled { break }
+                    switch result {
                     case .resynchronize(let resync):
                         continuation.finish(throwing: resync)
                         return

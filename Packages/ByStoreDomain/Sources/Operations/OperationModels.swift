@@ -602,7 +602,10 @@ public enum OperationExecutionMode: String, Hashable, Sendable {
 }
 
 /// Immutable snapshot consumed and produced by the pure reducer.
-public struct OperationSnapshot: Hashable, Sendable {
+public struct OperationSnapshot: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public var description: String { "OperationSnapshot(state: \(state.rawValue), revision: \(revision.rawValue))" }
+    public var debugDescription: String { description }
+
     public let plan: OperationPlan
     public let attemptID: AttemptID
     public let revision: EventSequence
@@ -768,7 +771,7 @@ public struct OperationSnapshot: Hashable, Sendable {
               }),
               !cancellationRequested
                 || state == .cancelling || state == .interrupted || state == .recoveryRequired
-                    || state == .cancelled || state == .queued,
+                    || state.isTerminal || state == .queued,
               (state == .waitingPrerequisites) == (waitingPrerequisite != nil),
               (state == .succeeded) == (completion != nil),
               (state == .failed) == (failure != nil),

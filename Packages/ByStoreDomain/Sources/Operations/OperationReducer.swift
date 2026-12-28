@@ -207,8 +207,9 @@ private extension OperationReducer {
              (.queued, .cancelled, .cancelledBeforeStart),
              (.waitingPrerequisites, .cancelled, .cancellationRequested),
              (.waitingPrerequisites, .cancelled, .cancelledBeforeStart):
-            guard !draft.hasUnresolvedEffects,
-                  draft.effects.allSatisfy({ $0.status == .intended }) else {
+            // A previous safe wait may have retained confirmed effects. Cancelling leaves
+            // that ledger intact and still requires all effects to be settled.
+            guard !draft.hasUnresolvedEffects, !hasUncertainOrPartialEffects(draft) else {
                 throw rejection(draft.snapshot, code: .unknownOutcome, certainty: .unknown)
             }
             draft.state = .cancelled
@@ -356,8 +357,7 @@ private extension OperationReducer {
             draft.failure = nil
 
         case (.interrupted, .cancelled, .cancelledWithoutExternalEffects):
-            guard !draft.cancellationRequested,
-                  draft.effects.allSatisfy({ $0.status == .intended }) else {
+            guard draft.effects.allSatisfy({ $0.status == .intended }) else {
                 throw rejection(draft.snapshot, code: .unknownOutcome, certainty: .unknown)
             }
             draft.state = .cancelled
