@@ -51,6 +51,7 @@ struct ContainerCopyEngine {
         let root: String
         let path: String
         let reason: Reason
+        let byteCount: UInt64?
 
         var excludedByPolicy: Bool { reason == .hidden || reason == .inbox }
     }
@@ -230,7 +231,8 @@ struct ContainerCopyEngine {
             }
             if let omission {
                 guard !requireSafeEntries else { throw CopyFailure.verification }
-                let row = Omission(root: root, path: relative, reason: omission)
+                let measuredBytes = format == S_IFREG ? UInt64(exactly: info.st_size) : nil
+                let row = Omission(root: root, path: relative, reason: omission, byteCount: measuredBytes)
                 try debit(row, first: manifest.omissions.isEmpty, remaining: &remaining)
                 manifest.omissions.append(row)
                 continue
@@ -257,7 +259,7 @@ struct ContainerCopyEngine {
                 let file: Descriptor
                 do { file = try source.openFile(name) }
                 catch CopyFailure.inputOutput where !requireSafeEntries {
-                    let row = Omission(root: root, path: relative, reason: .unreadable)
+                    let row = Omission(root: root, path: relative, reason: .unreadable, byteCount: UInt64(info.st_size))
                     try debit(row, first: manifest.omissions.isEmpty, remaining: &remaining)
                     manifest.omissions.append(row)
                     continue

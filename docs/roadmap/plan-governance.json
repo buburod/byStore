@@ -450784,6 +450784,143 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bak-0012-t05-p211-scoped-73af5de47a27": {
+      "kind": "execution",
+      "owner": "BST-BAK-0012",
+      "result": "PASS",
+      "revision": "a9ef6651716460efa394b52940331516627f8fe49c4f64c75e584710757509ae",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0012",
+      "evidence_id": "BST-BAK-0012-T05-P211-SCOPED-73AF5DE47A27",
+      "method": "Current macOS helper copy, manifest readback and M12 content-policy integration.",
+      "observation": "Current exact test scope passed. BSTBAK0012Tests (6 passed). Verified that the protected manifest retains skipped entries and known omitted bytes and that partial results cannot establish completeness.",
+      "sha256": {
+        "Apps/ByStoreBackupHelper/ContainerCopyEngine.swift": "7d22fd761917901e8db6743741071bc78e98a9a44402fc336706f92b5ab35afe",
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupContentSemantics.swift": "d2b51f32ebe5d34ed07c51bc841a1720dc4491e9be873c377975fa9ee2b3c157",
+        "Tests/Integration/BSTBAK0012Tests.swift": "78d34ce99fce8bcf5305f229712488c45fb5dc54e85eadbda5adf96eb1784686"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0012/T05",
+          "scope": "d34e646aca818fa5bf82956ecc4f49d912e1d506bb31e6048cf7f6ba4bccc12b",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0012-t11-p211-scoped-73af5de47a27": {
+      "kind": "execution",
+      "owner": "BST-BAK-0012",
+      "result": "PASS",
+      "revision": "a9ef6651716460efa394b52940331516627f8fe49c4f64c75e584710757509ae",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0012",
+      "evidence_id": "BST-BAK-0012-T11-P211-SCOPED-73AF5DE47A27",
+      "method": "Current macOS helper copy, manifest readback and M12 content-policy integration.",
+      "observation": "Current exact test scope passed. BSTBAK0012Tests (6 passed). Verified that the protected manifest retains skipped entries and known omitted bytes and that partial results cannot establish completeness.",
+      "sha256": {
+        "Apps/ByStoreBackupHelper/ContainerCopyEngine.swift": "7d22fd761917901e8db6743741071bc78e98a9a44402fc336706f92b5ab35afe",
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupContentSemantics.swift": "d2b51f32ebe5d34ed07c51bc841a1720dc4491e9be873c377975fa9ee2b3c157",
+        "Tests/Integration/BSTBAK0012Tests.swift": "78d34ce99fce8bcf5305f229712488c45fb5dc54e85eadbda5adf96eb1784686"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0012/T11",
+          "scope": "383c9d948cc4da3b639446ff5cc056e703bbc9b0016bf7ac827dc37cfa9576a0",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0012-t15-p211-scoped-73af5de47a27": {
+      "kind": "execution",
+      "owner": "BST-BAK-0012",
+      "result": "PASS",
+      "revision": "a9ef6651716460efa394b52940331516627f8fe49c4f64c75e584710757509ae",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0012",
+      "evidence_id": "BST-BAK-0012-T15-P211-SCOPED-73AF5DE47A27",
+      "method": "Current macOS helper copy, manifest readback and M12 content-policy integration.",
+      "observation": "Current exact test scope passed. BSTBAK0012Tests (6 passed). Verified that the protected manifest retains skipped entries and known omitted bytes and that partial results cannot establish completeness.",
+      "sha256": {
+        "Apps/ByStoreBackupHelper/ContainerCopyEngine.swift": "7d22fd761917901e8db6743741071bc78e98a9a44402fc336706f92b5ab35afe",
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupContentSemantics.swift": "d2b51f32ebe5d34ed07c51bc841a1720dc4491e9be873c377975fa9ee2b3c157",
+        "Tests/Integration/BSTBAK0012Tests.swift": "78d34ce99fce8bcf5305f229712488c45fb5dc54e85eadbda5adf96eb1784686"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0012/T15",
+          "scope": "fc779d21ccadcc74eef805918af22a85d7a6e93b0875bd8c530d2ecb99e14261",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0020-t11-p211-scoped-73af5de47a27": {
+      "kind": "execution",
+      "owner": "BST-BAK-0020",
+      "result": "PASS",
+      "revision": "8e50ce90c0b5a0b54ec8aa1b40b82ceb41e4feba7e713653a79a502bf5c78d39",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0020",
+      "evidence_id": "BST-BAK-0020-T11-P211-SCOPED-73AF5DE47A27",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTBAK0020Tests (9 passed).",
+      "sha256": {
+        "Apps/ByStoreBackupHelper/ContainerCopyEngine.swift": "7d22fd761917901e8db6743741071bc78e98a9a44402fc336706f92b5ab35afe",
+        "Apps/ByStoreBackupHelper/HelperRequestRouter.swift": "78be5c1202aafd0d0d6f1e5b2189c480fd9cbc2dcca88df5c52988496c84319c",
+        "ByStore.xcodeproj/project.pbxproj": "1d38ac396d2712ccac9ca2e467e6ffbbe7c02147353f37f2573c0f1926cad0c5",
+        "Tests/Integration/BSTBAK0020Tests.swift": "39c5877f76216eccc702ee98a65c6e08449799171d93fd9145f45d31f3023d5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0020/T11",
+          "scope": "c65171506808c2ab76633989746ba847e4b6550338629605a7acfd0d9d41f79e",
+          "generation": 3
+        }
+      ]
+    },
+    "bst-bak-0020-t15-p211-scoped-73af5de47a27": {
+      "kind": "execution",
+      "owner": "BST-BAK-0020",
+      "result": "PASS",
+      "revision": "8e50ce90c0b5a0b54ec8aa1b40b82ceb41e4feba7e713653a79a502bf5c78d39",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-bak-0020",
+      "evidence_id": "BST-BAK-0020-T15-P211-SCOPED-73AF5DE47A27",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTBAK0020Tests (9 passed).",
+      "sha256": {
+        "Apps/ByStoreBackupHelper/ContainerCopyEngine.swift": "7d22fd761917901e8db6743741071bc78e98a9a44402fc336706f92b5ab35afe",
+        "Apps/ByStoreBackupHelper/HelperRequestRouter.swift": "78be5c1202aafd0d0d6f1e5b2189c480fd9cbc2dcca88df5c52988496c84319c",
+        "ByStore.xcodeproj/project.pbxproj": "1d38ac396d2712ccac9ca2e467e6ffbbe7c02147353f37f2573c0f1926cad0c5",
+        "Tests/Integration/BSTBAK0020Tests.swift": "39c5877f76216eccc702ee98a65c6e08449799171d93fd9145f45d31f3023d5a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0020/T15",
+          "scope": "7fceb77ee0123b3395a00fe61307af3b221755bfdfc32b9e74c9432bb78b5041",
+          "generation": 3
+        }
+      ]
     }
   },
   "version": 2,
