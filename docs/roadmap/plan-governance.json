@@ -459262,6 +459262,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-jit-0005-t07-p220-scoped-e5a775a661f1": {
+      "kind": "execution",
+      "owner": "BST-JIT-0005",
+      "result": "PASS",
+      "revision": "ac415d5ea6085eea7a53738fa3c11a95767dce62e3ae63a1045e189accad1f64",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0005",
+      "evidence_id": "BST-JIT-0005-T07-P220-SCOPED-E5A775A661F1",
+      "method": "Current-source host tests use actual M08 retained originals and synthetic authenticated catalog and device observations. Prior JIT, store and server contracts are regressed.",
+      "observation": "Current exact test scope passed. BSTJIT0005Tests (9 passed). Independent legacy and personalized component shape, ordered bounded reads, exact identity and owner bytes, wrong metadata, expired observation, revocation, untrusted or corrupt input, storage failure, cancellation, release and preserved store after reopen. Pre-fix tests reproduced borrowing for an expired authoritative target observation with the same device identity. The workflow now checks the current observation's deadline along with the frozen job deadline.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0005/T07",
+          "scope": "244a42939b3522d265f0f1bc684ac9312d1d74fc2f11026d7de6adf3f2eb948a",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0005-t12-p220-scoped-e5a775a661f1": {
+      "kind": "execution",
+      "owner": "BST-JIT-0005",
+      "result": "PASS",
+      "revision": "ac415d5ea6085eea7a53738fa3c11a95767dce62e3ae63a1045e189accad1f64",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0005",
+      "evidence_id": "BST-JIT-0005-T12-P220-SCOPED-E5A775A661F1",
+      "method": "Current-source host tests use actual M08 retained originals and synthetic authenticated catalog and device observations. Prior JIT, store and server contracts are regressed.",
+      "observation": "Current exact test scope passed. BSTJIT0005Tests (9 passed). Independent legacy and personalized component shape, ordered bounded reads, exact identity and owner bytes, wrong metadata, expired observation, revocation, untrusted or corrupt input, storage failure, cancellation, release and preserved store after reopen. Pre-fix tests reproduced borrowing for an expired authoritative target observation with the same device identity. The workflow now checks the current observation's deadline along with the frozen job deadline.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0005/T12",
+          "scope": "5b6070f9ff1bee0ec6889fb644b0f760754b6b3f8ba17fbabe8449b38d3cd568",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0005-t15-p220-scoped-e5a775a661f1": {
+      "kind": "execution",
+      "owner": "BST-JIT-0005",
+      "result": "PASS",
+      "revision": "ac415d5ea6085eea7a53738fa3c11a95767dce62e3ae63a1045e189accad1f64",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0005",
+      "evidence_id": "BST-JIT-0005-T15-P220-SCOPED-E5A775A661F1",
+      "method": "Current-source host tests use actual M08 retained originals and synthetic authenticated catalog and device observations. Prior JIT, store and server contracts are regressed.",
+      "observation": "Current exact test scope passed. BSTJIT0005Tests (9 passed). Independent legacy and personalized component shape, ordered bounded reads, exact identity and owner bytes, wrong metadata, expired observation, revocation, untrusted or corrupt input, storage failure, cancellation, release and preserved store after reopen. Pre-fix tests reproduced borrowing for an expired authoritative target observation with the same device identity. The workflow now checks the current observation's deadline along with the frozen job deadline.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0005/T15",
+          "scope": "89c8bd2ba6f00b8b4df6f927a0aa114f71b555183422389e610f23f524d73a57",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
