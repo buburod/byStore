@@ -72,6 +72,20 @@ actor HelperRequestRouter {
         return bytes
     }
 
+    func stageCopy(
+        _ bytes: Data, callbackID: UUID, limits: ContainerCopyEngine.Limits = .init(),
+        resolve: @Sendable (Admission) throws -> ContainerCopyEngine.Grant
+    ) async throws -> (capture: ContainerCopyEngine.Capture, callback: Data) {
+        let admission = try await admit(bytes)
+        try checkCurrent(admission.request.binding)
+        let grant = try resolve(admission)
+        let capture = try ContainerCopyEngine().stage(admission, grant: grant, limits: limits) {
+            try checkCurrent(admission.request.binding)
+        }
+        let receipt = try callback(for: admission, manifest: capture.receipt, callbackID: callbackID)
+        return (capture, receipt)
+    }
+
     private func checkCurrent(_ binding: Transfer.Binding) throws {
         if Task.isCancelled { throw Transfer.WireError.cancelled }
         let current: Transfer.Binding
