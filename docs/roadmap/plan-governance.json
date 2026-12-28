@@ -460343,6 +460343,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bgd-0008-t08-p225-scoped-56c658793913": {
+      "kind": "execution",
+      "owner": "BST-BGD-0008",
+      "result": "PASS",
+      "revision": "e110c703e961b60dd06666f3623acd71c0fc8b898b279a0bf534478a1e526497",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0008",
+      "evidence_id": "BST-BGD-0008-T08-P225-SCOPED-56C658793913",
+      "method": "Current-source host fixtures use CFG-0008 and main-actor timer bindings. Verify restored state, nested independent outcomes, and scope before any system write.",
+      "observation": "Current exact test scope passed. BSTBGD0008Tests (9 passed). Accepted and disabled defaults, prior timer ownership, nesting and early exception, stale policy and generation, deadline and cancellation, restoration retry without masking primary error, partial acquisition failure, and exact platform adapter restoration.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/IdleTimerAdapter.swift": "6943d447fab2bb44a572788a5cbe2fd6e6bca6d027bccdc341e5a3a8dc75ae28",
+        "Packages/ByStoreWorkflows/Sources/Background/IdleTimerManagement.swift": "28db0e0e8aece3ccdd9c63da1350d35f812f09fdc0be41e859b925c3e3646505",
+        "Tests/Integration/BSTBGD0008Tests.swift": "8c595f197b5effe04fa704aeed59e2aa875ee6867182700972886b67a7008ea4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0008/T08",
+          "scope": "a432fe64efcd4ff75f6145bbd2d5293d59aed2d45f0c32a2bb442461b112f218",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0008-t13-p225-scoped-56c658793913": {
+      "kind": "execution",
+      "owner": "BST-BGD-0008",
+      "result": "PASS",
+      "revision": "e110c703e961b60dd06666f3623acd71c0fc8b898b279a0bf534478a1e526497",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0008",
+      "evidence_id": "BST-BGD-0008-T13-P225-SCOPED-56C658793913",
+      "method": "Current-source host fixtures use CFG-0008 and main-actor timer bindings. Verify restored state, nested independent outcomes, and scope before any system write.",
+      "observation": "Current exact test scope passed. BSTBGD0008Tests (9 passed). Accepted and disabled defaults, prior timer ownership, nesting and early exception, stale policy and generation, deadline and cancellation, restoration retry without masking primary error, partial acquisition failure, and exact platform adapter restoration.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/IdleTimerAdapter.swift": "6943d447fab2bb44a572788a5cbe2fd6e6bca6d027bccdc341e5a3a8dc75ae28",
+        "Packages/ByStoreWorkflows/Sources/Background/IdleTimerManagement.swift": "28db0e0e8aece3ccdd9c63da1350d35f812f09fdc0be41e859b925c3e3646505",
+        "Tests/Integration/BSTBGD0008Tests.swift": "8c595f197b5effe04fa704aeed59e2aa875ee6867182700972886b67a7008ea4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0008/T13",
+          "scope": "ff764dea6539659e0711fe6ef29522e0d5492940e143736fc34c1373cb38805c",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0008-t14-p225-scoped-56c658793913": {
+      "kind": "execution",
+      "owner": "BST-BGD-0008",
+      "result": "PASS",
+      "revision": "e110c703e961b60dd06666f3623acd71c0fc8b898b279a0bf534478a1e526497",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0008",
+      "evidence_id": "BST-BGD-0008-T14-P225-SCOPED-56C658793913",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTBGD0008Tests (9 passed). Accepted and disabled defaults, prior timer ownership, nesting and early exception, stale policy and generation, deadline and cancellation, restoration retry without masking primary error, partial acquisition failure, and exact platform adapter restoration.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/IdleTimerAdapter.swift": "6943d447fab2bb44a572788a5cbe2fd6e6bca6d027bccdc341e5a3a8dc75ae28",
+        "Packages/ByStoreWorkflows/Sources/Background/IdleTimerManagement.swift": "28db0e0e8aece3ccdd9c63da1350d35f812f09fdc0be41e859b925c3e3646505",
+        "Tests/Integration/BSTBGD0008Tests.swift": "8c595f197b5effe04fa704aeed59e2aa875ee6867182700972886b67a7008ea4"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0008/T14",
+          "scope": "5e42d8b5310b52a561a0f15ce8bd8158cc6c3ab0532ea60f2887ab555c8f3e2a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
