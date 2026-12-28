@@ -475949,6 +475949,84 @@
           "generation": 34
         }
       ]
+    },
+    "bst-dia-0002-t07-p235-scoped-1c1129b98884": {
+      "kind": "execution",
+      "owner": "BST-DIA-0002",
+      "result": "PASS",
+      "revision": "ef322c65c1b514b587652a32617f7fcafc835f279c898453e9560b60454ce519",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0002",
+      "evidence_id": "BST-DIA-0002-T07-P235-SCOPED-1C1129B98884",
+      "method": "Deterministic XCTest inputs with closed synthetic fixture metadata and the authoritative scope/generation port.",
+      "observation": "Current exact test scope passed. BSTDIA0002Tests (9 passed). Independent decoding, deterministic round trips, exact byte limits, duplicate and unexpected field rejection, stale scope/generation refusals, cancellation before and after authority read, deadline and diagnostic redaction. The release guard is verified with the actual iOS Release build.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/DebugAccountJsonTransfer.swift": "ce0287e77c84d1dee3ffc7683b22428ebef61bc9c2e50ad926bca63d0fef417d",
+        "Tests/Integration/BSTDIA0002Tests.swift": "da80d04861537830ab5bc12c36c6002c75f641968245e0cea081c6cbc7237de9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0002/T07",
+          "scope": "8dafc9b65b1ac432aece9201395be8871d6279bc23b16c0e6c51d5a2b864b427",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0002-t14-p235-scoped-1c1129b98884": {
+      "kind": "execution",
+      "owner": "BST-DIA-0002",
+      "result": "PASS",
+      "revision": "ef322c65c1b514b587652a32617f7fcafc835f279c898453e9560b60454ce519",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0002",
+      "evidence_id": "BST-DIA-0002-T14-P235-SCOPED-1C1129B98884",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0002Tests (9 passed). Independent decoding, deterministic round trips, exact byte limits, duplicate and unexpected field rejection, stale scope/generation refusals, cancellation before and after authority read, deadline and diagnostic redaction. The release guard is verified with the actual iOS Release build.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/DebugAccountJsonTransfer.swift": "ce0287e77c84d1dee3ffc7683b22428ebef61bc9c2e50ad926bca63d0fef417d",
+        "Tests/Integration/BSTDIA0002Tests.swift": "da80d04861537830ab5bc12c36c6002c75f641968245e0cea081c6cbc7237de9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0002/T14",
+          "scope": "bfef42a37c08bb7cf1abae2d3a8171a0cbe899df8c11e0e1a35bfc7c7bfa489b",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0002-t15-p235-scoped-1c1129b98884": {
+      "kind": "execution",
+      "owner": "BST-DIA-0002",
+      "result": "PASS",
+      "revision": "ef322c65c1b514b587652a32617f7fcafc835f279c898453e9560b60454ce519",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0002",
+      "evidence_id": "BST-DIA-0002-T15-P235-SCOPED-1C1129B98884",
+      "method": "Deterministic XCTest inputs with closed synthetic fixture metadata and the authoritative scope/generation port.",
+      "observation": "Current exact test scope passed. BSTDIA0002Tests (9 passed). Independent decoding, deterministic round trips, exact byte limits, duplicate and unexpected field rejection, stale scope/generation refusals, cancellation before and after authority read, deadline and diagnostic redaction. The release guard is verified with the actual iOS Release build.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/DebugAccountJsonTransfer.swift": "ce0287e77c84d1dee3ffc7683b22428ebef61bc9c2e50ad926bca63d0fef417d",
+        "Tests/Integration/BSTDIA0002Tests.swift": "da80d04861537830ab5bc12c36c6002c75f641968245e0cea081c6cbc7237de9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0002/T15",
+          "scope": "cfeceb06464147559e06d58ac71593a78aef8a3957fdca93b7b18abdd3a2a127",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

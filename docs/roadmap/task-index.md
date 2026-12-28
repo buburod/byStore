@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 110 DRAFT, 50 READY, 0 IN_PROGRESS, 234 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 110 DRAFT, 49 READY, 0 IN_PROGRESS, 235 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 44 NOT_RUN, 0 IN_PROGRESS, 55 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 55.
 
-42 committed historical positions. 50 tasks are READY. 50 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 49 tasks are READY. 49 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -290,7 +290,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 232 | [BST-NTF-0006](tasks-234-273.md#bst-ntf-0006) | [RUN-080](execution.md#run-080) | Refresh result notifications | M15 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 233 | [BST-WGT-0001](tasks-234-273.md#bst-wgt-0001) | [RUN-081](execution.md#run-081) | Implement Widgets owner repository and lifecycle | M16 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 234 | [BST-DIA-0001](tasks-274-313.md#bst-dia-0001) | [RUN-082](execution.md#run-082) | Implement Diagnostics owner repository and lifecycle | M18 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 235 | [BST-DIA-0002](tasks-274-313.md#bst-dia-0002) | [RUN-083](execution.md#run-083) | Debug account JSON transfer | M18 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 235 | [BST-DIA-0002](tasks-274-313.md#bst-dia-0002) | [RUN-083](execution.md#run-083) | Debug account JSON transfer | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 236 | [BST-DIA-0003](tasks-274-313.md#bst-dia-0003) | [RUN-083](execution.md#run-083) | Logging and rotation | M18 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 237 | [BST-DIA-0004](tasks-274-313.md#bst-dia-0004) | [RUN-083](execution.md#run-083) | Error history and refresh attempts | M18 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 238 | [BST-DIA-0005](tasks-274-313.md#bst-dia-0005) | [RUN-083](execution.md#run-083) | Health diagnostics | M18 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -415,7 +415,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
-| 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 13 | NOT_RUN | N/A | N/A | N/A |
+| 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 12 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | N/A | N/A | N/A |
 | 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
