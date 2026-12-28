@@ -851,6 +851,8 @@ extension OwnerStoreRecord {
             index.add(value.file)
         case .provisioningAuthorization(let value):
             for file in value.files { index.add(file) }
+        case .diagnostic(let value):
+            if case .retainedExport(let file) = value.content { index.add(file) }
         case .configuration, .teamMembership, .portalAppID, .portalSnapshot, .device, .installedApplication,
              .catalogApplication, .operation, .notificationProjection, .widgetProjection,
              .m17DatabaseMaintenance:

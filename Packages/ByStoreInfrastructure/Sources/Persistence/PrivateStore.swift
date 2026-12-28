@@ -137,7 +137,8 @@ public actor PrivateStore {
     static let backupsWriterSchemaVersion: UInt32 = 22
     // V23 records the authenticated presence of independently approved transfer material.
     static let accountTransferWriterSchemaVersion: UInt32 = 23
-    static let configurationWriterSchemaVersion: UInt32 = accountTransferWriterSchemaVersion
+    static let diagnosticsWriterSchemaVersion: UInt32 = 24
+    static let configurationWriterSchemaVersion: UInt32 = diagnosticsWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -151,7 +152,7 @@ public actor PrivateStore {
             || version == provisioningWriterSchemaVersion || version == artifactWriterSchemaVersion
             || version == catalogWriterSchemaVersion || version == appManagementWriterSchemaVersion
             || version == backupsWriterSchemaVersion
-            || version == accountTransferWriterSchemaVersion
+            || version == accountTransferWriterSchemaVersion || version == diagnosticsWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -793,6 +794,15 @@ public actor PrivateStore {
         let deletion: DeleteAuthorization?
     }
 
+    private struct DiagnosticExportAdmission: Sendable {
+        let request: DiagnosticExport
+        let file: ProtectedFileReference
+        let fileStore: ProtectedFileStore
+        let observed: StoreRevision
+        let registrations: [UUID]
+        let wallNow: @Sendable () -> Date
+    }
+
     private struct ProvisioningCommitAdmission: Sendable {
         let storeRevision: StoreRevision
         let files: [ProtectedFileReference]
@@ -847,7 +857,8 @@ public actor PrivateStore {
         provisioningAdmission: ProvisioningCommitAdmission? = nil,
         artifactAdmission: ArtifactCommitAdmission? = nil,
         catalogAdmission: CatalogCommitAdmission? = nil,
-        backupAdmission: BackupCommitAdmission? = nil
+        backupAdmission: BackupCommitAdmission? = nil,
+        diagnosticExportAdmission: DiagnosticExportAdmission? = nil
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -861,6 +872,17 @@ public actor PrivateStore {
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
         }
         if case .ownerChanges(let plan) = batch {
+            if plan.owner == .diagnostics {
+                let allowed = schema.version >= Self.diagnosticsWriterSchemaVersion && plan.mutations.allSatisfy {
+                    if case .diagnostic(let key) = $0.key {
+                        return key.kind == .event || diagnosticExportAdmission != nil
+                    }
+                    return false
+                }
+                guard allowed else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
+                }
+            }
             if plan.owner == .backups {
                 let allowed = schema.version >= Self.backupsWriterSchemaVersion
                     ? backupAdmission != nil
@@ -1137,10 +1159,21 @@ public actor PrivateStore {
         let processGate = PrivateStoreProcessGate.shared
         await processGate.acquireAdmissionBarrier()
         if let registrations = configuration?.registrations ?? portalAppIDAdmission?.registrations
-            ?? backupAdmission?.registrations ?? generationDispatch.map({ [$0.registrationToken] }),
+            ?? backupAdmission?.registrations ?? diagnosticExportAdmission?.registrations
+            ?? generationDispatch.map({ [$0.registrationToken] }),
            !(await processGate.hasConfigurationGenerationAuthorities(registrations, store: processStoreIdentity)) {
             await processGate.release()
             throw PrivateStoreFailure.make(.unavailable, operation: batch.operation, scope: batch.scope)
+        }
+        if let admission = diagnosticExportAdmission {
+            do {
+                let fence = try await processGate.providerFileObservationFence(scope: batch.scope)
+                try await admission.fileStore.verifyFileCommitments([admission.file], owner: .diagnostics,
+                    deadline: admission.request.deadline, operation: batch.operation, admission: fence)
+            } catch {
+                await processGate.release()
+                throw error
+            }
         }
         if let admission = backupAdmission {
             do {
@@ -1248,7 +1281,8 @@ public actor PrivateStore {
         let outcome = await withTaskCancellationHandler {
           await context.perform {
             if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
-                || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil || configuration?.registryImport != nil || configuration?.artifactImport != nil)
+                || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil
+                || diagnosticExportAdmission != nil || configuration?.registryImport != nil || configuration?.artifactImport != nil)
                 && portalCancellation.isCancelled) {
                 return PrivateStoreSaveOutcome.cancelled
             }
@@ -1275,6 +1309,7 @@ public actor PrivateStore {
                 if let artifactAdmission, artifactAdmission.storeRevision.value != storeRevision { return .stale }
                 if let catalogAdmission, catalogAdmission.observed.value != storeRevision { return .stale }
                 if let backupAdmission, backupAdmission.observed.value != storeRevision { return .stale }
+                if let diagnosticExportAdmission, diagnosticExportAdmission.observed.value != storeRevision { return .stale }
                 if let proposed = configuration?.applicationMetadataSnapshot {
                     // The M01 launch-state path may preserve existing preferences while owner
                     // admission is unavailable. Check this against the committed base under CAS.
@@ -1598,6 +1633,10 @@ public actor PrivateStore {
                         try Self.validateProvisioningMutation(mutation, existing: existing, admission: provisioningAdmission,
                             recovery: recovery, operation: batch.operation, scope: batch.scope, scopeBytes: scopeBytes, in: context)
                     }
+                    if case .diagnostic(let key) = mutation.key {
+                        try Self.validateDiagnosticMutation(mutation, key: key, existing: existing,
+                            admission: diagnosticExportAdmission)
+                    }
                     if let artifactAdmission {
                         try Self.validateArtifactMutation(mutation, existing: existing, admission: artifactAdmission,
                             recovery: recovery, operation: batch.operation, scope: batch.scope, scopeBytes: scopeBytes,
@@ -1808,7 +1847,7 @@ public actor PrivateStore {
 #endif
                 if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
                     || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil
-                    || backupAdmission != nil || accountImportAdmission != nil || configuration?.artifactImport != nil)
+                    || backupAdmission != nil || diagnosticExportAdmission != nil || accountImportAdmission != nil || configuration?.artifactImport != nil)
                 && portalCancellation.isCancelled) {
                     context.rollback()
                     return .cancelled
@@ -1818,7 +1857,7 @@ public actor PrivateStore {
                 }
                 if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
                     || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil
-                    || backupAdmission != nil {
+                    || backupAdmission != nil || diagnosticExportAdmission != nil {
                     // File/owner evidence and the request expire at the same writer boundary.
                     let now = monotonicClock.now()
                     try batch.validate(expectedRevision: expectedRevision, at: now)
@@ -1833,6 +1872,10 @@ public actor PrivateStore {
                     if let admission = provisioningAdmission, let expiry = admission.validUntil,
                        !(admission.wallNow() < expiry) {
                         throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
+                    }
+                    if let admission = diagnosticExportAdmission {
+                        try admission.request.validate(currentScope: batch.scope, currentGenerations: batch.generations,
+                            wallClockNow: admission.wallNow(), monotonicNow: now)
                     }
                     if let expiry = artifactAdmission?.validUntil, !(Date() < expiry) {
                         throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
@@ -1866,7 +1909,7 @@ public actor PrivateStore {
                 context.refreshAllObjects()
                 if !saveAttempted, configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
                     || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil
-                    || catalogAdmission != nil || backupAdmission != nil {
+                    || catalogAdmission != nil || backupAdmission != nil || diagnosticExportAdmission != nil {
                     // A failed recheck must not be covered up by an older scope ledger entry.
                     return .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
                         .persistenceFailure, operation: batch.operation, scope: batch.scope
@@ -4489,6 +4532,7 @@ public actor PrivateStore {
         case 13: .notifications
         case 14: .widgets
         case 15: .accountTransfer
+        case 17: .diagnostics
         default: nil
         }
     }
@@ -7386,6 +7430,15 @@ public actor PrivateStore {
     }
 
     /// Read exact owner records and their physical mappings at the same M17 revision.
+    func diagnosticExportRecoverySnapshot(
+        partition: RecoveryPartition, view: ResourceRecoveryView, schema: StoreSchema
+    ) async throws -> (references: [RecoveryOwnerReference], issue: RecoveryInventoryIssue?) {
+        guard partition.family == .diagnosticsExports else { throw PrivateStoreFailure.make(.invalidInput) }
+        guard schema.version >= Self.diagnosticsWriterSchemaVersion else { return ([], .unsupportedFamily) }
+        return try await boundFileOwnerSnapshot(partition: partition, view: view, schema: schema,
+            owner: .diagnostics, minimumVersion: Self.diagnosticsWriterSchemaVersion)
+    }
+
     func provisioningRecoverySnapshot(
         partition: RecoveryPartition, view: ResourceRecoveryView, schema: StoreSchema
     ) async throws -> (references: [RecoveryOwnerReference], issue: RecoveryInventoryIssue?) {
@@ -7614,6 +7667,10 @@ public actor PrivateStore {
                         source = .retained(record.key)
                     case .catalogOwner:
                         continue
+                    case .diagnostic(let value):
+                        guard case .retainedExport(let file) = value.content else { continue }
+                        files = [file]
+                        source = .retained(record.key)
                     case .profileSet, .artifact, .signingArtifact, .catalogApplication:
                         issue = .unknownOwner
                         continue
@@ -7872,6 +7929,79 @@ public actor PrivateStore {
                   recovery.ownerBindings.contains(where: {
                       $0.holder == .artifacts && $0.identity == physical
                   }) else { throw rejected(.staleGeneration) }
+        }
+    }
+
+    func reconcileDiagnosticEvent(_ plan: OwnerMutationPlan, expected: StoreRevision) async throws -> CommitReceipt? {
+        guard let schema = openedSchema, schema.version >= Self.diagnosticsWriterSchemaVersion,
+              plan.owner == .diagnostics, plan.mutations.allSatisfy({
+                  if case .diagnostic(let key) = $0.key { return key.kind == .event }
+                  return false
+              }) else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        try plan.validate(expectedRevision: expected, at: clock.now())
+        return try await reconcileFileOwnerMutation(plan, expected: expected, schema: schema, providerFiles: [])
+    }
+
+    /// Retains a sanitized M18 output and its physical binding in the existing writer.
+    func commitDiagnosticExport(
+        _ plan: OwnerMutationPlan, request: DiagnosticExport, file: ProtectedFileReference,
+        expected: StoreRevision, fileStore: ProtectedFileStore, wallNow: @escaping @Sendable () -> Date
+    ) async throws -> CommitReceipt {
+        guard let schema = openedSchema, schema.version >= Self.diagnosticsWriterSchemaVersion,
+              plan.owner == .diagnostics, plan.operation == request.operation,
+              plan.scope == request.context.scope, plan.generations == request.context.generations,
+              plan.deadline.instant <= request.deadline.instant, file.owner == .diagnostics,
+              file.byteCount <= request.maximumBytes, plan.mutations.count == 1,
+              case .upsert(.diagnostic(let record)) = plan.mutations[0],
+              record.content == .retainedExport(file) else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        try request.validate(currentScope: plan.scope, currentGenerations: plan.generations,
+            wallClockNow: wallNow(), monotonicNow: clock.now())
+        if let reconciled = try await reconcileFileOwnerMutation(plan, expected: expected, schema: schema, providerFiles: []) {
+            return reconciled
+        }
+        guard request.revision.rawValue == expected.value else {
+            throw PrivateStoreFailure.make(.staleGeneration, operation: plan.operation, scope: plan.scope)
+        }
+        let observed = try await recoveryStoreRevision(schema: schema)
+        let registrations = try await prepareConfigurationGenerationAdmission(at: observed, scope: plan.scope,
+            generations: plan.generations, requireBothOwners: requiresApplicationOwnerAdmission)
+        return try await commit(.ownerChanges(plan), expectedRevision: expected, configuration: nil,
+            diagnosticExportAdmission: DiagnosticExportAdmission(request: request, file: file, fileStore: fileStore,
+                observed: observed, registrations: registrations, wallNow: wallNow))
+    }
+
+    private static func validateDiagnosticMutation(
+        _ mutation: PrivateEncodedMutation, key: DiagnosticRecordKey, existing: OwnerStoreRecord?,
+        admission: DiagnosticExportAdmission?
+    ) throws {
+        func failure(_ code: FailureCode = .userRejected) -> Failure {
+            PrivateStoreFailure.make(code, scope: key.scope)
+        }
+        switch mutation.action {
+        case .remove:
+            guard case .diagnostic(let previous)? = existing, case .event(nil) = previous.content else {
+                throw failure()
+            }
+        case .upsert(let payload):
+            guard case .diagnostic(let next) = try PrivateOwnerRecordCodec.decode(
+                typeCode: payload.recordTypeCode, version: payload.version, payload: payload.data),
+                next.identity == key else { throw failure(.integrityFailure) }
+            switch next.content {
+            case .retainedExport(let file):
+                guard existing == nil, admission?.file == file else { throw failure(.conflictingIdentity) }
+            case .event(let event):
+                if case .diagnostic(let previous)? = existing, case .event(let old?) = previous.content {
+                    guard event.map({ $0.correlation == old.correlation && $0.occurredAt == old.occurredAt }) ?? true else {
+                        throw failure(.conflictingIdentity)
+                    }
+                } else {
+                    guard existing == nil, event != nil else { throw failure() }
+                }
+            }
         }
     }
 
@@ -14263,6 +14393,7 @@ private enum PrivateOwnerRecordCodec {
     private static let artifactOwnershipRecordCode: Int16 = 27
     private static let catalogOwnerRecordCode: Int16 = 28
     private static let backupOwnerRecordCode: Int16 = 29
+    private static let diagnosticRecordCode: Int16 = 30
     private static let signingArtifactRecordCode: Int16 = 14
     private static let backupRecordCode: Int16 = 15
     private static let operationRecordCode: Int16 = 16
@@ -14299,6 +14430,8 @@ private enum PrivateOwnerRecordCodec {
             return version >= PrivateStore.catalogWriterSchemaVersion
         case backupOwnerRecordCode:
             return version >= PrivateStore.backupsWriterSchemaVersion
+        case diagnosticRecordCode:
+            return version >= PrivateStore.diagnosticsWriterSchemaVersion
         default:
             return false
         }
@@ -14577,6 +14710,10 @@ private enum PrivateOwnerRecordCodec {
                 recordTypeCode: notificationProjectionRecordCode,
                 payload: try PrivatePersistenceKey.encode(PrivateNotificationProjectionPayload(value))
             )
+        case .diagnostic(let value):
+            return try encoded(ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
+                recordTypeCode: diagnosticRecordCode,
+                payload: try PrivatePersistenceKey.encode(PrivateDiagnosticPayload(value)))
         case .widgetProjection(let value):
             return try encoded(
                 ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
@@ -14711,6 +14848,13 @@ private enum PrivateOwnerRecordCodec {
             if typeCode == notificationProjectionRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateNotificationProjectionPayload.self, from: envelope.payload)
                 return .notificationProjection(try value.reconstruct())
+            }
+            if typeCode == diagnosticRecordCode {
+                let value = try PrivatePersistenceKey.decode(PrivateDiagnosticPayload.self, from: envelope.payload)
+                guard try PrivatePersistenceKey.encode(value) == envelope.payload else {
+                    throw PrivateStoreFailure.make(.integrityFailure)
+                }
+                return .diagnostic(try value.reconstruct())
             }
             if typeCode == widgetProjectionRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateWidgetProjectionPayload.self, from: envelope.payload)
@@ -18581,6 +18725,57 @@ private struct PrivateProviderRegistryPayload: Codable, Sendable {
     }
 }
 
+private struct PrivateDiagnosticPayload: Codable, Sendable {
+    private struct Event: Codable, Sendable {
+        let category: String
+        let code: UInt16
+        let correlation: OperationIdentity
+        let occurredAt: Date
+    }
+
+    let version: UInt32
+    let identity: DiagnosticRecordKey
+    let generations: ContextGenerations
+    private let event: Event?
+    private let file: ProtectedFileReference?
+
+    init(_ value: DiagnosticOwnerRecord) {
+        version = 1
+        identity = value.identity
+        generations = value.generations
+        switch value.content {
+        case .event(let metadata):
+            event = metadata.map {
+                .init(category: $0.category.rawValue, code: $0.code.rawValue, correlation: $0.correlation, occurredAt: $0.occurredAt)
+            }
+            file = nil
+        case .retainedExport(let retained):
+            event = nil
+            file = retained
+        }
+    }
+
+    func reconstruct() throws -> DiagnosticOwnerRecord {
+        guard version == 1 else { throw PrivateStoreFailure.make(.integrityFailure) }
+        let content: DiagnosticOwnerRecord.Content
+        switch identity.kind {
+        case .event:
+            guard file == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
+            content = .event(try event.map {
+                guard let category = SanitizedEventCategory(rawValue: $0.category) else {
+                    throw PrivateStoreFailure.make(.integrityFailure)
+                }
+                return try SanitizedEvent(category: category, code: .init(rawValue: $0.code),
+                    correlation: $0.correlation, occurredAt: $0.occurredAt)
+            })
+        case .export:
+            guard let file, event == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
+            content = .retainedExport(file)
+        }
+        return try DiagnosticOwnerRecord(identity: identity, generations: generations, content: content)
+    }
+}
+
 private struct PrivateM17DatabaseMaintenancePayload: Codable, Sendable {
     let installationID: InstallationID
     let schemaVersion: UInt32
@@ -19165,6 +19360,7 @@ enum PrivatePersistenceKey {
         case .operation(let value): kind = 16; components = [try encode(value)]
         case .notification(let value): kind = 17; components = [try encode(value)]
         case .widget(let value): kind = 18; components = [try encode(value)]
+        case .diagnostic(let value): kind = 30; components = [try encode(value)]
         case .m17DatabaseMaintenance(let value): kind = 21; components = [try encode(value)]
         }
         let material = try encode(KeyMaterial(owner: ownerCode(key.owner), kind: kind, components: components))
@@ -19189,6 +19385,7 @@ enum PrivatePersistenceKey {
         case .widgets: 14
         case .accountTransfer: 15
         case .persistenceSecurity: 16
+        case .diagnostics: 17
         }
     }
 
