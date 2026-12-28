@@ -450999,6 +450999,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bak-0014-t05-p213-scoped-f68a331126bb": {
+      "kind": "execution",
+      "owner": "BST-BAK-0014",
+      "result": "PASS",
+      "revision": "365683dbe075d5dc28aaa2e23d2bb29cc6190bfe4b533040d3e0ef5e7f31e8ac",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0014",
+      "evidence_id": "BST-BAK-0014-T05-P213-SCOPED-F68A331126BB",
+      "method": "Current macOS owner transfer, protected persistence and archive integration.",
+      "observation": "Current exact test scope passed. BSTBAK0014Tests (8 passed). Independent strong and weak import provenance, path ancestry and traversal, stale retained backup, wrong scope, cancellation and timeout, failed storage, and encrypted lease handoff.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupImportExport.swift": "091a549560ff94d50e432a1eefa4c9b51b96d48c5236e1ffa2931bb0db79d236",
+        "Tests/Integration/BSTBAK0014Tests.swift": "f806ff5eed14e78a0c8f5ec42af1e177d6b90c585104b85dbf2d730b5d0dab5f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0014/T05",
+          "scope": "2aac1032f9a516e0a96af2967a5ba6f56772fee676f4b60511a62ee3954df73e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0014-t11-p213-scoped-f68a331126bb": {
+      "kind": "execution",
+      "owner": "BST-BAK-0014",
+      "result": "PASS",
+      "revision": "365683dbe075d5dc28aaa2e23d2bb29cc6190bfe4b533040d3e0ef5e7f31e8ac",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0014",
+      "evidence_id": "BST-BAK-0014-T11-P213-SCOPED-F68A331126BB",
+      "method": "Current macOS owner transfer, protected persistence and archive integration.",
+      "observation": "Current exact test scope passed. BSTBAK0014Tests (8 passed). Independent strong and weak import provenance, path ancestry and traversal, stale retained backup, wrong scope, cancellation and timeout, failed storage, and encrypted lease handoff.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupImportExport.swift": "091a549560ff94d50e432a1eefa4c9b51b96d48c5236e1ffa2931bb0db79d236",
+        "Tests/Integration/BSTBAK0014Tests.swift": "f806ff5eed14e78a0c8f5ec42af1e177d6b90c585104b85dbf2d730b5d0dab5f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0014/T11",
+          "scope": "f38c0783675601d8d4fb87c500b313f3a75f99f2bde3de313cbcc5f485025a5e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0014-t15-p213-scoped-f68a331126bb": {
+      "kind": "execution",
+      "owner": "BST-BAK-0014",
+      "result": "PASS",
+      "revision": "365683dbe075d5dc28aaa2e23d2bb29cc6190bfe4b533040d3e0ef5e7f31e8ac",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0014",
+      "evidence_id": "BST-BAK-0014-T15-P213-SCOPED-F68A331126BB",
+      "method": "Current macOS owner transfer, protected persistence and archive integration.",
+      "observation": "Current exact test scope passed. BSTBAK0014Tests (8 passed). Independent strong and weak import provenance, path ancestry and traversal, stale retained backup, wrong scope, cancellation and timeout, failed storage, and encrypted lease handoff.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Backups/BackupImportExport.swift": "091a549560ff94d50e432a1eefa4c9b51b96d48c5236e1ffa2931bb0db79d236",
+        "Tests/Integration/BSTBAK0014Tests.swift": "f806ff5eed14e78a0c8f5ec42af1e177d6b90c585104b85dbf2d730b5d0dab5f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0014/T15",
+          "scope": "1a473dc1a3eb8392906f61ac4b0ead984166710089f840dc67ab50407f35b41d",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
