@@ -802,7 +802,7 @@ private struct BackupFixtureVaultInput: VaultSecretInputAccess {
     }
 }
 
-private final class BackupFixtureKeychain: ScopedVaultKeychainClient, @unchecked Sendable {
+final class BackupFixtureKeychain: ScopedVaultKeychainClient, @unchecked Sendable {
     let policy = ScopedVaultKeychainPolicy(serviceIdentifier: "com.example.bystore.bak0001")
     private let lock = NSLock()
     private var records: [String: ScopedVaultKeychainRecord] = [:]

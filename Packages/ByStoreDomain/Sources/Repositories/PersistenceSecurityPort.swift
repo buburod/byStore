@@ -948,14 +948,21 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
     public let expectedStoreRevision: StoreRevision
     public let source: AccountTransferPublicationSource
     public let account: OwnerApprovedAccountBatch
-    public let provider: OwnerApprovedProviderBatch
-    public let identity: OwnerApprovedIdentityBatch
+    public let provider: OwnerApprovedProviderBatch?
+    public let identity: OwnerApprovedIdentityBatch?
     public let requiredVaultReceipts: [VaultReceipt]
     public let requiredFileReferences: [ProtectedFileReference]
     public let requiredFileReceipts: [FileReceipt]
 
     /// Stable one-use transfer identity. This is distinct from operation and attempt identity.
     public var transferID: UUID { source.transferID }
+
+    /// An authenticated team destination retains the original account-wide M04 storage lane.
+    @_spi(AccountTransfer)
+    public var usesAccountScopedProviderWrite: Bool {
+        source.pendingReference != nil && destinationScope.teamID != nil
+            && provider?.destinationState.protectedGenerations == ContextGenerations(account: destinationGenerations.account)
+    }
 
     public init(
         operation: OperationIdentity,
@@ -985,44 +992,41 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
         expectedStoreRevision: StoreRevision,
         source: AccountTransferPublicationSource,
         account: OwnerApprovedAccountBatch,
-        provider: OwnerApprovedProviderBatch,
-        identity: OwnerApprovedIdentityBatch,
+        provider: OwnerApprovedProviderBatch?,
+        identity: OwnerApprovedIdentityBatch?,
         requiredVaultReceipts: [VaultReceipt],
         requiredFileReferences: [ProtectedFileReference] = [],
         requiredFileReceipts: [FileReceipt] = []
     ) throws {
-        guard let destinationAccountID = destinationScope.accountID else {
+        guard destinationScope.accountID != nil,
+              source.pendingReference != nil || (provider != nil && identity != nil) else {
             throw PersistenceContractFailure.invalid(operation, scope: destinationScope)
         }
         guard expectedStoreRevision.scope == destinationScope,
               expectedStoreRevision.generations == destinationGenerations,
               account.operation == operation,
-              provider.operation == operation,
-              identity.operation == operation,
               account.scope.scope == destinationScope,
               Self.accountApprovalGenerationsMatchDestination(
                   account.scope.generations,
                   destinationGenerations
               ),
-              identity.generations == (source.pendingReference == nil ? account.scope.generations : destinationGenerations),
               account.pendingImport == source.pendingReference,
-              identity.scope == destinationScope,
-              provider.destinationScope.installationID == destinationScope.installationID,
-              provider.destinationScope.owner == .account(destinationAccountID),
-              provider.destinationState.scope == provider.destinationScope,
-              provider.destinationState.protectedGenerations == destinationGenerations,
-              identity.destinationReport.scope == destinationScope,
-              identity.destinationReport.generations == destinationGenerations,
               requiredFileReferences.allSatisfy({
                   $0.operation == operation
-                      && $0.scope == destinationScope
-                      && $0.generations == destinationGenerations
+                      && (($0.scope == destinationScope && $0.generations == destinationGenerations)
+                          || (source.pendingReference != nil && $0.owner == .anisette
+                              && $0.scope == (try? provider?.destinationScope.protectedStorageScope())
+                              && $0.generations == provider?.destinationState.protectedGenerations))
               }),
               requiredVaultReceipts.count <= 32,
               requiredFileReferences.count <= 32,
               requiredFileReceipts.count <= 32 else {
             throw PersistenceContractFailure.stale(operation, scope: destinationScope)
         }
+        try Self.validateAssociations(provider: provider, identity: identity, operation: operation,
+            scope: destinationScope, generations: destinationGenerations,
+            signingGenerations: source.pendingReference == nil ? account.scope.generations : destinationGenerations,
+            isPendingImport: source.pendingReference != nil)
 
         self.operation = operation
         self.destinationScope = destinationScope
@@ -1039,9 +1043,6 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
 
     public func validate(at now: MonotonicInstant) throws {
         if Task.isCancelled { throw PersistenceContractFailure.cancelled(operation, scope: destinationScope) }
-        guard let destinationAccountID = destinationScope.accountID else {
-            throw PersistenceContractFailure.invalid(operation, scope: destinationScope)
-        }
         guard expectedStoreRevision.scope == destinationScope,
               expectedStoreRevision.generations == destinationGenerations else {
             throw PersistenceContractFailure.stale(operation, scope: destinationScope)
@@ -1062,34 +1063,27 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
             }
         }
         try account.validate(at: now)
-        try provider.validate(at: now)
-        try identity.validate(at: now)
+        try provider?.validate(at: now)
+        try identity?.validate(at: now)
         guard account.operation == operation,
-              provider.operation == operation,
-              identity.operation == operation,
               account.scope.scope == destinationScope,
               Self.accountApprovalGenerationsMatchDestination(
                   account.scope.generations,
                   destinationGenerations
               ),
-              identity.generations == (source.pendingReference == nil ? account.scope.generations : destinationGenerations),
-              account.pendingImport == source.pendingReference,
-              identity.scope == destinationScope,
-              provider.destinationState.scope == provider.destinationScope,
-              provider.destinationState.protectedGenerations == destinationGenerations,
-              identity.destinationReport.scope == destinationScope,
-              identity.destinationReport.generations == destinationGenerations,
-              provider.destinationScope.installationID == destinationScope.installationID,
-              provider.destinationScope.owner == .account(destinationAccountID) else {
+              account.pendingImport == source.pendingReference else {
             throw PersistenceContractFailure.stale(operation, scope: destinationScope)
         }
+        try Self.validateAssociations(provider: provider, identity: identity, operation: operation,
+            scope: destinationScope, generations: destinationGenerations,
+            signingGenerations: source.pendingReference == nil ? account.scope.generations : destinationGenerations,
+            isPendingImport: source.pendingReference != nil)
 
-        let requiredReferences = Set(
-            [account.stagedMaterial, identity.stagedKey]
-                + [identity.stagedCertificateMaterial, account.account.credentialReference].compactMap { $0 }
-                + [provider.destinationState.adiIdentifierReference, provider.destinationState.adiBlobReference]
-                    .compactMap { $0 }
-        )
+        let requiredReferences = Set([
+            account.stagedMaterial, account.account.credentialReference, identity?.stagedKey,
+            identity?.stagedCertificateMaterial, provider?.destinationState.adiIdentifierReference,
+            provider?.destinationState.adiBlobReference
+        ].compactMap { $0 })
         guard requiredReferences.count <= 32 else {
             throw PersistenceContractFailure.make(.invalidInput, operation: operation, scope: destinationScope)
         }
@@ -1131,6 +1125,29 @@ public struct TransferPromotion: Hashable, Sendable, CustomStringConvertible, Cu
         }
         guard promotedFiles == requiredFiles else {
             throw PersistenceContractFailure.make(.invariantViolation, operation: operation, scope: destinationScope, phase: .committing)
+        }
+    }
+
+    private static func validateAssociations(
+        provider: OwnerApprovedProviderBatch?, identity: OwnerApprovedIdentityBatch?,
+        operation: OperationIdentity, scope: Scope, generations: ContextGenerations,
+        signingGenerations: ContextGenerations, isPendingImport: Bool
+    ) throws {
+        guard let accountID = scope.accountID else { throw PersistenceContractFailure.invalid(operation, scope: scope) }
+        if let provider {
+            let accountScoped = isPendingImport && provider.destinationState.protectedGenerations == ContextGenerations(account: generations.account)
+            guard provider.operation == operation, provider.destinationScope.installationID == scope.installationID,
+                  provider.destinationScope.owner == .account(accountID),
+                  provider.destinationState.scope == provider.destinationScope,
+                  provider.destinationState.protectedGenerations == generations || accountScoped else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        }
+        if let identity {
+            guard identity.operation == operation, identity.scope == scope, identity.generations == signingGenerations,
+                  identity.destinationReport.scope == scope, identity.destinationReport.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
         }
     }
 

@@ -187,6 +187,90 @@ enum BSTXCodec {
 }
 
 extension BSTXCodec {
+    struct LegacyAccountPayload: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+        let email: AccountEmailLocator
+        let applePassword: String?
+        let certificateData: Data
+        let certificatePassword: String?
+        let adiIdentifier: String
+        let adiBlob: String
+
+        var description: String { "Legacy SideStore account payload (<redacted>)" }
+        var debugDescription: String { description }
+    }
+
+    /// Explicit compatibility import for a user-selected SideStore account file.
+    /// The enclosing protection is authenticated before an owner sees any field.
+    static func openLegacyAccount(
+        _ envelope: Data, passwordUTF8: Data, context: Context
+    ) throws -> LegacyAccountPayload {
+        try context.check()
+        let overhead = saltBytes + nonceBytes + tagBytes
+        guard envelope.count > overhead, envelope.count <= Kind.account.maximumCiphertextBytes else {
+            throw context.failure(.invalidInput, phase: .validating)
+        }
+        try validatePassword(passwordUTF8, context: context)
+        let key = try deriveKey(passwordUTF8, salt: Data(envelope.prefix(saltBytes)), iterations: 10_000, context: context)
+        var plaintext: Data
+        do {
+            let box = try AES.GCM.SealedBox(combined: envelope.dropFirst(saltBytes))
+            plaintext = try AES.GCM.open(box, using: key)
+        } catch {
+            throw context.failure(.integrityFailure, phase: .validating)
+        }
+        defer { plaintext.resetBytes(in: plaintext.startIndex..<plaintext.endIndex) }
+        do {
+            try context.check()
+            let fields = try plaintext.withUnsafeBytes { bytes in
+                var parser = BSTXJSONParser(bytes: bytes.bindMemory(to: UInt8.self), context: context, legacyAccount: true)
+                return try parser.parse()
+            }
+            let result = try legacyAccount(fields, context: context)
+            try context.check()
+            return result
+        } catch let failure as Failure where failure.code == .cancelled || failure.code == .deadlineExceeded {
+            throw failure
+        } catch {
+            throw context.failure(.invalidInput, phase: .validating)
+        }
+    }
+
+    private static func legacyAccount(_ fields: BSTXJSONObject, context: Context) throws -> LegacyAccountPayload {
+        let supported: Set<String> = ["version", "email", "password", "certificateData", "cert",
+            "certType", "certificatePassword", "certpass", "anisetteIdentifier", "local_user", "anisetteAdiBlob", "adiPB"]
+        guard Set(fields.fields.keys).isSubset(of: supported),
+              ["1.0", "2.0"].contains(try fields.legacyText("version") ?? "1.0") else { throw BSTXJSONError.invalid }
+        let locator = try AccountEmailLocator(rawValue: fields.string("email"))
+        let password = try fields.legacyText("password").flatMap { $0.isEmpty ? nil : $0 }
+        if let password { try validateApplePassword(password, context: context) }
+        let certificateKey = try fields.legacyAlias("certificateData", "cert")
+        let certificate = try fields.binary(certificateKey, maximum: Kind.identity.maximumCiphertextBytes)
+        let currentPassword = try fields.legacyText("certificatePassword")
+        let priorPassword = try fields.legacyText("certpass")
+        let certificatePassword: String?
+        switch try fields.legacyText("certType") {
+        case "encrypted":
+            guard let currentPassword,
+                  priorPassword == nil || priorPassword == currentPassword else { throw BSTXJSONError.invalid }
+            certificatePassword = currentPassword
+        case "unencrypted":
+            guard currentPassword?.isEmpty != false, priorPassword?.isEmpty != false else { throw BSTXJSONError.invalid }
+            certificatePassword = nil
+        case nil:
+            guard let priorPassword, currentPassword == nil || currentPassword == priorPassword else {
+                throw BSTXJSONError.invalid
+            }
+            certificatePassword = priorPassword.isEmpty ? nil : priorPassword
+        default: throw BSTXJSONError.invalid
+        }
+        let identifier = try fields.string(fields.legacyAlias("anisetteIdentifier", "local_user"))
+        let blob = try fields.string(fields.legacyAlias("anisetteAdiBlob", "adiPB"))
+        guard isOpaqueIdentifier(identifier), (1...ScopedVault.maximumSecretBytes).contains(blob.utf8.count),
+              (certificatePassword?.utf8.count ?? 0) <= ScopedVault.maximumSecretBytes else { throw BSTXJSONError.invalid }
+        return LegacyAccountPayload(email: locator, applePassword: password, certificateData: certificate,
+                                    certificatePassword: certificatePassword, adiIdentifier: identifier, adiBlob: blob)
+    }
+
     struct IdentityPayload: Sendable, CustomDebugStringConvertible {
         let certificateDER: Data
         let privateKeyPKCS8: Data
@@ -573,6 +657,7 @@ private struct BSTXJSONObject {
         case text(String)
         case object(BSTXJSONObject)
         case version
+        case legacyNull
     }
 
     let fields: [String: Value]
@@ -596,6 +681,22 @@ private struct BSTXJSONObject {
     func optionalString(_ name: String) throws -> String? { try fields[name].map { _ in try string(name) } }
     func optionalObject(_ name: String) throws -> BSTXJSONObject? { try fields[name].map { _ in try object(name) } }
 
+    func legacyText(_ name: String) throws -> String? {
+        if case .legacyNull? = fields[name] { return nil }
+        return try optionalString(name)
+    }
+
+    func legacyAlias(_ current: String, _ previous: String) throws -> String {
+        let primary = try legacyText(current)
+        let alias = try legacyText(previous)
+        if let primary {
+            guard alias == nil || alias == primary else { throw BSTXJSONError.invalid }
+            return current
+        }
+        guard alias != nil else { throw BSTXJSONError.invalid }
+        return previous
+    }
+
     func version(_ name: String) throws {
         guard case .version? = fields[name] else { throw BSTXJSONError.invalid }
     }
@@ -618,11 +719,13 @@ private struct BSTXJSONObject {
 private struct BSTXJSONParser {
     let bytes: UnsafeBufferPointer<UInt8>
     let context: BSTXCodec.Context
+    let legacyAccount: Bool
     private var cursor = 0
 
-    init(bytes: UnsafeBufferPointer<UInt8>, context: BSTXCodec.Context) {
+    init(bytes: UnsafeBufferPointer<UInt8>, context: BSTXCodec.Context, legacyAccount: Bool = false) {
         self.bytes = bytes
         self.context = context
+        self.legacyAccount = legacyAccount
     }
 
     mutating func parse() throws -> BSTXJSONObject {
@@ -640,7 +743,7 @@ private struct BSTXJSONParser {
         try skipWhitespace()
         if take(0x7D) { return BSTXJSONObject(fields: fields) }
         while true {
-            guard fields.count < 6 else { throw BSTXJSONError.invalid }
+            guard fields.count < (legacyAccount ? 12 : 6) else { throw BSTXJSONError.invalid }
             let key = try string(maximumTokenBytes: 128)
             guard key.utf8.allSatisfy({ (0x21...0x7E).contains($0) }), fields[key] == nil else {
                 throw BSTXJSONError.invalid
@@ -650,10 +753,13 @@ private struct BSTXJSONParser {
             guard cursor < bytes.count else { throw BSTXJSONError.invalid }
             switch bytes[cursor] {
             case 0x22: fields[key] = .text(try string(maximumTokenBytes: bytes.count))
-            case 0x7B: fields[key] = .object(try object(depth: depth + 1))
-            case 0x31:
+            case 0x7B where !legacyAccount: fields[key] = .object(try object(depth: depth + 1))
+            case 0x31 where !legacyAccount:
                 cursor += 1
                 fields[key] = .version
+            case 0x6E where legacyAccount:
+                guard take(0x6E), take(0x75), take(0x6C), take(0x6C) else { throw BSTXJSONError.invalid }
+                fields[key] = .legacyNull
             default: throw BSTXJSONError.invalid
             }
             try skipWhitespace()

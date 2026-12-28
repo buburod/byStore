@@ -697,6 +697,9 @@ final class BSTPST0018Tests: XCTestCase {
         if candidateProbe >= 0 { _ = Darwin.close(candidateProbe) }
         if sessionProbe >= 0 { _ = Darwin.close(sessionProbe) }
 
+        #if os(macOS)
+        try await p18AwaitStableFixture(under: fixture.root)
+        #endif
         let treeBefore = try p18FilesystemSnapshot(under: fixture.root)
         let descriptorsBefore = p18OpenDescriptorPaths(matching: [candidate.path, session.path])
         for attempt in 0..<8 {

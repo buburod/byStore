@@ -316,6 +316,7 @@ public actor ScopedVault: LaunchVaultObservationPort {
                     return try release(lease, command: command, authorization: authorization)
                 case let .remove(reference, _):
                     try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+                    try admission.validateAccountTransferSecretRemoval(reference, operation: command.operation)
                     // Certificate DER is retained for historical signatures and its authoritative
                     // association lives in the M06 identity record. A generic vault command has
                     // no M06 invalidation receipt, so deletion is only available to the existing
@@ -361,6 +362,37 @@ public actor ScopedVault: LaunchVaultObservationPort {
             purpose: purpose, operation: operation, scope: scope, generations: generations, deadline: deadline)
         return try makeReference(input: input, protectionClass: purpose == .signingKey
             ? .signingKey : .identityCertificateMaterial, namespace: namespace)
+    }
+
+    func prepareAccountTransferReference(
+        _ input: SecretInput, candidate: AccountTransferCandidateID
+    ) throws -> SecretRef {
+        guard input.scope.accountID != nil else {
+            throw failure(.invalidInput, operation: input.operation, scope: input.scope)
+        }
+        try input.validate(issuer: .accountTransfer, consumer: .accountTransfer, purpose: .accountTransfer,
+                           operation: input.operation, scope: input.scope, generations: input.generations, at: clock.now())
+        return try makeReference(input: input, protectionClass: .transferMaterial, namespace: .accountTransfer(candidate))
+    }
+
+    /// M03 and M04 may reserve their own exact transfer destination before a vault write.
+    func prepareAccountTransferOwnerReference(
+        _ input: SecretInput, protectionClass: SecretProtectionClass, namespace: VaultNamespaceBinding?
+    ) throws -> SecretRef {
+        let owner = input.issuer
+        let purpose = input.purpose
+        switch (owner, purpose, protectionClass) {
+        case (.accounts, .accountCredential, .accountCredential), (.anisette, .providerState, .providerState):
+            break
+        default:
+            throw failure(.userRejected, operation: input.operation, scope: input.scope)
+        }
+        try input.validate(issuer: owner, consumer: owner, purpose: purpose, operation: input.operation,
+                           scope: input.scope, generations: input.generations, at: clock.now())
+        guard Self.validNamespace(VaultNamespaceRecord(binding: namespace), for: purpose) else {
+            throw failure(.userRejected, operation: input.operation, scope: input.scope)
+        }
+        return try makeReference(input: input, protectionClass: protectionClass, namespace: namespace)
     }
 
     /// M06 rechecks the exact create-only staged key without exposing a signing borrow.
@@ -1564,6 +1596,16 @@ public actor ScopedVault: LaunchVaultObservationPort {
         _ resource: RecoveryResource, namespace: VaultNamespaceBinding, deadline: MonotonicDeadline,
         operation: OperationIdentity, admission: PrivateStoreResourceAdmission
     ) throws {
+        guard resource.key.partition.family == .backupState || resource.key.partition.family == .accountTransferState else {
+            throw failure(.staleGeneration, operation: operation, scope: resource.key.partition.scope)
+        }
+        try verifyTransferCommitment(resource, namespace: namespace, deadline: deadline, operation: operation, admission: admission)
+    }
+
+    func verifyTransferCommitment(
+        _ resource: RecoveryResource, namespace: VaultNamespaceBinding?, deadline: MonotonicDeadline,
+        operation: OperationIdentity, admission: PrivateStoreResourceAdmission
+    ) throws {
         let scope = resource.key.partition.scope
         if Task.isCancelled {
             throw failure(.cancelled, operation: operation, scope: scope, domain: .cancellation, certainty: .cancelled)
@@ -1572,9 +1614,8 @@ public actor ScopedVault: LaunchVaultObservationPort {
             throw failure(.deadlineExceeded, operation: operation, scope: scope)
         }
         guard case .vault(let reference, let digest) = resource.reference,
-              resource.key.partition.family == .backupState || resource.key.partition.family == .accountTransferState,
               Self.validNamespace(VaultNamespaceRecord(binding: namespace), for: reference.purpose),
-              digest == (try Self.recoveryNamespaceDigest(for: namespace)) else {
+              digest == (try namespace.map(Self.recoveryNamespaceDigest) ?? Self.recoveryNamespaceDigestForUnnamespacedReference()) else {
             throw failure(.staleGeneration, operation: operation, scope: scope)
         }
         try admission.validate(RecoveryPhysicalResourceIdentity.from(resource), scope: scope, storage: .vault)

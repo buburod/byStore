@@ -1,4 +1,4 @@
-import ByStoreDomain
+@_spi(AccountTransfer) import ByStoreDomain
 @testable import ByStoreInfrastructure
 import Foundation
 import XCTest
@@ -31,7 +31,7 @@ final class BSTACC0001Tests: XCTestCase {
             scope: fixture.source.scope, generations: fixture.source.generations)
         XCTAssertEqual(membership, .teamMembership(freeTeam))
         try await PrivateStoreProcessGate.shared.withResourceAdmission(scope: fixture.source.scope, requireLoaded: true) { admission in
-            try admission.validateSigningKeyAccess(fixture.initial.identity.stagedKey)
+            try admission.validateSigningKeyAccess(fixture.initialIdentity.stagedKey)
         }
         let published = try await resumed.importStatus(pending.reference)
         XCTAssertEqual(published?.phase, .published)
@@ -255,7 +255,7 @@ final class BSTACC0001Tests: XCTestCase {
         let accounts = fixture.repository(reopened)
         let resumed = fixture.coordinator(reopened, accounts: accounts)
         try await PrivateStoreProcessGate.shared.withResourceAdmission(scope: fixture.source.scope, requireLoaded: true) { admission in
-            XCTAssertThrowsError(try admission.validateSigningKeyAccess(fixture.initial.identity.stagedKey))
+            XCTAssertThrowsError(try admission.validateSigningKeyAccess(fixture.initialIdentity.stagedKey))
         }
         let original = try await accounts.reconcile(pending.operation)
         XCTAssertNil(original.ownerCommit)
@@ -413,10 +413,12 @@ final class BSTACC0001Tests: XCTestCase {
         }
     }
 
-    private struct Fixture: Sendable {
+    struct Fixture: Sendable {
         let source: PST0001StoreFixture
         let schema: StoreSchema
         let initial: TransferPromotion
+        let initialProvider: OwnerApprovedProviderBatch
+        let initialIdentity: OwnerApprovedIdentityBatch
         let identity: VerifiedAppleAccountIdentity
 
         init() throws {
@@ -425,6 +427,8 @@ final class BSTACC0001Tests: XCTestCase {
             let revision = try StoreRevision(schemaID: schema.id, schemaVersion: schema.version, scope: source.scope,
                                              generations: source.generations, value: 0)
             initial = try source.transferPromotion(expectedStoreRevision: revision)
+            initialProvider = try XCTUnwrap(initial.provider)
+            initialIdentity = try XCTUnwrap(initial.identity)
             identity = try PST0001StoreFixture.verifiedIdentity()
         }
 
@@ -472,8 +476,8 @@ final class BSTACC0001Tests: XCTestCase {
                      expires: SessionExpiryEvidence) throws -> AuthenticationSessionRecord {
             let reference = try SessionReference(sessionID: SessionID(rawValue: PST0001StoreFixture.uuid(220)), accountID: scope.accountID,
                 accountGeneration: account.reference.generation, sessionGeneration: XCTUnwrap(scope.generations.session),
-                providerPolicy: ProviderPolicyReference(providerID: initial.provider.destinationScope.revision.providerID,
-                                                        revision: initial.provider.destinationScope.revision.configurationRevision))
+                providerPolicy: ProviderPolicyReference(providerID: initialProvider.destinationScope.revision.providerID,
+                                                        revision: initialProvider.destinationScope.revision.configurationRevision))
             return try AuthenticationSessionRecord(reference: reference, verifiedIdentity: identity,
                 credentialReference: SecretRef(id: PST0001StoreFixture.uuid(221), owner: .accounts, purpose: .accountCredential,
                     scope: scope.scope, generations: scope.generations, protectionClass: .accountCredential),
@@ -496,29 +500,29 @@ final class BSTACC0001Tests: XCTestCase {
             stagedCredential: SecretInput? = nil
         ) -> AccountTransferOwners {
             AccountTransferOwners(
-                inspect: { input in
+                inspect: { input, _ in
                     let candidate = AccountTransferCandidate(id: initial.account.candidateID, operation: input.operation,
                         scope: initial.account.scope, revision: initial.account.candidateRevision,
                         emailLocator: initial.account.account.emailLocator, claimedIdentity: claim,
                         stagedMaterial: initial.account.stagedMaterial, deadline: input.deadline)
                     return AccountImportPreparation(candidate: candidate, digest: try SHA256Digest(bytes: Data(repeating: 0xCD, count: 32)),
-                        provider: initial.provider.destinationScope.revision, retainedUntil: Date().addingTimeInterval(600))
+                        provider: initialProvider.destinationScope.revision, retainedUntil: Date().addingTimeInterval(600))
                 }, stage: { _, input in
                     if let stage { return try await stage(input) }
                     return try XCTUnwrap(initial.requiredVaultReceipts.first { $0.owner == .accountTransfer })
                 }, prepareCredential: { _, input in input ?? stagedCredential },
-                signingKeyReference: { _, _ in initial.identity.stagedKey },
+                signingKeyReference: { _, _ in initialIdentity.stagedKey },
                 authenticate: { request, _ in
                     if let authenticate { return try await authenticate(request) }
                     return try proof(request)
-                }, approve: { proof, record, expected, _ in
+                }, approve: { proof, record, expected, _, _ in
                     let result = try source.transferPromotion(expectedStoreRevision: expected,
                         accountApprovalSessionGeneration: proof.scope.generations.session?.rawValue,
                         pendingImport: record.reference, memberships: proof.memberships)
                     try await PrivateStoreProcessGate.shared.withResourceAdmission(
                         scope: result.destinationScope, requireLoaded: true
                     ) { admission in
-                        XCTAssertThrowsError(try admission.validateSigningKeyAccess(result.identity.stagedKey))
+                        XCTAssertThrowsError(try admission.validateSigningKeyAccess(XCTUnwrap(result.identity).stagedKey))
                     }
                     if let prepareCommit { await prepareCommit() }
                     return result
@@ -547,9 +551,9 @@ final class BSTACC0001Tests: XCTestCase {
 
         func assertNoPublishedRecords(_ store: PrivateStore, file: StaticString = #filePath, line: UInt = #line) async throws {
             let account = try await read(store, initial.account.account.reference.accountID)
-            let provider = try await store.read(owner: .anisette, key: .provider(initial.provider.destinationState.stateID),
+            let provider = try await store.read(owner: .anisette, key: .provider(initialProvider.destinationState.stateID),
                 scope: source.scope, generations: source.generations)
-            let key = try await store.read(owner: .identities, key: .identity(initial.identity.destinationReport.identityID),
+            let key = try await store.read(owner: .identities, key: .identity(initialIdentity.destinationReport.identityID),
                 scope: source.scope, generations: source.generations)
             XCTAssertNil(account, file: file, line: line)
             XCTAssertNil(provider, file: file, line: line)
@@ -560,13 +564,13 @@ final class BSTACC0001Tests: XCTestCase {
             let account = try await read(store, initial.account.account.reference.accountID)
             guard case .account(let value)? = account else { return XCTFail("Verified account is missing") }
             XCTAssertEqual(value.verifiedIdentity, identity)
-            let provider = try await store.read(owner: .anisette, key: .provider(initial.provider.destinationState.stateID),
+            let provider = try await store.read(owner: .anisette, key: .provider(initialProvider.destinationState.stateID),
                 scope: source.scope, generations: source.generations)
-            let key = try await store.read(owner: .identities, key: .identity(initial.identity.destinationReport.identityID),
+            let key = try await store.read(owner: .identities, key: .identity(initialIdentity.destinationReport.identityID),
                 scope: source.scope, generations: source.generations)
-            XCTAssertEqual(provider, .provider(initial.provider.destinationState))
+            XCTAssertEqual(provider, .provider(initialProvider.destinationState))
             guard case .identityKeyBinding(let identity)? = key else { return XCTFail("Approved identity is missing") }
-            XCTAssertEqual(identity.identity, initial.identity.destinationReport)
+            XCTAssertEqual(identity.identity, initialIdentity.destinationReport)
             let revision = try await store.revision(for: pending.scope, generations: source.generations)
             XCTAssertEqual(revision.value, 1)
         }

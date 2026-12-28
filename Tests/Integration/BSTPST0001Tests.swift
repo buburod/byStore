@@ -31,23 +31,23 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let providerRecord = try await store.read(
             owner: .anisette,
-            key: .provider(promotion.provider.destinationState.stateID),
+            key: .provider((try XCTUnwrap(promotion.provider)).destinationState.stateID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let identityRecord = try await store.read(
             owner: .identities,
-            key: .identity(promotion.identity.destinationReport.identityID),
+            key: .identity((try XCTUnwrap(promotion.identity)).destinationReport.identityID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         XCTAssertEqual(accountRecord, .account(promotion.account.account))
-        XCTAssertEqual(providerRecord, .provider(promotion.provider.destinationState))
+        XCTAssertEqual(providerRecord, .provider((try XCTUnwrap(promotion.provider)).destinationState))
         XCTAssertEqual(
             identityRecord,
             .identityKeyBinding(try IdentityKeyBindingRecord(
-                identity: promotion.identity.destinationReport,
-                keyReference: promotion.identity.stagedKey
+                identity: (try XCTUnwrap(promotion.identity)).destinationReport,
+                keyReference: (try XCTUnwrap(promotion.identity)).stagedKey
             ))
         )
         try await store.close()
@@ -64,24 +64,24 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let reopenedProvider = try await reopened.read(
             owner: .anisette,
-            key: .provider(promotion.provider.destinationState.stateID),
+            key: .provider((try XCTUnwrap(promotion.provider)).destinationState.stateID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let reopenedIdentity = try await reopened.read(
             owner: .identities,
-            key: .identity(promotion.identity.destinationReport.identityID),
+            key: .identity((try XCTUnwrap(promotion.identity)).destinationReport.identityID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let reopenedRevision = try await reopened.revision(for: fixture.scope, generations: fixture.generations)
         XCTAssertEqual(reopenedAccount, .account(promotion.account.account))
-        XCTAssertEqual(reopenedProvider, .provider(promotion.provider.destinationState))
+        XCTAssertEqual(reopenedProvider, .provider((try XCTUnwrap(promotion.provider)).destinationState))
         XCTAssertEqual(
             reopenedIdentity,
             .identityKeyBinding(try IdentityKeyBindingRecord(
-                identity: promotion.identity.destinationReport,
-                keyReference: promotion.identity.stagedKey
+                identity: (try XCTUnwrap(promotion.identity)).destinationReport,
+                keyReference: (try XCTUnwrap(promotion.identity)).stagedKey
             ))
         )
         XCTAssertEqual(reopenedRevision.value, 1)
@@ -171,13 +171,13 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let providerAfterFailure = try await store.read(
             owner: .anisette,
-            key: .provider(promotion.provider.destinationState.stateID),
+            key: .provider((try XCTUnwrap(promotion.provider)).destinationState.stateID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let identityAfterFailure = try await store.read(
             owner: .identities,
-            key: .identity(promotion.identity.destinationReport.identityID),
+            key: .identity((try XCTUnwrap(promotion.identity)).destinationReport.identityID),
             scope: fixture.scope,
             generations: fixture.generations
         )
@@ -214,13 +214,13 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let provider = try await store.read(
             owner: .anisette,
-            key: .provider(stalePromotion.provider.destinationState.stateID),
+            key: .provider((try XCTUnwrap(stalePromotion.provider)).destinationState.stateID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let identity = try await store.read(
             owner: .identities,
-            key: .identity(stalePromotion.identity.destinationReport.identityID),
+            key: .identity((try XCTUnwrap(stalePromotion.identity)).destinationReport.identityID),
             scope: fixture.scope,
             generations: fixture.generations
         )
@@ -263,25 +263,25 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let firstProvider = try await store.read(
             owner: .anisette,
-            key: .provider(first.provider.destinationState.stateID),
+            key: .provider((try XCTUnwrap(first.provider)).destinationState.stateID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let secondProvider = try await store.read(
             owner: .anisette,
-            key: .provider(second.provider.destinationState.stateID),
+            key: .provider((try XCTUnwrap(second.provider)).destinationState.stateID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let firstIdentity = try await store.read(
             owner: .identities,
-            key: .identity(first.identity.destinationReport.identityID),
+            key: .identity((try XCTUnwrap(first.identity)).destinationReport.identityID),
             scope: fixture.scope,
             generations: fixture.generations
         )
         let secondIdentity = try await store.read(
             owner: .identities,
-            key: .identity(second.identity.destinationReport.identityID),
+            key: .identity((try XCTUnwrap(second.identity)).destinationReport.identityID),
             scope: fixture.scope,
             generations: fixture.generations
         )
@@ -314,8 +314,8 @@ final class BSTPST0001Tests: XCTestCase {
         let changedApprovals = try fixture.transferPromotion(
             expectedStoreRevision: initial,
             transferID: promotion.transferID,
-            providerStateID: promotion.provider.destinationState.stateID,
-            identityID: promotion.identity.destinationReport.identityID,
+            providerStateID: (try XCTUnwrap(promotion.provider)).destinationState.stateID,
+            identityID: (try XCTUnwrap(promotion.identity)).destinationReport.identityID,
             accountDisplayName: promotion.account.account.displayName,
             approvalNonce: 1
         )
@@ -339,23 +339,23 @@ final class BSTPST0001Tests: XCTestCase {
         let incompatiblePayload = try fixture.transferPromotion(
             expectedStoreRevision: initial,
             transferID: promotion.transferID,
-            providerStateID: promotion.provider.destinationState.stateID,
-            identityID: promotion.identity.destinationReport.identityID,
+            providerStateID: (try XCTUnwrap(promotion.provider)).destinationState.stateID,
+            identityID: (try XCTUnwrap(promotion.identity)).destinationReport.identityID,
             accountDisplayName: "Changed on retry"
         )
         let incompatibleReceipt = try fixture.transferPromotion(
             expectedStoreRevision: initial,
             transferID: promotion.transferID,
-            providerStateID: promotion.provider.destinationState.stateID,
-            identityID: promotion.identity.destinationReport.identityID,
+            providerStateID: (try XCTUnwrap(promotion.provider)).destinationState.stateID,
+            identityID: (try XCTUnwrap(promotion.identity)).destinationReport.identityID,
             accountDisplayName: promotion.account.account.displayName,
             promotedFileID: PST0001StoreFixture.uuid(162)
         )
         let incompatibleVaultReceipt = try fixture.transferPromotion(
             expectedStoreRevision: initial,
             transferID: promotion.transferID,
-            providerStateID: promotion.provider.destinationState.stateID,
-            identityID: promotion.identity.destinationReport.identityID,
+            providerStateID: (try XCTUnwrap(promotion.provider)).destinationState.stateID,
+            identityID: (try XCTUnwrap(promotion.identity)).destinationReport.identityID,
             accountDisplayName: promotion.account.account.displayName,
             includeExtraVaultReceipt: true
         )
@@ -367,16 +367,16 @@ final class BSTPST0001Tests: XCTestCase {
         let incompatibleOperation = try fixture.transferPromotion(
             expectedStoreRevision: initial,
             transferID: promotion.transferID,
-            providerStateID: promotion.provider.destinationState.stateID,
-            identityID: promotion.identity.destinationReport.identityID,
+            providerStateID: (try XCTUnwrap(promotion.provider)).destinationState.stateID,
+            identityID: (try XCTUnwrap(promotion.identity)).destinationReport.identityID,
             accountDisplayName: promotion.account.account.displayName,
             operation: incompatibleAttempt
         )
         let incompatibleGeneration = try fixture.transferPromotion(
             expectedStoreRevision: initial,
             transferID: promotion.transferID,
-            providerStateID: promotion.provider.destinationState.stateID,
-            identityID: promotion.identity.destinationReport.identityID,
+            providerStateID: (try XCTUnwrap(promotion.provider)).destinationState.stateID,
+            identityID: (try XCTUnwrap(promotion.identity)).destinationReport.identityID,
             accountDisplayName: promotion.account.account.displayName,
             accountApprovalSessionGeneration: 2
         )
@@ -417,7 +417,7 @@ final class BSTPST0001Tests: XCTestCase {
         )
         let storedIdentity = try await reopened.read(
             owner: .identities,
-            key: .identity(promotion.identity.destinationReport.identityID),
+            key: .identity((try XCTUnwrap(promotion.identity)).destinationReport.identityID),
             scope: fixture.scope,
             generations: fixture.generations
         )
@@ -426,8 +426,8 @@ final class BSTPST0001Tests: XCTestCase {
         XCTAssertEqual(
             storedIdentity,
             .identityKeyBinding(try IdentityKeyBindingRecord(
-                identity: promotion.identity.destinationReport,
-                keyReference: promotion.identity.stagedKey
+                identity: (try XCTUnwrap(promotion.identity)).destinationReport,
+                keyReference: (try XCTUnwrap(promotion.identity)).stagedKey
             ))
         )
         XCTAssertEqual(storedRevision.value, 1)
@@ -2523,7 +2523,12 @@ struct PST0001StoreFixture: Sendable {
         includeExtraVaultReceipt: Bool = false,
         pendingImport: PendingAccountImportReference? = nil,
         verified: Bool = true,
-        memberships: [TeamMembershipSnapshot] = []
+        memberships: [TeamMembershipSnapshot] = [],
+        stagedMaterial: SecretRef? = nil,
+        stagedADI: SecretRef? = nil,
+        stagedSigningKey: SecretRef? = nil,
+        email: AccountEmailLocator? = nil,
+        providerGenerations: ContextGenerations? = nil
     ) throws -> TransferPromotion {
         let accountID = try XCTUnwrap(scope.accountID)
         let operation = suppliedOperation ?? operationIdentity()
@@ -2543,7 +2548,7 @@ struct PST0001StoreFixture: Sendable {
         } else {
             accountRecordRevision = AccountRecordRevision(rawValue: 1)
         }
-        let stagedAccountMaterial = SecretRef(
+        let stagedAccountMaterial = stagedMaterial ?? SecretRef(
             id: Self.uuid(145),
             owner: .accountTransfer,
             purpose: .accountTransfer,
@@ -2556,7 +2561,7 @@ struct PST0001StoreFixture: Sendable {
             operation: operation,
             scope: accountScope,
             revision: TransferCandidateRevision(rawValue: 1),
-            emailLocator: try AccountEmailLocator(rawValue: "transferred@example.invalid"),
+            emailLocator: try email ?? AccountEmailLocator(rawValue: "transferred@example.invalid"),
             claimedIdentity: nil,
             stagedMaterial: stagedAccountMaterial,
             deadline: deadline
@@ -2628,12 +2633,12 @@ struct PST0001StoreFixture: Sendable {
             )
         )
         let destinationStorageScope = try destinationProviderScope.protectedStorageScope()
-        let destinationADI = SecretRef(
+        let destinationADI = stagedADI ?? SecretRef(
             id: Self.uuid(150),
             owner: .anisette,
             purpose: .providerState,
             scope: destinationStorageScope,
-            generations: generations,
+            generations: providerGenerations ?? generations,
             protectionClass: .providerState
         )
         let destinationProvider = try ProviderStateSnapshot(
@@ -2644,7 +2649,7 @@ struct PST0001StoreFixture: Sendable {
             adiIdentifierReference: nil,
             adiBlobReference: destinationADI,
             libraryManifestDigest: nil,
-            protectedGenerations: generations
+            protectedGenerations: providerGenerations ?? generations
         )
         let providerCandidate = try AnisetteTransferCandidate(
             id: Self.uuid(152 &+ approvalNonce),
@@ -2664,7 +2669,7 @@ struct PST0001StoreFixture: Sendable {
         )
 
         let identity = try identityReport(revision: 1, identityID: identityID)
-        let stagedIdentityKey = SecretRef(
+        let stagedIdentityKey = stagedSigningKey ?? SecretRef(
             id: Self.uuid(155),
             owner: .identities,
             purpose: .signingKey,
@@ -3003,19 +3008,20 @@ struct PST0001StoreFixture: Sendable {
     ) throws -> IdentityReport {
         let digest = try SHA256Digest(bytes: Data(repeating: 0x42, count: 32))
         let accountID = try XCTUnwrap(scope.accountID)
+        let accountTeam = scope.teamID.map { AccountTeamKey(accountID: accountID, appleTeamID: $0) }
         let certificateID = CertificateID(digest: digest)
         let key = SigningIdentityKey(
             certificateID: certificateID,
             keyID: KeyID(rawValue: Self.uuid(80)),
             publicKeyFingerprint: PublicKeyFingerprint(digest: digest),
-            accountTeam: nil
+            accountTeam: accountTeam
         )
         let certificate = try CertificateMetadata(
             certificateID: certificateID,
             publicKeyFingerprint: key.publicKeyFingerprint,
             subject: try CertificateDistinguishedName(rawValue: "CN=Synthetic"),
             issuer: nil,
-            teamClaim: nil,
+            teamClaim: accountTeam,
             remoteCertificateID: nil,
             validity: CertificateValidity(
                 notBefore: Date(timeIntervalSince1970: 1_700_000_000),
@@ -3027,7 +3033,7 @@ struct PST0001StoreFixture: Sendable {
         return try IdentityReport(
             identityID: identityID,
             signingKey: key,
-            keyOwner: .account(accountID),
+            keyOwner: accountTeam.map(KeyOwnerScope.team) ?? .account(accountID),
             scope: scope,
             generations: generations,
             revision: try IdentityRevision(rawValue: revision),
