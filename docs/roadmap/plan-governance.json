@@ -465871,6 +465871,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ntf-0006-t13-p232-scoped-5a4ce7d48446": {
+      "kind": "execution",
+      "owner": "BST-NTF-0006",
+      "result": "PASS",
+      "revision": "c24031fde49d48fe4e74d8d7b48b4fb25e165107ce649ac307fbec20ac3e417b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0006",
+      "evidence_id": "BST-NTF-0006-T13-P232-SCOPED-5A4CE7D48446",
+      "method": "Independent implementation against the pinned SideStore background-refresh and AppDelegate scheduling behavior, with deterministic owner events and actual P14 persistent replay.",
+      "observation": "Current exact test scope passed. BSTNTF0006Tests (10 passed). Connectivity suppression, exact partial and known results, running-app filter, stable replay, invalid attribution, stale permission, cancellation, deadline, three-hour scheduling, disabled/remembered tip and lost reservation, redaction and durable reopen.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Notifications/RefreshResultNotifications.swift": "c23498df79582be6e5eb43b728cce1b3fdccbc4b4ad69e128dbb98ffdbab62a9",
+        "Tests/Integration/BSTNTF0006Tests.swift": "0a3a77918acf54c134f9e13fb90a1d497c3d2b3d046f59a72b162fa54b49f11b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0006/T13",
+          "scope": "b3e74150d8bea96d8f1e305dfca910ef46692b387f3396a902d07c9cbe162c6a",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0006-t14-p232-scoped-5a4ce7d48446": {
+      "kind": "execution",
+      "owner": "BST-NTF-0006",
+      "result": "PASS",
+      "revision": "c24031fde49d48fe4e74d8d7b48b4fb25e165107ce649ac307fbec20ac3e417b",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0006",
+      "evidence_id": "BST-NTF-0006-T14-P232-SCOPED-5A4CE7D48446",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTNTF0006Tests (10 passed). Connectivity suppression, exact partial and known results, running-app filter, stable replay, invalid attribution, stale permission, cancellation, deadline, three-hour scheduling, disabled/remembered tip and lost reservation, redaction and durable reopen.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Notifications/RefreshResultNotifications.swift": "c23498df79582be6e5eb43b728cce1b3fdccbc4b4ad69e128dbb98ffdbab62a9",
+        "Tests/Integration/BSTNTF0006Tests.swift": "0a3a77918acf54c134f9e13fb90a1d497c3d2b3d046f59a72b162fa54b49f11b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0006/T14",
+          "scope": "4fab488bfee813b2f3ae6fac97b3d01009a8cca834ed878afc7cae564a070274",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0006-t15-p232-scoped-5a4ce7d48446": {
+      "kind": "execution",
+      "owner": "BST-NTF-0006",
+      "result": "PASS",
+      "revision": "c24031fde49d48fe4e74d8d7b48b4fb25e165107ce649ac307fbec20ac3e417b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0006",
+      "evidence_id": "BST-NTF-0006-T15-P232-SCOPED-5A4CE7D48446",
+      "method": "Independent implementation against the pinned SideStore background-refresh and AppDelegate scheduling behavior, with deterministic owner events and actual P14 persistent replay.",
+      "observation": "Current exact test scope passed. BSTNTF0006Tests (10 passed). Connectivity suppression, exact partial and known results, running-app filter, stable replay, invalid attribution, stale permission, cancellation, deadline, three-hour scheduling, disabled/remembered tip and lost reservation, redaction and durable reopen.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Notifications/RefreshResultNotifications.swift": "c23498df79582be6e5eb43b728cce1b3fdccbc4b4ad69e128dbb98ffdbab62a9",
+        "Tests/Integration/BSTNTF0006Tests.swift": "0a3a77918acf54c134f9e13fb90a1d497c3d2b3d046f59a72b162fa54b49f11b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0006/T15",
+          "scope": "36a0dd5ea00dc5a9403426f77cf37337c362c214ee3dfc86562d5c738f5d7aef",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
