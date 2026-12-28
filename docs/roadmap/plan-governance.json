@@ -465631,6 +465631,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ntf-0004-t13-p229-scoped-ec906a2b4f69": {
+      "kind": "execution",
+      "owner": "BST-NTF-0004",
+      "result": "PASS",
+      "revision": "24149b2c7173a9d7466bf3d5c0061a7b09709731e451414ce90cf9a96a51d571",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0004",
+      "evidence_id": "BST-NTF-0004-T13-P229-SCOPED-EC906A2B4F69",
+      "method": "Exact permission fixtures preserve process-stable action and observation IDs; selected runtime includes the read-only Apple adapter and fresh synthetic observations.",
+      "observation": "Current exact test scope passed. BSTNTF0004Tests (11 passed). Read-only observation, one-use foreground request, requested alert/badge/sound, granted/denied/provisional/ephemeral and later revocation, stale context, cancellation, deadline, concurrent ownership, recovery read and diagnostic redaction. Reproduced raw adapter error exposure and verified typed redaction for both public observation and prompt failure.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/UserNotificationClient.swift": "92625cf902eea958ec381a2c5864f17c79113264bb6605c271726d6158b8c895",
+        "Packages/ByStoreWorkflows/Sources/Notifications/NotificationAuthorization.swift": "e15aedb9cfb66638bcc86f957883b98f827bf0fa6e117efe783fe3695212b336",
+        "Tests/Integration/BSTNTF0004Tests.swift": "e9bbf1c1d60470c940bcc67de2421bca9a1a2029b79cc9b63a4e77b3b70154c6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0004/T13",
+          "scope": "bf6c7c5a59054355d3311a80730333ac7c69b14e01803a36614866f9eb310f62",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0004-t14-p229-scoped-ec906a2b4f69": {
+      "kind": "execution",
+      "owner": "BST-NTF-0004",
+      "result": "PASS",
+      "revision": "24149b2c7173a9d7466bf3d5c0061a7b09709731e451414ce90cf9a96a51d571",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0004",
+      "evidence_id": "BST-NTF-0004-T14-P229-SCOPED-EC906A2B4F69",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTNTF0004Tests (11 passed). Read-only observation, one-use foreground request, requested alert/badge/sound, granted/denied/provisional/ephemeral and later revocation, stale context, cancellation, deadline, concurrent ownership, recovery read and diagnostic redaction. Reproduced raw adapter error exposure and verified typed redaction for both public observation and prompt failure.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/UserNotificationClient.swift": "92625cf902eea958ec381a2c5864f17c79113264bb6605c271726d6158b8c895",
+        "Packages/ByStoreWorkflows/Sources/Notifications/NotificationAuthorization.swift": "e15aedb9cfb66638bcc86f957883b98f827bf0fa6e117efe783fe3695212b336",
+        "Tests/Integration/BSTNTF0004Tests.swift": "e9bbf1c1d60470c940bcc67de2421bca9a1a2029b79cc9b63a4e77b3b70154c6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0004/T14",
+          "scope": "d80282128e6006f1bfa561549ce7d8d4e2dd601597a311e09126d21b7f82193d",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ntf-0004-t15-p229-scoped-ec906a2b4f69": {
+      "kind": "execution",
+      "owner": "BST-NTF-0004",
+      "result": "PASS",
+      "revision": "24149b2c7173a9d7466bf3d5c0061a7b09709731e451414ce90cf9a96a51d571",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-ntf-0004",
+      "evidence_id": "BST-NTF-0004-T15-P229-SCOPED-EC906A2B4F69",
+      "method": "Exact permission fixtures preserve process-stable action and observation IDs; selected runtime includes the read-only Apple adapter and fresh synthetic observations.",
+      "observation": "Current exact test scope passed. BSTNTF0004Tests (11 passed). Read-only observation, one-use foreground request, requested alert/badge/sound, granted/denied/provisional/ephemeral and later revocation, stale context, cancellation, deadline, concurrent ownership, recovery read and diagnostic redaction. Reproduced raw adapter error exposure and verified typed redaction for both public observation and prompt failure.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/UserNotificationClient.swift": "92625cf902eea958ec381a2c5864f17c79113264bb6605c271726d6158b8c895",
+        "Packages/ByStoreWorkflows/Sources/Notifications/NotificationAuthorization.swift": "e15aedb9cfb66638bcc86f957883b98f827bf0fa6e117efe783fe3695212b336",
+        "Tests/Integration/BSTNTF0004Tests.swift": "e9bbf1c1d60470c940bcc67de2421bca9a1a2029b79cc9b63a4e77b3b70154c6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-NTF-0004/T15",
+          "scope": "397fa3917a7fb5eeb37c639518dfb1d91fc02e3e993a0dbce6593556a999ca16",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
