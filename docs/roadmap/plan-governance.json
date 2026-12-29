@@ -494956,6 +494956,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dia-0014-t07-p246-scoped-9baac7bce92a": {
+      "kind": "execution",
+      "owner": "BST-DIA-0014",
+      "result": "PASS",
+      "revision": "dbb70efb0861d73ce32e78726d469ab49af92d94a92d9f8a3bb4dc32987af0af",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0014",
+      "evidence_id": "BST-DIA-0014-T07-P246-SCOPED-9BAAC7BCE92A",
+      "method": "Ran current scoped macOS XCTest and app-hosted Simulator tests for the exact focused scope, adjacent protected-file deletion and rename, and the M18 Domain maintenance contract. Validated both unsigned Release products at the approved iOS 15 floor.",
+      "observation": "Current exact test scope passed. BSTDIA0014Tests (9 passed). Covered references and scope, exact request and action metadata, bounds, original and revised collisions, cancel-remaining, approval, cancellation, stale generations, disk-full alongside confirmed work, partial recovery, lost reply, opaque diagnostics and one-use admission.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerCopyAndPaste.swift": "7ff24b706ffde778d62f9875b35bf8f05db242fead0e282dfd86c288c88cab90",
+        "Tests/Integration/BSTDIA0014Tests.swift": "cd91a31f2c1d9b3a2616f0eaa4d6b465546476365ce2bfc33acb98739a20004e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0014/T07",
+          "scope": "d50b621279243338822898e3686a277f0d252790bc7fc7e7f211d47d165056f6",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0014-t14-p246-scoped-9baac7bce92a": {
+      "kind": "execution",
+      "owner": "BST-DIA-0014",
+      "result": "PASS",
+      "revision": "dbb70efb0861d73ce32e78726d469ab49af92d94a92d9f8a3bb4dc32987af0af",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0014",
+      "evidence_id": "BST-DIA-0014-T14-P246-SCOPED-9BAAC7BCE92A",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0014Tests (9 passed). Covered references and scope, exact request and action metadata, bounds, original and revised collisions, cancel-remaining, approval, cancellation, stale generations, disk-full alongside confirmed work, partial recovery, lost reply, opaque diagnostics and one-use admission.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerCopyAndPaste.swift": "7ff24b706ffde778d62f9875b35bf8f05db242fead0e282dfd86c288c88cab90",
+        "Tests/Integration/BSTDIA0014Tests.swift": "cd91a31f2c1d9b3a2616f0eaa4d6b465546476365ce2bfc33acb98739a20004e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0014/T14",
+          "scope": "dd290eb1b32628faa459ba8d7c88cd06c14ac2406326ebddbb8f3b06efbb4336",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0014-t15-p246-scoped-9baac7bce92a": {
+      "kind": "execution",
+      "owner": "BST-DIA-0014",
+      "result": "PASS",
+      "revision": "dbb70efb0861d73ce32e78726d469ab49af92d94a92d9f8a3bb4dc32987af0af",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0014",
+      "evidence_id": "BST-DIA-0014-T15-P246-SCOPED-9BAAC7BCE92A",
+      "method": "Ran current scoped macOS XCTest and app-hosted Simulator tests for the exact focused scope, adjacent protected-file deletion and rename, and the M18 Domain maintenance contract. Validated both unsigned Release products at the approved iOS 15 floor.",
+      "observation": "Current exact test scope passed. BSTDIA0014Tests (9 passed). Covered references and scope, exact request and action metadata, bounds, original and revised collisions, cancel-remaining, approval, cancellation, stale generations, disk-full alongside confirmed work, partial recovery, lost reply, opaque diagnostics and one-use admission.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerCopyAndPaste.swift": "7ff24b706ffde778d62f9875b35bf8f05db242fead0e282dfd86c288c88cab90",
+        "Tests/Integration/BSTDIA0014Tests.swift": "cd91a31f2c1d9b3a2616f0eaa4d6b465546476365ce2bfc33acb98739a20004e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0014/T15",
+          "scope": "440cb8c3b01a79f43f305a0c36672ca5abcb4a7057888d2a53c0d30deaea36ef",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

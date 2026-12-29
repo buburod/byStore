@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 110 DRAFT, 39 READY, 0 IN_PROGRESS, 245 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 110 DRAFT, 38 READY, 0 IN_PROGRESS, 246 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 44 NOT_RUN, 0 IN_PROGRESS, 55 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 55.
 
-42 committed historical positions. 39 tasks are READY. 39 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 38 tasks are READY. 38 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -301,7 +301,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 243 | [BST-DIA-0011](tasks-274-313.md#bst-dia-0011) | [RUN-085](execution.md#run-085) | Per-operation logging controls | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 244 | [BST-DIA-0012](tasks-274-313.md#bst-dia-0012) | [RUN-085](execution.md#run-085) | Storage Explorer deletion | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 245 | [BST-DIA-0013](tasks-274-313.md#bst-dia-0013) | [RUN-085](execution.md#run-085) | Storage Explorer renaming | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 246 | [BST-DIA-0014](tasks-274-313.md#bst-dia-0014) | [RUN-085](execution.md#run-085) | Storage Explorer copy and paste | M18 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 246 | [BST-DIA-0014](tasks-274-313.md#bst-dia-0014) | [RUN-085](execution.md#run-085) | Storage Explorer copy and paste | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 247 | [BST-ACC-0002](tasks-039-079.md#bst-acc-0002) | [RUN-086](execution.md#run-086) | Establish GSA/SRP proof and crypto baseline before account use | M03 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 248 | [BST-ANI-0013](tasks-080-119.md#bst-ani-0013) | [RUN-087](execution.md#run-087) | Stage authenticated ADI candidates without local execution | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 249 | [BST-ANI-0006](tasks-080-119.md#bst-ani-0006) | [RUN-088](execution.md#run-088) | Implement only approved local and remoteODA ADI execution | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | WAITING |
@@ -415,7 +415,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
-| 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
+| 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
 | 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
@@ -439,7 +439,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 385 | [BST-VAL-0040](tasks-314-351.md#bst-val-0040) | [RUN-177](execution.md#run-177) | Qualify G14: Distribution/compatibility | M01 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | WAITING |
 | 386 | [BST-VAL-0033](tasks-314-351.md#bst-val-0033) | [RUN-178](execution.md#run-178) | Qualify G07: Refresh and expiration | M11 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 387 | [BST-VAL-0046](tasks-314-351.md#bst-val-0046) | [RUN-179](execution.md#run-179) | Qualify supported schema transitions and continuity of stored identity | M17 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
-| 388 | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [RUN-180](execution.md#run-180) | Persistence, security and redaction regressions | M17 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | WAITING | N/A | N/A |
+| 388 | [BST-VAL-0025](tasks-314-351.md#bst-val-0025) | [RUN-180](execution.md#run-180) | Persistence, security and redaction regressions | M17 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
 | 389 | [BST-VAL-0039](tasks-314-351.md#bst-val-0039) | [RUN-181](execution.md#run-181) | Qualify G13: Input/security | M17 | DRAFT | BLOCKED | false | 2 | NOT_RUN | WAITING | WAITING | N/A |
 | 390 | [BST-VAL-0054](tasks-314-351.md#bst-val-0054) | [RUN-182](execution.md#run-182) | Qualify authorized protected cleanup dispatch and unknown outcomes | M17 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 391 | [BST-VAL-0034](tasks-314-351.md#bst-val-0034) | [RUN-183](execution.md#run-183) | Qualify G08: Self-update/continuity | M11 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
