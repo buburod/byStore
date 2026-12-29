@@ -496842,6 +496842,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-idn-0014-t04-p257-scoped-75e61a36072c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0014",
+      "result": "PASS",
+      "revision": "a179b093da874fe6df52f797e791979f3ac0c76cd483cf2d673feb7c06aec935",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0014",
+      "evidence_id": "BST-IDN-0014-T04-P257-SCOPED-75E61A36072C",
+      "method": "Executed current scoped M06 and M08 host regressions, including an independently verified signed fixture, owner repository readback and controlled revocation-status cases.",
+      "observation": "Current exact test scope passed. BSTART0006Tests (12 passed), BSTIDN0001Tests (24 passed), BSTIDN0009Tests (1 passed), BSTIDN0014Tests (12 passed). Missing and expired materials, account and team mismatch, probable key loss, external signer, free-team absence, fresh and stale verified status, exact identity and artifact, redacted failure and unchanged last-good state.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/RunningSignatureDiagnostics.swift": "46ff5fc0d08e3c11986b1e340e901bca7847878881647ac48b3e7c92fa40587e",
+        "Tests/Integration/BSTIDN0014Tests.swift": "ace03b02d9c87fe9df8b96cc94a2c3f22956be3245b9c844436b232fbb43f143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0014/T04",
+          "scope": "5d6cedb441578e7f8c5291ed23ef329fe11b1bdc6ee34fc06954ee94b45f91fe",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-idn-0014-t06-p257-scoped-75e61a36072c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0014",
+      "result": "PASS",
+      "revision": "a179b093da874fe6df52f797e791979f3ac0c76cd483cf2d673feb7c06aec935",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0014",
+      "evidence_id": "BST-IDN-0014-T06-P257-SCOPED-75E61A36072C",
+      "method": "Executed current scoped M06 and M08 host regressions, including an independently verified signed fixture, owner repository readback and controlled revocation-status cases.",
+      "observation": "Current exact test scope passed. BSTART0006Tests (12 passed), BSTIDN0001Tests (24 passed), BSTIDN0009Tests (1 passed), BSTIDN0014Tests (12 passed). Missing and expired materials, account and team mismatch, probable key loss, external signer, free-team absence, fresh and stale verified status, exact identity and artifact, redacted failure and unchanged last-good state.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/RunningSignatureDiagnostics.swift": "46ff5fc0d08e3c11986b1e340e901bca7847878881647ac48b3e7c92fa40587e",
+        "Tests/Integration/BSTIDN0014Tests.swift": "ace03b02d9c87fe9df8b96cc94a2c3f22956be3245b9c844436b232fbb43f143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0014/T06",
+          "scope": "1adb92d4632415895464e1f92ce956464b942a858d130403b91459f4f5c7320c",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-idn-0014-t15-p257-scoped-75e61a36072c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0014",
+      "result": "PASS",
+      "revision": "a179b093da874fe6df52f797e791979f3ac0c76cd483cf2d673feb7c06aec935",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0014",
+      "evidence_id": "BST-IDN-0014-T15-P257-SCOPED-75E61A36072C",
+      "method": "Executed current scoped M06 and M08 host regressions, including an independently verified signed fixture, owner repository readback and controlled revocation-status cases.",
+      "observation": "Current exact test scope passed. BSTART0006Tests (12 passed), BSTIDN0001Tests (24 passed), BSTIDN0009Tests (1 passed), BSTIDN0014Tests (12 passed). Missing and expired materials, account and team mismatch, probable key loss, external signer, free-team absence, fresh and stale verified status, exact identity and artifact, redacted failure and unchanged last-good state.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/RunningSignatureDiagnostics.swift": "46ff5fc0d08e3c11986b1e340e901bca7847878881647ac48b3e7c92fa40587e",
+        "Tests/Integration/BSTIDN0014Tests.swift": "ace03b02d9c87fe9df8b96cc94a2c3f22956be3245b9c844436b232fbb43f143"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0014/T15",
+          "scope": "39a8231ac32191feb53e3b8999957351a44d8ccfeca4277631350f4deb722c42",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
