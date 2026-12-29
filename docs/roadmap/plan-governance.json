@@ -497486,6 +497486,939 @@
           "generation": 1
         }
       ]
+    },
+    "bst-cat-0005-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0005",
+      "result": "PASS",
+      "revision": "9b8d876873b3f67938d0dbd1125c552d8bb04ffa988780c4133f72d54451cbee",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0005",
+      "evidence_id": "BST-CAT-0005-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0005Tests (8 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0005Tests.swift": "66171d4f77f980e2d3e12c329431ac531a6200020a28b611b5bf3b772c563358"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0005/T05",
+          "scope": "94791ff5ec997656c8bba898989cf07c2cc58414bb3c4f24b5e5e7a6f94c31ec",
+          "generation": 28
+        }
+      ]
+    },
+    "bst-cat-0005-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0005",
+      "result": "PASS",
+      "revision": "9b8d876873b3f67938d0dbd1125c552d8bb04ffa988780c4133f72d54451cbee",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0005",
+      "evidence_id": "BST-CAT-0005-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0005Tests (8 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0005Tests.swift": "66171d4f77f980e2d3e12c329431ac531a6200020a28b611b5bf3b772c563358"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0005/T10",
+          "scope": "6983a7baf26b77f034f8a435d90e594dd40e6894913a119aef3161ab7df889f3",
+          "generation": 28
+        }
+      ]
+    },
+    "bst-cat-0005-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0005",
+      "result": "PASS",
+      "revision": "9b8d876873b3f67938d0dbd1125c552d8bb04ffa988780c4133f72d54451cbee",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0005",
+      "evidence_id": "BST-CAT-0005-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0005Tests (8 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0005Tests.swift": "66171d4f77f980e2d3e12c329431ac531a6200020a28b611b5bf3b772c563358"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0005/T14",
+          "scope": "6e5ddce970c9594b2cee955cfa9906f05bc769a75d26fb3e02e713353e8512c0",
+          "generation": 28
+        }
+      ]
+    },
+    "bst-cat-0009-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0009",
+      "result": "PASS",
+      "revision": "047307f6b23dce96e2937545f77ba8a032c481c93d07012370420f8afcb71a86",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0009",
+      "evidence_id": "BST-CAT-0009-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0009Tests (7 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreWorkflows/Sources/Catalog/CatalogAppMetadata.swift": "d4c322c0aea0a512ea2af7ec4e700ebf37bbf66ea50e09a692d64ba67313c10f",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0009Tests.swift": "7a498ffa9a4d35ea68222f064697ce85d316828d4ffaad9747b247a7ffd72bc2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0009/T05",
+          "scope": "ff76799f3fd7b99e03a9e48c56aa9166b7838105a14a86c5f7bee5e3632940a0",
+          "generation": 33
+        }
+      ]
+    },
+    "bst-cat-0009-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0009",
+      "result": "PASS",
+      "revision": "047307f6b23dce96e2937545f77ba8a032c481c93d07012370420f8afcb71a86",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0009",
+      "evidence_id": "BST-CAT-0009-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0009Tests (7 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreWorkflows/Sources/Catalog/CatalogAppMetadata.swift": "d4c322c0aea0a512ea2af7ec4e700ebf37bbf66ea50e09a692d64ba67313c10f",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0009Tests.swift": "7a498ffa9a4d35ea68222f064697ce85d316828d4ffaad9747b247a7ffd72bc2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0009/T10",
+          "scope": "00c548d19bbf038776816f6a305b306cc187c12a723f79da148b297cf06bb0fe",
+          "generation": 33
+        }
+      ]
+    },
+    "bst-cat-0009-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0009",
+      "result": "PASS",
+      "revision": "047307f6b23dce96e2937545f77ba8a032c481c93d07012370420f8afcb71a86",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0009",
+      "evidence_id": "BST-CAT-0009-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0009Tests (7 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreWorkflows/Sources/Catalog/CatalogAppMetadata.swift": "d4c322c0aea0a512ea2af7ec4e700ebf37bbf66ea50e09a692d64ba67313c10f",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0009Tests.swift": "7a498ffa9a4d35ea68222f064697ce85d316828d4ffaad9747b247a7ffd72bc2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0009/T14",
+          "scope": "848fe7c8fbdaf4ddae6c07fb345c517733a67f3687202a5daf2c9b68864f9632",
+          "generation": 33
+        }
+      ]
+    },
+    "bst-cat-0010-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0010",
+      "result": "PASS",
+      "revision": "97c76a7d7b95cdf57003822209a346f5a1ee055f6a8f3761436f28f0768d63c3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0010",
+      "evidence_id": "BST-CAT-0010-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0010Tests (8 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/VersionsAndReleaseNotes.swift": "64c77496073833b74ffefe035223029df04234a79213f86e6b7a6b50fdc9adc5",
+        "Tests/Integration/BSTCAT0010Tests.swift": "7081e3266c67eb1828d194cb82e16ba7dc2a2437e85e12dedc79a84f8e5c5be6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0010/T05",
+          "scope": "a0af6720ff804746569ed33e8b6b7eee0f38148354d32a128734926d23965d08",
+          "generation": 32
+        }
+      ]
+    },
+    "bst-cat-0010-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0010",
+      "result": "PASS",
+      "revision": "97c76a7d7b95cdf57003822209a346f5a1ee055f6a8f3761436f28f0768d63c3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0010",
+      "evidence_id": "BST-CAT-0010-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0010Tests (8 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/VersionsAndReleaseNotes.swift": "64c77496073833b74ffefe035223029df04234a79213f86e6b7a6b50fdc9adc5",
+        "Tests/Integration/BSTCAT0010Tests.swift": "7081e3266c67eb1828d194cb82e16ba7dc2a2437e85e12dedc79a84f8e5c5be6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0010/T10",
+          "scope": "61b53e64a64db4c47b63dada0b0a903a3458a6134fc0beaedfea14e4bb33e300",
+          "generation": 32
+        }
+      ]
+    },
+    "bst-cat-0010-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0010",
+      "result": "PASS",
+      "revision": "97c76a7d7b95cdf57003822209a346f5a1ee055f6a8f3761436f28f0768d63c3",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0010",
+      "evidence_id": "BST-CAT-0010-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0010Tests (8 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/VersionsAndReleaseNotes.swift": "64c77496073833b74ffefe035223029df04234a79213f86e6b7a6b50fdc9adc5",
+        "Tests/Integration/BSTCAT0010Tests.swift": "7081e3266c67eb1828d194cb82e16ba7dc2a2437e85e12dedc79a84f8e5c5be6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0010/T14",
+          "scope": "f0f5c874376d9430174cc9870e110b6165c91bbe02e22fe6d1f41f3d149846fc",
+          "generation": 32
+        }
+      ]
+    },
+    "bst-cat-0016-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0016",
+      "result": "PASS",
+      "revision": "06aecf1d4ae3c1cf3b293b748e7dacd206aa93e285617dcd176c3c9612ca1d10",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0016",
+      "evidence_id": "BST-CAT-0016-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0016Tests (10 passed), BSTPST0018Tests (34 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0018Tests.swift": "ba4b8e31c368f987687e319128a2fdc607abd117bc1e41c465410ddde6338624",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAuthenticationAndPledgeHeritage.swift": "94575e5010ee47c36a67a28d74f631552f6e479d6f49f919a65b93b5fc9c44f7",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceFormatDecoding.swift": "00df491d679d31bc25c94bba0ee6e08a12d48f2d78f0a441c463bae1e046e3bb",
+        "Tests/Integration/BSTCAT0016Tests.swift": "06bfc1f8ad8293e9857b71b79f3b652ca4e151c5092c5e0dfe5812e1c5cc6943"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0016/T05",
+          "scope": "6683f1381054230d74be7543a3217fba2e1b95146069f5710bba6fb1ac3a1ef6",
+          "generation": 31
+        }
+      ]
+    },
+    "bst-cat-0016-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0016",
+      "result": "PASS",
+      "revision": "06aecf1d4ae3c1cf3b293b748e7dacd206aa93e285617dcd176c3c9612ca1d10",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0016",
+      "evidence_id": "BST-CAT-0016-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0016Tests (10 passed), BSTPST0018Tests (34 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0018Tests.swift": "ba4b8e31c368f987687e319128a2fdc607abd117bc1e41c465410ddde6338624",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAuthenticationAndPledgeHeritage.swift": "94575e5010ee47c36a67a28d74f631552f6e479d6f49f919a65b93b5fc9c44f7",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceFormatDecoding.swift": "00df491d679d31bc25c94bba0ee6e08a12d48f2d78f0a441c463bae1e046e3bb",
+        "Tests/Integration/BSTCAT0016Tests.swift": "06bfc1f8ad8293e9857b71b79f3b652ca4e151c5092c5e0dfe5812e1c5cc6943"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0016/T10",
+          "scope": "2e7994fdc1604e5937c37ce0eb7ab3a907420aba9ae3b3adbb3cc8da6f0371d8",
+          "generation": 31
+        }
+      ]
+    },
+    "bst-cat-0016-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0016",
+      "result": "PASS",
+      "revision": "06aecf1d4ae3c1cf3b293b748e7dacd206aa93e285617dcd176c3c9612ca1d10",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0016",
+      "evidence_id": "BST-CAT-0016-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0016Tests (10 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreInfrastructure/Tests/BSTPST0018Tests.swift": "ba4b8e31c368f987687e319128a2fdc607abd117bc1e41c465410ddde6338624",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAuthenticationAndPledgeHeritage.swift": "94575e5010ee47c36a67a28d74f631552f6e479d6f49f919a65b93b5fc9c44f7",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceFormatDecoding.swift": "00df491d679d31bc25c94bba0ee6e08a12d48f2d78f0a441c463bae1e046e3bb",
+        "Tests/Integration/BSTCAT0016Tests.swift": "06bfc1f8ad8293e9857b71b79f3b652ca4e151c5092c5e0dfe5812e1c5cc6943"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0016/T14",
+          "scope": "67b8f0b362837670adf8d003612d385872aa6a298ac9e6f3f9901b385215f5ca",
+          "generation": 31
+        }
+      ]
+    },
+    "bst-cat-0017-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0017",
+      "result": "PASS",
+      "revision": "99cd18a6b8062f188e00382afa006759d58422fcef4b3dbe832482a6266b377a",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0017",
+      "evidence_id": "BST-CAT-0017-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed current scoped host and app-hosted Simulator catalog regressions and preserved both pre-fix owner-path failures.",
+      "observation": "Current exact test scope passed. BSTCAT0005Tests (8 passed), BSTCAT0006Tests (13 passed), BSTCAT0007Tests (11 passed), BSTCAT0009Tests (7 passed), BSTCAT0010Tests (8 passed), BSTCAT0013Tests (11 passed), BSTCAT0014Tests (11 passed), BSTCAT0015Tests (11 passed), BSTCAT0016Tests (10 passed), BSTCAT0017Tests (7 passed). Ordinary vs marketplace identifiers, required privacy usage text, exact iPad dimensions, bounded failures, scoped generation binding and durable last-good readback.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Catalog/ConditionalSourceFlavorValidation.swift": "b764fa1acf4b34ac49d52199b420621ac0971eecdb59a2437b162f61b9763091",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Tests/Integration/BSTCAT0017Tests.swift": "af6bf4ebeee54f9387c8d8f1e085aab9aa414832d65b72190e60b43e690d333c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0017/T05",
+          "scope": "7089d400c8e966cce331385799670d14299996d5dde54b9925934d7d7e7d591e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-cat-0017-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0017",
+      "result": "PASS",
+      "revision": "99cd18a6b8062f188e00382afa006759d58422fcef4b3dbe832482a6266b377a",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0017",
+      "evidence_id": "BST-CAT-0017-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed current scoped host and app-hosted Simulator catalog regressions and preserved both pre-fix owner-path failures.",
+      "observation": "Current exact test scope passed. BSTCAT0005Tests (8 passed), BSTCAT0006Tests (13 passed), BSTCAT0007Tests (11 passed), BSTCAT0009Tests (7 passed), BSTCAT0010Tests (8 passed), BSTCAT0013Tests (11 passed), BSTCAT0014Tests (11 passed), BSTCAT0015Tests (11 passed), BSTCAT0016Tests (10 passed), BSTCAT0017Tests (7 passed). Ordinary vs marketplace identifiers, required privacy usage text, exact iPad dimensions, bounded failures, scoped generation binding and durable last-good readback.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Catalog/ConditionalSourceFlavorValidation.swift": "b764fa1acf4b34ac49d52199b420621ac0971eecdb59a2437b162f61b9763091",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Tests/Integration/BSTCAT0017Tests.swift": "af6bf4ebeee54f9387c8d8f1e085aab9aa414832d65b72190e60b43e690d333c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0017/T10",
+          "scope": "18de1905d0d8053a5910780a0dac4904863b031350dad74d0188c3dcc8a526d4",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-cat-0017-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0017",
+      "result": "PASS",
+      "revision": "99cd18a6b8062f188e00382afa006759d58422fcef4b3dbe832482a6266b377a",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0017",
+      "evidence_id": "BST-CAT-0017-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0017Tests (7 passed). Ordinary vs marketplace identifiers, required privacy usage text, exact iPad dimensions, bounded failures, scoped generation binding and durable last-good readback.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Catalog/ConditionalSourceFlavorValidation.swift": "b764fa1acf4b34ac49d52199b420621ac0971eecdb59a2437b162f61b9763091",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Tests/Integration/BSTCAT0017Tests.swift": "af6bf4ebeee54f9387c8d8f1e085aab9aa414832d65b72190e60b43e690d333c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0017/T14",
+          "scope": "b02243c87e162317f1fe6ccedd75e8693c647df4a682b2b7828882fa304dea51",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-cat-0006-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0006",
+      "result": "PASS",
+      "revision": "1344b57924e1c774be09475cb499353ed3268820e4d9563a393931a57b41dfde",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0006",
+      "evidence_id": "BST-CAT-0006-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0006Tests (13 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Tests/Integration/BSTCAT0006Tests.swift": "8b11036f0943462e75d086bc404c13a5ca653bc6caa765691970b94ced82e45f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0006/T05",
+          "scope": "ca62d8fb76ac279c92f147bd8a6e60ae991edf2c620aeb285a9d8bdc290c4ce2",
+          "generation": 22
+        }
+      ]
+    },
+    "bst-cat-0006-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0006",
+      "result": "PASS",
+      "revision": "1344b57924e1c774be09475cb499353ed3268820e4d9563a393931a57b41dfde",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0006",
+      "evidence_id": "BST-CAT-0006-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0006Tests (13 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Tests/Integration/BSTCAT0006Tests.swift": "8b11036f0943462e75d086bc404c13a5ca653bc6caa765691970b94ced82e45f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0006/T10",
+          "scope": "9fe1c56107acb883e0dcc7ebda1156203e4f0247c79dba501b5de943a76bc622",
+          "generation": 22
+        }
+      ]
+    },
+    "bst-cat-0006-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0006",
+      "result": "PASS",
+      "revision": "1344b57924e1c774be09475cb499353ed3268820e4d9563a393931a57b41dfde",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0006",
+      "evidence_id": "BST-CAT-0006-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0006Tests (13 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Tests/Integration/BSTCAT0006Tests.swift": "8b11036f0943462e75d086bc404c13a5ca653bc6caa765691970b94ced82e45f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0006/T14",
+          "scope": "b1e30cf4ee0586d4651e149774672fcdc65718cd0271d0beb261210c613d81ec",
+          "generation": 22
+        }
+      ]
+    },
+    "bst-cat-0014-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0014",
+      "result": "PASS",
+      "revision": "7f0edcb4d88a760507db65abfc08143176fd77780362a222ff414d5cc3f4765c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0014",
+      "evidence_id": "BST-CAT-0014-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0014Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceDetailAndExternalLinks.swift": "d127a1787eb11bc2083cdd3884d1d75388ce952540883502b1f0db2700f7c9e6",
+        "Tests/Integration/BSTCAT0014Tests.swift": "70304d5c2a2881515cdea6c3e00938bdf5f4e55bfd19fa1669f307c6bada1df1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0014/T05",
+          "scope": "0ed50bfb07be9bdafafd53d6d7caed0d7355456b52a1c672017c06a887932be6",
+          "generation": 24
+        }
+      ]
+    },
+    "bst-cat-0014-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0014",
+      "result": "PASS",
+      "revision": "7f0edcb4d88a760507db65abfc08143176fd77780362a222ff414d5cc3f4765c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0014",
+      "evidence_id": "BST-CAT-0014-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0014Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceDetailAndExternalLinks.swift": "d127a1787eb11bc2083cdd3884d1d75388ce952540883502b1f0db2700f7c9e6",
+        "Tests/Integration/BSTCAT0014Tests.swift": "70304d5c2a2881515cdea6c3e00938bdf5f4e55bfd19fa1669f307c6bada1df1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0014/T10",
+          "scope": "3f2ff92b150c803498590cca22739d186fae8a21c7ff633b307e5e50abe660f2",
+          "generation": 24
+        }
+      ]
+    },
+    "bst-cat-0014-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0014",
+      "result": "PASS",
+      "revision": "7f0edcb4d88a760507db65abfc08143176fd77780362a222ff414d5cc3f4765c",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0014",
+      "evidence_id": "BST-CAT-0014-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0014Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceDetailAndExternalLinks.swift": "d127a1787eb11bc2083cdd3884d1d75388ce952540883502b1f0db2700f7c9e6",
+        "Tests/Integration/BSTCAT0014Tests.swift": "70304d5c2a2881515cdea6c3e00938bdf5f4e55bfd19fa1669f307c6bada1df1"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0014/T14",
+          "scope": "b43771c08770b3c39a73c4499cdb0fa5ce2cb15811164d26967bb9396a2f96ff",
+          "generation": 24
+        }
+      ]
+    },
+    "bst-cat-0013-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0013",
+      "result": "PASS",
+      "revision": "dec0aa8cef50527561f3bc921ce1dd763083488a7d6c9b56413c957b8c4e10d1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0013",
+      "evidence_id": "BST-CAT-0013-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0013Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/FeaturedAndRecentlyUpdated.swift": "828c69adb95e0879a0f9a37c08be4d85f743cb92a7327f9d00be097844bb3c3b",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SearchCategoryAndSorting.swift": "84dcc42a0c73c7d7404f960634c7db3a598c4edcca9d50395df214d88dd0513f",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0013Tests.swift": "d8285d505fec483f0d78c3a404fd2bae8add8a1ee9525852d96232d2312dcf9f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0013/T05",
+          "scope": "bf18910838df2b840e3555e3229cefc067f483496b518eb6b4096e808cba0e06",
+          "generation": 25
+        }
+      ]
+    },
+    "bst-cat-0013-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0013",
+      "result": "PASS",
+      "revision": "dec0aa8cef50527561f3bc921ce1dd763083488a7d6c9b56413c957b8c4e10d1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0013",
+      "evidence_id": "BST-CAT-0013-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0013Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/FeaturedAndRecentlyUpdated.swift": "828c69adb95e0879a0f9a37c08be4d85f743cb92a7327f9d00be097844bb3c3b",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SearchCategoryAndSorting.swift": "84dcc42a0c73c7d7404f960634c7db3a598c4edcca9d50395df214d88dd0513f",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0013Tests.swift": "d8285d505fec483f0d78c3a404fd2bae8add8a1ee9525852d96232d2312dcf9f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0013/T10",
+          "scope": "96383d8da48995aa4e542ae94030c2aaed242dd7f4958824eb1cb82915c69518",
+          "generation": 25
+        }
+      ]
+    },
+    "bst-cat-0013-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0013",
+      "result": "PASS",
+      "revision": "dec0aa8cef50527561f3bc921ce1dd763083488a7d6c9b56413c957b8c4e10d1",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0013",
+      "evidence_id": "BST-CAT-0013-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0013Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/FeaturedAndRecentlyUpdated.swift": "828c69adb95e0879a0f9a37c08be4d85f743cb92a7327f9d00be097844bb3c3b",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SearchCategoryAndSorting.swift": "84dcc42a0c73c7d7404f960634c7db3a598c4edcca9d50395df214d88dd0513f",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Tests/Integration/BSTCAT0013Tests.swift": "d8285d505fec483f0d78c3a404fd2bae8add8a1ee9525852d96232d2312dcf9f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0013/T14",
+          "scope": "d13b7c83d9a25165d23b5dfd57cb7dd59b4f7c73ae47ae79f99054515eb12ac5",
+          "generation": 25
+        }
+      ]
+    },
+    "bst-cat-0015-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0015",
+      "result": "PASS",
+      "revision": "ad652d066edfc2656839f8dda5dc378c950ec9ef832bdc430502708b1c97a26c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0015",
+      "evidence_id": "BST-CAT-0015-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0014Tests (11 passed), BSTCAT0015Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/NewsAndLinkedInstallation.swift": "3177fe91f24e041a48a3e2d73042e84822cfad91193b357f9d47636afe03e647",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceDetailAndExternalLinks.swift": "d127a1787eb11bc2083cdd3884d1d75388ce952540883502b1f0db2700f7c9e6",
+        "Tests/Integration/BSTCAT0014Tests.swift": "70304d5c2a2881515cdea6c3e00938bdf5f4e55bfd19fa1669f307c6bada1df1",
+        "Tests/Integration/BSTCAT0015Tests.swift": "d973f2c065aa9b05f7c558483e2166e43883a1426cfbadb062a55fabb0cc5348"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0015/T05",
+          "scope": "5cccde15cc94555c443efcf1e8f092d7e58aa8f38a9530de4dca6bbdb66385ad",
+          "generation": 23
+        }
+      ]
+    },
+    "bst-cat-0015-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0015",
+      "result": "PASS",
+      "revision": "ad652d066edfc2656839f8dda5dc378c950ec9ef832bdc430502708b1c97a26c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0015",
+      "evidence_id": "BST-CAT-0015-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0014Tests (11 passed), BSTCAT0015Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/NewsAndLinkedInstallation.swift": "3177fe91f24e041a48a3e2d73042e84822cfad91193b357f9d47636afe03e647",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceDetailAndExternalLinks.swift": "d127a1787eb11bc2083cdd3884d1d75388ce952540883502b1f0db2700f7c9e6",
+        "Tests/Integration/BSTCAT0014Tests.swift": "70304d5c2a2881515cdea6c3e00938bdf5f4e55bfd19fa1669f307c6bada1df1",
+        "Tests/Integration/BSTCAT0015Tests.swift": "d973f2c065aa9b05f7c558483e2166e43883a1426cfbadb062a55fabb0cc5348"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0015/T10",
+          "scope": "a7e27c3a24090e73a55779f3e78f62af5c475937376702fc7376d48a600062ff",
+          "generation": 23
+        }
+      ]
+    },
+    "bst-cat-0015-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0015",
+      "result": "PASS",
+      "revision": "ad652d066edfc2656839f8dda5dc378c950ec9ef832bdc430502708b1c97a26c",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-cat-0015",
+      "evidence_id": "BST-CAT-0015-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0014Tests (11 passed), BSTCAT0015Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPersistence.swift": "b5d7cfb7eebd14b231ea5589cfe87e8a8f25766f6872ea269a3063c201280f8d",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "9e5f5d26cf9a605f7b822cc3bb6220515d1345dbe4085aff71e43085b1ac444a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/LegacyAndModernSourceFormats.swift": "eb0138191bd9be193f4490ad620719534380085e6db2c151ca4be0a298db6bd2",
+        "Packages/ByStoreWorkflows/Sources/Catalog/NewsAndLinkedInstallation.swift": "3177fe91f24e041a48a3e2d73042e84822cfad91193b357f9d47636afe03e647",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceAddValidation.swift": "a91e8b7555303e1250a28e0b123c1f82abb2515911a873a418e08fd05ccfbc53",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceDetailAndExternalLinks.swift": "d127a1787eb11bc2083cdd3884d1d75388ce952540883502b1f0db2700f7c9e6",
+        "Tests/Integration/BSTCAT0014Tests.swift": "70304d5c2a2881515cdea6c3e00938bdf5f4e55bfd19fa1669f307c6bada1df1",
+        "Tests/Integration/BSTCAT0015Tests.swift": "d973f2c065aa9b05f7c558483e2166e43883a1426cfbadb062a55fabb0cc5348"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0015/T14",
+          "scope": "7195cc8c4024a78397dedb595293dd5b2bf023c3014a102fe9e7345838ec1ee2",
+          "generation": 23
+        }
+      ]
+    },
+    "bst-cat-0007-t05-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0007",
+      "result": "PASS",
+      "revision": "48e701ce3a99116eba62b202905ce6b50dbe64511620da4b4652b1075e0464b6",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0007",
+      "evidence_id": "BST-CAT-0007-T05-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0007Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "f67b2a6525137f5ba7fab4f7fcbd5b14cc7322db1f3e3c80e8bab430378bee42",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRemoval.swift": "f802f6e81c8489680cdb1a3f6480523f67b792d3948e293d45bc4839cdb23ab8",
+        "Tests/Integration/BSTCAT0007Tests.swift": "4c5a69317649f9f10e6d2f91ad28a70ff8f611917c5f5f953829443b1dd784a8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0007/T05",
+          "scope": "58a483dcd999f4771f09eac2739738a401943514fee867b19640a9874b0e5b4a",
+          "generation": 20
+        }
+      ]
+    },
+    "bst-cat-0007-t10-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0007",
+      "result": "PASS",
+      "revision": "48e701ce3a99116eba62b202905ce6b50dbe64511620da4b4652b1075e0464b6",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0007",
+      "evidence_id": "BST-CAT-0007-T10-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTCAT0007Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "f67b2a6525137f5ba7fab4f7fcbd5b14cc7322db1f3e3c80e8bab430378bee42",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRemoval.swift": "f802f6e81c8489680cdb1a3f6480523f67b792d3948e293d45bc4839cdb23ab8",
+        "Tests/Integration/BSTCAT0007Tests.swift": "4c5a69317649f9f10e6d2f91ad28a70ff8f611917c5f5f953829443b1dd784a8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0007/T10",
+          "scope": "29a36299068beb235f76a599a05ac3fb78e38bd178ec4ec071eb3a5802291fc1",
+          "generation": 20
+        }
+      ]
+    },
+    "bst-cat-0007-t14-p269-scoped-f0769eadda0d": {
+      "kind": "execution",
+      "owner": "BST-CAT-0007",
+      "result": "PASS",
+      "revision": "48e701ce3a99116eba62b202905ce6b50dbe64511620da4b4652b1075e0464b6",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-cat-0007",
+      "evidence_id": "BST-CAT-0007-T14-P269-SCOPED-F0769EADDA0D",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCAT0007Tests (11 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "f67b2a6525137f5ba7fab4f7fcbd5b14cc7322db1f3e3c80e8bab430378bee42",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "61ba3c84301fa97922693af14aa61781830b2610f07cb2379d8f2bab9ca01255",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRefreshAndPerSourceErrors.swift": "c0b0af22858602203010b1c6cc0b2a0c5deaaec373de2a6fdcee15b01991b2a3",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceRemoval.swift": "f802f6e81c8489680cdb1a3f6480523f67b792d3948e293d45bc4839cdb23ab8",
+        "Tests/Integration/BSTCAT0007Tests.swift": "4c5a69317649f9f10e6d2f91ad28a70ff8f611917c5f5f953829443b1dd784a8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CAT-0007/T14",
+          "scope": "32d78fd9a53b3f358bf9637dd13bd16f679618edad0eb6913235d672eaf3f668",
+          "generation": 20
+        }
+      ]
     }
   },
   "version": 2,

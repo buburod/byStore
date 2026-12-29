@@ -252,7 +252,7 @@ public actor SourceRefreshAndPerSourceErrors {
                 guard final == source.finalIdentity else { throw refreshFailure(.conflictingIdentity, context) }
                 let route = [source.requested] + feed.redirects.map(\.to)
                 try authorizeRoute(route, in: baseline.registry, request: request)
-                let decoded = try LegacyAndModernSourceFormats.decode(feed.data, input: input, policy: policy, clock: clock)
+                let decoded = try ConditionalSourceFlavorValidation.decodeForAdmission(feed.data, input: input, policy: policy, clock: clock)
                 guard decoded.groupID == source.declaredGroup, decoded.validation.isAdmissible else {
                     throw refreshFailure(.conflictingIdentity, context)
                 }

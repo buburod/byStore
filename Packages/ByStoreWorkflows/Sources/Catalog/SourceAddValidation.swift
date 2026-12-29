@@ -108,7 +108,7 @@ public struct SourceAddValidation: Sendable {
         let final = try validatedCatalogFeedRoute(requested: requested, finalURL: response.finalURL,
             redirects: response.redirects, policy: policy)
         let identities = [requested] + response.redirects.map(\.to)
-        let decoded = try LegacyAndModernSourceFormats.decode(response.data, input: input, policy: policy, clock: clock)
+        let decoded = try ConditionalSourceFlavorValidation.decodeForAdmission(response.data, input: input, policy: policy, clock: clock)
         let schema = try LegacyAndModernSourceFormats.digest(Data(String(decoded.schemaVersion).utf8))
         let candidate = try SourceCandidate(id: UUID(), revision: decoded.payloadDigest, requestIdentity: requested,
             finalIdentity: final, redirects: response.redirects, schemaDigest: schema, declaredGroupID: decoded.groupID,
