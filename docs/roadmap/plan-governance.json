@@ -497350,6 +497350,64 @@
           "generation": 1
         }
       ]
+    },
+    "bst-wgt-0007-t14-p265-scoped-317f06010d78": {
+      "kind": "execution",
+      "owner": "BST-WGT-0007",
+      "result": "PASS",
+      "revision": "1e0c4742cc2cf933d8b9c4606f79eb9430956b3ae7bd3c5ba876278e9fd17e1a",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0007",
+      "evidence_id": "BST-WGT-0007-T14-P265-SCOPED-317F06010D78",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTWGT0007Tests (9 passed). Unknown selection and route, malformed directions, replay, independent defaults, bounded entities, late cancellation, stale snapshot expiry and no surviving page state after reconstruction.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Intents/PaginationIntent.swift": "51b690ecf4878684f2a7320ef135f796d8f9d09492e6c8054738c2dc18523f7e",
+        "Extensions/ByStoreWidgets/Intents/SelectAppIntent.swift": "b047c5af5380612695c6ea0f4bddb78b8433c884f0441dcfec7fbf1f64fc1454",
+        "Extensions/ByStoreWidgets/Intents/WidgetUpdateIntent.swift": "c383f04bc0cc234b4e8987ad8a68e9a2addbc91ebfdba9fb8d515599fba60aab",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/WidgetSelectionAndPaginationIntents.swift": "2e05552744c2d0629a4c0d5a62590a919af860e147d8565c7464bc84d8783029",
+        "Tests/Integration/BSTWGT0007Tests.swift": "ccd2bb50cbd90f6ab9edb8fd0636b3f9f3cb813fe58be47da62cb5be4d3fc514"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0007/T14",
+          "scope": "50065ab9e1d2cb7fcd14c3133b8372a0a8a253efde456285e4cde1dc2e4a4b3d",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-wgt-0007-t15-p265-scoped-317f06010d78": {
+      "kind": "execution",
+      "owner": "BST-WGT-0007",
+      "result": "PASS",
+      "revision": "1e0c4742cc2cf933d8b9c4606f79eb9430956b3ae7bd3c5ba876278e9fd17e1a",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0007",
+      "evidence_id": "BST-WGT-0007-T15-P265-SCOPED-317F06010D78",
+      "method": "Executed current scoped owner, preceding widget and P20 regressions on macOS and approved app-hosted Simulator, and built the scoped extension's generic unsigned device product at iOS 15.",
+      "observation": "Current exact test scope passed. BSTWGT0001Tests (11 passed), BSTWGT0004Tests (9 passed), BSTWGT0005Tests (18 passed), BSTWGT0006Tests (9 passed), BSTWGT0007Tests (9 passed), WorkspaceTests (1 passed). Unknown selection and route, malformed directions, replay, independent defaults, bounded entities, late cancellation, stale snapshot expiry and no surviving page state after reconstruction.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Intents/PaginationIntent.swift": "51b690ecf4878684f2a7320ef135f796d8f9d09492e6c8054738c2dc18523f7e",
+        "Extensions/ByStoreWidgets/Intents/SelectAppIntent.swift": "b047c5af5380612695c6ea0f4bddb78b8433c884f0441dcfec7fbf1f64fc1454",
+        "Extensions/ByStoreWidgets/Intents/WidgetUpdateIntent.swift": "c383f04bc0cc234b4e8987ad8a68e9a2addbc91ebfdba9fb8d515599fba60aab",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/WidgetSelectionAndPaginationIntents.swift": "2e05552744c2d0629a4c0d5a62590a919af860e147d8565c7464bc84d8783029",
+        "Tests/Integration/BSTWGT0007Tests.swift": "ccd2bb50cbd90f6ab9edb8fd0636b3f9f3cb813fe58be47da62cb5be4d3fc514"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0007/T15",
+          "scope": "c1facedcce01fa969c702809cc9d2147a2a13c595ee0f746f8841b58d159df45",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
