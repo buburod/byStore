@@ -498891,6 +498891,84 @@
           "generation": 60
         }
       ]
+    },
+    "bst-dia-0015-t07-p272-scoped-cb641fc49380": {
+      "kind": "execution",
+      "owner": "BST-DIA-0015",
+      "result": "PASS",
+      "revision": "3b3244606b893e485dcd863a6f59d69bee6b3565f4af45ecc407eca60bde3319",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0015",
+      "evidence_id": "BST-DIA-0015-T07-P272-SCOPED-CB641FC49380",
+      "method": "Executed current scoped macOS XCTest cases and the existing diagnostics persistence and session settings regression suites.",
+      "observation": "Current exact test scope passed. BSTCFG0023Tests (8 passed), BSTDIA0003Tests (10 passed), BSTDIA0015Tests (10 passed). Console, widget, bounded imported tail, source switch, concurrent reads, scope rejection, generation and deadline drift, cancellation, drain failure and sanitized copy/export.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/ConsoleAndWidgetLogAnalysis.swift": "eb90535fd2376c95f6519e61774b4c2d8d0ebf35e437e309cf2f1f3ad8cd1122",
+        "Tests/Integration/BSTDIA0015Tests.swift": "d4963e2c22fd8d106aedc6f4b6a087811e7e8f3d9a81ce0ab81113fe73176cf0"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0015/T07",
+          "scope": "3bb0229ec99481072ad6442e779243db98df1fabd16c5972d8b22fe2df40adcc",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0015-t14-p272-scoped-cb641fc49380": {
+      "kind": "execution",
+      "owner": "BST-DIA-0015",
+      "result": "PASS",
+      "revision": "3b3244606b893e485dcd863a6f59d69bee6b3565f4af45ecc407eca60bde3319",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0015",
+      "evidence_id": "BST-DIA-0015-T14-P272-SCOPED-CB641FC49380",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0015Tests (10 passed). Console, widget, bounded imported tail, source switch, concurrent reads, scope rejection, generation and deadline drift, cancellation, drain failure and sanitized copy/export.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/ConsoleAndWidgetLogAnalysis.swift": "eb90535fd2376c95f6519e61774b4c2d8d0ebf35e437e309cf2f1f3ad8cd1122",
+        "Tests/Integration/BSTDIA0015Tests.swift": "d4963e2c22fd8d106aedc6f4b6a087811e7e8f3d9a81ce0ab81113fe73176cf0"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0015/T14",
+          "scope": "8c8f3bc8d055f71bcd51434dde94b92ccbf50e95e11e172b122dd5d4b409fbd0",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0015-t15-p272-scoped-cb641fc49380": {
+      "kind": "execution",
+      "owner": "BST-DIA-0015",
+      "result": "PASS",
+      "revision": "3b3244606b893e485dcd863a6f59d69bee6b3565f4af45ecc407eca60bde3319",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0015",
+      "evidence_id": "BST-DIA-0015-T15-P272-SCOPED-CB641FC49380",
+      "method": "Executed current scoped macOS XCTest cases and the existing diagnostics persistence and session settings regression suites.",
+      "observation": "Current exact test scope passed. BSTCFG0023Tests (8 passed), BSTDIA0003Tests (10 passed), BSTDIA0015Tests (10 passed). Console, widget, bounded imported tail, source switch, concurrent reads, scope rejection, generation and deadline drift, cancellation, drain failure and sanitized copy/export.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/ConsoleAndWidgetLogAnalysis.swift": "eb90535fd2376c95f6519e61774b4c2d8d0ebf35e437e309cf2f1f3ad8cd1122",
+        "Tests/Integration/BSTDIA0015Tests.swift": "d4963e2c22fd8d106aedc6f4b6a087811e7e8f3d9a81ce0ab81113fe73176cf0"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0015/T15",
+          "scope": "98d53fd0ea4b76e4d7e44c28b3feee9f201321279ae0de707871475db3713048",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
