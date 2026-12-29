@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 93 DRAFT, 38 READY, 0 IN_PROGRESS, 263 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 93 DRAFT, 37 READY, 0 IN_PROGRESS, 264 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 43 NOT_RUN, 0 IN_PROGRESS, 56 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 56.
 
-42 committed historical positions. 38 tasks are READY. 38 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 37 tasks are READY. 37 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -319,7 +319,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 261 | [BST-WGT-0002](tasks-274-313.md#bst-wgt-0002) | [RUN-098](execution.md#run-098) | App detail widget | M16 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 262 | [BST-WGT-0003](tasks-274-313.md#bst-wgt-0003) | [RUN-098](execution.md#run-098) | Lock Screen widgets | M16 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 263 | [BST-WGT-0004](tasks-274-313.md#bst-wgt-0004) | [RUN-098](execution.md#run-098) | Active Apps widget | M16 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 264 | [BST-WGT-0006](tasks-274-313.md#bst-wgt-0006) | [RUN-098](execution.md#run-098) | Widget timelines and reload | M16 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 264 | [BST-WGT-0006](tasks-274-313.md#bst-wgt-0006) | [RUN-098](execution.md#run-098) | Widget timelines and reload | M16 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 265 | [BST-WGT-0007](tasks-274-313.md#bst-wgt-0007) | [RUN-099](execution.md#run-099) | Widget selection and pagination intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 267 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 269 | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [RUN-102](execution.md#run-102) | Conditional source flavor validation | M09 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -414,7 +414,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
+| 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
 | 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |

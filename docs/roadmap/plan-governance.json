@@ -497296,6 +497296,60 @@
           "generation": 1
         }
       ]
+    },
+    "bst-wgt-0006-t14-p264-scoped-0819e8955c1c": {
+      "kind": "execution",
+      "owner": "BST-WGT-0006",
+      "result": "PASS",
+      "revision": "313071acb34ad721500266b29eb24ee5e3c9baf63c867e58713fa426b369be8a",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0006",
+      "evidence_id": "BST-WGT-0006-T14-P264-SCOPED-0819E8955C1C",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTWGT0006Tests (9 passed). Exact scheduled and stale boundaries, partial/missing data, throttled retry, deferral, single handoff under concurrent replay, expired requests, foreign revisions and redaction.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Providers/ProjectionTimelineProvider.swift": "bfff7bbb9a33e5be2fb5819217c1bcaa1b496ae42eb4020678dcc85b12d1bb0f",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/WidgetTimelinesAndReload.swift": "4a208f9de1f9b85c5cc721410727fd375e7ae2e313a562640c6a83d31216726c",
+        "Tests/Integration/BSTWGT0006Tests.swift": "f27dd21a072d2ce5811157db3caa67005dd1234418d32c1b98349d0f236415eb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0006/T14",
+          "scope": "ca92ef465f9b05a9200aeec94e0ae12df11674ad5a34a03bdf0a1ea7706efee3",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-wgt-0006-t15-p264-scoped-0819e8955c1c": {
+      "kind": "execution",
+      "owner": "BST-WGT-0006",
+      "result": "PASS",
+      "revision": "313071acb34ad721500266b29eb24ee5e3c9baf63c867e58713fa426b369be8a",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0006",
+      "evidence_id": "BST-WGT-0006-T15-P264-SCOPED-0819E8955C1C",
+      "method": "Executed current scoped owner and widget P20 regressions on macOS and approved app-hosted Simulator, and built the scoped extension's generic unsigned device product at iOS 15.",
+      "observation": "Current exact test scope passed. BSTWGT0001Tests (11 passed), BSTWGT0005Tests (18 passed), BSTWGT0006Tests (9 passed), WorkspaceTests (1 passed). Exact scheduled and stale boundaries, partial/missing data, throttled retry, deferral, single handoff under concurrent replay, expired requests, foreign revisions and redaction.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Providers/ProjectionTimelineProvider.swift": "bfff7bbb9a33e5be2fb5819217c1bcaa1b496ae42eb4020678dcc85b12d1bb0f",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/WidgetTimelinesAndReload.swift": "4a208f9de1f9b85c5cc721410727fd375e7ae2e313a562640c6a83d31216726c",
+        "Tests/Integration/BSTWGT0006Tests.swift": "f27dd21a072d2ce5811157db3caa67005dd1234418d32c1b98349d0f236415eb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0006/T15",
+          "scope": "6f67bf55fa356471e5ab34777a9fa3d165fa9fa2c9951f8e5938825a6a652512",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
