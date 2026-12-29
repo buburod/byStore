@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>schemaVersion</key>
+	<integer>1</integer>
+	<key>logical</key>
+	<dict>
+		<key>application</key>
+		<string>io.github.buburod.bystore</string>
+		<key>widget</key>
+		<string>io.github.buburod.bystore.widgets</string>
+		<key>helper</key>
+		<string>io.github.buburod.bystore.helper</string>
+	</dict>
+	<key>unsignedFixture</key>
+	<dict>
+		<key>application</key>
+		<string>com.example.bystore.local</string>
+		<key>widget</key>
+		<string>com.example.bystore.local.widgets</string>
+		<key>helper</key>
+		<string>com.example.bystore.local.helper</string>
+	</dict>
+	<key>launchURL</key>
+	<dict>
+		<key>name</key>
+		<string>io.github.buburod.bystore.install</string>
+		<key>scheme</key>
+		<string>bystore</string>
+	</dict>
+	<key>groups</key>
+	<dict>
+		<key>widgets</key>
+		<string>group.io.github.buburod.bystore.widgets</string>
+		<key>transfer</key>
+		<string>group.io.github.buburod.bystore.transfer</string>
+	</dict>
+	<key>privateVaultServiceSuffix</key>
+	<string>.private-vault.v1</string>
+</dict>
+</plist>

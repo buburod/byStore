@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 90 DRAFT, 33 READY, 0 IN_PROGRESS, 271 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 90 DRAFT, 32 READY, 0 IN_PROGRESS, 272 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 41 NOT_RUN, 0 IN_PROGRESS, 58 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 58.
 
-42 committed historical positions. 33 tasks are READY. 33 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 32 tasks are READY. 32 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -331,7 +331,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 271 | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | [RUN-103](execution.md#run-103) | Catalog schema, identity and update regressions | M09 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 272 | [BST-DIA-0015](tasks-274-313.md#bst-dia-0015) | [RUN-104](execution.md#run-104) | Console and widget log analysis | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 273 | [BST-VAL-0007](tasks-314-351.md#bst-val-0007) | [RUN-105](execution.md#run-105) | Qualify chosen distribution channel and installation terms | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | ELIGIBLE | N/A | WAITING |
-| 274 | [BST-APP-0030](tasks-001-038.md#bst-app-0030) | [RUN-106](execution.md#run-106) | Freeze deployable product, URL, Keychain and group namespaces | M01 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
+| 274 | [BST-APP-0030](tasks-001-038.md#bst-app-0030) | [RUN-106](execution.md#run-106) | Freeze deployable product, URL, Keychain and group namespaces | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 277 | [BST-DEV-0033](tasks-197-233.md#bst-dev-0033) | [RUN-109](execution.md#run-109) | Repair C AFC/proxy errors, framing and lifetime | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 278 | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [RUN-110](execution.md#run-110) | Repair and qualify explicit libimobiledevice backend | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 279 | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [RUN-111](execution.md#run-111) | Qualify optional C/OpenSSL licensing and relink deliverables | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |

@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A03000000000000000000001 /* ProductIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03000000000000000000011 /* ProductIdentity.swift */; };
+		A03000000000000000000002 /* ProductIdentity.plist in Resources */ = {isa = PBXBuildFile; fileRef = A03000000000000000000012 /* ProductIdentity.plist */; };
+		A03000000000000000000003 /* BSTAPP0030Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03000000000000000000013 /* BSTAPP0030Tests.swift */; };
 		D01450000000000000000002 /* BSTDEV0014Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01450000000000000000001 /* BSTDEV0014Tests.swift */; };
 		D01560000000000000000002 /* BSTDEV0015Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01560000000000000000001 /* BSTDEV0015Tests.swift */; };
 		A02900000000000000000001 /* PresentationFoundations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000011 /* PresentationFoundations.swift */; };
@@ -235,6 +238,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A03000000000000000000011 /* ProductIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProductIdentity.swift; path = ProductIdentity.swift; sourceTree = "<group>"; };
+		A03000000000000000000012 /* ProductIdentity.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = ProductIdentity.plist; path = Configuration/Targets/ProductIdentity.plist; sourceTree = "SOURCE_ROOT"; };
+		A03000000000000000000013 /* BSTAPP0030Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTAPP0030Tests.swift; path = Tests/Integration/BSTAPP0030Tests.swift; sourceTree = "SOURCE_ROOT"; };
 		D01450000000000000000001 /* BSTDEV0014Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTDEV0014Tests.swift; path = "Tests/Integration/BSTDEV0014Tests.swift"; sourceTree = SOURCE_ROOT; };
 		D01560000000000000000001 /* BSTDEV0015Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTDEV0015Tests.swift; path = "Tests/Integration/BSTDEV0015Tests.swift"; sourceTree = SOURCE_ROOT; };
 		A02900000000000000000011 /* PresentationFoundations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationFoundations.swift; sourceTree = "<group>"; };
@@ -606,6 +612,7 @@
 				A01400000000000000000013 /* BSTAPP0014Tests.swift */,
 				A02700000000000000000013 /* BSTAPP0027Tests.swift */,
 				A02800000000000000000013 /* BSTAPP0028Tests.swift */,
+				A03000000000000000000013 /* BSTAPP0030Tests.swift */,
 				A02900000000000000000012 /* BSTAPP0029Tests.swift */,
 				A01400000000000000000012 /* DeviceAcceptancePreflight.swift */,
 				A01400000000000000000011 /* DeviceAcceptanceHarness.swift */,
@@ -655,6 +662,7 @@
 			isa = PBXGroup;
 			children = (
 				0AD1789D6953DAE1A8B5CEBA /* ByStoreApp.swift */,
+				A03000000000000000000011 /* ProductIdentity.swift */,
 				F209A0000000000000000001 /* BackupCallbackAdapter.swift */,
 				F015AA020000000000000002 /* SceneRouter.swift */,
 				A02900000000000000000011 /* PresentationFoundations.swift */,
@@ -790,6 +798,7 @@
 			children = (
 				A03800000000000000000001 /* Assets.xcassets */,
 				A02900000000000000000014 /* Localizable.xcstrings */,
+				A03000000000000000000012 /* ProductIdentity.plist */,
 				A0120000000000000000000A /* byStore-grayscale-1024.png */,
 				A01300000000000000000014 /* LICENSE */,
 				A01300000000000000000015 /* THIRD_PARTY_NOTICES.md */,
@@ -1034,6 +1043,7 @@
 			files = (
 				A03800000000000000000201 /* Assets.xcassets in Resources */,
 				A02900000000000000000004 /* Localizable.xcstrings in Resources */,
+				A03000000000000000000002 /* ProductIdentity.plist in Resources */,
 				A01200000000000000000009 /* byStore-grayscale-1024.png in Resources */,
 				A01300000000000000000004 /* LICENSE in Resources */,
 				A01300000000000000000005 /* THIRD_PARTY_NOTICES.md in Resources */,
@@ -1095,6 +1105,7 @@
 				F09300000000000000000001 /* BSTPOR0008Tests.swift in Sources */,
 				F09400000000000000000001 /* BSTIDN0008Tests.swift in Sources */,
 				A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */,
+				A03000000000000000000003 /* BSTAPP0030Tests.swift in Sources */,
 				B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */,
 				A05C00000000000000000006 /* BSTAPP0005Tests.swift in Sources */,
 				A06C00000000000000000002 /* BSTAPP0006Tests.swift in Sources */,
@@ -1195,6 +1206,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6F2528527544DAA1101502D8 /* ByStoreApp.swift in Sources */,
+				A03000000000000000000001 /* ProductIdentity.swift in Sources */,
 				F209A0000000000000000002 /* BackupCallbackAdapter.swift in Sources */,
 				F015AA010000000000000001 /* SceneRouter.swift in Sources */,
 				A02900000000000000000001 /* PresentationFoundations.swift in Sources */,
