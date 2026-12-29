@@ -496998,6 +496998,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ops-0022-t08-p259-scoped-091b9c165837": {
+      "kind": "execution",
+      "owner": "BST-OPS-0022",
+      "result": "PASS",
+      "revision": "0ba131d43d9ab320608d7f8b89a0c7331589d3da31c1280745f59db9cb362a84",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0022",
+      "evidence_id": "BST-OPS-0022-T08-P259-SCOPED-091B9C165837",
+      "method": "Executed current scoped M11/identity contract cases, M17 certificate-material and app-owner persistence, and authenticated Apple Security evaluation against the pinned offline certificate fixtures.",
+      "observation": "Current exact test scope passed. BSTIDN0009OCSPTests (9 passed), BSTIDN0009PersistenceTests (10 passed), BSTIDN0009WorkflowTests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0022Tests (12 passed). Exact custom signer, revoked or expired leaf, missing or locked key, stale and unavailable OCSP, current app revision, late cancellation, cross-attempt replay and blocked full resign.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Apps/CertificateValidationBeforeRefresh.swift": "2e9ccc63d3024691d4afb656fb2898d28b05f87a88f67f366c0c1c770a6e42db",
+        "Tests/Integration/BSTOPS0022Tests.swift": "6465222b7643813e3449aa5f6007f07515d3c7bf4dec3cad0d2dcce3fa29bacb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0022/T08",
+          "scope": "f2e493b6b985fb9946ed4b6ac5a5a1a95f27ecdeb1e52837bf1b8d7d231c7c42",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0022-t09-p259-scoped-091b9c165837": {
+      "kind": "execution",
+      "owner": "BST-OPS-0022",
+      "result": "PASS",
+      "revision": "0ba131d43d9ab320608d7f8b89a0c7331589d3da31c1280745f59db9cb362a84",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0022",
+      "evidence_id": "BST-OPS-0022-T09-P259-SCOPED-091B9C165837",
+      "method": "Executed current scoped M11/identity contract cases, M17 certificate-material and app-owner persistence, and authenticated Apple Security evaluation against the pinned offline certificate fixtures.",
+      "observation": "Current exact test scope passed. BSTIDN0009OCSPTests (9 passed), BSTIDN0009PersistenceTests (10 passed), BSTIDN0009WorkflowTests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0022Tests (12 passed). Exact custom signer, revoked or expired leaf, missing or locked key, stale and unavailable OCSP, current app revision, late cancellation, cross-attempt replay and blocked full resign.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Apps/CertificateValidationBeforeRefresh.swift": "2e9ccc63d3024691d4afb656fb2898d28b05f87a88f67f366c0c1c770a6e42db",
+        "Tests/Integration/BSTOPS0022Tests.swift": "6465222b7643813e3449aa5f6007f07515d3c7bf4dec3cad0d2dcce3fa29bacb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0022/T09",
+          "scope": "fa00bad44b68481260988566a4900ab45881501f86dec9f067ded0684eaf239a",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0022-t15-p259-scoped-091b9c165837": {
+      "kind": "execution",
+      "owner": "BST-OPS-0022",
+      "result": "PASS",
+      "revision": "0ba131d43d9ab320608d7f8b89a0c7331589d3da31c1280745f59db9cb362a84",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0022",
+      "evidence_id": "BST-OPS-0022-T15-P259-SCOPED-091B9C165837",
+      "method": "Executed current scoped M11/identity contract cases, M17 certificate-material and app-owner persistence, and authenticated Apple Security evaluation against the pinned offline certificate fixtures.",
+      "observation": "Current exact test scope passed. BSTIDN0009OCSPTests (9 passed), BSTIDN0009PersistenceTests (10 passed), BSTIDN0009WorkflowTests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0022Tests (12 passed). Exact custom signer, revoked or expired leaf, missing or locked key, stale and unavailable OCSP, current app revision, late cancellation, cross-attempt replay and blocked full resign.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Apps/CertificateValidationBeforeRefresh.swift": "2e9ccc63d3024691d4afb656fb2898d28b05f87a88f67f366c0c1c770a6e42db",
+        "Tests/Integration/BSTOPS0022Tests.swift": "6465222b7643813e3449aa5f6007f07515d3c7bf4dec3cad0d2dcce3fa29bacb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0022/T15",
+          "scope": "f18bcf5da9ea3eab28d44a860c711ddb7db30a78df9644918a9fd6ac48954224",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
