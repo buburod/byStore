@@ -498969,6 +498969,58 @@
           "generation": 1
         }
       ]
+    },
+    "bst-val-0007-t16-p273-scoped-b6acb55ce45f": {
+      "kind": "execution",
+      "owner": "BST-VAL-0007",
+      "result": "PASS",
+      "revision": "eeba6da4e6c9d9aa206700d9ae1c8d2657148eccfa3ff43602188fdec35e97de",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0007",
+      "evidence_id": "BST-VAL-0007-T16-P273-SCOPED-B6ACB55CE45F",
+      "method": "Reconstructed the current Git source without its history or reference checkouts, ran the pinned build matrix, inspected product bundles and executed unsigned, stale-input and missing-authorization probes.",
+      "observation": "The 15 pinned builds passed. All inspected app, widget and helper variants preserve the controlled development namespace, iPhone and iPad and iOS 15.0. The unsigned recipe rejected missing QA approval and mismatched input identity. DG-007 and the exact recipient channel receipt remain pending.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "7fc5ac7cbbf019b7dc02244adb82c674eff218793659fb80c6123a8b9ae59406",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreAccessibility.xcscheme": "b3fa14711b25241c7f7a06a3f4b3ef94659af7a808861ffabe7ba086b07bd481",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreBackupHelper.xcscheme": "718d55358fbb46c330014818ed09d6e885c72c1a1ba0636fcf3c8f0f1fe6249c",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreDeviceAcceptance.xcscheme": "ac8f99f8af5f5510edd45831dafd92b30ca5e62a85963c3e9136b4bf66c248bc",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreWidgets.xcscheme": "7c6cbf9e99c961f0aa948cf52a422c491540292f7b92a119f4162fd8605764b6",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Dependencies/AnisetteKit/Package.swift": "4da8d117aa1d6378746b636135df13eec5e188e39b88f4162665c4724d153834",
+        "Dependencies/CodeSignKit/Package.swift": "97091e416df84706b0a5a07a7a1011c104c747f32eb843bd5ec34a51c276c6bf",
+        "Dependencies/SemanticVersion/Package.swift": "9506ad8dfa7517452b22aaad31d9a1bf983e26ad47efb02f7bd9919a6bf8f160",
+        "Dependencies/ZIPFoundation/Package.swift": "04b11238216d75ce4abbbb723a66daeb3e6cf1632cbd24ce42145782d691a846",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "Packages/ByStoreDomain/Package.swift": "906374ab83acb04fbb38f5e8e23118915e176b6f2d36b9dffb6d963bf8408ec5",
+        "Packages/ByStoreInfrastructure/Package.swift": "07c7f257cba3bb1399b075c022dd0449f6090b00accfc523ffa5206e09542347",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Packages/ByStoreWidgetShared/Package.swift": "64b6c0f34dbf6e0b633188456a2d6e782b66adcc18706fa42fe894c16b518793",
+        "Packages/ByStoreWorkflows/Package.swift": "4a4e000ce827d03b3f6118905e1bd8f21dd12a529e17c455e579f8de49eed764",
+        "THIRD_PARTY_NOTICES.md": "5ef7d90ca81ba6db03b60a07a1dde49ad0fa06ab922dea187ec10d3b7000cb9d",
+        "docs/ARCHITECTURE.md": "89f3ede3fd3b4f4ce485e52c13813c69fcbe2f41ca305e5b1ef7388d895ea13a",
+        "docs/DECISIONS.md": "93d91eacc57ff4dbd4aef79af7d1f2bd5169ed5922f2b11b3368254f6fe4e14f",
+        "docs/ref/MINIMUXER.md": "4bf222620fae5b531f20edcb11ffc2822aae5fed150f7c191232283585729927",
+        "docs/ref/SIDESTORE.md": "7dd072632ba36c2ba2135107738958452935a2fbf477d115ac629ae469126f4b",
+        "scripts/build-release-candidate.sh": "59f7259034e22735c2ad73dc8d54b42a6417accd4151d991ae633f58e0449b10",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0007/T16",
+          "scope": "af818f33565fdf0e2669bf5f755b808c9dc65f0c207bdc6a819a2dabee27cfa5",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
