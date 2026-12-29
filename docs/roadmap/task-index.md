@@ -5,7 +5,7 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 89 DRAFT, 32 READY, 0 IN_PROGRESS, 273 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 88 DRAFT, 32 READY, 0 IN_PROGRESS, 274 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 41 NOT_RUN, 0 IN_PROGRESS, 58 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 58.
 
@@ -333,8 +333,8 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 273 | [BST-VAL-0007](tasks-314-351.md#bst-val-0007) | [RUN-105](execution.md#run-105) | Qualify chosen distribution channel and installation terms | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | ELIGIBLE | N/A | WAITING |
 | 274 | [BST-APP-0030](tasks-001-038.md#bst-app-0030) | [RUN-106](execution.md#run-106) | Freeze deployable product, URL, Keychain and group namespaces | M01 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 277 | [BST-DEV-0033](tasks-197-233.md#bst-dev-0033) | [RUN-109](execution.md#run-109) | Repair C AFC/proxy errors, framing and lifetime | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
-| 278 | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [RUN-110](execution.md#run-110) | Repair and qualify explicit libimobiledevice backend | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
-| 279 | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [RUN-111](execution.md#run-111) | Qualify optional C/OpenSSL licensing and relink deliverables | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
+| 278 | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [RUN-110](execution.md#run-110) | Repair and qualify explicit libimobiledevice backend | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
+| 279 | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [RUN-111](execution.md#run-111) | Qualify optional C/OpenSSL licensing and relink deliverables | M01 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 280 | [BST-ACC-0013](tasks-039-079.md#bst-acc-0013) | [RUN-112](execution.md#run-112) | Qualify SRP arithmetic, canonical inputs and SPD integrity assumptions | M03 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 281 | [BST-POR-0010](tasks-080-119.md#bst-por-0010) | [RUN-201](execution.md#run-201) | Adapt remaining scoped Developer Portal mutations | M05 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 282 | [BST-POR-0002](tasks-080-119.md#bst-por-0002) | [RUN-115](execution.md#run-115) | Device registration | M05 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -425,7 +425,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 369 | [BST-VAL-0029](tasks-314-351.md#bst-val-0029) | [RUN-167](execution.md#run-167) | Qualify G03: Anisette | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
-| 370 | [BST-APP-0045](tasks-001-038.md#bst-app-0045) | [RUN-168](execution.md#run-168) | Bind the optional C device backend without automatic fallback | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
+| 370 | [BST-APP-0045](tasks-001-038.md#bst-app-0045) | [RUN-168](execution.md#run-168) | Bind the optional C device backend without automatic fallback | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | PENDING_CODE | N/A |
 | 371 | [BST-APP-0046](tasks-001-038.md#bst-app-0046) | [RUN-168](execution.md#run-168) | Bind the optional RemotePairingKit cell without automatic fallback | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | PENDING_CODE | N/A |
 | 372 | [BST-APP-0047](tasks-001-038.md#bst-app-0047) | [RUN-168](execution.md#run-168) | Bind the optional EMProxy route without replacing peer proof | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | PENDING_CODE | N/A |
 | 373 | [BST-VAL-0031](tasks-314-351.md#bst-val-0031) | [RUN-169](execution.md#run-169) | Qualify G05: Route and pairing | M10 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |

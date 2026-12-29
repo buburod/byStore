@@ -507030,6 +507030,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dev-0007-t07-p278-scoped-fb6e6b8b2052": {
+      "kind": "execution",
+      "owner": "BST-DEV-0007",
+      "result": "PASS",
+      "revision": "3cb93be6a8ff39e3e4dca8c99bf500a57a57c6f679dae7ea2d6d504552da1afb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0007",
+      "evidence_id": "BST-DEV-0007-T07-P278-SCOPED-FB6E6B8B2052",
+      "method": "Ran the selected C service contract with controlled handles and synthetic certificate fixtures, the 277 bounded writer, actual metadata proxy admission, native ownership, operation recovery and renewal regressions. Checked the pinned arm64 headers and ran focused and allocator tests with AddressSanitizer.",
+      "observation": "Current exact test scope passed. BSTDEV0003Tests (29 passed), BSTDEV0004Tests (9 passed), BSTDEV0007Tests (12 passed), BSTDEV0026Tests (17 passed), BSTDEV0028Tests (17 passed), BSTDEV0033Tests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTOPS0022Tests (12 passed). Pinned C service and Misagent ABI headers compiled on arm64 macOS and iOS 15 device/Simulator. Controlled wrong key, malformed certificate, missing or wrong protocol proof, allocator, teardown and AddressSanitizer checks passed. Native linkage and real peer qualification remain pending.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/LibIMobileDeviceBackend.swift": "2dbf8d74a69638b277d877d62ed056d58d4966ee265caf3c7bf1abacedccf54f",
+        "Tests/Integration/BSTDEV0007Tests.swift": "8775a6202e653eb12a2dc16293889048b75ff704298a3f650920cea81e587c3e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0007/T07",
+          "scope": "cf9d6183493095b3914e04cb1379e5d21726d23ad629ee2c2109af123b100b86",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0007-t08-p278-scoped-fb6e6b8b2052": {
+      "kind": "execution",
+      "owner": "BST-DEV-0007",
+      "result": "PASS",
+      "revision": "3cb93be6a8ff39e3e4dca8c99bf500a57a57c6f679dae7ea2d6d504552da1afb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0007",
+      "evidence_id": "BST-DEV-0007-T08-P278-SCOPED-FB6E6B8B2052",
+      "method": "Ran the selected C service contract with controlled handles and synthetic certificate fixtures, the 277 bounded writer, actual metadata proxy admission, native ownership, operation recovery and renewal regressions. Checked the pinned arm64 headers and ran focused and allocator tests with AddressSanitizer.",
+      "observation": "Current exact test scope passed. BSTDEV0003Tests (29 passed), BSTDEV0004Tests (9 passed), BSTDEV0007Tests (12 passed), BSTDEV0026Tests (17 passed), BSTDEV0028Tests (17 passed), BSTDEV0033Tests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTOPS0022Tests (12 passed). Ran partial AFC progress, exact service and qualification, stale and cancelled readback, upload interruption, late commit and recovery-journal assertions. No short or failed upload authorizes installation.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/LibIMobileDeviceBackend.swift": "2dbf8d74a69638b277d877d62ed056d58d4966ee265caf3c7bf1abacedccf54f",
+        "Tests/Integration/BSTDEV0007Tests.swift": "8775a6202e653eb12a2dc16293889048b75ff704298a3f650920cea81e587c3e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0007/T08",
+          "scope": "edd1584aa38de20418b6514752dfacf93c08749cbfca305e396caf51650f6e7c",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0007-t09-p278-scoped-fb6e6b8b2052": {
+      "kind": "execution",
+      "owner": "BST-DEV-0007",
+      "result": "PASS",
+      "revision": "3cb93be6a8ff39e3e4dca8c99bf500a57a57c6f679dae7ea2d6d504552da1afb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-158-196.md#bst-dev-0007",
+      "evidence_id": "BST-DEV-0007-T09-P278-SCOPED-FB6E6B8B2052",
+      "method": "Ran the selected C service contract with controlled handles and synthetic certificate fixtures, the 277 bounded writer, actual metadata proxy admission, native ownership, operation recovery and renewal regressions. Checked the pinned arm64 headers and ran focused and allocator tests with AddressSanitizer.",
+      "observation": "Current exact test scope passed. BSTDEV0003Tests (29 passed), BSTDEV0004Tests (9 passed), BSTDEV0007Tests (12 passed), BSTDEV0026Tests (17 passed), BSTDEV0028Tests (17 passed), BSTDEV0033Tests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTOPS0022Tests (12 passed). Integer-only MCInstall status and independent readback, Misagent isolation, profile-only renewal, changed identity and full re-sign regressions passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/LibIMobileDeviceBackend.swift": "2dbf8d74a69638b277d877d62ed056d58d4966ee265caf3c7bf1abacedccf54f",
+        "Tests/Integration/BSTDEV0007Tests.swift": "8775a6202e653eb12a2dc16293889048b75ff704298a3f650920cea81e587c3e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0007/T09",
+          "scope": "c20a0e3e6c2a0f7b87f1b3c8adc38d7ade26b3e38e2bb68ee13b4ed66d6a0cc1",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
