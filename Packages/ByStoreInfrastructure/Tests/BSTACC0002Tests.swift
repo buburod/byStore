@@ -29,12 +29,58 @@ final class BSTACC0002Tests: XCTestCase {
         XCTAssertFalse(String(reflecting: result).contains(f.input.scope.accountID.rawValue.uuidString))
     }
 
+    func testZeroEphemeralPublicIdentityStopsBeforeExchangeAndConsumesAttempt() async throws {
+        let f = try GSAFixture()
+        let identity = Data(repeating: 0, count: ScopedGSAProofAdapter.publicKeyBytes - 1) + Data([1])
+        let adapter = f.adapter(clientPublic: identity)
+        await expect(.backendFailure, f) {
+            try await adapter.verify(f.input, authorization: f.authorization, begin: { _, _ in
+                XCTFail("An invalid client value must stay local.")
+                return GSAFixture.challenge
+            }, complete: { _ in GSAFixture.validServerProof })
+        }
+        await expect(.userRejected, f) { try await f.verify(adapter) }
+        XCTAssertEqual(f.clients.starts, 1)
+        XCTAssertEqual(f.clients.proofs, 0)
+        XCTAssertEqual(f.clients.keyReads, 0)
+        XCTAssertEqual(f.vault.borrowed, 0)
+    }
+
+    func testRedundantlyPaddedShortServerValueIsNotReinterpreted() async throws {
+        for width in [2, ScopedGSAProofAdapter.publicKeyBytes - 1] {
+            let f = try GSAFixture()
+            let adapter = f.adapter()
+            let value = Data(repeating: 0, count: width - 1) + Data([5])
+            await expect(.invalidInput, f) {
+                try await adapter.verify(f.input, authorization: f.authorization, begin: { _, _ in
+                    .init(profile: .s2k, salt: Data([1]), rounds: 1, publicKey: value)
+                }, complete: { _ in GSAFixture.validServerProof })
+            }
+            XCTAssertEqual(f.vault.borrowed, 0)
+            XCTAssertEqual(f.clients.proofs, 0)
+        }
+    }
+
+    func testMinimumAndGroupWidthServerEncodingsReachTheClientUnchanged() async throws {
+        for bytes in [Data([5]), GSAFixture.publicValue] {
+            let f = try GSAFixture()
+            _ = try await f.adapter().verify(f.input, authorization: f.authorization, begin: { _, _ in
+                .init(profile: .s2k, salt: Data([0]), rounds: 1, publicKey: bytes)
+            }, complete: { _ in GSAFixture.validServerProof })
+            XCTAssertEqual(f.clients.lastPublicKey, bytes)
+            XCTAssertEqual(f.clients.lastSaltCount, 1)
+            XCTAssertEqual(f.clients.lastRounds, 1)
+        }
+    }
+
     func testMalformedPeerValuesRejectBeforeTheVaultAndClientProof() async throws {
         let challenge = GSAFixture.challenge
         let cases: [ScopedGSAProofAdapter.ServerChallenge] = [
             .init(profile: .s2k, salt: Data(), rounds: 1, publicKey: challenge.publicKey),
             .init(profile: .s2k, salt: Data(count: 65), rounds: 1, publicKey: challenge.publicKey),
             .init(profile: .s2k, salt: challenge.salt, rounds: 0, publicKey: challenge.publicKey),
+            .init(profile: .s2k, salt: challenge.salt, rounds: ScopedGSAProofAdapter.maximumRounds + 1,
+                  publicKey: challenge.publicKey),
             .init(profile: .s2k, salt: challenge.salt, rounds: Int.max, publicKey: challenge.publicKey),
             .init(profile: .s2k, salt: challenge.salt, rounds: 1, publicKey: Data()),
             .init(profile: .s2k, salt: challenge.salt, rounds: 1, publicKey: Data(count: 256)),
@@ -65,6 +111,16 @@ final class BSTACC0002Tests: XCTestCase {
         XCTAssertEqual(f.clients.lastSaltCount, ScopedGSAProofAdapter.maximumSaltBytes)
         XCTAssertEqual(f.clients.lastRounds, ScopedGSAProofAdapter.maximumRounds)
         XCTAssertEqual(f.vault.borrowed, 1)
+    }
+
+    func testInvalidDerivationSizeNeverProducesAProof() async throws {
+        for size in [0, 31, 33] {
+            let f = try GSAFixture()
+            let adapter = f.adapter(derive: { _, _ in Data(count: size) })
+            await expect(.backendFailure, f) { try await f.verify(adapter) }
+            XCTAssertEqual(f.clients.proofs, 0)
+            XCTAssertEqual(f.clients.keyReads, 0)
+        }
     }
 
     func testMalformedAndWrongServerProofNeverLendKey() async throws {
@@ -215,11 +271,12 @@ struct GSAFixture: Sendable {
         vault = GSAFixtureVault(expected: handle, authorization: authorization)
     }
 
-    func adapter(current: ScopedGSAProofAdapter.CurrentAuthority? = nil,
+    func adapter(clientPublic: Data = GSAFixture.publicValue,
+                 current: ScopedGSAProofAdapter.CurrentAuthority? = nil,
                  derive: @escaping ScopedGSAProofAdapter.PasswordDerivation = { _, _ in Data(repeating: 1, count: 32) })
         -> ScopedGSAProofAdapter {
         .init(vault: vault, current: current ?? { @Sendable _ in (input.scope, input.providerPolicy) },
-              clock: clock, makeClient: { GSAFixtureClient(witness: clients) }, derivePassword: derive)
+              clock: clock, makeClient: { GSAFixtureClient(witness: clients, publicValue: clientPublic) }, derivePassword: derive)
     }
 
     func verify(_ adapter: ScopedGSAProofAdapter, proof: Data = GSAFixture.validServerProof) async throws
@@ -279,6 +336,7 @@ final class GSAClientWitness: @unchecked Sendable {
     var starts: Int { lock.withLock { seenStarts } }
     var keyReads: Int { lock.withLock { seenKeys } }
     var proofs: Int { lock.withLock { challenges.count } }
+    var lastPublicKey: Data? { lock.withLock { challenges.last?.publicKey } }
     var lastSaltCount: Int? { lock.withLock { challenges.last?.salt.count } }
     var lastRounds: Int? { lock.withLock { challenges.last?.rounds } }
 
@@ -290,11 +348,16 @@ final class GSAClientWitness: @unchecked Sendable {
 private final class GSAFixtureClient: ScopedGSAProofAdapter.Client {
     private let witness: GSAClientWitness
 
-    init(witness: GSAClientWitness) { self.witness = witness }
+    private let publicValue: Data
+
+    init(witness: GSAClientWitness, publicValue: Data) {
+        self.witness = witness
+        self.publicValue = publicValue
+    }
 
     func begin() -> Data? {
         witness.started()
-        return GSAFixture.publicValue
+        return publicValue
     }
 
     func respond(username: String, passwordKey: Data, challenge: ScopedGSAProofAdapter.ServerChallenge) -> Data? {

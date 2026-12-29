@@ -121,7 +121,8 @@ public actor ScopedGSAProofAdapter {
 
         try await checkAuthority(input)
         guard let client = makeClient(), let clientPublic = client.begin(),
-              clientPublic.count == Self.publicKeyBytes, Self.isGroupElement(clientPublic) else {
+              clientPublic.count == Self.publicKeyBytes, Self.isGroupElement(clientPublic),
+              clientPublic != Self.groupIdentity else {
             throw failure(.backendFailure, input)
         }
 
@@ -211,9 +212,15 @@ public actor ScopedGSAProofAdapter {
         }
     }
 
+    // The pinned client exposes only its fixed-width public value. Reject the
+    // identity produced by a zero ephemeral before starting the exchange.
+    private static let groupIdentity = Data(repeating: 0, count: publicKeyBytes - 1) + Data([1])
+
     private static func isGroupElement(_ bytes: Data) -> Bool {
-        (1...publicKeyBytes).contains(bytes.count) && bytes.contains(where: { $0 != 0 })
-            && (bytes.count < publicKeyBytes || bytes.lexicographicallyPrecedes(groupModulus))
+        guard (1...publicKeyBytes).contains(bytes.count) else { return false }
+        // Preserve the exact transcript bytes, either minimal unsigned or group-width.
+        if bytes.count < publicKeyBytes { return bytes.first != 0 }
+        return bytes.contains(where: { $0 != 0 }) && bytes.lexicographicallyPrecedes(groupModulus)
     }
 
     // Public, fixed RFC 5054 2048-bit modulus. A peer supplies only its public group element.

@@ -2560,6 +2560,26 @@ generation-admission preservation path have passed their tests.
 **CON-M03: ACCEPTED.** Own Apple account/session/challenge lifecycle, team selection and account switching. Own P02,
 with secrets in the vault and sessions ephemeral.
 
+**GSA proof admission (BST-ACC-0013).** M03 creates a fresh pinned client for each attempt. In the fixed 2048-bit
+group, require a 256-byte client value in range and reject the group identity before any network exchange, including
+the result of a zero ephemeral. Accept a server value strictly between zero and the modulus in minimal unsigned
+big-endian form or the full 256-byte group width. Preserve those exact bytes in the transcript. Reject intermediate
+zero padding. Salt is opaque (1–64 bytes). The two pinned password profiles use 1–1,000,000 PBKDF2 rounds and a
+fixed 32-byte output. These are local admission limits. Live peer compatibility remains subject to G02.
+
+The exchange alone can use the intermediate key to check the 32-byte M2 with the pinned comparison primitive.
+Release to the account owner requires proof success and current attempt, scope, provider and deadline. Failed or
+cancelled attempts cannot resume with prior proof state. M2 authenticates the proof transcript only. The authorized
+transport must bind the protected response (SPD) to that exchange over authenticated TLS and reject any transport,
+integrity or parsing failure before returning a verified response. Neither CBC decryption nor parsing grants session
+authority. The controlled exchange qualifies owner rejection and preservation of prior state. Live TLS and SPD
+handling require separate service evidence.
+
+**Bounded unresolved result.** The pinned GSACryptoKit BigUInt API provides no constant-time assurance for
+secret-dependent arithmetic. The proof comparison, independent synthetic vectors and admission limits establish
+no such assurance. Keep timing qualification open for this revision and each target. Four concurrent exchanges and
+256 tracked attempts per adapter bound admission. A running synchronous derivation has no preemption guarantee.
+
 ```swift
 protocol AccountsPort: Sendable {
     func login(_ input: LoginInput, decisions: DecisionPort) async throws -> AccountSnapshot

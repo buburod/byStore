@@ -55,6 +55,24 @@ final class BSTACC0003Tests: XCTestCase {
         }
     }
 
+    func testFailedTransportCannotProduceAVerifiedSession() async throws {
+        try await withFixture(mode: .transportFailure) { fixture in
+            await expect(.unavailable, fixture) { _ = try await fixture.signIn() }
+            try await assertNoPublication(fixture)
+            let events = await fixture.events.names
+            XCTAssertEqual(events, ["acquire", "begin", "complete", "release"])
+        }
+    }
+
+    func testProtectedResponseIntegrityFailureAfterValidProofCannotPublish() async throws {
+        try await withFixture(mode: .rejectedResponse) { fixture in
+            await expect(.integrityFailure, fixture) { _ = try await fixture.signIn() }
+            try await assertNoPublication(fixture)
+            let events = await fixture.events.names
+            XCTAssertEqual(events, ["acquire", "begin", "complete", "verified", "release"])
+        }
+    }
+
     func testRepairRetainsExactAttemptAndNeverPublishes() async throws {
         try await withFixture(mode: .repair) { fixture in
             let result = try await fixture.signIn()
@@ -445,6 +463,7 @@ private actor SignInProvider: AnisettePort {
 
 private final class SignInExchange: AppleCredentialExchange, VaultSecretInputAccess, @unchecked Sendable {
     enum Mode: Equatable, Sendable {
+        case transportFailure, rejectedResponse
         case accepted, denied, badProof, repair, otherRealm, foreignToken, provisioningFailure, otherDSID
     }
 
@@ -482,6 +501,7 @@ private final class SignInExchange: AppleCredentialExchange, VaultSecretInputAcc
 
     func complete(_ clientProof: Data, input: LoginInput, lease: AnisetteLease) async throws -> Data {
         await events.append("complete")
+        if mode == .transportFailure { throw URLError(.secureConnectionFailed) }
         guard mode != .denied else { throw AccountRepositoryFailure.make(.userRejected, operation: input.operation) }
         guard clientProof == GSAFixture.clientProof else { throw AccountRepositoryFailure.make(.integrityFailure) }
         return mode == .badProof ? Data(count: 32) : GSAFixture.validServerProof
@@ -493,6 +513,10 @@ private final class SignInExchange: AppleCredentialExchange, VaultSecretInputAcc
             throw AccountRepositoryFailure.make(.staleGeneration, operation: input.operation)
         }
         await events.append("verified")
+        // The authorized transport reports response integrity independently of M2.
+        if mode == .rejectedResponse {
+            throw AccountRepositoryFailure.make(.integrityFailure, operation: input.operation)
+        }
         if mode == .repair {
             let repair = AccountRepairRequirement(id: UUID(), operation: input.operation, scope: input.scope,
                 reason: .termsReview, deadline: input.deadline)
