@@ -41,6 +41,42 @@ final class BSTAPP0027Tests: XCTestCase {
         XCTAssertEqual(value.id, fixture.initial.id)
     }
 
+    func testDeveloperOptionsGestureRequiresFreshReadbackAndConfirmedM02Write() async throws {
+        let fixture = try SettingsFixture()
+        let presentation = fixture.presentation
+        let id = try SettingID(M18Settings.debugModeSettingID)
+        await presentation.previewDeveloperOptionsGesture()
+        XCTAssertNil(presentation.review)
+
+        await presentation.reload()
+        await presentation.previewDeveloperOptionsGesture()
+        let enable = try XCTUnwrap(presentation.review)
+        XCTAssertEqual(enable.changes.map(\.id), [id])
+        XCTAssertEqual(enable.changes.map(\.after), [true])
+        XCTAssertEqual(presentation.saved?.showsDeveloperOptions, false)
+        let before = await fixture.store.read()
+        XCTAssertEqual(before, fixture.initial)
+        XCTAssertEqual(fixture.decisionCount, 0)
+
+        await presentation.save(reviewID: enable.id)
+        XCTAssertEqual(presentation.saved?.showsDeveloperOptions, true)
+        let enabled = await fixture.store.read()
+        XCTAssertEqual(enabled.setting(id)?.value.booleanValue, true)
+        XCTAssertEqual(enabled.compatibilityEntries, fixture.initial.compatibilityEntries)
+        XCTAssertEqual(enabled.applicationLaunchState, fixture.initial.applicationLaunchState)
+
+        presentation.suspend()
+        await presentation.previewDeveloperOptionsGesture()
+        XCTAssertNil(presentation.review)
+        await presentation.reload()
+        await presentation.previewDeveloperOptionsGesture()
+        let disable = try XCTUnwrap(presentation.review)
+        XCTAssertEqual(disable.changes.map(\.after), [false])
+        await presentation.save(reviewID: disable.id)
+        XCTAssertEqual(presentation.saved?.showsDeveloperOptions, false)
+        XCTAssertEqual(fixture.decisionCount, 2)
+    }
+
     func testPreviewAndUserConsentSaveOnlyScopedM02Preferences() async throws {
         let fixture = try SettingsFixture()
         let operations = try SettingID(M18Settings.verboseOperationsLoggingSettingID)

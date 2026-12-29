@@ -1,4 +1,6 @@
+import Dispatch
 import SwiftUI
+import UIKit
 import ByStoreDomain
 import ByStoreWorkflows
 
@@ -65,7 +67,7 @@ struct SettingsView: View {
             if let saved = model.saved {
                 Section("Developer Options") {
                     ForEach(saved.rows.filter { $0.group == .visibility }, content: preference)
-                    if saved.showsDeveloperOptions {
+                    if saved.showsDeveloperOptions, !model.needsReadback {
                         DisclosureGroup("Logging") {
                             ForEach(saved.rows.filter { $0.group == .logging }, content: preference)
                             Button("Preview Logging Reset") { perform { await model.preview(.resetLogging) } }
@@ -121,6 +123,11 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .accessibilityIdentifier("settings-screen")
+        .background {
+            DeveloperOptionsSwipe(isEnabled: scenePhase == .active && model.canEdit) {
+                perform { await model.previewDeveloperOptionsGesture() }
+            }
+        }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.reload() }
         }
@@ -209,5 +216,77 @@ struct SettingsView: View {
         action?.cancel()
         action = nil
         model.suspend()
+    }
+}
+
+/// Observes swipes inside the Settings form while leaving its scrolling and accessible toggle intact.
+struct DeveloperOptionsSwipe: UIViewRepresentable {
+    let isEnabled: Bool
+    let review: () -> Void
+
+    func makeUIView(context: Context) -> Surface {
+        let surface = Surface(frame: .zero)
+        surface.isUserInteractionEnabled = false
+        return surface
+    }
+
+    func updateUIView(_ surface: Surface, context: Context) {
+        surface.updateReview(isEnabled ? review : nil)
+    }
+
+    static func dismantleUIView(_ surface: Surface, coordinator: ()) {
+        surface.updateReview(nil)
+    }
+
+    final class Surface: UIView, UIGestureRecognizerDelegate {
+        private weak var observingWindow: UIWindow?
+        private var review: (() -> Void)?
+        private var gesture = DiagnosticFeatureVisibility.Gesture()
+
+        private lazy var swipe: UISwipeGestureRecognizer = {
+            let recognizer = UISwipeGestureRecognizer(target: self, action: #selector(receiveSwipe))
+            recognizer.direction = .up
+            recognizer.numberOfTouchesRequired = 3
+            recognizer.cancelsTouchesInView = false
+            recognizer.delegate = self
+            return recognizer
+        }()
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            attachIfActive()
+        }
+
+        func updateReview(_ review: (() -> Void)?) {
+            let previousEnabled = self.review != nil
+            self.review = review
+            if previousEnabled != (review != nil) { attachIfActive() }
+        }
+
+        private func attachIfActive() {
+            observingWindow?.removeGestureRecognizer(swipe)
+            observingWindow = nil
+            gesture = .init()
+            if review != nil, let window {
+                window.addGestureRecognizer(swipe)
+                observingWindow = window
+            }
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            window?.windowScene?.activationState == .foregroundActive && bounds.contains(touch.location(in: self))
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            true
+        }
+
+        @objc private func receiveSwipe() {
+            guard window?.windowScene?.activationState == .foregroundActive, let review else { return }
+            if gesture.recordSwipe(at: MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)) {
+                review()
+            }
+        }
     }
 }

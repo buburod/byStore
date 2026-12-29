@@ -29,8 +29,9 @@ struct SettingsSavedPreferences: Sendable, CustomStringConvertible, CustomDebugS
     let rows: [SettingsPreferenceRow]
     let compatibility: [UnconsumedCompatibilitySetting]
     let otherCompatibilityCount: Int
+    let visibility: DiagnosticFeatureVisibility
 
-    var showsDeveloperOptions: Bool { rows.first { $0.group == .visibility }?.isOn ?? false }
+    var showsDeveloperOptions: Bool { visibility.showsDeveloperOptions }
     var operationsLoggingEnabled: Bool {
         rows.first { $0.id.rawValue == M18Settings.verboseOperationsLoggingSettingID }?.isOn ?? false
     }
@@ -50,6 +51,7 @@ struct SettingsSavedPreferences: Sendable, CustomStringConvertible, CustomDebugS
         guard compatibility.sourceSnapshot.id == snapshot.id else { throw settingsFailure(.staleGeneration) }
 
         let canonicalDescriptors = try M18Settings.configurationRegistry()
+        let visibility = DiagnosticFeatureVisibility(configuration: preferences)
         func row(_ id: SettingID, _ title: String, _ group: SettingsPreferenceRow.Group,
                  _ isOn: Bool) throws -> SettingsPreferenceRow {
             guard let descriptor = canonicalDescriptors.descriptor(for: id),
@@ -60,7 +62,8 @@ struct SettingsSavedPreferences: Sendable, CustomStringConvertible, CustomDebugS
         }
 
         let main: [(String, String, SettingsPreferenceRow.Group, Bool)] = [
-            (M18Settings.debugModeSettingID, String(localized: "Show developer options"), .visibility, preferences.isDebugModeEnabled),
+            (M18Settings.debugModeSettingID, String(localized: "Show developer options"), .visibility,
+             visibility.showsDeveloperOptions),
             (M18Settings.rotateLogsOnStartupSettingID, String(localized: "Rotate logs on startup"), .logging,
              preferences.isRotateLogsOnStartupEnabled),
             (M18Settings.verboseOperationsLoggingSettingID, String(localized: "Verbose operations logging"), .logging,
@@ -83,7 +86,7 @@ struct SettingsSavedPreferences: Sendable, CustomStringConvertible, CustomDebugS
         }
         let rows = try main.map { try row(SettingID($0.0), $0.1, $0.2, $0.3) }
         return Self(id: snapshot.id, rows: rows + operations, compatibility: compatibility.settings,
-                    otherCompatibilityCount: compatibility.unrelatedCompatibilityEntryCount)
+                    otherCompatibilityCount: compatibility.unrelatedCompatibilityEntryCount, visibility: visibility)
     }
 }
 
@@ -232,6 +235,12 @@ final class SettingsPresentation: ObservableObject {
             needsReadback = false
             status = nil
         } catch { present(error, origin) }
+    }
+
+    func previewDeveloperOptionsGesture() async {
+        guard canEdit, let saved,
+              let row = saved.rows.first(where: { $0.id.rawValue == M18Settings.debugModeSettingID }) else { return }
+        await preview(.set(row.id, !saved.showsDeveloperOptions))
     }
 
     func preview(_ edit: SettingsPreferenceEdit) async {
