@@ -496605,6 +496605,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0005-t02-p254-scoped-25e587af225e": {
+      "kind": "execution",
+      "owner": "BST-ACC-0005",
+      "result": "PASS",
+      "revision": "1acd22a954d7d9d3ca51ec4dbacf8a935f41ed6c3403362e87aeddf388be81a1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0005",
+      "evidence_id": "BST-ACC-0005-T02-P254-SCOPED-25E587AF225E",
+      "method": "Executed focused repair state, decision correlation, browser handoff and original authentication readback fixtures, plus exact challenge and Accounts Domain regressions.",
+      "observation": "Current exact test scope passed. BSTACC0005Tests (12 passed). Repair still required after return, distinct reauthentication outcomes, approved fallback, invalid links, wrong and expired decisions, headless deferral, cancellation and uncertain effects.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/AccountRepair.swift": "2ab2461ba9b9cf1929b0678622d2e3a0444929a74517e6a4799d55ff20972519",
+        "Tests/Integration/BSTACC0005Tests.swift": "fb74390be05faabdd630ef2cdbb11bd72656bcdccd3b12e777ef77adbd7abd19"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0005/T02",
+          "scope": "ecf27c8b7f9cf2b2df57dc18f0d421834d6ca4d593ca8b2c0fb82132563dc1fa",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0005-t03-p254-scoped-25e587af225e": {
+      "kind": "execution",
+      "owner": "BST-ACC-0005",
+      "result": "PASS",
+      "revision": "1acd22a954d7d9d3ca51ec4dbacf8a935f41ed6c3403362e87aeddf388be81a1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0005",
+      "evidence_id": "BST-ACC-0005-T03-P254-SCOPED-25E587AF225E",
+      "method": "Executed focused repair state, decision correlation, browser handoff and original authentication readback fixtures, plus exact challenge and Accounts Domain regressions.",
+      "observation": "Current exact test scope passed. BSTACC0005Tests (12 passed). Repair still required after return, distinct reauthentication outcomes, approved fallback, invalid links, wrong and expired decisions, headless deferral, cancellation and uncertain effects.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/AccountRepair.swift": "2ab2461ba9b9cf1929b0678622d2e3a0444929a74517e6a4799d55ff20972519",
+        "Tests/Integration/BSTACC0005Tests.swift": "fb74390be05faabdd630ef2cdbb11bd72656bcdccd3b12e777ef77adbd7abd19"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0005/T03",
+          "scope": "819e2074aacb5ef28245c1ef0d925c9302e852d3d69360cfa8bb258b7ab86eff",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0005-t15-p254-scoped-25e587af225e": {
+      "kind": "execution",
+      "owner": "BST-ACC-0005",
+      "result": "PASS",
+      "revision": "1acd22a954d7d9d3ca51ec4dbacf8a935f41ed6c3403362e87aeddf388be81a1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0005",
+      "evidence_id": "BST-ACC-0005-T15-P254-SCOPED-25E587AF225E",
+      "method": "Executed focused repair state, decision correlation, browser handoff and original authentication readback fixtures, plus exact challenge and Accounts Domain regressions.",
+      "observation": "Current exact test scope passed. BSTACC0005Tests (12 passed). Repair still required after return, distinct reauthentication outcomes, approved fallback, invalid links, wrong and expired decisions, headless deferral, cancellation and uncertain effects.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/AccountRepair.swift": "2ab2461ba9b9cf1929b0678622d2e3a0444929a74517e6a4799d55ff20972519",
+        "Tests/Integration/BSTACC0005Tests.swift": "fb74390be05faabdd630ef2cdbb11bd72656bcdccd3b12e777ef77adbd7abd19"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0005/T15",
+          "scope": "92729a0f70df38d6b39d0643dbce7322b2bb7bb3b7d46a48b0be169252f9a2f8",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
