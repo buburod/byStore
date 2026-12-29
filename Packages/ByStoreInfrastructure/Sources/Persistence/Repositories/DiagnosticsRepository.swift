@@ -67,6 +67,45 @@ public actor DiagnosticsRepository: ResourceOwnerRecoveryPort {
         return stored
     }
 
+    public func logWindow(scope: Scope, generations: ContextGenerations,
+                          deadline: MonotonicDeadline) async throws -> DiagnosticLogWindow {
+        guard schema.version >= PrivateStore.diagnosticsLogWriterSchemaVersion else {
+            throw failure(.unavailable, scope)
+        }
+        let value = try await read(.logWindow(scope: scope, generations: generations),
+            generations: generations, deadline: deadline)
+        return try Self.logWindow(value, scope: scope)
+    }
+
+    func writeLog(_ request: DiagnosticLogRequest) async throws -> CommitReceipt? {
+        let scope = request.context.scope
+        let current = request.context.generations
+        guard schema.version >= PrivateStore.diagnosticsLogWriterSchemaVersion else {
+            throw failure(.unavailable, scope)
+        }
+        try await check(scope, current, deadline: request.deadline)
+        let base = try await store.revision(for: scope, generations: current)
+        let key = DiagnosticRecordKey.logWindow(scope: scope, generations: current)
+        let prior = try Self.logWindow(await readRecord(key, generations: current), scope: scope)
+        let next = try prior.applying(request.change)
+        try await check(scope, current, deadline: request.deadline)
+        guard !request.context.isExpired(at: wallClock()) else { throw failure(.deadlineExceeded, scope) }
+        guard next != prior else { return nil }
+        let record = try DiagnosticOwnerRecord(identity: key, generations: current, content: .logWindow(next))
+        let plan = try OwnerMutationPlan(id: request.batchID, owner: .diagnostics, operation: request.operation,
+            scope: scope, generations: current, deadline: request.deadline, mutations: [.upsert(.diagnostic(record))])
+        return try await store.commitDiagnosticLog(plan, request: request, expected: base, wallNow: wallClock)
+    }
+
+    private static func logWindow(_ record: Record?, scope: Scope) throws -> DiagnosticLogWindow {
+        guard let record else { return try DiagnosticLogWindow() }
+        guard case .logWindow(let window) = record.value.content else {
+            throw Failure(classification: .init(domain: .persistence, code: .integrityFailure, phase: .observing,
+                retry: .never, effectCertainty: .unavailable, recoveryAction: .none), scope: scope)
+        }
+        return window
+    }
+
     public func write(_ change: EventMutation, expected: StoreRevision, operation: OperationIdentity, batchID: UUID,
                       deadline: MonotonicDeadline) async throws -> CommitReceipt {
         let scope = expected.scope
@@ -263,7 +302,6 @@ public actor DiagnosticsRepository: ResourceOwnerRecoveryPort {
             throw failure(error is CancellationError ? .cancelled : .unavailable, scope)
         }
         guard observed == current else { throw failure(.staleGeneration, scope) }
-        try checkTime(scope, deadline: deadline)
         try checkTime(scope, deadline: deadline)
     }
 
