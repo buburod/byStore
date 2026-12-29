@@ -1067,7 +1067,10 @@ def render(cards, policy, order, graph, missing, readiness, ancestors):
         if s["baseline_batch"]:
             old_batches[s["baseline_batch"]].append(batch)
         lane = readiness[k]
-        index_rows.append((f"{s['position']:03d}", link(c), f"[{batch}](execution.md#{batch.lower()})",
+        position = f"{s['position']:03d}"
+        if row.get("review_checkpoint", {}).get("type") == "integration" and not row["derived_done"]:
+            position += "*"
+        index_rows.append((position, link(c), f"[{batch}](execution.md#{batch.lower()})",
                            row["title"], c.owner, lane["implementation"], row["validation_status"],
                            str(row["derived_done"]).lower(), missing[k]["implementation"],
                            *(lane[n] for n in ("local_validation", "qualification", "real_use", "distribution"))))
@@ -1103,6 +1106,7 @@ def render(cards, policy, order, graph, missing, readiness, ancestors):
                        markdown_table(("Position", "Retired ID"), rows)))
     if checkpoint_rows:
         totals.extend(("", "### Formal review checkpoints", "",
+                       "An asterisk in the execution sequence marks an open integration checkpoint.", "",
                        markdown_table(("Position", "Task", "Review", "Criterion", "Mandatory gates"), checkpoint_rows)))
     generated = {
         f"{ROADMAP}/task-index.md": {"COUNTS":"\n\n".join(totals), "SEQUENCE":markdown_table(
