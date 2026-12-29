@@ -496920,6 +496920,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-prv-0008-t04-p258-scoped-b98b82e2d291": {
+      "kind": "execution",
+      "owner": "BST-PRV-0008",
+      "result": "PASS",
+      "revision": "8cb989909a876d34be6087fa7e5b90aaba5653fab59a4a417d4c7c54c568fa86",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-prv-0008",
+      "evidence_id": "BST-PRV-0008-T04-P258-SCOPED-B98B82E2D291",
+      "method": "Executed current graph, protected IPA inventory, M07 owner persistence and profile-contract cases on macOS and compiled the workflow against both iOS 15 SDK roles.",
+      "observation": "Current exact test scope passed. BSTART0010Tests (9 passed), BSTPRV0001Tests (9 passed), BSTPRV0008Tests (13 passed), BSTPRV0010Tests (13 passed). Saved and explicit IDs, team suffixes, extension prefixes, case and discovery collisions, complete pagination, stale stage, exact shared-group continuity, cancellation, bounded metadata and redaction.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/BundleIdentifierCustomization.swift": "38442c5a1b15a9f4867e4c8ce9e199836b6bd481beab5c83a8907939f2a29ed7",
+        "Tests/Integration/BSTPRV0008Tests.swift": "266d5b039d2ce8d7c6fd829f131478255d413732e9d7c2bbe87fd57e120e5fb3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0008/T04",
+          "scope": "5e43ab35151dfebcc442b5a81c443ed470cb2c44d98f6b654e193d7470cd66ce",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0008-t06-p258-scoped-b98b82e2d291": {
+      "kind": "execution",
+      "owner": "BST-PRV-0008",
+      "result": "PASS",
+      "revision": "8cb989909a876d34be6087fa7e5b90aaba5653fab59a4a417d4c7c54c568fa86",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-prv-0008",
+      "evidence_id": "BST-PRV-0008-T06-P258-SCOPED-B98B82E2D291",
+      "method": "Executed current graph, protected IPA inventory, M07 owner persistence and profile-contract cases on macOS and compiled the workflow against both iOS 15 SDK roles.",
+      "observation": "Current exact test scope passed. BSTART0010Tests (9 passed), BSTPRV0001Tests (9 passed), BSTPRV0008Tests (13 passed), BSTPRV0010Tests (13 passed). Saved and explicit IDs, team suffixes, extension prefixes, case and discovery collisions, complete pagination, stale stage, exact shared-group continuity, cancellation, bounded metadata and redaction.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/BundleIdentifierCustomization.swift": "38442c5a1b15a9f4867e4c8ce9e199836b6bd481beab5c83a8907939f2a29ed7",
+        "Tests/Integration/BSTPRV0008Tests.swift": "266d5b039d2ce8d7c6fd829f131478255d413732e9d7c2bbe87fd57e120e5fb3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0008/T06",
+          "scope": "8a595e63fa9fe6fd8ff7ecbdccdf8eedaabcfef0dda39f1ee35867a051011f8e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0008-t09-p258-scoped-b98b82e2d291": {
+      "kind": "execution",
+      "owner": "BST-PRV-0008",
+      "result": "PASS",
+      "revision": "8cb989909a876d34be6087fa7e5b90aaba5653fab59a4a417d4c7c54c568fa86",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-prv-0008",
+      "evidence_id": "BST-PRV-0008-T09-P258-SCOPED-B98B82E2D291",
+      "method": "Executed current graph, protected IPA inventory, M07 owner persistence and profile-contract cases on macOS and compiled the workflow against both iOS 15 SDK roles.",
+      "observation": "Current exact test scope passed. BSTART0010Tests (9 passed), BSTPRV0001Tests (9 passed), BSTPRV0008Tests (13 passed), BSTPRV0010Tests (13 passed). Saved and explicit IDs, team suffixes, extension prefixes, case and discovery collisions, complete pagination, stale stage, exact shared-group continuity, cancellation, bounded metadata and redaction.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/BundleIdentifierCustomization.swift": "38442c5a1b15a9f4867e4c8ce9e199836b6bd481beab5c83a8907939f2a29ed7",
+        "Tests/Integration/BSTPRV0008Tests.swift": "266d5b039d2ce8d7c6fd829f131478255d413732e9d7c2bbe87fd57e120e5fb3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0008/T09",
+          "scope": "2afdedda4c772003dfaeb7b72040010a20616fc9980ad8c512a2c885a1c66e29",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
