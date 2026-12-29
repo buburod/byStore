@@ -497076,6 +497076,64 @@
           "generation": 1
         }
       ]
+    },
+    "bst-wgt-0005-t14-p260-scoped-5d3a06b03a87": {
+      "kind": "execution",
+      "owner": "BST-WGT-0005",
+      "result": "PASS",
+      "revision": "efffbd5b0dcfdfb4845b0156b3c4668173081eb7df0a51c92e385f2c0530acf1",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0005",
+      "evidence_id": "BST-WGT-0005-T14-P260-SCOPED-5D3A06B03A87",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTWGT0005Tests (18 passed). Previous/current/unknown version fixtures for both schemas, opaque IDs and action nonce/expiry, private-field and duplicate rejection, atomic visibility, missing icons, stale lastUpdated, replay, scoped admission, storage/cleanup faults, late cancellation and deadline.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Files/WidgetProjectionStore.swift": "d503b46d2146a51016d7da47e2b392e1c9ad06f16f6c04300b4028f7960f2f09",
+        "Packages/ByStoreWidgetShared/Sources/Widgets/WidgetActionDTO.swift": "7fa3523755fd1ec7d9626db8b147787ab22dbcf2c71840072dcc948760247e9c",
+        "Packages/ByStoreWidgetShared/Sources/Widgets/WidgetProjectionDTO.swift": "74cf3a33ac8b01d16506dcde6ba1ac0410f154b2805fd9bb65ad17425334bb96",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/WidgetSnapshotPublication.swift": "035a3895504eeb8c9286daec53337c11e64831348d6d20ca0d37534733c9d58d",
+        "Tests/Integration/BSTWGT0005Tests.swift": "d6c7b33aa4dbfb6c4c9f5111c7edd57afe00755f93e2c16f8f5be52a59f07130"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0005/T14",
+          "scope": "2a9e13cbf7b3afb34b276856b7ab2076de9b3cc4e49c7d96d982d9227b445013",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-wgt-0005-t15-p260-scoped-5d3a06b03a87": {
+      "kind": "execution",
+      "owner": "BST-WGT-0005",
+      "result": "PASS",
+      "revision": "efffbd5b0dcfdfb4845b0156b3c4668173081eb7df0a51c92e385f2c0530acf1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0005",
+      "evidence_id": "BST-WGT-0005-T15-P260-SCOPED-5D3A06B03A87",
+      "method": "Current macOS owner and WidgetShared projection cases, actual M17 persistence and exact protected-file fixture regressions.",
+      "observation": "Current exact test scope passed. BSTWGT0001Tests (11 passed), BSTWGT0005Tests (18 passed), WorkspaceTests (1 passed). Previous/current/unknown version fixtures for both schemas, opaque IDs and action nonce/expiry, private-field and duplicate rejection, atomic visibility, missing icons, stale lastUpdated, replay, scoped admission, storage/cleanup faults, late cancellation and deadline.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Files/WidgetProjectionStore.swift": "d503b46d2146a51016d7da47e2b392e1c9ad06f16f6c04300b4028f7960f2f09",
+        "Packages/ByStoreWidgetShared/Sources/Widgets/WidgetActionDTO.swift": "7fa3523755fd1ec7d9626db8b147787ab22dbcf2c71840072dcc948760247e9c",
+        "Packages/ByStoreWidgetShared/Sources/Widgets/WidgetProjectionDTO.swift": "74cf3a33ac8b01d16506dcde6ba1ac0410f154b2805fd9bb65ad17425334bb96",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/WidgetSnapshotPublication.swift": "035a3895504eeb8c9286daec53337c11e64831348d6d20ca0d37534733c9d58d",
+        "Tests/Integration/BSTWGT0005Tests.swift": "d6c7b33aa4dbfb6c4c9f5111c7edd57afe00755f93e2c16f8f5be52a59f07130"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0005/T15",
+          "scope": "488be5fdf86ce735019fac28ee305ec0b56da9a82364df30faf7367bb7aab11a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
