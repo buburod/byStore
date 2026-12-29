@@ -494533,6 +494533,273 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dia-0001-t07-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0001",
+      "result": "PASS",
+      "revision": "ffe93e95b0da9044c4672d634e863517c1a38e7f6b17d1c8b9db19eeaf788f2c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0001",
+      "evidence_id": "BST-DIA-0001-T07-P243-SCOPED-F8131782B5FD",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTDIA0001Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/DiagnosticOwnerRecord.swift": "3b087acf630ea3f71502d2da1b81dbfc225c3e9ed7185d521e0d862abcfb9b08",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "8f75d308baaa303c2a8c5a8120b5468209e23dd991809e42f089dcf5153e8d6a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DiagnosticsRepository.swift": "bb09add779b34cd061ead9f48f479593363585a40af8395750550a4ffc47774b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "9b3c7f28d455f7c6c68ce8f79dec8f29389c3ff8835463e83eb2be02466f0c0d",
+        "Tests/Integration/BSTDIA0001Tests.swift": "765ed8a291f9e3927a667051a6d02c63ac2e4d6d7b05025ca2b7f7fc080ebe9c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0001/T07",
+          "scope": "302d095c62eece1124aeacfd84aad3b707284dad8b4b8e7896f5ca519e47f72c",
+          "generation": 5
+        }
+      ]
+    },
+    "bst-dia-0001-t14-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0001",
+      "result": "PASS",
+      "revision": "ffe93e95b0da9044c4672d634e863517c1a38e7f6b17d1c8b9db19eeaf788f2c",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0001",
+      "evidence_id": "BST-DIA-0001-T14-P243-SCOPED-F8131782B5FD",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0001Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/DiagnosticOwnerRecord.swift": "3b087acf630ea3f71502d2da1b81dbfc225c3e9ed7185d521e0d862abcfb9b08",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "8f75d308baaa303c2a8c5a8120b5468209e23dd991809e42f089dcf5153e8d6a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DiagnosticsRepository.swift": "bb09add779b34cd061ead9f48f479593363585a40af8395750550a4ffc47774b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "9b3c7f28d455f7c6c68ce8f79dec8f29389c3ff8835463e83eb2be02466f0c0d",
+        "Tests/Integration/BSTDIA0001Tests.swift": "765ed8a291f9e3927a667051a6d02c63ac2e4d6d7b05025ca2b7f7fc080ebe9c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0001/T14",
+          "scope": "c2a14f25b5862c113169fbe3d3fd2b294c01b070845219bb25f9551f107d1cfc",
+          "generation": 5
+        }
+      ]
+    },
+    "bst-dia-0001-t15-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0001",
+      "result": "PASS",
+      "revision": "ffe93e95b0da9044c4672d634e863517c1a38e7f6b17d1c8b9db19eeaf788f2c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0001",
+      "evidence_id": "BST-DIA-0001-T15-P243-SCOPED-F8131782B5FD",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTDIA0001Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/DiagnosticOwnerRecord.swift": "3b087acf630ea3f71502d2da1b81dbfc225c3e9ed7185d521e0d862abcfb9b08",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "8f75d308baaa303c2a8c5a8120b5468209e23dd991809e42f089dcf5153e8d6a",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DiagnosticsRepository.swift": "bb09add779b34cd061ead9f48f479593363585a40af8395750550a4ffc47774b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "9b3c7f28d455f7c6c68ce8f79dec8f29389c3ff8835463e83eb2be02466f0c0d",
+        "Tests/Integration/BSTDIA0001Tests.swift": "765ed8a291f9e3927a667051a6d02c63ac2e4d6d7b05025ca2b7f7fc080ebe9c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0001/T15",
+          "scope": "2d71c6d868687a659753dd3eac8c409a561013489b1afac06706af90897135a3",
+          "generation": 5
+        }
+      ]
+    },
+    "bst-dia-0003-t07-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0003",
+      "result": "PASS",
+      "revision": "837ea4eb90bea8194d2b52a5576bd7d98bcdb31de2845659328297053fc214c0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0003",
+      "evidence_id": "BST-DIA-0003-T07-P243-SCOPED-F8131782B5FD",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTDIA0003Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Operations/DiagnosticLogPort.swift": "88f32f7cfe77cb736f8bac8987e3319f329e630e1fda4b71d3a9f663094101af",
+        "Packages/ByStoreDomain/Sources/Repositories/DiagnosticOwnerRecord.swift": "3b087acf630ea3f71502d2da1b81dbfc225c3e9ed7185d521e0d862abcfb9b08",
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/RedactedLogSink.swift": "45766797a8355bb7fb45189f8fa383607b0bca3cf48ee00e733f84b081a7f7fa",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DiagnosticsRepository.swift": "bb09add779b34cd061ead9f48f479593363585a40af8395750550a4ffc47774b",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/LoggingAndRotation.swift": "b10c2a240b72e5ecd15a14c7e2e0107480a590ab2321627b7eac292f5cf684c6",
+        "Tests/Integration/BSTDIA0003Tests.swift": "277eac2e9d53c23bafd1203ba5c6cf8996a332c6a00e47d4c6517a6e315644f6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0003/T07",
+          "scope": "38e585de0ccc879b7f4906643a80e696469aa2b33cbed12cead0b8d8893c9bc4",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-dia-0003-t14-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0003",
+      "result": "PASS",
+      "revision": "837ea4eb90bea8194d2b52a5576bd7d98bcdb31de2845659328297053fc214c0",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0003",
+      "evidence_id": "BST-DIA-0003-T14-P243-SCOPED-F8131782B5FD",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0003Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Operations/DiagnosticLogPort.swift": "88f32f7cfe77cb736f8bac8987e3319f329e630e1fda4b71d3a9f663094101af",
+        "Packages/ByStoreDomain/Sources/Repositories/DiagnosticOwnerRecord.swift": "3b087acf630ea3f71502d2da1b81dbfc225c3e9ed7185d521e0d862abcfb9b08",
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/RedactedLogSink.swift": "45766797a8355bb7fb45189f8fa383607b0bca3cf48ee00e733f84b081a7f7fa",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DiagnosticsRepository.swift": "bb09add779b34cd061ead9f48f479593363585a40af8395750550a4ffc47774b",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/LoggingAndRotation.swift": "b10c2a240b72e5ecd15a14c7e2e0107480a590ab2321627b7eac292f5cf684c6",
+        "Tests/Integration/BSTDIA0003Tests.swift": "277eac2e9d53c23bafd1203ba5c6cf8996a332c6a00e47d4c6517a6e315644f6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0003/T14",
+          "scope": "88517992c5c6d6d1509b61f236d6d2b5f1f27669cd1ddf59d607e8f5f662dfc4",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-dia-0003-t15-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0003",
+      "result": "PASS",
+      "revision": "837ea4eb90bea8194d2b52a5576bd7d98bcdb31de2845659328297053fc214c0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0003",
+      "evidence_id": "BST-DIA-0003-T15-P243-SCOPED-F8131782B5FD",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTDIA0003Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Operations/DiagnosticLogPort.swift": "88f32f7cfe77cb736f8bac8987e3319f329e630e1fda4b71d3a9f663094101af",
+        "Packages/ByStoreDomain/Sources/Repositories/DiagnosticOwnerRecord.swift": "3b087acf630ea3f71502d2da1b81dbfc225c3e9ed7185d521e0d862abcfb9b08",
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/RedactedLogSink.swift": "45766797a8355bb7fb45189f8fa383607b0bca3cf48ee00e733f84b081a7f7fa",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "8319deec8c2c1b03c5942a030d8ff0afc89efa88808bf14233438ba8070217bd",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/DiagnosticsRepository.swift": "bb09add779b34cd061ead9f48f479593363585a40af8395750550a4ffc47774b",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/LoggingAndRotation.swift": "b10c2a240b72e5ecd15a14c7e2e0107480a590ab2321627b7eac292f5cf684c6",
+        "Tests/Integration/BSTDIA0003Tests.swift": "277eac2e9d53c23bafd1203ba5c6cf8996a332c6a00e47d4c6517a6e315644f6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0003/T15",
+          "scope": "a139e507cc6b4f56015db66d4a149404bbf116d4d44784634c72f11ca3a35f6d",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-dia-0011-t07-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0011",
+      "result": "PASS",
+      "revision": "c73e2657f1443cf40e28847f10169c025897f4ce291c69f48be70c3f7f7a8555",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0011",
+      "evidence_id": "BST-DIA-0011-T07-P243-SCOPED-F8131782B5FD",
+      "method": "Executed current scoped macOS XCTest for every canonical operation setting, exact alias and duplicate admission, widget isolation, operation context and existing P19 persistence regressions.",
+      "observation": "Current exact test scope passed. BSTDIA0011Tests (6 passed). Covered all 40 canonical steps, both preflight routes, explicit unknown versus opaque legacy data, widget-default independence, typed failure propagation, stale/cancelled admission and distinct P19 regression paths.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/LoggingAndRotation.swift": "b10c2a240b72e5ecd15a14c7e2e0107480a590ab2321627b7eac292f5cf684c6",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/PerOperationLoggingControls.swift": "9182099a5b8b8536c6d386c3af5657b8c7efc05e146a871905d7cb37c5986370",
+        "Tests/Integration/BSTDIA0001Tests.swift": "765ed8a291f9e3927a667051a6d02c63ac2e4d6d7b05025ca2b7f7fc080ebe9c",
+        "Tests/Integration/BSTDIA0011Tests.swift": "214e3d908fca454c564a979488374a8a0bde2dfc9e535a92387977e72720290e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0011/T07",
+          "scope": "8db105163332fffe905156593596579d700f2942fe6e55c54dfaa14fb1c8902e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0011-t14-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0011",
+      "result": "PASS",
+      "revision": "c73e2657f1443cf40e28847f10169c025897f4ce291c69f48be70c3f7f7a8555",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0011",
+      "evidence_id": "BST-DIA-0011-T14-P243-SCOPED-F8131782B5FD",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0011Tests (6 passed). Covered all 40 canonical steps, both preflight routes, explicit unknown versus opaque legacy data, widget-default independence, typed failure propagation, stale/cancelled admission and distinct P19 regression paths.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/LoggingAndRotation.swift": "b10c2a240b72e5ecd15a14c7e2e0107480a590ab2321627b7eac292f5cf684c6",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/PerOperationLoggingControls.swift": "9182099a5b8b8536c6d386c3af5657b8c7efc05e146a871905d7cb37c5986370",
+        "Tests/Integration/BSTDIA0001Tests.swift": "765ed8a291f9e3927a667051a6d02c63ac2e4d6d7b05025ca2b7f7fc080ebe9c",
+        "Tests/Integration/BSTDIA0011Tests.swift": "214e3d908fca454c564a979488374a8a0bde2dfc9e535a92387977e72720290e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0011/T14",
+          "scope": "12914075c9aa2d7a6ecf9e3fa319f4a7cac1577494911ff5a81da68abadfa457",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0011-t15-p243-scoped-f8131782b5fd": {
+      "kind": "execution",
+      "owner": "BST-DIA-0011",
+      "result": "PASS",
+      "revision": "c73e2657f1443cf40e28847f10169c025897f4ce291c69f48be70c3f7f7a8555",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0011",
+      "evidence_id": "BST-DIA-0011-T15-P243-SCOPED-F8131782B5FD",
+      "method": "Executed current scoped macOS XCTest for every canonical operation setting, exact alias and duplicate admission, widget isolation, operation context and existing P19 persistence regressions.",
+      "observation": "Current exact test scope passed. BSTDIA0011Tests (6 passed). Covered all 40 canonical steps, both preflight routes, explicit unknown versus opaque legacy data, widget-default independence, typed failure propagation, stale/cancelled admission and distinct P19 regression paths.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/LoggingAndRotation.swift": "b10c2a240b72e5ecd15a14c7e2e0107480a590ab2321627b7eac292f5cf684c6",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/PerOperationLoggingControls.swift": "9182099a5b8b8536c6d386c3af5657b8c7efc05e146a871905d7cb37c5986370",
+        "Tests/Integration/BSTDIA0001Tests.swift": "765ed8a291f9e3927a667051a6d02c63ac2e4d6d7b05025ca2b7f7fc080ebe9c",
+        "Tests/Integration/BSTDIA0011Tests.swift": "214e3d908fca454c564a979488374a8a0bde2dfc9e535a92387977e72720290e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0011/T15",
+          "scope": "33bb139966d104098a4f95cdf8ab719e9010ea55705fa4150c80c5157de2ac38",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

@@ -171,16 +171,27 @@ final class BSTDIA0001Tests: XCTestCase {
 
     func testExportHolderRefusesReleaseAfterReplayAcknowledgment() async throws {
         let f = try DiagnosticFixture()
-        defer { f.storage.cleanup() }
+        var openStore: PrivateStore?
+        defer {
+            do {
+                try await openStore?.close()
+                f.storage.cleanup()
+            } catch {
+                XCTFail("The diagnostics fixture could not close its store before cleanup.")
+            }
+        }
         let first = try await f.open()
+        openStore = first
         let owner = try f.owner(first)
         let file = try await f.stageExport()
         let expected = try await owner.revision(scope: f.scope, generations: .init(), deadline: f.deadline)
         _ = try await owner.retainExport(f.export(revision: expected.value), file: file, expected: expected, batchID: UUID())
         let hold = try await f.writeJournal(first, resource: f.resource(file), legacy: false)
         try await first.close()
+        openStore = nil
 
         let reopened = try await f.open()
+        openStore = reopened
         let recovery = try f.recovery(reopened)
         let repo = try f.owner(reopened, discovery: recovery)
         let registrationID = UUID()

@@ -7,6 +7,7 @@ public struct LoggingAndRotation: Sendable {
         case operation(M18OperationLoggingStep)
         case sideSign
         case minimuxer
+        case widget
     }
 
     private let sink: any DiagnosticLogPort
@@ -37,17 +38,8 @@ public struct LoggingAndRotation: Sendable {
         case .rotate:
             guard configuration.isRotateLogsOnStartupEnabled else { return nil }
         case .append:
-            if verbose && !Self.verboseEnabled(source, configuration: configuration) { return nil }
+            if verbose && !source.allowsVerboseLogging(using: configuration) { return nil }
         }
         return try await sink.write(request)
-    }
-
-    private static func verboseEnabled(_ source: Source, configuration: M18GlobalConfiguration) -> Bool {
-        switch source {
-        case .application: configuration.isSideStoreVerboseLoggingEnabled
-        case .operation(let step): configuration.operationLogging.isOperationLoggingEnabled(for: step)
-        case .sideSign: configuration.isAltSignVerboseLoggingEnabled
-        case .minimuxer: configuration.isMinimuxerVerboseLoggingEnabled
-        }
     }
 }
