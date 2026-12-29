@@ -496365,6 +496365,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0003-t02-p251-scoped-6f083a5a7f8b": {
+      "kind": "execution",
+      "owner": "BST-ACC-0003",
+      "result": "PASS",
+      "revision": "39ee0ada8addc3e73abd657827a9f2c206c714e6f5450cee69ab19b5b30ce980",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0003",
+      "evidence_id": "BST-ACC-0003-T02-P251-SCOPED-6F083A5A7F8B",
+      "method": "Executed the current workflow and real M17 writer with controlled protocol and Keychain fixtures. Pinned GSA, Accounts and independent interoperability cases ran in the same local build.",
+      "observation": "Current exact test scope passed. BSTACC0003Tests (15 passed). Authoritative session publication and reopen, invalid credentials and failed proof, wrong realm and DSID, foreign scoped input, account repair, cancellation, deadline, provider-generation changes, headless refusal, provisioning failure, unknown vault write and uncertain writer completion.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/AppleAuthenticationAdapter.swift": "eabc6c9f43a32cff2a65117b3faae0946273eee2f835285be5b6beae1ad8bd45",
+        "Packages/ByStoreWorkflows/Sources/Accounts/AppleCredentialSignIn.swift": "ba32e922e431ef844814e2b708207a48fb239f0600e810ce192376732eeb1cd5",
+        "Tests/Integration/BSTACC0003Tests.swift": "d4b13ecc3f19e451b5530d2ecb251056b5cf7e659db2c4f5102433cb5c8954ef"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0003/T02",
+          "scope": "ca3589b57767b5ace7d5fbcb857c404ed0ca1bbb139302c9ba208c3d973cc4a3",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0003-t03-p251-scoped-6f083a5a7f8b": {
+      "kind": "execution",
+      "owner": "BST-ACC-0003",
+      "result": "PASS",
+      "revision": "39ee0ada8addc3e73abd657827a9f2c206c714e6f5450cee69ab19b5b30ce980",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0003",
+      "evidence_id": "BST-ACC-0003-T03-P251-SCOPED-6F083A5A7F8B",
+      "method": "Executed the current workflow and real M17 writer with controlled protocol and Keychain fixtures. Pinned GSA, Accounts and independent interoperability cases ran in the same local build.",
+      "observation": "Current exact test scope passed. BSTACC0003Tests (15 passed). Authoritative session publication and reopen, invalid credentials and failed proof, wrong realm and DSID, foreign scoped input, account repair, cancellation, deadline, provider-generation changes, headless refusal, provisioning failure, unknown vault write and uncertain writer completion.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/AppleAuthenticationAdapter.swift": "eabc6c9f43a32cff2a65117b3faae0946273eee2f835285be5b6beae1ad8bd45",
+        "Packages/ByStoreWorkflows/Sources/Accounts/AppleCredentialSignIn.swift": "ba32e922e431ef844814e2b708207a48fb239f0600e810ce192376732eeb1cd5",
+        "Tests/Integration/BSTACC0003Tests.swift": "d4b13ecc3f19e451b5530d2ecb251056b5cf7e659db2c4f5102433cb5c8954ef"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0003/T03",
+          "scope": "1c8cfabff8ba3807ba5fb8536cce16f828c93c1e801dde18eb9c9fd42fb79185",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0003-t15-p251-scoped-6f083a5a7f8b": {
+      "kind": "execution",
+      "owner": "BST-ACC-0003",
+      "result": "PASS",
+      "revision": "39ee0ada8addc3e73abd657827a9f2c206c714e6f5450cee69ab19b5b30ce980",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0003",
+      "evidence_id": "BST-ACC-0003-T15-P251-SCOPED-6F083A5A7F8B",
+      "method": "Executed the current workflow and real M17 writer with controlled protocol and Keychain fixtures. Pinned GSA, Accounts and independent interoperability cases ran in the same local build.",
+      "observation": "Current exact test scope passed. BSTACC0003Tests (15 passed). Authoritative session publication and reopen, invalid credentials and failed proof, wrong realm and DSID, foreign scoped input, account repair, cancellation, deadline, provider-generation changes, headless refusal, provisioning failure, unknown vault write and uncertain writer completion.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/AppleAuthenticationAdapter.swift": "eabc6c9f43a32cff2a65117b3faae0946273eee2f835285be5b6beae1ad8bd45",
+        "Packages/ByStoreWorkflows/Sources/Accounts/AppleCredentialSignIn.swift": "ba32e922e431ef844814e2b708207a48fb239f0600e810ce192376732eeb1cd5",
+        "Tests/Integration/BSTACC0003Tests.swift": "d4b13ecc3f19e451b5530d2ecb251056b5cf7e659db2c4f5102433cb5c8954ef"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0003/T15",
+          "scope": "72895c5c4b75f863ce5dfbb57e1faff50a855a45563050d7c804137086f3b0b6",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
