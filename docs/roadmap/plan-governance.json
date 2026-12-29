@@ -497408,6 +497408,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-cfg-0024-t01-p267-scoped-04ed120249ac": {
+      "kind": "execution",
+      "owner": "BST-CFG-0024",
+      "result": "PASS",
+      "revision": "a2e939aef6e83060b80bb55155b27ed0cd0c89bb6ee9f41eca75ca410fd9c7ec",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0024",
+      "evidence_id": "BST-CFG-0024-T01-P267-SCOPED-04ED120249AC",
+      "method": "Current macOS schema, owner transitions and M04 persistence/protected-transfer assertions, plus execution under the approved app-hosted Simulator.",
+      "observation": "Current exact test scope passed. BSTANI0009Tests (14 passed), BSTCFG0002Tests (24 passed), BSTCFG0024Tests (10 passed), BSTCFG0025Tests (13 passed). Complete public registry, selected preferences, declared exclusions, exact reset scope, malformed/unknown inputs, one-use approval, protected original import, revision and generation fences.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationImportExportReset.swift": "935a61a00f35614216767a1dfcf367fa351984643dc6e7fea649b029d37062df",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0024Tests.swift": "40696bbb731e244d67b5db621a06a8f3ec7cd834df33a61a37d0df36faa967b7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0024/T01",
+          "scope": "45e2bf657298d33babc250195dae183bd4ddf07f3412537815f90ae03d7aca8d",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-cfg-0024-t14-p267-scoped-04ed120249ac": {
+      "kind": "execution",
+      "owner": "BST-CFG-0024",
+      "result": "PASS",
+      "revision": "a2e939aef6e83060b80bb55155b27ed0cd0c89bb6ee9f41eca75ca410fd9c7ec",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0024",
+      "evidence_id": "BST-CFG-0024-T14-P267-SCOPED-04ED120249AC",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTCFG0024Tests (10 passed). Complete public registry, selected preferences, declared exclusions, exact reset scope, malformed/unknown inputs, one-use approval, protected original import, revision and generation fences.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationImportExportReset.swift": "935a61a00f35614216767a1dfcf367fa351984643dc6e7fea649b029d37062df",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0024Tests.swift": "40696bbb731e244d67b5db621a06a8f3ec7cd834df33a61a37d0df36faa967b7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0024/T14",
+          "scope": "f7046fb0e0d2ccc346b7fa73b7edcb98a6b3f77f463df2fbd057b660ef5bd454",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-cfg-0024-t15-p267-scoped-04ed120249ac": {
+      "kind": "execution",
+      "owner": "BST-CFG-0024",
+      "result": "PASS",
+      "revision": "a2e939aef6e83060b80bb55155b27ed0cd0c89bb6ee9f41eca75ca410fd9c7ec",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-cfg-0024",
+      "evidence_id": "BST-CFG-0024-T15-P267-SCOPED-04ED120249AC",
+      "method": "Current macOS schema, owner transitions and M04 persistence/protected-transfer assertions, plus execution under the approved app-hosted Simulator.",
+      "observation": "Current exact test scope passed. BSTANI0009Tests (14 passed), BSTCFG0002Tests (24 passed), BSTCFG0024Tests (10 passed), BSTCFG0025Tests (13 passed). Complete public registry, selected preferences, declared exclusions, exact reset scope, malformed/unknown inputs, one-use approval, protected original import, revision and generation fences.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Configuration/ConfigurationImportExportReset.swift": "935a61a00f35614216767a1dfcf367fa351984643dc6e7fea649b029d37062df",
+        "Packages/ByStoreWorkflows/Tests/BSTCFG0024Tests.swift": "40696bbb731e244d67b5db621a06a8f3ec7cd834df33a61a37d0df36faa967b7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-CFG-0024/T15",
+          "scope": "cede470de9931971e4e9f62dd12fa2acd6c7128f26287c4668dab4503020fad6",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
