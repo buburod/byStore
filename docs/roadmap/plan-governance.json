@@ -494800,6 +494800,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dia-0012-t07-p244-scoped-1c4caf642416": {
+      "kind": "execution",
+      "owner": "BST-DIA-0012",
+      "result": "PASS",
+      "revision": "1bf04eea6099290815c91df639e569787e98684ebe8a8f6292ae2fc618db7976",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0012",
+      "evidence_id": "BST-DIA-0012-T07-P244-SCOPED-1C4CAF642416",
+      "method": "Executed current scoped macOS XCTest for reviewed batches, owner root and lease refusal, confirmed protected-file removal and preserved resources, and the existing file and journal regressions.",
+      "observation": "Current exact test scope passed. BSTDIA0012Tests (7 passed). Covered mixed per-item results, a confirmed confined file removal, retained leased content, protected and foreign roots, revision and consent mismatch, expiry and cancellation, and partial or unknown effects needing reconciliation. The protected-file descriptor-pressure case skipped at the normal process limit and passed in its approved isolated 64-descriptor run.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerDeletion.swift": "4d86472e8f4233e2aecea752af79f182ad5855e075e9da9b05800fe878b39ac5",
+        "Tests/Integration/BSTDIA0012Tests.swift": "b7803a07274eb55f4b96be36d5f3c3ec1b6e285471f86319e5a8945511c3151d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0012/T07",
+          "scope": "3936875922a2858461f4d3a09b637e3c3c8ca119cf1fb72d6e6537ed261d9ec2",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0012-t14-p244-scoped-1c4caf642416": {
+      "kind": "execution",
+      "owner": "BST-DIA-0012",
+      "result": "PASS",
+      "revision": "1bf04eea6099290815c91df639e569787e98684ebe8a8f6292ae2fc618db7976",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0012",
+      "evidence_id": "BST-DIA-0012-T14-P244-SCOPED-1C4CAF642416",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0012Tests (7 passed). Covered mixed per-item results, a confirmed confined file removal, retained leased content, protected and foreign roots, revision and consent mismatch, expiry and cancellation, and partial or unknown effects needing reconciliation. The protected-file descriptor-pressure case skipped at the normal process limit and passed in its approved isolated 64-descriptor run.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerDeletion.swift": "4d86472e8f4233e2aecea752af79f182ad5855e075e9da9b05800fe878b39ac5",
+        "Tests/Integration/BSTDIA0012Tests.swift": "b7803a07274eb55f4b96be36d5f3c3ec1b6e285471f86319e5a8945511c3151d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0012/T14",
+          "scope": "077cb40d56ae729b7b544310bc9fc32d719880766b5189c58bdf360c9c1282da",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0012-t15-p244-scoped-1c4caf642416": {
+      "kind": "execution",
+      "owner": "BST-DIA-0012",
+      "result": "PASS",
+      "revision": "1bf04eea6099290815c91df639e569787e98684ebe8a8f6292ae2fc618db7976",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0012",
+      "evidence_id": "BST-DIA-0012-T15-P244-SCOPED-1C4CAF642416",
+      "method": "Executed current scoped macOS XCTest for reviewed batches, owner root and lease refusal, confirmed protected-file removal and preserved resources, and the existing file and journal regressions.",
+      "observation": "Current exact test scope passed. BSTDIA0012Tests (7 passed). Covered mixed per-item results, a confirmed confined file removal, retained leased content, protected and foreign roots, revision and consent mismatch, expiry and cancellation, and partial or unknown effects needing reconciliation. The protected-file descriptor-pressure case skipped at the normal process limit and passed in its approved isolated 64-descriptor run.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerDeletion.swift": "4d86472e8f4233e2aecea752af79f182ad5855e075e9da9b05800fe878b39ac5",
+        "Tests/Integration/BSTDIA0012Tests.swift": "b7803a07274eb55f4b96be36d5f3c3ec1b6e285471f86319e5a8945511c3151d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0012/T15",
+          "scope": "c431ddb9d1ba987ef14efcd53403b70cdd6520f39ffddc27faeec56468352fba",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
