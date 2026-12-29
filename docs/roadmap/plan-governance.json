@@ -494878,6 +494878,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dia-0013-t07-p245-scoped-6d84d597e789": {
+      "kind": "execution",
+      "owner": "BST-DIA-0013",
+      "result": "PASS",
+      "revision": "9a7adfffdc07eba55b2d0de08a46e5c45bb6657cb02b7637f4fb514f74f118cc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0013",
+      "evidence_id": "BST-DIA-0013-T07-P245-SCOPED-6D84D597E789",
+      "method": "Executed current scoped macOS XCTest for UTF-8 limits, leaf-name confinement, numbered extensions, owner-resolved collisions, scoped review and partial outcomes, alongside the current deletion and protected-file regression.",
+      "observation": "Current exact test scope passed. BSTDIA0013Tests (7 passed). Covered single rename, numbered file and directory names, occupied names outside the selected page, case-only same-item changes, foreign roots, expired and cancelled lookups, exact review submission and confirmed versus failed or unknown effects.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerRenaming.swift": "40e060ae4aa341cd941a4e54693561d779a4efd6fb3a6b07e2a9108f091659a6",
+        "Tests/Integration/BSTDIA0013Tests.swift": "b7f880f75e6f0228a2b12fcf187a70dd834e57c9b7a1a8a09b26801f48ac01b8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0013/T07",
+          "scope": "6564d4a9d1eb78457ce777200cd9662febf110c6b43da3b9d1184e4792ca6241",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0013-t14-p245-scoped-6d84d597e789": {
+      "kind": "execution",
+      "owner": "BST-DIA-0013",
+      "result": "PASS",
+      "revision": "9a7adfffdc07eba55b2d0de08a46e5c45bb6657cb02b7637f4fb514f74f118cc",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0013",
+      "evidence_id": "BST-DIA-0013-T14-P245-SCOPED-6D84D597E789",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0013Tests (7 passed). Covered single rename, numbered file and directory names, occupied names outside the selected page, case-only same-item changes, foreign roots, expired and cancelled lookups, exact review submission and confirmed versus failed or unknown effects.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerRenaming.swift": "40e060ae4aa341cd941a4e54693561d779a4efd6fb3a6b07e2a9108f091659a6",
+        "Tests/Integration/BSTDIA0013Tests.swift": "b7f880f75e6f0228a2b12fcf187a70dd834e57c9b7a1a8a09b26801f48ac01b8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0013/T14",
+          "scope": "981a987cc85150f9a85eb2b406737e6c0ffb6f1b01f55799f9839d6e985501cf",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0013-t15-p245-scoped-6d84d597e789": {
+      "kind": "execution",
+      "owner": "BST-DIA-0013",
+      "result": "PASS",
+      "revision": "9a7adfffdc07eba55b2d0de08a46e5c45bb6657cb02b7637f4fb514f74f118cc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0013",
+      "evidence_id": "BST-DIA-0013-T15-P245-SCOPED-6D84D597E789",
+      "method": "Executed current scoped macOS XCTest for UTF-8 limits, leaf-name confinement, numbered extensions, owner-resolved collisions, scoped review and partial outcomes, alongside the current deletion and protected-file regression.",
+      "observation": "Current exact test scope passed. BSTDIA0013Tests (7 passed). Covered single rename, numbered file and directory names, occupied names outside the selected page, case-only same-item changes, foreign roots, expired and cancelled lookups, exact review submission and confirmed versus failed or unknown effects.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerRenaming.swift": "40e060ae4aa341cd941a4e54693561d779a4efd6fb3a6b07e2a9108f091659a6",
+        "Tests/Integration/BSTDIA0013Tests.swift": "b7f880f75e6f0228a2b12fcf187a70dd834e57c9b7a1a8a09b26801f48ac01b8"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0013/T15",
+          "scope": "c891dc5c3e3cf82301835c761b335bf4963b5a622d7c10fdde47dea1bcd02313",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
