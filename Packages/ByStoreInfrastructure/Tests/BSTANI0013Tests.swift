@@ -228,7 +228,7 @@ final class BSTANI0013Tests: XCTestCase {
     }
 }
 
-private final class ADIStageFixture: Sendable {
+final class ADIStageFixture: Sendable {
     struct Member: Sendable {
         let name: String
         let bytes: Data
@@ -253,14 +253,14 @@ private final class ADIStageFixture: Sendable {
             revision: ProviderRevision(providerID: .init(rawValue: "private-fixture-provider"),
                 configurationRevision: .init(rawValue: 7), generation: .init(rawValue: 3)))
         let scopeProjection = try scope.protectedStorageScope()
-        let operation = OperationIdentity(operationID: .init(UUID()), attemptID: .init(UUID()))
+        let operation = OperationIdentity(operationID: .init(UUID()), attemptID: .init(UUID()), requestID: .init(UUID()))
         let rootDigest = try Self.identity(Data("\(installation.rawValue.uuidString)|anisette|none".utf8)).digest.bytes
         let id = UUID(uuid: (rootDigest[0], rootDigest[1], rootDigest[2], rootDigest[3],
             rootDigest[4], rootDigest[5], rootDigest[6], rootDigest[7], rootDigest[8], rootDigest[9],
             rootDigest[10], rootDigest[11], rootDigest[12], rootDigest[13], rootDigest[14], rootDigest[15]))
         capability = try FileScope(rootID: id, owner: .anisette, operation: operation, scope: scopeProjection,
             generations: .init(account: .init(rawValue: 5)), allowedActions: [.read, .write, .rename],
-            deadline: .init(instant: .init(uptimeNanoseconds: 1_000)))
+            deadline: .init(instant: .init(uptimeNanoseconds: 10_000_000_000)))
         let configured = ProcessInfo.processInfo.environment["BYSTORE_ROUTE_OVERRIDE_TEST_TMP"]
         let candidate = configured ?? FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
         let path = candidate.hasPrefix("/var/") ? "/private" + candidate : candidate
@@ -380,7 +380,7 @@ private final class ADILabSource: ProtectedFileSourceAccess, @unchecked Sendable
     }
 }
 
-private final class ADILabClock: MonotonicClock, @unchecked Sendable {
+final class ADILabClock: MonotonicClock, @unchecked Sendable {
     private let lock = NSLock()
     private var instant = MonotonicInstant(uptimeNanoseconds: 5)
     func now() -> MonotonicInstant { lock.withLock { instant } }
