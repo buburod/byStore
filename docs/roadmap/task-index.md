@@ -5,7 +5,7 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 110 DRAFT, 38 READY, 0 IN_PROGRESS, 246 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 109 DRAFT, 38 READY, 0 IN_PROGRESS, 247 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 44 NOT_RUN, 0 IN_PROGRESS, 55 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 55.
 
@@ -302,15 +302,15 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 244 | [BST-DIA-0012](tasks-274-313.md#bst-dia-0012) | [RUN-085](execution.md#run-085) | Storage Explorer deletion | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 245 | [BST-DIA-0013](tasks-274-313.md#bst-dia-0013) | [RUN-085](execution.md#run-085) | Storage Explorer renaming | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 246 | [BST-DIA-0014](tasks-274-313.md#bst-dia-0014) | [RUN-085](execution.md#run-085) | Storage Explorer copy and paste | M18 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 247 | [BST-ACC-0002](tasks-039-079.md#bst-acc-0002) | [RUN-086](execution.md#run-086) | Establish GSA/SRP proof and crypto baseline before account use | M03 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
+| 247 | [BST-ACC-0002](tasks-039-079.md#bst-acc-0002) | [RUN-086](execution.md#run-086) | Establish GSA/SRP proof and crypto baseline before account use | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 248 | [BST-ANI-0013](tasks-080-119.md#bst-ani-0013) | [RUN-087](execution.md#run-087) | Stage authenticated ADI candidates without local execution | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 249 | [BST-ANI-0006](tasks-080-119.md#bst-ani-0006) | [RUN-088](execution.md#run-088) | Implement only approved local and remoteODA ADI execution | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | WAITING |
 | 250 | [BST-ANI-0007](tasks-080-119.md#bst-ani-0007) | [RUN-089](execution.md#run-089) | Anisette remote acquisition | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
-| 251 | [BST-ACC-0003](tasks-039-079.md#bst-acc-0003) | [RUN-090](execution.md#run-090) | Apple credential sign-in | M03 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
-| 252 | [BST-ACC-0007](tasks-039-079.md#bst-acc-0007) | [RUN-090](execution.md#run-090) | Session restore and expiry | M03 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
+| 251 | [BST-ACC-0003](tasks-039-079.md#bst-acc-0003) | [RUN-090](execution.md#run-090) | Apple credential sign-in | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 252 | [BST-ACC-0007](tasks-039-079.md#bst-acc-0007) | [RUN-090](execution.md#run-090) | Session restore and expiry | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 253 | [BST-ACC-0004](tasks-039-079.md#bst-acc-0004) | [RUN-091](execution.md#run-091) | Two-factor methods | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 254 | [BST-ACC-0005](tasks-039-079.md#bst-acc-0005) | [RUN-091](execution.md#run-091) | Account repair | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
-| 255 | [BST-VAL-0012](tasks-314-351.md#bst-val-0012) | [RUN-092](execution.md#run-092) | Authentication proof, challenge and session regressions | M03 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | WAITING | N/A | N/A |
+| 255 | [BST-VAL-0012](tasks-314-351.md#bst-val-0012) | [RUN-092](execution.md#run-092) | Authentication proof, challenge and session regressions | M03 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | WAITING | N/A | N/A |
 | 256 | [BST-ANI-0008](tasks-080-119.md#bst-ani-0008) | [RUN-093](execution.md#run-093) | On-device anisette | M04 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 257 | [BST-IDN-0014](tasks-080-119.md#bst-idn-0014) | [RUN-094](execution.md#run-094) | Running signature diagnostics | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 258 | [BST-PRV-0008](tasks-120-157.md#bst-prv-0008) | [RUN-095](execution.md#run-095) | Bundle identifier customization | M07 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -331,7 +331,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 277 | [BST-DEV-0033](tasks-197-233.md#bst-dev-0033) | [RUN-109](execution.md#run-109) | Repair C AFC/proxy errors, framing and lifetime | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 278 | [BST-DEV-0007](tasks-158-196.md#bst-dev-0007) | [RUN-110](execution.md#run-110) | Repair and qualify explicit libimobiledevice backend | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
 | 279 | [BST-VAL-0004](tasks-274-313.md#bst-val-0004) | [RUN-111](execution.md#run-111) | Qualify optional C/OpenSSL licensing and relink deliverables | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
-| 280 | [BST-ACC-0013](tasks-039-079.md#bst-acc-0013) | [RUN-112](execution.md#run-112) | Qualify SRP arithmetic, canonical inputs and SPD integrity assumptions | M03 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | WAITING |
+| 280 | [BST-ACC-0013](tasks-039-079.md#bst-acc-0013) | [RUN-112](execution.md#run-112) | Qualify SRP arithmetic, canonical inputs and SPD integrity assumptions | M03 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 281 | [BST-POR-0010](tasks-080-119.md#bst-por-0010) | [RUN-201](execution.md#run-201) | Adapt remaining scoped Developer Portal mutations | M05 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 282 | [BST-POR-0002](tasks-080-119.md#bst-por-0002) | [RUN-115](execution.md#run-115) | Device registration | M05 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 283 | [BST-POR-0003](tasks-080-119.md#bst-por-0003) | [RUN-115](execution.md#run-115) | Manual profile portal CRUD | M05 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -355,7 +355,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 6 | NOT_RUN | N/A | N/A | N/A |
+| 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | DRAFT | NOT_RUN | false | 5 | NOT_RUN | N/A | N/A | N/A |
 | 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 7 | NOT_RUN | WAITING | N/A | N/A |
 | 307 | [BST-APP-0051](tasks-001-038.md#bst-app-0051) | [RUN-131](execution.md#run-131) | Compose identity and provisioning behind the scoped Portal facade | M01 | DRAFT | NOT_RUN | false | 10 | NOT_RUN | N/A | N/A | N/A |

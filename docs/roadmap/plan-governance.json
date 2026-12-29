@@ -495034,6 +495034,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0002-t02-p247-scoped-4f76cc141c12": {
+      "kind": "execution",
+      "owner": "BST-ACC-0002",
+      "result": "PASS",
+      "revision": "41bbe965df065958a214b4802673041d946435d5f3cfdecf76ea2aaea8b9136e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0002",
+      "evidence_id": "BST-ACC-0002-T02-P247-SCOPED-4F76CC141C12",
+      "method": "Executed the exact macOS M03 proof, vault admission and interoperability suites with unchanged pinned GSACryptoKit, Swift Crypto, ASN.1 and approved OpenSSL inputs. A separate OpenSSL BIGNUM test peer and independent PBKDF2 vectors cover both variants.",
+      "observation": "Current exact test scope passed. AuthenticationVectorsTests (4 passed), BSTACC0002Tests (9 passed). Both GSA profiles, malformed peer bounds, wrong and malformed M2, replay, stale provider, deadlines, cancellation, and rejection before borrowing a credential where applicable.",
+      "sha256": {
+        "Dependencies/GSACryptoKit/Tests/AuthenticationVectorsTests.swift": "913d58f6156c51b6f309d324db8de845a40a343f5606f9979fcded82b9c74e51",
+        "Packages/ByStoreInfrastructure/Sources/Accounts/ScopedGSAProofAdapter.swift": "a7a29369fb2b38834e214cb1e32eb25b85aec1902ef70844e0feafcc93810edf",
+        "Packages/ByStoreInfrastructure/Tests/BSTACC0002Tests.swift": "b9efd9d3a8ca4be6f669501f3b2c83e3591824a41a5e4f4850c7898cfb2a8334"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0002/T02",
+          "scope": "8f80bbcf215e47eb0f5046cbf93c7c02b926ad1252d04b3b989656372aa94a87",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0002-t03-p247-scoped-4f76cc141c12": {
+      "kind": "execution",
+      "owner": "BST-ACC-0002",
+      "result": "PASS",
+      "revision": "41bbe965df065958a214b4802673041d946435d5f3cfdecf76ea2aaea8b9136e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0002",
+      "evidence_id": "BST-ACC-0002-T03-P247-SCOPED-4F76CC141C12",
+      "method": "Executed the exact macOS M03 proof, vault admission and interoperability suites with unchanged pinned GSACryptoKit, Swift Crypto, ASN.1 and approved OpenSSL inputs. A separate OpenSSL BIGNUM test peer and independent PBKDF2 vectors cover both variants.",
+      "observation": "Current exact test scope passed. AuthenticationVectorsTests (4 passed), BSTACC0002Tests (9 passed). Both GSA profiles, malformed peer bounds, wrong and malformed M2, replay, stale provider, deadlines, cancellation, and rejection before borrowing a credential where applicable.",
+      "sha256": {
+        "Dependencies/GSACryptoKit/Tests/AuthenticationVectorsTests.swift": "913d58f6156c51b6f309d324db8de845a40a343f5606f9979fcded82b9c74e51",
+        "Packages/ByStoreInfrastructure/Sources/Accounts/ScopedGSAProofAdapter.swift": "a7a29369fb2b38834e214cb1e32eb25b85aec1902ef70844e0feafcc93810edf",
+        "Packages/ByStoreInfrastructure/Tests/BSTACC0002Tests.swift": "b9efd9d3a8ca4be6f669501f3b2c83e3591824a41a5e4f4850c7898cfb2a8334"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0002/T03",
+          "scope": "c96841d084d1f8acb8c4b8cd1ba4225bcc7e98778a9577b0335b98a2b5338e14",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0002-t15-p247-scoped-4f76cc141c12": {
+      "kind": "execution",
+      "owner": "BST-ACC-0002",
+      "result": "PASS",
+      "revision": "41bbe965df065958a214b4802673041d946435d5f3cfdecf76ea2aaea8b9136e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0002",
+      "evidence_id": "BST-ACC-0002-T15-P247-SCOPED-4F76CC141C12",
+      "method": "Executed the exact macOS M03 proof, vault admission and interoperability suites with unchanged pinned GSACryptoKit, Swift Crypto, ASN.1 and approved OpenSSL inputs. A separate OpenSSL BIGNUM test peer and independent PBKDF2 vectors cover both variants.",
+      "observation": "Current exact test scope passed. AuthenticationVectorsTests (4 passed), BSTACC0002Tests (9 passed). Both GSA profiles, malformed peer bounds, wrong and malformed M2, replay, stale provider, deadlines, cancellation, and rejection before borrowing a credential where applicable.",
+      "sha256": {
+        "Dependencies/GSACryptoKit/Tests/AuthenticationVectorsTests.swift": "913d58f6156c51b6f309d324db8de845a40a343f5606f9979fcded82b9c74e51",
+        "Packages/ByStoreInfrastructure/Sources/Accounts/ScopedGSAProofAdapter.swift": "a7a29369fb2b38834e214cb1e32eb25b85aec1902ef70844e0feafcc93810edf",
+        "Packages/ByStoreInfrastructure/Tests/BSTACC0002Tests.swift": "b9efd9d3a8ca4be6f669501f3b2c83e3591824a41a5e4f4850c7898cfb2a8334"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0002/T15",
+          "scope": "a1499e1eb26169abf7f3ad40e38a18f34218237a24e1f415fc6bf7068d4d5b4d",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
