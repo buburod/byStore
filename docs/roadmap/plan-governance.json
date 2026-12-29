@@ -495115,6 +495115,58 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ani-0013-t03-p248-scoped-7c01e7d21da5": {
+      "kind": "execution",
+      "owner": "BST-ANI-0013",
+      "result": "PASS",
+      "revision": "0b8691c31dda71a4e8e4cd73d844145ccf4d5062fab7d27cc6f411476c51c878",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0013",
+      "evidence_id": "BST-ANI-0013-T03-P248-SCOPED-7C01E7D21DA5",
+      "method": "Executed the exact current macOS M04 and private-file acceptance suite with original Phase 2D synthetic identities, both authentication forms and existing Anisette repository and archive regressions.",
+      "observation": "Current exact test scope passed. BSTANI0013Tests (9 passed). Protected M17 promotion and fresh reads, signed and pinned metadata, canonical bytes, wrong rights and origins, rollback, 16-byte binding, malformed ZIP and ELF, substitution, deadline and revocation.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AnisetteAdapters/ADICandidateStaging.swift": "db6393b25efd3e72ae9156a00e9ffd3737bbfd9e7780d7c604fca75d8815e32c",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0013Tests.swift": "5acd86ea596c926927d08ef5cb928ba4744d6cdeae6cdd93f75fb5df363103c7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0013/T03",
+          "scope": "c1feb7ad1a0b7344de17d22d1e2bb038ceab95152789e9b000f2a0781e1bc6bb",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ani-0013-t15-p248-scoped-7c01e7d21da5": {
+      "kind": "execution",
+      "owner": "BST-ANI-0013",
+      "result": "PASS",
+      "revision": "0b8691c31dda71a4e8e4cd73d844145ccf4d5062fab7d27cc6f411476c51c878",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0013",
+      "evidence_id": "BST-ANI-0013-T15-P248-SCOPED-7C01E7D21DA5",
+      "method": "Executed the exact current macOS M04 and private-file acceptance suite with original Phase 2D synthetic identities, both authentication forms and existing Anisette repository and archive regressions.",
+      "observation": "Current exact test scope passed. BSTANI0013Tests (9 passed). Protected M17 promotion and fresh reads, signed and pinned metadata, canonical bytes, wrong rights and origins, rollback, 16-byte binding, malformed ZIP and ELF, substitution, deadline and revocation.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AnisetteAdapters/ADICandidateStaging.swift": "db6393b25efd3e72ae9156a00e9ffd3737bbfd9e7780d7c604fca75d8815e32c",
+        "Packages/ByStoreInfrastructure/Tests/BSTANI0013Tests.swift": "5acd86ea596c926927d08ef5cb928ba4744d6cdeae6cdd93f75fb5df363103c7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0013/T15",
+          "scope": "4f7a39d38d0b7f3daa37fe8ceb8e2b8851ddaef0269bf48b1f0f46c18abc87aa",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
