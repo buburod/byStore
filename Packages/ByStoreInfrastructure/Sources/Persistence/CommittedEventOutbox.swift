@@ -119,6 +119,10 @@ public actor CommittedEventOutbox {
         }
     }
 
+    func diagnosticsCursor(for request: CommittedEventReplayRequest) async throws -> EventSequence? {
+        try await journal.readConsumerAcknowledgement(request, consumer: .diagnostics)
+    }
+
     /// Subscribes before reading durable history, closing the replay/live registration race.
     /// Detaching this stream never cancels or mutates the owning operation.
     public func events(

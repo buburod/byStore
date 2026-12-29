@@ -140,7 +140,8 @@ public actor PrivateStore {
     static let diagnosticsWriterSchemaVersion: UInt32 = 24
     // V25 adds the bounded P19 log window.
     static let diagnosticsLogWriterSchemaVersion: UInt32 = 25
-    static let configurationWriterSchemaVersion: UInt32 = diagnosticsLogWriterSchemaVersion
+    static let diagnosticsHistoryWriterSchemaVersion: UInt32 = 26
+    static let configurationWriterSchemaVersion: UInt32 = diagnosticsHistoryWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -155,7 +156,7 @@ public actor PrivateStore {
             || version == catalogWriterSchemaVersion || version == appManagementWriterSchemaVersion
             || version == backupsWriterSchemaVersion
             || version == accountTransferWriterSchemaVersion || version == diagnosticsWriterSchemaVersion
-            || version == diagnosticsLogWriterSchemaVersion
+            || version == diagnosticsLogWriterSchemaVersion || version == diagnosticsHistoryWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -806,19 +807,44 @@ public actor PrivateStore {
         let wallNow: @Sendable () -> Date
     }
 
-    // Keep the new immutable request out of the shared Core Data writer's value stack.
-    private final class DiagnosticLogAdmission: Sendable {
-        let request: DiagnosticLogRequest
+    // A reference keeps immutable diagnostic admissions off the shared Core Data value stack.
+    private final class DiagnosticWindowAdmission: Sendable {
+        indirect enum Change: Sendable {
+            case log(DiagnosticLogRequest.Change, ContextExpiration)
+            case history(DiagnosticHistory.Change, DiagnosticsRepository.HistoryApproval?)
+
+            struct ContextExpiration: Sendable {
+                let context: FrozenContext
+                let wallNow: @Sendable () -> Date
+            }
+
+            var kind: DiagnosticRecordKey.Kind {
+                switch self {
+                case .log: .logWindow
+                case .history: .history
+                }
+            }
+
+            func validate(_ plan: OwnerMutationPlan, at now: MonotonicInstant) throws {
+                switch self {
+                case .log(_, let clock):
+                    guard !clock.context.isExpired(at: clock.wallNow()) else {
+                        throw PrivateStoreFailure.make(.deadlineExceeded, operation: plan.operation, scope: plan.scope)
+                    }
+                case .history(_, let approval):
+                    try approval?.validate(scope: plan.scope, generations: plan.generations, at: now)
+                }
+            }
+        }
+
+        let change: Change
         let observed: StoreRevision
         let registrations: [UUID]
-        let wallNow: @Sendable () -> Date
 
-        init(request: DiagnosticLogRequest, observed: StoreRevision, registrations: [UUID],
-             wallNow: @escaping @Sendable () -> Date) {
-            self.request = request
+        init(change: Change, observed: StoreRevision, registrations: [UUID]) {
+            self.change = change
             self.observed = observed
             self.registrations = registrations
-            self.wallNow = wallNow
         }
     }
 
@@ -878,7 +904,7 @@ public actor PrivateStore {
         catalogAdmission: CatalogCommitAdmission? = nil,
         backupAdmission: BackupCommitAdmission? = nil,
         diagnosticExportAdmission: DiagnosticExportAdmission? = nil,
-        diagnosticLogAdmission: DiagnosticLogAdmission? = nil
+        diagnosticWindowAdmission: DiagnosticWindowAdmission? = nil
     ) async throws -> CommitReceipt {
         guard case .ready = readiness,
               let schema = openedSchema,
@@ -896,10 +922,12 @@ public actor PrivateStore {
                 let allowed = schema.version >= Self.diagnosticsWriterSchemaVersion && plan.mutations.allSatisfy {
                     guard case .diagnostic(let key) = $0.key else { return false }
                     switch key.kind {
-                    case .event: return diagnosticExportAdmission == nil && diagnosticLogAdmission == nil
+                    case .event: return diagnosticExportAdmission == nil && diagnosticWindowAdmission == nil
                     case .export: return diagnosticExportAdmission != nil
                     case .logWindow:
-                        return schema.version >= Self.diagnosticsLogWriterSchemaVersion && diagnosticLogAdmission != nil
+                        return schema.version >= Self.diagnosticsLogWriterSchemaVersion && diagnosticWindowAdmission?.change.kind == .logWindow
+                    case .history:
+                        return schema.version >= Self.diagnosticsHistoryWriterSchemaVersion && diagnosticWindowAdmission?.change.kind == .history
                     }
                 }
                 guard allowed else {
@@ -1183,7 +1211,7 @@ public actor PrivateStore {
         await processGate.acquireAdmissionBarrier()
         if let registrations = configuration?.registrations ?? portalAppIDAdmission?.registrations
             ?? backupAdmission?.registrations ?? diagnosticExportAdmission?.registrations
-            ?? diagnosticLogAdmission?.registrations
+            ?? diagnosticWindowAdmission?.registrations
             ?? generationDispatch.map({ [$0.registrationToken] }),
            !(await processGate.hasConfigurationGenerationAuthorities(registrations, store: processStoreIdentity)) {
             await processGate.release()
@@ -1306,7 +1334,7 @@ public actor PrivateStore {
           await context.perform {
             if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
                 || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil
-                || diagnosticExportAdmission != nil || diagnosticLogAdmission != nil
+                || diagnosticExportAdmission != nil || diagnosticWindowAdmission != nil
                 || configuration?.registryImport != nil || configuration?.artifactImport != nil)
                 && portalCancellation.isCancelled) {
                 return PrivateStoreSaveOutcome.cancelled
@@ -1335,7 +1363,7 @@ public actor PrivateStore {
                 if let catalogAdmission, catalogAdmission.observed.value != storeRevision { return .stale }
                 if let backupAdmission, backupAdmission.observed.value != storeRevision { return .stale }
                 if let diagnosticExportAdmission, diagnosticExportAdmission.observed.value != storeRevision { return .stale }
-                if let diagnosticLogAdmission, diagnosticLogAdmission.observed.value != storeRevision { return .stale }
+                if let diagnosticWindowAdmission, diagnosticWindowAdmission.observed.value != storeRevision { return .stale }
                 if let proposed = configuration?.applicationMetadataSnapshot {
                     // The M01 launch-state path may preserve existing preferences while owner
                     // admission is unavailable. Check this against the committed base under CAS.
@@ -1661,7 +1689,7 @@ public actor PrivateStore {
                     }
                     if case .diagnostic(let key) = mutation.key {
                         try Self.validateDiagnosticMutation(mutation, key: key, existing: existing,
-                            exportAdmission: diagnosticExportAdmission, logAdmission: diagnosticLogAdmission)
+                            exportAdmission: diagnosticExportAdmission, windowAdmission: diagnosticWindowAdmission)
                     }
                     if let artifactAdmission {
                         try Self.validateArtifactMutation(mutation, existing: existing, admission: artifactAdmission,
@@ -1873,7 +1901,7 @@ public actor PrivateStore {
 #endif
                 if Task.isCancelled || ((portalAppIDAdmission != nil || generationDispatch?.intent.accountSelection != nil
                     || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil
-                    || backupAdmission != nil || diagnosticExportAdmission != nil || diagnosticLogAdmission != nil
+                    || backupAdmission != nil || diagnosticExportAdmission != nil || diagnosticWindowAdmission != nil
                     || accountImportAdmission != nil || configuration?.artifactImport != nil)
                 && portalCancellation.isCancelled) {
                     context.rollback()
@@ -1884,7 +1912,7 @@ public actor PrivateStore {
                 }
                 if configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
                     || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil || catalogAdmission != nil
-                    || backupAdmission != nil || diagnosticExportAdmission != nil || diagnosticLogAdmission != nil {
+                    || backupAdmission != nil || diagnosticExportAdmission != nil || diagnosticWindowAdmission != nil {
                     // File/owner evidence and the request expire at the same writer boundary.
                     let now = monotonicClock.now()
                     try batch.validate(expectedRevision: expectedRevision, at: now)
@@ -1904,8 +1932,8 @@ public actor PrivateStore {
                         try admission.request.validate(currentScope: batch.scope, currentGenerations: batch.generations,
                             wallClockNow: admission.wallNow(), monotonicNow: now)
                     }
-                    if let admission = diagnosticLogAdmission, admission.request.context.isExpired(at: admission.wallNow()) {
-                        throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
+                    if let admission = diagnosticWindowAdmission, case .ownerChanges(let plan) = batch {
+                        try admission.change.validate(plan, at: now)
                     }
                     if let expiry = artifactAdmission?.validUntil, !(Date() < expiry) {
                         throw PrivateStoreFailure.make(.deadlineExceeded, operation: batch.operation, scope: batch.scope)
@@ -1940,7 +1968,7 @@ public actor PrivateStore {
                 if !saveAttempted, configuration != nil || generationDispatch != nil || portalAppIDAdmission != nil
                     || providerAdmission != nil || provisioningAdmission != nil || artifactAdmission != nil
                     || catalogAdmission != nil || backupAdmission != nil || diagnosticExportAdmission != nil
-                    || diagnosticLogAdmission != nil {
+                    || diagnosticWindowAdmission != nil {
                     // A failed recheck must not be covered up by an older scope ledger entry.
                     return .failedBeforeSave(transactionError as? Failure ?? PrivateStoreFailure.make(
                         .persistenceFailure, operation: batch.operation, scope: batch.scope
@@ -8007,25 +8035,40 @@ public actor PrivateStore {
 
     func commitDiagnosticLog(_ plan: OwnerMutationPlan, request: DiagnosticLogRequest, expected: StoreRevision,
                              wallNow: @escaping @Sendable () -> Date) async throws -> CommitReceipt {
-        guard let schema = openedSchema, schema.version >= Self.diagnosticsLogWriterSchemaVersion,
-              plan.owner == .diagnostics, plan.id == request.batchID, plan.operation == request.operation,
-              plan.scope == request.context.scope, plan.generations == request.context.generations,
-              plan.deadline == request.deadline, plan.mutations.count == 1,
-              case .upsert(.diagnostic(let record)) = plan.mutations[0],
-              case .logWindow = record.content else {
+        guard plan.id == request.batchID, plan.operation == request.operation, plan.scope == request.context.scope,
+              plan.generations == request.context.generations, plan.deadline == request.deadline else {
             throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
         }
-        try plan.validate(expectedRevision: expected, at: clock.now())
-        guard !request.context.isExpired(at: wallNow()) else {
-            throw PrivateStoreFailure.make(.deadlineExceeded, operation: plan.operation, scope: plan.scope)
+        return try await commitDiagnosticWindow(plan, expected: expected,
+            change: .log(request.change, .init(context: request.context, wallNow: wallNow)),
+            minimumSchema: Self.diagnosticsLogWriterSchemaVersion)
+    }
+
+    func commitDiagnosticHistory(_ plan: OwnerMutationPlan, change: DiagnosticHistory.Change, expected: StoreRevision,
+                                 maintenance: DiagnosticsRepository.HistoryApproval?) async throws -> CommitReceipt {
+        if case .discard = change, maintenance == nil {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
         }
+        return try await commitDiagnosticWindow(plan, expected: expected, change: .history(change, maintenance),
+            minimumSchema: Self.diagnosticsHistoryWriterSchemaVersion)
+    }
+
+    private func commitDiagnosticWindow(_ plan: OwnerMutationPlan, expected: StoreRevision,
+                                        change: DiagnosticWindowAdmission.Change, minimumSchema: UInt32) async throws -> CommitReceipt {
+        guard let schema = openedSchema, schema.version >= minimumSchema, plan.owner == .diagnostics,
+              plan.mutations.count == 1, case .upsert(.diagnostic(let record)) = plan.mutations[0],
+              record.identity.kind == change.kind else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        let now = clock.now()
+        try plan.validate(expectedRevision: expected, at: now)
+        try change.validate(plan, at: now)
         let observed = try await recoveryStoreRevision(schema: schema)
         let registrations = try await prepareConfigurationGenerationAdmission(at: observed, scope: plan.scope,
             generations: plan.generations, requireBothOwners: requiresApplicationOwnerAdmission)
         let result = try await commit(.ownerChanges(plan), expectedRevision: expected, configuration: nil,
-            diagnosticLogAdmission: .init(request: request, observed: observed, registrations: registrations,
-                wallNow: wallNow))
-        if result.certainty == .unknown, !Task.isCancelled, !request.deadline.isExpired(at: clock.now()),
+            diagnosticWindowAdmission: .init(change: change, observed: observed, registrations: registrations))
+        if result.certainty == .unknown, !Task.isCancelled, !plan.deadline.isExpired(at: clock.now()),
            let recovered = try? await reconcileFileOwnerMutation(plan, expected: expected, schema: schema, providerFiles: []),
            recovered.certainty == .confirmed {
             return recovered
@@ -8035,7 +8078,7 @@ public actor PrivateStore {
 
     private static func validateDiagnosticMutation(
         _ mutation: PrivateEncodedMutation, key: DiagnosticRecordKey, existing: OwnerStoreRecord?,
-        exportAdmission: DiagnosticExportAdmission?, logAdmission: DiagnosticLogAdmission?
+        exportAdmission: DiagnosticExportAdmission?, windowAdmission: DiagnosticWindowAdmission?
     ) throws {
         func failure(_ code: FailureCode = .userRejected) -> Failure {
             PrivateStoreFailure.make(code, scope: key.scope)
@@ -8053,7 +8096,7 @@ public actor PrivateStore {
             case .retainedExport(let file):
                 guard existing == nil, exportAdmission?.file == file else { throw failure(.conflictingIdentity) }
             case .logWindow(let window):
-                guard let change = logAdmission?.request.change else { throw failure() }
+                guard case .log(let change, _)? = windowAdmission?.change else { throw failure() }
                 let prior: DiagnosticLogWindow
                 if case .diagnostic(let record)? = existing, case .logWindow(let value) = record.content {
                     prior = value
@@ -8062,6 +8105,16 @@ public actor PrivateStore {
                     prior = try DiagnosticLogWindow()
                 }
                 guard window != prior, try window == prior.applying(change) else { throw failure(.staleGeneration) }
+            case .history(let history):
+                guard case .history(let change, _)? = windowAdmission?.change else { throw failure() }
+                let prior: DiagnosticHistory
+                if case .diagnostic(let record)? = existing, case .history(let value) = record.content {
+                    prior = value
+                } else {
+                    guard existing == nil else { throw failure(.integrityFailure) }
+                    prior = try DiagnosticHistory()
+                }
+                guard history != prior, try history == prior.applying(change) else { throw failure(.staleGeneration) }
             case .event(let event):
                 if case .diagnostic(let previous)? = existing, case .event(let old?) = previous.content {
                     guard event.map({ $0.correlation == old.correlation && $0.occurredAt == old.occurredAt }) ?? true else {
@@ -14464,6 +14517,15 @@ private enum PrivateOwnerRecordCodec {
     private static let backupOwnerRecordCode: Int16 = 29
     private static let diagnosticRecordCode: Int16 = 30
     private static let diagnosticLogRecordCode: Int16 = 31
+    private static let diagnosticHistoryRecordCode: Int16 = 32
+    private static func diagnosticCode(for kind: DiagnosticRecordKey.Kind) -> Int16 {
+        switch kind {
+        case .event, .export: diagnosticRecordCode
+        case .logWindow: diagnosticLogRecordCode
+        case .history: diagnosticHistoryRecordCode
+        }
+    }
+
     private static let signingArtifactRecordCode: Int16 = 14
     private static let backupRecordCode: Int16 = 15
     private static let operationRecordCode: Int16 = 16
@@ -14504,6 +14566,8 @@ private enum PrivateOwnerRecordCodec {
             return version >= PrivateStore.diagnosticsWriterSchemaVersion
         case diagnosticLogRecordCode:
             return version >= PrivateStore.diagnosticsLogWriterSchemaVersion
+        case diagnosticHistoryRecordCode:
+            return version >= PrivateStore.diagnosticsHistoryWriterSchemaVersion
         default:
             return false
         }
@@ -14784,7 +14848,7 @@ private enum PrivateOwnerRecordCodec {
             )
         case .diagnostic(let value):
             return try encoded(ownerCode: PrivatePersistenceKey.ownerCode(record.owner),
-                recordTypeCode: value.identity.kind == .logWindow ? diagnosticLogRecordCode : diagnosticRecordCode,
+                recordTypeCode: diagnosticCode(for: value.identity.kind),
                 payload: try PrivatePersistenceKey.encode(PrivateDiagnosticPayload(value)))
         case .widgetProjection(let value):
             return try encoded(
@@ -14921,9 +14985,9 @@ private enum PrivateOwnerRecordCodec {
                 let value = try PrivatePersistenceKey.decode(PrivateNotificationProjectionPayload.self, from: envelope.payload)
                 return .notificationProjection(try value.reconstruct())
             }
-            if typeCode == diagnosticRecordCode || typeCode == diagnosticLogRecordCode {
+            if typeCode == diagnosticRecordCode || typeCode == diagnosticLogRecordCode || typeCode == diagnosticHistoryRecordCode {
                 let value = try PrivatePersistenceKey.decode(PrivateDiagnosticPayload.self, from: envelope.payload)
-                guard (value.identity.kind == .logWindow) == (typeCode == diagnosticLogRecordCode),
+                guard diagnosticCode(for: value.identity.kind) == typeCode,
                       try PrivatePersistenceKey.encode(value) == envelope.payload else {
                     throw PrivateStoreFailure.make(.integrityFailure)
                 }
@@ -18840,15 +18904,63 @@ private struct PrivateDiagnosticPayload: Codable, Sendable {
         }
     }
 
+    private struct History: Codable, Sendable {
+        let errors: [Entry]
+        let refreshAttempts: [Entry]
+
+        struct Entry: Codable, Sendable {
+            let id: DiagnosticHistoryEntry.ID
+            let kind: String
+            let state: String
+            let certainty: EffectCertainty?
+            let failure: FailureClassification?
+            let observedAt: Date
+
+            init(_ entry: DiagnosticHistoryEntry) {
+                id = entry.id
+                kind = entry.kind.rawValue
+                state = entry.state.rawValue
+                certainty = entry.effectCertainty
+                failure = entry.failure
+                observedAt = entry.observedAt
+            }
+
+            func reconstruct() throws -> DiagnosticHistoryEntry {
+                guard let kind = OperationKind(rawValue: kind), let state = OperationState(rawValue: state) else {
+                    throw PrivateStoreFailure.make(.integrityFailure)
+                }
+                return try .init(operation: id.operation, eventRevision: id.eventRevision, kind: kind, state: state,
+                    effectCertainty: certainty, failure: failure, observedAt: observedAt)
+            }
+        }
+
+        init(_ value: DiagnosticHistory) {
+            errors = value.errors.map(Entry.init)
+            refreshAttempts = value.refreshAttempts.map(Entry.init)
+        }
+
+        func reconstruct() throws -> DiagnosticHistory {
+            guard errors.count <= DiagnosticHistory.capacity, refreshAttempts.count <= DiagnosticHistory.capacity else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return try .init(errors: errors.map { try $0.reconstruct() }, refreshAttempts: refreshAttempts.map { try $0.reconstruct() })
+        }
+    }
+
     let version: UInt32
     let identity: DiagnosticRecordKey
     let generations: ContextGenerations
     private let event: Event?
     private let file: ProtectedFileReference?
     private let window: Window?
+    private let history: History?
 
     init(_ value: DiagnosticOwnerRecord) {
-        version = value.identity.kind == .logWindow ? 2 : 1
+        switch value.identity.kind {
+        case .logWindow: version = 2
+        case .history: version = 3
+        case .event, .export: version = 1
+        }
         identity = value.identity
         generations = value.generations
         switch value.content {
@@ -18856,14 +18968,22 @@ private struct PrivateDiagnosticPayload: Codable, Sendable {
             event = metadata.map(Event.init)
             file = nil
             window = nil
+            history = nil
         case .retainedExport(let retained):
             event = nil
             file = retained
             window = nil
+            history = nil
         case .logWindow(let retained):
             event = nil
             file = nil
             window = Window(retained)
+            history = nil
+        case .history(let retained):
+            event = nil
+            file = nil
+            window = nil
+            history = History(retained)
         }
     }
 
@@ -18871,14 +18991,19 @@ private struct PrivateDiagnosticPayload: Codable, Sendable {
         let content: DiagnosticOwnerRecord.Content
         switch identity.kind {
         case .event:
-            guard version == 1, file == nil, window == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
+            guard version == 1, file == nil, window == nil, history == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
             content = .event(try event.map { try $0.reconstruct() })
         case .export:
-            guard version == 1, let file, event == nil, window == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
+            guard version == 1, let file, event == nil, window == nil, history == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
             content = .retainedExport(file)
         case .logWindow:
-            guard version == 2, let window, event == nil, file == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
+            guard version == 2, let window, event == nil, file == nil, history == nil else { throw PrivateStoreFailure.make(.integrityFailure) }
             content = .logWindow(try window.reconstruct())
+        case .history:
+            guard version == 3, let history, event == nil, file == nil, window == nil else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            content = .history(try history.reconstruct())
         }
         return try DiagnosticOwnerRecord(identity: identity, generations: generations, content: content)
     }

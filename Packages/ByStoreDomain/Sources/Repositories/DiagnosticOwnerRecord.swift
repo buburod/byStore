@@ -3,6 +3,7 @@ import Foundation
 /// Private P19 address. The scope is part of the key, even when two producers use the same event ID.
 @_spi(PrivateStore)
 public struct DiagnosticRecordKey: Hashable, Codable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    // The coding key stays stable for V25 log rows.
     private indirect enum LogBinding: Hashable, Codable, Sendable {
         case generations(ContextGenerations)
     }
@@ -11,6 +12,7 @@ public struct DiagnosticRecordKey: Hashable, Codable, Sendable, CustomStringConv
         case event
         case export
         case logWindow
+        case history
     }
 
     public let scope: Scope
@@ -25,15 +27,19 @@ public struct DiagnosticRecordKey: Hashable, Codable, Sendable, CustomStringConv
         logBinding = nil
     }
 
-    private init(scope: Scope, logGenerations: ContextGenerations) {
+    private init(scope: Scope, kind: Kind, generations: ContextGenerations) {
         self.scope = scope
-        kind = .logWindow
+        self.kind = kind
         id = scope.installationID.rawValue
-        logBinding = .generations(logGenerations)
+        logBinding = .generations(generations)
     }
 
     public static func logWindow(scope: Scope, generations: ContextGenerations) -> Self {
-        Self(scope: scope, logGenerations: generations)
+        Self(scope: scope, kind: .logWindow, generations: generations)
+    }
+
+    public static func history(scope: Scope, generations: ContextGenerations) -> Self {
+        Self(scope: scope, kind: .history, generations: generations)
     }
 
     public var description: String { "DiagnosticRecordKey(<redacted>)" }
@@ -48,6 +54,7 @@ public struct DiagnosticOwnerRecord: Hashable, Sendable, CustomStringConvertible
         case event(SanitizedEvent?)
         case retainedExport(ProtectedFileReference)
         case logWindow(DiagnosticLogWindow)
+        case history(DiagnosticHistory)
     }
 
     public let identity: DiagnosticRecordKey
@@ -64,6 +71,8 @@ public struct DiagnosticOwnerRecord: Hashable, Sendable, CustomStringConvertible
                 && file.generations == generations && file.byteCount <= DiagnosticExport.maximumByteCount
         case (.logWindow, .logWindow):
             valid = identity == .logWindow(scope: identity.scope, generations: generations)
+        case (.history, .history):
+            valid = identity == .history(scope: identity.scope, generations: generations)
         default:
             valid = false
         }

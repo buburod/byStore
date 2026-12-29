@@ -97,6 +97,55 @@ public actor DiagnosticsRepository: ResourceOwnerRecoveryPort {
         return try await store.commitDiagnosticLog(plan, request: request, expected: base, wallNow: wallClock)
     }
 
+    struct HistoryApproval: Sendable {
+        let context: FrozenContext
+        let wallNow: @Sendable () -> Date
+        let request: MaintenanceRequest?
+        let authorization: MaintenanceAuthorization?
+
+        func validate(scope: Scope, generations: ContextGenerations, at now: MonotonicInstant) throws {
+            let wall = wallNow()
+            guard context.scope == scope, context.generations == generations else {
+                throw DiagnosticHistoryEntry.failure(.staleGeneration, scope: scope)
+            }
+            guard !context.isExpired(at: wall) else { throw DiagnosticHistoryEntry.failure(.deadlineExceeded, scope: scope) }
+            if let request, let authorization {
+                try authorization.validate(request, currentScope: scope, currentGenerations: generations,
+                    consumedDecisionIDs: [], wallClockNow: wall, monotonicNow: now)
+            }
+        }
+    }
+
+    func history(scope: Scope, generations: ContextGenerations, deadline: MonotonicDeadline) async throws -> DiagnosticHistorySnapshot {
+        guard schema.version >= PrivateStore.diagnosticsHistoryWriterSchemaVersion else {
+            throw failure(.unavailable, scope)
+        }
+        let base = try await revision(scope: scope, generations: generations, deadline: deadline)
+        let stored = try await read(.history(scope: scope, generations: generations), generations: generations, deadline: deadline)
+        let after = try await revision(scope: scope, generations: generations, deadline: deadline)
+        guard base == after else { throw failure(.staleGeneration, scope) }
+        guard let stored else { return try .init(revision: base, history: .init()) }
+        guard case .history(let history) = stored.value.content else { throw failure(.integrityFailure, scope) }
+        return .init(revision: base, history: history)
+    }
+
+    func writeHistory(_ change: DiagnosticHistory.Change, from prior: DiagnosticHistorySnapshot, operation: OperationIdentity,
+                      deadline: MonotonicDeadline, maintenance: HistoryApproval?) async throws -> CommitReceipt? {
+        let expected = prior.revision
+        let scope = expected.scope
+        try expected.validate(schema: schema, scope: scope, generations: expected.generations)
+        let current = try await history(scope: scope, generations: expected.generations, deadline: deadline)
+        guard current == prior else { throw failure(.staleGeneration, scope) }
+        try maintenance?.validate(scope: scope, generations: expected.generations, at: clock.now())
+        let updated = try current.history.applying(change)
+        guard updated != current.history else { return nil }
+        let record = try DiagnosticOwnerRecord(identity: .history(scope: scope, generations: expected.generations),
+            generations: expected.generations, content: .history(updated))
+        let plan = try OwnerMutationPlan(id: UUID(), owner: .diagnostics, operation: operation, scope: scope,
+            generations: expected.generations, deadline: deadline, mutations: [.upsert(.diagnostic(record))])
+        return try await store.commitDiagnosticHistory(plan, change: change, expected: expected, maintenance: maintenance)
+    }
+
     private static func logWindow(_ record: Record?, scope: Scope) throws -> DiagnosticLogWindow {
         guard let record else { return try DiagnosticLogWindow() }
         guard case .logWindow(let window) = record.value.content else {
