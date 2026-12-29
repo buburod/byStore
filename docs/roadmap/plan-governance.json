@@ -496446,6 +496446,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0007-t02-p252-scoped-c540aa82d126": {
+      "kind": "execution",
+      "owner": "BST-ACC-0007",
+      "result": "PASS",
+      "revision": "4679907bba0283be5ed8bc6f41c6d81aa8fd375f9f163cdf00d157b60cba531c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0007",
+      "evidence_id": "BST-ACC-0007-T02-P252-SCOPED-C540AA82D126",
+      "method": "Executed the current restoration workflow, M03/M17 writer, provider lease fixtures and owning account, sign-in, proof-boundary and Domain regressions.",
+      "observation": "Current exact test scope passed. BSTACC0007Tests (11 passed). Reopening, harmless acceptance before leasing, first rejection and durable session fencing, foreground versus headless disposition, known expiry, wrong realm and scope, cancellation and deadline, cleanup and writer failures, and stale admission after a changed selection.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/AppleSessionRestorationStore.swift": "2993a2dfb77a5df1348d6692cb4b5aaf711afac9a720574eca2265d22f0c498a",
+        "Packages/ByStoreWorkflows/Sources/Accounts/SessionRestoreAndExpiry.swift": "48e5438ae94c664dabb150fe896adbda0fee9cf0160ec3108776abd7e57b1fc7",
+        "Tests/Integration/BSTACC0007Tests.swift": "32743f90596a80bbd866cf072673968a62195ba9344318e852f76b2dfa327fe6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0007/T02",
+          "scope": "8c10c4d2270f4546f107b4192c0f80edc62de523ca054a72fb5153991c6761f0",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0007-t03-p252-scoped-c540aa82d126": {
+      "kind": "execution",
+      "owner": "BST-ACC-0007",
+      "result": "PASS",
+      "revision": "4679907bba0283be5ed8bc6f41c6d81aa8fd375f9f163cdf00d157b60cba531c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0007",
+      "evidence_id": "BST-ACC-0007-T03-P252-SCOPED-C540AA82D126",
+      "method": "Executed the current restoration workflow, M03/M17 writer, provider lease fixtures and owning account, sign-in, proof-boundary and Domain regressions.",
+      "observation": "Current exact test scope passed. BSTACC0007Tests (11 passed). Reopening, harmless acceptance before leasing, first rejection and durable session fencing, foreground versus headless disposition, known expiry, wrong realm and scope, cancellation and deadline, cleanup and writer failures, and stale admission after a changed selection.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/AppleSessionRestorationStore.swift": "2993a2dfb77a5df1348d6692cb4b5aaf711afac9a720574eca2265d22f0c498a",
+        "Packages/ByStoreWorkflows/Sources/Accounts/SessionRestoreAndExpiry.swift": "48e5438ae94c664dabb150fe896adbda0fee9cf0160ec3108776abd7e57b1fc7",
+        "Tests/Integration/BSTACC0007Tests.swift": "32743f90596a80bbd866cf072673968a62195ba9344318e852f76b2dfa327fe6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0007/T03",
+          "scope": "16a4c425bd36bfd9ceb73247c81b53d29df3b3e8145696ea87b1b35cccb803ac",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0007-t15-p252-scoped-c540aa82d126": {
+      "kind": "execution",
+      "owner": "BST-ACC-0007",
+      "result": "PASS",
+      "revision": "4679907bba0283be5ed8bc6f41c6d81aa8fd375f9f163cdf00d157b60cba531c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0007",
+      "evidence_id": "BST-ACC-0007-T15-P252-SCOPED-C540AA82D126",
+      "method": "Executed the current restoration workflow, M03/M17 writer, provider lease fixtures and owning account, sign-in, proof-boundary and Domain regressions.",
+      "observation": "Current exact test scope passed. BSTACC0007Tests (11 passed). Reopening, harmless acceptance before leasing, first rejection and durable session fencing, foreground versus headless disposition, known expiry, wrong realm and scope, cancellation and deadline, cleanup and writer failures, and stale admission after a changed selection.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/AppleSessionRestorationStore.swift": "2993a2dfb77a5df1348d6692cb4b5aaf711afac9a720574eca2265d22f0c498a",
+        "Packages/ByStoreWorkflows/Sources/Accounts/SessionRestoreAndExpiry.swift": "48e5438ae94c664dabb150fe896adbda0fee9cf0160ec3108776abd7e57b1fc7",
+        "Tests/Integration/BSTACC0007Tests.swift": "32743f90596a80bbd866cf072673968a62195ba9344318e852f76b2dfa327fe6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0007/T15",
+          "scope": "c414c4c5f86ac57c0ac2b6958ee1620f424dc13cfc1fbe81aaf7e2effdffd934",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
