@@ -497242,6 +497242,60 @@
           "generation": 1
         }
       ]
+    },
+    "bst-wgt-0004-t14-p263-scoped-ddb4d5606bfb": {
+      "kind": "execution",
+      "owner": "BST-WGT-0004",
+      "result": "PASS",
+      "revision": "6df1cd9e9ce8242e1819ecfe5392a57df94872ae66c800cba1788e7efdef82be",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0004",
+      "evidence_id": "BST-WGT-0004-T14-P263-SCOPED-DDB4D5606BFB",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTWGT0004Tests (9 passed). Independent widget instances, empty and stable pages, exact expiry, legacy fallback, repeated nonce, read-only effects, foreign scope and private redaction.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Widgets/ActiveAppsWidget.swift": "8b28602ff05a8b7800e4c2e0a1c0f49b61596e987f8e12d85b5940702baf3fb8",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/ActiveAppsWidget.swift": "51afe88096731feb1415504cc1f2d7fc0b3788fc758b78c3eaa7e85802105d69",
+        "Tests/Integration/BSTWGT0004Tests.swift": "0157a650e8761429943846c7690dcd3bf9201fbcc034854a64f59521f4dde5c6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0004/T14",
+          "scope": "78d86d5ea584ae373816fd528f9f3c1ab70e98c61b3538ab0ce8abe99130c571",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-wgt-0004-t15-p263-scoped-ddb4d5606bfb": {
+      "kind": "execution",
+      "owner": "BST-WGT-0004",
+      "result": "PASS",
+      "revision": "6df1cd9e9ce8242e1819ecfe5392a57df94872ae66c800cba1788e7efdef82be",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0004",
+      "evidence_id": "BST-WGT-0004-T15-P263-SCOPED-DDB4D5606BFB",
+      "method": "Current macOS owner contracts and M17/P20 publication regressions, executed app-hosted Simulator with the independent widget UI and native configuration compilation, and unsigned scoped widget build at the iOS 15 floor.",
+      "observation": "Current exact test scope passed. BSTWGT0001Tests (11 passed), BSTWGT0004Tests (9 passed), BSTWGT0005Tests (18 passed), WorkspaceTests (1 passed). Independent widget instances, empty and stable pages, exact expiry, legacy fallback, repeated nonce, read-only effects, foreign scope and private redaction.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Widgets/ActiveAppsWidget.swift": "8b28602ff05a8b7800e4c2e0a1c0f49b61596e987f8e12d85b5940702baf3fb8",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/ActiveAppsWidget.swift": "51afe88096731feb1415504cc1f2d7fc0b3788fc758b78c3eaa7e85802105d69",
+        "Tests/Integration/BSTWGT0004Tests.swift": "0157a650e8761429943846c7690dcd3bf9201fbcc034854a64f59521f4dde5c6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0004/T15",
+          "scope": "8ea2db786ba6679cf96f613f34f51994b64d7dad573dad6d4d82d101001bc977",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
