@@ -497188,6 +497188,60 @@
           "generation": 1
         }
       ]
+    },
+    "bst-wgt-0003-t14-p262-scoped-62c657d54779": {
+      "kind": "execution",
+      "owner": "BST-WGT-0003",
+      "result": "PASS",
+      "revision": "c7f5876cdc96d5dd8a8cef20f4d518a4d140e1d0046afd484716f47f2f3c24d5",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0003",
+      "evidence_id": "BST-WGT-0003-T14-P262-SCOPED-62C657D54779",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTWGT0003Tests (9 passed). Two widget kinds, exact application, unavailable family, expired and same-day content, stale state, owner navigation envelope, cross-scope and revision rejection, cancellation and redacted storage errors.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Widgets/LockScreenWidgets.swift": "2f6e20137a142f769a1f5f4fc2602752a62037a04841dbcbd8b45a414a530660",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/LockScreenWidgets.swift": "6b741349bf0c9549766d5888f8864812563fbc8acb917e903e17cddca27233f3",
+        "Tests/Integration/BSTWGT0003Tests.swift": "f66a7cdea25548e6e6cf0e2155078dcf4881cb8705d2bd97b692de9953dbef54"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0003/T14",
+          "scope": "1295fba7779b62b06d72ccda4749f608ee78e4dc9c9ea69e8fb603a53254748e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-wgt-0003-t15-p262-scoped-62c657d54779": {
+      "kind": "execution",
+      "owner": "BST-WGT-0003",
+      "result": "PASS",
+      "revision": "c7f5876cdc96d5dd8a8cef20f4d518a4d140e1d0046afd484716f47f2f3c24d5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0003",
+      "evidence_id": "BST-WGT-0003-T15-P262-SCOPED-62C657D54779",
+      "method": "Current macOS Lock Screen owner boundaries, M17 fixture regressions and P20 round trips. The app-hosted Simulator suite exercises the original compact widget views and availability branches, and the scoped widget target builds at the iOS 15 floor.",
+      "observation": "Current exact test scope passed. BSTWGT0001Tests (11 passed), BSTWGT0003Tests (9 passed), BSTWGT0005Tests (18 passed), WorkspaceTests (1 passed). Two widget kinds, exact application, unavailable family, expired and same-day content, stale state, owner navigation envelope, cross-scope and revision rejection, cancellation and redacted storage errors.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Widgets/LockScreenWidgets.swift": "2f6e20137a142f769a1f5f4fc2602752a62037a04841dbcbd8b45a414a530660",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/LockScreenWidgets.swift": "6b741349bf0c9549766d5888f8864812563fbc8acb917e903e17cddca27233f3",
+        "Tests/Integration/BSTWGT0003Tests.swift": "f66a7cdea25548e6e6cf0e2155078dcf4881cb8705d2bd97b692de9953dbef54"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0003/T15",
+          "scope": "18c0aab80510ce4c38a1ab6adc7783076a615500f48a2b959dcd0fe081f85021",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
