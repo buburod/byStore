@@ -496284,6 +496284,87 @@
           "generation": 59
         }
       ]
+    },
+    "bst-ani-0007-t03-p250-scoped-21e699200e46": {
+      "kind": "execution",
+      "owner": "BST-ANI-0007",
+      "result": "PASS",
+      "revision": "98b7db965606e9d6d39ae9b7c058b331ca1d0781c5763b3891b7524ee410851e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0007",
+      "evidence_id": "BST-ANI-0007-T03-P250-SCOPED-21E699200E46",
+      "method": "Executed the current macOS M04 workflows with the existing ByStoreAnisetteRemote client on controlled peers, plus exact M17, remote protocol and preparation regressions.",
+      "observation": "Current exact test scope passed. BSTANI0007Tests (18 passed). Explicit supported legacy response, protected v3 query and same-endpoint version fallback, independent approvals, frozen rotation, all-servers failure, deadline, cancellation, stale scope, unknown effects, exact lease cleanup and last-good persistence.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AnisetteAdapters/RemoteAnisetteAdapter.swift": "8535d10da3a981275458864f8fc50ac482155b4eabe34d90168841f3a29c5e64",
+        "Packages/ByStoreWorkflows/Sources/Anisette/AnisetteRemoteAcquisition.swift": "ed59fa4d4ab3bef0b083c9c56fd2788dbdca994afc62477f733119639b8b88c5",
+        "Tests/Integration/BSTANI0007Tests.swift": "6eae1fa6182b4ed802a347103c09605a03bd0d78933814d9de0aa7fb497c990f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0007/T03",
+          "scope": "16e76762a8892c6050288f1e9fdc5236700d83aad849fca0205a90f2577ea5b1",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ani-0007-t07-p250-scoped-21e699200e46": {
+      "kind": "execution",
+      "owner": "BST-ANI-0007",
+      "result": "PASS",
+      "revision": "98b7db965606e9d6d39ae9b7c058b331ca1d0781c5763b3891b7524ee410851e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0007",
+      "evidence_id": "BST-ANI-0007-T07-P250-SCOPED-21E699200E46",
+      "method": "Executed the current macOS M04 workflows with the existing ByStoreAnisetteRemote client on controlled peers, plus exact M17, remote protocol and preparation regressions.",
+      "observation": "Current exact test scope passed. BSTANI0007Tests (18 passed). Explicit supported legacy response, protected v3 query and same-endpoint version fallback, independent approvals, frozen rotation, all-servers failure, deadline, cancellation, stale scope, unknown effects, exact lease cleanup and last-good persistence.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AnisetteAdapters/RemoteAnisetteAdapter.swift": "8535d10da3a981275458864f8fc50ac482155b4eabe34d90168841f3a29c5e64",
+        "Packages/ByStoreWorkflows/Sources/Anisette/AnisetteRemoteAcquisition.swift": "ed59fa4d4ab3bef0b083c9c56fd2788dbdca994afc62477f733119639b8b88c5",
+        "Tests/Integration/BSTANI0007Tests.swift": "6eae1fa6182b4ed802a347103c09605a03bd0d78933814d9de0aa7fb497c990f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0007/T07",
+          "scope": "540a3ef65bf682903d7e7dd08f15aff07a4b7817e33a0c271b90fc4d8b841051",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ani-0007-t15-p250-scoped-21e699200e46": {
+      "kind": "execution",
+      "owner": "BST-ANI-0007",
+      "result": "PASS",
+      "revision": "98b7db965606e9d6d39ae9b7c058b331ca1d0781c5763b3891b7524ee410851e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0007",
+      "evidence_id": "BST-ANI-0007-T15-P250-SCOPED-21E699200E46",
+      "method": "Executed the current macOS M04 workflows with the existing ByStoreAnisetteRemote client on controlled peers, plus exact M17, remote protocol and preparation regressions.",
+      "observation": "Current exact test scope passed. BSTANI0007Tests (18 passed). Explicit supported legacy response, protected v3 query and same-endpoint version fallback, independent approvals, frozen rotation, all-servers failure, deadline, cancellation, stale scope, unknown effects, exact lease cleanup and last-good persistence.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AnisetteAdapters/RemoteAnisetteAdapter.swift": "8535d10da3a981275458864f8fc50ac482155b4eabe34d90168841f3a29c5e64",
+        "Packages/ByStoreWorkflows/Sources/Anisette/AnisetteRemoteAcquisition.swift": "ed59fa4d4ab3bef0b083c9c56fd2788dbdca994afc62477f733119639b8b88c5",
+        "Tests/Integration/BSTANI0007Tests.swift": "6eae1fa6182b4ed802a347103c09605a03bd0d78933814d9de0aa7fb497c990f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0007/T15",
+          "scope": "853682dee65bee27c13544017e61798796f257cb77df7c08e02d18087402b00a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
