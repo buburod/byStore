@@ -486563,6 +486563,264 @@
           "generation": 1
         }
       ]
+    },
+    "bst-art-0005-t05-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "0ab2f8431617d4bdfc14a69461c2d85b727ecb2f7e3c315347a8b7979fb4d566",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-T05-P240-SCOPED-576583EEDDE1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0005Tests (10 passed), BSTART0006Tests (12 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "3bbe1906cee243515b80560af6350e072ced7c384d2efd361d0e7d7a13d902c8",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "9a9a4ac0af4dc47c63688c631d0e5c2bac78e44d5dd9586c00493fe194c5626f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "dc777ecdc54446a723f94466cae03ee42958ce580eaf69e625b15e478c2f9cde",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T05",
+          "scope": "a75cc8eb5068ed70249265e841335cc334db0d9eac5b4b99fea7e7a2009cad33",
+          "generation": 3
+        }
+      ]
+    },
+    "bst-art-0005-t06-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "0ab2f8431617d4bdfc14a69461c2d85b727ecb2f7e3c315347a8b7979fb4d566",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-T06-P240-SCOPED-576583EEDDE1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0005Tests (10 passed), BSTART0006Tests (12 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "3bbe1906cee243515b80560af6350e072ced7c384d2efd361d0e7d7a13d902c8",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "9a9a4ac0af4dc47c63688c631d0e5c2bac78e44d5dd9586c00493fe194c5626f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "dc777ecdc54446a723f94466cae03ee42958ce580eaf69e625b15e478c2f9cde",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T06",
+          "scope": "39d5e2eb86e6de95c33bd6051b799e98515722d1869d2a00582726417a840ccd",
+          "generation": 3
+        }
+      ]
+    },
+    "bst-art-0005-t15-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "0ab2f8431617d4bdfc14a69461c2d85b727ecb2f7e3c315347a8b7979fb4d566",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-T15-P240-SCOPED-576583EEDDE1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0005Tests (10 passed), BSTART0006Tests (12 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "3bbe1906cee243515b80560af6350e072ced7c384d2efd361d0e7d7a13d902c8",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "9a9a4ac0af4dc47c63688c631d0e5c2bac78e44d5dd9586c00493fe194c5626f",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "dc777ecdc54446a723f94466cae03ee42958ce580eaf69e625b15e478c2f9cde",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T15",
+          "scope": "2e128084d17c245ae5d53551990612e6a8d8d55a4494462fc3d10fd9f990cecb",
+          "generation": 3
+        }
+      ]
+    },
+    "bst-art-0010-t05-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "3b8396751862fb50e81bf8576277830b9ed7903a15ee5c2119ed67ed774c090d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-T05-P240-SCOPED-576583EEDDE1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0002Tests (13 passed), BSTART0010Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T05",
+          "scope": "eae60d77a725466612150d7c9873603e987291c7a4a176f3fb7880d7783dac08",
+          "generation": 3
+        }
+      ]
+    },
+    "bst-art-0010-t06-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "3b8396751862fb50e81bf8576277830b9ed7903a15ee5c2119ed67ed774c090d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-T06-P240-SCOPED-576583EEDDE1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0002Tests (13 passed), BSTART0010Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T06",
+          "scope": "969b38922cefbe2f06849febdae1f52e75c2ded5837ba105f86c9a467e0fdd80",
+          "generation": 3
+        }
+      ]
+    },
+    "bst-art-0010-t15-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-ART-0010",
+      "result": "PASS",
+      "revision": "3b8396751862fb50e81bf8576277830b9ed7903a15ee5c2119ed67ed774c090d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0010",
+      "evidence_id": "BST-ART-0010-T15-P240-SCOPED-576583EEDDE1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0002Tests (13 passed), BSTART0010Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleMetadata.swift": "589a5ca7c4866acce54293f35ca45210c4254a83d2cc0f8003934308100cd3cd",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/MetadataInspection.swift": "982865644952d8ddf60b292f3dbb48245bbaecbfe93d074e6f6b568098cbc591",
+        "Tests/Integration/BSTART0010Tests.swift": "c346e5b81c6b430cac480226951b3739e2cff6f8a1fd3cebf2f925af016cdd78"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0010/T15",
+          "scope": "f4462aaf1902fec16f4db68a5d77203a548a9651fadaf76e71bbf5dd91ca190c",
+          "generation": 3
+        }
+      ]
+    },
+    "bst-dia-0007-t07-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-DIA-0007",
+      "result": "PASS",
+      "revision": "624e9b47ebe2a0727a8ddceb89712c2078a3375ba50f2ef0c26b60a1b1656230",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0007",
+      "evidence_id": "BST-DIA-0007-T07-P240-SCOPED-576583EEDDE1",
+      "method": "Read-only comparison with four exact SideStore reference units and reuse of the current original-payload repository, confined archives and signed layout parsers. The test target borrows the exact approved Mach-O source and the verifier's synthetic signed fixture.",
+      "observation": "Current exact test scope passed. BSTDIA0007Tests (9 passed). Current focused macOS and approved app-hosted Simulator proof for real M08 confined metadata reads, safe selected previews, layout and entitlement shape, and exact copy release.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleDiagnosticResource.swift": "18504fcb36306e70aadc8b168aced9bbf6e9e57e3a31270f88492d345244aef7",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/BundleResourceInspection.swift": "458b07e2373bc5ae96ae43972bd704c37f63d4c26b16db6aa402f2f2eefbcfc8",
+        "Tests/Integration/BSTDIA0007Tests.swift": "4eedde8c1251b259dda300d54329b06fde695e35d660d33005d15b01076fab7c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0007/T07",
+          "scope": "5b8f003920caff7178b2d5c884f6b7ac5e8b65f47d467273866f8406084c2555",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0007-t14-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-DIA-0007",
+      "result": "PASS",
+      "revision": "624e9b47ebe2a0727a8ddceb89712c2078a3375ba50f2ef0c26b60a1b1656230",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0007",
+      "evidence_id": "BST-DIA-0007-T14-P240-SCOPED-576583EEDDE1",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0007Tests (9 passed). Current focused macOS and approved app-hosted Simulator proof for real M08 confined metadata reads, safe selected previews, layout and entitlement shape, and exact copy release.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleDiagnosticResource.swift": "18504fcb36306e70aadc8b168aced9bbf6e9e57e3a31270f88492d345244aef7",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/BundleResourceInspection.swift": "458b07e2373bc5ae96ae43972bd704c37f63d4c26b16db6aa402f2f2eefbcfc8",
+        "Tests/Integration/BSTDIA0007Tests.swift": "4eedde8c1251b259dda300d54329b06fde695e35d660d33005d15b01076fab7c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0007/T14",
+          "scope": "34adda73155b784ca5d36f2bd2956825457092a21b1f33d360cc5ce55fd22df9",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0007-t15-p240-scoped-576583eedde1": {
+      "kind": "execution",
+      "owner": "BST-DIA-0007",
+      "result": "PASS",
+      "revision": "624e9b47ebe2a0727a8ddceb89712c2078a3375ba50f2ef0c26b60a1b1656230",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0007",
+      "evidence_id": "BST-DIA-0007-T15-P240-SCOPED-576583EEDDE1",
+      "method": "Read-only comparison with four exact SideStore reference units and reuse of the current original-payload repository, confined archives and signed layout parsers. The test target borrows the exact approved Mach-O source and the verifier's synthetic signed fixture.",
+      "observation": "Current exact test scope passed. BSTDIA0007Tests (9 passed). Current focused macOS and approved app-hosted Simulator proof for real M08 confined metadata reads, safe selected previews, layout and entitlement shape, and exact copy release.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Artifacts/BundleDiagnosticResource.swift": "18504fcb36306e70aadc8b168aced9bbf6e9e57e3a31270f88492d345244aef7",
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/BundleResourceInspection.swift": "458b07e2373bc5ae96ae43972bd704c37f63d4c26b16db6aa402f2f2eefbcfc8",
+        "Tests/Integration/BSTDIA0007Tests.swift": "4eedde8c1251b259dda300d54329b06fde695e35d660d33005d15b01076fab7c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0007/T15",
+          "scope": "0e8c69b6be19a07c3ab404572f10fc5a0281e1aaef7272ae033348d302b19449",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

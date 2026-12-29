@@ -1,4 +1,5 @@
 import ByStoreDomain
+import CoreFoundation
 import CryptoKit
 import Darwin
 import Foundation
@@ -17,6 +18,15 @@ public actor BundleManifestInspector {
     }
 
     public func inspect(_ original: OriginalPayloadLease, policy: ArchivePolicy) async throws -> BundleMetadata {
+        try await inspectArchive(original, policy: policy) { inventory, root, input, check in
+            try inventory.metadata(at: root, input: input, policy: policy, check: check)
+        }
+    }
+
+    private func inspectArchive<Result: Sendable>(
+        _ original: OriginalPayloadLease, policy: ArchivePolicy,
+        project: @Sendable (InspectionInventory, URL, ArtifactLease, @Sendable () throws -> Void) throws -> Result
+    ) async throws -> Result {
         let input = original.lease
         let clock = self.clock
         let started = clock.now()
@@ -47,15 +57,17 @@ public actor BundleManifestInspector {
         let second = try await read(file, authorization: source)
         let stage = try await archives.extract(second, for: input, authorization: source, policy: policy,
             linkBoundary: inventory.mainPath)
-        let metadata: BundleMetadata
+        let resultView: Result
         do {
-            metadata = try await archives.withStage(stage, authorization: stageScope) { root in
+            resultView = try await archives.withStage(stage, authorization: stageScope) { root in
                 do {
                     try check()
-                    return try inventory.metadata(at: root, input: input, policy: policy, check: check)
+                    return try project(inventory, root, input, check)
                 } catch let failure as Failure { throw failure }
                 catch let error as InspectionReadError {
                     throw inspectionFailure(input, error == .changed ? .integrityFailure : .invalidInput)
+                } catch SignedOutputError.unsupported {
+                    throw inspectionFailure(input, .unavailable)
                 } catch { throw inspectionFailure(input, .invalidInput) }
             }
         } catch {
@@ -64,7 +76,7 @@ public actor BundleManifestInspector {
         }
         try await archives.release(stage, authorization: stageScope)
         try check()
-        return metadata
+        return resultView
     }
 
     private func read(_ file: ProtectedFileReference, authorization: FileScope) async throws -> ProtectedFileReadLease {
@@ -330,4 +342,225 @@ private func inspectionFailure(_ input: ArtifactLease, _ code: FailureCode) -> F
 func artifactManifestID(kind: String, digest: ByStoreDomain.SHA256Digest) throws -> ManifestID {
     try ManifestID(digest: ByStoreDomain.SHA256Digest(bytes: Data(SHA256.hash(data:
         Data(("byStore bundle manifest v1\n" + kind + "\n").utf8) + digest.bytes))))
+}
+
+extension BundleManifestInspector {
+    /// An admitted executable decoder can supply the architecture types of a validated image.
+    /// Without it, the built-in diagnostic view handles the existing signed layout profile.
+    public typealias InspectExecutable = @Sendable (Data, @Sendable () throws -> Void) throws -> [UInt32]
+    public typealias AdmitPreview = @Sendable (ManifestResource, BundleDiagnosticBinding) throws -> Bool
+
+    public func inspectDiagnosticResource(
+        _ original: OriginalPayloadLease, selection: BundleDiagnosticSelection, policy: ArchivePolicy,
+        executable: InspectExecutable? = nil, admitPreview: @escaping AdmitPreview = { _, _ in false }
+    ) async throws -> BundleDiagnosticReading {
+        try await inspectArchive(original, policy: policy) { inventory, root, input, check in
+            let metadata = try inventory.metadata(at: root, input: input, policy: policy, check: check)
+            return try inventory.diagnosticResource(selection, metadata: metadata, at: root, input: input,
+                policy: policy, executable: executable, admitPreview: admitPreview, check: check)
+        }
+    }
+}
+
+private extension InspectionInventory {
+    func diagnosticResource(
+        _ selection: BundleDiagnosticSelection, metadata: BundleMetadata, at root: URL, input: ArtifactLease,
+        policy: ArchivePolicy, executable: BundleManifestInspector.InspectExecutable?,
+        admitPreview: BundleManifestInspector.AdmitPreview, check: @Sendable () throws -> Void
+    ) throws -> BundleDiagnosticReading {
+        let targetPath = selection.target ?? mainPath
+        guard let target = metadata.manifest.targets.first(where: { $0.path == targetPath }) else {
+            throw inspectionFailure(input, .unavailable)
+        }
+        let binding = BundleDiagnosticBinding(lease: input, manifestID: metadata.manifest.id, selection: selection)
+        let path: String
+        let expected: ByStoreDomain.SHA256Digest
+        switch selection.resource {
+        case .information:
+            guard let propertyList = metadataFiles[target.path.rawValue] else {
+                throw inspectionFailure(input, .unavailable)
+            }
+            path = propertyList.resource
+            expected = target.infoPlistDigest
+        case .executable, .entitlements:
+            path = target.executablePath.rawValue
+            expected = target.executableDigest
+        case .codeResources:
+            path = target.path.rawValue + "/_CodeSignature/CodeResources"
+            guard let resource = target.resources.first(where: { $0.path.rawValue == path }) else {
+                throw inspectionFailure(input, .unavailable)
+            }
+            expected = resource.digest
+        case .preview(let choice):
+            guard let resource = target.resources.first(where: { $0.path == choice }),
+                  try admitPreview(resource, binding) else { throw inspectionFailure(input, .userRejected) }
+            path = choice.rawValue
+            expected = resource.digest
+        }
+        guard let size = regular[path], size > 0, UInt64(size) <= policy.streamingBufferBytes else {
+            throw inspectionFailure(input, .invalidInput)
+        }
+
+        let descriptor = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else { throw InspectionReadError.changed }
+        defer { _ = close(descriptor) }
+        var bytes = Data()
+        try readFile(path, in: descriptor, size: size, policy: policy, check: check) { bytes.append($0) }
+        guard expected.bytes == Data(SHA256.hash(data: bytes)) else { throw InspectionReadError.changed }
+        try check()
+
+        let projection = ResourceProjection(binding: binding)
+        switch selection.resource {
+        case .information: return try projection.information(bytes)
+        case .codeResources: return try projection.codeResources(bytes)
+        case .entitlements: return try projection.entitlements(bytes, check: check)
+        case .executable:
+            let values: [UInt32]
+            let key: String
+            if let executable {
+                values = try executable(bytes, check)
+                key = "architectureTypes"
+            } else {
+                values = try SignedExecutable(bytes, check: check).slices.map(\.fileType)
+                key = "signedFileTypes"
+            }
+            guard (1...64).contains(values.count) else { throw InspectionReadError.malformed }
+            return BundleDiagnosticReading(binding: binding, fields: [
+                projection.field("sliceCount", .integer(Int64(values.count))),
+                projection.field(key, .list(values.enumerated().map {
+                    projection.field(String($0.offset), .integer(Int64($0.element)))
+                }))
+            ])
+        case .preview:
+            return try projection.preview(bytes)
+        }
+    }
+}
+
+private struct ResourceProjection {
+    let binding: BundleDiagnosticBinding
+
+    func field(_ key: String, _ value: BundleDiagnosticField.Value,
+               release: BundleDiagnosticField.Release = .publicDiagnostic) -> BundleDiagnosticField {
+        .init(binding: binding, key: key, release: release, value: value)
+    }
+
+    func information(_ bytes: Data) throws -> BundleDiagnosticReading {
+        let plist = try dictionary(bytes)
+        var fields: [BundleDiagnosticField] = []
+        let versionKeys = ["CFBundleShortVersionString", "CFBundleVersion", "MinimumOSVersion"]
+        for key in versionKeys {
+            guard let raw = plist[key] else { continue }
+            if let value = raw as? String, (1...128).contains(value.utf8.count),
+               value.utf8.allSatisfy({ (48...57).contains($0) || $0 == 46 }) {
+                fields.append(field(key, .text(value)))
+            } else {
+                fields.append(field(key, .withheld, release: .unclassified))
+            }
+        }
+        if let platforms = plist["CFBundleSupportedPlatforms"] {
+            if let values = platforms as? [String], values.count <= 8,
+               values.allSatisfy({ $0 == "iPhoneOS" || $0 == "iPhoneSimulator" }) {
+                fields.append(field("CFBundleSupportedPlatforms", .list(values.enumerated().map {
+                    field(String($0.offset), .text($0.element))
+                })))
+            } else {
+                fields.append(field("CFBundleSupportedPlatforms", .withheld, release: .unclassified))
+            }
+        }
+        if plist["CFBundleIdentifier"] != nil {
+            fields.append(field("CFBundleIdentifier", .withheld, release: .privateValue))
+        }
+        let known = Set(versionKeys + ["CFBundleSupportedPlatforms", "CFBundleIdentifier", "CFBundleExecutable"])
+        if plist.keys.contains(where: { !known.contains($0) }) {
+            fields.append(field("otherProperties", .withheld, release: .unclassified))
+        }
+        return .init(binding: binding, fields: fields)
+    }
+
+    func codeResources(_ bytes: Data) throws -> BundleDiagnosticReading {
+        let plist = try dictionary(bytes)
+        let sections = ["files", "files2", "rules", "rules2"]
+        var fields: [BundleDiagnosticField] = []
+        for name in sections {
+            guard let raw = plist[name] else { continue }
+            guard let entries = raw as? [String: Any], entries.count <= ArchivePolicy.maximumEntries else {
+                throw InspectionReadError.malformed
+            }
+            fields.append(field(name + "Count", .integer(Int64(entries.count))))
+        }
+        if plist.keys.contains(where: { !sections.contains($0) }) {
+            fields.append(field("otherResources", .withheld, release: .unclassified))
+        }
+        return .init(binding: binding, fields: fields)
+    }
+
+    func entitlements(_ bytes: Data, check: () throws -> Void) throws -> BundleDiagnosticReading {
+        let parsed = try SignedExecutable(bytes, check: check)
+        var same: ProvisioningEntitlements?
+        for slice in parsed.slices {
+            try check()
+            let xml = slice.specialBlobs[5]
+            let der = slice.specialBlobs[7]
+            let entries: [ProvisioningEntitlement]
+            if let xml {
+                guard xml.count <= ProvisioningEntitlements.maximumEncodedBytes * 4 else {
+                    throw InspectionReadError.malformed
+                }
+                let plist = try dictionary(Data(xml.dropFirst(8)))
+                guard plist.count <= ProvisioningEntitlements.maximumEntries else { throw InspectionReadError.malformed }
+                entries = try plist.map { key, value in
+                    try ProvisioningEntitlement(key: key, value: entitlementValue(value))
+                }
+            } else {
+                entries = []
+            }
+            let expected = try ProvisioningEntitlements(entries: entries)
+            guard try SignedPolicyAssertions.verifyEntitlements(xml: xml, der: der, expected: expected),
+                  same.map({ $0 == expected }) ?? true else { throw InspectionReadError.malformed }
+            same = expected
+        }
+        let entries = same?.entries ?? []
+        var fields = [field("entitlementCount", .integer(Int64(entries.count)))]
+        if let debug = entries.first(where: { $0.key == "get-task-allow" }), case .boolean(let allowed) = debug.value {
+            fields.append(field("get-task-allow", .flag(allowed)))
+        }
+        if entries.contains(where: { $0.key != "get-task-allow" }) {
+            fields.append(field("otherEntitlements", .withheld, release: .protectedValue))
+        }
+        return .init(binding: binding, fields: fields)
+    }
+
+    func preview(_ bytes: Data) throws -> BundleDiagnosticReading {
+        let format: BundleDiagnosticPreview.Format
+        if bytes.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) {
+            format = .png
+        } else if bytes.starts(with: [255, 216, 255]) {
+            format = .jpeg
+        } else if bytes.starts(with: Data("%PDF-".utf8)) {
+            format = .pdf
+        } else {
+            throw inspectionFailure(binding.lease, .unavailable)
+        }
+        return .init(binding: binding, fields: [], preview: .init(binding: binding, format: format, bytes: bytes))
+    }
+
+    private func dictionary(_ bytes: Data) throws -> [String: Any] {
+        guard let plist = try PropertyListSerialization.propertyList(from: bytes, format: nil) as? [String: Any] else {
+            throw InspectionReadError.malformed
+        }
+        return plist
+    }
+
+    private func entitlementValue(_ value: Any) throws -> ProvisioningEntitlementValue {
+        if let string = value as? String { return .string(string) }
+        if let list = value as? [String] { return .strings(list) }
+        if let number = value as? NSNumber {
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return .boolean(number.boolValue) }
+            if !["f", "d"].contains(String(cString: number.objCType)), let integer = number as? Int64 {
+                return .integer(integer)
+            }
+        }
+        throw InspectionReadError.malformed
+    }
 }
