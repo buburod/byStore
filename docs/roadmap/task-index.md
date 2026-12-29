@@ -5,7 +5,7 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 100 DRAFT, 39 READY, 0 IN_PROGRESS, 255 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 99 DRAFT, 39 READY, 0 IN_PROGRESS, 256 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 43 NOT_RUN, 0 IN_PROGRESS, 56 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 56.
 
@@ -311,7 +311,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 253 | [BST-ACC-0004](tasks-039-079.md#bst-acc-0004) | [RUN-091](execution.md#run-091) | Two-factor methods | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 254 | [BST-ACC-0005](tasks-039-079.md#bst-acc-0005) | [RUN-091](execution.md#run-091) | Account repair | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 255 | [BST-VAL-0012](tasks-314-351.md#bst-val-0012) | [RUN-092](execution.md#run-092) | Authentication proof, challenge and session regressions | M03 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
-| 256 | [BST-ANI-0008](tasks-080-119.md#bst-ani-0008) | [RUN-093](execution.md#run-093) | On-device anisette | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 256 | [BST-ANI-0008](tasks-080-119.md#bst-ani-0008) | [RUN-093](execution.md#run-093) | On-device anisette | M04 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 257 | [BST-IDN-0014](tasks-080-119.md#bst-idn-0014) | [RUN-094](execution.md#run-094) | Running signature diagnostics | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 258 | [BST-PRV-0008](tasks-120-157.md#bst-prv-0008) | [RUN-095](execution.md#run-095) | Bundle identifier customization | M07 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 259 | [BST-OPS-0022](tasks-197-233.md#bst-ops-0022) | [RUN-096](execution.md#run-096) | Certificate validation before refresh | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
@@ -419,7 +419,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
 | 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
-| 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 369 | [BST-VAL-0029](tasks-314-351.md#bst-val-0029) | [RUN-167](execution.md#run-167) | Qualify G03: Anisette | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 370 | [BST-APP-0045](tasks-001-038.md#bst-app-0045) | [RUN-168](execution.md#run-168) | Bind the optional C device backend without automatic fallback | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | WAITING | N/A |
 | 371 | [BST-APP-0046](tasks-001-038.md#bst-app-0046) | [RUN-168](execution.md#run-168) | Bind the optional RemotePairingKit cell without automatic fallback | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | PENDING_CODE | N/A |

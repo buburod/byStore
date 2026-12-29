@@ -496764,6 +496764,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ani-0008-t03-p256-scoped-11239818083e": {
+      "kind": "execution",
+      "owner": "BST-ANI-0008",
+      "result": "PASS",
+      "revision": "a90ff9e58f25de7800ff1d1646897f1c906f12bf6e0ad163d03d38e9bf2faef1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0008",
+      "evidence_id": "BST-ANI-0008-T03-P256-SCOPED-11239818083E",
+      "method": "Executed focused M04 operation tests, the actual approved synthetic DEP-053 target with staged protected files and M17, and the unchanged native ABI contract suite.",
+      "observation": "Current exact test scope passed. BSTANI0006Tests (7 passed), BSTANI0008Tests (10 passed), BSTANI0013Tests (9 passed). Fresh versus retained provision state, exact mode, ABI, artifact and rights binding, bad digests, missing libraries, stalled bounded work, cancellation, stale scope, secure readback, duplicate admission and uncertain cleanup.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Anisette/OnDeviceAnisette.swift": "c334f5ae131531a450ca6d065fa799302e9270256a5ae171e17fdf5f9d762121",
+        "Tests/Integration/BSTANI0008Tests.swift": "d55ef85e30362d812f5dd2accfb08ac86b3efad49ba346d88a8e41d46eba8d32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0008/T03",
+          "scope": "e8479bf8f6f662581cd88cf2f2d3f99cfde62a251b62947c0fcadaa9c2fde11a",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ani-0008-t07-p256-scoped-11239818083e": {
+      "kind": "execution",
+      "owner": "BST-ANI-0008",
+      "result": "PASS",
+      "revision": "a90ff9e58f25de7800ff1d1646897f1c906f12bf6e0ad163d03d38e9bf2faef1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0008",
+      "evidence_id": "BST-ANI-0008-T07-P256-SCOPED-11239818083E",
+      "method": "Executed focused M04 operation tests, the actual approved synthetic DEP-053 target with staged protected files and M17, and the unchanged native ABI contract suite.",
+      "observation": "Current exact test scope passed. BSTANI0006Tests (7 passed), BSTANI0008Tests (10 passed), BSTANI0013Tests (9 passed). Fresh versus retained provision state, exact mode, ABI, artifact and rights binding, bad digests, missing libraries, stalled bounded work, cancellation, stale scope, secure readback, duplicate admission and uncertain cleanup.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Anisette/OnDeviceAnisette.swift": "c334f5ae131531a450ca6d065fa799302e9270256a5ae171e17fdf5f9d762121",
+        "Tests/Integration/BSTANI0008Tests.swift": "d55ef85e30362d812f5dd2accfb08ac86b3efad49ba346d88a8e41d46eba8d32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0008/T07",
+          "scope": "8c10dcb0f306935750c4cdab4eb89f060d9570ac320a77e35aa737fdf192ad71",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ani-0008-t15-p256-scoped-11239818083e": {
+      "kind": "execution",
+      "owner": "BST-ANI-0008",
+      "result": "PASS",
+      "revision": "a90ff9e58f25de7800ff1d1646897f1c906f12bf6e0ad163d03d38e9bf2faef1",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-ani-0008",
+      "evidence_id": "BST-ANI-0008-T15-P256-SCOPED-11239818083E",
+      "method": "Executed focused M04 operation tests, the actual approved synthetic DEP-053 target with staged protected files and M17, and the unchanged native ABI contract suite.",
+      "observation": "Current exact test scope passed. BSTANI0006Tests (7 passed), BSTANI0008Tests (10 passed), BSTANI0013Tests (9 passed). Fresh versus retained provision state, exact mode, ABI, artifact and rights binding, bad digests, missing libraries, stalled bounded work, cancellation, stale scope, secure readback, duplicate admission and uncertain cleanup.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Anisette/OnDeviceAnisette.swift": "c334f5ae131531a450ca6d065fa799302e9270256a5ae171e17fdf5f9d762121",
+        "Tests/Integration/BSTANI0008Tests.swift": "d55ef85e30362d812f5dd2accfb08ac86b3efad49ba346d88a8e41d46eba8d32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ANI-0008/T15",
+          "scope": "1fb1635ea36e64a5b6895d5a08424105d4171da8df08d8f0ebb8e6d4ce92edd7",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
