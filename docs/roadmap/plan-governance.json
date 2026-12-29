@@ -498419,6 +498419,84 @@
           "generation": 20
         }
       ]
+    },
+    "bst-val-0013-t03-p270-scoped-8cae7c2e7843": {
+      "kind": "execution",
+      "owner": "BST-VAL-0013",
+      "result": "PASS",
+      "revision": "9154f9451f9201e7eb419a8875f511b6785411d414034a0d551600265bd146a3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0013",
+      "evidence_id": "BST-VAL-0013-T03-P270-SCOPED-8CAE7C2E7843",
+      "method": "Executed current scoped macOS acceptance with the existing M04 and M17 contract suites and separately linked the pinned synthetic ABI test against the verified macOS artifact.",
+      "observation": "Current exact test scope passed. BSTANI0002Tests (11 passed), BSTANI0007Tests (18 passed), BSTANI0008Tests (10 passed), BSTANI0009Tests (14 passed), BSTANI0010Tests (12 passed), BSTANI0011Tests (8 passed), BSTANI0012Tests (9 passed), BSTVAL0013Tests (3 passed), T03ContractAcceptanceTests (5 passed). HTTPS/WSS policy, exact operator/attempt, version fallback without rotation, fresh OTP, absent/reused/quarantined state, storage fault, unavailable native admission, checksum rejection, bounded work and cancellation.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0013Tests.swift": "6f30f48ddcf42801498e73a9e15ee8581a7a2bbd35e6f2e5683c0b13eec28aed",
+        "Tests/Integration/T03ContractAcceptanceTests.swift": "97acc322246e92a636fa2dbffdc4a4ebeef2043936e82a4af83d4be79e181123"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0013/T03",
+          "scope": "f19a7d020880bbbb8e7f12abe91a22a6b0efb5229a3b5319dbd46a39f33c7d00",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-val-0013-t07-p270-scoped-8cae7c2e7843": {
+      "kind": "execution",
+      "owner": "BST-VAL-0013",
+      "result": "PASS",
+      "revision": "9154f9451f9201e7eb419a8875f511b6785411d414034a0d551600265bd146a3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0013",
+      "evidence_id": "BST-VAL-0013-T07-P270-SCOPED-8CAE7C2E7843",
+      "method": "Executed current scoped macOS acceptance with the existing M04 and M17 contract suites and separately linked the pinned synthetic ABI test against the verified macOS artifact.",
+      "observation": "Current exact test scope passed. BSTANI0002Tests (11 passed), BSTANI0007Tests (18 passed), BSTANI0008Tests (10 passed), BSTANI0009Tests (14 passed), BSTANI0010Tests (12 passed), BSTANI0011Tests (8 passed), BSTANI0012Tests (9 passed), BSTVAL0013Tests (3 passed), T03ContractAcceptanceTests (5 passed). HTTPS/WSS policy, exact operator/attempt, version fallback without rotation, fresh OTP, absent/reused/quarantined state, storage fault, unavailable native admission, checksum rejection, bounded work and cancellation. Linked the approved macOS ABI v1 artifact and executed 32 synthetic ABI assertions.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0013Tests.swift": "6f30f48ddcf42801498e73a9e15ee8581a7a2bbd35e6f2e5683c0b13eec28aed",
+        "Tests/Integration/T03ContractAcceptanceTests.swift": "97acc322246e92a636fa2dbffdc4a4ebeef2043936e82a4af83d4be79e181123"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0013/T07",
+          "scope": "e05dd3350ed10c9630e1ffd1a440a831ebf1130b0322077dd2e4952817880dcf",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-val-0013-t15-p270-scoped-8cae7c2e7843": {
+      "kind": "execution",
+      "owner": "BST-VAL-0013",
+      "result": "PASS",
+      "revision": "9154f9451f9201e7eb419a8875f511b6785411d414034a0d551600265bd146a3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0013",
+      "evidence_id": "BST-VAL-0013-T15-P270-SCOPED-8CAE7C2E7843",
+      "method": "Executed current scoped macOS acceptance with the existing M04 and M17 contract suites and separately linked the pinned synthetic ABI test against the verified macOS artifact.",
+      "observation": "Current exact test scope passed. BSTANI0002Tests (11 passed), BSTANI0007Tests (18 passed), BSTANI0008Tests (10 passed), BSTANI0009Tests (14 passed), BSTANI0010Tests (12 passed), BSTANI0011Tests (8 passed), BSTANI0012Tests (9 passed), BSTVAL0013Tests (3 passed), T03ContractAcceptanceTests (5 passed). HTTPS/WSS policy, exact operator/attempt, version fallback without rotation, fresh OTP, absent/reused/quarantined state, storage fault, unavailable native admission, checksum rejection, bounded work and cancellation.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0013Tests.swift": "6f30f48ddcf42801498e73a9e15ee8581a7a2bbd35e6f2e5683c0b13eec28aed",
+        "Tests/Integration/T03ContractAcceptanceTests.swift": "97acc322246e92a636fa2dbffdc4a4ebeef2043936e82a4af83d4be79e181123"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0013/T15",
+          "scope": "cee7ec6c500810ebcb24119a8c82d6015d1025c530004d6aa926cac245704bba",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

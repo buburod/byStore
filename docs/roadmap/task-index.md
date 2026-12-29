@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 91 DRAFT, 36 READY, 0 IN_PROGRESS, 267 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 91 DRAFT, 35 READY, 0 IN_PROGRESS, 268 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 43 NOT_RUN, 0 IN_PROGRESS, 56 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 56.
+Validation totals are 42 NOT_RUN, 0 IN_PROGRESS, 57 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 57.
 
-42 committed historical positions. 36 tasks are READY. 36 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 35 tasks are READY. 35 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -323,7 +323,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 265 | [BST-WGT-0007](tasks-274-313.md#bst-wgt-0007) | [RUN-099](execution.md#run-099) | Widget selection and pagination intents | M16 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 267 | [BST-CFG-0024](tasks-039-079.md#bst-cfg-0024) | [RUN-100](execution.md#run-100) | Configuration import/export/reset | M02 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 269 | [BST-CAT-0017](tasks-158-196.md#bst-cat-0017) | [RUN-102](execution.md#run-102) | Conditional source flavor validation | M09 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 270 | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [RUN-103](execution.md#run-103) | Provider trust, state and mode regressions | M04 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 270 | [BST-VAL-0013](tasks-314-351.md#bst-val-0013) | [RUN-103](execution.md#run-103) | Provider trust, state and mode regressions | M04 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 271 | [BST-VAL-0020](tasks-314-351.md#bst-val-0020) | [RUN-103](execution.md#run-103) | Catalog schema, identity and update regressions | M09 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 272 | [BST-DIA-0015](tasks-274-313.md#bst-dia-0015) | [RUN-104](execution.md#run-104) | Console and widget log analysis | M18 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 273 | [BST-VAL-0007](tasks-314-351.md#bst-val-0007) | [RUN-105](execution.md#run-105) | Qualify chosen distribution channel and installation terms | M01 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
