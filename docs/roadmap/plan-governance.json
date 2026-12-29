@@ -506952,6 +506952,84 @@
           "generation": 38
         }
       ]
+    },
+    "bst-dev-0033-t07-p277-scoped-c8d271081a44": {
+      "kind": "execution",
+      "owner": "BST-DEV-0033",
+      "result": "PASS",
+      "revision": "bc9933a3448bd39646c1c8a5cab9cd5e7ab43219c36557c1a2f814cee460e804",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0033",
+      "evidence_id": "BST-DEV-0033-T07-P277-SCOPED-C8D271081A44",
+      "method": "Ran current macOS XCTest against the optional libimobiledevice service contract with deterministic short I/O, an instrumented native lane and M10/M11 workflow fixtures. Compiled exact header probes on arm64 macOS and iOS 15 device and Simulator targets.",
+      "observation": "Current exact test scope passed. BSTDEV0003Tests (29 passed), BSTDEV0026Tests (17 passed), BSTDEV0028Tests (17 passed), BSTDEV0033Tests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTOPS0022Tests (12 passed). Verified both directions of bounded short I/O, negative C status, exact packet identity, no pair-record disclosure and close during a borrow. The selected C service header compiled for all three targets. Native owner and adapter cases also passed under AddressSanitizer.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/CTransferAdapter.swift": "72e8e41256cd560c082efb940c62489623e570e05bfa658d79f596714883d41c",
+        "Tests/Integration/BSTDEV0033Tests.swift": "421a807960addda247ce01a6bb18ce004a4e194cc937c72bb6f8332cf164aacc"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0033/T07",
+          "scope": "1bb6ed070af92e54a3fba9fab2b3d5a71ac71f20ea697e611cc4244a3c651dba",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0033-t08-p277-scoped-c8d271081a44": {
+      "kind": "execution",
+      "owner": "BST-DEV-0033",
+      "result": "PASS",
+      "revision": "bc9933a3448bd39646c1c8a5cab9cd5e7ab43219c36557c1a2f814cee460e804",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0033",
+      "evidence_id": "BST-DEV-0033-T08-P277-SCOPED-C8D271081A44",
+      "method": "Ran current macOS XCTest against the optional libimobiledevice service contract with deterministic short I/O, an instrumented native lane and M10/M11 workflow fixtures. Compiled exact header probes on arm64 macOS and iOS 15 device and Simulator targets.",
+      "observation": "Current exact test scope passed. BSTDEV0003Tests (29 passed), BSTDEV0026Tests (17 passed), BSTDEV0028Tests (17 passed), BSTDEV0033Tests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTOPS0022Tests (12 passed). Ran staged upload, interrupted mutation, concurrent close, recovery journal, lost commit and stale service tests. No short or failed upload authorizes installation.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/CTransferAdapter.swift": "72e8e41256cd560c082efb940c62489623e570e05bfa658d79f596714883d41c",
+        "Tests/Integration/BSTDEV0033Tests.swift": "421a807960addda247ce01a6bb18ce004a4e194cc937c72bb6f8332cf164aacc"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0033/T08",
+          "scope": "5d40e790b6c3de6178a60eeaaa3f5943744126eacd76205dfb25b306d0d3c57a",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0033-t09-p277-scoped-c8d271081a44": {
+      "kind": "execution",
+      "owner": "BST-DEV-0033",
+      "result": "PASS",
+      "revision": "bc9933a3448bd39646c1c8a5cab9cd5e7ab43219c36557c1a2f814cee460e804",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0033",
+      "evidence_id": "BST-DEV-0033-T09-P277-SCOPED-C8D271081A44",
+      "method": "Ran current macOS XCTest against the optional libimobiledevice service contract with deterministic short I/O, an instrumented native lane and M10/M11 workflow fixtures. Compiled exact header probes on arm64 macOS and iOS 15 device and Simulator targets.",
+      "observation": "Current exact test scope passed. BSTDEV0003Tests (29 passed), BSTDEV0026Tests (17 passed), BSTDEV0028Tests (17 passed), BSTDEV0033Tests (11 passed), BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTOPS0022Tests (12 passed). Verified independent profile readback and partial renewal recovery, no upload on profile-only renewal, changed signer rejection and explicit full-resign staging.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/CTransferAdapter.swift": "72e8e41256cd560c082efb940c62489623e570e05bfa658d79f596714883d41c",
+        "Tests/Integration/BSTDEV0033Tests.swift": "421a807960addda247ce01a6bb18ce004a4e194cc937c72bb6f8332cf164aacc"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0033/T09",
+          "scope": "a882b9162ef0ef682db85c1bdffaed3e24b192ed362a83d23e93f5d19f987138",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
