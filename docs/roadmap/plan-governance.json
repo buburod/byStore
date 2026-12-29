@@ -496527,6 +496527,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-acc-0004-t02-p253-scoped-44739e9555f1": {
+      "kind": "execution",
+      "owner": "BST-ACC-0004",
+      "result": "PASS",
+      "revision": "1573c5b8c2841e5a3fbc0d2d17629bb77305e76082b6d4831ca200554cb2fcfc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0004",
+      "evidence_id": "BST-ACC-0004-T02-P253-SCOPED-44739E9555F1",
+      "method": "Executed focused challenge state, protected-input binding and original dispatch readback fixtures, plus the exact Accounts Domain contract regressions.",
+      "observation": "Current exact test scope passed. BSTACC0004Tests (11 passed). All four methods, foreground versus headless, limits, invalid codes and lockout, foreign actions and receipts, expiry, cancellation and definite versus uncertain delivery outcomes.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/TwoFactorMethods.swift": "d17f2cdd8e6bf004342e389fce6fcd87ae9d01d8d54d0a6c6687c0a904de9757",
+        "Tests/Integration/BSTACC0004Tests.swift": "77d04be366d1b7de876e194ad1d8d5e0fbe2935d3ddd33680e412dfb705711eb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0004/T02",
+          "scope": "4457967ca6d9dc084f5a8146fa533ac50e9e698fd9acab145be859c4424f116c",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0004-t03-p253-scoped-44739e9555f1": {
+      "kind": "execution",
+      "owner": "BST-ACC-0004",
+      "result": "PASS",
+      "revision": "1573c5b8c2841e5a3fbc0d2d17629bb77305e76082b6d4831ca200554cb2fcfc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0004",
+      "evidence_id": "BST-ACC-0004-T03-P253-SCOPED-44739E9555F1",
+      "method": "Executed focused challenge state, protected-input binding and original dispatch readback fixtures, plus the exact Accounts Domain contract regressions.",
+      "observation": "Current exact test scope passed. BSTACC0004Tests (11 passed). All four methods, foreground versus headless, limits, invalid codes and lockout, foreign actions and receipts, expiry, cancellation and definite versus uncertain delivery outcomes.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/TwoFactorMethods.swift": "d17f2cdd8e6bf004342e389fce6fcd87ae9d01d8d54d0a6c6687c0a904de9757",
+        "Tests/Integration/BSTACC0004Tests.swift": "77d04be366d1b7de876e194ad1d8d5e0fbe2935d3ddd33680e412dfb705711eb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0004/T03",
+          "scope": "feb13f3fcb509e589cc5f6ce087ede70f048da82a4d9923f9b9530dda58896a5",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-acc-0004-t15-p253-scoped-44739e9555f1": {
+      "kind": "execution",
+      "owner": "BST-ACC-0004",
+      "result": "PASS",
+      "revision": "1573c5b8c2841e5a3fbc0d2d17629bb77305e76082b6d4831ca200554cb2fcfc",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-039-079.md#bst-acc-0004",
+      "evidence_id": "BST-ACC-0004-T15-P253-SCOPED-44739E9555F1",
+      "method": "Executed focused challenge state, protected-input binding and original dispatch readback fixtures, plus the exact Accounts Domain contract regressions.",
+      "observation": "Current exact test scope passed. BSTACC0004Tests (11 passed). All four methods, foreground versus headless, limits, invalid codes and lockout, foreign actions and receipts, expiry, cancellation and definite versus uncertain delivery outcomes.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Accounts/TwoFactorMethods.swift": "d17f2cdd8e6bf004342e389fce6fcd87ae9d01d8d54d0a6c6687c0a904de9757",
+        "Tests/Integration/BSTACC0004Tests.swift": "77d04be366d1b7de876e194ad1d8d5e0fbe2935d3ddd33680e412dfb705711eb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ACC-0004/T15",
+          "scope": "376c456a9c76b6c627904b1629e74b2ea1cdb2e9bcfe7024e19b44f41d103903",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
