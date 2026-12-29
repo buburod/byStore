@@ -10,6 +10,7 @@
 		A03000000000000000000001 /* ProductIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03000000000000000000011 /* ProductIdentity.swift */; };
 		A03000000000000000000002 /* ProductIdentity.plist in Resources */ = {isa = PBXBuildFile; fileRef = A03000000000000000000012 /* ProductIdentity.plist */; };
 		A03000000000000000000003 /* BSTAPP0030Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03000000000000000000013 /* BSTAPP0030Tests.swift */; };
+		B27900000000000000000003 /* BSTVAL0004Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27900000000000000000013 /* BSTVAL0004Tests.swift */; };
 		D01450000000000000000002 /* BSTDEV0014Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01450000000000000000001 /* BSTDEV0014Tests.swift */; };
 		D01560000000000000000002 /* BSTDEV0015Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01560000000000000000001 /* BSTDEV0015Tests.swift */; };
 		A02900000000000000000001 /* PresentationFoundations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02900000000000000000011 /* PresentationFoundations.swift */; };
@@ -241,6 +242,7 @@
 		A03000000000000000000011 /* ProductIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProductIdentity.swift; path = ProductIdentity.swift; sourceTree = "<group>"; };
 		A03000000000000000000012 /* ProductIdentity.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = ProductIdentity.plist; path = Configuration/Targets/ProductIdentity.plist; sourceTree = "SOURCE_ROOT"; };
 		A03000000000000000000013 /* BSTAPP0030Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTAPP0030Tests.swift; path = Tests/Integration/BSTAPP0030Tests.swift; sourceTree = "SOURCE_ROOT"; };
+		B27900000000000000000013 /* BSTVAL0004Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTVAL0004Tests.swift; path = Tests/Integration/BSTVAL0004Tests.swift; sourceTree = "SOURCE_ROOT"; };
 		D01450000000000000000001 /* BSTDEV0014Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTDEV0014Tests.swift; path = "Tests/Integration/BSTDEV0014Tests.swift"; sourceTree = SOURCE_ROOT; };
 		D01560000000000000000001 /* BSTDEV0015Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BSTDEV0015Tests.swift; path = "Tests/Integration/BSTDEV0015Tests.swift"; sourceTree = SOURCE_ROOT; };
 		A02900000000000000000011 /* PresentationFoundations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationFoundations.swift; sourceTree = "<group>"; };
@@ -613,6 +615,7 @@
 				A02700000000000000000013 /* BSTAPP0027Tests.swift */,
 				A02800000000000000000013 /* BSTAPP0028Tests.swift */,
 				A03000000000000000000013 /* BSTAPP0030Tests.swift */,
+				B27900000000000000000013 /* BSTVAL0004Tests.swift */,
 				A02900000000000000000012 /* BSTAPP0029Tests.swift */,
 				A01400000000000000000012 /* DeviceAcceptancePreflight.swift */,
 				A01400000000000000000011 /* DeviceAcceptanceHarness.swift */,
@@ -1106,6 +1109,7 @@
 				F09400000000000000000001 /* BSTIDN0008Tests.swift in Sources */,
 				A491966E4E2532227422E015 /* BSTAPP0001Tests.swift in Sources */,
 				A03000000000000000000003 /* BSTAPP0030Tests.swift in Sources */,
+				B27900000000000000000003 /* BSTVAL0004Tests.swift in Sources */,
 				B1B1A0000000000000000004 /* BSTAPP0004Tests.swift in Sources */,
 				A05C00000000000000000006 /* BSTAPP0005Tests.swift in Sources */,
 				A06C00000000000000000002 /* BSTAPP0006Tests.swift in Sources */,
