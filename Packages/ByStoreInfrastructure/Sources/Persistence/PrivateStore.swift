@@ -316,12 +316,14 @@ public actor PrivateStore {
     /// The root overload is used by isolated fixtures only. The existing M17 lease is retained
     /// until open consumes it, including across identity read and writer migration.
     static func applicationStartup(
-        rootURL: URL, clock: any MonotonicClock, openBarrier: PrivateStoreOpenBarrier? = nil
+        rootURL: URL, clock: any MonotonicClock, openBarrier: PrivateStoreOpenBarrier? = nil,
+        recreationFaults: StoreMigrationFaultPlan = .none
     ) throws -> ApplicationBinding {
         do {
             try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true,
                                                      attributes: directoryAttributes)
             let authority = try StoreMigrator.acquireApplicationAuthority(in: rootURL)
+            try StoreMigrator.recreateAtStartup(authority: authority, faults: recreationFaults)
             let identity = try StoreMigrator.applicationStoreIdentity(authority: authority, model: makeModel())
             let installation = identity?.installation ?? InstallationID(UUID())
             let schemaID = identity?.schema ?? StoreSchemaID(rawValue:
@@ -5948,6 +5950,62 @@ public actor PrivateStore {
                                      generations: ContextGenerations(), value: value)
         } catch {
             await PrivateStoreProcessGate.shared.release()
+            throw error
+        }
+    }
+
+    /// Pins the installation-wide revision across a recovery review or a protected handoff.
+    /// The file adapter receives the same admission and cannot race another store commit.
+    func withDatabaseMaintenanceAuthority<Result: Sendable>(
+        _ request: DatabaseMaintenanceRequest, requireRecreationRequest: Bool = false,
+        wallClock: @Sendable () -> Date,
+        _ use: @Sendable (StoreMigrationAuthority, PrivateStoreResourceAdmission, UInt64?) async throws -> Result
+    ) async throws -> Result {
+        let revision = request.revision
+        let scope = revision.scope
+        let operation = request.operation
+        guard case .ready = readiness, let schema = openedSchema, let context = writerContext,
+              scope.installationID == installationID, let storeAuthority else {
+            throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: scope)
+        }
+        try revision.validate(schema: schema, scope: scope, generations: .init())
+        try request.validate(wallNow: wallClock(), now: clock.now())
+        let gate = PrivateStoreProcessGate.shared
+        let admission = try await gate.beginResourceAdmission(scope: scope, requireLoaded: true)
+        do {
+            guard let authority = admission.authority, authority.rootURL == storeAuthority.rootURL,
+                  writerContext === context, case .ready = readiness else {
+                throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: scope)
+            }
+            let installation = installationID
+            let ownerRevision = try await context.perform {
+                context.refreshAllObjects()
+                let current = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                guard current == revision.value else {
+                    throw PrivateStoreFailure.make(.staleGeneration, operation: operation, scope: scope)
+                }
+                guard requireRecreationRequest else { return nil as UInt64? }
+                let generations = ContextGenerations()
+                let scopeKey = try PrivatePersistenceKey.scope(scope, generations: generations)
+                let scopeBytes = try PrivatePersistenceKey.encode(scope)
+                let generationBytes = try PrivatePersistenceKey.encode(generations)
+                let scopeRevision = try Self.currentRevision(for: scopeKey, scopeBytes: scopeBytes,
+                    generationsBytes: generationBytes, schema: schema, in: context)
+                let record = try Self.readValidatedRecord(key: .m17DatabaseMaintenance(installation),
+                    owner: .persistenceSecurity, scopeBytes: scopeBytes, generationsBytes: generationBytes,
+                    expectedScopeRevision: scopeRevision, schema: schema, in: context)
+                guard case .m17DatabaseMaintenance(let request)? = record,
+                      request.recreateDatabaseOnNextStart == true else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: operation, scope: scope)
+                }
+                return request.ownerRevision.rawValue
+            }
+            try request.validate(wallNow: wallClock(), now: clock.now())
+            let result = try await use(authority, admission, ownerRevision)
+            await gate.finishResourceAdmission(admission)
+            return result
+        } catch {
+            await gate.finishResourceAdmission(admission)
             throw error
         }
     }

@@ -3,7 +3,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import SQLite3
-import ByStoreDomain
+@_spi(PrivateStore) import ByStoreDomain
 
 /// The private migration journal records evidence only. It is never a second source of
 /// application data; the Core Data store remains authoritative.
@@ -48,6 +48,7 @@ struct StoreMigrationAttempt: Codable, Equatable, Sendable {
     var snapshotDigest: String?
     var candidateName: String?
     var candidateDigest: String?
+    var recreation: DatabaseRecreationIntent?
 
     init(
         attemptID: UUID,
@@ -91,6 +92,17 @@ struct StoreMigrationAttempt: Codable, Equatable, Sendable {
         self.candidateName = candidateName
         self.candidateDigest = candidateDigest
     }
+}
+
+/// Durable M17 approval for this exact private recovery image. The setting is a request;
+/// only the verified and armed intent can be applied by the next exclusive app writer.
+struct DatabaseRecreationIntent: Codable, Equatable, Sendable {
+    let revision: UInt64
+    let requestRevision: UInt64
+    let operationID: UUID
+    let attemptID: UUID
+    let requestID: UUID
+    let expiresAt: Date
 }
 
 struct StoreMigrationSnapshot: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -468,6 +480,7 @@ final class StoreMigrationCoordinatorRegistry: @unchecked Sendable {
 /// Core Data / SQLite implementation for the independent M17 store. The only production
 /// model currently present is ByStorePrivateStoreV1, so its route table is intentionally empty.
 enum StoreMigrator {
+    private static let recreationJournalLock = NSLock()
     static let storeFileName = "ByStore.sqlite"
     static let stateFileName = "ByStore.migration-state.json"
     static let snapshotDirectoryName = "ByStore.migrations"
@@ -888,9 +901,14 @@ enum StoreMigrator {
         authority: StoreMigrationAuthority,
         destinationVersion: UInt32? = nil,
         initialRecoveryPhase: String? = nil,
-        faults: StoreMigrationFaultPlan = .none
+        faults: StoreMigrationFaultPlan = .none,
+        recreation: DatabaseRecreationIntent? = nil
     ) throws -> StoreMigrationSnapshot {
-        try validateAuthority(authority, migrationDirectory: migrationDirectoryURL, store: sourceURL)
+        if recreation != nil {
+            try validateRecreationAuthority(authority, directory: migrationDirectoryURL, store: sourceURL)
+        } else {
+            try validateAuthority(authority, migrationDirectory: migrationDirectoryURL, store: sourceURL)
+        }
         let fileManager = FileManager.default
         try fileManager.createDirectory(
             at: migrationDirectoryURL,
@@ -909,11 +927,13 @@ enum StoreMigrator {
         let sourceIdentity = try privateStoreIdentity(at: sourceURL, model: model)
         guard sourceIdentity.schemaID == schema.id.rawValue,
               sourceIdentity.schemaVersion == schema.version,
-              sourceIdentity.installationID == installationID.rawValue else {
+              sourceIdentity.installationID == installationID.rawValue,
+              recreation.map({ String($0.revision) == sourceIdentity.revisionValue }) ?? true else {
             throw StoreMigrationError.invalidSnapshot
         }
         try faults.check(.snapshotCreation)
-        try sqliteBackup(sourceURL: sourceURL, destinationURL: snapshotURL)
+        try sqliteBackup(sourceURL: sourceURL, destinationURL: snapshotURL,
+                         maximumBytes: recreation == nil ? nil : DiagnosticExport.maximumByteCount)
         var durableEvidenceMayExist = false
         do {
             try setProtection(at: snapshotURL, directory: false)
@@ -936,7 +956,7 @@ enum StoreMigrator {
             guard sourceContentDigest == snapshotContentDigest else {
                 throw StoreMigrationError.invalidSnapshot
             }
-            let record = StoreMigrationAttempt(
+            var record = StoreMigrationAttempt(
                 attemptID: attemptID,
                 installationID: installationID.rawValue,
                 schemaID: schema.id.rawValue,
@@ -951,6 +971,7 @@ enum StoreMigrator {
                 snapshotName: snapshotURL.lastPathComponent,
                 snapshotDigest: snapshotDigest
             )
+            record.recreation = recreation
             durableEvidenceMayExist = true
             try writeAttempt(record, under: migrationDirectoryURL)
             guard let snapshotDigest = record.snapshotDigest else { throw StoreMigrationError.invalidMigrationEvidence }
@@ -969,6 +990,194 @@ enum StoreMigrator {
             if !durableEvidenceMayExist { try? fileManager.removeItem(at: snapshotURL) }
             throw error
         }
+    }
+
+    static func reviewRecreation(
+        _ request: DatabaseMaintenanceRequest, requestRevision: UInt64, authority: StoreMigrationAuthority
+    ) throws -> DatabaseRecreationReview {
+        recreationJournalLock.lock()
+        defer { recreationJournalLock.unlock() }
+        let revision = request.revision
+        let directory = recreationDirectory(authority)
+        let source = authority.rootURL.appendingPathComponent(storeFileName)
+        try validateRecreationAuthority(authority, directory: directory, store: source)
+        let prior = try readAttempt(under: directory)
+        if let prior {
+            // An armed or ambiguous reset stays bound to its retained evidence.
+            guard prior.phase == .snapshotPrepared || prior.phase == .completed
+                    || prior.phase == .promotionFailed || prior.phase == .promotionOutcomeUnknown,
+                  let previousRequest = prior.recreation?.requestRevision,
+                  prior.phase == .snapshotPrepared || requestRevision > previousRequest else {
+                throw StoreMigrationError.recoveryRequired
+            }
+            if prior.phase != .snapshotPrepared {
+                try archiveRecreationReceipt(prior, under: directory)
+            }
+        }
+        let schema = try StoreSchema(id: revision.schemaID, version: revision.schemaVersion,
+                                     minimumReadableVersion: revision.schemaVersion)
+        guard let requestID = request.operation.requestID else { throw StoreMigrationError.invalidMigrationEvidence }
+        let intent = DatabaseRecreationIntent(revision: revision.value, requestRevision: requestRevision,
+            operationID: request.operation.operationID.rawValue, attemptID: request.operation.attemptID.rawValue,
+            requestID: requestID.rawValue, expiresAt: request.context.deadline.instant)
+        let snapshot = try createProtectedSnapshot(of: source, under: directory,
+            installationID: revision.scope.installationID, schema: schema, model: PrivateStore.makeModel(),
+            authority: authority, recreation: intent)
+        if let prior, prior.phase == .snapshotPrepared, let name = prior.snapshotName {
+            try removeSnapshot(directory.appendingPathComponent(name), under: directory)
+        }
+        return try DatabaseRecreationReview(request: request, imageDigest: .init(hex: snapshot.digest),
+            decisionID: DecisionID(rawValue: snapshot.attemptID))
+    }
+
+    static func authorizeRecreation(
+        _ review: DatabaseRecreationReview, requestRevision: UInt64, authority: StoreMigrationAuthority,
+        beforeWrite: () throws -> Void
+    ) throws {
+        recreationJournalLock.lock()
+        defer { recreationJournalLock.unlock() }
+        let request = review.request
+        let revision = request.revision
+        let directory = recreationDirectory(authority)
+        let source = authority.rootURL.appendingPathComponent(storeFileName)
+        try validateRecreationAuthority(authority, directory: directory, store: source)
+        guard var attempt = try readAttempt(under: directory),
+              let intent = attempt.recreation, attempt.phase == .snapshotPrepared,
+              attempt.attemptID == review.decision.id.rawValue,
+              attempt.sourceFamilyDigest == review.imageDigest.hex,
+              attempt.installationID == revision.scope.installationID.rawValue,
+              attempt.schemaID == revision.schemaID.rawValue, attempt.sourceVersion == revision.schemaVersion,
+              intent.revision == revision.value, intent.requestRevision == requestRevision,
+              intent.operationID == request.operation.operationID.rawValue,
+              intent.attemptID == request.operation.attemptID.rawValue,
+              intent.requestID == request.operation.requestID?.rawValue,
+              intent.expiresAt == request.context.deadline.instant else {
+            throw StoreMigrationError.invalidMigrationEvidence
+        }
+        _ = try verifiedRecreationImage(attempt, under: directory, model: PrivateStore.makeModel())
+        try beforeWrite()
+        attempt.phase = .candidateValidated
+        try writeAttempt(attempt, under: directory)
+    }
+
+    /// The app bootstrap calls this while holding the exclusive M17 writer authority and
+    /// before admitting any Core Data coordinator. The replacement keeps every committed row.
+    static func recreateAtStartup(
+        authority: StoreMigrationAuthority, wallClock: () -> Date = Date.init,
+        faults: StoreMigrationFaultPlan = .none
+    ) throws {
+        recreationJournalLock.lock()
+        defer { recreationJournalLock.unlock() }
+        let directory = recreationDirectory(authority)
+        let store = authority.rootURL.appendingPathComponent(storeFileName)
+        try validateRecreationAuthority(authority, directory: directory, store: store)
+        guard var attempt = try readAttempt(under: directory),
+              [.candidateValidated, .promotionPending].contains(attempt.phase) else { return }
+        let coordinators = StoreMigrationCoordinatorRegistry.shared
+        try coordinators.beginExclusiveMigration(for: store)
+        defer { coordinators.endExclusiveMigration(for: store) }
+        guard try readAttempt(under: directory) == attempt, let intent = attempt.recreation else {
+            throw StoreMigrationError.invalidMigrationEvidence
+        }
+        let model = PrivateStore.makeModel()
+        let snapshot = try verifiedRecreationImage(attempt, under: directory, model: model)
+        let expected = try privateStoreIdentity(at: snapshot.fileURL, model: model)
+        guard let expectedContent = attempt.sourceContentDigest,
+              expected.revisionValue == String(intent.revision) else {
+            throw StoreMigrationError.invalidMigrationEvidence
+        }
+        if attempt.phase != .candidateValidated {
+            // A replacement may have returned without a completion receipt. Preserve
+            // exact last-good data, reconcile an observed new image, and never retry it here.
+            guard sourceStoreMatches(store, expected: expected, expectedContentDigest: expectedContent, model: model) else {
+                throw StoreMigrationError.recoveryRequired
+            }
+            let observed = try fileDigest(store)
+            if observed == snapshot.digest, attempt.sourceStoreDigest != snapshot.digest {
+                attempt.phase = .completed
+            } else if observed == attempt.sourceStoreDigest, observed != snapshot.digest {
+                attempt.phase = .promotionFailed
+            } else {
+                attempt.phase = .promotionOutcomeUnknown
+            }
+            attempt.lastVerifiedAuthoritativeDigest = observed
+            attempt.lastVerifiedAuthoritativeVersion = expected.schemaVersion
+            try writeAttempt(attempt, under: directory)
+            return
+        }
+        guard intent.expiresAt > wallClock(),
+              sourceStoreMatches(store, expected: expected, expectedContentDigest: expectedContent, model: model) else {
+            // An expired or stale review cannot change the active store.
+            attempt.phase = .promotionFailed
+            try writeAttempt(attempt, under: directory)
+            return
+        }
+        if Task.isCancelled { throw StoreMigrationError.cancelled }
+        attempt.sourceStoreDigest = try fileDigest(store)
+        attempt.phase = .promotionPending
+        try writeAttempt(attempt, under: directory)
+        try faults.check(.beforePromotion)
+        guard intent.expiresAt > wallClock(), !Task.isCancelled else {
+            attempt.phase = .promotionFailed
+            try writeAttempt(attempt, under: directory)
+            return
+        }
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+        try coordinator.replacePersistentStore(at: store, destinationOptions: nil,
+            withPersistentStoreFrom: snapshot.fileURL, sourceOptions: nil, ofType: NSSQLiteStoreType)
+        try faults.check(.afterPromotion)
+        try setProtection(at: store, directory: false)
+        try synchronizeFile(store)
+        guard sourceStoreMatches(store, expected: expected, expectedContentDigest: expectedContent, model: model) else {
+            throw StoreMigrationError.recoveryRequired
+        }
+        attempt.lastVerifiedAuthoritativeDigest = try fileDigest(store)
+        attempt.lastVerifiedAuthoritativeVersion = expected.schemaVersion
+        attempt.phase = .completed
+        try writeAttempt(attempt, under: directory)
+    }
+
+    private static func recreationDirectory(_ authority: StoreMigrationAuthority) -> URL {
+        authority.rootURL.appendingPathComponent(snapshotDirectoryName, isDirectory: true)
+            .appendingPathComponent("DatabaseRecreation", isDirectory: true)
+    }
+
+    private static func archiveRecreationReceipt(_ attempt: StoreMigrationAttempt, under directory: URL) throws {
+        try validatePrivateDirectory(directory)
+        let name = "recreation-\(attempt.attemptID.uuidString.lowercased()).json"
+        let url = directory.appendingPathComponent(name, isDirectory: false)
+        let bytes = try JSONEncoder.sorted.encode(attempt)
+        if fileExistsWithoutFollowing(url) {
+            try validatePrivateRegularFile(url)
+            guard try fileDigest(url) == digest(bytes) else { throw StoreMigrationError.invalidMigrationEvidence }
+            return
+        }
+        try writeAttempt(attempt, under: directory, name: name)
+    }
+
+    private static func validateRecreationAuthority(
+        _ authority: StoreMigrationAuthority, directory: URL, store: URL
+    ) throws {
+        guard authority.isHeld, directory.standardizedFileURL == recreationDirectory(authority),
+              store.standardizedFileURL == authority.rootURL.appendingPathComponent(storeFileName) else {
+            throw StoreMigrationError.lockUnavailable
+        }
+    }
+
+    private static func verifiedRecreationImage(
+        _ attempt: StoreMigrationAttempt, under directory: URL, model: NSManagedObjectModel
+    ) throws -> StoreMigrationSnapshot {
+        guard attempt.sourceVersion == attempt.destinationVersion,
+              let name = attempt.snapshotName, let digest = attempt.snapshotDigest else {
+            throw StoreMigrationError.invalidMigrationEvidence
+        }
+        let id = StoreSchemaID(rawValue: attempt.schemaID)
+        let schema = try StoreSchema(id: id, version: attempt.sourceVersion, minimumReadableVersion: attempt.sourceVersion)
+        let snapshot = StoreMigrationSnapshot(attemptID: attempt.attemptID, fileURL: directory.appendingPathComponent(name),
+            digest: digest, sourceSchemaID: attempt.schemaID, sourceVersion: attempt.sourceVersion,
+            installationID: attempt.installationID)
+        try verifySnapshot(snapshot, schema: schema, installationID: .init(attempt.installationID), model: model)
+        return snapshot
     }
 
     static func verifySnapshot(
@@ -2014,10 +2223,12 @@ enum StoreMigrator {
         return .recoveryRequired(attemptID: attempt.attemptID, sourceVersion: attempt.sourceVersion)
     }
 
-    private static func writeAttempt(_ attempt: StoreMigrationAttempt, under directory: URL) throws {
+    private static func writeAttempt(
+        _ attempt: StoreMigrationAttempt, under directory: URL, name: String = stateFileName
+    ) throws {
         try validatePrivateDirectory(directory)
         let data = try JSONEncoder.sorted.encode(attempt)
-        let url = directory.appendingPathComponent(stateFileName, isDirectory: false)
+        let url = directory.appendingPathComponent(name, isDirectory: false)
         try data.write(to: url, options: .atomic)
         try setProtection(at: url, directory: false)
         try synchronizeFile(url)
@@ -2316,7 +2527,7 @@ enum StoreMigrator {
         withUnsafeBytes(of: &bigEndian) { data.append(contentsOf: $0) }
     }
 
-    private static func sqliteBackup(sourceURL: URL, destinationURL: URL) throws {
+    private static func sqliteBackup(sourceURL: URL, destinationURL: URL, maximumBytes: UInt64? = nil) throws {
         var source: OpaquePointer?
         var destination: OpaquePointer?
         let sourceStatus = sourceURL.path.withCString {
@@ -2327,6 +2538,12 @@ enum StoreMigrator {
             throw StoreMigrationError.snapshotFailure
         }
         defer { sqlite3_close_v2(source) }
+        if let maximumBytes {
+            guard sqlite3_exec(source, "BEGIN", nil, nil, nil) == SQLITE_OK,
+                  try sqliteImageByteCount(on: source) <= maximumBytes else {
+                throw StoreMigrationError.snapshotFailure
+            }
+        }
 
         let destinationStatus = destinationURL.path.withCString {
             sqlite3_open_v2($0, &destination, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_EXCLUSIVE | SQLITE_OPEN_FULLMUTEX, nil)
@@ -2354,6 +2571,25 @@ enum StoreMigrator {
         guard status == SQLITE_DONE, finishStatus == SQLITE_OK else {
             throw StoreMigrationError.snapshotFailure
         }
+    }
+
+    /// The caller holds a read transaction for a bound that includes committed WAL pages.
+    static func sqliteImageByteCount(on connection: OpaquePointer) throws -> UInt64 {
+        func scalar(_ pragma: String) throws -> UInt64 {
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_prepare_v2(connection, pragma, -1, &statement, nil) == SQLITE_OK,
+                  let statement, sqlite3_step(statement) == SQLITE_ROW,
+                  let value = UInt64(exactly: sqlite3_column_int64(statement, 0)), value > 0 else {
+                throw StoreMigrationError.invalidSnapshot
+            }
+            return value
+        }
+        let pages = try scalar("PRAGMA page_count")
+        let pageSize = try scalar("PRAGMA page_size")
+        let (bytes, overflow) = pages.multipliedReportingOverflow(by: pageSize)
+        guard !overflow else { throw StoreMigrationError.invalidSnapshot }
+        return bytes
     }
 
     private static func verifySQLiteIntegrity(at url: URL) throws {

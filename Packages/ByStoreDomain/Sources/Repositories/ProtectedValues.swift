@@ -34,6 +34,7 @@ public enum ProtectedValuePurpose: String, CaseIterable, Codable, Hashable, Send
     case accountTransfer
     case backup
     case diagnosticsExport
+    case databaseImageExport
     case exportPassphrase
 }
 
@@ -220,6 +221,7 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
         case accountTransfer
         case backupArchive
         case diagnosticsArchive
+        case databaseImage
         case providerRegistry
         case anisetteHeaderConfiguration
     }
@@ -312,6 +314,10 @@ public struct ExportProtection: Hashable, Sendable, CustomStringConvertible, Cus
                 && scope.appID == nil && scope.sourceID == nil
         case .diagnosticsExport:
             ownerPurposeFormatMatches = owner == .diagnostics && format == .diagnosticsArchive
+        case .databaseImageExport:
+            ownerPurposeFormatMatches = owner == .diagnostics && format == .databaseImage && mode == .encrypted
+                && scope.accountID == nil && scope.teamID == nil && scope.deviceID == nil
+                && scope.appID == nil && scope.sourceID == nil
         default:
             ownerPurposeFormatMatches = false
         }

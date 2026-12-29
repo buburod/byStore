@@ -731,6 +731,15 @@ cancellation. Source lacks durable universal recovery/readback.
 **Consequences:** Dedup RequestID+plan; explicit conflict keys/parent lock token; reconcile unknown effects before
 replay, no silent mutation rollback. Terminal retry creates linked new operation; self-update reconciles next launch.
 
+**Database recreation allocation (BST-DIA-0008):** M17 retains the exclusive private writer and recovery authority.
+An approved recreation binds the exact committed installation revision and SET-069 request to a verified recovery
+image. During exclusive startup M17 records the replacement intent, preserves all committed owner rows and proves
+the resulting image before recording completion. A failed or ambiguous replacement retains the original evidence
+for reconciliation. Account, signing identity, pairing and unresolved operation data keep their original owners.
+Record-specific deletion requires separate owner authorization. The separate encrypted database-image handoff uses
+the existing protected transfer lease, while sanitized diagnostics retain their established admission policy.
+See the [database recreation and protected image contract](ARCHITECTURE.md#database-recreation).
+
 **Relevant source
 evidence:** [EV-02](ARCHITECTURE.md#ev-02), [EV-05](ARCHITECTURE.md#ev-05), [EV-16](ARCHITECTURE.md#ev-16), [EV-17](ARCHITECTURE.md#ev-17), [EV-18](ARCHITECTURE.md#ev-18), [EV-32](ARCHITECTURE.md#ev-32).
 The accepted mission constraints additionally derive from the user instruction recorded in Architecture purpose/scope.

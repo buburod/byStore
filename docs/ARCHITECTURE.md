@@ -401,7 +401,8 @@ SET-100 save or reset applies the one validated tint plan after the current scen
 decision dialog is required. Preserve the native readable-control fallback and owner readback. No row requires process
 restart: drain/rebuild is the accepted replacement for uncontrolled source hot-swap/relaunch. Store recreation flag is
 consumed only on next exclusive startup after explicit confirmation and recoverable export, not silently mid-job. No
-effect updates an active frozen plan in place.
+effect updates an active frozen plan in place. The [database recreation receipt](#database-recreation) consumes the
+exact SET-069 owner revision. The stored compatibility value remains an input to owner review.
 
 | Entry / internal key                                                                                                                                                                                                                       | Display name / UI location                                                                                       | Source type / default / allowed validation                                                                                                                                                                                                                                                          | Source effect / owner / feature / persistence                                                                                                                                                                                              | Source readers / writers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Source application / restart / status                                                           | byStore contract                                                                                                                                                                                                                                  |
 |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -4157,6 +4158,29 @@ refs. HealthReport states each probe’s evidence/generation and never labels a 
 owner-approved mutation acquires relevant drain/lock port injected at composition without importing coordinator
 implementation. Block secret paths, raw defaults, native auth logs, URL credentials/query tokens and private keys.
 Export is leased/expiring and user-authorized; clear diagnostics does not clear accounts/pairing/store.
+
+<a id="database-recreation"></a>
+
+#### Database recreation and protected image handoff
+
+M17 prepares and verifies a protected SQLite recovery image of the exact committed installation-wide store revision,
+including committed WAL pages. M18 presents the image-bound decision. M17 alone records the approved installation,
+schema, store and SET-069 owner revisions, image digest, operation, decision identity and expiry. A stored request
+can be armed by that decision. The exclusive app writer applies an armed receipt before opening any coordinator and
+verifies both the reviewed old image and the replacement's logical contents. A changed revision or expired approval
+requires fresh review. An interrupted replacement is reconciled against the retained evidence without automatic
+resubmission. An unreconciled image with unverified contents keeps the store unavailable.
+
+Recreation preserves the installation and every committed owner row by default, including account, signing identity,
+pairing and P18 recovery state. Separate owner-authorized actions govern removal of specific records and their
+protected resources. A P19 refresh-attempt clear retains other history, P18 evidence and independent owners. The
+completed receipt consumes its exact SET-069 request revision. A new approved recreation requires a fresh owner
+request revision and decision.
+
+The sanitized P19 export remains on `DiagnosticExport`. A full database image uses the separate encrypted image
+request, an owner-admitted protected recipient, and an expiring one-use M17 `ExportLease`. M17 verifies the committed
+revision again through the final handoff. The exported image has no live lease or replay authority. T07, T14 and T15
+exercise the scoped implementation with isolated stores. G13 governs physical-device data protection and handoff.
 
 **Dependencies:** M02,M08,M10,M11,M12,M17. **Owned state / persistence:**
 P19; [domain/storage rules](#domain-model-and-identity) refine identities and deletion. Forbidden: all unlisted feature

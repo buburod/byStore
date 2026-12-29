@@ -1609,7 +1609,8 @@ public actor ProtectedFileStore {
                 )
             ]
             switch stage.source {
-            case .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport: break
+            case .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport,
+                 .databaseImageExport: break
             case .existing(let file): identities.append(RecoveryPhysicalResourceIdentity.from(file))
             case .artifact, .backup:
                 // The source adapter owns resolution of these opaque handles. The output
@@ -1803,6 +1804,34 @@ public actor ProtectedFileStore {
             throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
         }
         return try await stageOwnerFile(stage, bytes: bytes, authorization: authorization)
+    }
+
+    func stageDatabaseImage(_ stage: ProtectedFileStage, ciphertext: Data, authorization: FileScope) async throws
+        -> FileReceipt {
+        guard stage.source == .databaseImageExport else {
+            throw ProtectedFileFailure.make(.invalidInput, operation: stage.operation, scope: stage.scope)
+        }
+        return try await stageOwnerFile(stage, bytes: ciphertext, authorization: authorization)
+    }
+
+    /// M17 has already fenced the store revision. Borrow the exact output without
+    /// acquiring a second resource admission while a writer is waiting to drain.
+    func handoffDatabaseImage(
+        _ lease: ExportLease, authorization: FileScope, admission: PrivateStoreResourceAdmission,
+        using body: (UnsafeRawBufferPointer) throws -> Void
+    ) throws {
+        guard lease.owner == .diagnostics, lease.purpose == .databaseImageExport,
+              lease.format == .databaseImage, lease.mode == .encrypted else {
+            throw ProtectedFileFailure.make(.userRejected, operation: lease.operation, scope: lease.scope)
+        }
+        let authority = try VaultScope(owner: .diagnostics, operation: lease.operation, scope: lease.scope,
+            generations: lease.generations, allowedActions: [.export], allowedPurposes: [.databaseImageExport],
+            deadline: lease.deadline)
+        try exportLeases.claim(lease, authorization: authority, at: clock.now())
+        try withExportOutput(lease, authorization: authorization, admission: admission) { bytes in
+            try exportLeases.validateBorrow(lease, at: clock.now())
+            try body(bytes)
+        }
     }
 
     private func stageOwnerFile(_ stage: ProtectedFileStage, bytes: Data, authorization: FileScope) async throws -> FileReceipt {
@@ -2256,7 +2285,8 @@ public actor ProtectedFileStore {
             byteCount = next
         }
         switch source {
-        case .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport:
+        case .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport,
+             .databaseImageExport:
             guard source.directStageOwner == authorization.owner, let ownerBytes else {
                 throw ProtectedFileFailure.make(.userRejected, operation: stage.operation, scope: stage.scope)
             }
@@ -2852,7 +2882,8 @@ public actor ProtectedFileStore {
 
     private func backupPolicy(for source: ProtectedFileSource, root: ProtectedFileRootContext) throws -> Bool {
         switch source {
-        case .artifact, .transfer, .identityExport, .providerRegistryImport, .providerRegistryExport, .anisetteHeaderExport:
+        case .artifact, .transfer, .identityExport, .providerRegistryImport, .providerRegistryExport,
+             .anisetteHeaderExport, .databaseImageExport:
             return true
         case .backup:
             return false
