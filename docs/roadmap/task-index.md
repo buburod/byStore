@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 100 DRAFT, 40 READY, 0 IN_PROGRESS, 254 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 100 DRAFT, 39 READY, 0 IN_PROGRESS, 255 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 44 NOT_RUN, 0 IN_PROGRESS, 55 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 55.
+Validation totals are 43 NOT_RUN, 0 IN_PROGRESS, 56 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 56.
 
-42 committed historical positions. 40 tasks are READY. 40 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 39 tasks are READY. 39 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -310,7 +310,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 252 | [BST-ACC-0007](tasks-039-079.md#bst-acc-0007) | [RUN-090](execution.md#run-090) | Session restore and expiry | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 253 | [BST-ACC-0004](tasks-039-079.md#bst-acc-0004) | [RUN-091](execution.md#run-091) | Two-factor methods | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 254 | [BST-ACC-0005](tasks-039-079.md#bst-acc-0005) | [RUN-091](execution.md#run-091) | Account repair | M03 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 255 | [BST-VAL-0012](tasks-314-351.md#bst-val-0012) | [RUN-092](execution.md#run-092) | Authentication proof, challenge and session regressions | M03 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 255 | [BST-VAL-0012](tasks-314-351.md#bst-val-0012) | [RUN-092](execution.md#run-092) | Authentication proof, challenge and session regressions | M03 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 256 | [BST-ANI-0008](tasks-080-119.md#bst-ani-0008) | [RUN-093](execution.md#run-093) | On-device anisette | M04 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 257 | [BST-IDN-0014](tasks-080-119.md#bst-idn-0014) | [RUN-094](execution.md#run-094) | Running signature diagnostics | M06 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 258 | [BST-PRV-0008](tasks-120-157.md#bst-prv-0008) | [RUN-095](execution.md#run-095) | Bundle identifier customization | M07 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |

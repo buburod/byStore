@@ -496683,6 +496683,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-val-0012-t02-p255-scoped-45d251113f6b": {
+      "kind": "execution",
+      "owner": "BST-VAL-0012",
+      "result": "PASS",
+      "revision": "b7b3436e33b0ed0c735a375adf2f084668123ee16b6a3c245c2d776e80917580",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0012",
+      "evidence_id": "BST-VAL-0012-T02-P255-SCOPED-45D251113F6B",
+      "method": "Executed the test-only host target from scripts/test_t02_host.py against the current byStore sources, pinned GSA and transitive local inputs, and the scoped Accounts test fixtures.",
+      "observation": "Current exact test scope passed. AuthenticationVectorsTests (4 passed), BSTACC0001Tests (12 passed), BSTACC0002Tests (9 passed), BSTACC0003Tests (15 passed), BSTACC0004Tests (11 passed), BSTACC0005Tests (12 passed), BSTACC0007Tests (11 passed), BSTACC0012Tests (13 passed), BSTVAL0012Tests (3 passed), T02ContractAcceptanceTests (3 passed). Both independent GSA profiles, malformed proof and KDF, proof cancellation, repeated challenge and repair, stored-token rejection, protected scope and cleanup, and cross-team callback rejection.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0012Tests.swift": "7925cb20379364e86845b6262b8d6355b312ebd75c36e7c0c40fa02a4f4bcaba",
+        "Tests/Integration/T02ContractAcceptanceTests.swift": "553daec112424b492730abd33dad50b5d2ec54f60843d53c7fcf4cf8111dd1a7",
+        "scripts/test_t02_host.py": "570a71cc1fda5e422f17520c0947d46de336be180ac0990de134f3363ec73834"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0012/T02",
+          "scope": "211341f1db6fc2c59dd007860166618f08347fd083f43e6b7494032515c7dbcd",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-val-0012-t03-p255-scoped-45d251113f6b": {
+      "kind": "execution",
+      "owner": "BST-VAL-0012",
+      "result": "PASS",
+      "revision": "b7b3436e33b0ed0c735a375adf2f084668123ee16b6a3c245c2d776e80917580",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0012",
+      "evidence_id": "BST-VAL-0012-T03-P255-SCOPED-45D251113F6B",
+      "method": "Executed the test-only host target from scripts/test_t02_host.py against the current byStore sources, pinned GSA and transitive local inputs, and the scoped Accounts test fixtures.",
+      "observation": "Current exact test scope passed. AuthenticationVectorsTests (4 passed), BSTACC0001Tests (12 passed), BSTACC0002Tests (9 passed), BSTACC0003Tests (15 passed), BSTACC0004Tests (11 passed), BSTACC0005Tests (12 passed), BSTACC0007Tests (11 passed), BSTACC0012Tests (13 passed), BSTVAL0012Tests (3 passed), T02ContractAcceptanceTests (3 passed). Both independent GSA profiles, malformed proof and KDF, proof cancellation, repeated challenge and repair, stored-token rejection, protected scope and cleanup, and cross-team callback rejection.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0012Tests.swift": "7925cb20379364e86845b6262b8d6355b312ebd75c36e7c0c40fa02a4f4bcaba",
+        "Tests/Integration/T02ContractAcceptanceTests.swift": "553daec112424b492730abd33dad50b5d2ec54f60843d53c7fcf4cf8111dd1a7",
+        "scripts/test_t02_host.py": "570a71cc1fda5e422f17520c0947d46de336be180ac0990de134f3363ec73834"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0012/T03",
+          "scope": "5263eda32e5a24e9ecfbb964977f322af5d3e84e330c73ccf93adf55618572be",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-val-0012-t15-p255-scoped-45d251113f6b": {
+      "kind": "execution",
+      "owner": "BST-VAL-0012",
+      "result": "PASS",
+      "revision": "b7b3436e33b0ed0c735a375adf2f084668123ee16b6a3c245c2d776e80917580",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0012",
+      "evidence_id": "BST-VAL-0012-T15-P255-SCOPED-45D251113F6B",
+      "method": "Executed the test-only host target from scripts/test_t02_host.py against the current byStore sources, pinned GSA and transitive local inputs, and the scoped Accounts test fixtures.",
+      "observation": "Current exact test scope passed. AuthenticationVectorsTests (4 passed), BSTACC0001Tests (12 passed), BSTACC0002Tests (9 passed), BSTACC0003Tests (15 passed), BSTACC0004Tests (11 passed), BSTACC0005Tests (12 passed), BSTACC0007Tests (11 passed), BSTACC0012Tests (13 passed), BSTVAL0012Tests (3 passed), T02ContractAcceptanceTests (3 passed). Both independent GSA profiles, malformed proof and KDF, proof cancellation, repeated challenge and repair, stored-token rejection, protected scope and cleanup, and cross-team callback rejection.",
+      "sha256": {
+        "Tests/Integration/BSTVAL0012Tests.swift": "7925cb20379364e86845b6262b8d6355b312ebd75c36e7c0c40fa02a4f4bcaba",
+        "Tests/Integration/T02ContractAcceptanceTests.swift": "553daec112424b492730abd33dad50b5d2ec54f60843d53c7fcf4cf8111dd1a7",
+        "scripts/test_t02_host.py": "570a71cc1fda5e422f17520c0947d46de336be180ac0990de134f3363ec73834"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0012/T15",
+          "scope": "58ba6adcd886b4e1443bf10ce20f586db6bb7d052841bc839e2be7f1920e7ede",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
