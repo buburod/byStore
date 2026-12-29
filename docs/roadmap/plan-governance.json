@@ -497134,6 +497134,60 @@
           "generation": 1
         }
       ]
+    },
+    "bst-wgt-0002-t14-p261-scoped-008e97caf2f0": {
+      "kind": "execution",
+      "owner": "BST-WGT-0002",
+      "result": "PASS",
+      "revision": "ff737d9cc4805bebeef8e00f5fb887e463d71ee0fad3f3b6fcd16f277bf05e3b",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0002",
+      "evidence_id": "BST-WGT-0002-T14-P261-SCOPED-008E97CAF2F0",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTWGT0002Tests (10 passed). Exact selection, missing or foreign selection, expiry/unknown/partial/stale results, unavailable configuration, scope change, minimum revision, initial and late cancellation, deadline, and redacted storage failure.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Widgets/AppDetailWidget.swift": "fe40e1579d4e9c5e57b3d0b31a072a79dbae3c3f4de53eb4c1a2f6d02ab1fb35",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/AppDetailWidget.swift": "9296b4f2f5030108b8dbaddf04c127e6a88d7b6b8a0648131c38c3a618c22784",
+        "Tests/Integration/BSTWGT0002Tests.swift": "ae3afcd5bdecd8e41a8fcf3ce1044c4da6370377e58d2ac2affef9a39d85bc32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0002/T14",
+          "scope": "50ea2df8feb2f431657f886dfcc0c66c380cd0b9cf8d41c97be6b844b96d1c1b",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-wgt-0002-t15-p261-scoped-008e97caf2f0": {
+      "kind": "execution",
+      "owner": "BST-WGT-0002",
+      "result": "PASS",
+      "revision": "ff737d9cc4805bebeef8e00f5fb887e463d71ee0fad3f3b6fcd16f277bf05e3b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-wgt-0002",
+      "evidence_id": "BST-WGT-0002-T15-P261-SCOPED-008E97CAF2F0",
+      "method": "Current macOS owner cases and preceding M17 persistence and WidgetShared cases. The approved app-hosted lane compiles the actual scoped extension configurations and executes the P20 rendering assertions.",
+      "observation": "Current exact test scope passed. BSTWGT0001Tests (11 passed), BSTWGT0002Tests (10 passed), BSTWGT0005Tests (18 passed), WorkspaceTests (1 passed). Exact selection, missing or foreign selection, expiry/unknown/partial/stale results, unavailable configuration, scope change, minimum revision, initial and late cancellation, deadline, and redacted storage failure.",
+      "sha256": {
+        "Extensions/ByStoreWidgets/Widgets/AppDetailWidget.swift": "fe40e1579d4e9c5e57b3d0b31a072a79dbae3c3f4de53eb4c1a2f6d02ab1fb35",
+        "Packages/ByStoreWorkflows/Sources/WidgetProjection/AppDetailWidget.swift": "9296b4f2f5030108b8dbaddf04c127e6a88d7b6b8a0648131c38c3a618c22784",
+        "Tests/Integration/BSTWGT0002Tests.swift": "ae3afcd5bdecd8e41a8fcf3ce1044c4da6370377e58d2ac2affef9a39d85bc32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-WGT-0002/T15",
+          "scope": "262b0e4fabdbfb22a9d55fc057d928d770d821bf4c9ef1047d5f107eb993126f",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
