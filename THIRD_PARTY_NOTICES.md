@@ -23,9 +23,8 @@ the selected product and channel.
 
 ## Project acknowledgements and separately delivered software
 
-byStore credits [SideStore](https://github.com/SideStore/SideStore),
-[AltStore](https://github.com/altstoreio/AltStore) and
-[AltSideStore](https://github.com/buburod/AltSideStore) for reference behavior and
+byStore credits [SideStore](https://github.com/SideStore/SideStore) and
+[AltStore](https://github.com/altstoreio/AltStore) for reference behavior and
 architecture. It also credits the maintainers of SideSign, Minimuxer and the
 CodeSignKit, GSACryptoKit and AnisetteKit libraries, and the AltSign and PyDunk work
 credited by SideSign. The exact audited revisions, file notices and unresolved
