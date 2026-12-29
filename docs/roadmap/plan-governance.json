@@ -486482,6 +486482,87 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dia-0006-t07-p239-scoped-b74be56b00d4": {
+      "kind": "execution",
+      "owner": "BST-DIA-0006",
+      "result": "PASS",
+      "revision": "9d0f273d67c69a1e42cc4646320456f183b3bacdb63506de89babe3565c0a8d6",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0006",
+      "evidence_id": "BST-DIA-0006-T07-P239-SCOPED-B74BE56B00D4",
+      "method": "Read-only comparison with the pinned storage, health and Storage Explorer reference. Original Workflows and Infrastructure code composes existing CON-M18, M17 and P19 types.",
+      "observation": "Current exact test scope passed. BSTDIA0006Tests (10 passed). Exact approved host and app-hosted Simulator tests for explorer, protected-file confinement and P19 repository integration.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/ConfinedExplorerAdapter.swift": "c36157767d19fab07a940675c1a6a926c7055ce4d60d46b695338b429ffaa49f",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerAndExport.swift": "f037599ad2fe82ad303bdc5a0ad3478b10558895d9a8fd35eef185fbbf8f9cab",
+        "Tests/Integration/BSTDIA0006Tests.swift": "875303f46cf482f76ff6c456c14d3fa2657ad35c3f7bb85d74ec50c1684a14a7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0006/T07",
+          "scope": "5b2199290899c559d95c8db5f4d7cfa9322b135df24c3d1670fdf280b481e622",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0006-t14-p239-scoped-b74be56b00d4": {
+      "kind": "execution",
+      "owner": "BST-DIA-0006",
+      "result": "PASS",
+      "revision": "9d0f273d67c69a1e42cc4646320456f183b3bacdb63506de89babe3565c0a8d6",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0006",
+      "evidence_id": "BST-DIA-0006-T14-P239-SCOPED-B74BE56B00D4",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTDIA0006Tests (10 passed). Exact approved host and app-hosted Simulator tests for explorer, protected-file confinement and P19 repository integration.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/ConfinedExplorerAdapter.swift": "c36157767d19fab07a940675c1a6a926c7055ce4d60d46b695338b429ffaa49f",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerAndExport.swift": "f037599ad2fe82ad303bdc5a0ad3478b10558895d9a8fd35eef185fbbf8f9cab",
+        "Tests/Integration/BSTDIA0006Tests.swift": "875303f46cf482f76ff6c456c14d3fa2657ad35c3f7bb85d74ec50c1684a14a7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0006/T14",
+          "scope": "971ba66dfdb410c15e81434cbfb6b711e5c9c6e8306607f3162e96b984faba0e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dia-0006-t15-p239-scoped-b74be56b00d4": {
+      "kind": "execution",
+      "owner": "BST-DIA-0006",
+      "result": "PASS",
+      "revision": "9d0f273d67c69a1e42cc4646320456f183b3bacdb63506de89babe3565c0a8d6",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-274-313.md#bst-dia-0006",
+      "evidence_id": "BST-DIA-0006-T15-P239-SCOPED-B74BE56B00D4",
+      "method": "Read-only comparison with the pinned storage, health and Storage Explorer reference. Original Workflows and Infrastructure code composes existing CON-M18, M17 and P19 types.",
+      "observation": "Current exact test scope passed. BSTDIA0006Tests (10 passed). Exact approved host and app-hosted Simulator tests for explorer, protected-file confinement and P19 repository integration.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/ConfinedExplorerAdapter.swift": "c36157767d19fab07a940675c1a6a926c7055ce4d60d46b695338b429ffaa49f",
+        "Packages/ByStoreWorkflows/Sources/Diagnostics/StorageExplorerAndExport.swift": "f037599ad2fe82ad303bdc5a0ad3478b10558895d9a8fd35eef185fbbf8f9cab",
+        "Tests/Integration/BSTDIA0006Tests.swift": "875303f46cf482f76ff6c456c14d3fa2657ad35c3f7bb85d74ec50c1684a14a7"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DIA-0006/T15",
+          "scope": "f36107e6efe4f94038fcaf7ac75bb2b3d21d9be108d2f3b56d7a60fc18647985",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
