@@ -75,7 +75,7 @@ struct PortalCertificateResponseProfile: Sendable {
     }
 }
 
-actor SideSignPortalAdapter: DeviceRegistrationPortal {
+actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
     private struct Collection: Sendable {
         let authority: PortalReadAuthority
         let revision: PortalSnapshotRevision
@@ -101,7 +101,12 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal {
     private let responseProfile: PortalCertificateResponseProfile?
     private let mutationAdmission: ScopedPortalMutationAdmission?
     private var collections: [PortalResourceKind: Collection] = [:]
-    private var started: [PortalResourceKind: UInt64] = [:]
+    private struct ListTicket: Equatable {
+        let scope: AccountTeamScope
+        let id = UUID()
+    }
+
+    private var started: [PortalResourceKind: ListTicket] = [:]
     private var revision: UInt64 = 0
 
     init(
@@ -150,8 +155,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal {
             return try page(query, from: collection)
         }
 
-        let (ticket, overflow) = (started[query.kind] ?? 0).addingReportingOverflow(1)
-        guard !overflow else { throw PortalTransportFailure.make(.unavailable, scope: query.scope.scope) }
+        let ticket = ListTicket(scope: query.scope)
         started[query.kind] = ticket
         let authority = try await validate(session, purpose: .portalRead, deadline: query.deadline)
         let listing = try await list(query.kind, authority: authority, deadline: query.deadline,
@@ -169,6 +173,45 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal {
         revision = next
         collections[query.kind] = collection
         return result
+    }
+
+    func requireCurrentProfileInventory(_ inventory: ManualProfilePortalCrud.Inventory, session: SessionLease,
+                                        deadline: MonotonicDeadline) async throws {
+        let authority = try await validate(session, purpose: .portalRead, deadline: deadline)
+        guard inventory.scope == session.scope, let current = collections[.profile],
+              current.authority == authority, current.revision == inventory.revision,
+              current.resources.count == inventory.profiles.count else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: session.scope.scope)
+        }
+    }
+
+    func downloadExistingProfile(_ profile: PortalProfileDescriptor, revision: PortalSnapshotRevision,
+                                 session: SessionLease, deadline: MonotonicDeadline) async throws -> ManualProfileDownload {
+        let scope = session.scope.scope
+        let authority = try await validate(session, purpose: .portalRead, deadline: deadline)
+        guard let teamID = session.scope.teamID, let uuid = profile.profileUUID,
+              let current = collections[.profile], current.authority == authority,
+              current.revision == revision, current.resources.contains(.profile(profile)) else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: scope)
+        }
+        let resourceID = profile.key.resourceID.rawValue
+        let request = try Self.classic(ClassicResource.manualProfileDownload.rawValue,
+            fields: ["provisioningProfileId": resourceID], team: teamID, deadline: deadline)
+        let reply = try await read(request, authority: authority, purpose: .portalRead)
+        let wire = try Self.decode(ManualProfileReply.self, reply: reply, classic: true)
+        try Self.validateStatus(wire, scope: scope)
+        guard let row = wire.provisioningProfile,
+              row.provisioningProfileId.map({ $0 == resourceID }) ?? true,
+              row.UUID.map({ Foundation.UUID(uuidString: $0) == uuid }) ?? true else {
+            throw PortalTransportFailure.make(.integrityFailure, scope: scope)
+        }
+        let candidate = try ManualProfileDownload(cms: row.encodedProfile, profile: profile,
+            revision: revision, scope: session.scope, deadline: deadline)
+        try await requireCurrent(authority, purpose: .portalRead, deadline: deadline)
+        guard collections[.profile]?.revision == revision else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: scope)
+        }
+        return candidate
     }
 
     func mutate(_ command: PortalCommand, session: SessionLease, effect: EffectIntent) async throws -> PortalReceipt {
@@ -192,9 +235,16 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal {
             throw PortalTransportFailure.make(.unavailable, scope: command.scope.scope)
         }
         let authority = try await validate(session, purpose: .portalMutation, deadline: effect.deadline)
-        return try await mutationAdmission.run(command, effect: effect, authority: authority, device: device) {
+        let receipt = try await mutationAdmission.run(command, effect: effect, authority: authority, device: device) {
             try await self.requireCurrent(authority, purpose: .portalMutation, deadline: effect.deadline)
         }
+        // A confirmed or uncertain profile effect invalidates this scope's read
+        // revision, including reads still waiting for a response.
+        if command.resourceKeys.contains(where: { $0.kind == .profile }) {
+            if started[.profile]?.scope == command.scope { started[.profile] = nil }
+            if collections[.profile]?.authority.lease.scope == command.scope { collections[.profile] = nil }
+        }
+        return receipt
     }
 
     func reconcile(_ intent: EffectIntent, session: SessionLease) async throws -> PortalObservation {
@@ -505,6 +555,7 @@ private enum ClassicResource: String, CaseIterable {
     case appIDs = "ios/listAppIds.action"
     case groups = "ios/listApplicationGroups.action"
     case profiles = "ios/listProvisioningProfiles.action"
+    case manualProfileDownload = "ios/downloadProvisioningProfile.action"
 
     init?(_ kind: PortalResourceKind) {
         switch kind {
@@ -762,6 +813,19 @@ extension SideSignPortalAdapter {
                 bundleIdentifier: PortalBundleIdentifier(rawValue: identifier), displayName: PortalDisplayName(rawValue: name),
                 capabilities: capabilities, appGroupKeys: [], version: .unversioned))
         }
+    }
+
+    private struct ManualProfileReply: Decodable, ListEnvelope {
+        struct Row: Decodable {
+            let provisioningProfileId: String?
+            let UUID: String?
+            let encodedProfile: Data
+        }
+
+        let resultCode: Int?
+        let errors: [WireError]?
+        let provisioningProfile: Row?
+        var nextLink: String? { nil }
     }
 
     private struct Profiles: Decodable, ListEnvelope {
