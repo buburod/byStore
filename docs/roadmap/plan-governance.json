@@ -569172,6 +569172,84 @@
           "generation": 46
         }
       ]
+    },
+    "bst-art-0018-t05-p298-scoped-c72143b24a16": {
+      "kind": "execution",
+      "owner": "BST-ART-0018",
+      "result": "PASS",
+      "revision": "f3225fde608f49e4dcd41532cc6de787a799637eb919b5a0d3b7e1936c291d9c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0018",
+      "evidence_id": "BST-ART-0018-T05-P298-SCOPED-C72143B24A16",
+      "method": "Executed the scoped macOS XCTest cases using the existing protected store, selected archive engine, typed M08 writer boundaries and locally verified synthetic artifacts.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed). Verified throwing writer close, reopened ZIP member structure, selected engine CRC checks, ZIP32 limit and ZIP64 admission, and the separate app-directory transfer.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "0402780424f4e1d7e833e22d992d73692039e5bcb9cd748ec90948ec1c973acf",
+        "Tests/Integration/BSTART0018Tests.swift": "1f70c5c9f8346354723fd652e8ba851ec88d1e69e3d986a9640ee1206828b2cd"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0018/T05",
+          "scope": "1ff24d3262a93ce5dfce12a841090b2f6e26b7b1cf63feaa00325f18c9e4b187",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0018-t06-p298-scoped-c72143b24a16": {
+      "kind": "execution",
+      "owner": "BST-ART-0018",
+      "result": "PASS",
+      "revision": "f3225fde608f49e4dcd41532cc6de787a799637eb919b5a0d3b7e1936c291d9c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0018",
+      "evidence_id": "BST-ART-0018-T06-P298-SCOPED-C72143B24A16",
+      "method": "Executed the scoped macOS XCTest cases using the existing protected store, selected archive engine, typed M08 writer boundaries and locally verified synthetic artifacts.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed). Read exact closed signed artifact bytes before promotion and retained the original signature policy, scoped generation and manifest evidence.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "0402780424f4e1d7e833e22d992d73692039e5bcb9cd748ec90948ec1c973acf",
+        "Tests/Integration/BSTART0018Tests.swift": "1f70c5c9f8346354723fd652e8ba851ec88d1e69e3d986a9640ee1206828b2cd"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0018/T06",
+          "scope": "f4d544c7b1abfe08461b677a5d611ba1c4a6938f4170dba6da0cb50641ff2561",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0018-t15-p298-scoped-c72143b24a16": {
+      "kind": "execution",
+      "owner": "BST-ART-0018",
+      "result": "PASS",
+      "revision": "f3225fde608f49e4dcd41532cc6de787a799637eb919b5a0d3b7e1936c291d9c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0018",
+      "evidence_id": "BST-ART-0018-T15-P298-SCOPED-C72143B24A16",
+      "method": "Executed the scoped macOS XCTest cases using the existing protected store, selected archive engine, typed M08 writer boundaries and locally verified synthetic artifacts.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed). Verified protected staging, original bytes, explicit recipient handoff, cancellation, stale context, disk full and durable promotion reconciliation with synthetic fixtures.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "0402780424f4e1d7e833e22d992d73692039e5bcb9cd748ec90948ec1c973acf",
+        "Tests/Integration/BSTART0018Tests.swift": "1f70c5c9f8346354723fd652e8ba851ec88d1e69e3d986a9640ee1206828b2cd"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0018/T15",
+          "scope": "63f99d021eedbeae541522a82f9effced8396b1629128f957e3c482592e77296",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
