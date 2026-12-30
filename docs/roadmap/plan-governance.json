@@ -551228,6 +551228,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-prv-0006-t04-p291-scoped-6451054c4dec": {
+      "kind": "execution",
+      "owner": "BST-PRV-0006",
+      "result": "PASS",
+      "revision": "7fb1ad880686c087255335a21d3c67288264436707d34b788ff30f2df040213d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0006",
+      "evidence_id": "BST-PRV-0006-T04-P291-SCOPED-6451054C4DEC",
+      "method": "Executed the pinned host provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0001Tests (9 passed), BSTPRV0005Tests (14 passed), BSTPRV0006Tests (9 passed), BSTPRV0010Tests (13 passed). Verified exact profile, team, device, certificate, target and signed entitlement compatibility. Tested protected import and independent reopen. Verified separate typed reasons for each ineligible target choice.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/ManualProfileAssignment.swift": "137eedf84139da2a25d22da666b0ddb8243b0dfe990a6f98a916bfaaa18df70d",
+        "Tests/Integration/BSTPRV0006Tests.swift": "8c78d4cdcbbd56b3b5c8bac75234c5a1fb5cc6bb78cfee10cfa0d60b65ca2d83"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0006/T04",
+          "scope": "dc415e94d64bd0c213f1b3da9e48ac35f545f7fbd8ba94cdbde677680826b641",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0006-t06-p291-scoped-6451054c4dec": {
+      "kind": "execution",
+      "owner": "BST-PRV-0006",
+      "result": "PASS",
+      "revision": "7fb1ad880686c087255335a21d3c67288264436707d34b788ff30f2df040213d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0006",
+      "evidence_id": "BST-PRV-0006-T06-P291-SCOPED-6451054C4DEC",
+      "method": "Executed the pinned host provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0001Tests (9 passed), BSTPRV0005Tests (14 passed), BSTPRV0006Tests (9 passed), BSTPRV0010Tests (13 passed). Verified bounded deterministic listing, explicit target-scoped edit and removal, rejection before writing, cancellation, input and plan deadlines, and protected diagnostics.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/ManualProfileAssignment.swift": "137eedf84139da2a25d22da666b0ddb8243b0dfe990a6f98a916bfaaa18df70d",
+        "Tests/Integration/BSTPRV0006Tests.swift": "8c78d4cdcbbd56b3b5c8bac75234c5a1fb5cc6bb78cfee10cfa0d60b65ca2d83"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0006/T06",
+          "scope": "0ec14100f10b4f230a91cd9c0fa59565246e3fa02eefbbaf1780e3545d4529e1",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0006-t09-p291-scoped-6451054c4dec": {
+      "kind": "execution",
+      "owner": "BST-PRV-0006",
+      "result": "PASS",
+      "revision": "7fb1ad880686c087255335a21d3c67288264436707d34b788ff30f2df040213d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0006",
+      "evidence_id": "BST-PRV-0006-T09-P291-SCOPED-6451054C4DEC",
+      "method": "Executed the pinned host provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0001Tests (9 passed), BSTPRV0005Tests (14 passed), BSTPRV0006Tests (9 passed), BSTPRV0010Tests (13 passed). Verified stale CAS refusal, last-good state on rejection, separate extension choices, exact readback, and retained reconciliation context for an unknown result.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/ManualProfileAssignment.swift": "137eedf84139da2a25d22da666b0ddb8243b0dfe990a6f98a916bfaaa18df70d",
+        "Tests/Integration/BSTPRV0006Tests.swift": "8c78d4cdcbbd56b3b5c8bac75234c5a1fb5cc6bb78cfee10cfa0d60b65ca2d83"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0006/T09",
+          "scope": "af47251325f8ab414297ee88f0743afa2fba4d8cb6adf9ffdd9a45de94ec0898",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
