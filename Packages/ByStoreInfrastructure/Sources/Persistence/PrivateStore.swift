@@ -23181,6 +23181,19 @@ extension PrivateStore {
                             throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
                         }
                     }
+                    if claim.route == .addAppID {
+                        guard let normalized = claim.normalizedAppIDTarget, claim.protectedTargets.contains(normalized) else {
+                            throw PortalTransportFailure.make(.invalidInput, scope: claim.scope)
+                        }
+                        // Older unresolved creates cannot prove that their case-sensitive key
+                        // differs from the requested App ID. Exact receipt replay remains available.
+                        guard !rows.portalMutationRecords.values.contains(where: {
+                            $0.claim.route == .addAppID && $0.claim.normalizedAppIDTarget == nil && $0.status.retainsTargets
+                                && $0.claim.scope.accountID == claim.scope.accountID && $0.claim.scope.teamID == claim.scope.teamID
+                        }) else {
+                            throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
+                        }
+                    }
                     try session.validate(scope: session.scope, purpose: .portalMutation, at: clock.now())
                     try Self.checkPortalCertificateDeadline(deadline, cancellation: cancellation, clock: clock,
                                                              scope: claim.scope)

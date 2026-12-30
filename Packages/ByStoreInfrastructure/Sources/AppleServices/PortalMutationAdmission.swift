@@ -168,6 +168,7 @@ struct PortalMutationClaim: Codable, Equatable, Sendable, CustomStringConvertibl
     let route: SideSignPortalMutationRoute
     var registration: PortalRegistrationBinding? = nil
     var normalizedDeviceTarget: ByStoreDomain.SHA256Digest? = nil
+    var normalizedAppIDTarget: ByStoreDomain.SHA256Digest? = nil
 
     var key: String {
         Self.journalKey(scope: scope, effect: effectID)
@@ -219,6 +220,7 @@ struct PortalMutationJournalRecord: Codable, Sendable, CustomStringConvertible, 
               claim.protectedTargets.count <= 8_500,
               claim.registration.map({ claim.route == .addDevice && $0.isBound(to: scope) }) ?? true,
               claim.normalizedDeviceTarget.map({ claim.route == .addDevice && claim.protectedTargets.contains($0) }) ?? true,
+              claim.normalizedAppIDTarget.map({ claim.route == .addAppID && claim.protectedTargets.contains($0) }) ?? true,
               claim.protectedTargets == Array(Set(claim.protectedTargets)).sorted(by: { $0.hex < $1.hex }),
               recordedAt.timeIntervalSince1970.isFinite, results.count <= 2,
               Set(results.map(\.key)).count == results.count,
@@ -346,13 +348,25 @@ struct ScopedPortalMutationAdmission: Sendable {
         } else {
             normalizedDeviceTarget = nil
         }
+        let normalizedAppIDTarget: ByStoreDomain.SHA256Digest?
+        if case .registerAppID(let key, let identifier, _, _) = command.mutation {
+            // The namespace belongs to the account/team, even when the caller's scope is narrower.
+            let teamScope = try Scope(installationID: scope.installationID, accountID: key.accountTeam.accountID,
+                                      teamID: key.accountTeam.appleTeamID)
+            normalizedAppIDTarget = try PortalMutationClaim.targetDigest(
+                ["bundle-identifier-insensitive", identifier.rawValue.lowercased()], scope: teamScope)
+        } else {
+            normalizedAppIDTarget = nil
+        }
         var targets = try protectedTargets(command, prior: original)
         if let normalizedDeviceTarget { targets.insert(normalizedDeviceTarget) }
+        if let normalizedAppIDTarget { targets.insert(normalizedAppIDTarget) }
         let claim = PortalMutationClaim(operation: command.operation, effectID: command.effectID, scope: scope,
             generations: effect.generations, consentID: question.id, previousState: prior, desiredState: command.desiredStateDigest,
             commandDigest: commandDigest, planRevision: effect.planVersion.revision, planDigest: effect.planVersion.digest,
             protectedTargets: targets.sorted { $0.hex < $1.hex },
-            route: request.route, registration: registration, normalizedDeviceTarget: normalizedDeviceTarget)
+            route: request.route, registration: registration, normalizedDeviceTarget: normalizedDeviceTarget,
+            normalizedAppIDTarget: normalizedAppIDTarget)
         let groupRemoval: PortalResourceKey?
         if case .removeAppGroup(let key) = command.mutation {
             groupRemoval = key

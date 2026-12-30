@@ -127,7 +127,9 @@ enum SideSignPortalMutations {
                 throw PortalTransportFailure.make(.invalidInput, scope: scope)
             }
             guard !facts.resources.values.contains(where: {
-                if case .appID(let app) = $0 { return app.bundleIdentifier == bundleID }
+                if case .appID(let app) = $0 {
+                    return app.bundleIdentifier.rawValue.caseInsensitiveCompare(bundleID.rawValue) == .orderedSame
+                }
                 return false
             }) else { throw PortalTransportFailure.make(.staleGeneration, scope: scope) }
             guard capabilities.isEmpty else {
