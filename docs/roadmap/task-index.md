@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 70 DRAFT, 32 READY, 0 IN_PROGRESS, 292 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 70 DRAFT, 31 READY, 0 IN_PROGRESS, 293 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 40 NOT_RUN, 0 IN_PROGRESS, 59 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 59.
+Validation totals are 39 NOT_RUN, 0 IN_PROGRESS, 60 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 60.
 
-42 committed historical positions. 32 tasks are READY. 32 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 31 tasks are READY. 31 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -352,7 +352,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 294 | [BST-POR-0006](tasks-080-119.md#bst-por-0006) | [RUN-121](execution.md#run-121) | Manual developer-device CRUD | M05 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 295 | [BST-ART-0017](tasks-120-157.md#bst-art-0017) | [RUN-122](execution.md#run-122) | Local signing and nested code | M08 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 296 | [BST-VAL-0014](tasks-314-351.md#bst-val-0014) | [RUN-123](execution.md#run-123) | Identity, protected transfer and profile regressions | M06 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
-| 297 | [BST-VAL-0016](tasks-314-351.md#bst-val-0016) | [RUN-123](execution.md#run-123) | Independent signing equivalence corpus | M08 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 297 | [BST-VAL-0016](tasks-314-351.md#bst-val-0016) | [RUN-123](execution.md#run-123) | Independent signing equivalence corpus | M08 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 298 | [BST-ART-0018](tasks-120-157.md#bst-art-0018) | [RUN-124](execution.md#run-124) | IPA repackaging and export | M08 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 299 | [BST-ART-0021](tasks-120-157.md#bst-art-0021) | [RUN-125](execution.md#run-125) | Cache item export and sharing | M08 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 300 | [BST-VAL-0015](tasks-314-351.md#bst-val-0015) | [RUN-126](execution.md#run-126) | Archive, acquisition and path-confinement regressions | M08 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | WAITING | N/A | N/A |
