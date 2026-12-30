@@ -2372,6 +2372,9 @@ private struct P18FunctionalCleanupFixture {
             throw P18FixtureError.storeUnavailable
         }
         let resource = try RecoveryResource(partition: partition, reference: .file(protectedFile))
+        #if os(macOS)
+        try await p18AwaitStableFixture(under: physicalFileRoot)
+        #endif
         let fixture = try await build(
             root: root, storeRoot: storeRoot, installation: installation, scope: scope,
             partition: partition, resource: resource, vault: nil, protectedFiles: protectedFiles,
@@ -2665,8 +2668,8 @@ private func p18AwaitStableFixture(under root: URL) async throws {
     // Foundation can finish applying backup exclusion after returning from the setter.
     // Wait for a continuous quiet period before taking the exact mutation-detection snapshot.
     let clock = ContinuousClock()
-    let deadline = clock.now + .seconds(5)
-    let quietPeriod: Duration = .seconds(1)
+    let deadline = clock.now + .seconds(10)
+    let quietPeriod: Duration = .seconds(3)
     var previous = try p18FilesystemSnapshot(under: root)
     var stableSince = clock.now
     while clock.now < deadline {

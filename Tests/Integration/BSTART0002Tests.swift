@@ -396,7 +396,7 @@ final class BSTART0002Tests: XCTestCase {
     }
 }
 
-private struct ArchiveIsolationFixture: Sendable {
+struct ArchiveIsolationFixture: Sendable {
     typealias Input = (lease: ProtectedFileReadLease, job: ArtifactLease, authorization: FileScope, stageAuthorization: FileScope)
     let fixture: ArtifactRepositoryFixture
     let parent: URL
@@ -435,7 +435,7 @@ private struct ArchiveIsolationFixture: Sendable {
     }
 }
 
-private struct TestZIPMember: Sendable {
+struct TestZIPMember: Sendable {
     let path: String
     let plain: Data
     let compressed: Data
@@ -465,7 +465,7 @@ private struct TestZIPMember: Sendable {
     }
 }
 
-private enum TestZIP {
+enum TestZIP {
     static func make(_ input: [TestZIPMember], zip64: Bool = false, descriptor: Bool = false) -> Data {
         var output = Data()
         var central = Data()

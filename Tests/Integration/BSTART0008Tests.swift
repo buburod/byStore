@@ -10,7 +10,7 @@ import ZIPFoundation
 @MainActor
 final class BSTART0008Tests: XCTestCase {
     func testRemoteIPACommitsExactOriginalAndReusesVerifiedBytes() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let bytes = try makeIPA()
         let url = FixtureHTTP.response(bytes)
@@ -36,7 +36,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testScopedLocalIPAUsesExactSelectionAndReleasesGrant() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let bytes = try makeIPA()
         try bytes.write(to: rig.selection)
@@ -51,7 +51,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testAppDirectoryCapturesTreeAndLinkAsInertEntry() async throws {
-        let rig = try await AcquisitionFixture.make(directory: true)
+        let rig = try await ArtifactDownloadFixture.make(directory: true)
         defer { rig.cleanup() }
         try FileManager.default.createDirectory(at: rig.selection, withIntermediateDirectories: false)
         try plist().write(to: rig.selection.appendingPathComponent("Info.plist"))
@@ -75,7 +75,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testUnrecognizedArchiveAndWrongDigestPreserveLastGood() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let bytes = try makeIPA()
         try bytes.write(to: rig.selection)
@@ -101,7 +101,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testDeniedFileScopeDoesNotReadOrPublish() async throws {
-        let rig = try await AcquisitionFixture.make(authorized: false)
+        let rig = try await ArtifactDownloadFixture.make(authorized: false)
         defer { rig.cleanup() }
         let input = try rig.input(.localSelection(rig.selectionID))
         let revision = try await rig.revision()
@@ -115,7 +115,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testInterruptedDownloadNeverCommitsOrAutomaticallyStartsAnotherRequest() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let bytes = try makeIPA()
         let url = FixtureHTTP.response(bytes, interrupt: true)
@@ -132,7 +132,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testBoundedResponseAndUnconsentedHTTPHaveNoPublication() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let bytes = try makeIPA()
         let url = FixtureHTTP.response(bytes, includeLength: false)
@@ -153,7 +153,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testRedirectPolicyAdmitsOneHTTPSHopAndBlocksDowngrade() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let source = URL(string: "https://private-sentinel.invalid/original")!
         let input = try rig.input(.remote(source))
@@ -185,7 +185,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testStaleGenerationAndExpiredDeadlineCannotEnterFileCapture() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let input = try rig.input(.localSelection(rig.selectionID))
         let revision = try await rig.revision()
@@ -203,7 +203,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testCancellationAfterSelectionReturnsNeverOpensTheGrant() async throws {
-        let rig = try await AcquisitionFixture.make()
+        let rig = try await ArtifactDownloadFixture.make()
         defer { rig.cleanup() }
         let entered = AcquisitionFixtureGate()
         let workflow = rig.workflow(resolve: { _, _, _, _ in
@@ -232,7 +232,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 
     func testFileWriteFailureDoesNotPublishAndCommitUncertaintyKeepsOriginalContext() async throws {
-        let blocked = try await AcquisitionFixture.make(fileFault: { $0 == .write ? ENOSPC : nil })
+        let blocked = try await ArtifactDownloadFixture.make(fileFault: { $0 == .write ? ENOSPC : nil })
         defer { blocked.cleanup() }
         let bytes = try makeIPA()
         try bytes.write(to: blocked.selection)
@@ -248,7 +248,7 @@ final class BSTART0008Tests: XCTestCase {
         let unchanged = try await blocked.revision()
         XCTAssertEqual(unchanged, prior)
 
-        let interrupted = try await AcquisitionFixture.make(storeFault: .unknownBeforeSave)
+        let interrupted = try await ArtifactDownloadFixture.make(storeFault: .unknownBeforeSave)
         defer { interrupted.cleanup() }
         try bytes.write(to: interrupted.selection)
         let input = try interrupted.input(.localSelection(interrupted.selectionID))
@@ -287,7 +287,7 @@ final class BSTART0008Tests: XCTestCase {
     }
 }
 
-private struct AcquisitionFixture: Sendable {
+struct ArtifactDownloadFixture: Sendable {
     let root: URL
     let selection: URL
     let selectionID = UUID()
@@ -296,7 +296,7 @@ private struct AcquisitionFixture: Sendable {
     let rootID = UUID()
     let clock = ArtifactRepositoryClock()
     let sources = ArtifactAcquisitionSources()
-    let grant: FixtureGrant
+    fileprivate let grant: FixtureGrant
     let schema: StoreSchema
     let store: PrivateStore
     let files: ProtectedFileStore
@@ -328,6 +328,10 @@ private struct AcquisitionFixture: Sendable {
         let result = try Self(directory: directory, authorized: authorized, fileFault: fileFault, storeFault: storeFault)
         guard case .ready = try await result.store.open(result.schema) else { throw CocoaError(.fileReadCorruptFile) }
         return result
+    }
+
+    static func archive(executable: String = "inert fixture file") throws -> Data {
+        try makeIPA(executable: executable)
     }
 
     func revision() async throws -> StoreRevision { try await store.revision(for: scope, generations: generations) }
@@ -393,9 +397,9 @@ private func plist() throws -> Data {
     ], format: .binary, options: 0)
 }
 
-private func makeIPA() throws -> Data {
+private func makeIPA(executable: String = "inert fixture file") throws -> Data {
     let archive = try Archive(accessMode: .create)
-    for (name, data) in [("Info.plist", try plist()), ("Demo", Data("inert fixture file".utf8))] {
+    for (name, data) in [("Info.plist", try plist()), ("Demo", Data(executable.utf8))] {
         try archive.addEntry(with: "Payload/Demo.app/" + name, type: .file, uncompressedSize: Int64(data.count)) {
             offset, length in data.subdata(in: Int(offset)..<(Int(offset) + length))
         }
@@ -450,7 +454,7 @@ private actor AcquisitionFixtureGate {
     }
 }
 
-private final class FixtureHTTP: URLProtocol, @unchecked Sendable {
+final class FixtureHTTP: URLProtocol, @unchecked Sendable {
     private struct Reply {
         let bytes: Data
         let interrupt: Bool
