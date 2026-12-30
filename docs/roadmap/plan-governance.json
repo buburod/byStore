@@ -551150,6 +551150,84 @@
           "generation": 2
         }
       ]
+    },
+    "bst-prv-0005-t04-p290-scoped-22c2de975537": {
+      "kind": "execution",
+      "owner": "BST-PRV-0005",
+      "result": "PASS",
+      "revision": "01adc9e0dd78031870d17370d45045841296857534825fdaf8cbf22e2cb7bcf3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0005",
+      "evidence_id": "BST-PRV-0005-T04-P290-SCOPED-22C2DE975537",
+      "method": "Executed the current macOS provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0005Tests (14 passed). Verified explicit reuse with independent per-target authorization, selectors, scope, certificate and device bindings, protected file ownership and mismatch refusal before submission.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "ed40a7e67de1717f476e2cc6f5799f2046e8d36b62c5dbc172c6d14fbadfdbe8",
+        "Tests/Integration/BSTPRV0005Tests.swift": "e1d9b7051ddf3667b7a4f9be0ec40ffa9284faf3da9bfef350828c72ace1aa04"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0005/T04",
+          "scope": "b30d13302016a3fadf33f640b387105cc4deacf65d233d23b42bab9eae781897",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0005-t06-p290-scoped-22c2de975537": {
+      "kind": "execution",
+      "owner": "BST-PRV-0005",
+      "result": "PASS",
+      "revision": "01adc9e0dd78031870d17370d45045841296857534825fdaf8cbf22e2cb7bcf3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0005",
+      "evidence_id": "BST-PRV-0005-T06-P290-SCOPED-22C2DE975537",
+      "method": "Executed the current macOS provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0005Tests (14 passed). Verified deterministic path mapping, bounded selected resources, scoped M05 generation and M17 file and draft binding, cancellation, deadline and redacted failures. The same 14 focused cases passed on the approved Simulator.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "ed40a7e67de1717f476e2cc6f5799f2046e8d36b62c5dbc172c6d14fbadfdbe8",
+        "Tests/Integration/BSTPRV0005Tests.swift": "e1d9b7051ddf3667b7a4f9be0ec40ffa9284faf3da9bfef350828c72ace1aa04"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0005/T06",
+          "scope": "0a9288b1e2429e05cfe5093a070e7fc268e71cd2e8f0901efeaa04dbfe3ffde9",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0005-t09-p290-scoped-22c2de975537": {
+      "kind": "execution",
+      "owner": "BST-PRV-0005",
+      "result": "PASS",
+      "revision": "01adc9e0dd78031870d17370d45045841296857534825fdaf8cbf22e2cb7bcf3",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0005",
+      "evidence_id": "BST-PRV-0005-T09-P290-SCOPED-22C2DE975537",
+      "method": "Executed the current macOS provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0005Tests (14 passed). Verified profile renewal preserves the exact installed signer and target paths. Full resign uses an explicit artifact-stage plan. Verified typed partial and unknown effect receipts, independent readback and preservation across reopen.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "ed40a7e67de1717f476e2cc6f5799f2046e8d36b62c5dbc172c6d14fbadfdbe8",
+        "Tests/Integration/BSTPRV0005Tests.swift": "e1d9b7051ddf3667b7a4f9be0ec40ffa9284faf3da9bfef350828c72ace1aa04"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0005/T09",
+          "scope": "2ed1b7eb3416591f77d567a3902078212422a0e4893b3221a79e5a677853726a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
