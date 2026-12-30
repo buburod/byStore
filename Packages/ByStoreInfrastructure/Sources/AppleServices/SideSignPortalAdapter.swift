@@ -81,10 +81,12 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
         let revision: PortalSnapshotRevision
         let fetchedAt: Date
         let resources: [PortalResource]
+        let appIdExpirations: [PortalResourceKey: Date]
     }
 
     private struct Listing: Sendable {
         let resources: [PortalResource]
+        let appIdExpirations: [PortalResourceKey: Date]
         let certificateRows: [PortalCertificateListRow]
         let digest: ByStoreDomain.SHA256Digest
         let requestID: RequestID
@@ -168,11 +170,33 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
             throw PortalTransportFailure.make(.unavailable, scope: query.scope.scope)
         }
         let collection = Collection(authority: authority, revision: try PortalSnapshotRevision(rawValue: next),
-            fetchedAt: listing.fetchedAt, resources: listing.resources)
+            fetchedAt: listing.fetchedAt, resources: listing.resources, appIdExpirations: listing.appIdExpirations)
         let result = try page(query, from: collection)
         revision = next
         collections[query.kind] = collection
         return result
+    }
+
+    func manualAppIdInventory(_ session: SessionLease, deadline: MonotonicDeadline) async throws
+    -> ManualAppIdManagement.Inventory {
+        let scope = session.scope
+        let query = try PortalQuery(scope: scope, kind: .appID, page: PortalPageRequest(), deadline: deadline)
+        let first = try await resources(query, session: session)
+        let authority = try await validate(session, purpose: .portalRead, deadline: deadline)
+        guard let current = collections[.appID], current.authority == authority,
+              current.revision == first.revision else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: scope.scope)
+        }
+        let items = try current.resources.map { resource in
+            guard case .appID(let descriptor) = resource else {
+                throw PortalTransportFailure.make(.integrityFailure, scope: scope.scope)
+            }
+            return ManualAppIdManagement.Inventory.Item(descriptor: descriptor,
+                expiresAt: current.appIdExpirations[descriptor.key])
+        }
+        try checkpoint(deadline: deadline, scope: scope.scope)
+        return ManualAppIdManagement.Inventory(scope: scope, revision: first.revision,
+                                              observedAt: current.fetchedAt, items: items)
     }
 
     func requireCurrentProfileInventory(_ inventory: ManualProfilePortalCrud.Inventory, session: SessionLease,
@@ -238,11 +262,14 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
         let receipt = try await mutationAdmission.run(command, effect: effect, authority: authority, device: device) {
             try await self.requireCurrent(authority, purpose: .portalMutation, deadline: effect.deadline)
         }
-        // A confirmed or uncertain profile effect invalidates this scope's read
-        // revision, including reads still waiting for a response.
-        if command.resourceKeys.contains(where: { $0.kind == .profile }) {
-            if started[.profile]?.scope == command.scope { started[.profile] = nil }
-            if collections[.profile]?.authority.lease.scope == command.scope { collections[.profile] = nil }
+        // A confirmed or uncertain App ID or profile effect invalidates the
+        // affected scope's inventory, including in-flight observations.
+        for key in command.resourceKeys {
+            guard let kind = PortalResourceKind(rawValue: key.kind.rawValue), kind == .profile || kind == .appID else {
+                continue
+            }
+            if started[kind]?.scope == command.scope { started[kind] = nil }
+            if collections[kind]?.authority.lease.scope == command.scope { collections[kind] = nil }
         }
         return receipt
     }
@@ -368,6 +395,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
         let completedAt = clock.now()
         let resources: [PortalResource]
         var certificateRows: [PortalCertificateListRow] = []
+        var appIdExpirations: [PortalResourceKey: Date] = [:]
         switch kind {
         case .device:
             let wire = try Self.decode(Devices.self, reply: reply, classic: true)
@@ -396,6 +424,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
                 }
                 try checkpoint(deadline: deadline, scope: scope.scope)
                 decoded.append(try row.resource(key, id: id))
+                appIdExpirations[key] = row.expirationDate?.value
             }
             let identifiers = decoded.compactMap { resource -> PortalAppIDRecordID? in
                 guard case .appID(let appID) = resource else { return nil }
@@ -443,7 +472,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
             throw PortalTransportFailure.make(.integrityFailure, scope: scope.scope)
         }
         try await requireCurrent(authority, purpose: purpose, deadline: deadline)
-        return Listing(resources: resources, certificateRows: certificateRows,
+        return Listing(resources: resources, appIdExpirations: appIdExpirations, certificateRows: certificateRows,
             digest: try ByStoreDomain.SHA256Digest(bytes: Data(SHA256.hash(data: reply.body))),
             requestID: reply.requestID, startedAt: startedAt, completedAt: completedAt, fetchedAt: wallTime())
     }
@@ -797,6 +826,7 @@ extension SideSignPortalAdapter {
         let identifier: String
         let name: String
         let features: [String: Feature]?
+        let expirationDate: WireDate?
         func resource(_ key: PortalResourceKey, id: PortalAppIDRecordID) throws -> PortalResource {
             guard features.map({ $0.count <= 128 }) ?? true else {
                 throw PortalTransportFailure.make(.integrityFailure)

@@ -99,6 +99,16 @@ struct PortalMutationDisclosure: Sendable, CustomStringConvertible, CustomDebugS
     let command: PortalCommand
     let route: SideSignPortalMutationRoute
     let dependents: Set<PortalResourceKey>
+    let program: AppleDeveloperProgram
+
+    var appIdDeletionImpact: ManualAppIdManagement.DeletionImpact? {
+        guard route == .deleteAppID else { return nil }
+        switch program {
+        case .free: return .freeAccountReservation
+        case .paid: return .paidAccountRemoval
+        case .unknown: return nil
+        }
+    }
 
     var requiresDestructiveConsent: Bool { route.requiresDestructiveConsent }
     var description: String { "PortalMutationDisclosure(<redacted>)" }
@@ -305,7 +315,7 @@ struct ScopedPortalMutationAdmission: Sendable {
         let question = try DecisionRequest(id: DecisionID(rawValue: UUID()), operationID: effect.operationID,
             attemptID: effect.attemptID, generations: effect.generations, deadline: effect.deadline, choices: [.approve, .reject])
         let answer = try await exchange.consent(PortalMutationDisclosure(decision: question, command: command,
-            route: request.route, dependents: original.dependentKeys))
+            route: request.route, dependents: original.dependentKeys, program: authority.program))
         try await requireCurrent()
         let decisionContext = DecisionValidationContext(operationID: effect.operationID, attemptID: effect.attemptID,
                                                        generations: effect.generations, consumedRequestIDs: [])
