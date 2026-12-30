@@ -114,6 +114,8 @@
 		B1B1A0000000000000000008 /* BSTPST0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B1A0000000000000000009 /* BSTPST0001Tests.swift */; };
 		D00100000000000000000001 /* BSTIDN0001Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00100000000000000000002 /* BSTIDN0001Tests.swift */; };
 		F09A00000000000000000001 /* BSTIDN0009Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09A00000000000000000002 /* BSTIDN0009Tests.swift */; };
+		F29600000000000000000001 /* T04ContractAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F29600000000000000000002 /* T04ContractAcceptanceTests.swift */; };
+		F29600000000000000000003 /* BSTVAL0014Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F29600000000000000000004 /* BSTVAL0014Tests.swift */; };
 		F00200000000000000000001 /* BSTIDN0002SimulatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00200000000000000000002 /* BSTIDN0002SimulatorTests.swift */; };
 		F01000000000000000000001 /* BSTIDN0010Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000002 /* BSTIDN0010Tests.swift */; };
 		F01100000000000000000001 /* BSTIDN0011Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01100000000000000000002 /* BSTIDN0011Tests.swift */; };
@@ -335,6 +337,8 @@
 		B1B1A0000000000000000009 /* BSTPST0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTPST0001Tests.swift; sourceTree = "<group>"; };
 		D00100000000000000000002 /* BSTIDN0001Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTIDN0001Tests.swift; sourceTree = "<group>"; };
 		F09A00000000000000000002 /* BSTIDN0009Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTIDN0009Tests.swift; sourceTree = "<group>"; };
+		F29600000000000000000002 /* T04ContractAcceptanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = T04ContractAcceptanceTests.swift; sourceTree = "<group>"; };
+		F29600000000000000000004 /* BSTVAL0014Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0014Tests.swift; sourceTree = "<group>"; };
 		F00200000000000000000002 /* BSTIDN0002SimulatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTIDN0002SimulatorTests.swift; sourceTree = "<group>"; };
 		F01000000000000000000002 /* BSTIDN0010Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTIDN0010Tests.swift; sourceTree = "<group>"; };
 		F01100000000000000000002 /* BSTIDN0011Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTIDN0011Tests.swift; sourceTree = "<group>"; };
@@ -557,6 +561,8 @@
 			children = (
 				D01450000000000000000001 /* BSTDEV0014Tests.swift */,
 				D01560000000000000000001 /* BSTDEV0015Tests.swift */,
+				F29600000000000000000002 /* T04ContractAcceptanceTests.swift */,
+				F29600000000000000000004 /* BSTVAL0014Tests.swift */,
 				F00200000000000000000002 /* BSTIDN0002SimulatorTests.swift */,
 				F01000000000000000000002 /* BSTIDN0010Tests.swift */,
 				F01100000000000000000002 /* BSTIDN0011Tests.swift */,
@@ -1100,6 +1106,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F29600000000000000000001 /* T04ContractAcceptanceTests.swift in Sources */,
+				F29600000000000000000003 /* BSTVAL0014Tests.swift in Sources */,
 				F00200000000000000000001 /* BSTIDN0002SimulatorTests.swift in Sources */,
 				F01000000000000000000001 /* BSTIDN0010Tests.swift in Sources */,
 				F01100000000000000000001 /* BSTIDN0011Tests.swift in Sources */,
