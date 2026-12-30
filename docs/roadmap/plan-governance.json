@@ -551306,6 +551306,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-prv-0009-t04-p292-scoped-f55809014b24": {
+      "kind": "execution",
+      "owner": "BST-PRV-0009",
+      "result": "PASS",
+      "revision": "ac3cb0eecb870c5fe7bfeb7e7b42cdbf8d74ee738aabc03c14322c2d5e101de0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-prv-0009",
+      "evidence_id": "BST-PRV-0009-T04-P292-SCOPED-F55809014B24",
+      "method": "Executed the pinned host provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0003Tests (9 passed), BSTPRV0005Tests (14 passed), BSTPRV0006Tests (9 passed), BSTPRV0009Tests (9 passed). Verified exact per-bundle editor precedence, bounded M07 settings, free-account capability planning and typed refusals of unsupported or nonmatching profile values.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/EntitlementsCustomization.swift": "3ec61dcf84ec63fa05d8e948c73917f6fad43ce6f1cf09b5bcde9f5e2a097946",
+        "Tests/Integration/BSTPRV0009Tests.swift": "5ae8eccebf618f6279ae7a84045e0b1d99a50d139827747083ede91c1d3f33f9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0009/T04",
+          "scope": "7d73dd7365f06c886969acc6c9da67cfceb9f1b5052a4242ab013828bc971ec8",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0009-t06-p292-scoped-f55809014b24": {
+      "kind": "execution",
+      "owner": "BST-PRV-0009",
+      "result": "PASS",
+      "revision": "ac3cb0eecb870c5fe7bfeb7e7b42cdbf8d74ee738aabc03c14322c2d5e101de0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-prv-0009",
+      "evidence_id": "BST-PRV-0009-T06-P292-SCOPED-F55809014B24",
+      "method": "Executed the pinned host provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0003Tests (9 passed), BSTPRV0005Tests (14 passed), BSTPRV0006Tests (9 passed), BSTPRV0009Tests (9 passed). Verified independent bundle values and scope, ordered frozen output, canonical profile and signer bindings, cancellation, deadline and redacted failures. Verified exact digest binding after the editor freezes its choices.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/EntitlementsCustomization.swift": "3ec61dcf84ec63fa05d8e948c73917f6fad43ce6f1cf09b5bcde9f5e2a097946",
+        "Tests/Integration/BSTPRV0009Tests.swift": "5ae8eccebf618f6279ae7a84045e0b1d99a50d139827747083ede91c1d3f33f9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0009/T06",
+          "scope": "483bd741ae1a2cabee6eed80881c22494bec6732380cb3e2ee386f9d15103a13",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0009-t09-p292-scoped-f55809014b24": {
+      "kind": "execution",
+      "owner": "BST-PRV-0009",
+      "result": "PASS",
+      "revision": "ac3cb0eecb870c5fe7bfeb7e7b42cdbf8d74ee738aabc03c14322c2d5e101de0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-prv-0009",
+      "evidence_id": "BST-PRV-0009-T09-P292-SCOPED-F55809014B24",
+      "method": "Executed the pinned host provisioning, Portal and persistence XCTest scope with controlled local fixtures.",
+      "observation": "Current exact test scope passed. BSTPRV0003Tests (9 passed), BSTPRV0005Tests (14 passed), BSTPRV0006Tests (9 passed), BSTPRV0009Tests (9 passed). Verified issued profile values control the output, partial and unknown effects retain their classifications, and invalid or incomplete provisioning never produces signing grants.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/EntitlementsCustomization.swift": "3ec61dcf84ec63fa05d8e948c73917f6fad43ce6f1cf09b5bcde9f5e2a097946",
+        "Tests/Integration/BSTPRV0009Tests.swift": "5ae8eccebf618f6279ae7a84045e0b1d99a50d139827747083ede91c1d3f33f9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0009/T09",
+          "scope": "944d495f93ea61a42344e2eb21461b95c2ec162eae7823efc5f2414449e31d79",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
