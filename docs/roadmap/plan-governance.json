@@ -542919,6 +542919,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-prv-0004-t04-p288-scoped-355612d058a0": {
+      "kind": "execution",
+      "owner": "BST-PRV-0004",
+      "result": "PASS",
+      "revision": "cbec273fd83089e86b376a1dd4dd7d91684a51fe1a80550892a4240dc6d5974d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0004",
+      "evidence_id": "BST-PRV-0004-T04-P288-SCOPED-355612D058A0",
+      "method": "Executed current-source macOS XCTest cases against the M07 workflow, the selected M05 relationship adapter and the existing M17 persistence writer.",
+      "observation": "Current exact test scope passed. BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTPOR0004Tests (7 passed), BSTPRV0003Tests (9 passed), BSTPRV0004Tests (11 passed). Verified free-team auto-fix, paid choices, main and extension casing, exact resource identity, rejection of unresolved placeholders and last-good associations.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/AppGroupProvisioning.swift": "ef9d0c838dbc34d61a989e03669de72dcb9e63461268d47bc3b2f90583961dec",
+        "Tests/Integration/BSTPRV0004Tests.swift": "db77029502b686f8d1e8b35b96471e3d99f93008edc978a20928454d7483ad6d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0004/T04",
+          "scope": "b26a2c70e9d290a95a39a8551e065f623aeaa8892fb65b5ffc1768eb90373a90",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0004-t06-p288-scoped-355612d058a0": {
+      "kind": "execution",
+      "owner": "BST-PRV-0004",
+      "result": "PASS",
+      "revision": "cbec273fd83089e86b376a1dd4dd7d91684a51fe1a80550892a4240dc6d5974d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0004",
+      "evidence_id": "BST-PRV-0004-T06-P288-SCOPED-355612D058A0",
+      "method": "Executed current-source macOS XCTest cases against the M07 workflow, the selected M05 relationship adapter and the existing M17 persistence writer.",
+      "observation": "Current exact test scope passed. BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTPOR0004Tests (7 passed), BSTPRV0003Tests (9 passed), BSTPRV0004Tests (11 passed). Verified wrong owner, incomplete membership, stale reads, deadline and cancellation, storage refusal and partial or unknown effects.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/AppGroupProvisioning.swift": "ef9d0c838dbc34d61a989e03669de72dcb9e63461268d47bc3b2f90583961dec",
+        "Tests/Integration/BSTPRV0004Tests.swift": "db77029502b686f8d1e8b35b96471e3d99f93008edc978a20928454d7483ad6d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0004/T06",
+          "scope": "3ec688df812014cb24c0ae3ae5b40da4b0f86b95854a6be54df264e6191ef680",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0004-t09-p288-scoped-355612d058a0": {
+      "kind": "execution",
+      "owner": "BST-PRV-0004",
+      "result": "PASS",
+      "revision": "cbec273fd83089e86b376a1dd4dd7d91684a51fe1a80550892a4240dc6d5974d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0004",
+      "evidence_id": "BST-PRV-0004-T09-P288-SCOPED-355612D058A0",
+      "method": "Executed current-source macOS XCTest cases against the M07 workflow, the selected M05 relationship adapter and the existing M17 persistence writer.",
+      "observation": "Current exact test scope passed. BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTPOR0004Tests (7 passed), BSTPRV0003Tests (9 passed), BSTPRV0004Tests (11 passed). Verified one independently confirmed group association with durable readback and replay, and existing normal-renewal, full re-signing and partial-profile recovery.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/AppGroupProvisioning.swift": "ef9d0c838dbc34d61a989e03669de72dcb9e63461268d47bc3b2f90583961dec",
+        "Tests/Integration/BSTPRV0004Tests.swift": "db77029502b686f8d1e8b35b96471e3d99f93008edc978a20928454d7483ad6d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0004/T09",
+          "scope": "23c4f04ec3b9296615f3d83fb255c3e088e36cae5eaf771c47b34e78615cac87",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
