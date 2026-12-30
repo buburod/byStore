@@ -23080,11 +23080,54 @@ extension PrivateStore {
         }
     }
 
+    private static func validatePortalGroupRemoval(_ group: PortalResourceKey?, claim: PortalMutationClaim,
+        schema: StoreSchema, in context: NSManagedObjectContext) throws {
+        if claim.route != .deleteAppGroup {
+            guard group == nil else { throw PortalTransportFailure.make(.invalidInput, scope: claim.scope) }
+            return
+        }
+        guard let group, group.kind == .appGroup,
+              group.accountTeam.accountID == claim.scope.accountID, group.accountTeam.appleTeamID == claim.scope.teamID,
+              try claim.protectedTargets.contains(PortalMutationClaim.targetDigest(
+                [group.kind.rawValue, group.resourceID.rawValue], scope: claim.scope)) else {
+            throw PortalTransportFailure.make(.invalidInput, scope: claim.scope)
+        }
+        // Check the committed P08 records under the same barrier as the claim.
+        // Portal membership alone cannot establish that an installed app has stopped using the group.
+        let installed = try installedApplications(schema: schema, installation: claim.scope.installationID, context: context)
+        for entry in installed {
+            let record = entry.record
+            guard record.appGroups.contains(group.identity)
+                || record.extensions.contains(where: { $0.appGroups.contains(group.identity) }) else { continue }
+            switch record.activity {
+            case .active, .inactive:
+                throw PortalTransportFailure.make(.userRejected, scope: claim.scope)
+            case .missing:
+                continue
+            case .tombstone:
+                // A local forget and an independently observed removal both create tombstones.
+                // Only the existing journal can establish which operation produced this row.
+                guard let bytes = entry.row.value(forKey: "operationData") as? Data,
+                      let operation = try? PrivatePersistenceKey.decode(OperationIdentity.self, from: bytes),
+                      let saved = try loadOperation(operation.operationID, installationID: record.scope.installationID,
+                                                    context: context),
+                      saved.scope == record.scope, saved.generations == entry.generations else {
+                    throw PortalTransportFailure.make(.unavailable, scope: claim.scope)
+                }
+                let removal = try JournalStorageCodec.snapshot(from: saved.snapshot)
+                guard removal.attemptID == operation.attemptID, removal.plan.kind == .remove,
+                      removal.state == .succeeded, !removal.hasUnresolvedEffects else {
+                    throw PortalTransportFailure.make(.unavailable, scope: claim.scope)
+                }
+            }
+        }
+    }
+
     /// The caller holds the M03 fence. M17 keeps the writer barrier from the
     /// authoritative checks through synchronous acceptance, then releases it.
     func handoffPortalMutation(_ claim: PortalMutationClaim, session: SessionLease,
         configurationScope: SettingScope, configuration: ConfigurationRevision, deadline: MonotonicDeadline,
-        submission: PortalMutationSubmission, schema: StoreSchema) async throws
+        submission: PortalMutationSubmission, schema: StoreSchema, groupRemoval: PortalResourceKey? = nil) async throws
     -> (PortalMutationJournalRecord, PortalMutationResponse?) {
         let cancellation = PortalHandoffCancellation()
         return try await withTaskCancellationHandler {
@@ -23152,6 +23195,7 @@ extension PrivateStore {
                         generations: claim.generations, revision: revision, schema: schema, context: context) == configuration else {
                         throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
                     }
+                    try Self.validatePortalGroupRemoval(groupRemoval, claim: claim, schema: schema, in: context)
                     let (next, overflow) = revision.addingReportingOverflow(1)
                     guard !overflow else { throw PortalTransportFailure.make(.unavailable, scope: claim.scope) }
                     let record = PortalMutationJournalRecord(claim: claim, request: submission.requestID,
