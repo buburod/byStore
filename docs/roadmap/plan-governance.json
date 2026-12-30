@@ -542841,6 +542841,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-prv-0003-t04-p287-scoped-c21092f02506": {
+      "kind": "execution",
+      "owner": "BST-PRV-0003",
+      "result": "PASS",
+      "revision": "f334d448399e44eafe9c69df0901ba2deb5a30743cbf2a431176f89687863716",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0003",
+      "evidence_id": "BST-PRV-0003-T04-P287-SCOPED-C21092F02506",
+      "method": "Executed current-source macOS XCTest cases using the production M05 adapter, an independently controlled synthetic Portal transport and the existing M17 persistence writer.",
+      "observation": "Current exact test scope passed. BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTPRV0002Tests (11 passed), BSTPRV0003Tests (9 passed). Verified SET-041 branches, free and paid feature eligibility, exact main and extension routing, no-op detection and independent capability readback.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/EntitlementCapabilityRegistration.swift": "875a6325384b625f76d864d428a0f0bc45b11b48c062c5b2807a1ec6050ba517",
+        "Tests/Integration/BSTPRV0003Tests.swift": "357945db0c916f8c398382d23e69059f33412d7b9b754720a98765dd4c2d2a3d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0003/T04",
+          "scope": "88e0db93b122ef81dd1d6b526fb53a9b1cc6ae46fc016a835a35dc52f7fbf115",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0003-t06-p287-scoped-c21092f02506": {
+      "kind": "execution",
+      "owner": "BST-PRV-0003",
+      "result": "PASS",
+      "revision": "f334d448399e44eafe9c69df0901ba2deb5a30743cbf2a431176f89687863716",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0003",
+      "evidence_id": "BST-PRV-0003-T06-P287-SCOPED-C21092F02506",
+      "method": "Executed current-source macOS XCTest cases using the production M05 adapter, an independently controlled synthetic Portal transport and the existing M17 persistence writer.",
+      "observation": "Current exact test scope passed. BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTPRV0002Tests (11 passed), BSTPRV0003Tests (9 passed). Verified wrong owner, casing, deadline, cancellation, denied consent, write-ahead failure and exact unknown receipt replay after reopen.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/EntitlementCapabilityRegistration.swift": "875a6325384b625f76d864d428a0f0bc45b11b48c062c5b2807a1ec6050ba517",
+        "Tests/Integration/BSTPRV0003Tests.swift": "357945db0c916f8c398382d23e69059f33412d7b9b754720a98765dd4c2d2a3d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0003/T06",
+          "scope": "eeb7a670ff3223b35760f439e7a9cd2af3950bd82ca1f787db0d329189fab098",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-prv-0003-t09-p287-scoped-c21092f02506": {
+      "kind": "execution",
+      "owner": "BST-PRV-0003",
+      "result": "PASS",
+      "revision": "f334d448399e44eafe9c69df0901ba2deb5a30743cbf2a431176f89687863716",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-prv-0003",
+      "evidence_id": "BST-PRV-0003-T09-P287-SCOPED-C21092F02506",
+      "method": "Executed current-source macOS XCTest cases using the production M05 adapter, an independently controlled synthetic Portal transport and the existing M17 persistence writer.",
+      "observation": "Current exact test scope passed. BSTOPS0002Tests (11 passed), BSTOPS0003Tests (13 passed), BSTOPS0008Tests (13 passed), BSTPRV0002Tests (11 passed), BSTPRV0003Tests (9 passed). Verified exact normal renewal, full re-signing, profile rejection after missing grants and preservation of partial and unknown outcomes.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Provisioning/EntitlementCapabilityRegistration.swift": "875a6325384b625f76d864d428a0f0bc45b11b48c062c5b2807a1ec6050ba517",
+        "Tests/Integration/BSTPRV0003Tests.swift": "357945db0c916f8c398382d23e69059f33412d7b9b754720a98765dd4c2d2a3d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-PRV-0003/T09",
+          "scope": "88fd53c9520a00f52c1edc58abadfbf6859b78508d8cf9f41530a1cf4c344c95",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
