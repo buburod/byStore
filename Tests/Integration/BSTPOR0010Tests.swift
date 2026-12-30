@@ -469,11 +469,11 @@ private struct MutationAdmissionFixture: Sendable {
             }, clock: clock, recordID: { _ in PortalAppIDRecordID(rawValue: UUID()) }, mutationAdmission: admission)
     }
 
-    func registration() async throws -> (PortalCommand, EffectIntent) {
-        let key = try source.key(.device, "fixture-new-device")
+    func registration(identifier: String = "fixture-new-device") async throws -> (PortalCommand, EffectIntent) {
+        let key = try source.key(.device, identifier)
         let identity = OperationIdentity(operationID: .init(rawValue: UUID()), attemptID: .init(rawValue: UUID()))
         let effectID = EffectID(rawValue: UUID())
-        let mutation = PortalMutation.registerDevice(key: key, identifier: try PortalDeviceIdentifier(rawValue: "fixture-new-device"),
+        let mutation = PortalMutation.registerDevice(key: key, identifier: try PortalDeviceIdentifier(rawValue: identifier),
                                                      name: try PortalDisplayName(rawValue: "Fixture Device"))
         func pair(_ prior: ByStoreDomain.SHA256Digest) throws -> (PortalCommand, EffectIntent) {
             let command = try PortalCommand(scope: source.owner, operation: identity, effectID: effectID, mutation: mutation,
@@ -833,6 +833,26 @@ extension BSTPOR0010Tests {
             XCTAssertEqual(receipt.certainty, .partial)
             XCTAssertTrue(receipt.requiresReconciliation)
             XCTAssertEqual(f.peer.counts[.send], 1)
+        }
+    }
+}
+
+extension BSTPOR0010Tests {
+    func testUncertainDeviceRegistrationFencesCaseVariantUntilReconciliation() async throws {
+        try await withAdmission(mode: .lostReply) { f in
+            let (original, originalIntent) = try await f.registration()
+            let uncertain = try await f.adapter.mutate(original, session: f.authority.lease, effect: originalIntent)
+            XCTAssertTrue(uncertain.requiresReconciliation)
+            let (duplicate, duplicateIntent) = try await f.registration(identifier: "FIXTURE-NEW-DEVICE")
+            await expect(.staleGeneration) {
+                _ = try await f.adapter.mutate(duplicate, session: f.authority.lease, effect: duplicateIntent)
+            }
+            XCTAssertEqual(f.peer.counts[.send], 1)
+
+            let (distinct, distinctIntent) = try await f.registration(identifier: "fixture-distinct-device")
+            let other = try await f.adapter.mutate(distinct, session: f.authority.lease, effect: distinctIntent)
+            XCTAssertTrue(other.requiresReconciliation)
+            XCTAssertEqual(f.peer.counts[.send], 2)
         }
     }
 }

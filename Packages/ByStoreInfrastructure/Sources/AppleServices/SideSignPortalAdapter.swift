@@ -75,7 +75,7 @@ struct PortalCertificateResponseProfile: Sendable {
     }
 }
 
-actor SideSignPortalAdapter: PortalPort {
+actor SideSignPortalAdapter: DeviceRegistrationPortal {
     private struct Collection: Sendable {
         let authority: PortalReadAuthority
         let revision: PortalSnapshotRevision
@@ -172,11 +172,27 @@ actor SideSignPortalAdapter: PortalPort {
     }
 
     func mutate(_ command: PortalCommand, session: SessionLease, effect: EffectIntent) async throws -> PortalReceipt {
+        try await mutate(command, session: session, effect: effect, device: nil)
+    }
+
+    func registerDevice(_ command: PortalCommand, session: SessionLease, effect: EffectIntent,
+                        device: SelectedRegistrationDevice) async throws -> PortalReceipt {
+        guard case .registerDevice(_, let identifier, _) = command.mutation,
+              identifier.rawValue == device.peer.liveIdentifier.rawValue,
+              device.context.operation == command.operation,
+              device.context.deadline.instant >= effect.deadline.instant else {
+            throw PortalTransportFailure.make(.invalidInput, scope: command.scope.scope)
+        }
+        return try await mutate(command, session: session, effect: effect, device: device)
+    }
+
+    private func mutate(_ command: PortalCommand, session: SessionLease, effect: EffectIntent,
+                        device: SelectedRegistrationDevice?) async throws -> PortalReceipt {
         guard let mutationAdmission, command.observedPolicy != nil else {
             throw PortalTransportFailure.make(.unavailable, scope: command.scope.scope)
         }
         let authority = try await validate(session, purpose: .portalMutation, deadline: effect.deadline)
-        return try await mutationAdmission.run(command, effect: effect, authority: authority) {
+        return try await mutationAdmission.run(command, effect: effect, authority: authority, device: device) {
             try await self.requireCurrent(authority, purpose: .portalMutation, deadline: effect.deadline)
         }
     }
@@ -237,8 +253,9 @@ actor SideSignPortalAdapter: PortalPort {
         } else if let route = history?.claim.route, route.assignsResourceID {
             switch route {
             case .addDevice:
+                let identifier = try PortalDeviceIdentifier(rawValue: key.resourceID.rawValue)
                 matches = listing.resources.filter {
-                    if case .device(let device) = $0 { return device.identifier.rawValue == key.resourceID.rawValue }
+                    if case .device(let device) = $0 { return device.identifier.namesSameDevice(as: identifier) }
                     return false
                 }
             case .addAppID:

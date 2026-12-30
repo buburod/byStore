@@ -207,6 +207,7 @@ public enum StoreRecordKey: Hashable, Sendable {
     case profileSet(operation: OperationIdentity, revision: UInt64)
     @_spi(PrivateStore) case provisioningProfile(scope: Scope, generations: ContextGenerations, profile: ProfileID)
     case portalAppID(PortalResourceKey)
+    @_spi(PrivateStore) case portalRegistration(M05RegistrationContext)
     case portalSnapshot(scope: Scope, kind: PortalResourceKind, revision: PortalSnapshotRevision)
     case device(DeviceID)
     case pairing(PairingRecordIdentity)
@@ -232,7 +233,7 @@ public enum StoreRecordKey: Hashable, Sendable {
         case .identity: .identities
         case .identityLifecycle: .identities
         case .profileSet, .provisioningProfile: .provisioning
-        case .portalAppID, .portalSnapshot: .portal
+        case .portalAppID, .portalSnapshot, .portalRegistration: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
         case .catalogApplication, .catalogOwner: .catalog
@@ -628,6 +629,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
     @_spi(PrivateStore) case provisioningAuthorization(ProvisioningAuthorizationRecord)
     case portalSnapshot(PortalSnapshot)
     case portalAppID(PortalAppIDRecord)
+    @_spi(PrivateStore) case portalRegistration(M05DeviceRegistrationState)
     case device(DeviceIdentitySnapshot)
     case pairing(PairingRecordRef)
     case installedApplication(InstalledApplicationRecord)
@@ -652,7 +654,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .identity, .identityKeyBinding: .identities
         case .identityLifecycle: .identities
         case .profileSet, .provisioningProfile, .provisioningAuthorization: .provisioning
-        case .portalAppID, .portalSnapshot: .portal
+        case .portalAppID, .portalSnapshot, .portalRegistration: .portal
         case .device, .pairing: .devices
         case .installedApplication: .appManagement
         case .catalogApplication, .catalogOwner: .catalog
@@ -683,6 +685,7 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
         case .provisioningAuthorization(let value):
             .profileSet(operation: value.profiles.operation, revision: value.profiles.revision)
         case .portalAppID(let value): .portalAppID(value.descriptor.key)
+        case .portalRegistration(let value): .portalRegistration(value.context)
         case .portalSnapshot(let value): .portalSnapshot(scope: value.scope.scope, kind: value.kind, revision: value.revision)
         case .device(let value): .device(value.peer.deviceID)
         case .pairing(let value): .pairing(value.identity)
@@ -777,6 +780,13 @@ public enum OwnerStoreRecord: Hashable, Sendable, CustomStringConvertible, Custo
             }
         case .portalAppID(let value):
             guard value.scope.scope == scope, value.scope.generations == generations else {
+                throw PersistenceContractFailure.stale(operation, scope: scope)
+            }
+        case .portalRegistration(let value):
+            let binding = value.context
+            let expected = ContextGenerations(account: binding.accountGeneration, team: binding.teamGeneration,
+                                               device: binding.deviceGeneration)
+            guard binding.scope == scope, expected == generations else {
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
         case .portalSnapshot(let value):

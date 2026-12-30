@@ -156,6 +156,8 @@ struct PortalMutationClaim: Codable, Equatable, Sendable, CustomStringConvertibl
     let planDigest: ByStoreDomain.SHA256Digest
     let protectedTargets: [ByStoreDomain.SHA256Digest]
     let route: SideSignPortalMutationRoute
+    var registration: PortalRegistrationBinding? = nil
+    var normalizedDeviceTarget: ByStoreDomain.SHA256Digest? = nil
 
     var key: String {
         Self.journalKey(scope: scope, effect: effectID)
@@ -198,6 +200,8 @@ struct PortalMutationJournalRecord: Codable, Sendable, CustomStringConvertible, 
         guard claim.scope == scope, claim.generations == generations, claim.operation == operation,
               claim.key == key, claim.planRevision > 0, revision == rowRevision, !claim.protectedTargets.isEmpty,
               claim.protectedTargets.count <= 8_500,
+              claim.registration.map({ claim.route == .addDevice && $0.isBound(to: scope) }) ?? true,
+              claim.normalizedDeviceTarget.map({ claim.route == .addDevice && claim.protectedTargets.contains($0) }) ?? true,
               claim.protectedTargets == Array(Set(claim.protectedTargets)).sorted(by: { $0.hex < $1.hex }),
               recordedAt.timeIntervalSince1970.isFinite, results.count <= 2,
               Set(results.map(\.key)).count == results.count,
@@ -278,11 +282,16 @@ struct ScopedPortalMutationAdmission: Sendable {
     }
 
     func run(_ command: PortalCommand, effect: EffectIntent, authority: PortalReadAuthority,
+             device: SelectedRegistrationDevice? = nil,
              requireCurrent: @escaping @Sendable () async throws -> Void) async throws -> PortalReceipt {
         let scope = command.scope.scope
         try command.validateFrozenBindings(session: authority.lease, effect: effect, at: clock.now())
         let commandDigest = try PortalMutationCommandDigest.make(command)
+        let registration = try device.map(PrivateStore.registrationBinding)
         if let existing = try await store.readPortalMutation(effect, schema: schema) {
+            guard existing.claim.registration == registration else {
+                throw PortalTransportFailure.make(.staleGeneration, scope: scope)
+            }
             return try receipt(existing, command: command, effect: effect)
         }
 
@@ -314,10 +323,19 @@ struct ScopedPortalMutationAdmission: Sendable {
         try command.validatePinnedSideSignAdmission(original: original.scan(digest: prior),
             fresh: fresh.scan(digest: prior), session: authority.lease, effect: effect, at: clock.now())
         try await requireCurrent()
+        let normalizedDeviceTarget: ByStoreDomain.SHA256Digest?
+        if case .registerDevice(_, let identifier, _) = command.mutation {
+            normalizedDeviceTarget = try targetDigest(["device-identifier", identifier.rawValue.lowercased()], scope: scope)
+        } else {
+            normalizedDeviceTarget = nil
+        }
+        var targets = try protectedTargets(command, prior: original)
+        if let normalizedDeviceTarget { targets.insert(normalizedDeviceTarget) }
         let claim = PortalMutationClaim(operation: command.operation, effectID: command.effectID, scope: scope,
             generations: effect.generations, consentID: question.id, previousState: prior, desiredState: command.desiredStateDigest,
             commandDigest: commandDigest, planRevision: effect.planVersion.revision, planDigest: effect.planVersion.digest,
-            protectedTargets: try protectedTargets(command, prior: original).sorted { $0.hex < $1.hex }, route: request.route)
+            protectedTargets: targets.sorted { $0.hex < $1.hex },
+            route: request.route, registration: registration, normalizedDeviceTarget: normalizedDeviceTarget)
         let (record, response) = try await fence.withCurrentPortalAuthority(authority.lease) {
             try await store.handoffPortalMutation(claim, session: authority.lease,
                 configurationScope: configurationScope, configuration: authority.configuration, deadline: effect.deadline,
@@ -358,17 +376,17 @@ struct ScopedPortalMutationAdmission: Sendable {
         default:
             break
         }
-        let namespace = try JournalStorageCodec.encode(command.scope.scope)
         func digest(_ identity: [String]) throws -> ByStoreDomain.SHA256Digest {
-            var hash = SHA256()
-            hash.update(data: namespace)
-            hash.update(data: try JournalStorageCodec.encode(identity))
-            return try ByStoreDomain.SHA256Digest(bytes: Data(hash.finalize()))
+            try targetDigest(identity, scope: command.scope.scope)
         }
         var keys = Set(try subjects.map { try digest([$0.kind.rawValue, $0.resourceID.rawValue]) })
         for key in subjects {
             switch prior.facts.resources[key] {
-            case .device(let device)?: keys.insert(try digest(["device-identifier", device.identifier.rawValue]))
+            case .device(let device)?:
+                keys.insert(try digest(["device-identifier", device.identifier.rawValue]))
+                if command.resourceKeys.contains(key) {
+                    keys.insert(try digest(["device-identifier", device.identifier.rawValue.lowercased()]))
+                }
             case .appID(let app)?: keys.insert(try digest(["bundle-identifier", app.bundleIdentifier.rawValue]))
             case .appGroup(let group)?: keys.insert(try digest(["group-identifier", group.identifier.rawValue]))
             default: break
@@ -390,6 +408,13 @@ struct ScopedPortalMutationAdmission: Sendable {
             break
         }
         return keys
+    }
+
+    private func targetDigest(_ identity: [String], scope: Scope) throws -> ByStoreDomain.SHA256Digest {
+        var hash = SHA256()
+        hash.update(data: try JournalStorageCodec.encode(scope))
+        hash.update(data: try JournalStorageCodec.encode(identity))
+        return try ByStoreDomain.SHA256Digest(bytes: Data(hash.finalize()))
     }
 
     private func verifiedOutcome(_ transfer: PortalMutationResponse, submission: SideSignPortalMutationRequest,

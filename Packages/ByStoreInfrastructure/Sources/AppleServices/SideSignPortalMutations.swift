@@ -97,7 +97,7 @@ enum SideSignPortalMutations {
                 throw PortalTransportFailure.make(.invalidInput, scope: scope)
             }
             guard !facts.resources.values.contains(where: {
-                if case .device(let device) = $0 { return device.identifier == id }
+                if case .device(let device) = $0 { return device.identifier.namesSameDevice(as: id) }
                 return false
             }) else { throw PortalTransportFailure.make(.staleGeneration, scope: scope) }
             route = .addDevice
