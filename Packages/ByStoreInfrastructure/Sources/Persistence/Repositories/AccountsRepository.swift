@@ -450,6 +450,17 @@ actor AccountsRepository: ResourceOwnerRecoveryPort, AccountLogoutSelectionPort 
         return try await body()
     }
 
+    func withCurrentPortalAuthority<Result: Sendable>(
+        _ session: SessionLease, _ body: @Sendable () async throws -> Result
+    ) async throws -> Result {
+        let selection = try requireLease(session, purpose: .portalMutation, scope: session.scope)
+        handoffCount += 1
+        defer { handoffCount -= 1 }
+        try await requireSelected(selection, scope: session.scope)
+        _ = try requireLease(session, purpose: .portalMutation, scope: session.scope)
+        return try await body()
+    }
+
     func withCurrentSigningAuthority<Result: Sendable>(
         _ session: SessionLease, _ body: @Sendable () async throws -> Result
     ) async throws -> Result {
@@ -777,3 +788,5 @@ extension AccountRecord {
         return AccountReference(accountID: reference.accountID, revision: AccountRecordRevision(rawValue: revision), generation: generation)
     }
 }
+
+extension AccountsRepository: PortalMutationAuthorityFence {}

@@ -99,6 +99,7 @@ actor SideSignPortalAdapter: PortalPort {
     private let wallTime: @Sendable () -> Date
     private let recordID: @Sendable (PortalResourceKey) async throws -> PortalAppIDRecordID
     private let responseProfile: PortalCertificateResponseProfile?
+    private let mutationAdmission: ScopedPortalMutationAdmission?
     private var collections: [PortalResourceKind: Collection] = [:]
     private var started: [PortalResourceKind: UInt64] = [:]
     private var revision: UInt64 = 0
@@ -109,7 +110,8 @@ actor SideSignPortalAdapter: PortalPort {
         clock: any MonotonicClock,
         wallTime: @escaping @Sendable () -> Date = { Date() },
         recordID: @escaping @Sendable (PortalResourceKey) async throws -> PortalAppIDRecordID,
-        responseProfile: PortalCertificateResponseProfile? = nil
+        responseProfile: PortalCertificateResponseProfile? = nil,
+        mutationAdmission: ScopedPortalMutationAdmission? = nil
     ) {
         self.transport = transport
         self.readAuthority = readAuthority
@@ -117,6 +119,7 @@ actor SideSignPortalAdapter: PortalPort {
         self.wallTime = wallTime
         self.recordID = recordID
         self.responseProfile = responseProfile
+        self.mutationAdmission = mutationAdmission
     }
 
     func teams(_ session: SessionLease) async throws -> [TeamDescriptor] {
@@ -169,9 +172,13 @@ actor SideSignPortalAdapter: PortalPort {
     }
 
     func mutate(_ command: PortalCommand, session: SessionLease, effect: EffectIntent) async throws -> PortalReceipt {
-        // ADR-032 admits bounded preflight. The operation-specific writers belong to BST-POR-0010.
-        // ADR-031 revocation enters the distinct owner-admitted certificate boundary below.
-        throw PortalTransportFailure.make(.unavailable, scope: command.scope.scope)
+        guard let mutationAdmission, command.observedPolicy != nil else {
+            throw PortalTransportFailure.make(.unavailable, scope: command.scope.scope)
+        }
+        let authority = try await validate(session, purpose: .portalMutation, deadline: effect.deadline)
+        return try await mutationAdmission.run(command, effect: effect, authority: authority) {
+            try await self.requireCurrent(authority, purpose: .portalMutation, deadline: effect.deadline)
+        }
     }
 
     func reconcile(_ intent: EffectIntent, session: SessionLease) async throws -> PortalObservation {
@@ -192,6 +199,7 @@ actor SideSignPortalAdapter: PortalPort {
             throw PortalTransportFailure.make(.invalidInput, scope: intent.scope)
         }
         let authority = try await validate(session, purpose: .portalRead, deadline: intent.deadline)
+        let history = try await mutationAdmission?.history(intent)
         var listings: [PortalResourceKind: Listing] = [:]
         var observed: [PortalResourceObservation] = []
         for key in keys {
@@ -205,14 +213,10 @@ actor SideSignPortalAdapter: PortalPort {
                 listing = try await list(kind, authority: authority, deadline: intent.deadline, purpose: .portalRead)
                 listings[kind] = listing
             }
-            let state: PortalResourceState
-            if let resource = listing.resources.first(where: { $0.key == key }) {
-                state = .present(version: Self.resourceVersion(resource), stateDigest: listing.digest)
-            } else {
-                state = .absent
-            }
+            let state = try Self.reconciledState(key: key, listing: listing, history: history)
             observed.append(PortalResourceObservation(key: key, state: state))
         }
+        try await requireCurrent(authority, purpose: .portalRead, deadline: intent.deadline)
         let result = try PortalObservation(attemptID: intent.attemptID,
             observation: Observation(id: ObservationID(rawValue: UUID()), operationID: intent.operationID,
                 effectID: intent.effectID, scope: intent.scope, generations: intent.generations,
@@ -221,6 +225,43 @@ actor SideSignPortalAdapter: PortalPort {
             certainty: .unknown, resources: observed)
         try result.validate(intent: intent, session: session, at: clock.now())
         return result
+    }
+
+    private static func reconciledState(key: PortalResourceKey, listing: Listing,
+                                        history: PortalMutationJournalRecord?) throws -> PortalResourceState {
+        let matches: [PortalResource]
+        let created = history?.results.first(where: { $0.key == key.identity })?.createdResource
+        if let created {
+            let exact = try PortalResourceKey(identity: created)
+            matches = listing.resources.filter { $0.key == exact }
+        } else if let route = history?.claim.route, route.assignsResourceID {
+            switch route {
+            case .addDevice:
+                matches = listing.resources.filter {
+                    if case .device(let device) = $0 { return device.identifier.rawValue == key.resourceID.rawValue }
+                    return false
+                }
+            case .addAppID:
+                matches = listing.resources.filter {
+                    if case .appID(let app) = $0 { return app.bundleIdentifier.rawValue == key.resourceID.rawValue }
+                    return false
+                }
+            case .addAppGroup:
+                matches = listing.resources.filter {
+                    if case .appGroup(let group) = $0 { return group.identifier.rawValue == key.resourceID.rawValue }
+                    return false
+                }
+            default:
+                // The ordinary certificate and profile projections lack the full
+                // issuance details needed to identify an unresolved candidate.
+                return .unknown
+            }
+        } else {
+            matches = listing.resources.filter { $0.key == key }
+        }
+        guard matches.count <= 1 else { return .unknown }
+        guard let resource = matches.first else { return .absent }
+        return .present(version: resourceVersion(resource), stateDigest: listing.digest)
     }
 
     func observeCertificate(_ binding: PortalCertificateRevocationBinding, resource: PortalResourceKey,
@@ -441,7 +482,7 @@ actor SideSignPortalAdapter: PortalPort {
     }
 }
 
-private enum ClassicResource: String {
+private enum ClassicResource: String, CaseIterable {
     case teams = "listTeams.action"
     case devices = "ios/listDevices.action"
     case appIDs = "ios/listAppIds.action"
@@ -465,17 +506,28 @@ extension SideSignPortalAdapter {
 
     private static func classic(_ resource: ClassicResource, team: AppleTeamID?,
                                 deadline: MonotonicDeadline) throws -> PortalWireRequest {
+        try classic(resource.rawValue, fields: resource == .profiles ? ["includeTeamProfiles": true] : [:],
+                    team: team, deadline: deadline)
+    }
+
+    static func classic(_ action: String, fields: [String: Any], team: AppleTeamID?,
+                        deadline: MonotonicDeadline) throws -> PortalWireRequest {
         let id = RequestID(rawValue: UUID())
-        var parameters: [String: Any] = [
-            "clientId": "XABBG36SBA", "protocolVersion": "QH65B2",
-            "requestId": id.rawValue.uuidString.uppercased()
-        ]
-        if let team { parameters["teamId"] = team.rawValue }
-        if resource == .profiles { parameters["includeTeamProfiles"] = true }
-        guard let url = URL(string: "https://developerservices2.apple.com/services/QH65B2/\(resource.rawValue)?clientId=XABBG36SBA") else {
-            throw PortalTransportFailure.make(.invariantViolation)
+        var parameters = fields
+        guard ClassicResource.allCases.contains(where: { $0.rawValue == action })
+                || SideSignPortalMutationRoute.allCases.contains(where: { "ios/" + $0.rawValue == action }),
+              Set(parameters.keys).isDisjoint(with: ["clientId", "protocolVersion", "requestId", "teamId"]),
+              let url = URL(string: "https://developerservices2.apple.com/services/QH65B2/\(action)?clientId=XABBG36SBA") else {
+            throw PortalTransportFailure.make(.invalidInput)
         }
+        parameters["clientId"] = "XABBG36SBA"
+        parameters["protocolVersion"] = "QH65B2"
+        parameters["requestId"] = id.rawValue.uuidString.uppercased()
+        if let team { parameters["teamId"] = team.rawValue }
         let body = try PropertyListSerialization.data(fromPropertyList: parameters, format: .xml, options: 0)
+        guard body.count <= PrivateStore.maximumBatchBytes else {
+            throw PortalTransportFailure.make(.invalidInput)
+        }
         return PortalWireRequest(id: id, url: url, methodOverride: nil,
                                  contentType: classicContentType, body: body, deadline: deadline)
     }
@@ -873,6 +925,17 @@ extension SideSignPortalAdapter {
         var nextLink: String? { nil }
         let resultCode: Int?
         let errors: [WireError]?
+    }
+
+    static func validateMutationAcknowledgement(_ reply: PortalWireReply, request: PortalWireRequest) throws {
+        guard reply.requestID == request.id, reply.url == request.url, reply.complete,
+              (200..<300).contains(reply.status), !reply.body.isEmpty, reply.body.count <= request.maximumResponseBytes else {
+            throw PortalTransportFailure.make(.integrityFailure)
+        }
+        let status = try decode(ReplyStatus.self, reply: reply, classic: true)
+        guard status.resultCode == 0, status.errors?.isEmpty ?? true else {
+            throw PortalTransportFailure.make(.backendFailure)
+        }
     }
 
     private static func certificateOutcome(request: PortalWireRequest, reply: PortalWireReply,

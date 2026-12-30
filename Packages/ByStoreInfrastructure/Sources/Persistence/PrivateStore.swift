@@ -141,7 +141,9 @@ public actor PrivateStore {
     // V25 adds the bounded P19 log window.
     static let diagnosticsLogWriterSchemaVersion: UInt32 = 25
     static let diagnosticsHistoryWriterSchemaVersion: UInt32 = 26
-    static let configurationWriterSchemaVersion: UInt32 = diagnosticsHistoryWriterSchemaVersion
+    // V27 keeps ADR-032 claims in the existing protected effect journal.
+    static let portalMutationWriterSchemaVersion: UInt32 = 27
+    static let configurationWriterSchemaVersion: UInt32 = portalMutationWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -157,6 +159,7 @@ public actor PrivateStore {
             || version == backupsWriterSchemaVersion
             || version == accountTransferWriterSchemaVersion || version == diagnosticsWriterSchemaVersion
             || version == diagnosticsLogWriterSchemaVersion || version == diagnosticsHistoryWriterSchemaVersion
+            || version == portalMutationWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -5006,6 +5009,9 @@ public actor PrivateStore {
         var cleanupApprovalIDs = Set<UUID>()
         var completedCleanupIdentities = Set<RecoveryPhysicalResourceIdentity>()
         var portalCertificateRecords: [String: PortalCertificateJournalRecord] = [:]
+        var portalMutationRecords: [String: PortalMutationJournalRecord] = [:]
+        var portalMutationConsentIDs = Set<DecisionID>()
+        var portalMutationOpenTargets = Set<ByStoreDomain.SHA256Digest>()
         var accountImports: [UUID: AccountImportRecord] = [:]
         var accountImportDecisionIDs = Set<DecisionID>()
         var retainedAccountTransferMaterials = Set<RecoveryPhysicalResourceIdentity>()
@@ -5026,9 +5032,54 @@ public actor PrivateStore {
         }
     }
 
+    // Keep the new mutation payload and its decoding temporaries off the Core Data
+    // worker's stack during certificate retirement and owner record validation.
+    private static func retainPortalMutationRecoveryRow(
+        _ bytes: Data, key: String, scope: Scope, generations: ContextGenerations,
+        operation: OperationIdentity, rowRevision: UInt64, schema: StoreSchema, into result: inout RecoveryRows
+    ) throws {
+        guard schema.version >= Self.portalMutationWriterSchemaVersion else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let value = try RecoveryRecordCodec.decode(
+            PortalMutationJournalRecord.self, from: bytes, kind: .portalMutationDispatch, key: key
+        )
+        try value.validate(scope: scope, generations: generations, operation: operation,
+                           key: key, rowRevision: rowRevision)
+        guard result.portalMutationRecords.updateValue(value, forKey: key) == nil,
+              result.portalEffectIDs.insert(value.claim.effectID).inserted,
+              result.portalMutationConsentIDs.insert(value.claim.consentID).inserted else {
+            throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        if value.status.retainsTargets {
+            guard result.portalMutationOpenTargets.isDisjoint(with: value.claim.protectedTargets) else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
+            }
+            result.portalMutationOpenTargets.formUnion(value.claim.protectedTargets)
+        }
+    }
+
     /// Validates all persisted recovery rows before admitting a write or reopening a V2
     /// store. An unknown/corrupt row is a fail-closed condition, never an empty reservation set.
     private static func readRecoveryRows(
+        schema: StoreSchema, installationID: InstallationID, revision storeRevision: UInt64,
+        in context: NSManagedObjectContext
+    ) throws -> RecoveryRows {
+        // Release the decoder's stack frame before validating the full owner records.
+        // Both phases run on the same context, before any recovery state can escape.
+        let result = try decodeRecoveryRows(schema: schema, installationID: installationID,
+            revision: storeRevision, in: context)
+        for identity in result.settledPortalIdentities.values.sorted(by: { $0.key < $1.key }) {
+            guard let record = result.portalCertificateRecords[identity.key],
+                  let settlement = record.ownerSettlement else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: identity.operation, scope: identity.scope)
+            }
+            try validateRevocationReadback(record, settlement: settlement, schema: schema, in: context)
+        }
+        return result
+    }
+
+    private static func decodeRecoveryRows(
         schema: StoreSchema, installationID: InstallationID, revision storeRevision: UInt64,
         in context: NSManagedObjectContext
     ) throws -> RecoveryRows {
@@ -5253,6 +5304,9 @@ public actor PrivateStore {
             case .accountImport:
                 try retainAccountImportRecoveryRow(bytes, key: key, scope: scope, generations: generations,
                     operation: operation, rowRevision: revision, storeRevision: storeRevision, schema: schema, into: &result)
+            case .portalMutationDispatch:
+                try retainPortalMutationRecoveryRow(bytes, key: key, scope: scope, generations: generations,
+                    operation: operation, rowRevision: revision, schema: schema, into: &result)
             case .portalCertificateDispatch:
                 let value = try RecoveryRecordCodec.decode(
                     PortalCertificateJournalRecord.self, from: bytes, kind: kind, key: key
@@ -5270,11 +5324,10 @@ public actor PrivateStore {
                     throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                 }
                 result.portalCertificateRecords[key] = value
-                if let settlement = value.ownerSettlement {
+                if value.ownerSettlement != nil {
                     guard result.settledPortalIdentities.updateValue(value.identity, forKey: value.identity.identityID) == nil else {
                         throw PrivateStoreFailure.make(.integrityFailure, operation: operation, scope: scope)
                     }
-                    try validateRevocationReadback(value, settlement: settlement, schema: schema, in: context)
                     result.revokedSigningKeys.append(contentsOf: value.protectedResources)
                 }
                 if value.retainsProtection {
@@ -16647,7 +16700,7 @@ private struct PrivatePortalProfilePayload: Codable, Sendable {
     }
 }
 
-private struct PrivatePortalResourcePayload: Codable, Sendable {
+struct PrivatePortalResourcePayload: Codable, Sendable {
     let kind: String
     let value: Data
     private enum Keys: String, CaseIterable { case kind, value }
@@ -20119,21 +20172,27 @@ extension PrivateStore {
         _ identity: PortalCertificateJournalIdentity, generations: ContextGenerations,
         revision: UInt64, schema: StoreSchema, context: NSManagedObjectContext
     ) throws -> ConfigurationRevision {
-        let configScope = identity.configurationScope
-        let currentConfig = try latestConfigurationInWriter(configScope, schema: schema,
-            installationID: identity.scope.installationID,
-            scopeBytes: PrivatePersistenceKey.encode(configScope.identity), context: context)
+        try currentPortalConfiguration(scope: identity.scope, configurationScope: identity.configurationScope,
+            generations: generations, revision: revision, schema: schema, context: context)
+    }
+
+    private static func currentPortalConfiguration(scope: Scope, configurationScope: SettingScope,
+        generations: ContextGenerations, revision: UInt64, schema: StoreSchema, context: NSManagedObjectContext)
+    throws -> ConfigurationRevision {
+        let currentConfig = try latestConfigurationInWriter(configurationScope, schema: schema,
+            installationID: scope.installationID,
+            scopeBytes: PrivatePersistenceKey.encode(configurationScope.identity), context: context)
         let configRevision = currentConfig?.revision ?? ConfigurationRevision(rawValue: 0)
         let generationState = try ConfigurationGenerationAdmissionStorage.read(schema: schema,
-            installation: identity.scope.installationID, storeRevision: revision, in: context)
+            installation: scope.installationID, storeRevision: revision, in: context)
         guard generationState.pending == nil else {
-            throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+            throw PortalTransportFailure.make(.staleGeneration, scope: scope)
         }
         let receipts = try ConfigurationGenerationAdmissionStorage.committedReceipts(in: generationState,
                                                                                      schema: schema, context: context)
         for receipt in receipts where receipt.intent.registration.owner == .accounts {
-            guard receipt.intent.proposed.corroborates(generations, in: identity.scope, owner: .accounts) else {
-                throw PortalTransportFailure.make(.staleGeneration, scope: identity.scope)
+            guard receipt.intent.proposed.corroborates(generations, in: scope, owner: .accounts) else {
+                throw PortalTransportFailure.make(.staleGeneration, scope: scope)
             }
         }
         return configRevision
@@ -22853,6 +22912,222 @@ extension PrivateStore {
             return result
         } catch {
             await gate.release()
+            throw error
+        }
+    }
+}
+
+extension PrivateStore {
+    func readPortalMutation(_ effect: EffectIntent, schema: StoreSchema) async throws -> PortalMutationJournalRecord? {
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let context = try portalMutationWriter(scope: effect.scope, schema: schema)
+            let installation = installationID
+            let result = try await context.perform {
+                context.refreshAllObjects()
+                let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                let rows = try Self.readRecoveryRows(schema: schema, installationID: installation,
+                                                     revision: revision, in: context)
+                let k = PortalMutationClaim.journalKey(scope: effect.scope, effect: effect.effectID)
+                guard let row = rows.portalMutationRecords[k] else { return nil as PortalMutationJournalRecord? }
+                guard row.claim.scope == effect.scope, row.claim.generations == effect.generations,
+                      row.claim.operation.operationID == effect.operationID, row.claim.operation.attemptID == effect.attemptID,
+                      row.claim.planRevision == effect.planVersion.revision, row.claim.planDigest == effect.planVersion.digest,
+                      row.claim.desiredState == effect.desiredDigest, row.claim.previousState == effect.priorDigest else {
+                    throw PortalTransportFailure.make(.staleGeneration, scope: effect.scope)
+                }
+                return row
+            }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    /// The caller holds the M03 fence. M17 keeps the writer barrier from the
+    /// authoritative checks through synchronous acceptance, then releases it.
+    func handoffPortalMutation(_ claim: PortalMutationClaim, session: SessionLease,
+        configurationScope: SettingScope, configuration: ConfigurationRevision, deadline: MonotonicDeadline,
+        submission: PortalMutationSubmission, schema: StoreSchema) async throws
+    -> (PortalMutationJournalRecord, PortalMutationResponse?) {
+        let cancellation = PortalHandoffCancellation()
+        return try await withTaskCancellationHandler {
+            let gate = PrivateStoreProcessGate.shared
+            await gate.acquireAdmissionBarrier()
+            do {
+                let context = try portalMutationWriter(scope: claim.scope, schema: schema)
+                let clock = self.clock
+                let installation = installationID
+                let wallTime = journalWallTime
+                let fault = takePortalMutationFault()
+                try applyFileProtectionIfPresent(phase: .beforeCommit)
+                let (record, committed) = try await context.perform {
+                    context.refreshAllObjects()
+                    let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                    let rows = try Self.readRecoveryRows(schema: schema, installationID: installation,
+                                                         revision: revision, in: context)
+                    if let original = rows.portalMutationRecords[claim.key] {
+                        guard original.claim.operation == claim.operation,
+                              original.claim.effectID == claim.effectID,
+                              original.claim.scope == claim.scope, original.claim.generations == claim.generations,
+                              original.claim.desiredState == claim.desiredState,
+                              original.claim.commandDigest == claim.commandDigest,
+                              original.claim.planRevision == claim.planRevision, original.claim.planDigest == claim.planDigest,
+                              original.claim.previousState == claim.previousState,
+                              original.claim.route == claim.route else {
+                            throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
+                        }
+                        return (original, false)
+                    }
+                    guard session.scope.scope == claim.scope, session.scope.generations == claim.generations,
+                          configurationScope.identity.installationID == installation,
+                          configurationScope.identity.accountID.map({ $0 == claim.scope.accountID }) ?? true,
+                          configurationScope.identity.teamID.map({ $0 == claim.scope.teamID }) ?? true,
+                          !rows.portalEffectIDs.contains(claim.effectID),
+                          !rows.portalMutationConsentIDs.contains(claim.consentID),
+                          rows.portalMutationOpenTargets.isDisjoint(with: claim.protectedTargets) else {
+                        throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
+                    }
+                    try session.validate(scope: session.scope, purpose: .portalMutation, at: clock.now())
+                    try Self.checkPortalCertificateDeadline(deadline, cancellation: cancellation, clock: clock,
+                                                             scope: claim.scope)
+                    guard try Self.currentPortalConfiguration(scope: claim.scope, configurationScope: configurationScope,
+                        generations: claim.generations, revision: revision, schema: schema, context: context) == configuration else {
+                        throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
+                    }
+                    let (next, overflow) = revision.addingReportingOverflow(1)
+                    guard !overflow else { throw PortalTransportFailure.make(.unavailable, scope: claim.scope) }
+                    let record = PortalMutationJournalRecord(claim: claim, request: submission.requestID,
+                                                             status: .claimed, results: [], revision: next, recordedAt: wallTime())
+                    try Self.savePortalMutation(record, schema: schema, installation: installation,
+                        context: context, fault: fault) {
+                        try Self.checkPortalCertificateDeadline(deadline, cancellation: cancellation,
+                                                                 clock: clock, scope: claim.scope)
+                    }
+                    return (record, true)
+                }
+                var response: PortalMutationResponse?
+                if committed {
+                    try applyFileProtectionIfPresent(phase: .afterCommit)
+                    response = cancellation.submit(at: clock, deadline: deadline, submission.submit)
+                    if response == nil {
+                        let closed = try await writePortalMutationOutcome(record, status: .notDispatched,
+                            results: [], schema: schema, context: context)
+                        await gate.release()
+                        return (closed, nil)
+                    }
+                }
+                await gate.release()
+                return (record, response)
+            } catch {
+                await gate.release()
+                throw error
+            }
+        } onCancel: { cancellation.cancel() }
+    }
+
+    func recordPortalMutationOutcome(_ claim: PortalMutationJournalRecord, status: PortalMutationJournalRecord.Status,
+        results: [PortalMutationJournalResource], schema: StoreSchema) async throws -> PortalMutationJournalRecord {
+        guard status == .confirmed || status == .partial || status == .unknown else {
+            throw PortalTransportFailure.make(.invalidInput, scope: claim.claim.scope)
+        }
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquireAdmissionBarrier()
+        do {
+            let context = try portalMutationWriter(scope: claim.claim.scope, schema: schema)
+            let record = try await writePortalMutationOutcome(claim, status: status, results: results,
+                                                               schema: schema, context: context)
+            await gate.release()
+            return record
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    private func writePortalMutationOutcome(_ original: PortalMutationJournalRecord, status: PortalMutationJournalRecord.Status,
+        results: [PortalMutationJournalResource], schema: StoreSchema, context: NSManagedObjectContext) async throws
+    -> PortalMutationJournalRecord {
+        let installation = installationID
+        let wallTime = journalWallTime
+        let fault = takePortalMutationFault()
+        try applyFileProtectionIfPresent(phase: .beforeCommit)
+        let record = try await context.perform {
+            context.refreshAllObjects()
+            let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+            let rows = try Self.readRecoveryRows(schema: schema, installationID: installation, revision: revision, in: context)
+            guard let stored = rows.portalMutationRecords[original.claim.key],
+                  stored.claim == original.claim, stored.request == original.request else {
+                throw PortalTransportFailure.make(.staleGeneration, scope: original.claim.scope)
+            }
+            if stored.status != .claimed { return stored }
+            let (next, overflow) = revision.addingReportingOverflow(1)
+            guard !overflow else { throw PortalTransportFailure.make(.unavailable, scope: original.claim.scope) }
+            let updated = PortalMutationJournalRecord(claim: stored.claim, request: stored.request,
+                                                      status: status, results: results, revision: next, recordedAt: wallTime())
+            try Self.savePortalMutation(updated, schema: schema, installation: installation,
+                                        context: context, fault: fault, validateBeforeSave: {})
+            return updated
+        }
+        try applyFileProtectionIfPresent(phase: .afterCommit)
+        return record
+    }
+
+    private func portalMutationWriter(scope: Scope, schema: StoreSchema) throws -> NSManagedObjectContext {
+        guard schema.version >= Self.portalMutationWriterSchemaVersion, scope.accountID != nil, scope.teamID != nil else {
+            throw PortalTransportFailure.make(.unavailable, scope: scope)
+        }
+        return try portalCertificateWriter(scope: scope, schema: schema).0
+    }
+
+    private func takePortalMutationFault() -> PrivateStoreFault {
+        let fault = armedFault
+        switch fault {
+        case .diskFullBeforeSave, .failAfterFirstMutation, .unknownBeforeSave, .saveFailedBeforeCommit, .unknownAfterSave:
+            armedFault = .none
+        default:
+            break
+        }
+        return fault
+    }
+
+    private static func savePortalMutation(_ record: PortalMutationJournalRecord, schema: StoreSchema,
+        installation: InstallationID, context: NSManagedObjectContext, fault: PrivateStoreFault,
+        validateBeforeSave: () throws -> Void) throws {
+        var saving = false
+        do {
+            let claim = record.claim
+            try record.validate(scope: claim.scope, generations: claim.generations, operation: claim.operation,
+                                key: claim.key, rowRevision: record.revision)
+            try writeJournalRecoveryRecord(record, kind: .portalMutationDispatch, key: claim.key,
+                scope: claim.scope, generations: claim.generations, operation: claim.operation,
+                revision: record.revision, context: context)
+            try incrementStoreRevision(schema: schema, installationID: installation, in: context)
+            try validateBeforeSave()
+            switch fault {
+            case .diskFullBeforeSave, .failAfterFirstMutation, .saveFailedBeforeCommit:
+                throw PrivateStoreFailure.make(.persistenceFailure, operation: claim.operation, scope: claim.scope)
+            case .unknownBeforeSave:
+                throw PrivateStoreFailure.make(.unknownOutcome, operation: claim.operation, scope: claim.scope,
+                                               certainty: .unknown, phase: .committing)
+            default: break
+            }
+            saving = true
+            try context.save()
+            if fault == .unknownAfterSave {
+                throw PrivateStoreFailure.make(.unknownOutcome, operation: claim.operation, scope: claim.scope,
+                                               certainty: .unknown, phase: .committing)
+            }
+        } catch {
+            context.rollback()
+            context.refreshAllObjects()
+            if saving {
+                throw PrivateStoreFailure.make(.unknownOutcome, operation: record.claim.operation, scope: record.claim.scope,
+                                               certainty: .unknown, phase: .committing)
+            }
             throw error
         }
     }

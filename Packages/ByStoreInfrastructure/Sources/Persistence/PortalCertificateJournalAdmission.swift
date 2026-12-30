@@ -366,9 +366,13 @@ final class PortalHandoffCancellation: @unchecked Sendable {
 
     func handoff(at clock: any MonotonicClock, deadline: MonotonicDeadline,
                  prepared: PortalPreparedRevocation) -> PortalSubmittedRevocation? {
+        submit(at: clock, deadline: deadline, prepared.submit)
+    }
+
+    func submit<Result>(at clock: any MonotonicClock, deadline: MonotonicDeadline, _ handoff: () -> Result?) -> Result? {
         lock.withLock {
             guard !cancelled, !Task.isCancelled, !deadline.isExpired(at: clock.now()) else { return nil }
-            return prepared.submit()
+            return handoff()
         }
     }
 }

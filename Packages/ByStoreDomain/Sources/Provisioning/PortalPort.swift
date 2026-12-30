@@ -705,19 +705,31 @@ public struct PortalRevisionSnapshot: Hashable, Sendable {
     }
 }
 
+public enum PortalCertificateUsage: String, Hashable, Sendable {
+    case development
+    case distribution
+}
+
 /// Public, bounded CSR bytes. A CSR carries public key material and proof of possession, not the
 /// private key. It is transient, not Codable, and redacted from every description.
 public struct CertificateSigningRequest: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     public static let maximumByteCount = 64 * 1024
     public let bytes: Data
     public let digest: SHA256Digest
+    public let machineName: PortalDisplayName?
+    public let usage: PortalCertificateUsage
+    public let expectedPublicKey: PublicKeyFingerprint?
 
-    public init(bytes: Data, digest: SHA256Digest) throws {
+    public init(bytes: Data, digest: SHA256Digest, machineName: PortalDisplayName? = nil,
+                usage: PortalCertificateUsage = .development, expectedPublicKey: PublicKeyFingerprint? = nil) throws {
         guard !bytes.isEmpty, bytes.count <= Self.maximumByteCount else {
             throw PortalContractFailure.invalid()
         }
         self.bytes = bytes
         self.digest = digest
+        self.machineName = machineName
+        self.usage = usage
+        self.expectedPublicKey = expectedPublicKey
     }
 
     public var description: String { "CertificateSigningRequest(<redacted>)" }
@@ -730,13 +742,17 @@ public struct PortalProfileSpecification: Hashable, Sendable {
     public let deviceKeys: [PortalResourceKey]
     public let appGroupKeys: [PortalResourceKey]
     public let bundleIdentifier: PortalBundleIdentifier
+    public let name: PortalDisplayName?
+    public let approvedEntitlements: ProvisioningEntitlements?
 
     public init(
         appIDKey: PortalResourceKey,
         certificateKeys: [PortalResourceKey],
         deviceKeys: [PortalResourceKey],
         appGroupKeys: [PortalResourceKey],
-        bundleIdentifier: PortalBundleIdentifier
+        bundleIdentifier: PortalBundleIdentifier,
+        name: PortalDisplayName? = nil,
+        approvedEntitlements: ProvisioningEntitlements? = nil
     ) throws {
         let team = appIDKey.accountTeam
         guard appIDKey.kind == .appID,
@@ -757,6 +773,8 @@ public struct PortalProfileSpecification: Hashable, Sendable {
         self.deviceKeys = deviceKeys
         self.appGroupKeys = appGroupKeys
         self.bundleIdentifier = bundleIdentifier
+        self.name = name
+        self.approvedEntitlements = approvedEntitlements
     }
 }
 
@@ -764,6 +782,7 @@ public struct PortalProfileSpecification: Hashable, Sendable {
 public enum PortalMutation: Hashable, Sendable {
     case registerDevice(key: PortalResourceKey, identifier: PortalDeviceIdentifier, name: PortalDisplayName)
     case updateDevice(key: PortalResourceKey, identifier: PortalDeviceIdentifier?, name: PortalDisplayName?)
+    case disableDevice(key: PortalResourceKey)
     case removeDevice(key: PortalResourceKey)
     case registerAppID(key: PortalResourceKey, bundleID: PortalBundleIdentifier, name: PortalDisplayName, capabilities: [PortalCapabilitySetting])
     case updateAppID(key: PortalResourceKey, name: PortalDisplayName?, capabilities: [PortalCapabilitySetting]?)
@@ -781,7 +800,7 @@ public enum PortalMutation: Hashable, Sendable {
 
     fileprivate var resourceKeys: [PortalResourceKey] {
         switch self {
-        case .registerDevice(let key, _, _), .updateDevice(let key, _, _), .removeDevice(let key),
+        case .registerDevice(let key, _, _), .updateDevice(let key, _, _), .disableDevice(let key), .removeDevice(let key),
              .registerAppID(let key, _, _, _), .updateAppID(let key, _, _), .removeAppID(let key),
              .createAppGroup(let key, _, _), .updateAppGroup(let key, _, _), .removeAppGroup(let key),
              .submitCertificateCSR(let key, _), .revokeCertificate(let key),
@@ -794,7 +813,7 @@ public enum PortalMutation: Hashable, Sendable {
 
     fileprivate var requiredKinds: [AccountTeamResourceKind] {
         switch self {
-        case .registerDevice, .updateDevice, .removeDevice: [.device]
+        case .registerDevice, .updateDevice, .disableDevice, .removeDevice: [.device]
         case .registerAppID, .updateAppID, .removeAppID: [.appID]
         case .createAppGroup, .updateAppGroup, .removeAppGroup: [.appGroup]
         case .associateAppGroup, .dissociateAppGroup: [.appID, .appGroup]
@@ -807,7 +826,7 @@ public enum PortalMutation: Hashable, Sendable {
         switch self {
         case .registerDevice, .registerAppID, .createAppGroup, .submitCertificateCSR, .createProfile:
             true
-        case .updateDevice, .removeDevice, .updateAppID, .removeAppID, .updateAppGroup, .removeAppGroup,
+        case .updateDevice, .disableDevice, .removeDevice, .updateAppID, .removeAppID, .updateAppGroup, .removeAppGroup,
              .associateAppGroup, .dissociateAppGroup, .revokeCertificate, .updateProfile, .removeProfile:
             false
         }
@@ -843,7 +862,7 @@ public enum PortalObservedPolicy: Hashable, Sendable {
     fileprivate func covers(_ mutation: PortalMutation) -> Bool {
         switch mutation {
         case .registerDevice, .registerAppID, .createAppGroup, .submitCertificateCSR: self == .create
-        case .updateDevice, .removeDevice, .updateAppID, .removeAppID, .updateAppGroup,
+        case .updateDevice, .disableDevice, .removeDevice, .updateAppID, .removeAppID, .updateAppGroup,
              .removeAppGroup, .removeProfile: self == .edit
         case .associateAppGroup, .dissociateAppGroup: self == .relationship
         case .createProfile: self == .create || self == .profileGeneration
@@ -959,7 +978,8 @@ public struct PortalCommand: Hashable, Sendable, CustomStringConvertible, Custom
     }
 
     /// Validates owner, attempt, generation, subject, revision digest and deadline before I/O.
-    private func validateFrozenBindings(
+    @_spi(PortalTransport)
+    public func validateFrozenBindings(
         session: SessionLease,
         effect: EffectIntent,
         at now: MonotonicInstant
@@ -1051,10 +1071,14 @@ public enum PortalResourceState: Hashable, Sendable {
 public struct PortalResourceResult: Hashable, Sendable {
     public let key: PortalResourceKey
     public let state: PortalResourceState
+    /// The observed remote identity for a successful creation whose server ID was
+    /// assigned at submission. The original effect key remains the receipt subject.
+    public let createdResource: PortalResourceKey?
 
-    public init(key: PortalResourceKey, state: PortalResourceState) {
+    public init(key: PortalResourceKey, state: PortalResourceState, createdResource: PortalResourceKey? = nil) {
         self.key = key
         self.state = state
+        self.createdResource = createdResource
     }
 }
 
@@ -1103,6 +1127,12 @@ public struct PortalReceipt: Hashable, Sendable, CustomStringConvertible, Custom
               Set(resultKeys).count == resultKeys.count,
               Set(resultKeys).isSubset(of: Set(command.resourceKeys)),
               resultKeys.allSatisfy({ $0.accountTeam == team }),
+              resourceResults.allSatisfy({ result in
+                  guard let created = result.createdResource else { return true }
+                  guard case .present = result.state else { return false }
+                  return command.mutation.createsResource && created.kind == result.key.kind
+                      && created.accountTeam == result.key.accountTeam
+              }),
               effectReceipt.certainty == .confirmed || effectReceipt.certainty == .partial
                   || effectReceipt.certainty == .unknown else {
             throw PortalContractFailure.stale(operation: command.operation, scope: command.scope.scope)
