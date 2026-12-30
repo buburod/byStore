@@ -551384,6 +551384,84 @@
           "generation": 1
         }
       ]
+    },
+    "bst-idn-0016-t04-p293-scoped-503c954e9195": {
+      "kind": "execution",
+      "owner": "BST-IDN-0016",
+      "result": "PASS",
+      "revision": "54d8cf7974d99c80d0e51abe1b2905b315fe83fc13b23285fd64c5da5ab60a8e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0016",
+      "evidence_id": "BST-IDN-0016-T04-P293-SCOPED-503C954E9195",
+      "method": "Executed the current macOS M06, M07, P04 and P05 XCTest scope with controlled inputs and the existing protected store.",
+      "observation": "Current exact test scope passed. BSTIDN0001Tests (24 passed), BSTIDN0007Tests (12 passed), BSTIDN0016Tests (9 passed), BSTIDN0017Tests (19 passed), BSTPRV0006Tests (9 passed). Verified distinct eligible and unavailable owner inventory results, local signing policy, exact Portal scope and purpose, and no authority from stored display metadata.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CustomCertificateAssignment.swift": "31f653444d677b85d70a18683e5e3513e6571ac624b484ab739fdf75c817ddc4",
+        "Tests/Integration/BSTIDN0016Tests.swift": "99a273c7df2a0d6e65e08b0c1d0fa368c8cae11a59fe54279d1faf35069dbd02"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0016/T04",
+          "scope": "3147d3527ab398d9b945225196c96750a92a3a0ebba513db3a906a71df797b69",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-idn-0016-t06-p293-scoped-503c954e9195": {
+      "kind": "execution",
+      "owner": "BST-IDN-0016",
+      "result": "PASS",
+      "revision": "54d8cf7974d99c80d0e51abe1b2905b315fe83fc13b23285fd64c5da5ab60a8e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0016",
+      "evidence_id": "BST-IDN-0016-T06-P293-SCOPED-503C954E9195",
+      "method": "Executed the current macOS M06, M07, P04 and P05 XCTest scope with controlled inputs and the existing protected store.",
+      "observation": "Current exact test scope passed. BSTIDN0001Tests (24 passed), BSTIDN0007Tests (12 passed), BSTIDN0016Tests (9 passed), BSTIDN0017Tests (19 passed), BSTPRV0006Tests (9 passed). Verified independent account and team binding, exact key and record revision matching, bounded partial inventory handling, cancellation, deadline and generation fencing. Verified stale inventory refusal after the protected observation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CustomCertificateAssignment.swift": "31f653444d677b85d70a18683e5e3513e6571ac624b484ab739fdf75c817ddc4",
+        "Tests/Integration/BSTIDN0016Tests.swift": "99a273c7df2a0d6e65e08b0c1d0fa368c8cae11a59fe54279d1faf35069dbd02"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0016/T06",
+          "scope": "e20461fe80dfaab259beee62289ee09b1bf019fb7f594be0b5512e1df7705d98",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-idn-0016-t15-p293-scoped-503c954e9195": {
+      "kind": "execution",
+      "owner": "BST-IDN-0016",
+      "result": "PASS",
+      "revision": "54d8cf7974d99c80d0e51abe1b2905b315fe83fc13b23285fd64c5da5ab60a8e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0016",
+      "evidence_id": "BST-IDN-0016-T15-P293-SCOPED-503C954E9195",
+      "method": "Executed the current macOS M06, M07, P04 and P05 XCTest scope with controlled inputs and the existing protected store.",
+      "observation": "Current exact test scope passed. BSTIDN0001Tests (24 passed), BSTIDN0007Tests (12 passed), BSTIDN0016Tests (9 passed), BSTIDN0017Tests (19 passed), BSTPRV0006Tests (9 passed). Verified redacted protected-store failure, exact persisted profile/signer correspondence after reopen, and preservation of the prior selection on refusal.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Identities/CustomCertificateAssignment.swift": "31f653444d677b85d70a18683e5e3513e6571ac624b484ab739fdf75c817ddc4",
+        "Tests/Integration/BSTIDN0016Tests.swift": "99a273c7df2a0d6e65e08b0c1d0fa368c8cae11a59fe54279d1faf35069dbd02"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0016/T15",
+          "scope": "38bcbf419ecb657e7124fa3479207a890761df14d1887218bf355c9619890426",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
