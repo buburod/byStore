@@ -168,11 +168,7 @@ public actor IpaRepackagingAndExport {
             let receipt = try await handoff(input, policy, effect)
             try await requireCurrent(input, operation: input.operation, context: context)
             try policy.validate(at: clock.now())
-            guard receipt.effectID == effect, receipt.operationID == input.operation.operationID,
-                  receipt.scope == input.scope, receipt.generations == input.generations,
-                  receipt.subjectIDs == [.artifact(input.artifact.id)],
-                  receipt.certainty == .confirmed, receipt.evidence.actualDigest == input.artifact.id.digest.digest,
-                  receipt.evidence.level == .independentlyObserved || receipt.evidence.level == .cryptographicallyVerified else {
+            guard receipt.confirmsArtifactHandoff(input, effect: effect, digest: input.artifact.id.digest.digest) else {
                 throw failure(.unknownOutcome, operation: input.operation, context: context, phase: .transferring)
             }
             return receipt
@@ -221,5 +217,14 @@ public actor IpaRepackagingAndExport {
             effectCertainty: uncertain ? .unknown : code == .cancelled ? .cancelled : .unavailable,
             recoveryAction: uncertain ? .reconcileEffect : .none),
             operationID: operation.operationID, attemptID: operation.attemptID, scope: context.scope)
+    }
+}
+
+extension EffectReceipt {
+    func confirmsArtifactHandoff(_ input: ArtifactLease, effect: EffectID, digest: SHA256Digest) -> Bool {
+        effectID == effect && operationID == input.operation.operationID && scope == input.scope
+            && generations == input.generations && subjectIDs == [.artifact(input.artifact.id)]
+            && certainty == .confirmed && evidence.actualDigest == digest
+            && (evidence.level == .independentlyObserved || evidence.level == .cryptographicallyVerified)
     }
 }

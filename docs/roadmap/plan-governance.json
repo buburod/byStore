@@ -569250,6 +569250,165 @@
           "generation": 1
         }
       ]
+    },
+    "bst-art-0018-t05-p299-scoped-f5ae80ff53b1": {
+      "kind": "execution",
+      "owner": "BST-ART-0018",
+      "result": "PASS",
+      "revision": "04e6315bd4f016c9c5a581858d7e45693cd5649e0eb7cc5686be4c059518441b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0018",
+      "evidence_id": "BST-ART-0018-T05-P299-SCOPED-F5AE80FF53B1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Tests/Integration/BSTART0018Tests.swift": "1f70c5c9f8346354723fd652e8ba851ec88d1e69e3d986a9640ee1206828b2cd"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0018/T05",
+          "scope": "1ff24d3262a93ce5dfce12a841090b2f6e26b7b1cf63feaa00325f18c9e4b187",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-art-0018-t06-p299-scoped-f5ae80ff53b1": {
+      "kind": "execution",
+      "owner": "BST-ART-0018",
+      "result": "PASS",
+      "revision": "04e6315bd4f016c9c5a581858d7e45693cd5649e0eb7cc5686be4c059518441b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0018",
+      "evidence_id": "BST-ART-0018-T06-P299-SCOPED-F5AE80FF53B1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Tests/Integration/BSTART0018Tests.swift": "1f70c5c9f8346354723fd652e8ba851ec88d1e69e3d986a9640ee1206828b2cd"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0018/T06",
+          "scope": "f4d544c7b1abfe08461b677a5d611ba1c4a6938f4170dba6da0cb50641ff2561",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-art-0018-t15-p299-scoped-f5ae80ff53b1": {
+      "kind": "execution",
+      "owner": "BST-ART-0018",
+      "result": "PASS",
+      "revision": "04e6315bd4f016c9c5a581858d7e45693cd5649e0eb7cc5686be4c059518441b",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0018",
+      "evidence_id": "BST-ART-0018-T15-P299-SCOPED-F5AE80FF53B1",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed).",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Tests/Integration/BSTART0018Tests.swift": "1f70c5c9f8346354723fd652e8ba851ec88d1e69e3d986a9640ee1206828b2cd"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0018/T15",
+          "scope": "63f99d021eedbeae541522a82f9effced8396b1629128f957e3c482592e77296",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-art-0021-t05-p299-scoped-f5ae80ff53b1": {
+      "kind": "execution",
+      "owner": "BST-ART-0021",
+      "result": "PASS",
+      "revision": "ff3a900b7a2b317d0c62c19f1bf7bb58450ae98cc20a5950a2e910ef7b2c1a60",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0021",
+      "evidence_id": "BST-ART-0021-T05-P299-SCOPED-F5AE80FF53B1",
+      "method": "Executed scoped macOS XCTest cases using the existing M08 owner repository, selected archive engine, protected persistence and synthetic recipient handoffs.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0012Tests (8 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTART0020Tests (7 passed), BSTART0021Tests (7 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed). Verified exact IPA and directory representation, authoritative bounded complete member inventory, selected archive CRC readback and refusal of decoded legacy identity or unknown/private member classifications.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/CacheItemExportAndSharing.swift": "0f298a340147eca3a0a0579d7a5d938374b102c0a506643653a9b9c624dff715",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Tests/Integration/BSTART0021Tests.swift": "b8690ff34b5a70fe925d075ca31755f10595bfab74ebb2bf0668964f7da3689c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0021/T05",
+          "scope": "ba60e6acaa0d2beee36da0f40912dbe14f0ff2142ac26c242cd485a0122f7319",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0021-t06-p299-scoped-f5ae80ff53b1": {
+      "kind": "execution",
+      "owner": "BST-ART-0021",
+      "result": "PASS",
+      "revision": "ff3a900b7a2b317d0c62c19f1bf7bb58450ae98cc20a5950a2e910ef7b2c1a60",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0021",
+      "evidence_id": "BST-ART-0021-T06-P299-SCOPED-F5AE80FF53B1",
+      "method": "Executed scoped macOS XCTest cases using the existing M08 owner repository, selected archive engine, protected persistence and synthetic recipient handoffs.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0012Tests (8 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTART0020Tests (7 passed), BSTART0021Tests (7 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed). Verified the signed package predecessor's close/reopen policy and the newly shared effect-attribution validator with exact selected digest and operation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/CacheItemExportAndSharing.swift": "0f298a340147eca3a0a0579d7a5d938374b102c0a506643653a9b9c624dff715",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Tests/Integration/BSTART0021Tests.swift": "b8690ff34b5a70fe925d075ca31755f10595bfab74ebb2bf0668964f7da3689c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0021/T06",
+          "scope": "d3b4977443e6d94eeed6215815879be7a61d6282ef8e338de741a444716eebe4",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0021-t15-p299-scoped-f5ae80ff53b1": {
+      "kind": "execution",
+      "owner": "BST-ART-0021",
+      "result": "PASS",
+      "revision": "ff3a900b7a2b317d0c62c19f1bf7bb58450ae98cc20a5950a2e910ef7b2c1a60",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0021",
+      "evidence_id": "BST-ART-0021-T15-P299-SCOPED-F5AE80FF53B1",
+      "method": "Executed scoped macOS XCTest cases using the existing M08 owner repository, selected archive engine, protected persistence and synthetic recipient handoffs.",
+      "observation": "Current exact test scope passed. BSTART0001Tests (13 passed), BSTART0002Tests (13 passed), BSTART0005Tests (10 passed), BSTART0006Tests (12 passed), BSTART0008Tests (11 passed), BSTART0010Tests (9 passed), BSTART0012Tests (8 passed), BSTART0013Tests (7 passed), BSTART0017Tests (6 passed), BSTART0018Tests (8 passed), BSTART0020Tests (7 passed), BSTART0021Tests (7 passed), BSTPRV0005Tests (14 passed), BSTVAL0016Tests (3 passed), T06ContractAcceptanceTests (4 passed). Verified real M17 protected bytes and original-cache retention, refusal to delete pinned input or another owner's backup, stale and cancelled admission, exact receipt readback and uncertain hold preservation.",
+      "sha256": {
+        "Packages/ByStoreWorkflows/Sources/Artifacts/CacheItemExportAndSharing.swift": "0f298a340147eca3a0a0579d7a5d938374b102c0a506643653a9b9c624dff715",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Tests/Integration/BSTART0021Tests.swift": "b8690ff34b5a70fe925d075ca31755f10595bfab74ebb2bf0668964f7da3689c"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0021/T15",
+          "scope": "1e1de295a46d8cc94787fb88038e35bb739f5f7d8c478c40f2136dbb2309ad4c",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
