@@ -551462,6 +551462,1158 @@
           "generation": 1
         }
       ]
+    },
+    "bst-app-0019-t01-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-APP-0019",
+      "result": "PASS",
+      "revision": "632a28fac952ff471ef98a806c0ad340eaa1ea42a43d9013d5a8f21671245c12",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0019",
+      "evidence_id": "BST-APP-0019-T01-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTAPP0019Tests (19 passed), BSTPOR0008Tests (21 passed).",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/Features/PortalTools/PortalResourcesPresentationModel.swift": "03142266573d182497d22d6b5ce3f5551cd64b03c9047cefa0c6363e1980e615",
+        "Apps/ByStore/Features/PortalTools/PortalResourcesView.swift": "25ad251e03af2269d39fb9e89b3ebfb615dbec3e3d378741bafdede9bdecda41",
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Accounts/AccountsPort.swift": "4b19590e06f6a9b10daf16bf5f71f34daf7a1047f25ae76e298d2c7ab3861a84",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0008Tests.swift": "ae4ac466642bad034c6e25c1ae656a93abf101f11b26041bd5030a6a710afd64",
+        "Tests/UI/BSTAPP0019Tests.swift": "69ff4c8ca86d1f6bb5f68f0bb7c9209511da7f24f21a6846b4bbf460507609b6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0019/T01",
+          "scope": "f483e8fcd7947a52a5a580baf1cefc4aa5dec9e1fb3fd723fb10d8a00c83009b",
+          "generation": 69
+        }
+      ]
+    },
+    "bst-app-0019-t14-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-APP-0019",
+      "result": "PASS",
+      "revision": "632a28fac952ff471ef98a806c0ad340eaa1ea42a43d9013d5a8f21671245c12",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0019",
+      "evidence_id": "BST-APP-0019-T14-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTAPP0019Tests (21 passed), BSTPOR0008Tests (21 passed).",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/Features/PortalTools/PortalResourcesPresentationModel.swift": "03142266573d182497d22d6b5ce3f5551cd64b03c9047cefa0c6363e1980e615",
+        "Apps/ByStore/Features/PortalTools/PortalResourcesView.swift": "25ad251e03af2269d39fb9e89b3ebfb615dbec3e3d378741bafdede9bdecda41",
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Accounts/AccountsPort.swift": "4b19590e06f6a9b10daf16bf5f71f34daf7a1047f25ae76e298d2c7ab3861a84",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0008Tests.swift": "ae4ac466642bad034c6e25c1ae656a93abf101f11b26041bd5030a6a710afd64",
+        "Tests/UI/BSTAPP0019Tests.swift": "69ff4c8ca86d1f6bb5f68f0bb7c9209511da7f24f21a6846b4bbf460507609b6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0019/T14",
+          "scope": "de4ed0e9867b8f59c65c5bf146b780873d6744adc5318c1ebf609a72503c6ebb",
+          "generation": 69
+        }
+      ]
+    },
+    "bst-app-0019-t16-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-APP-0019",
+      "result": "PASS",
+      "revision": "632a28fac952ff471ef98a806c0ad340eaa1ea42a43d9013d5a8f21671245c12",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-001-038.md#bst-app-0019",
+      "evidence_id": "BST-APP-0019-T16-P294-SCOPED-38F3495A7E3C",
+      "method": "Rebuilt the pinned iOS and Simulator product matrix and the app-hosted test bundle.",
+      "observation": "All 15 builds passed, including unsigned iOS builds and Simulator build-for-testing. The app deployment floor remains iOS 15.",
+      "sha256": {
+        "Apps/ByStore/App/ByStoreApp.swift": "3b38fbe02de1d6912ec4d801c55a032c995f10ebdcf5b4c34e3eb76854560298",
+        "Apps/ByStore/App/SceneRouter.swift": "44ba0f3c74b0f4352f3c02f0c72654786b96dff3f1a2b5104ce2d42be95ad4b6",
+        "Apps/ByStore/Features/PortalTools/PortalResourcesPresentationModel.swift": "03142266573d182497d22d6b5ce3f5551cd64b03c9047cefa0c6363e1980e615",
+        "Apps/ByStore/Features/PortalTools/PortalResourcesView.swift": "25ad251e03af2269d39fb9e89b3ebfb615dbec3e3d378741bafdede9bdecda41",
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Accounts/AccountsPort.swift": "4b19590e06f6a9b10daf16bf5f71f34daf7a1047f25ae76e298d2c7ab3861a84",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0008Tests.swift": "ae4ac466642bad034c6e25c1ae656a93abf101f11b26041bd5030a6a710afd64",
+        "Tests/UI/BSTAPP0019Tests.swift": "69ff4c8ca86d1f6bb5f68f0bb7c9209511da7f24f21a6846b4bbf460507609b6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-APP-0019/T16",
+          "scope": "5ce9abec362c8bc6539b5ba1a1c9ec6a83fd12e5385316f877f260e7f1d827d0",
+          "generation": 69
+        }
+      ]
+    },
+    "bst-por-0008-t02-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0008",
+      "result": "PASS",
+      "revision": "5cebbf1ab8556c2c1c575c9595a7a55de59eb3c021b8fd5f549b2f9826682270",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0008",
+      "evidence_id": "BST-POR-0008-T02-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0001Tests (17 passed), BSTPOR0008Tests (21 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalCertificateObservation.swift": "8c8ce522e3609e01931a662dffd09a778998d654f3680ebfca712d62fa080d4a",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "b3e28ed67553a9ef1beb158453d82acf6c40ba72a60a855cd8dc8720fb33b6a6",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0001Tests.swift": "e28783845aa90f53bd51e47987e34e71b5aa9279ad9152c84691cdfc9d442467",
+        "Tests/Integration/BSTPOR0008Tests.swift": "ae4ac466642bad034c6e25c1ae656a93abf101f11b26041bd5030a6a710afd64",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0008/T02",
+          "scope": "4bb53ef44085c99a69b112311782e2d765b1756d848c797addd044649bd60ae5",
+          "generation": 94
+        }
+      ]
+    },
+    "bst-por-0008-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0008",
+      "result": "PASS",
+      "revision": "5cebbf1ab8556c2c1c575c9595a7a55de59eb3c021b8fd5f549b2f9826682270",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0008",
+      "evidence_id": "BST-POR-0008-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0001Tests (17 passed), BSTPOR0008Tests (21 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalCertificateObservation.swift": "8c8ce522e3609e01931a662dffd09a778998d654f3680ebfca712d62fa080d4a",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "b3e28ed67553a9ef1beb158453d82acf6c40ba72a60a855cd8dc8720fb33b6a6",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0001Tests.swift": "e28783845aa90f53bd51e47987e34e71b5aa9279ad9152c84691cdfc9d442467",
+        "Tests/Integration/BSTPOR0008Tests.swift": "ae4ac466642bad034c6e25c1ae656a93abf101f11b26041bd5030a6a710afd64",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0008/T04",
+          "scope": "3381faadfe87d7cd74502bf962fed78bfcb6f5f915ee5b359242225ad9b90e91",
+          "generation": 94
+        }
+      ]
+    },
+    "bst-por-0008-t14-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0008",
+      "result": "PASS",
+      "revision": "5cebbf1ab8556c2c1c575c9595a7a55de59eb3c021b8fd5f549b2f9826682270",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0008",
+      "evidence_id": "BST-POR-0008-T14-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTPOR0001Tests (17 passed), BSTPOR0008Tests (21 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalCertificateObservation.swift": "8c8ce522e3609e01931a662dffd09a778998d654f3680ebfca712d62fa080d4a",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "b3e28ed67553a9ef1beb158453d82acf6c40ba72a60a855cd8dc8720fb33b6a6",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0001Tests.swift": "e28783845aa90f53bd51e47987e34e71b5aa9279ad9152c84691cdfc9d442467",
+        "Tests/Integration/BSTPOR0008Tests.swift": "ae4ac466642bad034c6e25c1ae656a93abf101f11b26041bd5030a6a710afd64",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0008/T14",
+          "scope": "79cb01fb5bb13f3589d78e4f2becedaac2deba7a293236b43b9751f9b6d1503a",
+          "generation": 94
+        }
+      ]
+    },
+    "bst-por-0008-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0008",
+      "result": "PASS",
+      "revision": "5cebbf1ab8556c2c1c575c9595a7a55de59eb3c021b8fd5f549b2f9826682270",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0008",
+      "evidence_id": "BST-POR-0008-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0001Tests (17 passed), BSTPOR0008Tests (21 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalCertificateObservation.swift": "8c8ce522e3609e01931a662dffd09a778998d654f3680ebfca712d62fa080d4a",
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreDomain/Sources/Settings/ProviderSettings.swift": "b3e28ed67553a9ef1beb158453d82acf6c40ba72a60a855cd8dc8720fb33b6a6",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0001Tests.swift": "e28783845aa90f53bd51e47987e34e71b5aa9279ad9152c84691cdfc9d442467",
+        "Tests/Integration/BSTPOR0008Tests.swift": "ae4ac466642bad034c6e25c1ae656a93abf101f11b26041bd5030a6a710afd64",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0008/T15",
+          "scope": "693e6498ff979c0aba8d0d3ca6007ea22477c2a1e6a0e5615371581457919e89",
+          "generation": 94
+        }
+      ]
+    },
+    "bst-val-0026-t01-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-VAL-0026",
+      "result": "PASS",
+      "revision": "c253d9c790fdfaefc85f2514e9ed6978a7ef4a32d0c6f9230afd938ddf987b41",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0026",
+      "evidence_id": "BST-VAL-0026-T01-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTAPP0014Tests (15 passed), BSTAPP0038Tests (17 passed), BSTVAL0026Tests (2 passed), BSTVAL0048Tests (5 passed).",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreDeviceAcceptance.xcscheme": "ac8f99f8af5f5510edd45831dafd92b30ca5e62a85963c3e9136b4bf66c248bc",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "THIRD_PARTY_NOTICES.md": "5ef7d90ca81ba6db03b60a07a1dde49ad0fa06ab922dea187ec10d3b7000cb9d",
+        "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift": "67e37bd3cdcf9e248a9959d3ef06ab770527d77915411e974e0674fbd3906e52",
+        "Tests/Fixtures/DeviceAcceptancePreflight.swift": "6c500f66201a30e48d333c9a0bb74efec10e4fab8f949b1679c4fb99e0386bcd",
+        "Tests/Integration/BSTAPP0014Tests.swift": "4e161943f537f9c8db38c87301dc5f8ed7e8fb92869bd84bb07cfd6cf13f68b4",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/BSTVAL0026Tests.swift": "226a9c83280555a3ce7e875a2822fa835d0c37afaa57c10d65ea596e501db4b9",
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "Tests/Integration/T16ContractAcceptanceTests.swift": "1f04f0154072105fe387800211827b9c52073a26ce843b393645ea4a1b6812c6",
+        "Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan": "1ea5de2b7a95a77f28d31d18448ef770a968321e29cad20330c8ead7f6d7f934",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9",
+        "docs/STRUCTURE.md": "676f66ebf999fb206b3f3ca5ea2352457d18b930c702898e4d1aca9659ddd9b1",
+        "docs/roadmap/execution-contract-and-validation.md": "15a5bbaaaebd5e02c5a7a2c415018a550c44b65c73d3f401b1413b9ec497c981",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/check_task_index.py": "9a308ef4dad249e9e905b376e7f09f68f755cf2c658acc3d7f467b28ae187ad1",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/tests/test_check_task_index.py": "da326d14f4c9ff6edd0862cf0b71cf48b08c413e9fdae88f0dcf87f648e11218",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0026/T01",
+          "scope": "dd072b74da5e6ceedc4db4290df75a94a6abea76e4e98f27168fb7f76dfce936",
+          "generation": 55
+        }
+      ]
+    },
+    "bst-val-0026-t14-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-VAL-0026",
+      "result": "PASS",
+      "revision": "c253d9c790fdfaefc85f2514e9ed6978a7ef4a32d0c6f9230afd938ddf987b41",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0026",
+      "evidence_id": "BST-VAL-0026-T14-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTAPP0001Tests (1 passed), BSTAPP0004Tests (10 passed), BSTAPP0005Tests (22 passed), BSTAPP0006Tests (24 passed), BSTAPP0007Tests (10 passed), BSTAPP0008Tests (14 passed), BSTAPP0009AccessibilityUITests (1 passed), BSTAPP0009Tests (11 passed), BSTAPP0010AccessibilityUITests (1 passed), BSTAPP0010Tests (17 passed), BSTAPP0011Tests (14 passed), BSTAPP0012Tests (15 passed), BSTAPP0013AccessibilityUITests (1 passed), BSTAPP0013Tests (16 passed), BSTAPP0014Tests (15 passed), BSTAPP0015Tests (32 passed), BSTAPP0016AccessibilityUITests (1 passed), BSTAPP0016Tests (53 passed), BSTAPP0017Tests (40 passed), BSTAPP0018Tests (49 passed), BSTAPP0019Tests (21 passed), BSTAPP0020Tests (21 passed), BSTAPP0021Tests (23 passed), BSTAPP0022Tests (27 passed), BSTAPP0023Tests (17 passed), BSTAPP0024Tests (24 passed), BSTAPP0025Tests (25 passed), BSTAPP0026Tests (25 passed), BSTAPP0027AccessibilityUITests (1 passed), BSTAPP0027Tests (12 passed), BSTAPP0028Tests (15 passed), BSTAPP0029Tests (11 passed), BSTAPP0037Tests (7 passed), BSTAPP0038Tests (17 passed), BSTAPP0057Tests (2 passed), BSTCAT0001AppHostedTests (1 passed), BSTIDN0001Tests (24 passed), BSTIDN0002SimulatorTests (1 passed), BSTIDN0008Tests (22 passed), BSTIDN0009Tests (1 passed), BSTIDN0010Tests (5 passed), BSTIDN0011Tests (5 passed), BSTIDN0012Tests (4 passed), BSTOPS0001Tests (21 passed), BSTPOR0001Tests (17 passed), BSTPOR0008Tests (21 passed), BSTPST0002Tests (44 passed), BSTPST0004Tests (26 passed), BSTVAL0011Tests (3 passed), BSTVAL0026Tests (3 passed), DeviceAcceptanceHarnessTests (2 passed), T01ContractAcceptanceTests (2 passed), T16ContractAcceptanceTests (2 passed).",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreDeviceAcceptance.xcscheme": "ac8f99f8af5f5510edd45831dafd92b30ca5e62a85963c3e9136b4bf66c248bc",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "THIRD_PARTY_NOTICES.md": "5ef7d90ca81ba6db03b60a07a1dde49ad0fa06ab922dea187ec10d3b7000cb9d",
+        "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift": "67e37bd3cdcf9e248a9959d3ef06ab770527d77915411e974e0674fbd3906e52",
+        "Tests/Fixtures/DeviceAcceptancePreflight.swift": "6c500f66201a30e48d333c9a0bb74efec10e4fab8f949b1679c4fb99e0386bcd",
+        "Tests/Integration/BSTAPP0014Tests.swift": "4e161943f537f9c8db38c87301dc5f8ed7e8fb92869bd84bb07cfd6cf13f68b4",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/BSTVAL0026Tests.swift": "226a9c83280555a3ce7e875a2822fa835d0c37afaa57c10d65ea596e501db4b9",
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "Tests/Integration/T16ContractAcceptanceTests.swift": "1f04f0154072105fe387800211827b9c52073a26ce843b393645ea4a1b6812c6",
+        "Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan": "1ea5de2b7a95a77f28d31d18448ef770a968321e29cad20330c8ead7f6d7f934",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9",
+        "docs/STRUCTURE.md": "676f66ebf999fb206b3f3ca5ea2352457d18b930c702898e4d1aca9659ddd9b1",
+        "docs/roadmap/execution-contract-and-validation.md": "15a5bbaaaebd5e02c5a7a2c415018a550c44b65c73d3f401b1413b9ec497c981",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/check_task_index.py": "9a308ef4dad249e9e905b376e7f09f68f755cf2c658acc3d7f467b28ae187ad1",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/tests/test_check_task_index.py": "da326d14f4c9ff6edd0862cf0b71cf48b08c413e9fdae88f0dcf87f648e11218",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0026/T14",
+          "scope": "db07f7d8629d248a93cae61ade98215cb638f5e41e3bffb9b13629f36b29d124",
+          "generation": 55
+        }
+      ]
+    },
+    "bst-val-0026-t16-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-VAL-0026",
+      "result": "PASS",
+      "revision": "c253d9c790fdfaefc85f2514e9ed6978a7ef4a32d0c6f9230afd938ddf987b41",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-314-351.md#bst-val-0026",
+      "evidence_id": "BST-VAL-0026-T16-P294-SCOPED-38F3495A7E3C",
+      "method": "Rebuilt the pinned iOS and Simulator product matrix and the app-hosted test bundle.",
+      "observation": "All 15 builds passed, including unsigned iOS builds and Simulator build-for-testing. The app deployment floor remains iOS 15.",
+      "sha256": {
+        "Apps/ByStore/App/BuildVariantsAndEntitlements.swift": "8296771509512c7298b8ff9f0774c899bf55b5fc1cc64be62606ed3d7a469427",
+        "Apps/ByStore/Configuration/ByStore.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "Apps/ByStore/Intents/ByStoreShortcuts.swift": "8f686add713b036c0b8442e9633d0bd78a9ba6668a787f74ea50ee2f4b804a34",
+        "Apps/ByStore/Intents/ViewAppIntent.swift": "d9580978c12170a118e06c1d0fea4f4a09ef855c42b7340ba141d6079cf5d73d",
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreDeviceAcceptance.xcscheme": "ac8f99f8af5f5510edd45831dafd92b30ca5e62a85963c3e9136b4bf66c248bc",
+        "ByStore.xcodeproj/xcshareddata/xcschemes/ByStoreLocal.xcscheme": "f95834ba2dd25616d24f76a773b76d398c6aea3aa6977b581cff5058e2ca9115",
+        "Configuration/Base.xcconfig": "0ac7d9cf74932528314c6f8b23d7699f2d7e420fa5132bc993875b5345a5be32",
+        "Configuration/Targets/ByStore.xcconfig": "56d76e33896a4d04cd34dc23ac1b8ae5ddc287956e885b1f4ade286bcaf24e19",
+        "Configuration/Targets/ByStoreBackupHelper.xcconfig": "d2ad44033749933ad4897f1db6b1b48fb1e45a253f92eeaee95d6cb046202b24",
+        "Configuration/Targets/ByStoreWidgets.xcconfig": "5b7a056be25f220de6480e5225147e4afc56510ab86ca6720ff65a0ddf8ab303",
+        "Extensions/ByStoreWidgets/Resources/ByStoreWidgets.entitlements": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "Packages/ByStoreInfrastructure/Vendor/OpenSSL/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "THIRD_PARTY_NOTICES.md": "5ef7d90ca81ba6db03b60a07a1dde49ad0fa06ab922dea187ec10d3b7000cb9d",
+        "Tests/DeviceAcceptance/DeviceAcceptanceHarness.swift": "67e37bd3cdcf9e248a9959d3ef06ab770527d77915411e974e0674fbd3906e52",
+        "Tests/Fixtures/DeviceAcceptancePreflight.swift": "6c500f66201a30e48d333c9a0bb74efec10e4fab8f949b1679c4fb99e0386bcd",
+        "Tests/Integration/BSTAPP0014Tests.swift": "4e161943f537f9c8db38c87301dc5f8ed7e8fb92869bd84bb07cfd6cf13f68b4",
+        "Tests/Integration/BSTAPP0038Tests.swift": "06e1f94e4b936dc4f1a6f12916129a294015e3e1a90a17d0831569719a4ca784",
+        "Tests/Integration/BSTVAL0026Tests.swift": "226a9c83280555a3ce7e875a2822fa835d0c37afaa57c10d65ea596e501db4b9",
+        "Tests/Integration/BSTVAL0048Tests.swift": "d2c6735e5911483222874bb681e75262f545427d64b0a8ffce409eda6204f35e",
+        "Tests/Integration/T16ContractAcceptanceTests.swift": "1f04f0154072105fe387800211827b9c52073a26ce843b393645ea4a1b6812c6",
+        "Tests/TestPlans/ByStoreDeviceAcceptance.xctestplan": "1ea5de2b7a95a77f28d31d18448ef770a968321e29cad20330c8ead7f6d7f934",
+        "Tests/TestPlans/ByStoreLocal.xctestplan": "ad1c95a2c3b9a8f58ab2b1cae2f6c135bb713655cadbc47ccad77fadf2b19cc5",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9",
+        "docs/STRUCTURE.md": "676f66ebf999fb206b3f3ca5ea2352457d18b930c702898e4d1aca9659ddd9b1",
+        "docs/roadmap/execution-contract-and-validation.md": "15a5bbaaaebd5e02c5a7a2c415018a550c44b65c73d3f401b1413b9ec497c981",
+        "scripts/build_release_candidate.py": "c66734f3b6c382ed57293cc142c299c2538332d06e76014717a845971294b9ac",
+        "scripts/check_task_index.py": "9a308ef4dad249e9e905b376e7f09f68f755cf2c658acc3d7f467b28ae187ad1",
+        "scripts/tests/test_build_release_candidate.py": "4456cfbf5861d27480cd5572938627a74816df728f7ead6dfea6c59837d16a1c",
+        "scripts/tests/test_check_task_index.py": "da326d14f4c9ff6edd0862cf0b71cf48b08c413e9fdae88f0dcf87f648e11218",
+        "scripts/tests/test_verify_ipa.py": "9200596c1270ccd4150ae7f09c3b32916185b35b997047600e08e06931cdb8b9",
+        "scripts/tools.py": "6ea652fcb01b657c35615821dfd114de5f59d542284631353f41616153734143",
+        "scripts/verify_ipa.py": "03a678a1a368f8f68646a412c503eb18a25fa454f1d6d39eb71cd4966bb204d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-VAL-0026/T16",
+          "scope": "085f184cb33d533d02fddea27a4dfdde4e84ac8eb44e6e9017a322631565a9bb",
+          "generation": 55
+        }
+      ]
+    },
+    "bst-idn-0008-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0008",
+      "result": "PASS",
+      "revision": "c0445a811e068d96a23f01ba39733c25a366b104b0c7fcac3950eacb7eebf32e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0008",
+      "evidence_id": "BST-IDN-0008-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTIDN0008Tests (22 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentityCertificateRevocation.swift": "1b52d94152dd96e0b5754b4c22d671d832a130ec443f1287f5009ffb7dd4bb3c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "66cb182a640966129d303cd7bb2172879be49295984f6bb0174def73ba01b1be",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "6aadceceb18f9cdff2536adfe3e6b5dcea7471f5cc03cfb25413ed43b23871b5",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateRevocation.swift": "078a315e01a1363e7f74dd4ebaaa899379cd590d8eae75cc5dde5d83be904be4",
+        "Tests/Integration/BSTIDN0008Tests.swift": "c929d46fe660fc7db1f204ec4af896cf69f9c70fa1215454d71c2715500eb533",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0008/T04",
+          "scope": "fb97fae11674f7d469538153a54f993f7e01ce8b5acbf34455c80a682cd73729",
+          "generation": 94
+        }
+      ]
+    },
+    "bst-idn-0008-t06-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0008",
+      "result": "PASS",
+      "revision": "c0445a811e068d96a23f01ba39733c25a366b104b0c7fcac3950eacb7eebf32e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0008",
+      "evidence_id": "BST-IDN-0008-T06-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTIDN0008Tests (22 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentityCertificateRevocation.swift": "1b52d94152dd96e0b5754b4c22d671d832a130ec443f1287f5009ffb7dd4bb3c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "66cb182a640966129d303cd7bb2172879be49295984f6bb0174def73ba01b1be",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "6aadceceb18f9cdff2536adfe3e6b5dcea7471f5cc03cfb25413ed43b23871b5",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateRevocation.swift": "078a315e01a1363e7f74dd4ebaaa899379cd590d8eae75cc5dde5d83be904be4",
+        "Tests/Integration/BSTIDN0008Tests.swift": "c929d46fe660fc7db1f204ec4af896cf69f9c70fa1215454d71c2715500eb533",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0008/T06",
+          "scope": "66270999bf693b33a65a6ad3ec3c8286904b4c9e835fef11747dac9342f440ea",
+          "generation": 94
+        }
+      ]
+    },
+    "bst-idn-0008-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0008",
+      "result": "PASS",
+      "revision": "c0445a811e068d96a23f01ba39733c25a366b104b0c7fcac3950eacb7eebf32e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0008",
+      "evidence_id": "BST-IDN-0008-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTIDN0008Tests (22 passed).",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "b0d325edb54ce42a07fcf3b28972753b425200ad9702f702499a065398a62794",
+        "Packages/ByStoreDomain/Sources/Operations/DecisionPort.swift": "f6a7bfc2676c104a37131ac17a3477320d7ff45288908bf2248658051a33771a",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentitiesPort.swift": "71b878c956eb5054f1f9fbc92f070f21a9d0f0712d1b0e27cbb052e9bc295715",
+        "Packages/ByStoreDomain/Sources/Provisioning/IdentityCertificateRevocation.swift": "1b52d94152dd96e0b5754b4c22d671d832a130ec443f1287f5009ffb7dd4bb3c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "66cb182a640966129d303cd7bb2172879be49295984f6bb0174def73ba01b1be",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "6aadceceb18f9cdff2536adfe3e6b5dcea7471f5cc03cfb25413ed43b23871b5",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateRevocation.swift": "078a315e01a1363e7f74dd4ebaaa899379cd590d8eae75cc5dde5d83be904be4",
+        "Tests/Integration/BSTIDN0008Tests.swift": "c929d46fe660fc7db1f204ec4af896cf69f9c70fa1215454d71c2715500eb533",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0008/T15",
+          "scope": "041bf9600c3ad744a26d2f4b806d95f376a84a4ed5d9a37bf093b4fb2f9392b1",
+          "generation": 94
+        }
+      ]
+    },
+    "bst-por-0010-t02-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0010",
+      "result": "PASS",
+      "revision": "6e7bd2a037e4f7dab45b15ffdea776afc9718d8329639d2bbb04dcf59e57ac52",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0010",
+      "evidence_id": "BST-POR-0010-T02-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTACC0001Tests (12 passed), BSTACC0008Tests (23 passed), BSTAPP0019Tests (19 passed), BSTART0006Tests (12 passed), BSTIDN0008Tests (22 passed), BSTIDN0010InfrastructureTests (5 passed), BSTIDN0010Tests (5 passed), BSTPOR0001Tests (17 passed), BSTPOR0007Tests (13 passed), BSTPOR0008Tests (21 passed), BSTPOR0009Tests (5 passed), BSTPOR0010Tests (22 passed), BSTPRV0001Tests (9 passed), BSTPST0007Tests (10 passed), BSTPST0018Tests (34 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalMutations.swift": "30191834c3e17051ff66ffebeb8dd268759ffea28c02fe7cf6d77a1b9930cc15",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/PortalCertificateRequest.c": "64f444fb345cd43694874318bdacbb1aefd1efc4889b524ff5957127ade0f2b3",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "ee36728fc914e4c49da4f3d871de71cf746a706bc77afde7ce4ab1ebbedf2c7d",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/PortalCertificateRequest.h": "712c44374f426404095fe844680deed3375636af9ca2940c6631268a917a73d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AccountsRepository.swift": "a4d3ff527ff3b4f1f928b74352c6b1855c34b0dcb68eddd89c5f304401173a36",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0010Tests.swift": "f5db6e52ffa3768b18d2be405d2de719615f854ae3d9df436d37e2c6d997ef06"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0010/T02",
+          "scope": "41e1379c68e8ef616c69b678fc070f533a4b7a816c980df690291e532369c89a",
+          "generation": 8
+        }
+      ]
+    },
+    "bst-por-0010-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0010",
+      "result": "PASS",
+      "revision": "6e7bd2a037e4f7dab45b15ffdea776afc9718d8329639d2bbb04dcf59e57ac52",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0010",
+      "evidence_id": "BST-POR-0010-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTACC0001Tests (12 passed), BSTACC0008Tests (23 passed), BSTAPP0019Tests (19 passed), BSTART0006Tests (12 passed), BSTIDN0008Tests (22 passed), BSTIDN0010InfrastructureTests (5 passed), BSTIDN0010Tests (5 passed), BSTPOR0001Tests (17 passed), BSTPOR0007Tests (13 passed), BSTPOR0008Tests (21 passed), BSTPOR0009Tests (5 passed), BSTPOR0010Tests (22 passed), BSTPRV0001Tests (9 passed), BSTPST0007Tests (10 passed), BSTPST0018Tests (34 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalMutations.swift": "30191834c3e17051ff66ffebeb8dd268759ffea28c02fe7cf6d77a1b9930cc15",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/PortalCertificateRequest.c": "64f444fb345cd43694874318bdacbb1aefd1efc4889b524ff5957127ade0f2b3",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "ee36728fc914e4c49da4f3d871de71cf746a706bc77afde7ce4ab1ebbedf2c7d",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/PortalCertificateRequest.h": "712c44374f426404095fe844680deed3375636af9ca2940c6631268a917a73d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AccountsRepository.swift": "a4d3ff527ff3b4f1f928b74352c6b1855c34b0dcb68eddd89c5f304401173a36",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0010Tests.swift": "f5db6e52ffa3768b18d2be405d2de719615f854ae3d9df436d37e2c6d997ef06"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0010/T04",
+          "scope": "0d575c9cf41de1a42f89a939648e9b8eafcbccc3ca69551f155f9379dd10585a",
+          "generation": 8
+        }
+      ]
+    },
+    "bst-por-0010-t14-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0010",
+      "result": "PASS",
+      "revision": "6e7bd2a037e4f7dab45b15ffdea776afc9718d8329639d2bbb04dcf59e57ac52",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0010",
+      "evidence_id": "BST-POR-0010-T14-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped app-hosted cases on approved iOS Simulator 27.3 (24C64) and verified test-host identities.",
+      "observation": "Current exact test scope passed. BSTPOR0010Tests (22 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalMutations.swift": "30191834c3e17051ff66ffebeb8dd268759ffea28c02fe7cf6d77a1b9930cc15",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/PortalCertificateRequest.c": "64f444fb345cd43694874318bdacbb1aefd1efc4889b524ff5957127ade0f2b3",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "ee36728fc914e4c49da4f3d871de71cf746a706bc77afde7ce4ab1ebbedf2c7d",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/PortalCertificateRequest.h": "712c44374f426404095fe844680deed3375636af9ca2940c6631268a917a73d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AccountsRepository.swift": "a4d3ff527ff3b4f1f928b74352c6b1855c34b0dcb68eddd89c5f304401173a36",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0010Tests.swift": "f5db6e52ffa3768b18d2be405d2de719615f854ae3d9df436d37e2c6d997ef06"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0010/T14",
+          "scope": "464e692043bbbc0b0f0ba2b112b10ff1c3311d6b85f2e9785559d053684301ea",
+          "generation": 8
+        }
+      ]
+    },
+    "bst-por-0010-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0010",
+      "result": "PASS",
+      "revision": "6e7bd2a037e4f7dab45b15ffdea776afc9718d8329639d2bbb04dcf59e57ac52",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0010",
+      "evidence_id": "BST-POR-0010-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTACC0001Tests (12 passed), BSTACC0008Tests (23 passed), BSTAPP0019Tests (19 passed), BSTART0006Tests (12 passed), BSTIDN0008Tests (22 passed), BSTIDN0010InfrastructureTests (5 passed), BSTIDN0010Tests (5 passed), BSTPOR0001Tests (17 passed), BSTPOR0007Tests (13 passed), BSTPOR0008Tests (21 passed), BSTPOR0009Tests (5 passed), BSTPOR0010Tests (22 passed), BSTPRV0001Tests (9 passed), BSTPST0007Tests (10 passed), BSTPST0018Tests (34 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Provisioning/PortalPort.swift": "e7d2c2c51110c8ac59c130354eaa17d7e62c316ac5e867eda72b774f40e75c5f",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalMutations.swift": "30191834c3e17051ff66ffebeb8dd268759ffea28c02fe7cf6d77a1b9930cc15",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/PortalCertificateRequest.c": "64f444fb345cd43694874318bdacbb1aefd1efc4889b524ff5957127ade0f2b3",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "ee36728fc914e4c49da4f3d871de71cf746a706bc77afde7ce4ab1ebbedf2c7d",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/PortalCertificateRequest.h": "712c44374f426404095fe844680deed3375636af9ca2940c6631268a917a73d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PortalCertificateJournalAdmission.swift": "775f91645f1ab178e40a897294632be1ff6edfa868ffc068b6ca82797af9f7d8",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AccountsRepository.swift": "a4d3ff527ff3b4f1f928b74352c6b1855c34b0dcb68eddd89c5f304401173a36",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0010Tests.swift": "f5db6e52ffa3768b18d2be405d2de719615f854ae3d9df436d37e2c6d997ef06"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0010/T15",
+          "scope": "26b0eb15455f5b75e2adffcf3215ed6f43e40769ede07cc555edf639431bddbf",
+          "generation": 8
+        }
+      ]
+    },
+    "bst-idn-0006-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0006",
+      "result": "PASS",
+      "revision": "a35f254b12d6a078e08133726294d562eecc212f41464db2ef99f902ecc61d7f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0006",
+      "evidence_id": "BST-IDN-0006-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTIDN0006Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Provisioning/CertificateAcquisition.swift": "5f3eea1d34d6eb4f9717ef71abb05af406d9cb33befb3a1708fd4e8502cb2947",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CertificateAcquisitionCrypto.c": "e882115edfc3b3d62416432c9c2ddec90053e56020c655567ffa23d656bde5ae",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CertificateAcquisitionCrypto.h": "c604cfa011f31f7dcca890bc28e05ab21c95a4b89a81142e03c9da5acc46da5a",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "ee36728fc914e4c49da4f3d871de71cf746a706bc77afde7ce4ab1ebbedf2c7d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "66cb182a640966129d303cd7bb2172879be49295984f6bb0174def73ba01b1be",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "6aadceceb18f9cdff2536adfe3e6b5dcea7471f5cc03cfb25413ed43b23871b5",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CSRKeyAdapter.swift": "464491d7da75bac836972a010330c32cedfefe568d360b81903a4de22c9a4785",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateCreation.swift": "656199571a3882800ba9e9a3a03f43512615609b19ea289049903315759e99aa",
+        "Tests/Integration/BSTIDN0006Tests.swift": "d071155b9c7f7e2f65c822607d2fced619377315753859e96bcefa68ef139731",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0006/T04",
+          "scope": "cc48768fb53f871b676d3f593f6bb7a50484b5d410723b9d1e9fc28c40a8076c",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-idn-0006-t06-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0006",
+      "result": "PASS",
+      "revision": "a35f254b12d6a078e08133726294d562eecc212f41464db2ef99f902ecc61d7f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0006",
+      "evidence_id": "BST-IDN-0006-T06-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTIDN0006Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Provisioning/CertificateAcquisition.swift": "5f3eea1d34d6eb4f9717ef71abb05af406d9cb33befb3a1708fd4e8502cb2947",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CertificateAcquisitionCrypto.c": "e882115edfc3b3d62416432c9c2ddec90053e56020c655567ffa23d656bde5ae",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CertificateAcquisitionCrypto.h": "c604cfa011f31f7dcca890bc28e05ab21c95a4b89a81142e03c9da5acc46da5a",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "ee36728fc914e4c49da4f3d871de71cf746a706bc77afde7ce4ab1ebbedf2c7d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "66cb182a640966129d303cd7bb2172879be49295984f6bb0174def73ba01b1be",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "6aadceceb18f9cdff2536adfe3e6b5dcea7471f5cc03cfb25413ed43b23871b5",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CSRKeyAdapter.swift": "464491d7da75bac836972a010330c32cedfefe568d360b81903a4de22c9a4785",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateCreation.swift": "656199571a3882800ba9e9a3a03f43512615609b19ea289049903315759e99aa",
+        "Tests/Integration/BSTIDN0006Tests.swift": "d071155b9c7f7e2f65c822607d2fced619377315753859e96bcefa68ef139731",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0006/T06",
+          "scope": "94aa03f148a518a5eb5d9e9e495e9371c3ca4e1f18a4f7ac1f8f1b80e17b8e7b",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-idn-0006-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-IDN-0006",
+      "result": "PASS",
+      "revision": "a35f254b12d6a078e08133726294d562eecc212f41464db2ef99f902ecc61d7f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-idn-0006",
+      "evidence_id": "BST-IDN-0006-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTIDN0006Tests (10 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Provisioning/CertificateAcquisition.swift": "5f3eea1d34d6eb4f9717ef71abb05af406d9cb33befb3a1708fd4e8502cb2947",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/CertificateAcquisitionCrypto.c": "e882115edfc3b3d62416432c9c2ddec90053e56020c655567ffa23d656bde5ae",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/CertificateAcquisitionCrypto.h": "c604cfa011f31f7dcca890bc28e05ab21c95a4b89a81142e03c9da5acc46da5a",
+        "Packages/ByStoreInfrastructure/Sources/OpenSSLShim/include/OpenSSLShim.h": "ee36728fc914e4c49da4f3d871de71cf746a706bc77afde7ce4ab1ebbedf2c7d",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/IdentitiesRepository.swift": "66cb182a640966129d303cd7bb2172879be49295984f6bb0174def73ba01b1be",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Packages/ByStoreInfrastructure/Sources/Security/ScopedVault.swift": "6aadceceb18f9cdff2536adfe3e6b5dcea7471f5cc03cfb25413ed43b23871b5",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CSRKeyAdapter.swift": "464491d7da75bac836972a010330c32cedfefe568d360b81903a4de22c9a4785",
+        "Packages/ByStoreWorkflows/Sources/Identities/CertificateCreation.swift": "656199571a3882800ba9e9a3a03f43512615609b19ea289049903315759e99aa",
+        "Tests/Integration/BSTIDN0006Tests.swift": "d071155b9c7f7e2f65c822607d2fced619377315753859e96bcefa68ef139731",
+        "docs/ARCHITECTURE.md": "d179e96e39f06f9b54156c48c68a66ac96a394cba260f64ba8acd51929a1b47a",
+        "docs/DECISIONS.md": "c77d4bb0e4b4e4ac1b1771a3e2928a172d9d7633d2220ba5893014c4fce65ae9"
+      },
+      "claims": [
+        {
+          "obligation": "BST-IDN-0006/T15",
+          "scope": "48a982852a769017134a0c8d358815a311ee0f3a860e6a31f39595b154fea668",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-por-0002-t02-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0002",
+      "result": "PASS",
+      "revision": "c241daa16ceea1e8fc46bdee5663012b5180b2a5df32b2dab08aac8f0beb0913",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0002",
+      "evidence_id": "BST-POR-0002-T02-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0002Tests (11 passed), BSTPOR0010Tests (22 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/DeviceRegistration.swift": "9bffb663493c27f4c9855c3ae92e0705f5f34158f527f463101b0f1a44f08cf1",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalMutations.swift": "30191834c3e17051ff66ffebeb8dd268759ffea28c02fe7cf6d77a1b9930cc15",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0002Tests.swift": "e233421e677003d22367e728150ec868a521a30bb5f3efa18dd1b2c93b055351",
+        "Tests/Integration/BSTPOR0010Tests.swift": "f5db6e52ffa3768b18d2be405d2de719615f854ae3d9df436d37e2c6d997ef06"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0002/T02",
+          "scope": "27cf980b0855c8035d97c3941581b00dbb667f6fe7d3fc30d85c9b5f131b6f1a",
+          "generation": 7
+        }
+      ]
+    },
+    "bst-por-0002-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0002",
+      "result": "PASS",
+      "revision": "c241daa16ceea1e8fc46bdee5663012b5180b2a5df32b2dab08aac8f0beb0913",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0002",
+      "evidence_id": "BST-POR-0002-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0002Tests (11 passed), BSTPOR0010Tests (22 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/DeviceRegistration.swift": "9bffb663493c27f4c9855c3ae92e0705f5f34158f527f463101b0f1a44f08cf1",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalMutations.swift": "30191834c3e17051ff66ffebeb8dd268759ffea28c02fe7cf6d77a1b9930cc15",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0002Tests.swift": "e233421e677003d22367e728150ec868a521a30bb5f3efa18dd1b2c93b055351",
+        "Tests/Integration/BSTPOR0010Tests.swift": "f5db6e52ffa3768b18d2be405d2de719615f854ae3d9df436d37e2c6d997ef06"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0002/T04",
+          "scope": "3047b22794eaa37fe6f16fc66f90ce599aab4212ef052daaeeb1c8d27eea8e6a",
+          "generation": 7
+        }
+      ]
+    },
+    "bst-por-0002-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0002",
+      "result": "PASS",
+      "revision": "c241daa16ceea1e8fc46bdee5663012b5180b2a5df32b2dab08aac8f0beb0913",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0002",
+      "evidence_id": "BST-POR-0002-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0002Tests (11 passed), BSTPOR0010Tests (22 passed).",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/DeviceRegistration.swift": "9bffb663493c27f4c9855c3ae92e0705f5f34158f527f463101b0f1a44f08cf1",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalMutations.swift": "30191834c3e17051ff66ffebeb8dd268759ffea28c02fe7cf6d77a1b9930cc15",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "55cbbf5b81926dc8f4de64f88b53d63713333f8fb7f1d40080a5522ed9235aed",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/ResourceRecoveryStore.swift": "f775a6d6d6f93c248cdcf1a3e73ad416ee103863e996e0172114761ecdec5d62",
+        "Tests/Integration/BSTPOR0002Tests.swift": "e233421e677003d22367e728150ec868a521a30bb5f3efa18dd1b2c93b055351",
+        "Tests/Integration/BSTPOR0010Tests.swift": "f5db6e52ffa3768b18d2be405d2de719615f854ae3d9df436d37e2c6d997ef06"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0002/T15",
+          "scope": "2852b8f13878d86b596a0f12a20c8f4c0f9c8800e447874faa5c396b41807242",
+          "generation": 7
+        }
+      ]
+    },
+    "bst-por-0003-t02-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0003",
+      "result": "PASS",
+      "revision": "b9eefea0daee58c179d791c377685c81f84489b430b4ccb1bff5c0f18024a7d4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0003",
+      "evidence_id": "BST-POR-0003-T02-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0003Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualProfilePortalCrud.swift": "4b27c25723f6f8d9ac4705704aefac5380069b99284102a0e4a96e0f6c5b54e3",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0003Tests.swift": "7c14dcb9393d98d16ec312f01d72cc8b5f21ab0af2a5088dfda72bfb3c5ef524"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0003/T02",
+          "scope": "b4e99d5488fe2a23407421b5ec213747b44ad91c49cdec5f64c204b3109e9474",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-por-0003-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0003",
+      "result": "PASS",
+      "revision": "b9eefea0daee58c179d791c377685c81f84489b430b4ccb1bff5c0f18024a7d4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0003",
+      "evidence_id": "BST-POR-0003-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0003Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualProfilePortalCrud.swift": "4b27c25723f6f8d9ac4705704aefac5380069b99284102a0e4a96e0f6c5b54e3",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0003Tests.swift": "7c14dcb9393d98d16ec312f01d72cc8b5f21ab0af2a5088dfda72bfb3c5ef524"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0003/T04",
+          "scope": "97d45245c3b14cbaabd14e725ab5ac1abc2df0d6f6317f4c6bc6ffb738c54699",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-por-0003-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0003",
+      "result": "PASS",
+      "revision": "b9eefea0daee58c179d791c377685c81f84489b430b4ccb1bff5c0f18024a7d4",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0003",
+      "evidence_id": "BST-POR-0003-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0003Tests (9 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualProfilePortalCrud.swift": "4b27c25723f6f8d9ac4705704aefac5380069b99284102a0e4a96e0f6c5b54e3",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0003Tests.swift": "7c14dcb9393d98d16ec312f01d72cc8b5f21ab0af2a5088dfda72bfb3c5ef524"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0003/T15",
+          "scope": "d9f80c846bfeff2a2aab8bcaf664e866a74599a8e799a613400d864fc2523d54",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-por-0004-t02-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0004",
+      "result": "PASS",
+      "revision": "1d15008633daa4f7f36c6e21440a7224febc055363f728c1c094ad734cb38deb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0004",
+      "evidence_id": "BST-POR-0004-T02-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0004Tests (7 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualAppIdManagement.swift": "9be7a63de97897db5557e01417ce0f897defcb4942d334c7949a517df3a7d03d",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0004Tests.swift": "2a0465448e7577f25dc8153e1b5f34bdf2821efe4723244c2673616d45efeb0b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0004/T02",
+          "scope": "65529f9b87ae0945f21e34c830b16ff4307c3102a13d2734b77270d1da95dd27",
+          "generation": 5
+        }
+      ]
+    },
+    "bst-por-0004-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0004",
+      "result": "PASS",
+      "revision": "1d15008633daa4f7f36c6e21440a7224febc055363f728c1c094ad734cb38deb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0004",
+      "evidence_id": "BST-POR-0004-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0004Tests (7 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualAppIdManagement.swift": "9be7a63de97897db5557e01417ce0f897defcb4942d334c7949a517df3a7d03d",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0004Tests.swift": "2a0465448e7577f25dc8153e1b5f34bdf2821efe4723244c2673616d45efeb0b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0004/T04",
+          "scope": "7abe5c4b7070e1b4da8ba26c68814e7e95cb23bdcd5bf0ee6381445d5fa15f67",
+          "generation": 5
+        }
+      ]
+    },
+    "bst-por-0004-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0004",
+      "result": "PASS",
+      "revision": "1d15008633daa4f7f36c6e21440a7224febc055363f728c1c094ad734cb38deb",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0004",
+      "evidence_id": "BST-POR-0004-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTPOR0004Tests (7 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualAppIdManagement.swift": "9be7a63de97897db5557e01417ce0f897defcb4942d334c7949a517df3a7d03d",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/PortalMutationAdmission.swift": "d461acd0699b2447b21993910f1f482688b3f479fc399fe4bc68902828cdb48c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0004Tests.swift": "2a0465448e7577f25dc8153e1b5f34bdf2821efe4723244c2673616d45efeb0b"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0004/T15",
+          "scope": "2c858f571f7c5f874cfa3a4a35ed6e406123138c743d8abbf9044381971f2561",
+          "generation": 5
+        }
+      ]
+    },
+    "bst-por-0006-t02-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0006",
+      "result": "PASS",
+      "revision": "8367ace9a39e5bc885e5b2f77c1478d1170a827e4532bea408d806004bc58b66",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0006",
+      "evidence_id": "BST-POR-0006-T02-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed focused macOS XCTest through the controlled M05 adapter and the real M17 journal, plus the required exact producer regression scope.",
+      "observation": "Current exact test scope passed. BSTPOR0006Tests (6 passed). Verified scoped list, bounded registration reuse, name-only edit and disabled target re-read. Fixtures preserve physical device identity.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualDeveloperDeviceCrud.swift": "295fd3309cef39d7d66c56bcc267d849af85ac38bfdb159ab9f2cc44c386db8c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0006Tests.swift": "76ac44718c37b01fc8e9fc8e5bf55537f3a2e0b68d96646cc745dba2dd33595a",
+        "docs/roadmap/execution-contract-and-validation.md": "15a5bbaaaebd5e02c5a7a2c415018a550c44b65c73d3f401b1413b9ec497c981",
+        "scripts/task_workspace.py": "d5c0bb5da49be75bf18003b7173d60a218f8a0d14cf774b1e78b532d0fc2463a",
+        "scripts/tests/test_task_workspace.py": "e4c9350fda08bbc0cb0885e4ee6a2e77ee83ec2e514563405d8787c6c65d324d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0006/T02",
+          "scope": "3374c04648171402b25c4fb46e88555513b675c661513775f6cc764570db90ee",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-por-0006-t04-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0006",
+      "result": "PASS",
+      "revision": "8367ace9a39e5bc885e5b2f77c1478d1170a827e4532bea408d806004bc58b66",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0006",
+      "evidence_id": "BST-POR-0006-T04-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed focused macOS XCTest through the controlled M05 adapter and the real M17 journal, plus the required exact producer regression scope.",
+      "observation": "Current exact test scope passed. BSTPOR0006Tests (6 passed). Verified exact operation, purpose-specific lease, readback and unavailable delete behavior, with no second dispatch after uncertainty.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualDeveloperDeviceCrud.swift": "295fd3309cef39d7d66c56bcc267d849af85ac38bfdb159ab9f2cc44c386db8c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0006Tests.swift": "76ac44718c37b01fc8e9fc8e5bf55537f3a2e0b68d96646cc745dba2dd33595a",
+        "docs/roadmap/execution-contract-and-validation.md": "15a5bbaaaebd5e02c5a7a2c415018a550c44b65c73d3f401b1413b9ec497c981",
+        "scripts/task_workspace.py": "d5c0bb5da49be75bf18003b7173d60a218f8a0d14cf774b1e78b532d0fc2463a",
+        "scripts/tests/test_task_workspace.py": "e4c9350fda08bbc0cb0885e4ee6a2e77ee83ec2e514563405d8787c6c65d324d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0006/T04",
+          "scope": "d43de6452993816653d1a2aee2bf904871f5b6f615a1e590e410d46c4dec8164",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-por-0006-t15-p294-scoped-38f3495a7e3c": {
+      "kind": "execution",
+      "owner": "BST-POR-0006",
+      "result": "PASS",
+      "revision": "8367ace9a39e5bc885e5b2f77c1478d1170a827e4532bea408d806004bc58b66",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-080-119.md#bst-por-0006",
+      "evidence_id": "BST-POR-0006-T15-P294-SCOPED-38F3495A7E3C",
+      "method": "Executed focused macOS XCTest through the controlled M05 adapter and the real M17 journal, plus the required exact producer regression scope.",
+      "observation": "Current exact test scope passed. BSTPOR0006Tests (6 passed). Verified protected M17 journal generation and exact restart replay, error redaction, authority, cancellation and retention.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/ManualDeveloperDeviceCrud.swift": "295fd3309cef39d7d66c56bcc267d849af85ac38bfdb159ab9f2cc44c386db8c",
+        "Packages/ByStoreInfrastructure/Sources/AppleServices/SideSignPortalAdapter.swift": "2fcaad279cd5d64f14278fd99fd1c7db0dacdf0d25e806bb064cea7e9ad88ca5",
+        "Tests/Integration/BSTPOR0006Tests.swift": "76ac44718c37b01fc8e9fc8e5bf55537f3a2e0b68d96646cc745dba2dd33595a",
+        "docs/roadmap/execution-contract-and-validation.md": "15a5bbaaaebd5e02c5a7a2c415018a550c44b65c73d3f401b1413b9ec497c981",
+        "scripts/task_workspace.py": "d5c0bb5da49be75bf18003b7173d60a218f8a0d14cf774b1e78b532d0fc2463a",
+        "scripts/tests/test_task_workspace.py": "e4c9350fda08bbc0cb0885e4ee6a2e77ee83ec2e514563405d8787c6c65d324d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-POR-0006/T15",
+          "scope": "99a670d15fdf0391c0268f724dd430988fcb8c2440a928ad1a96ef54509c7f47",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

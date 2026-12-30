@@ -57,14 +57,50 @@ class TaskWorkspaceTests(unittest.TestCase):
         marker = workspace / task_workspace.MANIFEST_NAME
         original = marker.read_bytes()
         (self.root / "unmarked").mkdir()
-        for free, status in [(15, 0), (14, 3)]:
-            capacity = mock.Mock(f_bavail=free, f_blocks=100, f_frsize=4096)
-            with mock.patch.object(os, "statvfs", return_value=capacity), redirect_stdout(io.StringIO()) as output:
-                self.assertEqual(task_workspace.main(["inventory", "--preflight"]), status)
-            report = json.loads(output.getvalue())
-            self.assertEqual(report["available_bytes"], free * 4096)
-            self.assertEqual(report["marked_workspaces"], [workspace.name])
+        minimum = 30_000_000_000
+        for size in (100_000_000_000, 1_000_000_000_000):
+            for free, projected, status in (
+                (minimum - 1, 0, 3),
+                (minimum, 0, 0),
+                (minimum + 99, 100, 3),
+                (minimum + 100, 100, 0),
+            ):
+                capacity = mock.Mock(f_bavail=free, f_bfree=size, f_blocks=size, f_frsize=1)
+                with mock.patch.object(os, "statvfs", return_value=capacity), redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(task_workspace.main(
+                        ["inventory", "--preflight", "--projected-peak-bytes", str(projected)]
+                    ), status)
+                report = json.loads(output.getvalue())
+                self.assertEqual(report["available_bytes"], free)
+                self.assertEqual(report["minimum_available_bytes"], minimum)
+                self.assertEqual(report["projected_available_bytes"], free - projected)
+                self.assertEqual(report["marked_workspaces"], [workspace.name])
         self.assertEqual(original, marker.read_bytes())
+
+    def test_preflight_sums_concurrent_writes_on_the_same_volume(self):
+        recovery = self.protected / "recovery-snapshots"
+        peak = 30_000_000_000 + 199
+        for available, status in ((peak, 3), (peak + 1, 0)):
+            capacity = mock.Mock(f_bavail=available, f_blocks=100_000_000_000, f_frsize=1)
+            with mock.patch.object(os, "statvfs", return_value=capacity), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(task_workspace.main([
+                    "preflight", "--volume", str(recovery), "100", "--volume", str(self.root), "100",
+                ]), status)
+            report = json.loads(output.getvalue())
+            self.assertEqual(len(report["volumes"]), 1)
+            self.assertEqual(report["volumes"][0]["projected_peak_bytes"], 200)
+
+    def test_capacity_reserves_each_volume_and_rejects_negative_projections(self):
+        recovery = self.protected / "recovery-snapshots"
+        with mock.patch.object(Path, "stat", side_effect=[mock.Mock(st_dev=1), mock.Mock(st_dev=2)]), \
+             mock.patch.object(os, "statvfs", side_effect=[
+                mock.Mock(f_bavail=30_000_000_100, f_blocks=100_000_000_000, f_frsize=1),
+                mock.Mock(f_bavail=30_000_000_099, f_blocks=100_000_000_000, f_frsize=1),
+             ]):
+            reports = task_workspace.volume_preflight([(self.root, 100), (recovery, 100)])
+        self.assertEqual([report["low_space"] for report in reports], [False, True])
+        with self.assertRaisesRegex(task_workspace.WorkspaceError, "nonnegative byte count"):
+            task_workspace.capacity(self.root, -1)
 
     def test_separate_sdk_package_and_native_variants_preserve_sources_and_results(self):
         workspace = self._create()

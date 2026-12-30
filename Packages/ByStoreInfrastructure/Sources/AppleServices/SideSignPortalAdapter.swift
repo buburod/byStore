@@ -314,10 +314,11 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal, Cert
         let receipt = try await mutationAdmission.run(command, effect: effect, authority: authority, device: device) {
             try await self.requireCurrent(authority, purpose: .portalMutation, deadline: effect.deadline)
         }
-        // A confirmed or uncertain App ID or profile effect invalidates the
-        // affected scope's inventory, including in-flight observations.
+        // A confirmed or uncertain effect invalidates the affected device,
+        // App ID or profile inventory, including in-flight observations.
         for key in command.resourceKeys {
-            guard let kind = PortalResourceKind(rawValue: key.kind.rawValue), kind == .profile || kind == .appID else {
+            guard let kind = PortalResourceKind(rawValue: key.kind.rawValue),
+                  kind == .device || kind == .profile || kind == .appID else {
                 continue
             }
             if started[kind]?.scope == command.scope { started[kind] = nil }

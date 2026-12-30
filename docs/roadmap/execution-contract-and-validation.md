@@ -95,7 +95,7 @@ provides the required authorization and gates.
 #### Task-owned temporary workspaces and post-task cleanup
 
 Before a task creates build, test, extraction or fixture output, configure the approved task temporary root and the
-canonical protection roots in the current shell. Set `TMPDIR` for child processes, but also pass an explicit output
+canonical protection roots in the current shell. Set `TMPDIR` for child processes, and pass an explicit output
 path to tools such as Xcode and SwiftPM because they do not move all of their output when `TMPDIR` changes.
 
 ```sh
@@ -110,10 +110,19 @@ export TMPDIR="$task_workspace/tmp"
 mkdir -p "$TMPDIR" || exit 1
 ```
 
-Save the creation receipt outside the workspace. Before **each** expensive build, test, extraction or rehearsal,
-run the read-only `inventory --preflight` command above. It reports available bytes, capacity and marked children.
-Below 15% available it warns with exit 3. Pause the next expensive lane, review disposable output, then repeat
-the check. An inventory error requires investigation. Neither result grants deletion authority.
+Save the creation receipt outside the workspace. Keep at least **30 GB (30,000,000,000 bytes)** immediately
+available on every volume used for checkout, recovery, evidence publication and temporary work. The guard reads
+`statvfs.f_bavail * statvfs.f_frsize`. It counts space available to the invoking user and reserves the planned
+additional peak allocation before checking the floor.
+
+Before each expensive build, test, extraction, recovery rehearsal or publication, record the peak bytes expected
+from the selected lane and its output locations. Include concurrent writes, temporary copies and result bundles.
+For a single task volume use `inventory --preflight --projected-peak-bytes "$bystore_peak_bytes"`. For multiple
+locations use `preflight --volume PATH PEAK_BYTES`, repeating the pair for each relevant location. The preflight
+combines concurrent allocations on the same filesystem and reports the projected available bytes. Use prior
+measurements, known input sizes or the actual transfer plan to estimate the peak. Repeat the check when the plan
+or available capacity changes. Exit 3 pauses the operation when projected capacity falls below the floor.
+An inventory error requires investigation. Cleanup eligibility is evaluated independently of free space.
 
 Isolate Xcode by SDK and build mode with `-derivedDataPath "$task_workspace/Build/$sdk"` and a separate
 `-resultBundlePath`. Keep SwiftPM scratch, Rust target, native caches and all other disposable output inside
@@ -334,6 +343,10 @@ Set the external roots for the current shell, then use a new destination that do
 : "${BYSTORE_RECOVERY_SNAPSHOT_ROOT:?Set this to the approved external recovery-snapshot directory}"
 : "${BYSTORE_TASK_TMP_ROOT:?Set this to the approved external task temporary directory}"
 snapshot="$BYSTORE_RECOVERY_SNAPSHOT_ROOT/<task-id>-<unique-snapshot-id>"
+python3 scripts/task_workspace.py preflight \
+  --volume "$PWD" 0 \
+  --volume "$BYSTORE_RECOVERY_SNAPSHOT_ROOT" "${bystore_snapshot_peak_bytes:?Estimate additional snapshot bytes}" \
+  --volume "$BYSTORE_TASK_TMP_ROOT" "${bystore_rehearsal_peak_bytes:?Estimate additional restore bytes}" || exit $?
 python3 scripts/recovery_snapshot.py create \
   --repository "$PWD" \
   --destination "$snapshot" \

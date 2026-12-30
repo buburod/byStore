@@ -43,7 +43,7 @@ REQUIRED_CLOSURE = (
 )
 MAX_METADATA_BYTES = 256 * 1024
 MAX_PRUNE_OPERATIONS = 512
-WARNING_PERCENT = 15
+MINIMUM_AVAILABLE_BYTES = 30_000_000_000
 PRUNE_CACHE_DIR_NAMES = frozenset(
     {
         "modulecache.noindex",
@@ -650,23 +650,60 @@ def _available_bytes(path: Path) -> int:
     return values.f_bavail * values.f_frsize
 
 
-def _capacity(root: Path) -> dict[str, Any]:
-    stats = os.statvfs(root)
-    if stats.f_blocks <= 0 or stats.f_frsize <= 0:
+def capacity(path: Path, projected_peak_bytes: int = 0) -> dict[str, Any]:
+    if type(projected_peak_bytes) is not int or projected_peak_bytes < 0:
+        raise WorkspaceError("projected peak allocation must be a nonnegative byte count")
+    stats = os.statvfs(path)
+    if stats.f_blocks <= 0 or stats.f_frsize <= 0 or not 0 <= stats.f_bavail <= stats.f_blocks:
         raise WorkspaceError("storage capacity is unavailable")
-    return {"capacity_bytes": stats.f_blocks * stats.f_frsize,
-            "available_bytes": stats.f_bavail * stats.f_frsize,
-            "warning_percent": WARNING_PERCENT, "low_space": stats.f_bavail * 100 < stats.f_blocks * WARNING_PERCENT}
+    available = stats.f_bavail * stats.f_frsize
+    projected = available - projected_peak_bytes
+    return {
+        "capacity_bytes": stats.f_blocks * stats.f_frsize,
+        "available_bytes": available,
+        "minimum_available_bytes": MINIMUM_AVAILABLE_BYTES,
+        "projected_peak_bytes": projected_peak_bytes,
+        "projected_available_bytes": projected,
+        "low_space": projected < MINIMUM_AVAILABLE_BYTES,
+    }
+
+
+def volume_preflight(allocations: list[tuple[Path, int]]) -> list[dict[str, Any]]:
+    volumes: dict[int, list[tuple[Path, int]]] = {}
+    for path, peak in allocations:
+        if type(peak) is not int or peak < 0:
+            raise WorkspaceError("projected peak allocation must be a nonnegative byte count")
+        volumes.setdefault(path.stat().st_dev, []).append((path, peak))
+    return [
+        {"paths": [str(path) for path, _ in paths], **capacity(paths[0][0], sum(peak for _, peak in paths))}
+        for paths in volumes.values()
+    ]
+
+
+def require_capacity(path: Path, projected_peak_bytes: int = 0) -> int:
+    report = capacity(path, projected_peak_bytes)
+    if report["low_space"]:
+        raise WorkspaceError(
+            f"{path} has {report['available_bytes']} available bytes with {projected_peak_bytes} projected peak bytes; "
+            f"at least {MINIMUM_AVAILABLE_BYTES} bytes must remain available"
+        )
+    return report["available_bytes"]
+
+
+def _byte_count(raw: str) -> int:
+    if not raw.isascii() or not raw.isdecimal():
+        raise WorkspaceError("projected peak allocation must be a nonnegative byte count")
+    return int(raw)
 
 
 def _scan_error(error: OSError) -> None:
     raise WorkspaceError("incomplete workspace inventory") from error
 
 
-def inventory(raw_workspace: str | None = None) -> dict[str, Any]:
+def inventory(raw_workspace: str | None = None, *, projected_peak_bytes: int = 0) -> dict[str, Any]:
     """Read-only discovery. Matches are review candidates, never removal authority."""
     root = _configured_root()
-    result = {"root": str(root), **_capacity(root)}
+    result = {"root": str(root), **capacity(root, projected_peak_bytes)}
     if raw_workspace is None:
         with os.scandir(root) as entries:
             result["marked_workspaces"] = sorted(
@@ -1002,7 +1039,7 @@ def create_workspace(task_id: str) -> dict[str, Any]:
                 pass
         raise
     return {"workspace": str(workspace), "task_id": task_id, "workspace_id": workspace_id,
-            "manifest_sha256": _marker_digest(workspace), "storage": _capacity(root)}
+            "manifest_sha256": _marker_digest(workspace), "storage": capacity(root)}
 
 
 def seal_workspace(
@@ -1342,7 +1379,11 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     audit = commands.add_parser("inventory", help="read-only capacity and task build inventory")
     audit.add_argument("--workspace", help="inspect all build variants in this exact owned workspace")
-    audit.add_argument("--preflight", action="store_true", help="exit 3 below 15 percent available")
+    audit.add_argument("--preflight", action="store_true", help="exit 3 if projected available capacity is below 30 GB")
+    audit.add_argument("--projected-peak-bytes", default="0", help="planned additional bytes on the task volume")
+    storage = commands.add_parser("preflight", help="check the 30 GB reserve across development and output volumes")
+    storage.add_argument("--volume", nargs=2, action="append", required=True, metavar=("PATH", "PEAK_BYTES"),
+                         help="existing path and its additional peak allocation; volumes may be repeated")
     rebind = commands.add_parser("rebind", help="review a verified workspace after a volume remount")
     rebind.add_argument("--workspace", required=True)
     rebind.add_argument("--manifest-sha256", required=True, help="digest from the independent prior receipt")
@@ -1399,8 +1440,15 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.command == "inventory":
-            result = inventory(args.workspace)
+            result = inventory(args.workspace, projected_peak_bytes=_byte_count(args.projected_peak_bytes))
             if args.preflight and result["low_space"]:
+                print(json.dumps(result, sort_keys=True))
+                return 3
+        elif args.command == "preflight":
+            reports = volume_preflight([(_absolute_path(path, label="volume path"), _byte_count(peak))
+                                        for path, peak in args.volume])
+            result = {"volumes": reports}
+            if any(report["low_space"] for report in reports):
                 print(json.dumps(result, sort_keys=True))
                 return 3
         elif args.command == "rebind":
