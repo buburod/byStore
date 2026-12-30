@@ -196,9 +196,16 @@ public actor CodeSignKitAdapter {
                                                authorization: authorization)
                 }
             }.value
+            if startedPromotion {
+                if let failure = error as? Failure,
+                   failure.classification.recoveryAction == .reconcileEffect,
+                   [.partial, .unknown].contains(failure.classification.effectCertainty) {
+                    throw failure
+                }
+                throw signingFailure(.unknownOutcome, plan)
+            }
             if let failure = error as? Failure { throw failure }
             if error is CancellationError { throw signingFailure(.cancelled, plan) }
-            if startedPromotion { throw signingFailure(.unknownOutcome, plan) }
             if let storage = error as? ArchiveStageIOError {
                 throw signingFailure(storage == .changedObject ? .integrityFailure : .persistenceFailure, plan)
             }

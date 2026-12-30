@@ -162,7 +162,7 @@ final class BSTART0005Tests: XCTestCase {
     }
 }
 
-private struct SigningTransactionFixture: Sendable {
+struct SigningTransactionFixture: Sendable {
     let source: OriginalPayloadLease
     let stage: StageLease
     let extracted: ConfinedArchiveStage
@@ -343,7 +343,7 @@ private struct OriginalSigningBytes: ProtectedFileSourceAccess {
     }
 }
 
-private final class SigningTrace: @unchecked Sendable {
+final class SigningTrace: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [String] = []
     func record(_ path: String) { lock.withLock { values.append(path) } }

@@ -552614,6 +552614,180 @@
           "generation": 1
         }
       ]
+    },
+    "bst-art-0005-t05-p295-scoped-2908db2efb78": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "1e903a5bd7c09ad1c84189b02fe75896d6fbaa307ed646409dc6cda3b62d17e5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-T05-P295-SCOPED-2908DB2EFB78",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0005Tests (10 passed), BSTART0006Tests (12 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "3bbe1906cee243515b80560af6350e072ced7c384d2efd361d0e7d7a13d902c8",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "4e4870000d7183d391ced45c1f339ad369dd014f7360479fa9ed9d7f0712fd86",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "ae41c32843fe6630b0a1b2563d01ae88b28d4240e54a37943f5570792aa90c3f",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T05",
+          "scope": "a75cc8eb5068ed70249265e841335cc334db0d9eac5b4b99fea7e7a2009cad33",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-art-0005-t06-p295-scoped-2908db2efb78": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "1e903a5bd7c09ad1c84189b02fe75896d6fbaa307ed646409dc6cda3b62d17e5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-T06-P295-SCOPED-2908DB2EFB78",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0005Tests (10 passed), BSTART0006Tests (12 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "3bbe1906cee243515b80560af6350e072ced7c384d2efd361d0e7d7a13d902c8",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "4e4870000d7183d391ced45c1f339ad369dd014f7360479fa9ed9d7f0712fd86",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "ae41c32843fe6630b0a1b2563d01ae88b28d4240e54a37943f5570792aa90c3f",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T06",
+          "scope": "39d5e2eb86e6de95c33bd6051b799e98515722d1869d2a00582726417a840ccd",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-art-0005-t15-p295-scoped-2908db2efb78": {
+      "kind": "execution",
+      "owner": "BST-ART-0005",
+      "result": "PASS",
+      "revision": "1e903a5bd7c09ad1c84189b02fe75896d6fbaa307ed646409dc6cda3b62d17e5",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0005",
+      "evidence_id": "BST-ART-0005-T15-P295-SCOPED-2908DB2EFB78",
+      "method": "Executed the scoped macOS host assertions against pinned writers and current sources.",
+      "observation": "Current exact test scope passed. BSTART0005Tests (10 passed), BSTART0006Tests (12 passed).",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Archives/BundleManifestInspector.swift": "12cc89cb5b12010db96400ba1bc02f266b9f3eac5a66240938520eb805e433df",
+        "Packages/ByStoreInfrastructure/Sources/Downloads/ArtifactDownloader.swift": "3bbe1906cee243515b80560af6350e072ced7c384d2efd361d0e7d7a13d902c8",
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "4e4870000d7183d391ced45c1f339ad369dd014f7360479fa9ed9d7f0712fd86",
+        "Packages/ByStoreInfrastructure/Sources/Signing/SignedBundleFiles.swift": "cb901b5414cdc70b5190b148f599ce53469915cb1d79e8e95285770a4cae0c64",
+        "Tests/Integration/BSTART0005Tests.swift": "ae41c32843fe6630b0a1b2563d01ae88b28d4240e54a37943f5570792aa90c3f",
+        "Tests/Integration/BSTART0006Tests.swift": "6bda56eea549e76d04c640e14e6a9c0d2a9d68be1a8ec8d3aeddcea6568859d6"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0005/T15",
+          "scope": "2e128084d17c245ae5d53551990612e6a8d8d55a4494462fc3d10fd9f990cecb",
+          "generation": 4
+        }
+      ]
+    },
+    "bst-art-0017-t05-p295-scoped-2908db2efb78": {
+      "kind": "execution",
+      "owner": "BST-ART-0017",
+      "result": "PASS",
+      "revision": "e7f4f84b0fd484bb2f53fa76dd666023a8c52dd6f589a67ac327671be33c4f70",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0017",
+      "evidence_id": "BST-ART-0017-T05-P295-SCOPED-2908DB2EFB78",
+      "method": "Executed focused macOS XCTests with the actual contained signing adapter, independent verifier, synthetic key and the existing M17 persistence boundary.",
+      "observation": "Current exact test scope passed. BSTART0017Tests (6 passed). Verified frozen original scope, nested postorder, confined archive admission and typed pre-effect refusal with exact bounded fixtures.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "4e4870000d7183d391ced45c1f339ad369dd014f7360479fa9ed9d7f0712fd86",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/LocalSigningAndNestedCode.swift": "45beb9ec506be66faf0b0dbd0779314035a793b751399aacefe8200c1f28b1f6",
+        "Tests/Integration/BSTART0005Tests.swift": "ae41c32843fe6630b0a1b2563d01ae88b28d4240e54a37943f5570792aa90c3f",
+        "Tests/Integration/BSTART0017Tests.swift": "84823976ae21e02907cdef812a5f30975ca0b0c227b47d44f6809bc082604c9a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0017/T05",
+          "scope": "43b68a3bd22ccb7ae18265f003e973bbbb21be2b63ce9d19f27c500948390526",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0017-t06-p295-scoped-2908db2efb78": {
+      "kind": "execution",
+      "owner": "BST-ART-0017",
+      "result": "PASS",
+      "revision": "e7f4f84b0fd484bb2f53fa76dd666023a8c52dd6f589a67ac327671be33c4f70",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0017",
+      "evidence_id": "BST-ART-0017-T06-P295-SCOPED-2908DB2EFB78",
+      "method": "Executed focused macOS XCTests with the actual contained signing adapter, independent verifier, synthetic key and the existing M17 persistence boundary.",
+      "observation": "Current exact test scope passed. BSTART0017Tests (6 passed). Verified mandatory local output policy, exact artifact and profile binding, independent CMS, DER, thin, FAT32 and FAT64 outputs.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "4e4870000d7183d391ced45c1f339ad369dd014f7360479fa9ed9d7f0712fd86",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/LocalSigningAndNestedCode.swift": "45beb9ec506be66faf0b0dbd0779314035a793b751399aacefe8200c1f28b1f6",
+        "Tests/Integration/BSTART0005Tests.swift": "ae41c32843fe6630b0a1b2563d01ae88b28d4240e54a37943f5570792aa90c3f",
+        "Tests/Integration/BSTART0017Tests.swift": "84823976ae21e02907cdef812a5f30975ca0b0c227b47d44f6809bc082604c9a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0017/T06",
+          "scope": "ed3b6cea78aecc9eb20ab290b938b2977ea2d89e55c3808a704241af929bee86",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-art-0017-t15-p295-scoped-2908db2efb78": {
+      "kind": "execution",
+      "owner": "BST-ART-0017",
+      "result": "PASS",
+      "revision": "e7f4f84b0fd484bb2f53fa76dd666023a8c52dd6f589a67ac327671be33c4f70",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.2.1 (26B131), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "7ba2bea25660b6975c3bb18da764734d8e46ca86e9b5c952d03472b71554ed2c"
+      },
+      "record": "docs/roadmap/tasks-120-157.md#bst-art-0017",
+      "evidence_id": "BST-ART-0017-T15-P295-SCOPED-2908DB2EFB78",
+      "method": "Executed focused macOS XCTests with the actual contained signing adapter, independent verifier, synthetic key and the existing M17 persistence boundary.",
+      "observation": "Current exact test scope passed. BSTART0017Tests (6 passed). Verified protected transaction failure behavior, retained original bytes, post-promotion uncertainty, cancellation, stale context and redacted diagnostics.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/Signing/CodeSignKitAdapter.swift": "4e4870000d7183d391ced45c1f339ad369dd014f7360479fa9ed9d7f0712fd86",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/LocalSigningAndNestedCode.swift": "45beb9ec506be66faf0b0dbd0779314035a793b751399aacefe8200c1f28b1f6",
+        "Tests/Integration/BSTART0005Tests.swift": "ae41c32843fe6630b0a1b2563d01ae88b28d4240e54a37943f5570792aa90c3f",
+        "Tests/Integration/BSTART0017Tests.swift": "84823976ae21e02907cdef812a5f30975ca0b0c227b47d44f6809bc082604c9a"
+      },
+      "claims": [
+        {
+          "obligation": "BST-ART-0017/T15",
+          "scope": "16d7a55e59fdcf3da2b40fffad450d657c19900db7abcd27704c2ad4854b7e5e",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
