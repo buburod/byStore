@@ -259,6 +259,7 @@ public enum IdentityLifecycleKind: String, Hashable, Sendable {
     case protectedKeyCopy
     case encryptedCandidateTransfer
     case pkcs12Import
+    case certificateAcquisition
 }
 
 /// Protected, non-authorizing evidence for the existing M06 lifecycle record. The key is
@@ -339,6 +340,7 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
     public let keyReference: SecretRef?
     public let protectedFile: ProtectedFileReference?
     public let importBinding: IdentityImportStagingBinding?
+    public let acquisitionBinding: CertificateAcquisitionBinding?
     public let purpose: String?
     /// Closed export/container format captured from the M06 admission. This is a stable raw
     /// value in persistence so older lifecycle payloads can remain readable when the field is
@@ -380,7 +382,8 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
         commitBatchID: UUID,
         requestDigest: String,
         committedStoreRevision: UInt64,
-        importBinding: IdentityImportStagingBinding? = nil
+        importBinding: IdentityImportStagingBinding? = nil,
+        acquisitionBinding: CertificateAcquisitionBinding? = nil
     ) throws {
         let validGenerations =
             (generations.account == nil || scope.accountID != nil)
@@ -429,7 +432,7 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
                 throw PersistenceContractFailure.stale(operation, scope: scope)
             }
         }
-        if kind != .pkcs12Import, importBinding != nil {
+        if (kind != .pkcs12Import && importBinding != nil) || (kind != .certificateAcquisition && acquisitionBinding != nil) {
             throw PersistenceContractFailure.invalid(operation, scope: scope)
         }
         if let format {
@@ -467,6 +470,22 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
                 owner: .identities, purpose: .identityCertificateMaterial, scope: scope,
                 generations: generations, protectionClass: .identityCertificateMaterial
             )
+        case .certificateAcquisition:
+            guard let keyReference, let acquisitionBinding, keyReference.id == subjectID,
+                  protectedFile == nil, purpose == nil, format == nil, destination == nil,
+                  recipientID == nil, consentRequestID == nil, leaseID == nil,
+                  [.admitted, .resourceOwned, .handoffAuthorized, .outcomeUnknown, .outcomePartial,
+                   .refused, .cancelled, .expired, .terminalConfirmed].contains(state),
+                  ![.admitted, .resourceOwned].contains(state) || acquisitionBinding.dispatch == nil,
+                  ![.handoffAuthorized, .outcomeUnknown, .outcomePartial, .terminalConfirmed].contains(state)
+                    || acquisitionBinding.dispatch != nil,
+                  (state == .terminalConfirmed) == (identityID != nil),
+                  state == .terminalConfirmed || (inventoryRevision == nil && terminalReceiptID == nil),
+                  state != .terminalConfirmed || (identityRevision == 1
+                      && terminalReceiptID == acquisitionBinding.dispatch?.effectID.rawValue) else {
+                throw PersistenceContractFailure.invalid(operation, scope: scope)
+            }
+            try acquisitionBinding.validate(scope: scope, generations: generations, operation: operation)
         case .keyRetirement:
             guard let identityID, keyReference != nil, protectedFile == nil,
                   identityRevision != nil, inventoryRevision != nil, state == .revoked,
@@ -588,6 +607,7 @@ public struct IdentityLifecycleRecord: Hashable, Sendable,
         self.keyReference = keyReference
         self.protectedFile = protectedFile
         self.importBinding = importBinding
+        self.acquisitionBinding = acquisitionBinding
         self.purpose = purpose
         self.format = format
         self.destination = destination

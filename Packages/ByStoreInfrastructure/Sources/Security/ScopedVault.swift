@@ -316,6 +316,7 @@ public actor ScopedVault: LaunchVaultObservationPort {
                     return try release(lease, command: command, authorization: authorization)
                 case let .remove(reference, _):
                     try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+                    try admission.validateAcquisitionKeyAccess(reference)
                     try admission.validateAccountTransferSecretRemoval(reference, operation: command.operation)
                     // Certificate DER is retained for historical signatures and its authoritative
                     // association lives in the M06 identity record. A generic vault command has
@@ -419,6 +420,34 @@ public actor ScopedVault: LaunchVaultObservationPort {
             guard case .success(let item) = keychain.copy(account: account, includeSecret: false),
                   try metadata(item, account: account, matches: reference, namespace: namespace) else {
                 throw failure(.integrityFailure, operation: operation, scope: reference.scope)
+            }
+        }
+    }
+
+    /// Revalidates the bytes behind the protected acquisition reference without borrowing
+    /// the pending key for signing or returning a private-key buffer to M06.
+    func verifyAcquiredIdentityKey(_ reference: SecretRef, inputID: UUID, fingerprint: PublicKeyFingerprint,
+        certificate: Data, operation: OperationIdentity, deadline: MonotonicDeadline) async throws {
+        let namespace = VaultNamespaceBinding.signingKeyFingerprint(fingerprint)
+        let expected = try prepareDecodedIdentityReference(inputID: inputID, purpose: .signingKey, namespace: namespace,
+            operation: operation, scope: reference.scope, generations: reference.generations, deadline: deadline)
+        guard reference == expected else {
+            throw failure(.integrityFailure, operation: operation, scope: reference.scope)
+        }
+        try await PrivateStoreProcessGate.shared.withResourceAdmission(scope: reference.scope,
+            requireLoaded: requiresReservationFence) { admission in
+            try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+            let account = try lookupAccount(for: reference, namespace: namespace)
+            guard case .success(var item) = keychain.copy(account: account, includeSecret: true),
+                  try metadata(item, account: account, matches: reference, namespace: namespace),
+                  var privateKey = item.secret else {
+                throw failure(.integrityFailure, operation: operation, scope: reference.scope)
+            }
+            item.secret = nil
+            defer { privateKey.resetBytes(in: 0..<privateKey.count) }
+            try privateKey.withUnsafeBytes {
+                try ProtectedPKCS12Codec.validateExportableKey($0, certificate: certificate, deadline: deadline,
+                    operation: operation, scope: reference.scope)
             }
         }
     }

@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 import Security
-@_spi(PortalTransport) @_spi(BoundedInput) import ByStoreDomain
+@_spi(PortalTransport) @_spi(BoundedInput) @_spi(PrivateStore) import ByStoreDomain
 
 /// The authenticated exchange is supplied by the session owner. The scoped adapter has no
 /// credential resolver, endpoint override, URLSession or production transport composition.
@@ -75,7 +75,7 @@ struct PortalCertificateResponseProfile: Sendable {
     }
 }
 
-actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
+actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal, CertificateAcquisitionPortal {
     private struct Collection: Sendable {
         let authority: PortalReadAuthority
         let revision: PortalSnapshotRevision
@@ -88,6 +88,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
         let resources: [PortalResource]
         let appIdExpirations: [PortalResourceKey: Date]
         let certificateRows: [PortalCertificateListRow]
+        let issuedCertificateDER: Data?
         let digest: ByStoreDomain.SHA256Digest
         let requestID: RequestID
         let startedAt: MonotonicInstant
@@ -242,6 +243,57 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
         try await mutate(command, session: session, effect: effect, device: nil)
     }
 
+    func submitAcquisition(_ command: PortalCommand, effect: EffectIntent,
+                           configuration: ConfigurationRevision, session: SessionLease) async throws -> PortalReceipt {
+        guard case .submitCertificateCSR = command.mutation, let mutationAdmission else {
+            throw PortalTransportFailure.make(.unavailable, scope: command.scope.scope)
+        }
+        let authority = try await validate(session, purpose: .portalMutation, deadline: effect.deadline)
+        guard authority.configuration == configuration else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: command.scope.scope)
+        }
+        return try await mutationAdmission.run(command, effect: effect, authority: authority, requiresAcquisition: true) {
+            try await self.requireCurrent(authority, purpose: .portalMutation, deadline: effect.deadline)
+        }
+    }
+
+    func certificateAcquisitionReceipt(_ command: PortalCommand, effect: EffectIntent,
+        configuration: ConfigurationRevision, session: SessionLease) async throws -> PortalReceipt? {
+        guard case .submitCertificateCSR(_, let request) = command.mutation, let mutationAdmission,
+              command.scope == session.scope else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: command.scope.scope)
+        }
+        let authority = try await validate(session, purpose: .portalRead, deadline: effect.deadline)
+        guard authority.configuration == configuration else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: command.scope.scope)
+        }
+        let journal = try await mutationAdmission.history(effect)
+        try await requireCurrent(authority, purpose: .portalRead, deadline: effect.deadline)
+        guard let journal else { return nil }
+        try journal.validateAcquisition(command, effect: effect, usage: request.usage.rawValue)
+        return journal.status == .notDispatched ? nil : try mutationAdmission.receipt(journal, command: command, effect: effect)
+    }
+
+    func issuedCertificate(_ command: PortalCommand, effect: EffectIntent, receipt: PortalReceipt,
+        configuration: ConfigurationRevision, session: SessionLease) async throws -> IssuedCertificateMaterial {
+        guard receipt.certainty == .confirmed, receipt.resourceResults.count == 1,
+              let resource = receipt.resourceResults.first?.createdResource,
+              try await certificateAcquisitionReceipt(command, effect: effect, configuration: configuration, session: session) == receipt else {
+            throw PortalTransportFailure.make(.integrityFailure, scope: command.scope.scope)
+        }
+        let authority = try await validate(session, purpose: .portalRead, deadline: effect.deadline)
+        guard authority.configuration == configuration else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: command.scope.scope)
+        }
+        let listed = try await list(.certificate, authority: authority, deadline: effect.deadline, purpose: .portalRead,
+                                    issuedCertificate: resource)
+        guard let leaf = listed.issuedCertificateDER,
+              try await certificateAcquisitionReceipt(command, effect: effect, configuration: configuration, session: session) == receipt else {
+            throw PortalTransportFailure.make(.integrityFailure, scope: command.scope.scope)
+        }
+        return try IssuedCertificateMaterial(receipt: receipt, leafDER: leaf)
+    }
+
     func registerDevice(_ command: PortalCommand, session: SessionLease, effect: EffectIntent,
                         device: SelectedRegistrationDevice) async throws -> PortalReceipt {
         guard case .registerDevice(_, let identifier, _) = command.mutation,
@@ -377,7 +429,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
 
     private func list(_ kind: PortalResourceKind, authority: PortalReadAuthority,
                       deadline: MonotonicDeadline, purpose: ApplePurpose,
-                      allowsEmptyProfileRead: Bool = false) async throws -> Listing {
+                      allowsEmptyProfileRead: Bool = false, issuedCertificate: PortalResourceKey? = nil) async throws -> Listing {
         let scope = authority.lease.scope
         guard let teamID = scope.teamID else { throw PortalTransportFailure.make(.invalidInput, scope: scope.scope) }
         let team = AccountTeamKey(accountID: scope.accountID, appleTeamID: teamID)
@@ -395,6 +447,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
         let completedAt = clock.now()
         let resources: [PortalResource]
         var certificateRows: [PortalCertificateListRow] = []
+        var issuedCertificateDER: Data?
         var appIdExpirations: [PortalResourceKey: Date] = [:]
         switch kind {
         case .device:
@@ -460,7 +513,11 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
                 } else {
                     status = .unknown
                 }
-                let observation = try row.observation(team, status: status)
+                let leaf = try row.leaf()
+                let observation = try PortalCertificateListRow(
+                    resource: PortalResourceKey(accountTeam: team, kind: .certificate, resourceID: row.id),
+                    leafDER: leaf, status: row.attributes.status == nil ? nil : status)
+                if observation.resource == issuedCertificate { issuedCertificateDER = leaf }
                 certificateRows.append(observation)
                 decoded.append(.certificate(try PortalCertificateDescriptor(key: observation.resource,
                     certificateID: observation.certificateID, publicKeyFingerprint: nil, status: status,
@@ -472,7 +529,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal {
             throw PortalTransportFailure.make(.integrityFailure, scope: scope.scope)
         }
         try await requireCurrent(authority, purpose: purpose, deadline: deadline)
-        return Listing(resources: resources, appIdExpirations: appIdExpirations, certificateRows: certificateRows,
+        return Listing(resources: resources, appIdExpirations: appIdExpirations, certificateRows: certificateRows, issuedCertificateDER: issuedCertificateDER,
             digest: try ByStoreDomain.SHA256Digest(bytes: Data(SHA256.hash(data: reply.body))),
             requestID: reply.requestID, startedAt: startedAt, completedAt: completedAt, fetchedAt: wallTime())
     }
@@ -917,7 +974,7 @@ extension SideSignPortalAdapter {
         let type: String
         let attributes: Attributes
 
-        func observation(_ team: AccountTeamKey, status: PortalCertificateStatus) throws -> PortalCertificateListRow {
+        func leaf() throws -> Data {
             let limit = IdentityCertificateMaterialRead.maximumTotalBytes
             guard type == "certificates", attributes.certificateContent.utf8.count <= ((limit + 2) / 3) * 4,
                   let bytes = Data(base64Encoded: attributes.certificateContent), bytes.count <= limit,
@@ -925,9 +982,7 @@ extension SideSignPortalAdapter {
                   SecCertificateCopyData(certificate) as Data == bytes else {
                 throw PortalTransportFailure.make(.integrityFailure)
             }
-            return try PortalCertificateListRow(
-                resource: PortalResourceKey(accountTeam: team, kind: .certificate, resourceID: id),
-                leafDER: bytes, status: attributes.status == nil ? nil : status)
+            return bytes
         }
     }
 

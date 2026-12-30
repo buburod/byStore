@@ -1822,6 +1822,20 @@ authority. The application may present scoped fixture-based paths before the rea
 to actual current source and contract evidence. Distribution and licensing requirements remain with their exact scopes.
 
 
+**Accepted BST-IDN-0006 acquisition extension (2026-12-30).** CON-M06, ENT-07/08/09, P04 and WF-08
+required durable custody before CSR submission. The prior P04 lifecycle had no acquisition state and could not
+atomically publish completion for a newly issued identity. The bounded M05 listing exposed metadata without a
+receipt-bound material read. M06 now uses a distinct acquisition in the existing M17 owner lane. Its protected key
+reference and exact CSR survive interruption. M05 keeps the existing ADR-032 claim and receipt as the authority for
+remote effects. An exact M05 receipt admits a bounded authenticated read of the issued certificate for M06.
+M06 checks its certificate, team, issuer, validity and protected-key correspondence before the atomic P04 publication.
+Keep the original operation and protected key through partial or uncertain issuance. A conclusive no-dispatch record
+allows local refusal or cancellation. A generic certificate listing supplies no operation attribution. Quota exhaustion
+requires user-directed handling and does not authorize revocation or substitution. Writer V28 admits the new lifecycle
+payload. Older payload formats retain their original encoding. T04, T06 and T15 cover the local boundaries. G04 remains
+the separate real-use qualification.
+
+
 <a id="adr-033"></a>
 
 ## ADR-033 — Verified publication of pending account imports

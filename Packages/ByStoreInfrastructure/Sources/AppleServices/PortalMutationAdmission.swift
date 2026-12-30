@@ -301,7 +301,7 @@ struct ScopedPortalMutationAdmission: Sendable {
     }
 
     func run(_ command: PortalCommand, effect: EffectIntent, authority: PortalReadAuthority,
-             device: SelectedRegistrationDevice? = nil,
+             device: SelectedRegistrationDevice? = nil, requiresAcquisition: Bool = false,
              requireCurrent: @escaping @Sendable () async throws -> Void) async throws -> PortalReceipt {
         let scope = command.scope.scope
         try command.validateFrozenBindings(session: authority.lease, effect: effect, at: clock.now())
@@ -376,7 +376,7 @@ struct ScopedPortalMutationAdmission: Sendable {
         let (record, response) = try await fence.withCurrentPortalAuthority(authority.lease) {
             try await store.handoffPortalMutation(claim, session: authority.lease,
                 configurationScope: configurationScope, configuration: authority.configuration, deadline: effect.deadline,
-                submission: submission, schema: schema, groupRemoval: groupRemoval)
+                submission: submission, schema: schema, groupRemoval: groupRemoval, requiresAcquisition: requiresAcquisition)
         }
         guard let response else { return try receipt(record, command: command, effect: effect) }
 
@@ -523,7 +523,7 @@ struct ScopedPortalMutationAdmission: Sendable {
             && groups.count == spec.appGroupKeys.count && Set(groups) == Set(candidate.appGroups.map(\.identifier))
     }
 
-    private func receipt(_ record: PortalMutationJournalRecord, command: PortalCommand, effect: EffectIntent)
+    func receipt(_ record: PortalMutationJournalRecord, command: PortalCommand, effect: EffectIntent)
     throws -> PortalReceipt {
         guard record.claim.operation == command.operation,
               record.claim.commandDigest == (try PortalMutationCommandDigest.make(command)) else {
@@ -633,5 +633,29 @@ private enum PortalMutationCommandDigest {
             }
         }
         return keys + [String(entitlements.entries.count)] + entries
+    }
+}
+
+extension SideSignPortalMutationRoute {
+    var issuesCertificate: Bool { self == .issueDevelopmentCertificate || self == .issueDistributionCertificate }
+}
+
+extension PortalMutationClaim {
+    func validateAcquisition(_ command: PortalCommand, effect: EffectIntent, usage: String) throws {
+        let expectedRoute: SideSignPortalMutationRoute = usage == PortalCertificateUsage.development.rawValue
+            ? .issueDevelopmentCertificate : .issueDistributionCertificate
+        guard route == expectedRoute, operation == command.operation, effectID == effect.effectID,
+              scope == effect.scope, generations == effect.generations,
+              desiredState == effect.desiredDigest, previousState == effect.priorDigest,
+              planRevision == effect.planVersion.revision, planDigest == effect.planVersion.digest,
+              commandDigest == (try PortalMutationCommandDigest.make(command)) else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: effect.scope)
+        }
+    }
+}
+
+extension PortalMutationJournalRecord {
+    func validateAcquisition(_ command: PortalCommand, effect: EffectIntent, usage: String) throws {
+        try claim.validateAcquisition(command, effect: effect, usage: usage)
     }
 }

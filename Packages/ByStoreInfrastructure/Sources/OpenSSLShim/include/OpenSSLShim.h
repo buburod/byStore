@@ -6,6 +6,7 @@
 #include "ProvisioningProfileMetadata.h"
 #include "CodeSignatureCMS.h"
 #include "PortalCertificateRequest.h"
+#include "CertificateAcquisitionCrypto.h"
 
 typedef int (*BStorePKCS12Check)(void *context);
 

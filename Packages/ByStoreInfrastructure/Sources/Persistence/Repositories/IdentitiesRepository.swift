@@ -3,7 +3,7 @@ import CryptoKit
 import Dispatch
 @_spi(PrivateStore) import ByStoreDomain
 
-private enum IdentitiesRepositoryFailure {
+enum IdentitiesRepositoryFailure {
     static func make(
         _ code: FailureCode,
         operation: OperationIdentity? = nil,
@@ -93,6 +93,7 @@ struct IdentityLifecycleDraft: Hashable, Sendable {
     let terminalReceiptID: UUID?
     let transitionID: UUID
     var importBinding: IdentityImportStagingBinding? = nil
+    var acquisitionBinding: CertificateAcquisitionBinding? = nil
 }
 
 struct IdentityLifecycleCommitReceipt: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -133,6 +134,7 @@ private struct IdentityLifecycleDigestMaterial: Codable, Sendable {
     let expectedStoreRevision: UInt64
     let expectedRecordRevision: UInt64?
     let importBinding: IdentityImportStagingBinding?
+    let acquisitionBinding: CertificateAcquisitionBinding?
 }
 
 private struct PendingIdentityExport: Sendable {
@@ -208,6 +210,10 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
 #if DEBUG
     enum ExportTestPoint: Sendable, Equatable { case serialized, leaseBound, handoffAuthorized }
     private var exportTestBarrier: (@Sendable (ExportTestPoint) async -> Void)?
+    private var acquisitionTestAnchors: [Data] = []
+    func setAcquisitionTestAnchors(_ anchors: [Data]) {
+        acquisitionTestAnchors = anchors
+    }
     func setExportTestBarrier(_ barrier: @escaping @Sendable (ExportTestPoint) async -> Void) {
         exportTestBarrier = barrier
     }
@@ -929,6 +935,8 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
             let commit: CommitReceipt
             if draft.kind == .pkcs12Import {
                 commit = try await store.commitPKCS12LifecycleMutation(plan, expectedRevision: expectedStoreRevision)
+            } else if draft.kind == .certificateAcquisition {
+                commit = try await store.commitCertificateAcquisitionMutation(plan, expectedRevision: expectedStoreRevision)
             } else if [.portableExport, .protectedKeyCopy].contains(draft.kind) {
                 commit = try await store.commitIdentityExportLifecycleMutation(plan, expectedRevision: expectedStoreRevision)
             } else {
@@ -1423,11 +1431,12 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
             }
             let staged = try snapshot.lifecycleEntries.compactMap { entry -> RecoveryOwnerReference? in
                 let record = entry.record
-                guard record.kind == .pkcs12Import, record.state != .cleaned, record.state != .terminalConfirmed,
-                      let key = record.keyReference, let binding = record.importBinding,
+                guard record.state != .cleaned, record.state != .terminalConfirmed,
+                      let key = record.keyReference,
+                      let fingerprint = record.importBinding?.signingKey.publicKeyFingerprint ?? record.acquisitionBinding?.fingerprint,
                       key.scope == partition.scope else { return nil }
                 let digest = try ScopedVault.recoveryNamespaceDigest(
-                    for: .signingKeyFingerprint(binding.signingKey.publicKeyFingerprint)
+                    for: .signingKeyFingerprint(fingerprint)
                 )
                 let resource = try RecoveryResource(partition: partition, reference: .vault(key, namespaceDigest: digest))
                 return try RecoveryOwnerReference(resource: resource, holder: .identities,
@@ -1452,8 +1461,8 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
             }
             let staged = try snapshot.lifecycleEntries.compactMap { entry -> RecoveryOwnerReference? in
                 let record = entry.record
-                guard record.kind == .pkcs12Import, record.state != .cleaned, record.state != .terminalConfirmed,
-                      let reference = record.importBinding?.certificateReference,
+                guard record.state != .cleaned, record.state != .terminalConfirmed,
+                      let reference = record.importBinding?.certificateReference ?? record.acquisitionBinding?.certificateReference,
                       reference.scope == partition.scope else { return nil }
                 let resource = try RecoveryResource(partition: partition,
                     reference: .vault(reference, namespaceDigest: namespaceDigest))
@@ -2003,7 +2012,8 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
             leaseID: record.leaseID,
             terminalReceiptID: record.terminalReceiptID,
             transitionID: record.transitionID,
-            importBinding: record.importBinding
+            importBinding: record.importBinding,
+            acquisitionBinding: record.acquisitionBinding
         )
     }
 
@@ -2016,7 +2026,7 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
         committedStoreRevision: UInt64
     ) throws -> IdentityLifecycleRecord {
         let material = IdentityLifecycleDigestMaterial(
-            formatVersion: draft.importBinding == nil ? 1 : 2,
+            formatVersion: draft.acquisitionBinding != nil ? 3 : (draft.importBinding == nil ? 1 : 2),
             operation: draft.operation,
             kind: draft.kind.rawValue,
             state: draft.state.rawValue,
@@ -2040,7 +2050,8 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
             batchID: batchID,
             expectedStoreRevision: expectedStoreRevision.value,
             expectedRecordRevision: expectedRecordRevision,
-            importBinding: draft.importBinding
+            importBinding: draft.importBinding,
+            acquisitionBinding: draft.acquisitionBinding
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -2071,7 +2082,8 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
             commitBatchID: batchID,
             requestDigest: digest,
             committedStoreRevision: committedStoreRevision,
-            importBinding: draft.importBinding
+            importBinding: draft.importBinding,
+            acquisitionBinding: draft.acquisitionBinding
         )
     }
 
@@ -2079,6 +2091,13 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
         from current: IdentityLifecycleRecord,
         to draft: IdentityLifecycleDraft
     ) -> Bool {
+        if current.kind == .certificateAcquisition {
+            return current.operation == draft.operation && current.scope == draft.scope
+                && current.generations == draft.generations && current.keyReference == draft.keyReference
+                && current.subjectID == draft.subjectID && current.transitionID != draft.transitionID
+                && draft.acquisitionBinding.flatMap { proposed in current.acquisitionBinding.map(proposed.preserves) } == true
+                && current.state.permitsAcquisitionTransition(to: draft.state)
+        }
         // M06 must validate a negative-reconciliation receipt before requesting this transition.
         // M17 records only its identity; it does not treat an opaque receipt ID as proof.
         let negativeReconciliation = [.outcomeUnknown, .outcomePartial].contains(current.state)
@@ -3113,5 +3132,204 @@ extension IdentitiesRepository: IdentityPresentationInspectionPort {
         try request.validate(at: Self.exportNow)
         return IdentityKeyTransferReport(identity: identity, localLifecycle: local.lifecycleStatus,
             policy: binding.exportability, keyState: state)
+    }
+}
+
+@_spi(PrivateStore)
+extension IdentitiesRepository: CertificateAcquisitionCustody {
+    public func stageAcquisition(_ request: IdentityAcquisition, session: SessionLease, machineName: PortalDisplayName,
+        usage: PortalCertificateUsage, configurationScope: SettingScope,
+        configurationRevision: ConfigurationRevision) async throws -> IdentityLifecycleRecord {
+        try request.validate(session: session, at: Self.acquisitionNow)
+        let scope = request.scope.scope
+        let operation = request.operation
+        let generations = Self.acquisitionKeyGenerations(request)
+        guard let vault = certificateVault, schema.version >= PrivateStore.certificateAcquisitionWriterSchemaVersion else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
+        }
+        if let current = try await acquisition(request, session: session) {
+            guard let binding = current.acquisitionBinding,
+                  binding.machineName == machineName.rawValue, binding.usage == usage.rawValue,
+                  binding.configurationScope == configurationScope, binding.configurationRevision == configurationRevision else {
+                throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+            }
+            // An interrupted Keychain write may already have established this exact key.
+            // Reopen it by reference. Never generate a substitute for this operation.
+            return current.state == .admitted
+                ? try await advanceAcquisition(current, state: .resourceOwned, dispatch: nil, request: request, session: session)
+                : current
+        }
+        var privateKey = Data()
+        defer { privateKey.resetBytes(in: 0..<privateKey.count) }
+        let csr = try CSRKeyAdapter.generate(name: machineName, usage: usage, privateKey: &privateKey)
+        guard let fingerprint = csr.expectedPublicKey else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+        let inputID = operation.attemptID.rawValue
+        let namespace = VaultNamespaceBinding.signingKeyFingerprint(fingerprint)
+        try request.validate(session: session, at: Self.acquisitionNow)
+        let key = try await vault.prepareDecodedIdentityReference(inputID: inputID, purpose: .signingKey, namespace: namespace,
+            operation: operation, scope: scope, generations: generations, deadline: request.deadline)
+        let certificate = try await vault.prepareDecodedIdentityReference(inputID: inputID,
+            purpose: .identityCertificateMaterial, namespace: nil, operation: operation, scope: scope,
+            generations: generations, deadline: request.deadline)
+        let binding = try CertificateAcquisitionBinding(request: csr, keyOwner: request.keyOwner,
+            portalGenerations: request.scope.generations, configurationScope: configurationScope,
+            configurationRevision: configurationRevision, certificateReference: certificate)
+        let draft = IdentityLifecycleDraft(operation: operation, kind: .certificateAcquisition, state: .admitted,
+            subjectID: key.id, identityID: nil, identityRevision: nil, inventoryRevision: nil, scope: scope,
+            generations: generations, keyReference: key, protectedFile: nil, purpose: nil, format: nil,
+            destination: nil, recipientID: nil, consentRequestID: nil, leaseID: nil, terminalReceiptID: nil,
+            transitionID: UUID(), acquisitionBinding: binding)
+        let revision = try await store.revision(for: scope, generations: generations)
+        try request.validate(session: session, at: Self.acquisitionNow)
+        let admitted = try await persistLifecycleTransition(draft, batchID: draft.transitionID,
+            expectedStoreRevision: revision, expectedRecordRevision: nil, deadline: request.deadline)
+        try request.validate(session: session, at: Self.acquisitionNow)
+        do {
+            let receipt = try await vault.storeDecodedIdentityMaterial(privateKey, inputID: inputID, purpose: .signingKey,
+                namespace: namespace, operation: operation, scope: scope, generations: generations, deadline: request.deadline)
+            privateKey.resetBytes(in: 0..<privateKey.count)
+            guard case .stored(let actual) = receipt.outcome, actual == key else {
+                throw Self.stagingFailure(receipt, operation: operation, scope: scope)
+            }
+        } catch let failure as Failure {
+            if ![.partial, .unknown].contains(failure.effectCertainty) {
+                let state: IdentityLifecycleState = switch failure.code {
+                case .cancelled: .cancelled
+                case .deadlineExceeded: .expired
+                default: .refused
+                }
+                _ = try? await advanceAcquisition(admitted.record, state: state, dispatch: nil, request: request, session: session)
+            }
+            throw failure
+        }
+        return try await advanceAcquisition(admitted.record, state: .resourceOwned, dispatch: nil, request: request, session: session)
+    }
+
+    public func acquisition(_ request: IdentityAcquisition, session: SessionLease) async throws -> IdentityLifecycleRecord? {
+        try request.validate(session: session, at: Self.acquisitionNow)
+        let value = try await readLifecycleRaw(operation: request.operation, scope: request.scope.scope,
+                                               generations: Self.acquisitionKeyGenerations(request))
+        try request.validate(session: session, at: Self.acquisitionNow)
+        guard let record = value?.record else { return nil }
+        guard record.kind == .certificateAcquisition, record.acquisitionBinding?.keyOwner == request.keyOwner,
+              record.acquisitionBinding?.portalGenerations == request.scope.generations else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: request.scope.scope)
+        }
+        return record
+    }
+
+    public func advanceAcquisition(_ record: IdentityLifecycleRecord, state: IdentityLifecycleState,
+        dispatch: CertificateAcquisitionDispatch?, request: IdentityAcquisition, session: SessionLease) async throws
+    -> IdentityLifecycleRecord {
+        guard state != .terminalConfirmed, let binding = record.acquisitionBinding, let key = record.keyReference,
+              try await acquisition(request, session: session) == record else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: request.scope.scope)
+        }
+        if state == .resourceOwned || state == .handoffAuthorized {
+            guard let certificateVault else { throw IdentitiesRepositoryFailure.unavailable(scope: record.scope) }
+            try await certificateVault.verifyStagedDecodedIdentityKey(key, inputID: request.operation.attemptID.rawValue,
+                fingerprint: binding.fingerprint, operation: request.operation, deadline: request.deadline)
+        }
+        let revision = try await store.revision(for: record.scope, generations: record.generations)
+        let proposed = try dispatch.map(binding.binding) ?? binding
+        let draft = Self.acquisitionDraft(record, binding: proposed, state: state, revision: nil)
+        try request.validate(session: session, at: Self.acquisitionNow)
+        return try await persistLifecycleTransition(draft, batchID: draft.transitionID, expectedStoreRevision: revision,
+            expectedRecordRevision: record.transitionSequence, deadline: request.deadline).record
+    }
+
+    public func activateAcquisition(_ record: IdentityLifecycleRecord, material: IssuedCertificateMaterial,
+        request: IdentityAcquisition, session: SessionLease) async throws -> IdentityReference {
+        let scope = request.scope.scope
+        let operation = request.operation
+        guard let vault = certificateVault, let binding = record.acquisitionBinding, let key = record.keyReference,
+              [.handoffAuthorized, .outcomeUnknown, .outcomePartial].contains(record.state),
+              try await acquisition(request, session: session) == record else {
+            throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+        }
+        let (command, effect) = try record.issuance(subject: request.scope, deadline: request.deadline)
+        let validated = try PortalReceipt(command: command, effect: effect, effectReceipt: material.receipt.effectReceipt,
+                                          resourceResults: material.receipt.resourceResults)
+        guard validated == material.receipt else {
+            throw IdentitiesRepositoryFailure.make(.integrityFailure, operation: operation, scope: scope)
+        }
+
+#if DEBUG
+        let anchors = acquisitionTestAnchors
+#else
+        let anchors: [Data] = []
+#endif
+        let observedAt = Date()
+        let (certificate, bundle) = try CSRKeyAdapter.verify(material, against: binding, at: observedAt, fixtureAnchors: anchors)
+        let generations = record.generations
+        let identityID = IdentityID(record.subjectID)
+        let report = try IdentityReport(identityID: identityID,
+            signingKey: SigningIdentityKey(certificateID: certificate.certificateID, keyID: KeyID(record.subjectID),
+                publicKeyFingerprint: binding.fingerprint, accountTeam: material.resource.accountTeam),
+            keyOwner: binding.keyOwner, scope: scope, generations: generations, revision: IdentityRevision(rawValue: 1),
+            lifecycleStatus: .active, keyAvailability: .available, keyCorrespondence: .verified, certificate: certificate,
+            profileMembership: IdentityProfileMembership(status: .unknown, profileIDs: []), observedAt: observedAt)
+        try request.validate(session: session, at: Self.acquisitionNow)
+        try await vault.verifyAcquiredIdentityKey(key, inputID: operation.attemptID.rawValue, fingerprint: binding.fingerprint,
+            certificate: material.leafDER, operation: operation, deadline: request.deadline)
+        try request.validate(session: session, at: Self.acquisitionNow)
+        let certificateWrite = try await vault.storeDecodedIdentityMaterial(bundle.encodedForVault(), inputID: operation.attemptID.rawValue,
+            purpose: .identityCertificateMaterial, namespace: nil, operation: operation, scope: scope,
+            generations: generations, deadline: request.deadline)
+        guard case .stored(let staged) = certificateWrite.outcome, staged == binding.certificateReference else {
+            throw Self.stagingFailure(certificateWrite, operation: operation, scope: scope)
+        }
+        try await validateProposedCertificateMaterial(staged, identity: report, operation: operation, deadline: request.deadline)
+        let revision = try await store.revision(for: scope, generations: generations)
+        let next = try revision.successor()
+        guard let inventoryRevision = Self.increment(next.value), let sequence = Self.increment(record.transitionSequence) else {
+            throw IdentitiesRepositoryFailure.invalid(operation: operation, scope: scope)
+        }
+        let draft = Self.acquisitionDraft(record, binding: binding, state: .terminalConfirmed, revision: inventoryRevision)
+        let batchID = draft.transitionID
+        let terminal = try Self.makeLifecycleRecord(draft, sequence: sequence, expectedStoreRevision: revision,
+            expectedRecordRevision: record.transitionSequence, batchID: batchID, committedStoreRevision: next.value)
+        let identity = try IdentityKeyBindingRecord(identity: report, keyReference: key, certificateMaterialReference: staged)
+        let plan = try OwnerMutationPlan(id: batchID, owner: .identities, operation: operation, scope: scope,
+            generations: generations, deadline: request.deadline,
+            mutations: [.upsert(.identityKeyBinding(identity)), .upsert(.identityLifecycle(terminal))])
+        let reference = try terminal.publishedAcquisition()
+        try request.validate(session: session, at: Self.acquisitionNow)
+        do {
+            let committed = try await store.commitCertificateAcquisitionMutation(plan, expectedRevision: revision)
+            if case .committed = committed.disposition { return reference }
+        } catch let failure as Failure where failure.code == .unknownOutcome || failure.code == .cancelled {
+            // No second write. An exact durable read distinguishes loss of the reply from loss of the commit.
+        }
+        let reconciled = await Task.detached { [self] in
+            do {
+                let current = try await readLifecycleRaw(operation: operation, scope: scope, generations: generations)
+                let published = try await readRaw(identityID: identityID, scope: scope, generations: generations)
+                return current?.record == terminal && published?.record == .identityKeyBinding(identity)
+            } catch { return false }
+        }.value
+        guard reconciled else { throw IdentitiesRepositoryFailure.make(.unknownOutcome, operation: operation, scope: scope) }
+        return reference
+    }
+
+    private static func acquisitionDraft(_ record: IdentityLifecycleRecord, binding: CertificateAcquisitionBinding,
+        state: IdentityLifecycleState, revision: UInt64?) -> IdentityLifecycleDraft {
+        IdentityLifecycleDraft(operation: record.operation, kind: .certificateAcquisition, state: state,
+            subjectID: record.subjectID, identityID: revision.map { _ in IdentityID(record.subjectID) },
+            identityRevision: revision.map { _ in 1 }, inventoryRevision: revision, scope: record.scope,
+            generations: record.generations, keyReference: record.keyReference, protectedFile: nil, purpose: nil,
+            format: nil, destination: nil, recipientID: nil, consentRequestID: nil, leaseID: nil,
+            terminalReceiptID: revision.flatMap { _ in binding.dispatch?.effectID.rawValue },
+            transitionID: UUID(), acquisitionBinding: binding)
+    }
+
+    private static var acquisitionNow: MonotonicInstant {
+        MonotonicInstant(uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds)
+    }
+
+    private static func acquisitionKeyGenerations(_ request: IdentityAcquisition) -> ContextGenerations {
+        ContextGenerations(account: request.scope.generations.account, team: request.scope.generations.team)
     }
 }

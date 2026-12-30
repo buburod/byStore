@@ -143,7 +143,9 @@ public actor PrivateStore {
     static let diagnosticsHistoryWriterSchemaVersion: UInt32 = 26
     // V27 keeps ADR-032 claims in the existing protected effect journal.
     static let portalMutationWriterSchemaVersion: UInt32 = 27
-    static let configurationWriterSchemaVersion: UInt32 = portalMutationWriterSchemaVersion
+    // V28 admits the M06 acquisition lifecycle and fences its protected resources and M05 handoff.
+    static let certificateAcquisitionWriterSchemaVersion: UInt32 = 28
+    static let configurationWriterSchemaVersion: UInt32 = certificateAcquisitionWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -159,7 +161,7 @@ public actor PrivateStore {
             || version == backupsWriterSchemaVersion
             || version == accountTransferWriterSchemaVersion || version == diagnosticsWriterSchemaVersion
             || version == diagnosticsLogWriterSchemaVersion || version == diagnosticsHistoryWriterSchemaVersion
-            || version == portalMutationWriterSchemaVersion
+            || version == portalMutationWriterSchemaVersion || version == certificateAcquisitionWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -946,6 +948,7 @@ public actor PrivateStore {
         identityImportLifecycleAdmission: Bool = false,
         identityExportLifecycleAdmission: Bool = false,
         identityExportPolicyAdmission: Bool = false,
+        certificateAcquisitionAdmission: Bool = false,
         portalAdmission: PortalCacheAdmission? = nil,
         accountImportAdmission: AccountImportAdmission? = nil,
         providerAdmission: ProviderCommitAdmission? = nil,
@@ -1060,6 +1063,14 @@ public actor PrivateStore {
                 return false
             }) {
                 throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+            }
+            let containsAcquisition = plan.mutations.contains {
+                if case .upsert(.identityLifecycle(let record)) = $0 { return record.kind == .certificateAcquisition }
+                return false
+            }
+            guard containsAcquisition == certificateAcquisitionAdmission,
+                  !containsAcquisition || schema.version >= Self.certificateAcquisitionWriterSchemaVersion else {
+                throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
             }
             let containsImport = plan.mutations.contains {
                 if case .upsert(.identityLifecycle(let record)) = $0 { return record.kind == .pkcs12Import }
@@ -1580,13 +1591,15 @@ public actor PrivateStore {
                     }
                     for mutation in encodedMutations.mutations where mutation.key.owner == .identities {
                         if case .identityLifecycle = mutation.key,
-                           !identityCertificateMaterialAdmission && !identityImportLifecycleAdmission && !identityExportLifecycleAdmission && !identityExportPolicyAdmission,
                            case .identityLifecycle(let existing)? = try Self.readValidatedRecord(
                                key: mutation.key, fingerprint: mutation.keyFingerprint, owner: .identities,
                                scopeBytes: scopeBytes, generationsBytes: generationsBytes,
                                expectedScopeRevision: currentRevision, schema: schema,
                                accountGenerationTransition: generationDispatch?.intent, in: context
-                           ), [.pkcs12Import, .portableExport, .protectedKeyCopy].contains(existing.kind) {
+                           ), (existing.kind == .certificateAcquisition && !certificateAcquisitionAdmission)
+                               || ([.pkcs12Import, .portableExport, .protectedKeyCopy].contains(existing.kind)
+                                   && !identityCertificateMaterialAdmission && !identityImportLifecycleAdmission
+                                   && !identityExportLifecycleAdmission && !identityExportPolicyAdmission) {
                             // Removing or replacing this evidence would orphan protected material
                             // and could allow it to be published without the import admission.
                             throw PrivateStoreFailure.make(.userRejected, operation: batch.operation, scope: batch.scope)
@@ -1661,7 +1674,8 @@ public actor PrivateStore {
                             if existingBinding?.keyReference != binding.keyReference
                                 || existingBinding?.certificateMaterialReference != binding.certificateMaterialReference {
                                 try Self.validateStagedImportPublication(binding, plan: ownerPlan,
-                                    admitted: identityCertificateMaterialAdmission, scopeBytes: scopeBytes,
+                                    admitted: identityCertificateMaterialAdmission,
+                                    acquisitionAdmitted: certificateAcquisitionAdmission, scopeBytes: scopeBytes,
                                     generationsBytes: generationsBytes, revision: currentRevision, schema: schema, in: context)
                             }
                         }
@@ -1671,6 +1685,11 @@ public actor PrivateStore {
                 let recovery = try deviceRecovery ?? Self.readRecoveryRows(
                     schema: schema, installationID: installationID, revision: storeRevision, in: context
                 )
+                if certificateAcquisitionAdmission, case .ownerChanges(let plan) = batch {
+                    try Self.validateCertificateAcquisition(plan: plan, recovery: recovery,
+                        scopeBytes: scopeBytes, generationsBytes: generationsBytes, scopedRevision: currentRevision,
+                        storeRevision: storeRevision, schema: schema, in: context)
+                }
                 if generationDispatch?.intent.localAccountCAS == true,
                    encodedMutations.mutations.contains(where: { mutation in
                        guard case .account(let id) = mutation.key, case .remove = mutation.action else { return false }
@@ -2104,7 +2123,8 @@ public actor PrivateStore {
         }
 #endif
         var postCommitFailure: Failure?
-        if (accountImportAdmission != nil || backupAdmission != nil), let authority = storeAuthority {
+        if (accountImportAdmission != nil || backupAdmission != nil || certificateAcquisitionAdmission),
+           let authority = storeAuthority {
             do {
                 try await refreshProtectedResourceAdmission(context: context, schema: schema, authority: authority)
             } catch {
@@ -3910,7 +3930,7 @@ public actor PrivateStore {
                     generations: ContextGenerations(),
                     value: revisionValue
                 )
-                let reservations = try await context.perform {
+                let (reservations, acquisitionKeys) = try await context.perform {
                     let durableRevision = try Self.storeMetadataRevision(schema: schema, installationID: installationID, in: context)
                 if schema.version >= Self.configurationRegistryWriterSchemaVersion {
                         try Self.validateConfigurationRegistryRowsForOpen(
@@ -3924,16 +3944,19 @@ public actor PrivateStore {
                         )
                         _ = try ConfigurationGenerationAdmissionStorage.committedReceipts(in: state, schema: schema, context: context)
                     }
-                    return try Self.readRecoveryRows(
+                    let reservations = try Self.readRecoveryRows(
                         schema: schema, installationID: installationID, revision: durableRevision, in: context
                     )
+                    let acquisitionKeys = try Self.acquisitionKeyHolds(schema: schema, installation: installationID, in: context)
+                    return (reservations, acquisitionKeys)
                 }
                 await PrivateStoreProcessGate.shared.restoreReservations(
                     for: installationID,
                     authority: migrationAuthority,
                     identities: reservations.identities,
                     revokedSigningKeys: reservations.revokedSigningKeys,
-                    retainedBackupResources: reservations.retainedBackupResources
+                    retainedBackupResources: reservations.retainedBackupResources,
+                    acquisitionKeyHolds: acquisitionKeys
                 )
                 container = persistentContainer
                 writerContext = context
@@ -5813,7 +5836,7 @@ public actor PrivateStore {
     /// durable staging records in the same writer transaction as the proposed publication.
     private static func validateStagedImportPublication(
         _ binding: IdentityKeyBindingRecord, plan: OwnerMutationPlan, admitted: Bool,
-        scopeBytes: Data, generationsBytes: Data, revision: UInt64, schema: StoreSchema,
+        acquisitionAdmitted: Bool, scopeBytes: Data, generationsBytes: Data, revision: UInt64, schema: StoreSchema,
         in context: NSManagedObjectContext
     ) throws {
         let resources = [binding.keyReference, binding.certificateMaterialReference].compactMap { $0 }
@@ -5835,10 +5858,20 @@ public actor PrivateStore {
                       typeCode: code, version: version, payload: payload) else {
                 throw PrivateStoreFailure.make(.integrityFailure, operation: plan.operation, scope: plan.scope)
             }
-            let stagedResources = [record.keyReference, record.importBinding?.certificateReference]
+            let stagedResources = [record.keyReference,
+                                   record.importBinding?.certificateReference ?? record.acquisitionBinding?.certificateReference]
                 .compactMap { $0 }.compactMap(RecoveryPhysicalResourceIdentity.from)
-            guard record.kind == .pkcs12Import,
-                  resources.contains(where: { stagedResources.contains($0) }) else { continue }
+            guard resources.contains(where: { stagedResources.contains($0) }) else { continue }
+            if record.kind == .certificateAcquisition {
+                if record.state == .terminalConfirmed, record.identityID == binding.identity.identityID { continue }
+                guard acquisitionAdmitted, admitted, plan.operation == record.operation else {
+                    throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+                }
+                // The exact transition, protected references and M05 receipt are checked below
+                // in the acquisition admission in this same transaction.
+                continue
+            }
+            guard record.kind == .pkcs12Import else { continue }
             guard admitted, Self.isIdentityCertificateMaterialMutation(plan), record.operation == plan.operation,
                   record.state == .consentConsumed, let staged = record.importBinding,
                   record.transitionSequence < UInt64.max,
@@ -13651,6 +13684,7 @@ struct PrivateStoreResourceAdmission: Sendable {
     fileprivate let fences: [RecoveryPhysicalResourceIdentity]
     fileprivate let revokedSigningKeys: [RecoveryPhysicalResourceIdentity]
     fileprivate let retainedBackupResources: Set<RecoveryPhysicalResourceIdentity>
+    fileprivate let acquisitionKeyHolds: Set<UUID>
     /// Only a PrivateStore-issued cleanup admission can name this exception. A generic
     /// resource admission never receives one, so ordinary writers remain fenced.
     fileprivate let reservedCleanupIdentity: RecoveryPhysicalResourceIdentity?
@@ -13677,9 +13711,16 @@ struct PrivateStoreResourceAdmission: Sendable {
     func validateSigningKeyAccess(_ reference: SecretRef) throws {
         // The vault accepts some legacy signing scopes outside recovery inventory. Match the
         // physical key even when that scope does not produce a RecoveryPhysicalResourceIdentity.
+        try validateAcquisitionKeyAccess(reference)
         guard !revokedSigningKeys.contains(where: {
             $0.installationID == reference.scope.installationID && $0.resourceID == reference.id
         }) else {
+            throw PrivateStoreFailure.make(.userRejected, scope: reference.scope, phase: .acquiring)
+        }
+    }
+
+    func validateAcquisitionKeyAccess(_ reference: SecretRef) throws {
+        guard reference.purpose != .signingKey || !acquisitionKeyHolds.contains(reference.id) else {
             throw PrivateStoreFailure.make(.userRejected, scope: reference.scope, phase: .acquiring)
         }
     }
@@ -13727,6 +13768,7 @@ actor PrivateStoreProcessGate {
         var fences: [RecoveryPhysicalResourceIdentity]
         var revokedSigningKeys: [RecoveryPhysicalResourceIdentity]
         var retainedBackupResources: Set<RecoveryPhysicalResourceIdentity>
+        var acquisitionKeyHolds: Set<UUID>
         var isVerified: Bool
     }
 
@@ -13835,7 +13877,7 @@ actor PrivateStoreProcessGate {
         }
         return PrivateStoreResourceAdmission(authority: nil, fences: state.fences,
             revokedSigningKeys: state.revokedSigningKeys, retainedBackupResources: state.retainedBackupResources,
-            reservedCleanupIdentity: nil)
+            acquisitionKeyHolds: state.acquisitionKeyHolds, reservedCleanupIdentity: nil)
     }
 
     /// Converts the currently held short mutex into an in-flight resource admission. The
@@ -13864,7 +13906,8 @@ actor PrivateStoreProcessGate {
         activeResourceAdmissions += 1
         return PrivateStoreResourceAdmission(
             authority: lease, fences: state?.fences ?? [], revokedSigningKeys: state?.revokedSigningKeys ?? [],
-            retainedBackupResources: state?.retainedBackupResources ?? [], reservedCleanupIdentity: nil
+            retainedBackupResources: state?.retainedBackupResources ?? [], acquisitionKeyHolds: state?.acquisitionKeyHolds ?? [],
+            reservedCleanupIdentity: nil
         )
     }
 
@@ -13891,7 +13934,8 @@ actor PrivateStoreProcessGate {
         activeResourceAdmissions += 1
         return PrivateStoreResourceAdmission(
             authority: retained, fences: state.fences, revokedSigningKeys: state.revokedSigningKeys,
-            retainedBackupResources: state.retainedBackupResources, reservedCleanupIdentity: identity
+            retainedBackupResources: state.retainedBackupResources, acquisitionKeyHolds: state.acquisitionKeyHolds,
+            reservedCleanupIdentity: identity
         )
     }
 
@@ -13963,7 +14007,8 @@ actor PrivateStoreProcessGate {
         authority: StoreMigrationAuthority,
         identities: [RecoveryPhysicalResourceIdentity],
         revokedSigningKeys: [RecoveryPhysicalResourceIdentity]? = nil,
-        retainedBackupResources: Set<RecoveryPhysicalResourceIdentity>? = nil
+        retainedBackupResources: Set<RecoveryPhysicalResourceIdentity>? = nil,
+        acquisitionKeyHolds: Set<UUID>? = nil
     ) {
         let prior = reservationStates[installationID].flatMap { state in
             state.authorities.contains(where: { $0.rootURL == authority.rootURL }) ? state : nil
@@ -13974,7 +14019,8 @@ actor PrivateStoreProcessGate {
         authorities.append(authority)
         reservationStates[installationID] = ReservationState(authorities: authorities, fences: identities,
             revokedSigningKeys: revokedSigningKeys ?? prior?.revokedSigningKeys ?? [],
-            retainedBackupResources: retainedBackupResources ?? prior?.retainedBackupResources ?? [], isVerified: true)
+            retainedBackupResources: retainedBackupResources ?? prior?.retainedBackupResources ?? [],
+            acquisitionKeyHolds: acquisitionKeyHolds ?? prior?.acquisitionKeyHolds ?? [], isVerified: true)
     }
 
     func removeReservationAuthority(_ authority: StoreMigrationAuthority, for installationID: InstallationID) {
@@ -18044,6 +18090,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
     private let keyReference: SecretRef?
     private let protectedFile: ProtectedFileReference?
     private let importBinding: IdentityImportStagingBinding?
+    private let acquisitionBinding: CertificateAcquisitionBinding?
     private let purpose: String?
     private let format: String?
     private let destination: String?
@@ -18059,13 +18106,13 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
 
     private enum Keys: String, CaseIterable {
         case payloadVersion, operation, kind, state, subjectID, identityID, identityRevision
-        case inventoryRevision, scope, generations, keyReference, protectedFile, importBinding, purpose
+        case inventoryRevision, scope, generations, keyReference, protectedFile, importBinding, acquisitionBinding, purpose
         case format, destination, recipientID, consentRequestID, leaseID, terminalReceiptID
         case transitionID, transitionSequence, commitBatchID, requestDigest, committedStoreRevision
     }
 
     init(_ value: IdentityLifecycleRecord) {
-        payloadVersion = 1
+        payloadVersion = value.acquisitionBinding == nil ? 1 : 2
         operation = value.operation
         kind = value.kind.rawValue
         state = value.state.rawValue
@@ -18078,6 +18125,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
         keyReference = value.keyReference
         protectedFile = value.protectedFile
         importBinding = value.importBinding
+        acquisitionBinding = value.acquisitionBinding
         purpose = value.purpose
         format = value.format
         destination = value.destination
@@ -18116,6 +18164,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
         keyReference = try container.decodeIfPresent(SecretRef.self, forKey: PrivateStoreCodingKey("keyReference"))
         protectedFile = try container.decodeIfPresent(ProtectedFileReference.self, forKey: PrivateStoreCodingKey("protectedFile"))
         importBinding = try container.decodeIfPresent(IdentityImportStagingBinding.self, forKey: PrivateStoreCodingKey("importBinding"))
+        acquisitionBinding = try container.decodeIfPresent(CertificateAcquisitionBinding.self, forKey: PrivateStoreCodingKey("acquisitionBinding"))
         purpose = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("purpose"))
         format = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("format"))
         destination = try container.decodeIfPresent(String.self, forKey: PrivateStoreCodingKey("destination"))
@@ -18131,7 +18180,7 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
     }
 
     func reconstruct() throws -> IdentityLifecycleRecord {
-        guard payloadVersion == 1,
+        guard payloadVersion == (acquisitionBinding == nil ? 1 : 2),
               let kind = IdentityLifecycleKind(rawValue: kind),
               let state = IdentityLifecycleState(rawValue: state) else {
             throw PrivateStoreFailure.make(.unavailable, operation: operation, scope: scope)
@@ -18160,7 +18209,8 @@ private struct PrivateIdentityLifecyclePayload: Codable, Sendable {
             commitBatchID: commitBatchID,
             requestDigest: requestDigest,
             committedStoreRevision: committedStoreRevision,
-            importBinding: importBinding
+            importBinding: importBinding,
+            acquisitionBinding: acquisitionBinding
         )
     }
 }
@@ -20607,10 +20657,11 @@ extension PrivateStore {
                 context.refreshAllObjects()
                 let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
                 let rows = try Self.readRecoveryRows(schema: schema, installationID: installation, revision: revision, in: context)
-                return (rows.identities, rows.revokedSigningKeys, rows.retainedBackupResources)
+                let holds = try Self.acquisitionKeyHolds(schema: schema, installation: installation, in: context)
+                return (rows.identities, rows.revokedSigningKeys, rows.retainedBackupResources, holds)
             }
             await gate.restoreReservations(for: installation, authority: authority, identities: security.0,
-                                           revokedSigningKeys: security.1, retainedBackupResources: security.2)
+                                           revokedSigningKeys: security.1, retainedBackupResources: security.2, acquisitionKeyHolds: security.3)
         } catch {
             await gate.suspendReservations(for: installation)
             throw error
@@ -23127,7 +23178,8 @@ extension PrivateStore {
     /// authoritative checks through synchronous acceptance, then releases it.
     func handoffPortalMutation(_ claim: PortalMutationClaim, session: SessionLease,
         configurationScope: SettingScope, configuration: ConfigurationRevision, deadline: MonotonicDeadline,
-        submission: PortalMutationSubmission, schema: StoreSchema, groupRemoval: PortalResourceKey? = nil) async throws
+        submission: PortalMutationSubmission, schema: StoreSchema, groupRemoval: PortalResourceKey? = nil,
+        requiresAcquisition: Bool = false) async throws
     -> (PortalMutationJournalRecord, PortalMutationResponse?) {
         let cancellation = PortalHandoffCancellation()
         return try await withTaskCancellationHandler {
@@ -23208,6 +23260,8 @@ extension PrivateStore {
                         generations: claim.generations, revision: revision, schema: schema, context: context) == configuration else {
                         throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
                     }
+                    try Self.validateAcquisitionHandoff(claim, configurationScope: configurationScope,
+                        configuration: configuration, deadline: deadline, schema: schema, required: requiresAcquisition, in: context)
                     try Self.validatePortalGroupRemoval(groupRemoval, claim: claim, schema: schema, in: context)
                     let (next, overflow) = revision.addingReportingOverflow(1)
                     guard !overflow else { throw PortalTransportFailure.make(.unavailable, scope: claim.scope) }
@@ -23341,5 +23395,176 @@ extension PrivateStore {
             }
             throw error
         }
+    }
+}
+
+extension PrivateStore {
+    /// M06's exact acquisition transition uses the existing scoped writer. The transaction
+    /// verifies the previous lifecycle, inventory revision and M05 journal before publication.
+    func commitCertificateAcquisitionMutation(_ plan: OwnerMutationPlan, expectedRevision: StoreRevision) async throws -> CommitReceipt {
+        let records = plan.mutations.compactMap { mutation -> IdentityLifecycleRecord? in
+            guard case .upsert(.identityLifecycle(let record)) = mutation else { return nil }
+            return record
+        }
+        guard plan.owner == .identities, records.count == 1, let record = records.first,
+              record.kind == .certificateAcquisition, record.commitBatchID == plan.id,
+              plan.mutations.count == (record.state == .terminalConfirmed ? 2 : 1) else {
+            throw PrivateStoreFailure.make(.userRejected, operation: plan.operation, scope: plan.scope)
+        }
+        return try await commit(.ownerChanges(plan), expectedRevision: expectedRevision, configuration: nil,
+                                identityCertificateMaterialAdmission: record.state == .terminalConfirmed,
+                                certificateAcquisitionAdmission: true)
+    }
+
+    private static func acquisitionKeyHolds(schema: StoreSchema, installation: InstallationID,
+        in context: NSManagedObjectContext) throws -> Set<UUID> {
+        guard schema.version >= certificateAcquisitionWriterSchemaVersion else { return [] }
+        let records = try acquisitionRecords(in: context)
+        var holds = Set<UUID>()
+        for record in records {
+            guard record.scope.installationID == installation, let key = record.keyReference else {
+                throw PrivateStoreFailure.make(.integrityFailure, operation: record.operation, scope: record.scope)
+            }
+            if record.state != .terminalConfirmed { holds.insert(key.id) }
+        }
+        return holds
+    }
+
+    private static func acquisitionRecords(scopeBytes: Data? = nil, in context: NSManagedObjectContext)
+    throws -> [IdentityLifecycleRecord] {
+        let request = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        let identityRows = NSPredicate(format: "ownerCode == %d AND recordTypeCode == %d",
+            PrivatePersistenceKey.ownerCode(.identities), PrivateOwnerRecordCodec.identityLifecycleTypeCode)
+        if let scopeBytes {
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                identityRows, NSPredicate(format: "scopeData == %@", scopeBytes as NSData)
+            ])
+        } else {
+            request.predicate = identityRows
+        }
+        request.fetchLimit = Self.maximumConfigurationRows + 1
+        let rows = try context.fetch(request)
+        guard rows.count <= Self.maximumConfigurationRows else { throw PrivateStoreFailure.make(.unavailable) }
+        return try rows.compactMap { row in
+            guard let code = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let payload = row.value(forKey: "payload") as? Data,
+                  payload.count <= Self.maximumEncodedRecordBytes,
+                  case .identityLifecycle(let record) = try PrivateOwnerRecordCodec.decode(
+                      typeCode: code, version: version, payload: payload),
+                  row.value(forKey: "scopeData") as? Data == (try PrivatePersistenceKey.encode(record.scope)),
+                  row.value(forKey: "generationsData") as? Data == (try PrivatePersistenceKey.encode(record.generations)),
+                  row.value(forKey: "keyFingerprint") as? String == (try PrivatePersistenceKey.record(.identityLifecycle(record.operation))) else {
+                throw PrivateStoreFailure.make(.integrityFailure)
+            }
+            return record.kind == .certificateAcquisition ? record : nil
+        }
+    }
+
+    private static func validateCertificateAcquisition(plan: OwnerMutationPlan,
+        recovery: RecoveryRows, scopeBytes: Data, generationsBytes: Data, scopedRevision: UInt64, storeRevision: UInt64,
+        schema: StoreSchema, in context: NSManagedObjectContext) throws {
+        func reject(_ code: FailureCode = .userRejected) -> Failure {
+            PrivateStoreFailure.make(code, operation: plan.operation, scope: plan.scope)
+        }
+        let records = plan.mutations.compactMap { mutation -> IdentityLifecycleRecord? in
+            guard case .upsert(.identityLifecycle(let record)) = mutation, record.kind == .certificateAcquisition else { return nil }
+            return record
+        }
+        let (nextRevision, overflow) = scopedRevision.addingReportingOverflow(1)
+        guard records.count == 1, let proposed = records.first,
+              !overflow, proposed.committedStoreRevision == nextRevision, proposed.operation == plan.operation,
+              proposed.scope == plan.scope, proposed.generations == plan.generations,
+              let binding = proposed.acquisitionBinding else { throw reject(.staleGeneration) }
+        let key = StoreRecordKey.identityLifecycle(plan.operation)
+        let current = try readValidatedRecord(key: key, owner: .identities, scopeBytes: scopeBytes,
+            generationsBytes: generationsBytes, expectedScopeRevision: scopedRevision, schema: schema, in: context)
+        if let current {
+            guard case .identityLifecycle(let prior) = current, prior.kind == .certificateAcquisition,
+                  let priorBinding = prior.acquisitionBinding, binding.preserves(priorBinding),
+                  proposed.keyReference == prior.keyReference, proposed.subjectID == prior.subjectID,
+                  proposed.transitionID != prior.transitionID, prior.transitionSequence < UInt64.max,
+                  proposed.transitionSequence == prior.transitionSequence + 1,
+                  prior.state.permitsAcquisitionTransition(to: proposed.state) else { throw reject(.staleGeneration) }
+        } else {
+            let held = try acquisitionRecords(scopeBytes: scopeBytes, in: context)
+            guard proposed.state == .admitted, proposed.transitionSequence == 1,
+                  !held.contains(where: { $0.operation == plan.operation || $0.state.holdsAcquisition }),
+                  !recovery.portalMutationRecords.values.contains(where: {
+                      $0.claim.scope == plan.scope && $0.claim.route.issuesCertificate && $0.status.retainsTargets
+                  }) else { throw reject(.staleGeneration) }
+        }
+        if [.admitted, .resourceOwned, .handoffAuthorized, .terminalConfirmed].contains(proposed.state) {
+            guard try currentPortalConfiguration(scope: plan.scope, configurationScope: binding.configurationScope,
+                generations: binding.portalGenerations, revision: storeRevision, schema: schema, context: context)
+                == binding.configurationRevision else { throw reject(.staleGeneration) }
+        }
+        guard let dispatch = binding.dispatch else { return }
+        let journal = recovery.portalMutationRecords[PortalMutationClaim.journalKey(scope: plan.scope, effect: dispatch.effectID)]
+        let subject = try AccountTeamScope(scope: plan.scope, generations: binding.portalGenerations)
+        let (command, effect) = try proposed.issuance(subject: subject, deadline: plan.deadline)
+        if let journal {
+            try journal.validateAcquisition(command, effect: effect, usage: binding.usage)
+        }
+        switch proposed.state {
+        case .handoffAuthorized:
+            guard journal == nil else { throw reject(.staleGeneration) }
+        case .cancelled, .refused, .expired:
+            // No dispatch can overtake this negative transition. M05 checks the exact
+            // still-open M06 handoff in its own transaction before it can claim or send.
+            guard journal == nil || journal?.status == .notDispatched else { throw reject(.unknownOutcome) }
+        case .outcomeUnknown:
+            guard journal?.status == .claimed || journal?.status == .unknown else { throw reject(.staleGeneration) }
+        case .outcomePartial:
+            guard journal?.status == .partial else { throw reject(.staleGeneration) }
+        case .terminalConfirmed:
+            guard let journal, journal.status == .confirmed, journal.results.count == 1,
+                  let result = try journal.results.first?.value, let resource = result.createdResource,
+                  case .present(_, let digest) = result.state,
+                  proposed.inventoryRevision == nextRevision.addingReportingOverflow(1).partialValue,
+                  nextRevision < UInt64.max,
+                  let identityID = proposed.identityID,
+                  try readValidatedRecord(key: .identity(identityID), owner: .identities, scopeBytes: scopeBytes,
+                      generationsBytes: generationsBytes, expectedScopeRevision: scopedRevision, schema: schema, in: context) == nil,
+                  plan.mutations.contains(where: { mutation in
+                      guard case .upsert(.identityKeyBinding(let identity)) = mutation else { return false }
+                      let report = identity.identity
+                      return report.identityID == identityID && report.revision.rawValue == 1
+                          && report.lifecycleStatus == .active && report.keyCorrespondence == .verified
+                          && report.keyOwner == binding.keyOwner && identity.exportPolicy == nil
+                          && identity.keyReference == proposed.keyReference
+                          && identity.certificateMaterialReference == binding.certificateReference
+                          && report.signingKey.keyID.rawValue == proposed.subjectID
+                          && report.signingKey.publicKeyFingerprint == binding.fingerprint
+                          && report.signingKey.accountTeam == resource.accountTeam
+                          && report.certificate.certificateID.digest == digest
+                          && report.certificate.remoteCertificateID?.rawValue == resource.resourceID.rawValue
+                  }) else { throw reject(.integrityFailure) }
+        default: throw reject()
+        }
+    }
+
+    private static func validateAcquisitionHandoff(_ claim: PortalMutationClaim, configurationScope: SettingScope,
+        configuration: ConfigurationRevision, deadline: MonotonicDeadline, schema: StoreSchema, required: Bool,
+        in context: NSManagedObjectContext) throws {
+        guard claim.route.issuesCertificate, schema.version >= certificateAcquisitionWriterSchemaVersion else {
+            if required { throw PortalTransportFailure.make(.unavailable, scope: claim.scope) }
+            return
+        }
+        let scope = try Scope(installationID: claim.scope.installationID,
+                              accountID: claim.scope.accountID, teamID: claim.scope.teamID)
+        let records = try acquisitionRecords(scopeBytes: PrivatePersistenceKey.encode(scope), in: context)
+        // Older callers without an acquisition record cannot cross an outstanding acquisition hold.
+        let matching = records.filter { $0.operation == claim.operation || $0.state.holdsAcquisition }
+        guard required || !matching.isEmpty else { return }
+        guard matching.count == 1, let record = matching.first, record.operation == claim.operation,
+              record.state == .handoffAuthorized, let binding = record.acquisitionBinding,
+              binding.configurationScope == configurationScope, binding.configurationRevision == configuration,
+              binding.portalGenerations == claim.generations else {
+            throw PortalTransportFailure.make(.staleGeneration, scope: claim.scope)
+        }
+        let subject = try AccountTeamScope(scope: claim.scope, generations: claim.generations)
+        let (command, effect) = try record.issuance(subject: subject, deadline: deadline)
+        try claim.validateAcquisition(command, effect: effect, usage: binding.usage)
     }
 }
