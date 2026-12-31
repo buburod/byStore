@@ -239,12 +239,12 @@ def _toolchain_successor(task_id, record, policy):
     if task_id != "BST-CFG-0023" or not isinstance(record, dict):
         return None
     transition = policy.get("toolchain_transition", {})
-    floors = transition.get("first_generation", {})
+    history = transition.get("previous", [])
     replacements = record.get("replaces_selected_receipts", {})
     receipt_ids = record.get("receipt_ids", [])
     artifacts = record.get("external_artifacts", [])
     receipts = policy.get("validation_evidence", {})
-    if (not transition.get("authorization") or not isinstance(replacements, dict)
+    if (not isinstance(history, list) or not isinstance(replacements, dict)
             or len(replacements) != 1 or not isinstance(receipt_ids, list) or len(receipt_ids) != 1
             or not isinstance(artifacts, list) or not any(a.get("id") == receipt_ids[0] for a in artifacts)):
         return None
@@ -256,27 +256,41 @@ def _toolchain_successor(task_id, record, policy):
     prior = receipts.get(previous, {})
     original_claims = {c.get("obligation"): c for c in receipts.get(original_key, {}).get("claims", [])}
     claims = receipt.get("claims", [])
-    floor = floors.get(obligation)
-    if not isinstance(floor, int) or floor <= 3 or len(claims) != 1:
+    generations = {}
+    for epoch in [*history, transition]:
+        if (not isinstance(epoch, dict) or not epoch.get("authorization")
+                or not _is_sha256(epoch.get("pin_sha256"))):
+            return None
+        floors = epoch.get("first_generation")
+        if not isinstance(floors, dict):
+            return None
+        if obligation not in floors:
+            continue
+        floor = floors[obligation]
+        if type(floor) is not int or floor <= max(generations, default=3):
+            return None
+        generations[floor] = epoch["pin_sha256"]
+    if not generations or len(claims) != 1:
         return None
     claim = claims[0]
     generation = claim.get("generation")
-    if type(generation) is not int or generation < floor:
+    if type(generation) is not int or generation < min(generations):
         return None
-    if generation == floor:
+    if generation == min(generations):
         if previous != original_key:
             return None
     else:
         prior_claims = prior.get("claims", [])
+        prior_pin = generations[max(floor for floor in generations if floor < generation)]
         if (len(prior_claims) != 1 or prior.get("owner") != task_id or prior.get("kind") != "execution"
                 or prior.get("result") != "PASS" or prior_claims[0].get("obligation") != obligation
                 or prior_claims[0].get("generation") != generation - 1
-                or prior.get("environment", {}).get("toolchain_sha256") != transition.get("pin_sha256")):
+                or prior.get("environment", {}).get("toolchain_sha256") != prior_pin):
             return None
-    if (not transition.get("pin_sha256") or receipt.get("kind") != "execution"
-            or receipt.get("owner") != task_id or receipt.get("result") != "PASS"
+    pin = generations[max(floor for floor in generations if floor <= generation)]
+    if (receipt.get("kind") != "execution" or receipt.get("owner") != task_id or receipt.get("result") != "PASS"
             or receipt.get("evidence_id") != record.get("evidence_id")
-            or receipt.get("environment", {}).get("toolchain_sha256") != transition["pin_sha256"]
+            or receipt.get("environment", {}).get("toolchain_sha256") != pin
             or claim.get("obligation") != obligation or claim.get("requires") != {}
             or claim.get("scope") != original_claims.get(obligation, {}).get("scope")):
         return None

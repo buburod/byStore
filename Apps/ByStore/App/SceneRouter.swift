@@ -1521,7 +1521,7 @@ typealias ScopedIdentityScreen = @MainActor (
 
 typealias ScopedPortalResourcesScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
-) -> PortalResourcesView
+) -> PortalResourcesRouteView
 
 typealias ScopedCatalogScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?

@@ -433,6 +433,16 @@ actor AccountsRepository: ResourceOwnerRecoveryPort, AccountLogoutSelectionPort 
         return lease
     }
 
+    /// Validate the caller's exact live Portal lease without acquiring a new one.
+    func validatePortalSession(_ session: SessionLease) async throws {
+        guard session.purpose == .portalRead || session.purpose == .portalMutation else {
+            throw AccountRepositoryFailure.make(.userRejected, scope: session.scope.scope)
+        }
+        let selection = try requireLease(session, purpose: session.purpose, scope: session.scope)
+        try await requireSelected(selection, scope: session.scope)
+        _ = try requireLease(session, purpose: session.purpose, scope: session.scope)
+    }
+
     /// M05/M06 acquire this owner fence before the M17 writer and keep it through
     /// synchronous handoff only. Transport callbacks run outside both fences.
     func withCurrentPortalAuthority<Result: Sendable>(

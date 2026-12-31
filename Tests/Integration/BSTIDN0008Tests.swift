@@ -3,9 +3,46 @@ import Security
 import XCTest
 import ByStoreDomain
 import ByStoreWorkflows
-@testable import ByStoreInfrastructure
+@_spi(PortalComposition) @testable import ByStoreInfrastructure
 
 final class BSTIDN0008Tests: XCTestCase {
+    @MainActor
+    static func verifyPersonalTeamRevocationThroughComposition(
+        _ compose: (PrivateStore, StoreSchema, IdentityCertificateRevocationRequest, ApplicationPortalTransport,
+                    any IdentityCertificateRevocationPort, any MonotonicClock) throws -> any IdentityCertificateRevocationPort
+    ) async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "synthetic-cert", withExtension: "der"))
+        let leaf = try Data(contentsOf: url)
+        for interrupted in [false, true] {
+            let f = try await RevocationFixture.make(leaf: leaf, status: .active, nonexportable: false,
+                omitCertificate: false, storeKey: false, program: .free, schemaVersion: 11)
+            do {
+                f.wire.respond { _ in .json(f.freeListing) }
+                if interrupted { f.wire.setOutcome(.interrupted) }
+                let revocations = try XCTUnwrap(f.inspection as? any IdentityCertificateRevocationPort)
+                let portal = try compose(f.store, f.schema, f.request, f.adapter.applicationTransport, revocations, f.clock)
+                let result = try await portal.revokeCertificate(f.request, interaction: .foreground)
+                XCTAssertEqual(result.state, interrupted ? .unknown : .revoked)
+                let submission = try XCTUnwrap(f.wire.submissions.first)
+                XCTAssertEqual(submission.url.path, "/services/v1/certificates/fixture-cert")
+                XCTAssertEqual(submission.methodOverride, "DELETE")
+                let stored = try await f.binding()
+                if interrupted { XCTAssertEqual(stored, f.initial) }
+                else { XCTAssertEqual(stored.identity.lifecycleStatus, .revoked) }
+                let settled = try await portal.reconcileCertificateRevocation(f.request, resolution: f.resolution)
+                XCTAssertEqual(settled, result)
+                XCTAssertEqual(f.wire.submissions.count, 1)
+                XCTAssertEqual(f.keychain.signingAccessCount, 0)
+                try await f.store.close()
+                try FileManager.default.removeItem(at: f.root)
+            } catch {
+                try? await f.store.close()
+                try? FileManager.default.removeItem(at: f.root)
+                throw error
+            }
+        }
+    }
+
     func testApprovedStatesRevokeWithoutSigningKeyBytesOrExportGrant() async throws {
         for status in [IdentityLifecycleStatus.active, .retainedLocalOnly] {
             try await exercise(status: status, nonexportable: status == .retainedLocalOnly) { f in

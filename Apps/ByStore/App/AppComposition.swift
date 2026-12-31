@@ -1,7 +1,7 @@
 import SwiftUI
 import ByStoreDomain
 @_spi(PrivateStore) import ByStoreWorkflows
-@_spi(PrivateStore) import ByStoreInfrastructure
+@_spi(PrivateStore) @_spi(PortalComposition) import ByStoreInfrastructure
 
 /// Exact owner-facing services created for one selected logical scope.
 /// The app root retains only the currently selected scope's read-only observer.
@@ -177,6 +177,19 @@ public final class AppComposition: CustomStringConvertible, CustomDebugStringCon
     public let appShell: any AppShellPort
     public let decisionPort: any DecisionPort
     public let recoveryPorts: AppRecoveryPorts
+
+    nonisolated static func portal(owner: AccountTeamScope, configuration: ConfigSnapshotID,
+                                   binding: PrivateStore.ApplicationBinding, transport: ApplicationPortalTransport,
+                                   revocations: (any IdentityCertificateRevocationPort)? = nil,
+                                   clock: any MonotonicClock, validateSession: @escaping PortalSessionValidation) throws
+        -> PortalComposition {
+        guard owner.installationID == binding.installationID else {
+            throw AppCompositionFailure.stale(scope: owner.scope)
+        }
+        return try PortalComposition(owner: owner, configuration: configuration,
+            store: binding.store, schema: binding.schema, transport: transport, revocations: revocations,
+            clock: clock, validateSession: validateSession)
+    }
 
     private let scopedServiceFactory: any AppScopedServiceFactory
     private var activeScope: Scope?

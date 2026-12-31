@@ -102,7 +102,7 @@ final class BSTPOR0010Tests: XCTestCase {
     }
 }
 
-private struct MutationFixture {
+struct MutationFixture: Sendable {
     let owner: AccountTeamScope
     let team: AccountTeamKey
     let device: PortalDeviceDescriptor

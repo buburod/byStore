@@ -35,14 +35,28 @@ struct PortalResourcesContext: Hashable, Sendable, CustomStringConvertible, Cust
 
 /// This M01 composition adapter exposes only the existing M03/M05 read path to the screen.
 struct PortalResourcesAccess: Sendable {
-    private let accounts: any AccountsPort
+    private let session: @Sendable (AccountTeamScope) async throws -> SessionLease
+    let showsCertificateMetadata: Bool
     private let portal: any PortalPort
     private let clock: any MonotonicClock
     private let deadline: @Sendable () throws -> MonotonicDeadline
 
     init(accounts: any AccountsPort, portal: any PortalPort, clock: any MonotonicClock,
          deadline: @escaping @Sendable () throws -> MonotonicDeadline) {
-        self.accounts = accounts
+        self.session = { scope in try await accounts.lease(scope, purpose: .portalRead) }
+        showsCertificateMetadata = false
+        self.portal = portal
+        self.clock = clock
+        self.deadline = deadline
+    }
+
+    init(lease: SessionLease, portal: any PortalPort, clock: any MonotonicClock,
+         deadline: @escaping @Sendable () throws -> MonotonicDeadline) {
+        showsCertificateMetadata = true
+        self.session = { scope in
+            try lease.validate(scope: scope, purpose: .portalRead, at: clock.now())
+            return lease
+        }
         self.portal = portal
         self.clock = clock
         self.deadline = deadline
@@ -52,7 +66,7 @@ struct PortalResourcesAccess: Sendable {
         try Task.checkCancellation()
         let deadline = try deadline()
         guard !deadline.isExpired(at: clock.now()) else { throw PortalScreenIssue.expired }
-        let lease = try await accounts.lease(context.owner, purpose: .portalRead)
+        let lease = try await session(context.owner)
         try Task.checkCancellation()
         try lease.validate(scope: context.owner, purpose: .portalRead, at: clock.now())
         let bounded = MonotonicDeadline(instant: min(deadline.instant, lease.deadline.instant))
@@ -313,8 +327,12 @@ final class PortalResourcesPresentationModel: ObservableObject {
         phase = .inactive
     }
 
+    var resourceKinds: [PortalResourceKind] {
+        access?.showsCertificateMetadata == true ? Self.kinds + [.certificate] : Self.kinds
+    }
+
     func show(_ kind: PortalResourceKind) -> Task<Void, Never>? {
-        guard visible, Self.kinds.contains(kind), self.kind != kind else { return nil }
+        guard visible, resourceKinds.contains(kind), self.kind != kind else { return nil }
         self.kind = kind
         inventory = accepted[kind]
         selected = nil
@@ -410,7 +428,8 @@ final class PortalResourcesPresentationModel: ObservableObject {
         let expected = panel
         let selected = selection
         return { [weak self] in
-            guard let self, self.isCurrentInventory(expected), self.selection == selected, let inventory = self.inventory else { return }
+            guard let self, self.kind != .certificate, self.isCurrentInventory(expected),
+                  self.selection == selected, let inventory = self.inventory else { return }
             let resource: PortalResource?
             var count: Int?
             var groupRevision: PortalSnapshotRevision?

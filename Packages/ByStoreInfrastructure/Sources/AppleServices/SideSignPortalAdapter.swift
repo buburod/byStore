@@ -75,7 +75,28 @@ struct PortalCertificateResponseProfile: Sendable {
     }
 }
 
+/// The M05 owner delivers an assembled adapter and its exact mutation writer to M01.
+@_spi(PortalComposition)
+public struct ApplicationPortalTransport: Sendable {
+    public let port: any PortalPort
+    private let admission: ScopedPortalMutationAdmission?
+
+    fileprivate init(port: SideSignPortalAdapter, admission: ScopedPortalMutationAdmission?) {
+        self.port = port
+        self.admission = admission
+    }
+
+    public func admitsMutation(in store: PrivateStore, schema: StoreSchema) -> Bool {
+        guard let admission else { return false }
+        return admission.store === store && admission.schema == schema
+    }
+}
+
 actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal, CertificateAcquisitionPortal {
+    nonisolated var applicationTransport: ApplicationPortalTransport {
+        ApplicationPortalTransport(port: self, admission: mutationAdmission)
+    }
+
     private struct Collection: Sendable {
         let authority: PortalReadAuthority
         let revision: PortalSnapshotRevision

@@ -386,6 +386,17 @@ The recovery snapshot made before the transition preserves the previous definiti
 requires owner authorization and the corresponding installed toolchain, followed by the same verification and
 requalification process. No production security or architecture policy changes are authorized by this transition.
 
+#### Owner-authorized macOS transition for BST-APP-0039
+
+On 2026-12-31 the owner authorized macOS 27.3.1 (26C91) arm64 to replace macOS 27.2.1 (26B131)
+for current host, build and Simulator qualification. Xcode 27.3 (27C47), Swift 6.4.4, SDKs 27.3
+(24C60), iOS Simulator runtime 27.3 (24C64), dependency revisions and the iOS 15 deployment floor
+remain unchanged. Use the exact live pin check before any project build or test in each execution run.
+
+Requalify affected current execution claims against the verified host and bind the resulting evidence to
+the new pin. Retain the prior transition rule and its original receipts for historical integrity. Source,
+authorization and external qualification continue to rely on their own exact scope and evidence.
+
 <a id="adr-011"></a>
 
 ## ADR-011 — Inherited platform branches

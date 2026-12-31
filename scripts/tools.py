@@ -21,8 +21,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 PINNED_TOOLCHAIN = {
-    "macos_version": "27.2.1",
-    "macos_build": "26B131",
+    "macos_version": "27.3.1",
+    "macos_build": "26C91",
     "host_architecture": "arm64",
     "xcode_version": "27.3",
     "xcode_build": "27C47",

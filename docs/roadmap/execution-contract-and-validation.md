@@ -468,7 +468,9 @@ declared output and local evidence before any consumer can use that receipt. Rec
 artifact identity when the implementation starts. Do not substitute a delivered public port for a live
 repository, an inventory for permission, a build for independent device readback, or declared readiness for PASS.
 
-Run `python3 scripts/tools.py --check --json` before building. The current dependency authority admits checked-in
+At the start of each execution or resumed run, require `python3 scripts/tools.py --check --json` to pass
+before starting any project build or test. Record the successful check with the run evidence. Recheck after
+a host or toolchain change. The current dependency authority admits checked-in
 local Swift packages and the verified native inputs. A package lock alone cannot authorize a remote package.
 Use `--disable-automatic-resolution` in SwiftPM and `-disableAutomaticPackageResolution`,
 `-onlyUsePackageVersionsFromResolvedFile` and `-skipPackageUpdates` in Xcode. Verify native locks, patch inputs and

@@ -181,6 +181,39 @@ class HistoricalEvidenceIntegrityTests(unittest.TestCase):
         current["external_artifacts"][0]["path"] = previous["external_artifacts"][0]["path"]
         self.assertFalse(integrity._valid_transition_chain(task, [*records, current], policy))
 
+    def test_next_toolchain_preserves_the_prior_independent_successors(self):
+        task = "BST-CFG-0023"
+        records = deepcopy(self.cards[task].row["toolchain_transition_evidence"])
+        policy = deepcopy(self.policy)
+        previous = records[-1]
+        previous_id = previous["receipt_ids"][0]
+        receipt = deepcopy(policy["validation_evidence"][previous_id])
+        claim = receipt["claims"][0]
+        obligation = claim["obligation"]
+        claim["generation"] += 1
+        prior = dict(policy["toolchain_transition"])
+        history = prior.pop("previous", [])
+        pin = "f" * 64
+        policy["toolchain_transition"] = {
+            "authorization": "fixture second transition",
+            "pin_sha256": pin,
+            "first_generation": {obligation: claim["generation"]},
+            "previous": [*history, prior],
+        }
+        receipt["evidence_id"] = "CFG0023-SECOND-TOOLCHAIN-FIXTURE"
+        current_id = "cfg0023-second-toolchain-fixture"
+        receipt["environment"]["toolchain_sha256"] = pin
+        policy["validation_evidence"][current_id] = receipt
+        current = {
+            "evidence_id": receipt["evidence_id"], "receipt_ids": [current_id],
+            "replaces_selected_receipts": {obligation: previous_id},
+            "external_artifacts": [{"id": current_id, "path": "fixture/second-transition.json",
+                                    "sha256": "a" * 64}],
+        }
+        self.assertTrue(integrity._valid_transition_chain(task, [*records, current], policy))
+        receipt["environment"]["toolchain_sha256"] = prior["pin_sha256"]
+        self.assertFalse(integrity._valid_transition_chain(task, [*records, current], policy))
+
     def test_scope_mutations_fail_closed(self):
         mutations = {
             "unknown receipt": lambda p, d: d.update(receipt_id="unknown-receipt"),

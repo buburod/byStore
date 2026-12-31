@@ -79,6 +79,10 @@ public struct AppleAuthenticationAdapter: Sendable {
         try await accounts.lease(scope, purpose: purpose)
     }
 
+    public func validatePortalSession(_ session: SessionLease) async throws {
+        try await accounts.validatePortalSession(session)
+    }
+
     public func prepare(_ input: LoginInput, request: AnisetteRequest, lease: AnisetteLease) async throws -> Preparation {
         try check(input)
         try input.validate(at: clock.now())

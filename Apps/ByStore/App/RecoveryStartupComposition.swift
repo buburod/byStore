@@ -2,6 +2,7 @@ import Dispatch
 import Foundation
 @_spi(PrivateStore) import ByStoreDomain
 @_spi(ProviderRegistryTransfer)
+@_spi(PortalComposition)
 @_spi(RemoteAccountComposition)
 @_spi(PrivateStore) import ByStoreInfrastructure
 import ByStoreWorkflows
@@ -15,6 +16,7 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
     private let storage: RecoveryStartupStorage
     private let boot: BootDependencyInitialization
     private let loadAccounts: RemoteAccountPresentationLoader?
+    private let loadPortal: PortalOwnerLoader?
 
     static func application() throws -> RecoveryStartupComposition {
         let clock = StartupMonotonicClock()
@@ -27,6 +29,7 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
          makeVault: @escaping @Sendable (any MonotonicClock) throws -> ScopedVault = { try ScopedVault(clock: $0) },
          makeFiles: (@Sendable (InstallationID, any MonotonicClock) -> ProtectedFileStore)? = nil,
          loadAccounts: RemoteAccountPresentationLoader? = nil,
+         loadPortal: PortalOwnerLoader? = nil,
          checkProtection: @escaping @MainActor @Sendable () -> Bool = {
              #if canImport(UIKit)
              UIApplication.shared.isProtectedDataAvailable
@@ -42,6 +45,7 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
                                              makeFiles: files, artifactSources: sources, checkProtection: checkProtection)
         self.storage = storage
         self.loadAccounts = loadAccounts
+        self.loadPortal = loadPortal
         boot = try BootDependencyInitialization(clock: clock) { deadline in
             try await storage.load(before: deadline)
         }
@@ -153,6 +157,27 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
         try presentation.readback.validate(installation: installation)
         try await storage.requireRemoteWriterAdmission(scope: owners.scope.identity)
         return presentation
+    }
+
+    func portalServices(for owner: AccountTeamScope, registration: PortalOwnerRegistration) async throws
+        -> PortalComposition {
+        try await storage.portalServices(for: owner, registration: registration)
+    }
+
+    @MainActor
+    func portalPresentation() async throws -> PortalPresentation {
+        guard let loadPortal else { throw portalCompositionFailure(.unavailable) }
+        let accounts = try await remoteAccountPresentation()
+        guard let scope = accounts.readback.loginScope, let selected = accounts.readback.selection,
+              scope.accountID == selected, scope.teamID != nil,
+              let account = accounts.readback.snapshots.first(where: { $0.reference.accountID == selected }) else {
+            throw portalCompositionFailure(.unavailable)
+        }
+        let registration = try await loadPortal(scope)
+        let portal = try await portalServices(for: scope, registration: registration)
+        let lease = try await accounts.owner.lease(scope, purpose: .portalRead)
+        return PortalPresentation(context: try PortalResourcesContext(account: account, owner: scope,
+            configuration: portal.configuration), access: try await portal.readAccess(session: lease))
     }
 
     func remoteProviderForPresentation() async throws -> RemoteAccountProvider.Registration? {
@@ -374,6 +399,26 @@ private actor RecoveryStartupStorage {
         let scope = try SettingScope(installationID: assembly.binding.installationID)
         return StartupProviderRegistryOwners(scope: scope, configuration: assembly.configuration,
                                              schema: assembly.settingSchema, registry: assembly.providerRegistry, clock: clock)
+    }
+
+    func portalServices(for owner: AccountTeamScope, registration: PortalOwnerRegistration) async throws
+        -> PortalComposition {
+        try await requireRemoteAccountAdmission(registration.authentication, scope: owner)
+        guard let assembly,
+              registration.configurationScope.identity.installationID == owner.installationID,
+              registration.configurationScope.kind == .global || registration.configurationScope.identity == owner.scope else {
+            throw portalCompositionFailure(.staleGeneration, scope: owner.scope)
+        }
+        let configuration = try await assembly.configuration.snapshot(registration.configurationScope).id
+        try await requireRemoteAccountAdmission(registration.authentication, scope: owner)
+        return try AppComposition.portal(owner: owner, configuration: configuration, binding: assembly.binding,
+            transport: registration.transport, revocations: registration.revocations, clock: clock) { session in
+                try await self.requireRemoteAccountAdmission(registration.authentication, scope: owner)
+                guard try await assembly.configuration.snapshot(registration.configurationScope).id == configuration else {
+                    throw portalCompositionFailure(.staleGeneration, scope: owner.scope)
+                }
+                try await registration.authentication.validatePortalSession(session)
+            }
     }
 
     func requireRemoteAccountAdmission(_ authentication: AppleAuthenticationAdapter, scope: AccountTeamScope) async throws {

@@ -86,10 +86,13 @@ struct ByStoreApp: App {
         }
         let catalog = Self.recoveryStartup.map { catalogScreen(for: $0) }
         let providers = Self.recoveryStartup.map { providerScreen(for: $0) }
+        let portal = Self.recoveryStartup.map { startup -> ScopedPortalResourcesScreen in
+            { scene in PortalResourcesRouteView(startup: startup, scene: scene) }
+        }
         return SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
                                onboardingCompletion: Self.recoveryStartup, deepLinkInstallation: deepLinkInstallation,
                                makeAccountScreen: Self.recoveryStartup.map { accountScreen(for: $0) },
-                               makeCatalogScreen: catalog,
+                               makePortalResourcesScreen: portal, makeCatalogScreen: catalog,
                                appearanceTheme: theme, appearanceIcons: Self.appearanceIcons, loadAppearance: load,
                                loadSettings: settings, makeProviderSettingsScreen: providers)
     }

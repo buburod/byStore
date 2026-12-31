@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F598AA1E43104D36D4B57457 /* BSTPOR0010Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */; };
+		1C058B54B66D4ED7B7182025 /* BSTAPP0039Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD9C082A255747E8B232F690 /* BSTAPP0039Tests.swift */; };
+		7393F88D631EB940E1138C9B /* PortalComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8A427387405419EB217703 /* PortalComposition.swift */; };
 		A03D76F8AEDC4D9A75AE7DEC /* BSTVAL0044Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1063BEBB10710AD806A50A5 /* BSTVAL0044Tests.swift */; };
 		D0D2BC35E52B21DEE4471F46 /* RemoteAnisetteAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9775B9340A86C44804582841 /* RemoteAnisetteAcceptanceTests.swift */; };
 		1E08242CF846A0EFF2FC052A /* RemoteAccountComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A237C102035EFE9306EB84 /* RemoteAccountComposition.swift */; };
@@ -256,6 +259,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTPOR0010Tests.swift; sourceTree = SOURCE_ROOT; };
+		AD9C082A255747E8B232F690 /* BSTAPP0039Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTAPP0039Tests.swift; sourceTree = SOURCE_ROOT; };
+		5D8A427387405419EB217703 /* PortalComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps/ByStore/App/PortalComposition.swift; sourceTree = SOURCE_ROOT; };
 		A1063BEBB10710AD806A50A5 /* BSTVAL0044Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTVAL0044Tests.swift; sourceTree = SOURCE_ROOT; };
 		9775B9340A86C44804582841 /* RemoteAnisetteAcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/DeviceAcceptance/RemoteAnisetteAcceptanceTests.swift; sourceTree = SOURCE_ROOT; };
 		65A237C102035EFE9306EB84 /* RemoteAccountComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps/ByStore/App/RemoteAccountComposition.swift; sourceTree = SOURCE_ROOT; };
@@ -540,6 +546,9 @@
 		8787F8BFC0A2A4460226C240 = {
 			isa = PBXGroup;
 			children = (
+				234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */,
+				AD9C082A255747E8B232F690 /* BSTAPP0039Tests.swift */,
+				5D8A427387405419EB217703 /* PortalComposition.swift */,
 				A1063BEBB10710AD806A50A5 /* BSTVAL0044Tests.swift */,
 				9775B9340A86C44804582841 /* RemoteAnisetteAcceptanceTests.swift */,
 				65A237C102035EFE9306EB84 /* RemoteAccountComposition.swift */,
@@ -1149,6 +1158,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F598AA1E43104D36D4B57457 /* BSTPOR0010Tests.swift in Sources */,
+				1C058B54B66D4ED7B7182025 /* BSTAPP0039Tests.swift in Sources */,
 				A03D76F8AEDC4D9A75AE7DEC /* BSTVAL0044Tests.swift in Sources */,
 				2E7C961D6D1DE9FA968729B3 /* BSTAPP0032Tests.swift in Sources */,
 				2D2B6282B89E939E6CC2C271 /* BSTAPP0052Tests.swift in Sources */,
@@ -1270,6 +1281,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7393F88D631EB940E1138C9B /* PortalComposition.swift in Sources */,
 				1E08242CF846A0EFF2FC052A /* RemoteAccountComposition.swift in Sources */,
 				CCF3BA73506C6F59988C65E0 /* ProviderRegistryComposition.swift in Sources */,
 				05E3215B07A1A18A909CEF5C /* ArtifactIngressComposition.swift in Sources */,

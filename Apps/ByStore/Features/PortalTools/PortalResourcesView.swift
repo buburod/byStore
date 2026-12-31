@@ -22,7 +22,7 @@ struct PortalResourcesView: View {
                 team(context)
                 Section("Resources") {
                     Picker("Resource type", selection: Binding(get: { model.kind }, set: { _ = show($0) })) {
-                        ForEach(PortalResourcesPresentationModel.kinds, id: \.self) { kind in
+                        ForEach(model.resourceKinds, id: \.self) { kind in
                             Text(kind.portalTitle).tag(kind)
                         }
                     }
@@ -41,7 +41,7 @@ struct PortalResourcesView: View {
                 if let selected = model.selected {
                     resourceDetails(selected)
                 }
-                previews
+                if model.kind != .certificate { previews }
                 if let preview = model.preview { previewDetails(preview) }
                 if let history = model.history { operationHistory(history) }
             } else if context == nil {
@@ -190,8 +190,10 @@ struct PortalResourcesView: View {
                 } else {
                     relationships("Certificates", keys: profile.certificateKeys)
                 }
-            case .certificate:
-                EmptyView()
+            case .certificate(let certificate):
+                let status = certificate.status == .unknown ? "Unavailable" : certificate.status.rawValue.capitalized
+                value("Reported status", status)
+                if let expiry = certificate.expiresAt { value("Reported expiration", expiry.formatted()) }
             }
         }
         .accessibilityIdentifier("portal-resource-details")

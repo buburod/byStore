@@ -353,7 +353,14 @@ final class BSTACC0001Tests: XCTestCase {
         ) { session }
         let signing = try await repository.lease(scope, purpose: .signingIdentity)
         let portal = try await repository.lease(scope, purpose: .portalMutation)
-        XCTAssertNotEqual(signing.leaseID, portal.leaseID)
+        let read = try await repository.lease(scope, purpose: .portalRead)
+        XCTAssertEqual(Set([signing.leaseID, portal.leaseID, read.leaseID]).count, 3)
+        try await repository.validatePortalSession(read)
+        try await repository.validatePortalSession(portal)
+        await assertFailure(.userRejected) { try await repository.validatePortalSession(signing) }
+        let forged = try SessionLease(leaseID: UUID(), reference: read.reference, scope: read.scope, purpose: read.purpose,
+            credentialReference: read.credentialReference, deadline: read.deadline, issuedAt: fixture.source.clock.now())
+        await assertFailure(.staleGeneration) { try await repository.validatePortalSession(forged) }
         let gate = AccountImportTestGate()
         let handoff = Task {
             try await repository.withCurrentPortalAuthority(signing: signing, portal: portal) {
@@ -382,6 +389,7 @@ final class BSTACC0001Tests: XCTestCase {
         let reopened = fixture.source.makeStore()
         _ = try await reopened.open(fixture.schema)
         let restored = fixture.repository(reopened)
+        await assertFailure(.staleGeneration) { try await restored.validatePortalSession(read) }
         let description = try await restored.restore(session.reference, scope: scope)
         XCTAssertEqual(description, .storedUnverified(session.reference))
         await assertFailure(.unavailable) { try await restored.lease(scope, purpose: .portalMutation) }
