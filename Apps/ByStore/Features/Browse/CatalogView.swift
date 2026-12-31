@@ -5,18 +5,26 @@ struct CatalogView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: CatalogPresentationModel
     @State private var sourceURL = ""
+    @State private var showingNews = false
     @State private var trust: SourceTrustChoice = .metadataOnly
     private let context: CatalogBrowseContext?
     private let access: CatalogBrowseAccess?
     private let media: AppMediaAccess?
     private let decide: CatalogDecisionRequest?
+    private let newsOwner: CatalogComposition?
+    private let scene: @MainActor @Sendable () -> IdentityDecisionScene?
+    private let selectedRelease: (@MainActor @Sendable (AcquisitionSpec) -> Void)?
 
     init(context: CatalogBrowseContext?, access: CatalogBrowseAccess?, decide: CatalogDecisionRequest? = nil,
-         media: AppMediaAccess? = nil, scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?) {
+         media: AppMediaAccess? = nil, newsOwner: CatalogComposition? = nil,
+         selectedRelease: (@MainActor @Sendable (AcquisitionSpec) -> Void)? = nil, scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?) {
         self.context = context
         self.access = access
         self.media = media
         self.decide = decide
+        self.newsOwner = newsOwner
+        self.scene = scene
+        self.selectedRelease = selectedRelease
         _model = StateObject(wrappedValue: CatalogPresentationModel(access: access, scene: scene, decide: decide))
     }
 
@@ -35,13 +43,23 @@ struct CatalogView: View {
         .task(id: context) {
             if scenePhase == .active { model.appear(context) }
         }
+        .onChange(of: model.frozen) { frozen in
+            if let frozen, context == model.context { selectedRelease?(frozen) }
+        }
         .onChange(of: context) { _ in
+            showingNews = false
             sourceURL = ""
             trust = .metadataOnly
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { model.appear(context) }
             else { model.disappear() }
+        }
+        .sheet(isPresented: $showingNews) {
+            if let newsOwner {
+                CatalogNewsView(owner: newsOwner, decide: decide, scene: scene,
+                                openApplication: { await model.openNewsApplication($0) })
+            }
         }
         .onDisappear {
             model.disappear()
@@ -56,6 +74,10 @@ struct CatalogView: View {
                 Label("The catalog is unavailable.", systemImage: "books.vertical")
                     .accessibilityIdentifier("catalog-context-unavailable")
             } else if context == model.context {
+                if newsOwner != nil {
+                    Button { showingNews = true } label: { Label("News", systemImage: "newspaper") }
+                        .accessibilityIdentifier("catalog-news")
+                }
                 browseControls
                 status
                 if let snapshot = model.snapshot {
@@ -209,7 +231,7 @@ struct CatalogView: View {
                         .disabled(source.observation.lastGoodRevision == nil || model.actionStatus.blocksMutation)
                     if model.hasDecisionPresenter {
                         DecisionOriginButton("Review Source Removal", role: .destructive) { _ = remove() }
-                            .disabled(model.phase != .ready || source.observation.freshness != .current
+                            .disabled(model.phase != .ready || source.observation.lastGoodRevision == nil
                                       || model.actionStatus.blocksMutation)
                     }
                 }

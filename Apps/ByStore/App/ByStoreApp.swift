@@ -48,6 +48,19 @@ struct ByStoreApp: App {
 #endif
     }
 
+    private func catalogScreen(for startup: RecoveryStartupComposition) -> ScopedCatalogScreen {
+        let load: @Sendable () async throws -> CatalogComposition = {
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            let os = try CatalogOSVersion("\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
+            return try await startup.catalogForPresentation(operatingSystem: os)
+        }
+        let broker = decisionBroker
+        let decide: CatalogDecisionRequest = { request, disclosure, scene, validity in
+            try await broker.requestCatalog(request, disclosure: disclosure, scene: scene, validity: validity)
+        }
+        return { scene in CatalogRouteView(load: load, decide: decide, scene: scene) }
+    }
+
     private var applicationScene: some View {
         let theme = Self.appearanceTheme
         let load: AppearanceConfigurationLoader? = Self.recoveryStartup.map { startup in
@@ -56,8 +69,10 @@ struct ByStoreApp: App {
         let settings: SettingsConfigurationLoader? = Self.recoveryStartup.map { startup in
             { @Sendable in try await startup.settingsConfiguration() }
         }
+        let catalog = Self.recoveryStartup.map { catalogScreen(for: $0) }
         return SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
                                onboardingCompletion: Self.recoveryStartup, deepLinkInstallation: deepLinkInstallation,
+                               makeCatalogScreen: catalog,
                                appearanceTheme: theme, appearanceIcons: Self.appearanceIcons, loadAppearance: load,
                                loadSettings: settings)
     }

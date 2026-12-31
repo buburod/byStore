@@ -1,6 +1,7 @@
 import SwiftUI
 import ByStoreDomain
-import ByStoreWorkflows
+@_spi(PrivateStore) import ByStoreWorkflows
+@_spi(PrivateStore) import ByStoreInfrastructure
 
 /// Exact owner-facing services created for one selected logical scope.
 /// The app root retains only the currently selected scope's read-only observer.
@@ -685,5 +686,37 @@ private enum AppCompositionFailure {
             operationID: operationID,
             scope: scope
         )
+    }
+}
+
+
+extension RecoveryStartupComposition {
+    /// Assemble the catalog over the startup-owned storage root. Source requests are initiated
+    /// by the owner workflows after an explicit preview or refresh action.
+    func catalogForPresentation(operatingSystem: CatalogOSVersion) async throws -> CatalogComposition {
+        let owners = try await artifactOwners()
+        let settings = try await settingsConfiguration()
+        let snapshot = try await settings.configuration.snapshot(settings.scope)
+        try Task.checkCancellation()
+        let context = try CatalogBrowseContext(scope: settings.scope.identity, generations: .init(),
+            configuration: snapshot.id, registryGeneration: .init(rawValue: 1), operatingSystem: operatingSystem,
+            platform: ReleasePlatformID("ios"))
+        let clock = ProtectedFileSystemClock()
+        let feed = CatalogFeedHTTPReader(clock: clock)
+        return try CatalogComposition(context: context, clock: clock, configuration: settings.configuration,
+            repository: owners.catalog, sourceConfiguration: { try await catalogSourceOverrides($0, context: $1) },
+            fetchPreview: { input, policy in
+                let received = try await feed.read(input.url, policy: policy)
+                guard let body = received.body else { throw composedCatalogFailure(.transportFailure, input.context) }
+                return SourceFeedResponse(data: body, finalURL: received.finalURL, redirects: received.redirects,
+                                          validators: received.validators)
+            },
+            fetchRefresh: { input in
+                let received = try await feed.read(input.input.url, policy: input.policy, admittedFinal: input.approvedFinalIdentity,
+                                                   validators: input.validators)
+                guard let body = received.body else { return .notModified(finalURL: received.finalURL) }
+                return .feed(SourceFeedResponse(data: body, finalURL: received.finalURL, redirects: received.redirects,
+                                                validators: received.validators))
+            })
     }
 }

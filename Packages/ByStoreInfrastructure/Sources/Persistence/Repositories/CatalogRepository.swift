@@ -378,12 +378,40 @@ public actor CatalogRepository: SourceDiscoveryStore {
         return (source, revision)
     }
 
+    /// Scope removal to the same committed revision as the installed and cache references.
+    @_spi(PrivateStore)
+    public func removalInventory(_ id: SourceID, context: CatalogRequestContext) async throws ->
+        (source: CatalogSourceRecord, revision: StoreRevision, inventoryRevision: StoreRevision,
+         installed: [InstalledApplicationRecord], caches: [CatalogCacheReference]) {
+        try await checkRemovalScope(id, context)
+        let observed = try await store.recoveryStoreRevision(schema: schema)
+        let revision = try await self.revision(deadline: context.deadline)
+        let source = try await removableSource(id, context: context)
+        let references = try await store.catalogRemovalReferences(source: id, at: observed, schema: schema)
+        try await finishRead(observed, context, source: id, generation: source.generation)
+        return (source, revision, observed, references.installed, references.caches)
+    }
+
+    /// Retire the existing cache hold under the original reference's scope and generation.
+    @_spi(PrivateStore)
+    public func retireCacheAfterRemoval(_ reference: CatalogCacheReference, context: CatalogRequestContext) async throws -> Bool {
+        try await checkRemovalScope(reference.sourceID, context)
+        let file = reference.file
+        let saved = CatalogRequestContext(operation: context.operation, scope: file.scope, generations: file.generations,
+            sourceGeneration: context.sourceGeneration, deadline: context.deadline)
+        let expected = try await store.revision(for: file.scope, generations: file.generations)
+        let receipt = try await releaseCacheIfUnleased(reference, context: saved, expected: expected, batchID: UUID())
+        if case .unknown(let failure)? = receipt?.disposition { throw failure }
+        return receipt != nil
+    }
+
     /// The catalog tombstone retains the exact URL reservation and last-good release history.
     /// The transaction touches only the catalog's own source row.
     public func remove(_ id: SourceID, context: CatalogRequestContext, expectedSourceRevision: UInt64,
-                       expected: StoreRevision, batchID: UUID) async throws -> CommitReceipt {
+                       expected: StoreRevision, batchID: UUID, inventoryRevision: StoreRevision? = nil) async throws -> CommitReceipt {
         try await checkRemovalScope(id, context)
         let observed = try await begin(expected, context)
+        guard inventoryRevision == nil || inventoryRevision == observed else { throw catalogFailure(.staleGeneration, context) }
         let source = try await removableSource(id, context: context)
         guard source.revision == expectedSourceRevision else { throw catalogFailure(.staleGeneration, context) }
         let tombstone = try revise(source, context: context, tombstone: true, lastFailure: source.lastFailure)

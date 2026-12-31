@@ -75,6 +75,7 @@ public struct SearchCategoryAndSorting: Sendable, CustomStringConvertible, Custo
         searchText: String = "",
         sourceID: SourceID? = nil,
         category: Category? = nil,
+        sorting requestedSort: M09AppSorting? = nil,
         localizedCategories: [Category: CatalogText] = [:],
         locale: Locale,
         clock: any MonotonicClock
@@ -89,8 +90,8 @@ public struct SearchCategoryAndSorting: Sendable, CustomStringConvertible, Custo
 
         let terms = try searchTerms(searchText, locale: locale, context: context)
         let selected = sourceID ?? context.scope.sourceID
-        let sorting: M09AppSorting = configuration.preferredAppSorting == .default && selected == nil
-            ? .lastUpdated : configuration.preferredAppSorting
+        let preference = requestedSort ?? configuration.preferredAppSorting
+        let sorting: M09AppSorting = preference == .default && selected == nil ? .lastUpdated : preference
         let visible = try validatedVisibleSources(sources, context: context,
             operatingSystem: operatingSystem, platform: platform, sourceID: sourceID, clock: clock)
         var categories = Set<Category>()

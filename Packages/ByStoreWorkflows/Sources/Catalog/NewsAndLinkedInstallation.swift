@@ -126,6 +126,15 @@ public struct NewsAndLinkedInstallation: Sendable, CustomStringConvertible, Cust
             .map(ArticleDestination.application)
     }
 
+    /// Navigating to catalog details needs current source membership. An installation or
+    /// launch still requires a separate app-owner offer and operation.
+    public func applicationDestination(for key: Key, operatingSystem: CatalogOSVersion, platform: ReleasePlatformID,
+                                       context action: CatalogRequestContext, clock: any MonotonicClock,
+                                       readSource: ReadSource) async throws -> ReleaseQuery? {
+        let entry = try await currentEntry(key, context: action, clock: clock, readSource: readSource)
+        return try Self.linkedQuery(entry, operatingSystem: operatingSystem, platform: platform, context: action)
+    }
+
     /// The banner must use current app metadata and an exact owner offer even when the article has a website.
     public func linkedSelection(for key: Key, operatingSystem: CatalogOSVersion, platform: ReleasePlatformID,
                                 context action: CatalogRequestContext, clock: any MonotonicClock, readSource: ReadSource,

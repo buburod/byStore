@@ -7,6 +7,7 @@ public struct SourceRemoval: Sendable {
     public struct Baseline: Sendable {
         public let source: CatalogSourceRecord
         public let revision: StoreRevision
+        public let inventoryRevision: StoreRevision?
         public let installedAssociations: [InstalledApplicationRecord]
         public let cacheReferences: [CatalogCacheReference]
         /// Availability comes from the source owner. Recommended sources are not inherently protected.
@@ -14,9 +15,10 @@ public struct SourceRemoval: Sendable {
 
         public init(source: CatalogSourceRecord, revision: StoreRevision,
                     installedAssociations: [InstalledApplicationRecord], cacheReferences: [CatalogCacheReference],
-                    permitsRemoval: Bool) {
+                    permitsRemoval: Bool, inventoryRevision: StoreRevision? = nil) {
             self.source = source
             self.revision = revision
+            self.inventoryRevision = inventoryRevision
             self.installedAssociations = installedAssociations
             self.cacheReferences = cacheReferences
             self.permitsRemoval = permitsRemoval
@@ -28,6 +30,7 @@ public struct SourceRemoval: Sendable {
         public let sourceID: SourceID
         public let expectedSourceRevision: UInt64
         public let expectedStoreRevision: StoreRevision
+        public let inventoryRevision: StoreRevision?
         public let batchID: UUID
         public let decision: DecisionRequest
         public let retainedInstalledAssociations: UInt64
@@ -41,6 +44,7 @@ public struct SourceRemoval: Sendable {
             sourceID = baseline.source.id
             expectedSourceRevision = baseline.source.revision
             expectedStoreRevision = baseline.revision
+            inventoryRevision = baseline.inventoryRevision
             batchID = UUID()
             self.decision = decision
             retainedInstalledAssociations = UInt64(baseline.installedAssociations.count)
@@ -116,6 +120,7 @@ public struct SourceRemoval: Sendable {
         }
         let current = try await observed(context, expectedSourceRevision: plan.expectedSourceRevision)
         guard current.source == plan.source, current.revision == plan.expectedStoreRevision,
+              current.inventoryRevision == plan.inventoryRevision,
               Set(current.installedAssociations) == plan.installed,
               Set(current.cacheReferences) == Set(plan.caches) else {
             throw failure(.staleGeneration, context)

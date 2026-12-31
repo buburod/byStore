@@ -78,6 +78,16 @@ struct CatalogBrowseSource: Hashable, Sendable, Identifiable, CustomStringConver
     let trust: SourceTrustChoice
     let observation: CatalogObservation
     let responseCachingDisabled: Bool
+    let sourceRevision: UInt64?
+
+    init(name: CatalogText, trust: SourceTrustChoice, observation: CatalogObservation,
+         responseCachingDisabled: Bool, sourceRevision: UInt64? = nil) {
+        self.name = name
+        self.trust = trust
+        self.observation = observation
+        self.responseCachingDisabled = responseCachingDisabled
+        self.sourceRevision = sourceRevision
+    }
 
     var id: SourceID { observation.sourceID }
     var description: String { "CatalogBrowseSource(<redacted>)" }
@@ -252,6 +262,19 @@ struct CatalogBrowseAccess: Sendable {
     let downloadIdentity: @Sendable (ReleaseDescriptor, CatalogRequestContext) throws -> DownloadIdentity
     let clock: any MonotonicClock
     let deadline: @Sendable () throws -> MonotonicDeadline
+    let prepareRemoval: (@Sendable (CatalogRequestContext, UInt64) async throws -> CatalogRemovalAdmission)?
+
+    init(catalog: any CatalogPort, read: @escaping @Sendable (CatalogBrowseRequest) async throws -> CatalogBrowseSnapshot,
+         downloadIdentity: @escaping @Sendable (ReleaseDescriptor, CatalogRequestContext) throws -> DownloadIdentity,
+         clock: any MonotonicClock, deadline: @escaping @Sendable () throws -> MonotonicDeadline,
+         prepareRemoval: (@Sendable (CatalogRequestContext, UInt64) async throws -> CatalogRemovalAdmission)? = nil) {
+        self.catalog = catalog
+        self.read = read
+        self.downloadIdentity = downloadIdentity
+        self.clock = clock
+        self.deadline = deadline
+        self.prepareRemoval = prepareRemoval
+    }
 }
 
 typealias CatalogDecisionRequest = @MainActor @Sendable (
@@ -548,6 +571,21 @@ final class CatalogPresentationModel: ObservableObject {
         return task
     }
 
+    func openNewsApplication(_ query: ReleaseQuery) async -> Bool {
+        guard let current = lifetime, let context, query.context.scope.installationID == context.scope.installationID,
+              query.context.generations == context.generations, query.platform == context.platform,
+              query.targetOS == context.operatingSystem else { return false }
+        let key = query.sourceApplication
+        if snapshot?.application(key) == nil {
+            criteria = CatalogBrowseCriteria()
+            searchText = ""
+            searchIssue = nil
+            await reload()?.value
+        }
+        guard isCurrent(current), snapshot?.application(key)?.revision == query.catalogRevision else { return false }
+        return loadApplication(key) != nil
+    }
+
     func trackAction() -> @MainActor (ReleaseTrackID?) -> Void {
         let token = detailsToken
         let current = lifetime
@@ -716,14 +754,27 @@ final class CatalogPresentationModel: ObservableObject {
         return { [weak self] in
             guard let self, let access = self.access, let context = self.context, let current, self.isCurrent(current),
                   self.browseToken == token, self.phase == .ready, self.snapshot?.source(source.id) == source,
-                  source.observation.freshness == .current, let revision = source.observation.lastGoodRevision else { return nil }
+                  let revision = source.observation.lastGoodRevision else { return nil }
             do {
                 let request = try context.request(source: revision, operation: Self.operation(), deadline: access.deadline())
-                return self.perform(.remove(source.name), context: request, admit: { [weak self] in
+                let expected = source.sourceRevision ?? revision.revision
+                let prepare: (@Sendable () async throws -> CatalogRemovalAdmission)? = access.prepareRemoval.map { prepare in
+                    { @Sendable in
+                        let plan = try await prepare(request, expected)
+                        return CatalogRemovalAdmission(decision: plan.decision) { answer in
+                            let receipt = try await plan.finish(answer)
+                            guard receipt.sourceID == source.id, receipt.previousRevision == expected else {
+                                throw CatalogScreenIssue.unverified
+                            }
+                            return receipt
+                        }
+                    }
+                }
+                return self.perform(.remove(source.name), context: request, prepareRemoval: prepare, admit: { [weak self] in
                     self?.browseToken == token && self?.snapshot?.source(source.id) == source
                 }) { _ in
-                    let receipt = try await access.catalog.remove(source.id, expectedRevision: revision.revision)
-                    guard receipt.sourceID == source.id, receipt.previousRevision == revision.revision else {
+                    let receipt = try await access.catalog.remove(source.id, expectedRevision: expected)
+                    guard receipt.sourceID == source.id, receipt.previousRevision == expected else {
                         throw CatalogScreenIssue.unverified
                     }
                     return .removed(receipt)
@@ -741,7 +792,7 @@ final class CatalogPresentationModel: ObservableObject {
                   let revision = source.observation.lastGoodRevision else { return nil }
             do {
                 let request = try context.request(source: revision, operation: Self.operation(), deadline: access.deadline())
-                let policy = try FetchPolicy(context: request, expectedRevision: revision.revision,
+                let policy = try FetchPolicy(context: request, expectedRevision: source.sourceRevision ?? revision.revision,
                     responseCachingDisabled: source.responseCachingDisabled)
                 return self.perform(nil, context: request, admit: { [weak self] in
                     self?.browseToken == token && self?.snapshot?.source(source.id) == source
@@ -756,6 +807,7 @@ final class CatalogPresentationModel: ObservableObject {
     }
 
     private func perform(_ disclosure: CatalogDecisionDisclosure?, context: CatalogRequestContext,
+                         prepareRemoval: (@Sendable () async throws -> CatalogRemovalAdmission)? = nil,
                          admit: @escaping @MainActor () -> Bool,
                          run: @escaping @Sendable (DecisionID) async throws -> CatalogActionStatus) -> Task<Void, Never>? {
         guard let access, let current = lifetime, !actionStatus.blocksMutation, actionTask == nil else { return nil }
@@ -780,8 +832,13 @@ final class CatalogPresentationModel: ObservableObject {
             do {
                 guard self.isCurrent(current) else { throw CatalogScreenIssue.cancelled }
                 try Self.check(context.deadline, clock: access.clock)
+                let removal = try await prepareRemoval?()
+                guard self.isCurrent(current), self.actionToken == token, admit() else {
+                    throw CatalogScreenIssue.stale
+                }
+                var approval: DecisionAnswer?
                 if let disclosure, let decide = self.decide {
-                    let request = try DecisionRequest(id: decisionID, operationID: context.operation.operationID,
+                    let request = try removal?.decision ?? DecisionRequest(id: decisionID, operationID: context.operation.operationID,
                         attemptID: context.operation.attemptID, generations: context.generations, deadline: context.deadline,
                         choices: [.approve, .reject])
                     let answer = try await decide(request, disclosure, current.scene, validity)
@@ -793,6 +850,7 @@ final class CatalogPresentationModel: ObservableObject {
                         attemptID: request.attemptID, generations: context.generations), at: access.clock.now()) == .approve else {
                         throw CatalogScreenIssue.refused
                     }
+                    approval = answer
                 }
                 guard self.isCurrent(current), self.actionToken == token, admit() else {
                     throw CatalogScreenIssue.stale
@@ -800,7 +858,11 @@ final class CatalogPresentationModel: ObservableObject {
                 self.decisionValidity = nil
                 self.actionStatus = .contactingOwner
                 ownerCalled = true
-                let result = try await run(decisionID)
+                let result = if let removal, let approval {
+                    CatalogActionStatus.removed(try await removal.finish(approval))
+                } else {
+                    try await run(decisionID)
+                }
                 guard self.scopeEpoch == current.scope, self.actionToken == token else { return }
                 self.actionStatus = result
                 if case .added = result { self.clearPreview() }
@@ -826,7 +888,7 @@ final class CatalogPresentationModel: ObservableObject {
         return task
     }
 
-    static func displayOrigin(_ identity: SourceURLIdentity) -> String? {
+    nonisolated static func displayOrigin(_ identity: SourceURLIdentity) -> String? {
         guard let url = identity.requestURL, let host = url.host, let scheme = url.scheme else { return nil }
         return scheme + "://" + host + (url.port.map { ":" + String($0) } ?? "")
     }

@@ -14727,7 +14727,7 @@ private enum PrivateOwnerRecordCodec {
     private static let catalogApplicationRecordCode: Int16 = 12
     private static let artifactRecordCode: Int16 = 13
     private static let artifactOwnershipRecordCode: Int16 = 27
-    private static let catalogOwnerRecordCode: Int16 = 28
+    static let catalogOwnerRecordCode: Int16 = 28
     private static let backupOwnerRecordCode: Int16 = 29
     private static let diagnosticRecordCode: Int16 = 30
     private static let diagnosticLogRecordCode: Int16 = 31
@@ -22590,6 +22590,87 @@ extension PrivateStore {
                   requireInsert: false, schema: schema, in: context)
     }
 
+    /// One authoritative read for a catalog detach. The snapshot is invalidated by a later
+    /// transaction from either participating owner, including a narrower file or installed scope.
+    func catalogRemovalReferences(source: SourceID, at revision: StoreRevision, schema: StoreSchema) async throws
+        -> (installed: [InstalledApplicationRecord], caches: [CatalogCacheReference]) {
+        let installation = installationID
+        let scope = try Scope(installationID: installation)
+        try revision.validate(schema: schema, scope: scope, generations: .init())
+        guard case .ready = readiness, openedSchema?.id == schema.id,
+              openedSchema?.version == schema.version, let context = writerContext else {
+            throw PrivateStoreFailure.make(.unavailable, scope: scope)
+        }
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            let result = try await context.perform {
+                context.refreshAllObjects()
+                try Task.checkCancellation()
+                guard try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context) == revision.value else {
+                    throw PrivateStoreFailure.make(.staleGeneration, scope: scope)
+                }
+                let installed = try Self.installedApplications(schema: schema, installation: installation,
+                    source: source, context: context).map(\.record)
+                let caches = try Self.catalogRemovalCaches(source: source, revision: revision, schema: schema, context: context)
+                return (installed, caches)
+            }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    private static func catalogRemovalCaches(source: SourceID, revision: StoreRevision, schema: StoreSchema,
+                                             context: NSManagedObjectContext) throws -> [CatalogCacheReference] {
+        let installation = revision.scope.installationID
+        let installationBytes = try PrivatePersistenceKey.encode(revision.scope)
+        // The catalog's registry and corpus reside in the installation scope. A hold is stored
+        // in the file owner's narrower scope and can only be released through that exact scope.
+        let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        query.predicate = NSPredicate(format: "ownerCode == %d AND recordTypeCode == %d AND scopeData != %@",
+            PrivatePersistenceKey.ownerCode(.catalog), PrivateOwnerRecordCodec.catalogOwnerRecordCode, installationBytes as NSData)
+        query.fetchLimit = maximumConfigurationRows + 1
+        query.fetchBatchSize = RecoveryInventoryPage<RecoveryOwnerReference>.capacity
+        query.sortDescriptors = [NSSortDescriptor(key: "keyFingerprint", ascending: true)]
+        let rows = try context.fetch(query)
+        guard rows.count <= maximumConfigurationRows else {
+            throw PrivateStoreFailure.make(.unavailable, scope: revision.scope)
+        }
+        return try rows.compactMap { row in
+            try Task.checkCancellation()
+            guard let scopeBytes = row.value(forKey: "scopeData") as? Data,
+                  let scope = try? PrivatePersistenceKey.decode(Scope.self, from: scopeBytes),
+                  try PrivatePersistenceKey.encode(scope) == scopeBytes, scope.installationID == installation else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: revision.scope)
+            }
+            guard scope.sourceID == source else { return nil }
+            guard let key = row.value(forKey: "keyFingerprint") as? String,
+                  let generationBytes = row.value(forKey: "generationsData") as? Data,
+                  let generations = try? PrivatePersistenceKey.decode(ContextGenerations.self, from: generationBytes),
+                  try PrivatePersistenceKey.encode(generations) == generationBytes,
+                  let type = row.value(forKey: "recordTypeCode") as? Int16,
+                  let version = row.value(forKey: "codecVersion") as? Int64,
+                  let data = row.value(forKey: "payload") as? Data, data.count <= maximumEncodedRecordBytes,
+                  let recordRevision = parseRevision(row.value(forKey: "recordRevision")), recordRevision > 0,
+                  case .catalogOwner(let owner, .cache(let reference)) = try PrivateOwnerRecordCodec.decode(
+                      typeCode: type, version: version, payload: data),
+                  owner == installation, reference.sourceID == source, reference.file.scope == scope,
+                  reference.file.generations == generations,
+                  key == (try PrivatePersistenceKey.record(.catalogOwner(owner, CatalogOwnerRecord.cache(reference).key))) else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            let scopedRevision = try currentRevision(for: PrivatePersistenceKey.scope(scope, generations: generations),
+                scopeBytes: scopeBytes, generationsBytes: generationBytes, schema: schema, in: context)
+            guard recordRevision <= scopedRevision, scopedRevision <= revision.value else {
+                throw PrivateStoreFailure.make(.integrityFailure, scope: scope)
+            }
+            return reference
+        }
+    }
+
     private struct StoredInstalledApplication {
         let row: NSManagedObject
         let record: InstalledApplicationRecord
@@ -22598,7 +22679,7 @@ extension PrivateStore {
 
     private static func installedApplications(
         schema: StoreSchema, installation: InstallationID, slot: InstalledApplicationKey? = nil,
-        context: NSManagedObjectContext
+        source: SourceID? = nil, context: NSManagedObjectContext
     ) throws -> [StoredInstalledApplication] {
         let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
         query.predicate = NSPredicate(format: "ownerCode == %d AND recordTypeCode == %d",
@@ -22619,6 +22700,7 @@ extension PrivateStore {
                 throw AppManagementRepositoryFailure.make(.integrityFailure)
             }
             if let slot, slot != key { continue }
+            if let source, source != scope.sourceID { continue }
             guard let fingerprint = row.value(forKey: "keyFingerprint") as? String,
                   let version = row.value(forKey: "codecVersion") as? Int64,
                   let payload = row.value(forKey: "payload") as? Data, payload.count <= maximumEncodedRecordBytes,

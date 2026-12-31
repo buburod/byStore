@@ -42,6 +42,12 @@ final class BSTCAT0007Tests: XCTestCase {
         let historical = try await fixture.select(release, query: current, in: opened)
         let reinstall = try await fixture.installationRecord(for: release, in: opened)
         let sourceContext = try fixture.context(Scope(installationID: fixture.installation, sourceID: removed.id))
+        let inventory = try await opened.catalog.removalInventory(removed.id, context: sourceContext)
+        XCTAssertEqual(inventory.installed, [reinstall.record])
+        XCTAssertTrue(inventory.caches.isEmpty)
+        let siblingContext = try fixture.context(Scope(installationID: fixture.installation, sourceID: other.id))
+        let sibling = try await opened.catalog.removalInventory(other.id, context: siblingContext)
+        XCTAssertTrue(sibling.installed.isEmpty)
         let workflow = fixture.removal(opened, installed: reinstall.record)
         let plan = try await workflow.prepare(sourceContext, expectedSourceRevision: removed.revision)
         XCTAssertEqual(plan.retainedInstalledAssociations, 1)
@@ -93,12 +99,10 @@ final class BSTCAT0007Tests: XCTestCase {
         let held = try await fixture.cache(source, context: context, kind: "catalog-screenshot", in: opened)
         let retained = try await opened.artifacts.retainOriginal(held.original)
         let active = try XCTUnwrap(retained)
-        let workflow = fixture.removal(opened, caches: [free.reference, held.reference], retireCache: { item, context in
-            let expected = try await opened.store.revision(for: item.file.scope, generations: item.file.generations)
-            guard let receipt = try await opened.catalog.releaseCacheIfUnleased(item, context: context,
-                expected: expected, batchID: UUID()) else { return .retainedLease }
-            if case .unknown(let failure) = receipt.disposition { throw failure }
-            return .released
+        let inventory = try await opened.catalog.removalInventory(source.id, context: context)
+        XCTAssertEqual(Set(inventory.caches), [free.reference, held.reference])
+        let workflow = fixture.removal(opened, caches: inventory.caches, retireCache: { item, context in
+            try await opened.catalog.retireCacheAfterRemoval(item, context: context) ? .released : .retainedLease
         })
         let plan = try await workflow.prepare(context, expectedSourceRevision: source.revision)
         let result = try await workflow.remove(plan, answer: fixture.answer(plan))

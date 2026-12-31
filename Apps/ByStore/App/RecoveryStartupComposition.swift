@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import ByStoreDomain
+@_spi(PrivateStore) import ByStoreDomain
 @_spi(PrivateStore) import ByStoreInfrastructure
 #if canImport(UIKit)
 import UIKit
@@ -86,6 +86,11 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
         try await storage.artifactOwners()
     }
 
+    func catalogSourceOverrides(_ source: CatalogSourceRecord, context: CatalogRequestContext) async throws
+        -> M09SourceOverrides {
+        try await storage.catalogSourceOverrides(source, context: context)
+    }
+
     /// The owner cohorts supply their own authenticated registrations to these hooks.
     func registerRecoveryOwner(_ registration: RecoveryOwnerAuthorityRegistration) async throws {
         try await storage.registerRecoveryOwner(registration)
@@ -111,6 +116,7 @@ private actor RecoveryStartupStorage {
         let binding: PrivateStore.ApplicationBinding
         let configuration: ConfigurationRepository
         let settingSchema: SettingSchema
+        let configurationFence: ConfigurationGenerationFenceCoordinator
         let recovery: StartupPreservation
         let lifecycle: AppShellLifecycle
         let artifactOwners: StartupArtifactOwners
@@ -196,9 +202,12 @@ private actor RecoveryStartupStorage {
         let configuration = ConfigurationRepository(
             store: store, schema: schema, settingSchema: settingSchema,
             currentGenerations: { request in
-                // The startup owner supplies only the installation scope. Later original owner
-                // cohorts establish current account, team and device evidence.
-                guard request == scope else { throw startupFailure(.unavailable) }
+                // Installation and catalog-source configuration contain no account, team
+                // or device authority. A source must also be registered in the same fence.
+                let catalogScope = try Scope(installationID: installation, sourceID: request.identity.sourceID)
+                guard request == scope || request.kind == .source && request.identity == catalogScope else {
+                    throw startupFailure(.unavailable)
+                }
                 return ContextGenerations()
             }, clock: clock, generationFence: fence, artifactReader: artifacts, retentionAuthority: artifacts
         )
@@ -206,7 +215,7 @@ private actor RecoveryStartupStorage {
                                               launchStatePersistence: configuration, launchVault: vault,
                                               recoveryCoordinator: recovery, clock: clock)
         return Assembly(binding: binding, configuration: configuration, settingSchema: settingSchema,
-                        recovery: recovery, lifecycle: lifecycle, artifactOwners: artifactOwners)
+                        configurationFence: fence, recovery: recovery, lifecycle: lifecycle, artifactOwners: artifactOwners)
     }
 
     private static func settingSchema() throws -> SettingSchema {
@@ -252,6 +261,28 @@ private actor RecoveryStartupStorage {
         guard await checkProtection(), let assembly else { throw startupFailure(.unavailable) }
         try Task.checkCancellation()
         return assembly.artifactOwners
+    }
+
+    func catalogSourceOverrides(_ source: CatalogSourceRecord, context: CatalogRequestContext) async throws
+        -> M09SourceOverrides {
+        guard await checkProtection(), let assembly else { throw startupFailure(.unavailable) }
+        let exact = try Scope(installationID: assembly.binding.installationID, sourceID: source.id)
+        try context.validate(currentScope: exact, currentGenerations: .init(),
+                             currentSourceGeneration: source.generation, at: clock.now())
+        let owner = assembly.artifactOwners.catalog
+        guard !source.tombstoned, try await owner.source(source.id, deadline: context.deadline) == source else {
+            throw startupFailure(.staleGeneration)
+        }
+        let scope = try SettingScope(identity: exact)
+        try await assembly.configurationFence.replace(.init(), for: exact)
+        let current = try await assembly.configuration.snapshot(scope)
+        let overrides = try await M09Settings.loadSourceOverrides(from: assembly.configuration, expectedScope: scope,
+                                                                 expectedRevision: current.revision)
+        guard try await owner.source(source.id, deadline: context.deadline) == source else {
+            throw startupFailure(.staleGeneration)
+        }
+        try check(context.deadline)
+        return overrides
     }
 
     func transition(_ phase: AppScenePhase) async {
