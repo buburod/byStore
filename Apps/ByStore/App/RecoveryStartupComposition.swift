@@ -26,8 +26,9 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
     }
 
     init(clock: any MonotonicClock, makeStore: @escaping @Sendable () throws -> PrivateStore.ApplicationBinding,
-         makeVault: @escaping @Sendable (any MonotonicClock) throws -> ScopedVault = { try ScopedVault(clock: $0) },
+         makeVault: (@Sendable (any MonotonicClock) throws -> ScopedVault)? = nil,
          makeFiles: (@Sendable (InstallationID, any MonotonicClock) -> ProtectedFileStore)? = nil,
+         identityRecipient: (any ProtectedIdentityRecipient)? = nil,
          loadAccounts: RemoteAccountPresentationLoader? = nil,
          loadPortal: PortalOwnerLoader? = nil,
          checkProtection: @escaping @MainActor @Sendable () -> Bool = {
@@ -38,10 +39,13 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
              #endif
          }) throws {
         let sources = ArtifactAcquisitionSources()
+        let exportLeases = ProtectedFileExportLeaseRegistry(clock: clock)
+        let vault = makeVault ?? { try ScopedVault(clock: $0, exportLeaseAccess: exportLeases) }
         let files = makeFiles ?? { installation, clock in
-            ProtectedFileStore(installationID: installation, sourceAccess: sources, clock: clock)
+            ProtectedFileStore(installationID: installation, sourceAccess: sources, identityRecipient: identityRecipient,
+                               exportLeases: exportLeases, clock: clock)
         }
-        let storage = RecoveryStartupStorage(clock: clock, makeStore: makeStore, makeVault: makeVault,
+        let storage = RecoveryStartupStorage(clock: clock, makeStore: makeStore, makeVault: vault,
                                              makeFiles: files, artifactSources: sources, checkProtection: checkProtection)
         self.storage = storage
         self.loadAccounts = loadAccounts
@@ -164,6 +168,12 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
         try await storage.portalServices(for: owner, registration: registration)
     }
 
+    func signingIdentityServices(for owner: AccountTeamScope, registration: SigningIdentityOwnerRegistration,
+                                 evaluator: any CertificateStatusEvaluationPort = OCSPClient()) async throws
+        -> SigningIdentityComposition {
+        try await storage.signingIdentityServices(for: owner, registration: registration, evaluator: evaluator)
+    }
+
     @MainActor
     func portalPresentation() async throws -> PortalPresentation {
         guard let loadPortal else { throw portalCompositionFailure(.unavailable) }
@@ -239,6 +249,8 @@ private actor RecoveryStartupStorage {
         let lifecycle: AppShellLifecycle
         let artifactOwners: StartupArtifactOwners
         let providerRegistry: ProviderRegistryComposition
+        let vault: ScopedVault
+        let profiles: ProvisioningRepository
     }
 
     private let clock: any MonotonicClock
@@ -343,9 +355,10 @@ private actor RecoveryStartupStorage {
         let registry = try ProviderRegistryComposition(scope: scope, configuration: configuration, files: registryFiles,
             activity: ProviderRegistryActivityRepository(store: store, schema: schema),
             reader: ProviderRegistryClient(clock: clock), clock: clock)
+        let profiles = ProvisioningRepository(store: store, schema: schema, files: files, rootID: rootID, clock: clock)
         return Assembly(binding: binding, configuration: configuration, settingSchema: settingSchema,
                         configurationFence: fence, recovery: recovery, lifecycle: lifecycle, artifactOwners: artifactOwners,
-                        providerRegistry: registry)
+                        providerRegistry: registry, vault: vault, profiles: profiles)
     }
 
     private static func settingSchema() throws -> SettingSchema {
@@ -419,6 +432,23 @@ private actor RecoveryStartupStorage {
                 }
                 try await registration.authentication.validatePortalSession(session)
             }
+    }
+
+    func signingIdentityServices(for owner: AccountTeamScope, registration: SigningIdentityOwnerRegistration,
+                                 evaluator: any CertificateStatusEvaluationPort) async throws -> SigningIdentityComposition {
+        let portal = try await portalServices(for: owner, registration: registration.portal)
+        guard let assembly else { throw startupFailure(.unavailable) }
+        let requireAdmission: @Sendable () async throws -> Void = {
+            try await self.requireRemoteAccountAdmission(registration.portal.authentication, scope: owner)
+            let snapshot = try await assembly.configuration.snapshot(registration.portal.configurationScope)
+            guard snapshot.id == portal.configuration else {
+                throw portalCompositionFailure(.staleGeneration, scope: owner.scope)
+            }
+        }
+        try await requireAdmission()
+        return try AppComposition.signingIdentities(for: portal, binding: assembly.binding, vault: assembly.vault,
+            files: assembly.artifactOwners.files, profiles: assembly.profiles, registration: registration,
+            clock: clock, evaluator: evaluator, requireAdmission: requireAdmission)
     }
 
     func requireRemoteAccountAdmission(_ authentication: AppleAuthenticationAdapter, scope: AccountTeamScope) async throws {

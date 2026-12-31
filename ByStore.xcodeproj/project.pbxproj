@@ -64,6 +64,8 @@
 		A07C00000000000000000001 /* FirstLaunchIdentityHygiene.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07C00000000000000000003 /* FirstLaunchIdentityHygiene.swift */; };
 		A08C00000000000000000001 /* BootDependencyInitialization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08C00000000000000000003 /* BootDependencyInitialization.swift */; };
 		A37C00000000000000000001 /* RecoveryStartupComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37C00000000000000000003 /* RecoveryStartupComposition.swift */; };
+		A51C00000000000000000001 /* SigningIdentityComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51C00000000000000000003 /* SigningIdentityComposition.swift */; };
+		A51C00000000000000000002 /* BSTAPP0051Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51C00000000000000000004 /* BSTAPP0051Tests.swift */; };
 		A09C00000000000000000001 /* OnboardingPagesAndReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09C00000000000000000003 /* OnboardingPagesAndReplay.swift */; };
 		A10C00000000000000000001 /* DeepLinkInstallation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10C00000000000000000003 /* DeepLinkInstallation.swift */; };
 		A01100000000000000000001 /* ViewAppAndShortcutDonation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000005 /* ViewAppAndShortcutDonation.swift */; };
@@ -304,6 +306,8 @@
 		A07C00000000000000000003 /* FirstLaunchIdentityHygiene.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FirstLaunchIdentityHygiene.swift; sourceTree = "<group>"; };
 		A08C00000000000000000003 /* BootDependencyInitialization.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BootDependencyInitialization.swift; sourceTree = "<group>"; };
 		A37C00000000000000000003 /* RecoveryStartupComposition.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecoveryStartupComposition.swift; sourceTree = "<group>"; };
+		A51C00000000000000000003 /* SigningIdentityComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SigningIdentityComposition.swift; sourceTree = "<group>"; };
+		A51C00000000000000000004 /* BSTAPP0051Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTAPP0051Tests.swift; sourceTree = SOURCE_ROOT; };
 		A09C00000000000000000003 /* OnboardingPagesAndReplay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingPagesAndReplay.swift; sourceTree = "<group>"; };
 		A10C00000000000000000003 /* DeepLinkInstallation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeepLinkInstallation.swift; sourceTree = "<group>"; };
 		A01100000000000000000005 /* ViewAppAndShortcutDonation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ViewAppAndShortcutDonation.swift; sourceTree = "<group>"; };
@@ -548,6 +552,7 @@
 			children = (
 				234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */,
 				AD9C082A255747E8B232F690 /* BSTAPP0039Tests.swift */,
+				A51C00000000000000000004 /* BSTAPP0051Tests.swift */,
 				5D8A427387405419EB217703 /* PortalComposition.swift */,
 				A1063BEBB10710AD806A50A5 /* BSTVAL0044Tests.swift */,
 				9775B9340A86C44804582841 /* RemoteAnisetteAcceptanceTests.swift */,
@@ -732,6 +737,7 @@
 				A07C00000000000000000003 /* FirstLaunchIdentityHygiene.swift */,
 				A08C00000000000000000003 /* BootDependencyInitialization.swift */,
 				A37C00000000000000000003 /* RecoveryStartupComposition.swift */,
+				A51C00000000000000000003 /* SigningIdentityComposition.swift */,
 				A09C00000000000000000003 /* OnboardingPagesAndReplay.swift */,
 				A10C00000000000000000003 /* DeepLinkInstallation.swift */,
 				A01100000000000000000005 /* ViewAppAndShortcutDonation.swift */,
@@ -1160,6 +1166,7 @@
 			files = (
 				F598AA1E43104D36D4B57457 /* BSTPOR0010Tests.swift in Sources */,
 				1C058B54B66D4ED7B7182025 /* BSTAPP0039Tests.swift in Sources */,
+				A51C00000000000000000002 /* BSTAPP0051Tests.swift in Sources */,
 				A03D76F8AEDC4D9A75AE7DEC /* BSTVAL0044Tests.swift in Sources */,
 				2E7C961D6D1DE9FA968729B3 /* BSTAPP0032Tests.swift in Sources */,
 				2D2B6282B89E939E6CC2C271 /* BSTAPP0052Tests.swift in Sources */,
@@ -1328,6 +1335,7 @@
 				A07C00000000000000000001 /* FirstLaunchIdentityHygiene.swift in Sources */,
 				A08C00000000000000000001 /* BootDependencyInitialization.swift in Sources */,
 				A37C00000000000000000001 /* RecoveryStartupComposition.swift in Sources */,
+				A51C00000000000000000001 /* SigningIdentityComposition.swift in Sources */,
 				A09C00000000000000000001 /* OnboardingPagesAndReplay.swift in Sources */,
 				A10C00000000000000000001 /* DeepLinkInstallation.swift in Sources */,
 				A01100000000000000000001 /* ViewAppAndShortcutDonation.swift in Sources */,

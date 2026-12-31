@@ -438,9 +438,35 @@ actor AccountsRepository: ResourceOwnerRecoveryPort, AccountLogoutSelectionPort 
         guard session.purpose == .portalRead || session.purpose == .portalMutation else {
             throw AccountRepositoryFailure.make(.userRejected, scope: session.scope.scope)
         }
+        try await validateCurrentSession(session)
+    }
+
+    func validateCurrentSession(_ session: SessionLease) async throws {
         let selection = try requireLease(session, purpose: session.purpose, scope: session.scope)
         try await requireSelected(selection, scope: session.scope)
         _ = try requireLease(session, purpose: session.purpose, scope: session.scope)
+    }
+
+    /// Read the verified account and exact selected membership under the original M03 lease.
+    func signingAccount(_ session: SessionLease) async throws -> AccountSnapshot {
+        let scope = session.scope
+        let selection = try requireLease(session, purpose: .signingIdentity, scope: scope)
+        try await requireSelected(selection, scope: scope)
+        guard let live = liveSessions[scope.accountID],
+              let row = try await store.readHistorical(owner: .accounts, key: .account(scope.accountID),
+                  scope: scope.scope, generations: scope.generations),
+              case .account(let account) = row.historicalRecord, !row.quarantined,
+              account.status == .verified, account.verifiedIdentity == live.record.verifiedIdentity,
+              account.reference.generation == scope.generations.account,
+              let selected = account.selectedMembership, selected.accountTeam.appleTeamID == scope.teamID,
+              let team = try await store.readHistorical(owner: .accounts, key: .teamMembership(selected.membershipID),
+                  scope: scope.scope, generations: scope.generations),
+              case .teamMembership(let membership) = team.historicalRecord, !team.quarantined,
+              membership.reference == selected else {
+            throw AccountRepositoryFailure.make(.unavailable, scope: scope.scope)
+        }
+        try await validateCurrentSession(session)
+        return try account.snapshot(memberships: [membership])
     }
 
     /// M05/M06 acquire this owner fence before the M17 writer and keep it through
@@ -800,3 +826,14 @@ extension AccountRecord {
 }
 
 extension AccountsRepository: PortalMutationAuthorityFence {}
+
+extension AccountsRepository: PortalCertificateAuthorityFence {
+    func withCurrent<Result: Sendable>(
+        _ authorization: PortalCertificateAuthorization, _ body: @Sendable () async throws -> Result
+    ) async throws -> Result {
+        guard authorization.ownerConsent?.matches(authorization) == true else {
+            throw AccountRepositoryFailure.make(.userRejected, scope: authorization.signingSession.scope.scope)
+        }
+        return try await withCurrentPortalAuthority(signing: authorization.signingSession, portal: authorization.portalSession, body)
+    }
+}

@@ -191,6 +191,20 @@ public final class AppComposition: CustomStringConvertible, CustomDebugStringCon
             clock: clock, validateSession: validateSession)
     }
 
+    nonisolated static func signingIdentities(for portal: PortalComposition, binding: PrivateStore.ApplicationBinding,
+        vault: ScopedVault, files: ProtectedFileStore, profiles: ProvisioningRepository,
+        registration: SigningIdentityOwnerRegistration, clock: any MonotonicClock,
+        evaluator: any CertificateStatusEvaluationPort, requireAdmission: @escaping @Sendable () async throws -> Void
+    ) throws -> SigningIdentityComposition {
+        let identities = try registration.portal.authentication.signingIdentities(
+            store: binding.store, schema: binding.schema, vault: vault, owner: portal.owner, transport: registration.portal.transport,
+            decisions: registration.decisions, files: files, inputs: registration.inputs)
+        var boundPortal = portal
+        boundPortal.useScopedIdentityOwner(identities)
+        return SigningIdentityComposition(portal: boundPortal, registration: registration, identities: identities,
+            profiles: profiles, clock: clock, evaluator: evaluator, requireAdmission: requireAdmission)
+    }
+
     private let scopedServiceFactory: any AppScopedServiceFactory
     private var activeScope: Scope?
     private var activeServices: AppScopedServices?

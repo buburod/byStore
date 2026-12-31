@@ -139,6 +139,29 @@ public struct MainAndExtensionProfiles: Sendable {
         self.readDraft = readDraft
     }
 
+    /// M07 freezes the caller's exact retained choices or validated overrides. A missing
+    /// selection requires normal M05 acquisition rather than a different retained profile.
+    public static func plan(_ request: ProvisionRequest, revision: ProfilePlanDigest,
+                            retained: [BundleRelativePath: ProfileID], session: SessionLease,
+                            at now: MonotonicInstant, wallTime: Date) throws -> ProvisionPlan {
+        try request.validate(session: session, at: now, wallClockNow: wallTime)
+        let paths = Set(request.targetGraph.map(\.path))
+        let overrides = Dictionary(uniqueKeysWithValues: request.profileOverrides.map { ($0.targetPath, $0.profileID) })
+        guard request.context.planDigests.profile == revision, Set(retained.keys).isSubset(of: paths),
+              Set(retained.keys).isDisjoint(with: overrides.keys) else {
+            throw Failure(classification: .init(domain: .authorization, code: .staleGeneration,
+                phase: .validating, retry: .newAttempt, effectCertainty: .unavailable, recoveryAction: .none),
+                operationID: request.operation.operationID, attemptID: request.operation.attemptID, scope: request.scope.scope)
+        }
+        let sources = request.targetGraph.map { target in
+            let source = overrides[target.path].map(ProfileSource.exactOverride)
+                ?? retained[target.path].map(ProfileSource.exactReusableProfile) ?? .acquireNew
+            return ProfilePlanEntry(targetPath: target.path, source: source)
+        }
+        return try ProvisionPlan(authorization: BundleAuthorizationPlan(request: request, planRevision: revision),
+                                 profileSources: sources)
+    }
+
     public func acquire(
         _ request: Request, session: SessionLease, generation: [Generation] = [],
         mutationSession: SessionLease? = nil, readSession: SessionLease? = nil

@@ -123,6 +123,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal, Cert
     private let wallTime: @Sendable () -> Date
     private let recordID: @Sendable (PortalResourceKey) async throws -> PortalAppIDRecordID
     private let responseProfile: PortalCertificateResponseProfile?
+    private let enabledDeviceStatus: @Sendable (String, AppleDeveloperProgram) -> Bool
     private let mutationAdmission: ScopedPortalMutationAdmission?
     private var collections: [PortalResourceKind: Collection] = [:]
     private struct ListTicket: Equatable {
@@ -140,6 +141,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal, Cert
         wallTime: @escaping @Sendable () -> Date = { Date() },
         recordID: @escaping @Sendable (PortalResourceKey) async throws -> PortalAppIDRecordID,
         responseProfile: PortalCertificateResponseProfile? = nil,
+        enabledDeviceStatus: @escaping @Sendable (String, AppleDeveloperProgram) -> Bool = { _, _ in false },
         mutationAdmission: ScopedPortalMutationAdmission? = nil
     ) {
         self.transport = transport
@@ -148,6 +150,7 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal, Cert
         self.wallTime = wallTime
         self.recordID = recordID
         self.responseProfile = responseProfile
+        self.enabledDeviceStatus = enabledDeviceStatus
         self.mutationAdmission = mutationAdmission
     }
 
@@ -476,7 +479,10 @@ actor SideSignPortalAdapter: DeviceRegistrationPortal, ManualProfilePortal, Cert
             let wire = try Self.decode(Devices.self, reply: reply, classic: true)
             try Self.validateStatus(wire, scope: scope.scope)
             try Self.validateCount(wire.devices.count, scope: scope.scope)
-            resources = try wire.devices.map { try $0.resource(team) }
+            resources = try wire.devices.map { row in
+                let enabled = row.status.map { enabledDeviceStatus($0, authority.program) } ?? false
+                return try row.resource(team, enabled: enabled)
+            }
         case .appGroup:
             let wire = try Self.decode(Groups.self, reply: reply, classic: true)
             try Self.validateStatus(wire, scope: scope.scope)
@@ -852,11 +858,13 @@ extension SideSignPortalAdapter {
         let deviceNumber: String
         let name: String
         let status: String?
-        func resource(_ team: AccountTeamKey) throws -> PortalResource {
+        func resource(_ team: AccountTeamKey, enabled: Bool) throws -> PortalResource {
             let state: PortalDeviceStatus
             switch status {
             case "d": state = .disabled
-            default: state = .unknown
+            // M05 can supply a status mapping for a qualified wire profile. Absence and
+            // previously unrecognized codes stay unknown, even when the device is listed.
+            default: state = enabled ? .enabled : .unknown
             }
             return .device(try PortalDeviceDescriptor(
                 key: PortalResourceKey(accountTeam: team, kind: .device, resourceID: deviceId),

@@ -193,6 +193,11 @@ struct IdentityCertificateRevocationConsent: Sendable {
 }
 
 public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedExportPort, IdentityCertificateRevocationPort {
+    struct HandoffAuthority: Sendable {
+        let accounts: AccountsRepository
+        let scope: AccountTeamScope
+    }
+
     private static let certificateMaterialLeaseCleanupNanoseconds: UInt64 = 5_000_000_000
     private let store: PrivateStore
     private let schema: StoreSchema
@@ -200,7 +205,9 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
     private let decisionPort: (any DecisionPort)?
     private let exportFiles: ProtectedFileStore?
     private let exportInput: (any VaultSecretInputAccess)?
-    private let accounts: (any AccountsPort)?
+    typealias AccountLease = @Sendable (AccountTeamScope, ApplePurpose) async throws -> SessionLease
+    private let accountLease: AccountLease?
+    private let handoffAuthority: HandoffAuthority?
     private let certificateRevocation: IdentityCertificateRevocationServices?
     private var activeCertificateRevocations: Set<OperationID> = []
     // Holds exact verified replies that could not yet be written to the M17 journal. Each
@@ -231,9 +238,15 @@ public actor IdentitiesRepository: ResourceOwnerRecoveryPort, IdentityProtectedE
     init(store: PrivateStore, schema: StoreSchema, certificateVault: ScopedVault?,
          decisionPort: (any DecisionPort)?, exportFiles: ProtectedFileStore? = nil,
          exportInput: (any VaultSecretInputAccess)? = nil, accounts: (any AccountsPort)?,
-         certificateRevocation: IdentityCertificateRevocationServices?) {
+         certificateRevocation: IdentityCertificateRevocationServices?, accountLease: AccountLease? = nil,
+         handoffAuthority: HandoffAuthority? = nil) {
         self.certificateRevocation = certificateRevocation
-        self.accounts = accounts
+        self.handoffAuthority = handoffAuthority
+        if let accounts {
+            self.accountLease = { try await accounts.lease($0, purpose: $1) }
+        } else {
+            self.accountLease = accountLease
+        }
         self.store = store
         self.schema = schema
         self.certificateVault = certificateVault
@@ -2292,7 +2305,7 @@ extension IdentitiesRepository {
             }
         }
         try check()
-        guard interaction == .foreground, let decisionPort, let accounts else {
+        guard interaction == .foreground, let decisionPort, let accountLease else {
             throw IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope)
         }
         _ = try await inspect(identity)
@@ -2314,7 +2327,7 @@ extension IdentitiesRepository {
         guard Self.increment(revision.value) == identity.inventoryRevision.rawValue else {
             throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
         }
-        let ownerSession = try await accounts.lease(change.ownerScope, purpose: .signingIdentity)
+        let ownerSession = try await accountLease(change.ownerScope, .signingIdentity)
         try check()
         try ownerSession.validate(scope: change.ownerScope, purpose: .signingIdentity, at: Self.exportNow)
         let decision = try DecisionRequest(id: DecisionID(UUID()), operationID: operation.operationID,
@@ -2334,40 +2347,16 @@ extension IdentitiesRepository {
         // The current vault representation is an exact software PKCS#8 value. A hardware
         // handle, non-extractable item, absent item or mismatched key cannot be granted export.
         if change.state == .exportable {
-            guard let vault = certificateVault else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
             let material = try await readCertificateMaterial(IdentityCertificateMaterialRequest(
                 identity: identity, operation: operation, deadline: change.deadline))
-            try check()
-            let authorization = try VaultScope(owner: .identities, operation: operation, scope: scope,
-                generations: identity.generations, allowedActions: [.borrow, .release], allowedPurposes: [.signingKey],
-                deadline: change.deadline)
-            let borrowed = try await vault.vault(.borrow(binding.keyReference, operation: operation,
-                leaseDeadline: change.deadline), authorization: authorization)
-            guard case .borrowed(let lease) = borrowed.outcome else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
-            let computation = IdentityExportComputation()
-            do {
-                try await vault.withBorrowedSecret(lease, authorization: authorization) { bytes in
-                    do {
-                        try ProtectedPKCS12Codec.validateExportableKey(bytes, certificate: material.leafDER,
-                            deadline: change.deadline, operation: operation, scope: scope)
-                        computation.succeed(Data())
-                    } catch {
-                        computation.fail((error as? Failure) ?? IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope))
-                    }
-                }
-            } catch {
-                _ = try? await releaseIdentityExportKeyLease(lease)
-                throw error
+            if let refusal = try await inspectTransferableKey(binding, certificate: material.leafDER,
+                identity: identity, operation: operation, deadline: change.deadline) {
+                throw refusal
             }
-            let released = try await releaseIdentityExportKeyLease(lease)
-            guard case .released(let reference) = released.outcome, reference == binding.keyReference else {
-                throw IdentitiesRepositoryFailure.unavailable(scope: scope)
-            }
-            _ = try computation.take()
         }
         try check()
         // Reacquire M03's live owner session after suspension. A changed session cannot reuse consent.
-        let currentSession = try await accounts.lease(change.ownerScope, purpose: .signingIdentity)
+        let currentSession = try await accountLease(change.ownerScope, .signingIdentity)
         try check()
         try currentSession.validate(scope: change.ownerScope, purpose: .signingIdentity, at: Self.exportNow)
         guard currentSession.reference == ownerSession.reference,
@@ -2546,14 +2535,14 @@ extension IdentitiesRepository {
     private func revalidateCopyKey(_ pending: PendingIdentityExport, certificate: Data) async throws {
         let request = pending.admission.request
         try request.validate(at: Self.exportNow)
-        if let refusal = try await inspectTransferableKey(pending.binding.keyReference, certificate: certificate,
+        if let refusal = try await inspectTransferableKey(pending.binding, certificate: certificate,
             identity: request.identity, operation: request.operation, deadline: request.deadline) {
             throw refusal
         }
     }
 
     /// Returns only a refusal from the software-key check. Vault admission errors stay errors.
-    private func inspectTransferableKey(_ reference: SecretRef, certificate: Data,
+    private func inspectTransferableKey(_ binding: IdentityKeyBindingRecord, certificate: Data,
                                        identity: IdentityReference, operation: OperationIdentity,
                                        deadline: MonotonicDeadline) async throws -> Failure? {
         let scope = identity.scope
@@ -2563,27 +2552,15 @@ extension IdentitiesRepository {
         let authorization = try VaultScope(owner: .identities, operation: operation, scope: scope,
             generations: identity.generations, allowedActions: [.borrow, .release], allowedPurposes: [.signingKey],
             deadline: deadline)
-        let borrowed = try await vault.vault(.borrow(reference, operation: operation,
-            leaseDeadline: deadline), authorization: authorization)
-        guard case .borrowed(let lease) = borrowed.outcome else { throw IdentitiesRepositoryFailure.unavailable(scope: scope) }
         let computation = IdentityExportComputation()
-        do {
-            try await vault.withBorrowedSecret(lease, authorization: authorization) { bytes in
-                do {
-                    try ProtectedPKCS12Codec.validateExportableKey(bytes, certificate: certificate,
-                        deadline: deadline, operation: operation, scope: scope)
-                    computation.succeed(Data())
-                } catch {
-                    computation.fail((error as? Failure) ?? IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope))
-                }
+        try await vault.withOwnerBoundSigningKey(binding, authorization: authorization) { bytes in
+            do {
+                try ProtectedPKCS12Codec.validateExportableKey(bytes, certificate: certificate,
+                    deadline: deadline, operation: operation, scope: scope)
+                computation.succeed(Data())
+            } catch {
+                computation.fail((error as? Failure) ?? IdentitiesRepositoryFailure.make(.userRejected, operation: operation, scope: scope))
             }
-        } catch {
-            _ = try? await releaseIdentityExportKeyLease(lease)
-            throw error
-        }
-        let released = try await releaseIdentityExportKeyLease(lease)
-        guard case .released(let releasedReference) = released.outcome, releasedReference == reference else {
-            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
         }
         do {
             _ = try computation.take()
@@ -2667,16 +2644,10 @@ extension IdentitiesRepository {
         // stored in the vault or included in the exported lease.
         let inputScope = try VaultScope(owner: .identities, operation: operation, scope: scope,
             generations: generations, allowedActions: [.store], allowedPurposes: [.exportPassphrase], deadline: deadline)
-        let borrowed = try await vault.vault(.borrow(pending.binding.keyReference, operation: operation,
-                                                      leaseDeadline: deadline), authorization: vaultScope)
-        guard case .borrowed(let keyLease) = borrowed.outcome else {
-            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
-        }
         let computation = IdentityExportComputation()
-        do {
-            let codec = ProtectedPKCS12Codec(inputAccess: input, vault: vault)
-            let chain = [material.issuerDER].compactMap { $0 } + material.chainDER
-            try await vault.withBorrowedSecret(keyLease, authorization: vaultScope) { bytes in
+        let codec = ProtectedPKCS12Codec(inputAccess: input, vault: vault)
+        let chain = [material.issuerDER].compactMap { $0 } + material.chainDER
+        try await vault.withOwnerBoundSigningKey(pending.binding, authorization: vaultScope) { bytes in
                 // The vault treats a throwing borrower as an uncertain effect. This borrower
                 // performs only bounded local computation, so preserve its typed failure here.
                 do {
@@ -2701,14 +2672,6 @@ extension IdentitiesRepository {
                     computation.fail((error as? Failure) ?? IdentitiesRepositoryFailure.make(
                         error is CancellationError ? .cancelled : .invalidInput, operation: operation, scope: scope))
                 }
-            }
-        } catch {
-            _ = try? await releaseIdentityExportKeyLease(keyLease)
-            throw error
-        }
-        let released = try await releaseIdentityExportKeyLease(keyLease)
-        guard case .released(let keyRef) = released.outcome, keyRef == pending.binding.keyReference else {
-            throw IdentitiesRepositoryFailure.unavailable(scope: scope)
         }
 #if DEBUG
         if let exportTestBarrier { await exportTestBarrier(.serialized) }
@@ -2770,9 +2733,22 @@ extension IdentitiesRepository {
             try request.validate(at: Self.exportNow)
             try lease.validate(owner: .identities, protection: request.protection, handoffID: admission.id,
                 operation: operation, scope: scope, generations: generations, at: Self.exportNow)
-            delivery = try await store.handoffIdentityExport(binding: pending.binding, lifecycle: authorized.record,
-                expectedRevision: authorized.currentStoreRevision, request: request, lease: lease,
-                recipient: pending.recipient, files: files, authorization: fileScope)
+            let handoff: @Sendable () async throws -> ProtectedIdentityDelivery = { [store] in
+                try await store.handoffIdentityExport(binding: pending.binding, lifecycle: authorized.record,
+                    expectedRevision: authorized.currentStoreRevision, request: request, lease: lease,
+                    recipient: pending.recipient, files: files, authorization: fileScope)
+            }
+            if let handoffAuthority {
+                let selected = handoffAuthority.scope
+                guard selected.scope == scope, selected.generations.account == generations.account,
+                      selected.generations.team == generations.team else {
+                    throw IdentitiesRepositoryFailure.stale(operation: operation, scope: scope)
+                }
+                let signing = try await handoffAuthority.accounts.lease(selected, purpose: .signingIdentity)
+                delivery = try await handoffAuthority.accounts.withCurrentSigningAuthority(signing, handoff)
+            } else {
+                delivery = try await handoff()
+            }
         } catch {
             delivery = .unknown(Self.exportUncertain(operation: operation, scope: scope, partial: false))
         }
@@ -2831,17 +2807,6 @@ extension IdentitiesRepository {
         return IdentityProtectedHandoffReceipt(id: terminalID, request: request, exportLeaseID: lease.id, completedAt: Self.exportNow)
     }
 
-    private func releaseIdentityExportKeyLease(_ lease: VaultBorrowLease) async throws -> VaultReceipt {
-        guard let vault = certificateVault, lease.borrower == .identities, lease.reference.owner == .identities,
-              lease.reference.purpose == .signingKey else {
-            throw IdentitiesRepositoryFailure.unavailable(scope: lease.scope)
-        }
-        let deadline = MonotonicDeadline(instant: try Self.exportNow.advanced(byNanoseconds: Self.certificateMaterialLeaseCleanupNanoseconds))
-        let scope = try VaultScope(owner: .identities, operation: lease.operation, scope: lease.scope,
-            generations: lease.generations, allowedActions: [.release], allowedPurposes: [.signingKey], deadline: deadline)
-        return try await Task.detached { try await vault.vault(.release(lease), authorization: scope) }.value
-    }
-
     private static func exportUncertain(operation: OperationIdentity, scope: Scope, partial: Bool) -> Failure {
         Failure(classification: FailureClassification(domain: .security, code: partial ? .partialEffect : .unknownOutcome,
             phase: .committing, retry: .afterReconciliation, effectCertainty: partial ? .partial : .unknown,
@@ -2857,7 +2822,7 @@ extension IdentitiesRepository {
         let operation = request.operation
         let scope = request.identity.scope
         guard schema.version >= PrivateStore.certificateRevocationWriterSchemaVersion,
-              let services = certificateRevocation, let accounts, let decisionPort else {
+              let services = certificateRevocation, let accountLease, let decisionPort else {
             throw IdentitiesRepositoryFailure.unavailable(scope: scope)
         }
         try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
@@ -2871,7 +2836,7 @@ extension IdentitiesRepository {
         }
 
         let (prepared, material, signing, portal, leaf) = try await prepareCertificateRevocation(request,
-            services: services, accounts: accounts)
+            services: services, accountLease: accountLease)
         let decision = try DecisionRequest(id: DecisionID(UUID()), operationID: operation.operationID,
             attemptID: operation.attemptID, generations: request.owner.generations, deadline: request.intent.deadline,
             choices: [.approve, .reject])
@@ -2911,7 +2876,7 @@ extension IdentitiesRepository {
     }
 
     private func prepareCertificateRevocation(_ request: IdentityCertificateRevocationRequest,
-        services: IdentityCertificateRevocationServices, accounts: any AccountsPort) async throws
+        services: IdentityCertificateRevocationServices, accountLease: AccountLease) async throws
     -> ((PortalCertificateObservation, EffectIntent), IdentityCertificateMaterialRead, SessionLease, SessionLease, SecretRef) {
         let operation = request.operation
         let scope = request.identity.scope
@@ -2929,9 +2894,9 @@ extension IdentitiesRepository {
             identityID: request.identity.identityID, signingKey: binding.identity.signingKey, scope: request.owner,
             revision: request.identity.identityRevision, priorStateDigest: priorDigest, desiredStateDigest: desiredDigest,
             deadline: request.intent.deadline)
-        let signing = try await accounts.lease(request.owner, purpose: .signingIdentity)
+        let signing = try await accountLease(request.owner, .signingIdentity)
         try intent.validate(session: signing, effect: request.intent, at: services.clock.now())
-        let portal = try await accounts.lease(request.owner, purpose: .portalMutation)
+        let portal = try await accountLease(request.owner, .portalMutation)
         try checkRevocation(request.intent.deadline, request: request, clock: services.clock)
         try portal.validate(scope: request.owner, purpose: .portalMutation, at: services.clock.now())
         let material = try await readCertificateMaterial(IdentityCertificateMaterialRequest(
@@ -2947,14 +2912,14 @@ extension IdentitiesRepository {
                                                resolution: IdentityCertificateRevocationResolution) async throws
     -> IdentityCertificateRevocationResult {
         let scope = request.identity.scope
-        guard let services = certificateRevocation, let accounts, resolution.owner.scope == scope else {
+        guard let services = certificateRevocation, let accountLease, resolution.owner.scope == scope else {
             throw IdentitiesRepositoryFailure.unavailable(scope: scope)
         }
         guard !activeCertificateRevocations.contains(request.operation.operationID) else {
             throw IdentitiesRepositoryFailure.make(.userRejected, operation: request.operation, scope: scope)
         }
         try checkRevocation(resolution.deadline, request: request, clock: services.clock)
-        let signing = try await accounts.lease(resolution.owner, purpose: .signingIdentity)
+        let signing = try await accountLease(resolution.owner, .signingIdentity)
         try checkRevocation(resolution.deadline, request: request, clock: services.clock)
         try signing.validate(scope: resolution.owner, purpose: .signingIdentity, at: services.clock.now())
         let journal = PortalCertificateJournalAdmission(store: store, schema: schema, authority: services.authority)
@@ -3083,10 +3048,10 @@ extension IdentitiesRepository {
 extension IdentitiesRepository: IdentityPresentationInspectionPort {
     public func inspectCertificateRevocation(_ request: IdentityCertificateRevocationRequest) async throws {
         guard schema.version >= PrivateStore.certificateRevocationWriterSchemaVersion,
-              let services = certificateRevocation, let accounts, decisionPort != nil else {
+              let services = certificateRevocation, let accountLease, decisionPort != nil else {
             throw IdentitiesRepositoryFailure.unavailable(scope: request.identity.scope)
         }
-        _ = try await prepareCertificateRevocation(request, services: services, accounts: accounts)
+        _ = try await prepareCertificateRevocation(request, services: services, accountLease: accountLease)
     }
 
     public func inspectKeyTransfer(_ request: IdentityCertificateMaterialRequest) async throws -> IdentityKeyTransferReport {
@@ -3121,7 +3086,7 @@ extension IdentitiesRepository: IdentityPresentationInspectionPort {
         } else {
             do {
                 let certificate = try await readCertificateMaterial(request)
-                let refusal = try await inspectTransferableKey(binding.keyReference, certificate: certificate.leafDER,
+                let refusal = try await inspectTransferableKey(binding, certificate: certificate.leafDER,
                     identity: identity, operation: request.operation, deadline: request.deadline)
                 state = refusal == nil ? .transferable : .intrinsicallyUnsupported
             } catch let failure as Failure where failure.code == .unavailable || failure.code == .userRejected {
@@ -3132,6 +3097,69 @@ extension IdentitiesRepository: IdentityPresentationInspectionPort {
         try request.validate(at: Self.exportNow)
         return IdentityKeyTransferReport(identity: identity, localLifecycle: local.lifecycleStatus,
             policy: binding.exportability, keyState: state)
+    }
+}
+
+@_spi(PortalComposition)
+extension IdentitiesRepository {
+    public struct SigningInspection: Sendable, CustomDebugStringConvertible {
+        public let binding: IdentityKeyBindingRecord
+        public let report: IdentityReport
+        public let status: CertificateStatusEvidence
+
+        public var debugDescription: String { "SigningInspection(<redacted>)" }
+    }
+
+    /// Reobserve the exact physical key with the established software-key check.
+    /// This read applies no export policy and releases its borrow before returning.
+    public func inspectForSigning(_ request: IdentityCertificateMaterialRequest, session: SessionLease,
+                                  status evaluator: any CertificateStatusEvaluationPort,
+                                  wallNow: @Sendable () -> Date) async throws -> SigningInspection {
+        let identity = request.identity
+        let owner = session.scope
+        guard let accountLease, identity.scope == owner.scope,
+              identity.generations == ContextGenerations(account: owner.generations.account, team: owner.generations.team),
+              request.deadline.instant <= session.deadline.instant else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: identity.scope)
+        }
+        try request.validate(at: Self.exportNow)
+        guard try await accountLease(owner, .signingIdentity) == session else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: identity.scope)
+        }
+        let material = try await readCertificateMaterial(request)
+        guard let found = try await readRaw(identityID: identity.identityID, scope: identity.scope,
+                                           generations: identity.generations),
+              case .identityKeyBinding(let binding) = found.record,
+              binding.identity.revision == identity.identityRevision,
+              binding.identity.lifecycleStatus == .active,
+              binding.identity.certificate.revocation.status != .revoked else {
+            throw IdentitiesRepositoryFailure.unavailable(scope: identity.scope)
+        }
+        if let failure = try await inspectTransferableKey(binding, certificate: material.leafDER,
+            identity: identity, operation: request.operation, deadline: request.deadline) {
+            throw failure
+        }
+        let evaluated = try await evaluator.evaluateCertificateStatus(.init(
+            material: material, operation: request.operation, deadline: request.deadline, requestedAt: wallNow()))
+        _ = try await inspect(identity)
+        guard try await accountLease(owner, .signingIdentity) == session,
+              evaluated.identity == identity, evaluated.certificateID == material.certificateID,
+              evaluated.status != .revoked else {
+            throw IdentitiesRepositoryFailure.stale(operation: request.operation, scope: identity.scope)
+        }
+        try request.validate(at: Self.exportNow)
+        let previous = binding.identity
+        let certificate = previous.certificate
+        let metadata = try CertificateMetadata(certificateID: certificate.certificateID,
+            publicKeyFingerprint: certificate.publicKeyFingerprint, subject: certificate.subject, issuer: certificate.issuer,
+            teamClaim: certificate.teamClaim, remoteCertificateID: certificate.remoteCertificateID, validity: certificate.validity,
+            issuerTrust: certificate.issuerTrust, revocation: CertificateRevocationEvidence(
+                status: evaluated.status, evidenceLevel: evaluated.evidenceLevel, observedAt: evaluated.observedAt))
+        let report = try IdentityReport(identityID: previous.identityID, signingKey: previous.signingKey,
+            keyOwner: previous.keyOwner, scope: identity.scope, generations: identity.generations, revision: previous.revision,
+            lifecycleStatus: previous.lifecycleStatus, keyAvailability: .available, keyCorrespondence: .verified,
+            certificate: metadata, profileMembership: previous.profileMembership, observedAt: wallNow())
+        return SigningInspection(binding: binding, report: report, status: evaluated)
     }
 }
 

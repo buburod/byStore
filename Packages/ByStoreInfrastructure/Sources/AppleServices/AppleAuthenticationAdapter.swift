@@ -83,6 +83,38 @@ public struct AppleAuthenticationAdapter: Sendable {
         try await accounts.validatePortalSession(session)
     }
 
+    public func validateProvisioningSession(_ session: SessionLease) async throws {
+        guard session.purpose == .provisioning else {
+            throw AccountRepositoryFailure.make(.userRejected, scope: session.scope.scope)
+        }
+        try await accounts.validateCurrentSession(session)
+    }
+
+    public func signingAccount(_ session: SessionLease) async throws -> AccountSnapshot {
+        try await accounts.signingAccount(session)
+    }
+
+    /// Both owners retain access through the original startup assembly and its one vault.
+    @_spi(PortalComposition)
+    public func signingIdentities(store: PrivateStore, schema: StoreSchema, vault: ScopedVault,
+                                  owner: AccountTeamScope, transport: ApplicationPortalTransport,
+                                  decisions: any DecisionPort, files: ProtectedFileStore,
+                                  inputs: any VaultSecretInputAccess) throws -> IdentitiesRepository {
+        guard usesStore(store), self.vault === vault else {
+            throw AccountRepositoryFailure.make(.staleGeneration)
+        }
+        let revocations: IdentityCertificateRevocationServices?
+        if transport.admitsMutation(in: store, schema: schema), let portal = transport.port as? SideSignPortalAdapter {
+            revocations = IdentityCertificateRevocationServices(portal: portal, authority: accounts, clock: clock)
+        } else {
+            revocations = nil
+        }
+        return IdentitiesRepository(store: store, schema: schema, certificateVault: vault,
+            decisionPort: decisions, exportFiles: files, exportInput: inputs, accounts: nil,
+            certificateRevocation: revocations, accountLease: { [accounts] in try await accounts.lease($0, purpose: $1) },
+            handoffAuthority: .init(accounts: accounts, scope: owner))
+    }
+
     public func prepare(_ input: LoginInput, request: AnisetteRequest, lease: AnisetteLease) async throws -> Preparation {
         try check(input)
         try input.validate(at: clock.now())

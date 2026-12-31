@@ -81,6 +81,7 @@ public struct CertificateReuse: Sendable {
     public struct Revalidated: Sendable, CustomDebugStringConvertible {
         public let retained: IdentityReference
         public let current: IdentityReference
+        public let report: IdentityReport
         public let lease: SigningLease
 
         public var debugDescription: String { "CertificateReuse.Revalidated(<redacted>)" }
@@ -140,7 +141,7 @@ public struct CertificateReuse: Sendable {
             let deadline = try leaseDeadline(for: observation, request: request, now: now, wall: wall)
             let lease = try SigningLease(selection: selection, keyReference: observation.currentKey, operation: request.operation,
                                          context: request.context, deadline: deadline, issuedAt: now)
-            return Revalidated(retained: observation.retained, current: observation.current, lease: lease)
+            return Revalidated(retained: observation.retained, current: observation.current, report: report, lease: lease)
         } catch {
             if let value = error as? Failure {
                 let operation = request.operation
@@ -241,10 +242,12 @@ public struct CertificateReuse: Sendable {
 
         let certificate = observation.currentReport.certificate
         var latest = min(request.context.deadline.instant, certificate.validity.notAfter)
+        if observation.statusEvidence?.status == .good, let validUntil = observation.statusEvidence?.platformValidUntil {
+            latest = min(latest, validUntil)
+        }
         if let age = request.policy.maximumRevocationEvidenceAgeSeconds {
             let when = observation.statusEvidence?.observedAt ?? certificate.revocation.observedAt
             if let when { latest = min(latest, when.addingTimeInterval(TimeInterval(age))) }
-            if let validUntil = observation.statusEvidence?.platformValidUntil { latest = min(latest, validUntil) }
         }
         let wallNanoseconds = (latest.timeIntervalSince(wall) * 1_000_000_000).rounded(.down)
         guard wallNanoseconds >= 1 else { throw failure(.deadlineExceeded, request) }

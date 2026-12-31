@@ -539,6 +539,42 @@ public actor ScopedVault: LaunchVaultObservationPort {
         }
     }
 
+    /// M06 supplies the exact binding read from its current owner row. Use the same
+    /// admission, lease consumption and metadata checks as an ordinary vault borrow.
+    func withOwnerBoundSigningKey(_ binding: IdentityKeyBindingRecord, authorization: VaultScope,
+                                  using body: @Sendable (UnsafeRawBufferPointer) throws -> Void) async throws {
+        let reference = binding.keyReference
+        let operation = authorization.operation
+        let namespace = VaultNamespaceBinding.signingKeyFingerprint(binding.identity.signingKey.publicKeyFingerprint)
+        let command = VaultCommand.borrow(reference, operation: operation, leaseDeadline: authorization.deadline)
+        do {
+            try await PrivateStoreProcessGate.shared.withResourceAdmission(
+                scope: authorization.scope, requireLoaded: requiresReservationFence
+            ) { admission in
+                try validate(command, authorization: authorization, at: clock.now())
+                guard Self.namespace(namespace, matches: reference, authorization: authorization) else {
+                    throw failure(.integrityFailure, operation: operation, scope: reference.scope)
+                }
+                if referenceAuthority != nil, try expectedNamespace(for: reference, authorization: authorization) != namespace {
+                    throw failure(.staleGeneration, operation: operation, scope: reference.scope)
+                }
+                try admission.validate(RecoveryPhysicalResourceIdentity.from(reference), scope: reference.scope, storage: .vault)
+                try admission.validateSigningKeyAccess(reference)
+                let receipt = try issueBorrow(reference, operation: operation, requestedDeadline: authorization.deadline,
+                    command: command, authorization: authorization, boundNamespace: namespace)
+                guard case .borrowed(let lease) = receipt.outcome else {
+                    throw failure(.unavailable, operation: operation, scope: reference.scope)
+                }
+                defer { if leases[lease.id] != nil { finishLease(lease.id) } }
+                try lend(lease, authorization: authorization, boundNamespace: namespace, using: body)
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw normalize(error, operation: operation, scope: reference.scope)
+        }
+    }
+
     /// Reads only the registered service's Keychain attributes. The owner-binding list is an
     /// immutable PrivateStore snapshot for the same recovery view; this method never receives a
     /// VaultScope and cannot borrow, add, update, or delete a credential.
@@ -986,6 +1022,7 @@ public actor ScopedVault: LaunchVaultObservationPort {
     private func lend(
         _ lease: VaultBorrowLease,
         authorization: VaultScope,
+        boundNamespace: VaultNamespaceBinding? = nil,
         using body: @Sendable (UnsafeRawBufferPointer) throws -> Void
     ) throws {
         let now = clock.now()
@@ -1003,7 +1040,7 @@ public actor ScopedVault: LaunchVaultObservationPort {
         advanceLeaseEpoch()
         defer { finishLease(lease.id) }
 
-        let namespace = try expectedNamespace(for: lease.reference, authorization: authorization)
+        let namespace = try boundNamespace ?? expectedNamespace(for: lease.reference, authorization: authorization)
         let account = try lookupAccount(for: lease.reference, namespace: namespace)
         try validate(.borrow(lease.reference, operation: lease.operation, leaseDeadline: lease.deadline), authorization: authorization, at: clock.now())
         switch keychain.copy(account: account, includeSecret: true) {
@@ -1168,7 +1205,8 @@ public actor ScopedVault: LaunchVaultObservationPort {
         operation: OperationIdentity,
         requestedDeadline: MonotonicDeadline,
         command: VaultCommand,
-        authorization: VaultScope
+        authorization: VaultScope,
+        boundNamespace: VaultNamespaceBinding? = nil
     ) throws -> VaultReceipt {
         let now = clock.now()
         try validate(command, authorization: authorization, at: now)
@@ -1179,7 +1217,7 @@ public actor ScopedVault: LaunchVaultObservationPort {
         guard leaseByReference[reference.id] == nil else {
             throw failure(.unavailable, operation: operation, scope: reference.scope, retry: .safeRead)
         }
-        let namespace = try expectedNamespace(for: reference, authorization: authorization)
+        let namespace = try boundNamespace ?? expectedNamespace(for: reference, authorization: authorization)
         let account = try lookupAccount(for: reference, namespace: namespace)
         switch keychain.copy(account: account, includeSecret: false) {
         case let .failure(status):

@@ -16,7 +16,8 @@ struct PortalComposition: PortalPort, IdentityCertificateRevocationPort {
     private let current: PortalSessionValidation
     private let clock: any MonotonicClock
     private let admitsMutation: Bool
-    private let revocations: (any IdentityCertificateRevocationPort)?
+    private var revocations: (any IdentityCertificateRevocationPort)?
+    var canMutate: Bool { admitsMutation }
 
     init(owner: AccountTeamScope, configuration: ConfigSnapshotID, store: PrivateStore, schema: StoreSchema,
          transport: ApplicationPortalTransport, revocations: (any IdentityCertificateRevocationPort)?,
@@ -98,6 +99,10 @@ struct PortalComposition: PortalPort, IdentityCertificateRevocationPort {
     func readAccess(session: SessionLease) async throws -> PortalResourcesAccess {
         try await require(session, purpose: .portalRead)
         return PortalResourcesAccess(lease: session, portal: self, clock: clock, deadline: { session.deadline })
+    }
+
+    mutating func useScopedIdentityOwner(_ identities: IdentitiesRepository) {
+        revocations = identities
     }
 
     private func require(_ session: SessionLease, purpose: ApplePurpose) async throws {
