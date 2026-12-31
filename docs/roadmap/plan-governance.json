@@ -663261,6 +663261,123 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dev-0035-p310-20261231t213611z-t07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0035",
+      "result": "PASS",
+      "revision": "cedc0800b6243b5bd4de2a84feb50827fd43eb67911844c15e61855e26a1385f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0035",
+      "evidence_id": "BST-DEV-0035-P310-20261231T213611Z-T07",
+      "method": "Compile the iOS 15 device and Simulator package products and link the exact selected House Arrest/AFC symbols in both ABI slices.",
+      "observation": "The selected headers and archive digests matched the registered artifact. All 15 required ABI references resolved and both package products compiled.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/ffi/src/afc.rs": "71447c2547963cc417084039739cacaef9a6e45e6d348b1cfa667dcd823ff35e",
+        "Dependencies/IDevice/ffi/src/house_arrest.rs": "a9e62158ab9ef9035d0aff0b7016791c1f2bb78c9660985c1c694eaff34192d5",
+        "Dependencies/IDevice/idevice/src/services/afc/opcode.rs": "bc24dff4d71a08f14b17328a7ac985289925ae023eea9bcfe0c07ea2078d9e62",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "5866c8760fc11e47161286ae4f1ff0956cc5d5ce041f1a8e06bbcf4a71d69aa0",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/AppContainerAdapter.swift": "0783e818adfef83b6046832dc14ce90c3ce1baa2db23c82992eaa02b4bd726eb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceBackend.swift": "fef9b7c56a684ceb24d48b2bc182cd8eca754001e4a94789a4c41ffdb4127219",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/MinimuxerAdapter.swift": "cc75e3db5ad1977e58f1ac20bc118fadc964f130daa282a1bfaa2b4e4f3c5406",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "338d514133c96579c5a46e876bc9b5266ccd214675bfc3b3dc519371e8a4b402",
+        "Tests/Integration/BSTDEV0035Tests.swift": "6c64453432529018bbb759a1d78ca65158e062ef637ef629ac6a1ede4ee8d1d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0035/T07",
+          "scope": "5d652c4ada154ed81af8609e2aaa3b328f6c30b1f7bf0326a23f06818ce1ac9a",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0035-p310-20261231t213611z-t08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0035",
+      "result": "PASS",
+      "revision": "cedc0800b6243b5bd4de2a84feb50827fd43eb67911844c15e61855e26a1385f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0035",
+      "evidence_id": "BST-DEV-0035-P310-20261231T213611Z-T08",
+      "method": "Exercise the real selected Minimuxer gateway and the exact operation, bundle, root, generation and stream contracts with controlled peers.",
+      "observation": "Both app-container capabilities delivered exact scoped results. Mismatched authority, path, lease, incomplete stream, cancellation and unavailable service were rejected.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/ffi/src/afc.rs": "71447c2547963cc417084039739cacaef9a6e45e6d348b1cfa667dcd823ff35e",
+        "Dependencies/IDevice/ffi/src/house_arrest.rs": "a9e62158ab9ef9035d0aff0b7016791c1f2bb78c9660985c1c694eaff34192d5",
+        "Dependencies/IDevice/idevice/src/services/afc/opcode.rs": "bc24dff4d71a08f14b17328a7ac985289925ae023eea9bcfe0c07ea2078d9e62",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "5866c8760fc11e47161286ae4f1ff0956cc5d5ce041f1a8e06bbcf4a71d69aa0",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/AppContainerAdapter.swift": "0783e818adfef83b6046832dc14ce90c3ce1baa2db23c82992eaa02b4bd726eb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceBackend.swift": "fef9b7c56a684ceb24d48b2bc182cd8eca754001e4a94789a4c41ffdb4127219",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/MinimuxerAdapter.swift": "cc75e3db5ad1977e58f1ac20bc118fadc964f130daa282a1bfaa2b4e4f3c5406",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "338d514133c96579c5a46e876bc9b5266ccd214675bfc3b3dc519371e8a4b402",
+        "Tests/Integration/BSTDEV0035Tests.swift": "6c64453432529018bbb759a1d78ca65158e062ef637ef629ac6a1ede4ee8d1d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0035/T08",
+          "scope": "ef2cda5d90d3c5a05d06565f8aaef843f11dd8cf839d3a9ceb4d9d94b3dc03cf",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0035-p310-20261231t213611z-t09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0035",
+      "result": "PASS",
+      "revision": "cedc0800b6243b5bd4de2a84feb50827fd43eb67911844c15e61855e26a1385f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0035",
+      "evidence_id": "BST-DEV-0035-P310-20261231T213611Z-T09",
+      "method": "Verify one-use restore and maintenance authority, promotion deadline, independent readback, typed recovery and last-good retention.",
+      "observation": "Revocation and expiry stopped promotion. Missing readback or a lost promotion reply retained the original context for reconciliation. The protected-store and native cleanup regressions passed.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/ffi/src/afc.rs": "71447c2547963cc417084039739cacaef9a6e45e6d348b1cfa667dcd823ff35e",
+        "Dependencies/IDevice/ffi/src/house_arrest.rs": "a9e62158ab9ef9035d0aff0b7016791c1f2bb78c9660985c1c694eaff34192d5",
+        "Dependencies/IDevice/idevice/src/services/afc/opcode.rs": "bc24dff4d71a08f14b17328a7ac985289925ae023eea9bcfe0c07ea2078d9e62",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Repositories/PersistenceSecurityPort.swift": "227650b3503595de9e28f1a1a45cebcb8a2266ba72226c5fbf1f6cfeb7a6d40a",
+        "Packages/ByStoreDomain/Sources/Repositories/ProtectedValues.swift": "5866c8760fc11e47161286ae4f1ff0956cc5d5ce041f1a8e06bbcf4a71d69aa0",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/AppContainerAdapter.swift": "0783e818adfef83b6046832dc14ce90c3ce1baa2db23c82992eaa02b4bd726eb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceBackend.swift": "fef9b7c56a684ceb24d48b2bc182cd8eca754001e4a94789a4c41ffdb4127219",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/MinimuxerAdapter.swift": "cc75e3db5ad1977e58f1ac20bc118fadc964f130daa282a1bfaa2b4e4f3c5406",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Sources/Files/ProtectedFileStore.swift": "338d514133c96579c5a46e876bc9b5266ccd214675bfc3b3dc519371e8a4b402",
+        "Tests/Integration/BSTDEV0035Tests.swift": "6c64453432529018bbb759a1d78ca65158e062ef637ef629ac6a1ede4ee8d1d3"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0035/T09",
+          "scope": "2c3213e357f745aee0bbed65c58f7e6ececb1cc38966eed66aa7cff36f90ed3b",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
