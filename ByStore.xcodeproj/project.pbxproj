@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A03D76F8AEDC4D9A75AE7DEC /* BSTVAL0044Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1063BEBB10710AD806A50A5 /* BSTVAL0044Tests.swift */; };
+		D0D2BC35E52B21DEE4471F46 /* RemoteAnisetteAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9775B9340A86C44804582841 /* RemoteAnisetteAcceptanceTests.swift */; };
 		1E08242CF846A0EFF2FC052A /* RemoteAccountComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A237C102035EFE9306EB84 /* RemoteAccountComposition.swift */; };
 		2E7C961D6D1DE9FA968729B3 /* BSTAPP0032Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B27EC2D18D9DB9EDA96379 /* BSTAPP0032Tests.swift */; };
 		CCF3BA73506C6F59988C65E0 /* ProviderRegistryComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBF0F766089AADEF83A3D034 /* ProviderRegistryComposition.swift */; };
@@ -254,6 +256,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1063BEBB10710AD806A50A5 /* BSTVAL0044Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTVAL0044Tests.swift; sourceTree = SOURCE_ROOT; };
+		9775B9340A86C44804582841 /* RemoteAnisetteAcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/DeviceAcceptance/RemoteAnisetteAcceptanceTests.swift; sourceTree = SOURCE_ROOT; };
 		65A237C102035EFE9306EB84 /* RemoteAccountComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps/ByStore/App/RemoteAccountComposition.swift; sourceTree = SOURCE_ROOT; };
 		37B27EC2D18D9DB9EDA96379 /* BSTAPP0032Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTAPP0032Tests.swift; sourceTree = SOURCE_ROOT; };
 		DBF0F766089AADEF83A3D034 /* ProviderRegistryComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps/ByStore/App/ProviderRegistryComposition.swift; sourceTree = SOURCE_ROOT; };
@@ -536,6 +540,8 @@
 		8787F8BFC0A2A4460226C240 = {
 			isa = PBXGroup;
 			children = (
+				A1063BEBB10710AD806A50A5 /* BSTVAL0044Tests.swift */,
+				9775B9340A86C44804582841 /* RemoteAnisetteAcceptanceTests.swift */,
 				65A237C102035EFE9306EB84 /* RemoteAccountComposition.swift */,
 				37B27EC2D18D9DB9EDA96379 /* BSTAPP0032Tests.swift */,
 				DBF0F766089AADEF83A3D034 /* ProviderRegistryComposition.swift */,
@@ -1143,6 +1149,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A03D76F8AEDC4D9A75AE7DEC /* BSTVAL0044Tests.swift in Sources */,
 				2E7C961D6D1DE9FA968729B3 /* BSTAPP0032Tests.swift in Sources */,
 				2D2B6282B89E939E6CC2C271 /* BSTAPP0052Tests.swift in Sources */,
 				AFB83522BC28610127D7DAA6 /* BSTAPP0040Tests.swift in Sources */,
@@ -1348,6 +1355,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D0D2BC35E52B21DEE4471F46 /* RemoteAnisetteAcceptanceTests.swift in Sources */,
 				A01400000000000000000001 /* DeviceAcceptanceHarness.swift in Sources */,
 				A01400000000000000000002 /* DeviceAcceptancePreflight.swift in Sources */,
 			);

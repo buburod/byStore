@@ -2665,11 +2665,11 @@ private final class P18ExecutionAttemptProbe: @unchecked Sendable {
 
 #if os(macOS)
 private func p18AwaitStableFixture(under root: URL) async throws {
-    // Foundation can finish applying backup exclusion after returning from the setter.
-    // Wait for a continuous quiet period before taking the exact mutation-detection snapshot.
+    // macOS may update directory change times several seconds after backup exclusion
+    // reads back as applied. Require quiet metadata before capturing the exact comparison.
     let clock = ContinuousClock()
-    let deadline = clock.now + .seconds(10)
-    let quietPeriod: Duration = .seconds(3)
+    let deadline = clock.now + .seconds(24)
+    let quietPeriod: Duration = .seconds(8)
     var previous = try p18FilesystemSnapshot(under: root)
     var stableSince = clock.now
     while clock.now < deadline {
