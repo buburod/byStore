@@ -66,6 +66,16 @@ struct ByStoreApp: App {
         return { scene in CatalogRouteView(load: load, loadIngress: ingress, decide: decide, scene: scene) }
     }
 
+    private func providerScreen(for startup: RecoveryStartupComposition) -> ScopedProviderSettingsScreen {
+        let broker = decisionBroker
+        return { scene in ProviderSettingsRouteView(startup: startup, broker: broker, scene: scene) }
+    }
+
+    private func accountScreen(for startup: RecoveryStartupComposition) -> ScopedAccountScreen {
+        let broker = decisionBroker
+        return { scene in RemoteAccountRouteView(startup: startup, broker: broker, scene: scene) }
+    }
+
     private var applicationScene: some View {
         let theme = Self.appearanceTheme
         let load: AppearanceConfigurationLoader? = Self.recoveryStartup.map { startup in
@@ -75,10 +85,12 @@ struct ByStoreApp: App {
             { @Sendable in try await startup.settingsConfiguration() }
         }
         let catalog = Self.recoveryStartup.map { catalogScreen(for: $0) }
+        let providers = Self.recoveryStartup.map { providerScreen(for: $0) }
         return SceneRouterView(appShell: Self.appShell, decisionBroker: decisionBroker,
                                onboardingCompletion: Self.recoveryStartup, deepLinkInstallation: deepLinkInstallation,
+                               makeAccountScreen: Self.recoveryStartup.map { accountScreen(for: $0) },
                                makeCatalogScreen: catalog,
                                appearanceTheme: theme, appearanceIcons: Self.appearanceIcons, loadAppearance: load,
-                               loadSettings: settings)
+                               loadSettings: settings, makeProviderSettingsScreen: providers)
     }
 }

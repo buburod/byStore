@@ -18,7 +18,8 @@ protocol AppleCredentialExchange: Sendable {
 
 /// M03's privileged adapter. The published value contains the account snapshot only.
 /// The verified proof and credential input stay inside the account owner.
-struct AppleAuthenticationAdapter: Sendable {
+@_spi(RemoteAccountComposition)
+public struct AppleAuthenticationAdapter: Sendable {
     struct Reply: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
         let operation: OperationIdentity
         let scope: AccountTeamScope
@@ -39,20 +40,20 @@ struct AppleAuthenticationAdapter: Sendable {
         case interactionRequired(AccountChallengeProgress)
     }
 
-    enum Preparation: Sendable {
+    public enum Preparation: Sendable {
         case authenticated(Prepared)
         case interactionRequired(AccountChallengeProgress)
     }
 
-    struct Prepared: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public struct Prepared: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
         fileprivate let reply: Reply
         fileprivate let binding: Binding
         fileprivate let account: AccountRecord
         fileprivate let snapshot: AccountSnapshot
         fileprivate let memberships: [TeamMembershipSnapshot]
 
-        var description: String { "AppleAuthenticationAdapter.Prepared(<redacted>)" }
-        var debugDescription: String { description }
+        public var description: String { "AppleAuthenticationAdapter.Prepared(<redacted>)" }
+        public var debugDescription: String { description }
     }
 
     fileprivate struct Binding: Equatable, Sendable {
@@ -71,7 +72,14 @@ struct AppleAuthenticationAdapter: Sendable {
     let wallTime: @Sendable () -> Date
     let currentProvider: @Sendable (LoginInput) async throws -> ProviderScope
 
-    func prepare(_ input: LoginInput, request: AnisetteRequest, lease: AnisetteLease) async throws -> Preparation {
+    /// Application assembly may use the adapter only with its original opened writer.
+    public func usesStore(_ expected: PrivateStore) -> Bool { store === expected }
+
+    public func sessionLease(_ scope: AccountTeamScope, purpose: ApplePurpose) async throws -> SessionLease {
+        try await accounts.lease(scope, purpose: purpose)
+    }
+
+    public func prepare(_ input: LoginInput, request: AnisetteRequest, lease: AnisetteLease) async throws -> Preparation {
         try check(input)
         try input.validate(at: clock.now())
         guard input.interactionPolicy == .foreground,
@@ -116,11 +124,11 @@ struct AppleAuthenticationAdapter: Sendable {
         }
     }
 
-    func discard(_ prepared: Prepared) async {
+    public func discard(_ prepared: Prepared) async {
         await exchange.discard(operation: prepared.reply.operation, scope: prepared.reply.scope)
     }
 
-    func publish(_ input: LoginInput, prepared: Prepared) async throws -> AccountSnapshot {
+    public func publish(_ input: LoginInput, prepared: Prepared) async throws -> AccountSnapshot {
         let reply = prepared.reply
         try await requireCurrent(reply.provider, binding: prepared.binding, input: input)
         try validate(reply, provider: reply.provider, prior: prepared.binding.prior, input: input)

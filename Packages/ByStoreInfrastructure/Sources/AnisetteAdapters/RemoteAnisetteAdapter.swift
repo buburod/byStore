@@ -1,4 +1,5 @@
 import ByStoreDomain
+import ByStoreAnisetteRemote
 import Foundation
 
 /// Native-free Infrastructure boundary for one explicitly approved operator. The injected
@@ -21,6 +22,44 @@ public struct RemoteAnisetteAdapter: Sendable {
         self.authorize = authorize
         self.readState = readState
         self.exchange = exchange
+    }
+
+    /// Selects the native-free client for the exact M04 configuration and protected inputs.
+    /// Query construction remains with the owner, which borrows retained state under M17.
+    @_spi(RemoteAccountComposition)
+    public struct ClientRegistration: Sendable {
+        let authorize: Authorize
+        let readState: ReadState
+        let transport: any RemoteAnisetteTransport
+        let currentConfiguration: @Sendable (AnisetteRequest) async throws -> ProviderConfiguration
+        let query: @Sendable (AnisetteRequest, ProviderStateSnapshot?) async throws -> RemoteHeaderQuery
+
+        public init(
+            authorize: @escaping Authorize, readState: @escaping ReadState, transport: any RemoteAnisetteTransport,
+            currentConfiguration: @escaping @Sendable (AnisetteRequest) async throws -> ProviderConfiguration,
+            query: @escaping @Sendable (AnisetteRequest, ProviderStateSnapshot?) async throws -> RemoteHeaderQuery
+        ) {
+            self.authorize = authorize
+            self.readState = readState
+            self.transport = transport
+            self.currentConfiguration = currentConfiguration
+            self.query = query
+        }
+    }
+
+    @_spi(RemoteAccountComposition)
+    public init(clock: any MonotonicClock, registration: ClientRegistration) {
+        let client = RemoteAnisetteClient(transport: registration.transport, clock: clock,
+                                          currentConfiguration: registration.currentConfiguration)
+        self.init(clock: clock, authorize: registration.authorize, readState: registration.readState) { request, configuration, state in
+            let input = try await registration.query(request, state)
+            switch (state, input) {
+            case (nil, .legacy): break
+            case (.some(let retained), .providerState(let scope, _, _)) where retained.scope == scope: break
+            default: throw Self.failure(.staleGeneration, request)
+            }
+            return try await client.headers(for: request, using: configuration, query: input)
+        }
     }
 
     init(clock: any MonotonicClock, repository: AnisetteRepository, authorize: @escaping Authorize,

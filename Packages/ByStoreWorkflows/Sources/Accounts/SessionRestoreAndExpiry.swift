@@ -87,7 +87,8 @@ public actor SessionRestoreAndExpiry {
     public typealias Adopt = @Sendable (Request, Stored, Observation) async throws -> SessionLease
     public typealias Invalidate = @Sendable (Request, Stored, Observation) async throws -> Void
 
-    private let anisette: any AnisettePort
+    private let acquire: @Sendable (AnisetteRequest) async throws -> AnisetteLease
+    private let releaseHeaders: @Sendable (AnisetteLease) async throws -> Void
     private let clock: any MonotonicClock
     private let wallTime: @Sendable () -> Date
     private let read: Read
@@ -102,7 +103,28 @@ public actor SessionRestoreAndExpiry {
     public init(anisette: any AnisettePort, clock: any MonotonicClock, wallTime: @escaping @Sendable () -> Date,
                 read: @escaping Read, currentProvider: @escaping CurrentProvider, probe: @escaping Probe,
                 adopt: @escaping Adopt, invalidate: @escaping Invalidate) {
-        self.anisette = anisette
+        self.init(acquire: { try await anisette.acquire($0) }, release: { try await anisette.release($0) },
+                  clock: clock, wallTime: wallTime, read: read, currentProvider: currentProvider,
+                  probe: probe, adopt: adopt, invalidate: invalidate)
+    }
+
+    public init(anisette: AnisettePreparationWorkflow, clock: any MonotonicClock, wallTime: @escaping @Sendable () -> Date,
+                read: @escaping Read, currentProvider: @escaping CurrentProvider, probe: @escaping Probe,
+                adopt: @escaping Adopt, invalidate: @escaping Invalidate) {
+        self.init(acquire: { try await anisette.acquire($0) }, release: { try await anisette.release($0) },
+                  clock: clock, wallTime: wallTime, read: read, currentProvider: currentProvider,
+                  probe: probe, adopt: adopt, invalidate: invalidate)
+    }
+
+    private init(
+        acquire: @escaping @Sendable (AnisetteRequest) async throws -> AnisetteLease,
+        release: @escaping @Sendable (AnisetteLease) async throws -> Void,
+        clock: any MonotonicClock, wallTime: @escaping @Sendable () -> Date, read: @escaping Read,
+        currentProvider: @escaping CurrentProvider, probe: @escaping Probe, adopt: @escaping Adopt,
+        invalidate: @escaping Invalidate
+    ) {
+        self.acquire = acquire
+        self.releaseHeaders = release
         self.clock = clock
         self.wallTime = wallTime
         self.read = read
@@ -198,7 +220,7 @@ public actor SessionRestoreAndExpiry {
     }
 
     private func observe(_ request: Request, stored: Stored, exchange: AnisetteRequest) async throws -> Observation {
-        let lease = try await anisette.acquire(exchange)
+        let lease = try await acquire(exchange)
         guard lease.scope == exchange.scope, lease.operation == exchange.operation, lease.purpose == exchange.purpose,
               lease.deadline == exchange.deadline else { throw failure(.staleGeneration, request) }
         let observed: Observation
@@ -231,7 +253,7 @@ public actor SessionRestoreAndExpiry {
 
     private func release(_ lease: AnisetteLease, request: Request) async -> Failure? {
         do {
-            try await anisette.release(lease)
+            try await releaseHeaders(lease)
             return nil
         } catch {
             return error as? Failure ?? failure(.unknownOutcome, request, phase: .cleaning)

@@ -62,6 +62,16 @@ public actor AnisettePreparationWorkflow: AnisettePreparationPort {
     }
 
     public func providerStatus(for scope: ProviderScope, selection: AnisetteSelection) async throws -> ProviderRuntimeStatus? {
+        try await observedProviderStatus(for: scope, selection: selection)
+    }
+
+    public func activeProviderStatus(for scope: ProviderScope) async throws -> ProviderRuntimeStatus? {
+        try await observedProviderStatus(for: scope, selection: nil)
+    }
+
+    private func observedProviderStatus(
+        for scope: ProviderScope, selection: AnisetteSelection?
+    ) async throws -> ProviderRuntimeStatus? {
         guard let status = try await readStatus(for: scope, selection: selection) else { return nil }
         try await verifyActiveRegistry(status)
         guard lastStatus?.revision == status.revision else { throw AnisettePreparationFailure.make(.staleGeneration) }

@@ -759,3 +759,46 @@ extension RecoveryStartupComposition {
             })
     }
 }
+
+extension RecoveryStartupComposition {
+    func providerSettingsForPresentation(decisions: any DecisionPort) async throws
+        -> ProviderSettingsPresentationDependencies {
+        let owners = try await providerRegistryOwners()
+        let installation = owners.scope.identity.installationID
+        let repository = owners.configuration
+        let service = try ConfigurationService(repository: repository, schema: owners.schema, ownerPorts: [])
+        let provider = try await remoteProviderForPresentation()
+        let preparation: AnisettePreparationWorkflow?
+        if let provider {
+            guard provider.scope.installationID == installation else { throw registryCompositionFailure(.staleGeneration) }
+            preparation = try await owners.registry.prepareProvider(
+                owner: provider.scope.owner, decisions: decisions,
+                runtime: RemoteAccountProvider(registration: provider, clock: owners.clock))
+        } else {
+            preparation = nil
+        }
+        return ProviderSettingsPresentationDependencies(configuration: service, preparation: preparation,
+            decisions: decisions, registryInstallation: installation, providerScope: provider?.scope,
+            registryTransfer: owners.registry,
+            contextForSnapshot: { scope, expected in
+                let saved = try await repository.snapshot(scope)
+                guard saved.id == expected else { throw registryCompositionFailure(.staleGeneration) }
+                let generations: ContextGenerations
+                if scope == owners.scope {
+                    generations = .init()
+                } else {
+                    guard let provider, let preparation, scope.kind == .accountProvider,
+                          try provider.scope.protectedStorageScope() == scope.identity,
+                          let status = try await preparation.activeProviderStatus(for: provider.scope) else {
+                        throw registryCompositionFailure(.unavailable)
+                    }
+                    generations = status.generations
+                }
+                try Task.checkCancellation()
+                return try FrozenContext(operationID: .init(UUID()), scope: scope.identity,
+                    configurationRevision: saved.revision, generations: generations,
+                    deadline: OperationDeadline(instant: Date().addingTimeInterval(120)),
+                    interactionPolicy: .foreground)
+            }, clock: owners.clock)
+    }
+}

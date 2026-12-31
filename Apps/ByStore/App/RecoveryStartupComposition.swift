@@ -1,7 +1,10 @@
 import Dispatch
 import Foundation
 @_spi(PrivateStore) import ByStoreDomain
+@_spi(ProviderRegistryTransfer)
+@_spi(RemoteAccountComposition)
 @_spi(PrivateStore) import ByStoreInfrastructure
+import ByStoreWorkflows
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -11,6 +14,7 @@ import UIKit
 struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
     private let storage: RecoveryStartupStorage
     private let boot: BootDependencyInitialization
+    private let loadAccounts: RemoteAccountPresentationLoader?
 
     static func application() throws -> RecoveryStartupComposition {
         let clock = StartupMonotonicClock()
@@ -22,6 +26,7 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
     init(clock: any MonotonicClock, makeStore: @escaping @Sendable () throws -> PrivateStore.ApplicationBinding,
          makeVault: @escaping @Sendable (any MonotonicClock) throws -> ScopedVault = { try ScopedVault(clock: $0) },
          makeFiles: (@Sendable (InstallationID, any MonotonicClock) -> ProtectedFileStore)? = nil,
+         loadAccounts: RemoteAccountPresentationLoader? = nil,
          checkProtection: @escaping @MainActor @Sendable () -> Bool = {
              #if canImport(UIKit)
              UIApplication.shared.isProtectedDataAvailable
@@ -36,6 +41,7 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
         let storage = RecoveryStartupStorage(clock: clock, makeStore: makeStore, makeVault: makeVault,
                                              makeFiles: files, artifactSources: sources, checkProtection: checkProtection)
         self.storage = storage
+        self.loadAccounts = loadAccounts
         boot = try BootDependencyInitialization(clock: clock) { deadline in
             try await storage.load(before: deadline)
         }
@@ -88,6 +94,81 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
         try await storage.artifactOwners()
     }
 
+    func providerRegistryOwners() async throws -> StartupProviderRegistryOwners {
+        try await storage.providerRegistryOwners()
+    }
+
+    func remoteAccountServices(
+        accountScope: AccountTeamScope, authentication: AppleAuthenticationAdapter,
+        provider: RemoteAccountProvider.Registration, decisions: any DecisionPort,
+        current: @escaping @Sendable (LoginInput) async throws -> AccountTeamScope
+    ) async throws -> RemoteAccountComposition {
+        let owners = try await storage.providerRegistryOwners()
+        guard accountScope.installationID == owners.scope.identity.installationID,
+              provider.scope.installationID == accountScope.installationID else {
+            throw remoteAccountFailure(.staleGeneration, scope: accountScope.scope)
+        }
+        let requireAdmission: @Sendable () async throws -> Void = {
+            try await storage.requireRemoteAccountAdmission(authentication, scope: accountScope)
+        }
+        try await requireAdmission()
+        let runtime = RemoteAccountProvider(registration: provider, clock: owners.clock)
+        let preparation = try await owners.registry.prepareProvider(
+            owner: provider.scope.owner, decisions: decisions, runtime: runtime)
+        try await requireAdmission()
+        return RemoteAccountComposition(accountScope: accountScope, authentication: authentication,
+            provider: runtime, preparation: preparation, clock: owners.clock,
+            current: current, requireAdmission: requireAdmission)
+    }
+
+    func remoteSessionRestoration(
+        accountScope: AccountTeamScope, authentication: AppleAuthenticationAdapter,
+        provider: RemoteAccountProvider.Registration, decisions: any DecisionPort,
+        makeWorkflow: @Sendable (AnisettePreparationWorkflow) throws -> SessionRestoreAndExpiry
+    ) async throws -> RemoteAccountRestoration {
+        let owners = try await storage.providerRegistryOwners()
+        guard provider.scope.installationID == accountScope.installationID,
+              provider.scope.owner == .account(accountScope.accountID) else {
+            throw remoteAccountFailure(.staleGeneration, scope: accountScope.scope)
+        }
+        let requireAdmission: @Sendable () async throws -> Void = {
+            try await storage.requireRemoteAccountAdmission(authentication, scope: accountScope)
+        }
+        try await requireAdmission()
+        let runtime = RemoteAccountProvider(registration: provider, clock: owners.clock)
+        let preparation = try await owners.registry.prepareProvider(
+            owner: provider.scope.owner, decisions: decisions, runtime: runtime)
+        try await requireAdmission()
+        return RemoteAccountRestoration(scope: accountScope, workflow: try makeWorkflow(preparation),
+                                        requireAdmission: requireAdmission)
+    }
+
+    @MainActor
+    func remoteAccountPresentation() async throws -> RemoteAccountPresentation {
+        guard let loadAccounts else { throw remoteAccountFailure(.unavailable) }
+        let owners = try await storage.providerRegistryOwners()
+        let installation = owners.scope.identity.installationID
+        try await storage.requireRemoteWriterAdmission(scope: owners.scope.identity)
+        let presentation = try await loadAccounts(installation)
+        try presentation.readback.validate(installation: installation)
+        try await storage.requireRemoteWriterAdmission(scope: owners.scope.identity)
+        return presentation
+    }
+
+    func remoteProviderForPresentation() async throws -> RemoteAccountProvider.Registration? {
+        guard loadAccounts != nil else { return nil }
+        do {
+            let accounts = try await remoteAccountPresentation()
+            guard let provider = await accounts.providerSettings,
+                  let selection = await accounts.readback.selection,
+                  provider.scope.owner == .account(selection) else { return nil }
+            return provider
+        } catch let failure as Failure where failure.code == .unavailable || failure.code == .staleGeneration {
+            // M04's saved registry remains available while account runtime admission is closed.
+            return nil
+        }
+    }
+
     func catalogSourceOverrides(_ source: CatalogSourceRecord, context: CatalogRequestContext) async throws
         -> M09SourceOverrides {
         try await storage.catalogSourceOverrides(source, context: context)
@@ -115,6 +196,14 @@ struct StartupArtifactOwners: Sendable {
     let sources: ArtifactAcquisitionSources
 }
 
+struct StartupProviderRegistryOwners: Sendable {
+    let scope: SettingScope
+    let configuration: ConfigurationRepository
+    let schema: SettingSchema
+    let registry: ProviderRegistryComposition
+    let clock: any MonotonicClock
+}
+
 private actor RecoveryStartupStorage {
     private struct Assembly {
         let binding: PrivateStore.ApplicationBinding
@@ -124,6 +213,7 @@ private actor RecoveryStartupStorage {
         let recovery: StartupPreservation
         let lifecycle: AppShellLifecycle
         let artifactOwners: StartupArtifactOwners
+        let providerRegistry: ProviderRegistryComposition
     }
 
     private let clock: any MonotonicClock
@@ -196,6 +286,8 @@ private actor RecoveryStartupStorage {
         let rootID = installation.rawValue
         let artifacts = ArtifactsRepository(store: store, schema: schema, files: files, rootID: rootID,
                                              clock: clock, requiresApplicationAdmission: true)
+        let registryFiles = try ProviderRegistryFileAccess(files: files, installationID: installation,
+                                                           rootID: rootID, clock: clock)
         let catalog = try CatalogRepository(store: store, schema: schema, installationID: installation,
                                             artifacts: artifacts, clock: clock)
         let artifactOwners = StartupArtifactOwners(rootID: rootID, artifacts: artifacts, catalog: catalog,
@@ -217,13 +309,18 @@ private actor RecoveryStartupStorage {
                     throw startupFailure(.unavailable)
                 }
                 return ContextGenerations()
-            }, clock: clock, generationFence: fence, artifactReader: artifacts, retentionAuthority: artifacts
+            }, clock: clock, generationFence: fence, artifactReader: artifacts, retentionAuthority: artifacts,
+            providerRegistryFiles: registryFiles
         )
         let lifecycle = try AppShellLifecycle(installationID: installation, configuration: configuration,
                                               launchStatePersistence: configuration, launchVault: vault,
                                               recoveryCoordinator: recovery, clock: clock)
+        let registry = try ProviderRegistryComposition(scope: scope, configuration: configuration, files: registryFiles,
+            activity: ProviderRegistryActivityRepository(store: store, schema: schema),
+            reader: ProviderRegistryClient(clock: clock), clock: clock)
         return Assembly(binding: binding, configuration: configuration, settingSchema: settingSchema,
-                        configurationFence: fence, recovery: recovery, lifecycle: lifecycle, artifactOwners: artifactOwners)
+                        configurationFence: fence, recovery: recovery, lifecycle: lifecycle, artifactOwners: artifactOwners,
+                        providerRegistry: registry)
     }
 
     private static func settingSchema() throws -> SettingSchema {
@@ -269,6 +366,35 @@ private actor RecoveryStartupStorage {
         guard await checkProtection(), let assembly else { throw startupFailure(.unavailable) }
         try Task.checkCancellation()
         return assembly.artifactOwners
+    }
+
+    func providerRegistryOwners() async throws -> StartupProviderRegistryOwners {
+        guard await checkProtection(), let assembly else { throw startupFailure(.unavailable) }
+        try Task.checkCancellation()
+        let scope = try SettingScope(installationID: assembly.binding.installationID)
+        return StartupProviderRegistryOwners(scope: scope, configuration: assembly.configuration,
+                                             schema: assembly.settingSchema, registry: assembly.providerRegistry, clock: clock)
+    }
+
+    func requireRemoteAccountAdmission(_ authentication: AppleAuthenticationAdapter, scope: AccountTeamScope) async throws {
+        guard let binding = assembly?.binding, authentication.usesStore(binding.store),
+              scope.installationID == binding.installationID else {
+            throw remoteAccountFailure(.staleGeneration, scope: scope.scope)
+        }
+        try await requireRemoteWriterAdmission(scope: scope.scope)
+    }
+
+    func requireRemoteWriterAdmission(scope: Scope) async throws {
+        guard let binding = assembly?.binding, scope.installationID == binding.installationID else {
+            throw remoteAccountFailure(.unavailable, scope: scope)
+        }
+        guard !Task.isCancelled else { throw remoteAccountFailure(.cancelled, scope: scope) }
+        guard await checkProtection(),
+              try await binding.store.observeApplicationWriterAdmission(schema: binding.schema),
+              await checkProtection() else {
+            throw remoteAccountFailure(.unavailable, scope: scope)
+        }
+        guard !Task.isCancelled else { throw remoteAccountFailure(.cancelled, scope: scope) }
     }
 
     func catalogSourceOverrides(_ source: CatalogSourceRecord, context: CatalogRequestContext) async throws

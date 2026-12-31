@@ -96,6 +96,7 @@ let package = Package(
     dependencies = ",\n        ".join(f".package(path: {json.dumps(str(path))})" for path in (
         ROOT / "Packages" / "ByStoreDomain",
         ROOT / "Packages" / "ByStoreWorkflows",
+        ROOT / "Dependencies" / "AnisetteKit",
         ROOT / "Dependencies" / "ZIPFoundation",
         gsa,
     ))
@@ -115,6 +116,7 @@ let package = Package(
         .target(name: "ByStoreInfrastructure", dependencies: [
             .product(name: "ByStoreDomain", package: "ByStoreDomain"),
             .product(name: "GSACryptoKit", package: "GSACryptoKit"),
+            .product(name: "ByStoreAnisetteRemote", package: "AnisetteKit"),
             .product(name: "ZIPFoundation", package: "ZIPFoundation"),
             "OpenSSLCrypto", "OpenSSLShim"
         ], path: "Sources", exclude: ["OpenSSLShim"]),

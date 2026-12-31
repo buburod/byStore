@@ -126,6 +126,7 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
     private let generationFence: any ConfigurationGenerationFence
     private let artifactReader: (any ConfigurationArtifactReader)?
     private let retentionAuthority: (any ConfigurationRetentionAuthority)?
+    private let providerRegistryFiles: (any ProviderRegistryArtifactReader & ConfigurationRetentionAuthority)?
     private var snapshotSubscriptions: [SettingScope: [UUID: SnapshotSubscription]] = [:]
 
     /// Creates a repository with independently supplied current-generation evidence.  A frozen
@@ -139,7 +140,8 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
         clock: any MonotonicClock,
         generationFence: any ConfigurationGenerationFence,
         artifactReader: (any ConfigurationArtifactReader)? = nil,
-        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil
+        retentionAuthority: (any ConfigurationRetentionAuthority)? = nil,
+        providerRegistryFiles: (any ProviderRegistryArtifactReader & ConfigurationRetentionAuthority)? = nil
     ) {
         self.store = store
         self.storeSchema = schema
@@ -152,6 +154,7 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
         self.generationFence = generationFence
         self.artifactReader = artifactReader
         self.retentionAuthority = retentionAuthority
+        self.providerRegistryFiles = providerRegistryFiles
     }
 
     /// Convenience initializer for deterministic fixtures whose generation source is a fixed,
@@ -903,7 +906,9 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
         deadline: MonotonicDeadline
     ) async throws -> PreparedRetention? {
         guard let candidateReference = plan.importCandidate else { return nil }
-        guard let reader = artifactReader, let authority = retentionAuthority else {
+        let registryOwner = candidateReference.registryFileName == nil ? nil : providerRegistryFiles
+        guard let reader: any ConfigurationArtifactReader = registryOwner ?? artifactReader,
+              let authority: any ConfigurationRetentionAuthority = registryOwner ?? retentionAuthority else {
             throw ConfigurationRepositoryFailure.unavailable(operation: operation.operationID, scope: scope.identity)
         }
         let request = try ConfigurationArtifactReadRequest(
@@ -1218,7 +1223,8 @@ public actor ConfigurationRepository: ProviderRegistryConfigurationImporting, M0
     ) async throws -> ChangePlan {
         let scope = try SettingScope(identity: context.scope)
         guard scope.kind == .global, operation.operationID == context.operationID,
-              let artifactReader, retentionAuthority != nil else {
+              let artifactReader: any ConfigurationArtifactReader = providerRegistryFiles ?? artifactReader,
+              providerRegistryFiles != nil || retentionAuthority != nil else {
             throw ConfigurationRepositoryFailure.unavailable(operation: context.operationID, scope: context.scope)
         }
         try validateRequestDeadline(context, scope: scope)

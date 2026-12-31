@@ -14,6 +14,13 @@ typealias AccountChallengeInputFactory = @MainActor (
     _ answer: String
 ) throws -> SecretInput
 
+enum AccountSignInObservation: Sendable {
+    case signedIn(AccountSnapshot)
+    case interactionRequired(AccountChallengeProgress)
+}
+
+typealias AccountSignInAction = @Sendable (LoginInput, any DecisionPort) async throws -> AccountSignInObservation
+
 struct AccountSignInPresentation: Hashable {
     let id: UUID
     let activeAccount: AccountReference?
@@ -372,6 +379,7 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
 
     private let accountsPort: any AccountsPort
     private let decisionPort: any DecisionPort
+    private let beginSignIn: AccountSignInAction
     private let makeLoginInput: AccountLoginInputFactory
     private let makeChallengeInput: AccountChallengeInputFactory
     private let publishAccountSnapshots: @MainActor ([AccountSnapshot]) -> Void
@@ -434,6 +442,7 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
         decisionPort: any DecisionPort,
         makeLoginInput: @escaping AccountLoginInputFactory,
         makeChallengeInput: @escaping AccountChallengeInputFactory,
+        beginSignIn: AccountSignInAction? = nil,
         publishAccountSnapshots: @escaping @MainActor ([AccountSnapshot]) -> Void = { _ in },
         publishActiveAccountID: @escaping @MainActor (AccountID?) -> Void = { _ in },
         publishChallengeProgress: @escaping @MainActor (AccountChallengeProgress?) -> Void = { _ in }
@@ -445,6 +454,7 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
         self.loginScope = snapshotsAreUnique ? loginScope : nil
         self.accountsPort = accountsPort
         self.decisionPort = decisionPort
+        self.beginSignIn = beginSignIn ?? { .signedIn(try await accountsPort.login($0, decisions: $1)) }
         self.makeLoginInput = makeLoginInput
         self.makeChallengeInput = makeChallengeInput
         self.publishAccountSnapshots = publishAccountSnapshots
@@ -837,10 +847,18 @@ final class AccountPresentationModel: ObservableObject, CustomStringConvertible,
         loginForm.clear(for: presentationID)
         signInPresentation = nil
         let expectedEpoch = scopeEpoch
-        startRequest(in: expectedEpoch, authenticationOperation: operation) { [accountsPort, decisionPort] in
-            try await accountsPort.login(input, decisions: decisionPort)
-        } onSuccess: { [weak self] snapshot in
+        startRequest(in: expectedEpoch, authenticationOperation: operation) { [beginSignIn, decisionPort] in
+            try await beginSignIn(input, decisionPort)
+        } onSuccess: { [weak self] observed in
             guard let self else { return }
+            let snapshot: AccountSnapshot
+            switch observed {
+            case .signedIn(let account):
+                snapshot = account
+            case .interactionRequired(let progress):
+                self.acceptChallengeProgress(progress, expectedOperation: operation, expectedPresentationID: nil)
+                return
+            }
             guard snapshot.reference.accountID == input.scope.accountID,
                   snapshot.reference.generation == input.scope.generations.account else {
                 self.currentLoginOperation = nil
@@ -1765,7 +1783,8 @@ struct AccountView: View {
         accountsPort: any AccountsPort,
         decisionPort: any DecisionPort,
         makeLoginInput: @escaping AccountLoginInputFactory,
-        makeChallengeInput: @escaping AccountChallengeInputFactory
+        makeChallengeInput: @escaping AccountChallengeInputFactory,
+        beginSignIn: AccountSignInAction? = nil
     ) {
         self._accountSnapshots = accountSnapshots
         self._activeAccountID = activeAccountID
@@ -1780,6 +1799,7 @@ struct AccountView: View {
             decisionPort: decisionPort,
             makeLoginInput: makeLoginInput,
             makeChallengeInput: makeChallengeInput,
+            beginSignIn: beginSignIn,
             publishAccountSnapshots: { accountSnapshots.wrappedValue = $0 },
             publishActiveAccountID: { activeAccountID.wrappedValue = $0 },
             publishChallengeProgress: { challengeProgress.wrappedValue = $0 }

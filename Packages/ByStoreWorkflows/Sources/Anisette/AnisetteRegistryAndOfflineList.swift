@@ -114,6 +114,18 @@ public actor AnisetteRegistryAndOfflineList {
         }
     }
 
+    public func observeRegistry() async throws -> AsyncStream<ProviderRegistryObservation> {
+        try await observation.observe()
+    }
+
+    /// Apply provider decisions against the same saved registry observed by the offline editor.
+    public func preparation(
+        owner: ProviderStateOwner, decisions: any DecisionPort, runtime: any AnisettePreparationRuntime
+    ) throws -> AnisettePreparationWorkflow {
+        try AnisettePreparationWorkflow(owner: owner, registry: observation, decisions: decisions,
+                                        runtime: runtime, clock: monotonic)
+    }
+
     public func reconcileActivity(deadline: MonotonicDeadline) async throws -> ProviderRegistrySyncReconciliation? {
         try check(deadline)
         guard let pending = uncertainActivity else { return nil }

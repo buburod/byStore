@@ -5,9 +5,9 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 66 DRAFT, 29 READY, 0 IN_PROGRESS, 299 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 65 DRAFT, 29 READY, 0 IN_PROGRESS, 300 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 35 NOT_RUN, 0 IN_PROGRESS, 64 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 64.
+Validation totals are 34 NOT_RUN, 0 IN_PROGRESS, 65 PASS, 0 FAIL, 295 BLOCKED. Derived DONE is 65.
 
 42 committed historical positions. 29 tasks are READY. 29 unfinished tasks have zero pending named implementation outputs.
 
@@ -359,9 +359,9 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 301 | [BST-ART-0023](tasks-120-157.md#bst-art-0023) | [RUN-127](execution.md#run-127) | Implement durable standalone signing/export operations | M08 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 302 | [BST-APP-0040](tasks-001-038.md#bst-app-0040) | [RUN-128](execution.md#run-128) | Compose source management and committed catalog presentation | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 303 | [BST-APP-0052](tasks-001-038.md#bst-app-0052) | [RUN-128](execution.md#run-128) | Compose document and source release ingress through IPA preflight | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
-| 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | DRAFT | BLOCKED | false | 1 | NOT_RUN | WAITING | N/A | N/A |
+| 304 | [BST-APP-0032](tasks-001-038.md#bst-app-0032) | [RUN-129](execution.md#run-129) | Compose native-free remote account and Anisette services | M01 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
+| 305 | [BST-VAL-0044](tasks-314-351.md#bst-val-0044) | [RUN-130](execution.md#run-130) | Qualify remote-only Anisette mode independently of local artifacts | M04 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | WAITING | N/A |
+| 306 | [BST-APP-0039](tasks-001-038.md#bst-app-0039) | [RUN-131](execution.md#run-131) | Compose the scoped Developer Portal resources and tool routes | M01 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | N/A | N/A |
 | 307* | [BST-APP-0051](tasks-001-038.md#bst-app-0051) | [RUN-131](execution.md#run-131) | Compose identity and provisioning behind the scoped Portal facade | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 308 | [BST-DEV-0037](tasks-197-233.md#bst-dev-0037) | [RUN-132](execution.md#run-132) | Produce the final repaired IDevice source/artifact/ABI bundle | M10 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 309 | [BST-DEV-0006](tasks-158-196.md#bst-dev-0006) | [RUN-133](execution.md#run-133) | Factor Minimuxer selected products and preserve capability gateway | M10 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | N/A | WAITING |
@@ -450,7 +450,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 392 | [BST-VAL-0035](tasks-314-351.md#bst-val-0035) | [RUN-184](execution.md#run-184) | Qualify G09: Backup and helper | M12 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 393 | [BST-VAL-0036](tasks-314-351.md#bst-val-0036) | [RUN-184](execution.md#run-184) | Qualify G10: JIT/DDI | M13 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 394 | [BST-VAL-0037](tasks-314-351.md#bst-val-0037) | [RUN-184](execution.md#run-184) | Qualify G11: Background/lifecycle | M14 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
-| 395 | [BST-VAL-0047](tasks-314-351.md#bst-val-0047) | [RUN-185](execution.md#run-185) | Qualify accessibility and localization across integrated routes | M01 | DRAFT | BLOCKED | false | 12 | NOT_RUN | WAITING | WAITING | N/A |
+| 395 | [BST-VAL-0047](tasks-314-351.md#bst-val-0047) | [RUN-185](execution.md#run-185) | Qualify accessibility and localization across integrated routes | M01 | DRAFT | BLOCKED | false | 11 | NOT_RUN | WAITING | WAITING | N/A |
 | 396 | [BST-VAL-0051](tasks-314-351.md#bst-val-0051) | [RUN-185](execution.md#run-185) | Qualify integrated workload performance and storage bounds | M01 | DRAFT | BLOCKED | false | 10 | NOT_RUN | WAITING | WAITING | N/A |
 | 397 | [BST-VAL-0042](tasks-314-351.md#bst-val-0042) | [RUN-186](execution.md#run-186) | Inspect exact candidate IPA and verify clean-install/update continuity | M01 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 398 | [BST-VAL-0043](tasks-314-351.md#bst-val-0043) | [RUN-187](execution.md#run-187) | Demonstrate complete retained functionality and qualified distribution | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |

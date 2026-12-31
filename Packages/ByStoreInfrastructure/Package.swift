@@ -28,6 +28,7 @@ let package = Package(
             dependencies: [
                 .product(name: "ByStoreDomain", package: "ByStoreDomain"),
                 "OpenSSLShim",
+                .product(name: "ByStoreAnisetteRemote", package: "ByStoreAnisetteKit"),
                 .product(name: "ZIPFoundation", package: "ZIPFoundation")
             ],
             path: "Sources",

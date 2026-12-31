@@ -133,6 +133,13 @@ public actor AnisetteRemoteAcquisition {
         activity = .idle
     }
 
+    /// The preparation owner fences new acquisition before asking whether the
+    /// current remote session has finished lending headers or reconciling an exchange.
+    public var isQuiescent: Bool {
+        if case .idle = activity { return true }
+        return false
+    }
+
     public func reconcileAcquisition(_ request: AnisetteRequest) async throws {
         guard case .unresolved(let pending) = activity, pending.request == request else {
             throw failure(.staleGeneration, request)

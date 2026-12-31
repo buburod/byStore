@@ -13,9 +13,11 @@ typealias ProviderSettingsContextFactory = @Sendable (
 
 struct ProviderSettingsPresentationDependencies: Sendable {
     let configuration: ConfigurationService
-    let preparation: any AnisettePreparationPort
+    let preparation: (any AnisettePreparationPort)?
     let decisions: any DecisionPort
-    let providerScope: ProviderScope
+    let providerScope: ProviderScope?
+    let registryInstallation: InstallationID
+    let registryTransfer: ProviderRegistryComposition?
     let contextForSnapshot: ProviderSettingsContextFactory
     let clock: any MonotonicClock
 
@@ -27,12 +29,35 @@ struct ProviderSettingsPresentationDependencies: Sendable {
         contextForSnapshot: @escaping ProviderSettingsContextFactory,
         clock: any MonotonicClock = ProviderSettingsMonotonicClock()
     ) {
+        self.init(configuration: configuration, preparation: preparation, decisions: decisions,
+                  registryInstallation: providerScope.installationID, providerScope: providerScope,
+                  contextForSnapshot: contextForSnapshot, clock: clock)
+    }
+
+    init(configuration: ConfigurationService, preparation: (any AnisettePreparationPort)? = nil,
+         decisions: any DecisionPort, registryInstallation: InstallationID, providerScope: ProviderScope? = nil,
+         registryTransfer: ProviderRegistryComposition? = nil,
+         contextForSnapshot: @escaping ProviderSettingsContextFactory, clock: any MonotonicClock) {
         self.configuration = configuration
         self.preparation = preparation
         self.decisions = decisions
         self.providerScope = providerScope
+        self.registryInstallation = registryInstallation
+        self.registryTransfer = registryTransfer
         self.contextForSnapshot = contextForSnapshot
         self.clock = clock
+    }
+
+    func observeRegistry() async throws -> AsyncStream<ProviderRegistryObservation> {
+        if let registryTransfer { return try await registryTransfer.observeRegistry() }
+        guard let preparation else { throw registryCompositionFailure(.unavailable) }
+        return try await preparation.observeRegistry()
+    }
+
+    func refreshRegistry(expected: ConfigSnapshotID, deadline: MonotonicDeadline) async throws -> ProviderRegistryObservation {
+        if let registryTransfer { return try await registryTransfer.refreshRegistry(expected: expected, deadline: deadline) }
+        guard let preparation else { throw registryCompositionFailure(.unavailable) }
+        return try await preparation.refreshRegistry(expected: expected, deadline: deadline)
     }
 }
 
@@ -193,8 +218,19 @@ final class ProviderSettingsPresentationModel: ObservableObject {
     }
     var canSaveRegistry: Bool {
         hasRegistryEdits && !registryBusy && !transitionBusy && !registryDraftStale
-            && registryDraftBaseID != nil
+            && registryDraftBaseID != nil && fileReview == nil
     }
+    @Published private(set) var fileReview: ProviderRegistryImportReview?
+    @Published private(set) var uncertainFilePlan: ChangePlan?
+    var canImportRegistry: Bool {
+        dependencies.registryTransfer != nil && registryObservation != nil
+            && !registryBusy && !transitionBusy && !hasRegistryEdits && fileReview == nil
+    }
+    var canSaveFileReview: Bool {
+        guard !registryBusy, let fileReview else { return false }
+        return uncertainFilePlan != nil || registryObservation?.savedID == fileReview.plan.baseSnapshotID
+    }
+    var canSelectRuntimeProvider: Bool { dependencies.providerScope != nil && dependencies.preparation != nil }
     var hasEditorEdits: Bool {
         editorState?.changePlan.validation.effectiveChangeIDs.isEmpty == false
     }
@@ -234,7 +270,13 @@ final class ProviderSettingsPresentationModel: ObservableObject {
         registryObservationTask?.cancel()
         registryObservationTask = nil
         do {
-            let stream = try await dependencies.preparation.observeRegistry()
+            if let transfer = dependencies.registryTransfer,
+               let (review, plan) = await transfer.uncertainImport(),
+               isCurrent(expectedLifetime), registryObservationID == registrationID {
+                fileReview = review
+                uncertainFilePlan = plan
+            }
+            let stream = try await dependencies.observeRegistry()
             guard isCurrent(expectedLifetime), registryObservationID == registrationID,
                   !Task.isCancelled else { return }
             registryObservationTask = Task { @MainActor [weak self] in
@@ -278,16 +320,17 @@ final class ProviderSettingsPresentationModel: ObservableObject {
             transitionBusy = false
         }
         runtimeStatus = nil
+        if !registryBusy { discardFileReview() }
     }
 
     func refreshServerList() {
-        guard !registryBusy, let observation = registryObservation,
+        guard !registryBusy, fileReview == nil, let observation = registryObservation,
               let observationID = registryObservationID else { return }
         let requestID = UUID()
         registryRefreshID = requestID
         registryBusy = true
         registryMessage = "Checking for an owner-provided server-list result. The saved registry remains available offline."
-        let owner = dependencies.preparation
+        let dependencies = self.dependencies
         let expected = observation.savedID
         let clock = dependencies.clock
         let lifetime = lifetimeID
@@ -302,7 +345,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
             let result: Result<ProviderRegistryObservation, any Error>
             do {
                 let deadline = try MonotonicDeadline.after(nanoseconds: 60_000_000_000, using: clock)
-                result = .success(try await owner.refreshRegistry(expected: expected, deadline: deadline))
+                result = .success(try await dependencies.refreshRegistry(expected: expected, deadline: deadline))
             } catch {
                 result = .failure(error)
             }
@@ -323,7 +366,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
     }
 
     func stageRefreshedServerList() {
-        guard let observation = registryObservation,
+        guard fileReview == nil, let observation = registryObservation,
               let candidate = observation.lastGood,
               candidate.registryID == observation.savedID,
               !registryDraftStale else {
@@ -342,7 +385,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
     }
 
     func addRegistryEntry(name: String, endpointText: String) {
-        guard !registryBusy, let observation = registryObservation else { return }
+        guard !registryBusy, fileReview == nil, let observation = registryObservation else { return }
         do {
             let endpoint = try ProviderRegistryEndpoint(endpointText)
             let entry = try ProviderRegistryEntry.new(name: name, endpoint: endpoint)
@@ -367,7 +410,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
     func updateRegistryEntry(
         id: UUID, name: String, endpointText: String, isHidden: Bool
     ) {
-        guard !registryBusy, let index = registryDraft.firstIndex(where: { $0.id == id }) else { return }
+        guard !registryBusy, fileReview == nil, let index = registryDraft.firstIndex(where: { $0.id == id }) else { return }
         do {
             let endpoint = try ProviderRegistryEndpoint(endpointText)
             let replacement = try ProviderRegistryEntry(
@@ -517,7 +560,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
     }
 
     func discardRegistryEdits() {
-        guard !registryBusy, let observation = registryObservation else { return }
+        guard !registryBusy, fileReview == nil, let observation = registryObservation else { return }
         registryDraftBaseID = observation.savedID
         registryDraftID = UUID()
         registryBaseRows = observation.savedRows.entries
@@ -537,7 +580,13 @@ final class ProviderSettingsPresentationModel: ObservableObject {
             let saved = try await dependencies.configuration.snapshot(scope)
             guard !Task.isCancelled, isCurrent(lifetime), registryObservation?.savedID == saved.id,
                   saved.id == observed.savedID, let registry = saved.providerRegistry else { return nil }
-            let export = try ProviderSettings.ordinaryRegistryExport(registry)
+            let export: ProviderRegistryJSON
+            if let transfer = dependencies.registryTransfer {
+                export = try await transfer.ordinaryExport(expected: observed.savedID)
+                guard !Task.isCancelled, isCurrent(lifetime), registryObservation?.savedID == observed.savedID else { return nil }
+            } else {
+                export = try ProviderSettings.ordinaryRegistryExport(registry)
+            }
             registryMessage = nil
             return export
         } catch {
@@ -551,6 +600,81 @@ final class ProviderSettingsPresentationModel: ObservableObject {
 
     func reportRegistryFileExportFailure() {
         registryMessage = "The registry file could not be saved."
+    }
+
+    func reportRegistryFileImportFailure() {
+        registryMessage = "The selected registry file could not be opened."
+    }
+
+    func prepareFileReview(_ url: URL) {
+        guard canImportRegistry, let transfer = dependencies.registryTransfer, let observation = registryObservation else { return }
+        let lifetime = lifetimeID
+        registryBusy = true
+        Task { @MainActor in
+            defer { registryBusy = false }
+            do {
+                let review = try await transfer.prepareImport(url, expected: observation.savedID)
+                guard isCurrent(lifetime), registryObservation?.savedID == observation.savedID else {
+                    await transfer.discard(review)
+                    return
+                }
+                fileReview = review
+                registryMessage = nil
+            } catch {
+                if isCurrent(lifetime) { registryMessage = Self.message(for: error) }
+            }
+        }
+    }
+
+    func discardFileReview() {
+        guard !registryBusy, uncertainFilePlan == nil,
+              let review = fileReview, let transfer = dependencies.registryTransfer else { return }
+        fileReview = nil
+        registryBusy = true
+        Task { @MainActor in
+            await transfer.discard(review)
+            registryBusy = false
+        }
+    }
+
+    func saveFileReview() {
+        guard canSaveFileReview, let review = fileReview, let transfer = dependencies.registryTransfer else { return }
+        let lifetime = lifetimeID
+        registryBusy = true
+        Task { @MainActor in
+            defer { registryBusy = false }
+            do {
+                let plan: ChangePlan
+                if let uncertainFilePlan {
+                    plan = uncertainFilePlan
+                } else {
+                    plan = try await authorize(review.plan, dependencies: dependencies)
+                    guard isCurrent(lifetime), registryObservation?.savedID == review.plan.baseSnapshotID else {
+                        await transfer.discard(review)
+                        fileReview = nil
+                        return
+                    }
+                }
+                do {
+                    let saved = try await transfer.commit(plan, review: review)
+                    uncertainFilePlan = nil
+                    fileReview = nil
+                    if isCurrent(lifetime) {
+                        registryMessage = "Registry saved at revision \(saved.revision.rawValue). Provider activation is separate."
+                    }
+                } catch let failure as Failure where failure.code == .unknownOutcome || failure.code == .partialEffect {
+                    uncertainFilePlan = plan
+                    if isCurrent(lifetime) { registryMessage = "The save outcome is uncertain. Check the original save before importing another file." }
+                }
+            } catch {
+                if isCurrent(lifetime) {
+                    registryMessage = Self.message(for: error)
+                } else if uncertainFilePlan == nil {
+                    await transfer.discard(review)
+                    fileReview = nil
+                }
+            }
+        }
     }
 
     func saveRegistry() {
@@ -760,7 +884,8 @@ final class ProviderSettingsPresentationModel: ObservableObject {
     ) {
         guard selectionAuthorityIsCurrent(
             row, lifetime: presentationID, observationID: observationID, registryID: registryID
-        ), !editorRecoveryRequired else { return }
+        ), !editorRecoveryRequired, let scope = dependencies.providerScope,
+              let preparation = dependencies.preparation else { return }
         let selectionID = UUID()
         selectionRequestID = selectionID
         configurationObservationID = UUID()
@@ -797,8 +922,8 @@ final class ProviderSettingsPresentationModel: ObservableObject {
         Task { @MainActor [weak self] in
             let selection = AnisetteSelection.remote(rowID: row.id, providerID: row.bridgedProviderID)
             do {
-                let status = try await dependencies.preparation.providerStatus(
-                    for: dependencies.providerScope,
+                let status = try await preparation.providerStatus(
+                    for: scope,
                     selection: selection
                 )
                 guard let self, self.isCurrent(lifetime), self.selectionRequestID == selectionID,
@@ -808,7 +933,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
                 let expectedRegistryID = registryID
                 self.runtimeStatus = status
                 if let status {
-                    guard status.scope == dependencies.providerScope,
+                    guard status.scope == scope,
                           status.selection == selection,
                           status.registryID == expectedRegistryID,
                           status.endpointDigest == row.endpoint.digest else {
@@ -828,7 +953,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
             }
 
             do {
-                let storageScope = try dependencies.providerScope.protectedStorageScope()
+                let storageScope = try scope.protectedStorageScope()
                 let settingScope = try SettingScope(identity: storageScope, providerID: row.bridgedProviderID)
                 let snapshot = try await dependencies.configuration.snapshot(settingScope)
                 guard let self, self.isCurrent(lifetime), self.selectionRequestID == selectionID,
@@ -1280,7 +1405,8 @@ final class ProviderSettingsPresentationModel: ObservableObject {
               !editorRecoveryRequired,
               !editorObservationUnavailable,
               editorState?.isClosed == false,
-              case .account = dependencies.providerScope.owner else {
+              let scope = dependencies.providerScope, case .account = scope.owner,
+              let preparation = dependencies.preparation else {
             transitionMessage = "Save or reload the candidate and select an available saved provider before preview."
             return
         }
@@ -1300,12 +1426,12 @@ final class ProviderSettingsPresentationModel: ObservableObject {
                 }
             }
             do {
-                let status = try await dependencies.preparation.providerStatus(
-                    for: dependencies.providerScope, selection: selection
+                let status = try await preparation.providerStatus(
+                    for: scope, selection: selection
                 )
                 guard let self, self.isCurrent(lifetime), self.transitionRequestID == requestID else { return }
                 guard let status,
-                      status.scope == dependencies.providerScope,
+                      status.scope == scope,
                       status.selection == selection,
                       status.registryID == registryID,
                       status.endpointDigest == row.endpoint.digest,
@@ -1326,20 +1452,20 @@ final class ProviderSettingsPresentationModel: ObservableObject {
                 )
                 let intent = try ProviderTransitionIntent(
                     operation: operation,
-                    scope: dependencies.providerScope,
+                    scope: scope,
                     selection: selection,
                     settingsID: settingsID,
                     registryID: registryID,
                     generations: status.generations,
                     deadline: deadline
                 )
-                let preview = try await dependencies.preparation.previewTransition(intent)
+                let preview = try await preparation.previewTransition(intent)
                 guard self.isCurrent(lifetime), self.transitionRequestID == requestID,
                       self.registryObservation?.savedID == registryID,
                       self.editorBaseSnapshotID == settingsID,
                       self.selectedRowID == row.id,
                       preview.intent == intent,
-                      preview.status.scope == dependencies.providerScope,
+                      preview.status.scope == scope,
                       preview.status.selection == selection,
                       preview.status.registryID == registryID,
                       preview.status.endpointDigest == row.endpoint.digest,
@@ -1384,7 +1510,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
 
     private func submitProviderChange(_ preview: ProviderTransitionPreview, actionID: UUID) {
         guard !transitionBusy, transitionPreviewActionID == actionID,
-              transitionPreview == preview,
+              transitionPreview == preview, let owner = dependencies.preparation,
               transitionPreviewIsCurrent(preview) else {
             transitionMessage = "The M04 preview is no longer current or eligible. Preview the transition again."
             transitionPreview = nil
@@ -1398,7 +1524,6 @@ final class ProviderSettingsPresentationModel: ObservableObject {
         transitionMessage = "M04 owns consent, draining, activation and reconciliation."
         let requestID = UUID()
         transitionRequestID = requestID
-        let owner = dependencies.preparation
         Task { @MainActor [weak self] in
             defer {
                 if let self, self.transitionRequestID == requestID {
@@ -1495,7 +1620,7 @@ final class ProviderSettingsPresentationModel: ObservableObject {
         registrationID: UUID
     ) {
         guard isCurrent(expected), registryObservationID == registrationID,
-              value.savedID.scope == (try? Scope(installationID: dependencies.providerScope.installationID)),
+              value.savedID.scope == (try? Scope(installationID: dependencies.registryInstallation)),
               value.savedID.schemaVersion == SettingSchema.v1Version else {
             registryUnavailable = true
             registryMessage = "The M04 registry observation did not match this installation and schema."

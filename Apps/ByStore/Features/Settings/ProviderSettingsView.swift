@@ -13,6 +13,7 @@ struct ProviderSettingsView: View {
     @State private var newProviderEndpoint = ""
     @State private var registryExportTask: Task<Void, Never>?
     @State private var exportingRegistry = false
+    @State private var importingRegistry = false
     @State private var registryDocument: ProviderRegistryDocument?
     @State private var sharingRegistry: ProviderRegistryShare?
 
@@ -105,6 +106,9 @@ struct ProviderSettingsView: View {
                     .disabled(registryExportTask != nil || model.registryObservation == nil)
                 Button("Share registry") { prepareRegistryTransfer(sharing: true) }
                     .disabled(registryExportTask != nil || model.registryObservation == nil)
+                if model.canImportRegistry {
+                    Button("Import registry from Files") { importingRegistry = true }
+                }
                 if let message = model.registryMessage {
                     Text(message).font(.footnote).accessibilityIdentifier("provider-registry-status")
                 }
@@ -113,6 +117,20 @@ struct ProviderSettingsView: View {
                         .accessibilityIdentifier("provider-registry-unavailable")
                     Button("Reconnect registry observation") {
                         Task { await model.appear() }
+                    }
+                }
+            }
+
+            if let review = model.fileReview {
+                Section("Imported registry candidate") {
+                    ForEach(review.plan.providerRegistryCandidate?.entries ?? [], id: \.id) { row in
+                        Text(verbatim: row.name)
+                    }
+                    if model.uncertainFilePlan == nil {
+                        Button("Save imported registry", action: model.saveFileReview).disabled(!model.canSaveFileReview)
+                        Button("Discard import", role: .cancel, action: model.discardFileReview).disabled(model.registryBusy)
+                    } else {
+                        Button("Check original save", action: model.saveFileReview).disabled(!model.canSaveFileReview)
                     }
                 }
             }
@@ -138,7 +156,7 @@ struct ProviderSettingsView: View {
                         .accessibilityLabel("Select provider \(row.name)")
                         .accessibilityValue(model.selectedRowID == row.id ? "Selected" : "Not selected")
                         .accessibilityHint("Loads the M04 owner status and the scoped M02 configuration editor.")
-                        .disabled(model.registryBusy || model.editorBusy || model.transitionBusy)
+                        .disabled(!model.canSelectRuntimeProvider || model.registryBusy || model.editorBusy || model.transitionBusy)
                     }
                 }
                 if let status = model.runtimeStatus {
@@ -182,6 +200,14 @@ struct ProviderSettingsView: View {
             registryDocument = nil
             if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
                 model.reportRegistryFileExportFailure()
+            }
+        }
+        .fileImporter(isPresented: $importingRegistry, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url): model.prepareFileReview(url)
+            case .failure(let error) where (error as? CocoaError)?.code != .userCancelled:
+                model.reportRegistryFileImportFailure()
+            case .failure: break
             }
         }
         .sheet(item: $sharingRegistry) { transfer in

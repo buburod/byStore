@@ -10,14 +10,14 @@ struct SettingsView: View {
     @StateObject private var model: SettingsPresentation
     @State private var action: Task<Void, Never>?
     private let appearance: (() -> AppearanceSettingsView)?
-    private let providers: (() -> ProviderSettingsView)?
+    private let providers: (() -> ProviderSettingsRouteView)?
     private let deviceSetup: (() -> DeviceSetupView)?
     private let diagnostics: (() -> DiagnosticsView)?
     private let support: SupportFeedbackModel
 
     init(load: @escaping SettingsConfigurationLoader, scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?,
          decide: @escaping SettingsChangeDecision, appearance: (() -> AppearanceSettingsView)? = nil,
-         providers: (() -> ProviderSettingsView)? = nil, deviceSetup: (() -> DeviceSetupView)? = nil,
+         providers: (() -> ProviderSettingsRouteView)? = nil, deviceSetup: (() -> DeviceSetupView)? = nil,
          diagnostics: (() -> DiagnosticsView)? = nil, support: SupportFeedbackModel) {
         _model = StateObject(wrappedValue: SettingsPresentation(load: load, scene: scene, decide: decide))
         self.appearance = appearance

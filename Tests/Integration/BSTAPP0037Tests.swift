@@ -883,7 +883,7 @@ private final class CheckpointArtifactSource: ProtectedFileSourceAccess, @unchec
     }
 }
 
-private struct CheckpointGenerationOwners {
+struct CheckpointGenerationOwners {
     let accountID = AccountID(UUID())
     let deviceAuthorityID = UUID()
     let pair: PairingRecordRef
@@ -920,6 +920,11 @@ private struct CheckpointGenerationOwners {
         let committed = try await accounts.commit(plan, expectedRevision: binding.store.revision(for: scope, generations: generations),
             proposed: ConfigurationGenerationOwnerState(scope: scope, generations: generations, ownerRevision: 1))
         XCTAssertNotNil(committed.ownerCommit)
+        try await establishDevice(in: binding, clock: clock)
+    }
+
+    func establishDevice(in binding: PrivateStore.ApplicationBinding, clock: any MonotonicClock) async throws {
+        let deadline = try MonotonicDeadline.after(nanoseconds: 20_000_000_000, using: clock)
         let devices = repository(in: binding, clock: clock)
         let context = DeviceRequestContext(operation: .init(operationID: .init(UUID()), attemptID: .init(UUID())),
             scope: pair.scope, generations: pair.generations, deadline: deadline)

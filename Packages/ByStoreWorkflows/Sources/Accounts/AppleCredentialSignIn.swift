@@ -17,7 +17,8 @@ public actor AppleCredentialSignIn<Prepared: Sendable> {
     public typealias Publish = @Sendable (LoginInput, Prepared) async throws -> AccountSnapshot
     public typealias Discard = @Sendable (Prepared) async -> Void
 
-    private let anisette: any AnisettePort
+    private let acquire: @Sendable (AnisetteRequest) async throws -> AnisetteLease
+    private let releaseHeaders: @Sendable (AnisetteLease) async throws -> Void
     private let clock: any MonotonicClock
     private let current: Current
     private let authenticate: Authenticate
@@ -29,7 +30,26 @@ public actor AppleCredentialSignIn<Prepared: Sendable> {
     /// Discard relinquishes only the ephemeral preparation. M17 owns staged token reconciliation.
     public init(anisette: any AnisettePort, clock: any MonotonicClock, current: @escaping Current,
                 authenticate: @escaping Authenticate, publish: @escaping Publish, discard: @escaping Discard) {
-        self.anisette = anisette
+        self.init(acquire: { try await anisette.acquire($0) }, release: { try await anisette.release($0) },
+                  clock: clock, current: current, authenticate: authenticate, publish: publish, discard: discard)
+    }
+
+    /// Application composition can use the registered M04 preparation workflow directly.
+    /// A credential attempt has no authority to configure, reset or transfer provider state.
+    public init(anisette: AnisettePreparationWorkflow, clock: any MonotonicClock, current: @escaping Current,
+                authenticate: @escaping Authenticate, publish: @escaping Publish, discard: @escaping Discard) {
+        self.init(acquire: { try await anisette.acquire($0) }, release: { try await anisette.release($0) },
+                  clock: clock, current: current, authenticate: authenticate, publish: publish, discard: discard)
+    }
+
+    private init(
+        acquire: @escaping @Sendable (AnisetteRequest) async throws -> AnisetteLease,
+        release: @escaping @Sendable (AnisetteLease) async throws -> Void,
+        clock: any MonotonicClock, current: @escaping Current, authenticate: @escaping Authenticate,
+        publish: @escaping Publish, discard: @escaping Discard
+    ) {
+        self.acquire = acquire
+        self.releaseHeaders = release
         self.clock = clock
         self.current = current
         self.authenticate = authenticate
@@ -47,7 +67,7 @@ public actor AppleCredentialSignIn<Prepared: Sendable> {
         let provider = try await currentProvider(for: input)
         let request = try AnisetteRequest(operation: input.operation, scope: provider,
             purpose: AnisettePurpose(rawValue: "apple-credential-sign-in"), deadline: input.deadline)
-        let lease = try await read(input) { try await anisette.acquire(request) }
+        let lease = try await read(input) { try await acquire(request) }
         guard lease.operation == request.operation, lease.scope == provider, lease.purpose == request.purpose,
               lease.deadline == request.deadline else {
             // A foreign lease is never ours to release.
@@ -133,7 +153,7 @@ public actor AppleCredentialSignIn<Prepared: Sendable> {
 
     private func releaseFailure(_ lease: AnisetteLease, input: LoginInput) async -> Failure? {
         do {
-            try await anisette.release(lease)
+            try await releaseHeaders(lease)
             return nil
         } catch let problem as Failure {
             return problem

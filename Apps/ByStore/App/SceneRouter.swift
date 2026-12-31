@@ -482,13 +482,19 @@ actor SceneDecisionBroker: DecisionPort, SceneDecisionBrokerPort {
         try await requestScopedScreen(request, scene: scene, validity: validity)
     }
 
-    private func requestScopedScreen(_ request: DecisionRequest, catalog: CatalogDecisionDisclosure? = nil,
+    func requestProviderConsent(_ prompt: ProviderConsentPrompt, scene: IdentityDecisionScene,
+                                validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
+        try await requestScopedScreen(prompt.request, provider: prompt.disclosure, scene: scene, validity: validity)
+    }
+
+    private func requestScopedScreen(_ request: DecisionRequest, provider: RemoteProviderDisclosure? = nil,
+                                     catalog: CatalogDecisionDisclosure? = nil,
                                      installed: InstalledOperationDisclosure? = nil, deepLink: DeepLinkInstallDisclosure? = nil,
                                      backup: BackupDecisionDisclosure? = nil, developerTools: DeveloperToolsDisclosure? = nil,
                                      scene: IdentityDecisionScene,
                                      validity: IdentityDecisionValidity) async throws -> DecisionAnswer {
         let fence = SceneDecisionFence(scene: scene, validity: validity)
-        let answer = try await self.request(request, disclosure: nil, catalogDisclosure: catalog,
+        let answer = try await self.request(request, disclosure: provider, catalogDisclosure: catalog,
             installedDisclosure: installed, deepLinkDisclosure: deepLink, backupDisclosure: backup,
             developerToolsDisclosure: developerTools, fence: fence, interaction: .foreground)
         guard !Task.isCancelled, isCurrent(fence) else {
@@ -1507,7 +1513,7 @@ final class SceneRouter: ObservableObject {
 /// MainActor UI renders fixed choices and the owner-supplied typed provider disclosure.
 typealias ScopedAccountScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
-) -> AccountView
+) -> RemoteAccountRouteView
 
 typealias ScopedIdentityScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
@@ -1541,7 +1547,7 @@ typealias ScopedDeveloperToolsScreen = @MainActor (
 
 typealias ScopedProviderSettingsScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?
-) -> ProviderSettingsView
+) -> ProviderSettingsRouteView
 
 typealias ScopedDiagnosticsScreen = @MainActor (
     _ scene: @escaping @MainActor @Sendable () -> IdentityDecisionScene?

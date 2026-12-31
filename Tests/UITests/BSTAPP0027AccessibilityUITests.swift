@@ -14,9 +14,14 @@ final class BSTAPP0027AccessibilityUITests: XCTestCase {
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
 
-        let editor = app.descendants(matching: .any)["settings-provider-editors-unavailable"].firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["settings-provider-editors"].exists)
+        reveal("settings-provider-editors", in: app).tap()
+        let unavailable = app.staticTexts["Provider settings are unavailable."]
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Export registry to Files"].exists)
+        XCTAssertFalse(app.buttons["Import registry from Files"].exists)
+        XCTAssertFalse(app.staticTexts["provider-runtime-availability"].exists)
+        app.navigationBars.buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
 
         let compatibility = reveal("settings-compatibility-SET-037", in: app)
         XCTAssertTrue(compatibility.label.contains("Free-Account App ID Deletion"))

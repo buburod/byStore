@@ -1,5 +1,5 @@
 import ByStoreDomain
-@testable import ByStoreInfrastructure
+@_spi(RemoteAccountComposition) @testable import ByStoreInfrastructure
 import ByStoreWorkflows
 import Foundation
 import Security
@@ -309,7 +309,7 @@ final class BSTACC0003Tests: XCTestCase {
     }
 }
 
-private struct SignInFixture: Sendable {
+struct SignInFixture: Sendable {
     let gsa: GSAFixture
     let root: URL
     let input: LoginInput
@@ -321,11 +321,12 @@ private struct SignInFixture: Sendable {
     let provider: SignInProvider
     let keychain: SignInKeychain
 
-    init(mode: SignInExchange.Mode, providerMode: SignInProvider.Mode) throws {
+    init(mode: SignInExchange.Mode, providerMode: SignInProvider.Mode,
+         schemaVersion: UInt32 = PrivateStore.ownerContinuityWriterSchemaVersion, root: URL? = nil) throws {
         let gsa = try GSAFixture()
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("BSTACC0003-\(UUID().uuidString)")
+        let root = root ?? FileManager.default.temporaryDirectory.appendingPathComponent("BSTACC0003-\(UUID().uuidString)")
         let schema = try StoreSchema(id: StoreSchemaID(rawValue: UUID()),
-            version: PrivateStore.ownerContinuityWriterSchemaVersion, minimumReadableVersion: 1)
+            version: schemaVersion, minimumReadableVersion: 1)
         let store = PrivateStore(rootURL: root, installationID: gsa.input.scope.installationID, clock: gsa.clock)
         try self.init(gsa: gsa, input: gsa.input, root: root, schema: schema, store: store,
             owner: AccountsRepository(store: store, schema: schema, clock: gsa.clock), keychain: SignInKeychain(),
@@ -400,12 +401,12 @@ private struct SignInFixture: Sendable {
     }
 }
 
-private actor SignInEvents {
+actor SignInEvents {
     var names: [String] = []
     func append(_ name: String) { names.append(name) }
 }
 
-private actor SignInProvider: AnisettePort {
+actor SignInProvider: AnisettePort {
     enum Mode: Equatable, Sendable { case ready, cancel, expire, changeOnRelease, acquireUncertain, releaseUncertain }
     nonisolated let initial: ProviderScope
     private(set) var scope: ProviderScope
@@ -461,10 +462,10 @@ private actor SignInProvider: AnisettePort {
     }
 }
 
-private final class SignInExchange: AppleCredentialExchange, VaultSecretInputAccess, @unchecked Sendable {
+final class SignInExchange: AppleCredentialExchange, VaultSecretInputAccess, @unchecked Sendable {
     enum Mode: Equatable, Sendable {
         case transportFailure, rejectedResponse
-        case accepted, denied, badProof, repair, otherRealm, foreignToken, provisioningFailure, otherDSID
+        case accepted, denied, badProof, challenge, repair, otherRealm, foreignToken, provisioningFailure, otherDSID
     }
 
     let reply: AppleAuthenticationAdapter.Reply
@@ -523,6 +524,12 @@ private final class SignInExchange: AppleCredentialExchange, VaultSecretInputAcc
             return .interactionRequired(try AccountChallengeProgress(operation: input.operation,
                 scope: input.scope, revision: 1, progress: .repairRequired(repair)))
         }
+        if mode == .challenge {
+            let challenge = try ChallengeID(rawValue: UUID(), operation: input.operation, scope: input.scope,
+                kind: .twoFactor, permittedMethods: [.pushedCode], deadline: input.deadline)
+            return .interactionRequired(try AccountChallengeProgress(operation: input.operation,
+                scope: input.scope, revision: 1, progress: .waiting(challenge)))
+        }
         return .authenticated(reply)
     }
 
@@ -554,7 +561,7 @@ private final class SignInExchange: AppleCredentialExchange, VaultSecretInputAcc
     }
 }
 
-private final class SignInKeychain: ScopedVaultKeychainClient, @unchecked Sendable {
+final class SignInKeychain: ScopedVaultKeychainClient, @unchecked Sendable {
     let policy = ScopedVaultKeychainPolicy(serviceIdentifier: "org.bystore.tests.BSTACC0003")
     private let lock = NSLock()
     private var items: [String: ScopedVaultKeychainRecord] = [:]
@@ -564,6 +571,7 @@ private final class SignInKeychain: ScopedVaultKeychainClient, @unchecked Sendab
     var count: Int { lock.withLock { items.count } }
     func denyInsertion() { lock.withLock { denied = true } }
     func interruptReadbackAfterInsertion() { lock.withLock { uncertainInsertion = true } }
+    func launchPresenceStatus() -> OSStatus { count == 0 ? errSecItemNotFound : errSecSuccess }
 
     func add(account: String, metadata: Data, secret: UnsafeRawBufferPointer) -> ScopedVaultKeychainAddResult {
         lock.withLock {
