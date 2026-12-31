@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		208868138792041B33618A87 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = B285F5455B93A9024C94B031 /* ZIPFoundation */; };
 		1B8F3EC395E95824F7A55F5B /* BSTART0008Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40B170938DC7E3706ACB9D9 /* BSTART0008Tests.swift */; };
 		1DF2F47D44F0D738FB71CB05 /* BSTART0002Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74AC47C8FB76D08E79F5E714 /* BSTART0002Tests.swift */; };
 		A03000000000000000000001 /* ProductIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03000000000000000000011 /* ProductIdentity.swift */; };
@@ -488,7 +487,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				208868138792041B33618A87 /* ZIPFoundation in Frameworks */,
 				2EBBB645FFCCEE92D4145D1A /* Foundation.framework in Frameworks */,
 				35F368F7C0B0C09AE9562AF4 /* ByStoreDomain in Frameworks */,
 				571E02B6BE5D24B9B9EBAA17 /* ByStoreWorkflows in Frameworks */,
@@ -899,7 +897,6 @@
 			);
 			name = ByStoreIntegrationTests;
 			packageProductDependencies = (
-				B285F5455B93A9024C94B031 /* ZIPFoundation */,
 				554CCA9010746B07D6D8D0E3 /* ByStoreDomain */,
 				AF0A5B3CE77177FF9732A31B /* ByStoreWorkflows */,
 				A249829E4AEADB765BFBB1DB /* ByStoreInfrastructure */,
@@ -1034,7 +1031,6 @@
 			mainGroup = 8787F8BFC0A2A4460226C240;
 			minimizedProjectReferenceProxies = 0;
 			packageReferences = (
-				1F8929D1629C864140166859 /* XCLocalSwiftPackageReference "ZIPFoundation" */,
 				F6C060061A4779C524DF5AE3 /* XCLocalSwiftPackageReference "ByStoreDomain" */,
 				DEEE6312EE209E1FF603988C /* XCLocalSwiftPackageReference "ByStoreWorkflows" */,
 				12274328743D7C4E7050D0A9 /* XCLocalSwiftPackageReference "ByStoreInfrastructure" */,
@@ -1764,7 +1760,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		1F8929D1629C864140166859 /* XCLocalSwiftPackageReference "ZIPFoundation" */ = {isa = XCLocalSwiftPackageReference; relativePath = Dependencies/ZIPFoundation; };
 		12274328743D7C4E7050D0A9 /* XCLocalSwiftPackageReference "ByStoreInfrastructure" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/ByStoreInfrastructure;
@@ -1784,7 +1779,6 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		B285F5455B93A9024C94B031 /* ZIPFoundation */ = {isa = XCSwiftPackageProductDependency; package = 1F8929D1629C864140166859 /* XCLocalSwiftPackageReference "ZIPFoundation" */; productName = ZIPFoundation; };
 		06D350FB4F743FB077ABED7C /* ByStoreWidgetShared */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 6441EF17C6572A42ABA5B18B /* XCLocalSwiftPackageReference "ByStoreWidgetShared" */;

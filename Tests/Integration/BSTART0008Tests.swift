@@ -5,7 +5,6 @@ import CryptoKit
 import Darwin
 import Foundation
 import XCTest
-import ZIPFoundation
 
 @MainActor
 final class BSTART0008Tests: XCTestCase {
@@ -64,12 +63,19 @@ final class BSTART0008Tests: XCTestCase {
             expected: rig.revision())
         XCTAssertEqual(lease.artifact.id.kind.rawValue, "app-directory")
         let retained = try await rig.original(lease)
-        let tree = try Archive(data: retained, accessMode: .read)
-        XCTAssertEqual(tree["Payload/Demo.app/Alias"]?.type, .symlink)
-        let entry = try XCTUnwrap(tree["Payload/Demo.app/Demo"])
-        var actual = Data()
-        _ = try tree.extract(entry) { actual.append($0) }
-        XCTAssertEqual(actual, resource)
+        let readback = try ArchiveIsolationFixture()
+        defer { readback.fixture.cleanup() }
+        let source = try await readback.protect(retained)
+        let boundary = try BundleRelativePath(rawValue: "Payload/Demo.app")
+        let stage = try await readback.adapter.extract(source.lease, for: source.job, authorization: source.authorization,
+                                                       policy: ArchivePolicy(), linkBoundary: boundary)
+        try await readback.adapter.withStage(stage, authorization: source.stageAuthorization) { directory in
+            let extracted = directory.appendingPathComponent("Payload/Demo.app", isDirectory: true)
+            let alias = extracted.appendingPathComponent("Alias")
+            XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: alias.path), "Demo")
+            XCTAssertEqual(try Data(contentsOf: extracted.appendingPathComponent("Demo")), resource)
+        }
+        try await readback.adapter.release(stage, authorization: source.stageAuthorization)
         XCTAssertEqual(rig.grant.counts, [1, 1])
         try rig.checkTransientStagesAreEmpty()
     }
@@ -398,13 +404,10 @@ private func plist() throws -> Data {
 }
 
 private func makeIPA(executable: String = "inert fixture file") throws -> Data {
-    let archive = try Archive(accessMode: .create)
-    for (name, data) in [("Info.plist", try plist()), ("Demo", Data(executable.utf8))] {
-        try archive.addEntry(with: "Payload/Demo.app/" + name, type: .file, uncompressedSize: Int64(data.count)) {
-            offset, length in data.subdata(in: Int(offset)..<(Int(offset) + length))
-        }
-    }
-    return try XCTUnwrap(archive.data)
+    let files = [("Info.plist", try plist()), ("Demo", Data(executable.utf8))]
+    return TestZIP.make(files.map { name, bytes in
+        TestZIPMember("Payload/Demo.app/" + name, plain: bytes, compressed: bytes, mode: 0o100644, method: 0)
+    })
 }
 
 private final class FixtureBytes: @unchecked Sendable {

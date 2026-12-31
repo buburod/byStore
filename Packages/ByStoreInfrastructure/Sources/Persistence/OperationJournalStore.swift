@@ -45,6 +45,16 @@ public actor OperationJournalStore {
         appInstallation: AppInstallationPublication? = nil,
         appRecovery: AppRecoveryPublication? = nil
     ) async throws -> JournalReceipt {
+        if let recovery, !PrivateStore.supportsRecoveryProtocol(schema.version) {
+            switch (recovery.operationResources, recovery.eventResources) {
+            case (.unchanged, .notApplicable), (.unchanged, .preserve):
+                break
+            default:
+                // A legacy writer cannot reopen recovery binding or consumer rows.
+                throw JournalInfrastructureFailure.make(.unavailable, operationID: command.operationID,
+                                                        scope: Self.scope(of: command))
+            }
+        }
         do {
             let readiness = try await store.open(schema)
             let receipt: JournalReceipt

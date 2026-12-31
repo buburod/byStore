@@ -2,7 +2,7 @@
 @_spi(PrivateStore) import ByStoreInfrastructure
 import Foundation
 import XCTest
-import ZIPFoundation
+import zlib
 
 @MainActor
 final class BSTART0002Tests: XCTestCase {
@@ -476,7 +476,9 @@ enum TestZIP {
             let offset = UInt64(output.count)
             let size = member.expandedOverride ?? UInt64(member.plain.count)
             let compressed = UInt64(member.compressed.count)
-            let crc = member.plain.crc32(checksum: 0)
+            let crc = member.plain.withUnsafeBytes { bytes in
+                UInt32(zlib.crc32(0, bytes.bindMemory(to: UInt8.self).baseAddress, UInt32(bytes.count)))
+            }
             output.le(UInt32(0x0403_4B50)); output.le(version); output.le(flags); output.le(member.method)
             output.le(UInt32(0)); output.le(descriptor ? UInt32.zero : crc)
             output.le(zip64 ? UInt32.max : descriptor ? UInt32.zero : UInt32(compressed))
