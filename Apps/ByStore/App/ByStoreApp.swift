@@ -54,11 +54,16 @@ struct ByStoreApp: App {
             let os = try CatalogOSVersion("\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
             return try await startup.catalogForPresentation(operatingSystem: os)
         }
+        let ingress: @Sendable () async throws -> ArtifactIngressComposition = {
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            let os = try CatalogOSVersion("\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
+            return try await startup.artifactIngressForPresentation(operatingSystem: os)
+        }
         let broker = decisionBroker
         let decide: CatalogDecisionRequest = { request, disclosure, scene, validity in
             try await broker.requestCatalog(request, disclosure: disclosure, scene: scene, validity: validity)
         }
-        return { scene in CatalogRouteView(load: load, decide: decide, scene: scene) }
+        return { scene in CatalogRouteView(load: load, loadIngress: ingress, decide: decide, scene: scene) }
     }
 
     private var applicationScene: some View {

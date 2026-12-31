@@ -553,6 +553,15 @@ public actor ArtifactsRepository: ConfigurationArtifactReader, ConfigurationRete
 }
 
 extension ArtifactsRepository {
+    /// The scoped writer revision used by the original acquisition adapter.
+    @_spi(PrivateStore)
+    public func acquisitionRevision(for input: AcquisitionSpec) async throws -> StoreRevision {
+        try check(input.deadline, scope: input.scope)
+        let revision = try await store.revision(for: input.scope, generations: input.generations)
+        try check(input.deadline, scope: input.scope)
+        return revision
+    }
+
     /// Commits a new cache entry or returns the already owned original for the exact bytes.
     /// On reuse the separate candidate remains with its acquisition operation.
     @_spi(PrivateStore)

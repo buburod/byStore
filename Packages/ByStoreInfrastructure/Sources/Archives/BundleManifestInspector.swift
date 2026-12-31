@@ -19,7 +19,23 @@ public actor BundleManifestInspector {
 
     public func inspect(_ original: OriginalPayloadLease, policy: ArchivePolicy) async throws -> BundleMetadata {
         try await inspectArchive(original, policy: policy) { inventory, root, input, check in
-            try inventory.metadata(at: root, input: input, policy: policy, check: check)
+            try inventory.metadata(at: root, input: input, policy: policy, inspectPermissions: false, check: check).metadata
+        }
+    }
+
+    @_spi(PrivateStore)
+    public struct TargetPermissionMetadata: Sendable {
+        public let path: BundleRelativePath
+        public let entitlements: ProvisioningEntitlements
+        public let usageKeys: Set<CatalogText>
+    }
+
+    /// The metadata and permission keys are observed in the same confined, privately borrowed image.
+    @_spi(PrivateStore)
+    public func inspectForReview(_ original: OriginalPayloadLease, policy: ArchivePolicy) async throws
+        -> (metadata: BundleMetadata, permissions: [TargetPermissionMetadata]) {
+        try await inspectArchive(original, policy: policy) { inventory, root, input, check in
+            try inventory.metadata(at: root, input: input, policy: policy, inspectPermissions: true, check: check)
         }
     }
 
@@ -170,7 +186,9 @@ private struct InspectionInventory: Sendable {
         return nil
     }
 
-    func metadata(at root: URL, input: ArtifactLease, policy: ArchivePolicy, check: () throws -> Void) throws -> BundleMetadata {
+    func metadata(at root: URL, input: ArtifactLease, policy: ArchivePolicy, inspectPermissions: Bool,
+                  check: () throws -> Void) throws
+        -> (metadata: BundleMetadata, permissions: [BundleManifestInspector.TargetPermissionMetadata]) {
         let descriptor = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard descriptor >= 0 else { throw InspectionReadError.changed }
         defer { _ = close(descriptor) }
@@ -182,7 +200,7 @@ private struct InspectionInventory: Sendable {
             var data = Data()
             let size = regular[location.resource] ?? 0
             try readFile(location.resource, in: descriptor, size: size, policy: policy, check: check) { data.append($0) }
-            let fields = try BundleFields(data, location: location.executableParent)
+            let fields = try BundleFields(data, location: location.executableParent, inspectPermissions: inspectPermissions)
             guard regular[fields.executable].map({ $0 > 0 }) ?? false else { throw InspectionReadError.malformed }
             declared[target] = fields
             guard executableFiles.insert(fields.executable).inserted else { throw InspectionReadError.malformed }
@@ -200,6 +218,7 @@ private struct InspectionInventory: Sendable {
             resources[target, default: []].append(try ManifestResource(path: pathValue, digest: digest, byteCount: UInt64(size)))
         }
         var targets: [ManifestTarget] = []
+        var permissions: [BundleManifestInspector.TargetPermissionMetadata] = []
         for target in declared.keys.sorted() {
             try check()
             guard let fields = declared[target], let size = regular[fields.executable] else { throw InspectionReadError.malformed }
@@ -209,6 +228,13 @@ private struct InspectionInventory: Sendable {
             let related = resources[target, default: []]
             let appBytes = related.reduce(UInt64(size)) { $0 + $1.byteCount }
             let digest = try digestFile(fields.executable, in: descriptor, size: size, policy: policy, check: check)
+            if inspectPermissions, kind != .nestedCode {
+                let entitlements = try readExecutableEntitlements(fields.executable, in: descriptor,
+                    size: size, expected: digest, policy: policy, check: check)
+                permissions.append(.init(path: try BundleRelativePath(rawValue: target), entitlements: entitlements,
+                                         usageKeys: fields.usageKeys))
+            }
+
             targets.append(try ManifestTarget(path: .init(rawValue: target), kind: kind, parentPath: parent,
                 originalBundleID: fields.id, executablePath: .init(rawValue: fields.executable), executableDigest: digest,
                 infoPlistDigest: fields.digest, resources: related, byteCount: appBytes))
@@ -219,7 +245,7 @@ private struct InspectionInventory: Sendable {
         let manifest = try BundleManifest(id: id, artifactID: input.artifact.id, revision: 1,
             originalMainBundleID: fields.id, targets: targets, platform: platform,
             minimumOSVersion: fields.minimumOSVersion, expandedByteCount: expanded)
-        return try BundleMetadata(manifest: manifest, version: fields.version, build: fields.build)
+        return (try BundleMetadata(manifest: manifest, version: fields.version, build: fields.build), permissions)
     }
 
     private func enclosingTarget(_ path: String) -> String? {
@@ -240,6 +266,137 @@ private struct InspectionInventory: Sendable {
 
     private func readFile(_ path: String, in root: Int32, size: Int, policy: ArchivePolicy,
                           check: () throws -> Void, consume: (Data) throws -> Void) throws {
+        try withRegularFile(path, in: root, size: size, check: check) { input in
+            var position = 0
+            while position < size {
+                try check()
+                var chunk = Data(count: min(size - position, Int(policy.streamingBufferBytes)))
+                let count = chunk.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+                    Darwin.read(input, bytes.baseAddress, bytes.count)
+                }
+                if count < 0, errno == EINTR { continue }
+                guard count > 0 else { throw InspectionReadError.changed }
+                try consume(chunk.prefix(count))
+                position += count
+            }
+        }
+    }
+
+    private func readExecutableEntitlements(_ path: String, in root: Int32, size: Int, expected: ByStoreDomain.SHA256Digest,
+                                            policy: ArchivePolicy, check: () throws -> Void) throws -> ProvisioningEntitlements {
+        try withRegularFile(path, in: root, size: size, check: check) { input in
+            guard size > 0, let mapped = mmap(nil, size, PROT_READ, MAP_PRIVATE, input, 0), mapped != MAP_FAILED else {
+                throw InspectionReadError.changed
+            }
+            defer { _ = munmap(mapped, size) }
+            let bytes = Data(bytesNoCopy: mapped, count: size, deallocator: .none)
+            var hash = SHA256()
+            for start in stride(from: 0, to: size, by: Int(policy.streamingBufferBytes)) {
+                try check()
+                hash.update(data: bytes[start..<min(start + Int(policy.streamingBufferBytes), size)])
+            }
+            guard Data(hash.finalize()) == expected.bytes else { throw InspectionReadError.changed }
+            let slices = try SignedExecutable.sliceRanges(bytes, check: check)
+            var observed: ProvisioningEntitlements?
+            for slice in slices {
+                try check()
+                let declared: ProvisioningEntitlements
+                if let signature = try Self.originalSignature(bytes, slice: slice, check: check) {
+                    guard signature.count <= Int(policy.streamingBufferBytes) else { throw InspectionReadError.malformed }
+                    declared = try Self.declaredEntitlements(Data(bytes[signature]), check: check)
+                } else {
+                    declared = try ProvisioningEntitlements(entries: [])
+                }
+                guard observed.map({ $0 == declared }) ?? true else { throw InspectionReadError.malformed }
+                observed = declared
+            }
+            guard let observed else { throw InspectionReadError.malformed }
+            return observed
+        }
+    }
+
+    /// Locates a signature for observation only. The stricter signed-output verifier is
+    /// separate. No inferred executable trust or platform authorization is returned here.
+    private static func originalSignature(_ file: Data, slice: Range<Int>, check: () throws -> Void) throws -> Range<Int>? {
+        let header = try SignatureBytes(file, range: slice)
+        let little: Bool
+        let headerSize: Int
+        switch try header.word(0) {
+        case 0xcffa_edfe: little = true; headerSize = 32
+        case 0xcefa_edfe: little = true; headerSize = 28
+        case 0xfeed_facf: little = false; headerSize = 32
+        case 0xfeed_face: little = false; headerSize = 28
+        default: throw InspectionReadError.malformed
+        }
+        let image = try SignatureBytes(file, range: slice, little: little)
+        let count = try image.integer(16)
+        let size = try image.integer(20)
+        guard headerSize <= image.count, size <= image.count - headerSize, count <= size / 8 else {
+            throw InspectionReadError.malformed
+        }
+        let end = headerSize + size
+        var position = headerSize
+        var signature: Range<Int>?
+        for _ in 0..<count {
+            try check()
+            guard position <= end - 8 else { throw InspectionReadError.malformed }
+            let command = try image.word(position)
+            let width = try image.integer(position + 4)
+            guard width >= 8, width.isMultiple(of: 4), width <= end - position else { throw InspectionReadError.malformed }
+            if command == 0x1d {
+                guard width == 16, signature == nil else { throw InspectionReadError.malformed }
+                let offset = try image.integer(position + 8)
+                let length = try image.integer(position + 12)
+                guard length >= 12, offset >= end else { throw InspectionReadError.malformed }
+                let relative = try image.boundedRange(offset, length)
+                signature = (slice.lowerBound + relative.lowerBound)..<(slice.lowerBound + relative.upperBound)
+            }
+            position += width
+        }
+        guard position == end else { throw InspectionReadError.malformed }
+        return signature
+    }
+
+    private static func declaredEntitlements(_ signature: Data, check: () throws -> Void) throws -> ProvisioningEntitlements {
+        let data = try SignatureBytes(signature)
+        let length = try data.integer(4)
+        let count = try data.integer(8)
+        guard try data.word(0) == 0xfade0cc0, (12...data.count).contains(length),
+              count <= (length - 12) / 8 else { throw InspectionReadError.malformed }
+        var xml: Data?
+        var der: Data?
+        for index in 0..<count {
+            try check()
+            let slot = try data.integer(12 + index * 8)
+            guard slot == 5 || slot == 7 else { continue }
+            let offset = try data.integer(16 + index * 8)
+            guard offset >= 12 + count * 8, offset <= length - 8 else { throw InspectionReadError.malformed }
+            let size = try data.integer(offset + 4)
+            let limit = ProvisioningEntitlements.maximumEncodedBytes * (slot == 5 ? 4 : 2)
+            guard size > 8, size <= limit, size <= length - offset,
+                  try data.word(offset) == (slot == 5 ? 0xfade7171 : 0xfade7172) else {
+                throw InspectionReadError.malformed
+            }
+            let blob = try data.data(offset..<(offset + size))
+            if slot == 5 {
+                guard xml == nil else { throw InspectionReadError.malformed }
+                xml = blob
+            } else {
+                guard der == nil else { throw InspectionReadError.malformed }
+                der = blob
+            }
+        }
+        let decodedDER = try der.map(SignedPolicyAssertions.readDEREntitlements)
+        if let xml {
+            let decodedXML = try decodedEntitlementPlist(Data(xml.dropFirst(8)))
+            guard decodedDER.map({ $0 == decodedXML }) ?? true else { throw InspectionReadError.malformed }
+            return decodedXML
+        }
+        return try decodedDER ?? ProvisioningEntitlements(entries: [])
+    }
+
+    private func withRegularFile<Result>(_ path: String, in root: Int32, size: Int, check: () throws -> Void,
+                                         read: (Int32) throws -> Result) throws -> Result {
         let components = path.split(separator: "/")
         var parent = dup(root)
         guard parent >= 0, let name = components.last else { throw InspectionReadError.changed }
@@ -258,18 +415,7 @@ private struct InspectionInventory: Sendable {
         guard fstat(input, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size == size, info.st_nlink == 1 else {
             throw InspectionReadError.changed
         }
-        var position = 0
-        while position < size {
-            try check()
-            var chunk = Data(count: min(size - position, Int(policy.streamingBufferBytes)))
-            let count = chunk.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
-                Darwin.read(input, bytes.baseAddress, bytes.count)
-            }
-            if count < 0, errno == EINTR { continue }
-            guard count > 0 else { throw InspectionReadError.changed }
-            try consume(chunk.prefix(count))
-            position += count
-        }
+        let result = try read(input)
         var final = stat()
         guard fstat(input, &final) == 0, final.st_size == info.st_size,
               final.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec,
@@ -278,6 +424,7 @@ private struct InspectionInventory: Sendable {
               final.st_ctimespec.tv_nsec == info.st_ctimespec.tv_nsec else {
             throw InspectionReadError.changed
         }
+        return result
     }
 }
 
@@ -289,8 +436,9 @@ private struct BundleFields {
     let build: ReleaseBuild
     let minimumOSVersion: String?
     private let platforms: [String]
+    let usageKeys: Set<CatalogText>
 
-    init(_ data: Data, location: String) throws {
+    init(_ data: Data, location: String, inspectPermissions: Bool) throws {
         guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let identifier = plist["CFBundleIdentifier"] as? String, let filename = plist["CFBundleExecutable"] as? String,
               !filename.contains("/") else { throw InspectionReadError.malformed }
@@ -302,6 +450,12 @@ private struct BundleFields {
             }
             return string
         }
+        let keys = inspectPermissions ? plist.keys.filter { key in
+            guard let range = key.range(of: "UsageDescription"), range.lowerBound != key.startIndex else { return false }
+            return key[..<range.lowerBound] != "NS"
+        } : []
+        guard keys.count <= SourceApplication.maximumPermissions else { throw InspectionReadError.malformed }
+        usageKeys = Set(try keys.map { try CatalogText($0, maximumUTF8Count: 512) })
         id = .init(identifier)
         digest = try ByStoreDomain.SHA256Digest(bytes: Data(SHA256.hash(data: data)))
         executable = try BundleRelativePath(rawValue: location + "/" + filename).rawValue
@@ -355,7 +509,8 @@ extension BundleManifestInspector {
         executable: InspectExecutable? = nil, admitPreview: @escaping AdmitPreview = { _, _ in false }
     ) async throws -> BundleDiagnosticReading {
         try await inspectArchive(original, policy: policy) { inventory, root, input, check in
-            let metadata = try inventory.metadata(at: root, input: input, policy: policy, check: check)
+            let metadata = try inventory.metadata(at: root, input: input, policy: policy,
+                                                  inspectPermissions: false, check: check).metadata
             return try inventory.diagnosticResource(selection, metadata: metadata, at: root, input: input,
                 policy: policy, executable: executable, admitPreview: admitPreview, check: check)
         }
@@ -507,11 +662,7 @@ private struct ResourceProjection {
                 guard xml.count <= ProvisioningEntitlements.maximumEncodedBytes * 4 else {
                     throw InspectionReadError.malformed
                 }
-                let plist = try dictionary(Data(xml.dropFirst(8)))
-                guard plist.count <= ProvisioningEntitlements.maximumEntries else { throw InspectionReadError.malformed }
-                entries = try plist.map { key, value in
-                    try ProvisioningEntitlement(key: key, value: entitlementValue(value))
-                }
+                entries = try decodedEntitlementPlist(Data(xml.dropFirst(8))).entries
             } else {
                 entries = []
             }
@@ -551,16 +702,25 @@ private struct ResourceProjection {
         }
         return plist
     }
+}
 
-    private func entitlementValue(_ value: Any) throws -> ProvisioningEntitlementValue {
-        if let string = value as? String { return .string(string) }
-        if let list = value as? [String] { return .strings(list) }
-        if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() { return .boolean(number.boolValue) }
-            if !["f", "d"].contains(String(cString: number.objCType)), let integer = number as? Int64 {
-                return .integer(integer)
-            }
-        }
-        throw InspectionReadError.malformed
+private func decodedEntitlementPlist(_ data: Data) throws -> ProvisioningEntitlements {
+    guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+          plist.count <= ProvisioningEntitlements.maximumEntries else { throw InspectionReadError.malformed }
+    let entries = try plist.map { key, value in
+        try ProvisioningEntitlement(key: key, value: entitlementValue(value))
     }
+    return try ProvisioningEntitlements(entries: entries)
+}
+
+private func entitlementValue(_ value: Any) throws -> ProvisioningEntitlementValue {
+    if let string = value as? String { return .string(string) }
+    if let list = value as? [String] { return .strings(list) }
+    if let number = value as? NSNumber {
+        if CFGetTypeID(number) == CFBooleanGetTypeID() { return .boolean(number.boolValue) }
+        if !["f", "d"].contains(String(cString: number.objCType)), let integer = number as? Int64 {
+            return .integer(integer)
+        }
+    }
+    throw InspectionReadError.malformed
 }

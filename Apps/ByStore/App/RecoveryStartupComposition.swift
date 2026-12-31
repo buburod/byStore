@@ -21,9 +21,7 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
 
     init(clock: any MonotonicClock, makeStore: @escaping @Sendable () throws -> PrivateStore.ApplicationBinding,
          makeVault: @escaping @Sendable (any MonotonicClock) throws -> ScopedVault = { try ScopedVault(clock: $0) },
-         makeFiles: @escaping @Sendable (InstallationID, any MonotonicClock) -> ProtectedFileStore = {
-             ProtectedFileStore(installationID: $0, clock: $1)
-         },
+         makeFiles: (@Sendable (InstallationID, any MonotonicClock) -> ProtectedFileStore)? = nil,
          checkProtection: @escaping @MainActor @Sendable () -> Bool = {
              #if canImport(UIKit)
              UIApplication.shared.isProtectedDataAvailable
@@ -31,8 +29,12 @@ struct RecoveryStartupComposition: AppShellPort, OnboardingCompletionPort {
              true
              #endif
          }) throws {
+        let sources = ArtifactAcquisitionSources()
+        let files = makeFiles ?? { installation, clock in
+            ProtectedFileStore(installationID: installation, sourceAccess: sources, clock: clock)
+        }
         let storage = RecoveryStartupStorage(clock: clock, makeStore: makeStore, makeVault: makeVault,
-                                             makeFiles: makeFiles, checkProtection: checkProtection)
+                                             makeFiles: files, artifactSources: sources, checkProtection: checkProtection)
         self.storage = storage
         boot = try BootDependencyInitialization(clock: clock) { deadline in
             try await storage.load(before: deadline)
@@ -109,6 +111,8 @@ struct StartupArtifactOwners: Sendable {
     let rootID: UUID
     let artifacts: ArtifactsRepository
     let catalog: CatalogRepository
+    let files: ProtectedFileStore
+    let sources: ArtifactAcquisitionSources
 }
 
 private actor RecoveryStartupStorage {
@@ -126,6 +130,7 @@ private actor RecoveryStartupStorage {
     private let makeStore: @Sendable () throws -> PrivateStore.ApplicationBinding
     private let makeVault: @Sendable (any MonotonicClock) throws -> ScopedVault
     private let makeFiles: @Sendable (InstallationID, any MonotonicClock) -> ProtectedFileStore
+    private let artifactSources: ArtifactAcquisitionSources
     private let checkProtection: @MainActor @Sendable () -> Bool
     private var binding: PrivateStore.ApplicationBinding?
     private var assembly: Assembly?
@@ -135,11 +140,13 @@ private actor RecoveryStartupStorage {
     init(clock: any MonotonicClock, makeStore: @escaping @Sendable () throws -> PrivateStore.ApplicationBinding,
          makeVault: @escaping @Sendable (any MonotonicClock) throws -> ScopedVault,
          makeFiles: @escaping @Sendable (InstallationID, any MonotonicClock) -> ProtectedFileStore,
+         artifactSources: ArtifactAcquisitionSources,
          checkProtection: @escaping @MainActor @Sendable () -> Bool) {
         self.clock = clock
         self.makeStore = makeStore
         self.makeVault = makeVault
         self.makeFiles = makeFiles
+        self.artifactSources = artifactSources
         self.checkProtection = checkProtection
     }
 
@@ -191,7 +198,8 @@ private actor RecoveryStartupStorage {
                                              clock: clock, requiresApplicationAdmission: true)
         let catalog = try CatalogRepository(store: store, schema: schema, installationID: installation,
                                             artifacts: artifacts, clock: clock)
-        let artifactOwners = StartupArtifactOwners(rootID: rootID, artifacts: artifacts, catalog: catalog)
+        let artifactOwners = StartupArtifactOwners(rootID: rootID, artifacts: artifacts, catalog: catalog,
+                                                   files: files, sources: artifactSources)
         let inventory = try ResourceRecoveryStore(store: store, schema: schema, clock: clock,
                                                    vault: vault, protectedFiles: files, observesPartialStartupCatalog: true)
         let recovery = StartupPreservation(installation: installation, inventory: inventory, catalog: catalog, clock: clock)

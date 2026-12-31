@@ -308,7 +308,7 @@ struct ArtifactDownloadFixture: Sendable {
     let files: ProtectedFileStore
 
     private init(directory: Bool, authorized: Bool, fileFault: (@Sendable (ProtectedFileFaultPoint) -> Int32?)?,
-                 storeFault: PrivateStoreFault) throws {
+                 storeFault: PrivateStoreFault, schemaVersion: UInt32) throws {
         let configured = ProcessInfo.processInfo.environment["BYSTORE_ROUTE_OVERRIDE_TEST_TMP"]
         let candidate = configured ?? FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
         let path = candidate.hasPrefix("/var/") ? "/private" + candidate : candidate
@@ -318,7 +318,7 @@ struct ArtifactDownloadFixture: Sendable {
         grant = FixtureGrant(authorized: authorized)
         let installation = InstallationID(UUID())
         scope = try Scope(installationID: installation)
-        schema = try StoreSchema(id: .init(rawValue: UUID()), version: PrivateStore.artifactWriterSchemaVersion,
+        schema = try StoreSchema(id: .init(rawValue: UUID()), version: schemaVersion,
             minimumReadableVersion: 1)
         store = PrivateStore(rootURL: root, installationID: installation, clock: clock, fault: storeFault)
         files = ProtectedFileStore(rootURL: root.appendingPathComponent("files"), installationID: installation,
@@ -330,8 +330,9 @@ struct ArtifactDownloadFixture: Sendable {
 
     static func make(directory: Bool = false, authorized: Bool = true,
                      fileFault: (@Sendable (ProtectedFileFaultPoint) -> Int32?)? = nil,
-                     storeFault: PrivateStoreFault = .none) async throws -> Self {
-        let result = try Self(directory: directory, authorized: authorized, fileFault: fileFault, storeFault: storeFault)
+                     storeFault: PrivateStoreFault = .none,
+                     schemaVersion: UInt32 = PrivateStore.artifactWriterSchemaVersion) async throws -> Self {
+        let result = try Self(directory: directory, authorized: authorized, fileFault: fileFault, storeFault: storeFault, schemaVersion: schemaVersion)
         guard case .ready = try await result.store.open(result.schema) else { throw CocoaError(.fileReadCorruptFile) }
         return result
     }

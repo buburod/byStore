@@ -8,6 +8,19 @@ struct CatalogRemovalAdmission: Sendable {
     let finish: @Sendable (DecisionAnswer) async throws -> SourceRemovalReceipt
 }
 
+/// A live, explicitly selected catalog handoff. Historical releases alone cannot construct it.
+struct FrozenCatalogIngress: Sendable, CustomDebugStringConvertible {
+    let spec: AcquisitionSpec
+    let release: ReleaseDescriptor
+
+    fileprivate init(spec: AcquisitionSpec, release: ReleaseDescriptor) {
+        self.spec = spec
+        self.release = release
+    }
+
+    var debugDescription: String { "FrozenCatalogIngress(<redacted>)" }
+}
+
 /// The app supplies scope and transport to M09. The catalog repository remains the authority
 /// for the source registry, published revisions and immutable release selections.
 actor CatalogComposition: CatalogPort {
@@ -25,6 +38,7 @@ actor CatalogComposition: CatalogPort {
     private let removal: SourceRemoval
     private var preview: ValidatedSourceAddition?
     private var previewRequest: OperationIdentity?
+    private var ingressSelection: AcquisitionSpec?
 
     init(context: CatalogBrowseContext, clock: any MonotonicClock, configuration: any ConfigurationPort,
          repository: CatalogRepository, sourceConfiguration: @escaping SourceConfiguration,
@@ -136,7 +150,24 @@ actor CatalogComposition: CatalogPort {
         try validate(target.context)
         let expected = try await repository.revision(deadline: target.context.deadline)
         try validate(target.context)
-        return try await repository.select(release, target: target, expected: expected, batchID: UUID())
+        let selected = try await repository.select(release, target: target, expected: expected, batchID: UUID())
+        try validate(target.context)
+        ingressSelection = selected
+        return selected
+    }
+
+    func takeIngress(_ spec: AcquisitionSpec) async throws -> FrozenCatalogIngress {
+        guard ingressSelection == spec, !Task.isCancelled, !spec.deadline.isExpired(at: clock.now()) else {
+            throw composedCatalogFailure(.staleGeneration)
+        }
+        ingressSelection = nil
+        guard let release = try await repository.historicalSelection(operation: spec.operation, deadline: spec.deadline),
+              spec.releaseID == release.id, spec.scope.appID == .catalog(release.key.sourceApplication),
+              spec.source == .remote(release.artifactURL), spec.expectedDigest == release.contentDigest,
+              spec.expectedByteCount == release.expectedByteCount else {
+            throw composedCatalogFailure(.integrityFailure)
+        }
+        return FrozenCatalogIngress(spec: spec, release: release)
     }
 
     nonisolated func remove(_ id: SourceID, expectedRevision: UInt64) async throws -> SourceRemovalReceipt {
@@ -362,22 +393,55 @@ import UIKit
 
 struct CatalogRouteView: View {
     let load: @Sendable () async throws -> CatalogComposition
+    var loadIngress: (@Sendable () async throws -> ArtifactIngressComposition)? = nil
     let decide: CatalogDecisionRequest
     let scene: @MainActor @Sendable () -> IdentityDecisionScene?
     @State private var owner: CatalogComposition?
     @State private var issue: CatalogScreenIssue?
+    @State private var artifact: ArtifactIngressEntry?
+    @State private var choosingIPA = false
+    @State private var documentScene: IdentityDecisionScene?
+    @State private var ingressTask: Task<Void, Never>?
 
     var body: some View {
         Group {
             if let owner {
                 CatalogView(context: owner.context, access: owner.access, decide: decide,
-                    media: owner.media { await UIApplication.shared.open($0) }, newsOwner: owner, scene: scene)
+                    media: owner.media { await UIApplication.shared.open($0) }, newsOwner: owner,
+                    selectedRelease: { selected in beginCatalogIngress(selected, owner: owner) }, scene: scene)
             } else if let issue {
                 Text(issue.message)
             } else {
                 ProgressView("Opening catalog")
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if owner != nil, loadIngress != nil {
+                    Menu {
+                        Button("Choose IPA File") {
+                            guard artifact == nil, ingressTask == nil, let expected = scene() else { return }
+                            documentScene = expected
+                            choosingIPA = true
+                        }
+                        Button("Enter Download URL") {
+                            guard artifact == nil, ingressTask == nil, let expected = scene() else { return }
+                            artifact = ArtifactIngressEntry(input: nil, scene: expected)
+                        }
+                    } label: { Label("Import App", systemImage: "plus") }
+                }
+            }
+        }
+        .fileImporter(isPresented: $choosingIPA, allowedContentTypes: [ArtifactIngressEntry.ipa]) { result in
+            let expected = documentScene
+            documentScene = nil
+            guard let expected, scene() == expected, artifact == nil, ingressTask == nil else { return }
+            if case .success(let url) = result { artifact = ArtifactIngressEntry(input: .document(url), scene: expected) }
+        }
+        .sheet(item: $artifact) { selected in
+            if let loadIngress { ArtifactIngressSheet(entry: selected, load: loadIngress, scene: scene) }
+        }
+        .onDisappear { ingressTask?.cancel() }
         .task(id: scene()) {
             guard owner == nil, let expected = scene() else { return }
             issue = nil
@@ -391,6 +455,21 @@ struct CatalogRouteView: View {
             }
         }
     }
+    private func beginCatalogIngress(_ selected: AcquisitionSpec, owner: CatalogComposition) {
+        guard loadIngress != nil, artifact == nil, ingressTask == nil, let expected = scene() else { return }
+        ingressTask = Task { @MainActor in
+            defer { ingressTask = nil }
+            do {
+                let exact = try await owner.takeIngress(selected)
+                guard !Task.isCancelled, scene() == expected, artifact == nil else { return }
+                artifact = ArtifactIngressEntry(input: .catalog(exact), scene: expected)
+            } catch {
+                guard !Task.isCancelled, scene() == expected, artifact == nil else { return }
+                issue = CatalogScreenIssue(error)
+            }
+        }
+    }
+
 }
 
 struct CatalogNewsView: View {

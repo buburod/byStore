@@ -209,6 +209,11 @@ struct SignedExecutable {
     let slices: [Slice]
 
     init(_ bytes: Data, check: () throws -> Void) throws {
+        slices = try Self.sliceRanges(bytes, check: check).map { try Slice(bytes, slice: $0, check: check) }
+    }
+
+    /// The bounded architecture table is also used to locate original entitlement metadata.
+    static func sliceRanges(_ bytes: Data, check: () throws -> Void) throws -> [Range<Int>] {
         let file = try SignatureBytes(bytes)
         let magic = try file.word(0)
         if [0xcafebabe, 0xcafebabf, 0xbebafeca, 0xbfbafeca].contains(magic) {
@@ -243,10 +248,9 @@ struct SignedExecutable {
             guard zip(ordered, ordered.dropFirst()).allSatisfy({ $0.upperBound <= $1.lowerBound }) else {
                 throw SignedOutputError.malformed
             }
-            slices = try ranges.map { try Slice(bytes, slice: $0, check: check) }
-        } else {
-            slices = [try Slice(bytes, slice: 0..<file.count, check: check)]
+            return ranges
         }
+        return [0..<file.count]
     }
 }
 

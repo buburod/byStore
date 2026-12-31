@@ -720,3 +720,42 @@ extension RecoveryStartupComposition {
             })
     }
 }
+
+extension RecoveryStartupComposition {
+    /// Compose the existing M08 operation over the same files and repository used by recovery.
+    func artifactIngressForPresentation(operatingSystem: CatalogOSVersion) async throws -> ArtifactIngressComposition {
+        let owners = try await artifactOwners()
+        let settings = try await settingsConfiguration()
+        let clock = ProtectedFileSystemClock()
+        let spool = FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath()
+        let archives = ConfinedArchiveAdapter(files: owners.files, stageParent: spool, clock: clock)
+        let inspection = BundleManifestInspector(files: owners.files, archives: archives, clock: clock)
+        return ArtifactIngressComposition(installation: settings.scope.identity.installationID,
+            operatingSystem: operatingSystem, platform: .init("ios"), settings: settings.configuration, clock: clock,
+            originals: owners.artifacts, capture: { intent, document, validate in
+                let input = intent.acquisition
+                let downloader = ArtifactDownloader(repository: owners.artifacts, files: owners.files, sources: owners.sources,
+                    archives: archives, rootID: owners.rootID, stageParent: spool, clock: clock) { id, operation, scope, generations in
+                        guard let document, input.source == .localSelection(id), input.operation == operation,
+                              input.scope == scope, input.generations == generations else {
+                            throw composedCatalogFailure(.staleGeneration)
+                        }
+                        return document
+                    }
+                let workflow = IpaAndAppDirectoryAcquisition(clock: clock, current: { operation in
+                    guard operation == input.operation else { throw composedCatalogFailure(.staleGeneration) }
+                    try await validate()
+                    return (input.scope, input.generations)
+                }, capture: { try await downloader.capture($0, policy: $1, archive: $2, expected: $3, revalidate: $4) })
+                let revision = try await owners.artifacts.acquisitionRevision(for: input)
+                return try await workflow.acquire(input, policy: intent.acquisitionPolicy, archive: intent.archivePolicy,
+                                                  expected: revision)
+            }, inspect: { original, policy in
+                let observed = try await inspection.inspectForReview(original, policy: policy)
+                let targets = try observed.permissions.map {
+                    try PermissionReview.TargetPermissions(path: $0.path, entitlements: $0.entitlements, privacyKeys: $0.usageKeys)
+                }
+                return try PermissionReview.Inspection(metadata: observed.metadata, lease: original.lease, targets: targets)
+            })
+    }
+}

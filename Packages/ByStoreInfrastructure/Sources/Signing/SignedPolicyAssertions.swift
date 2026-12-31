@@ -25,23 +25,35 @@ enum SignedPolicyAssertions {
         // rejects duplicate XML dictionary keys and discrepancies between the two forms.
         let canonical = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         guard xml.dropFirst(8).elementsEqual(canonical) else { return false }
+        return try readDER(der, expectedKeys: Set(entries.keys)) == entries
+    }
+
+    /// The decoded values describe the declared input. They supply no signature authority.
+    static func readDEREntitlements(_ der: Data) throws -> ProvisioningEntitlements {
+        guard der.count > 8, der.count <= ProvisioningEntitlements.maximumEncodedBytes * 2,
+              try SignatureBytes(der).word(0) == 0xfade7172,
+              let values = try readDER(der, expectedKeys: nil) else { throw SignedOutputError.malformed }
+        return try ProvisioningEntitlements(entries: values.map { try ProvisioningEntitlement(key: $0, value: $1) })
+    }
+
+    private static func readDER(_ der: Data, expectedKeys: Set<String>?) throws -> [String: ProvisioningEntitlementValue]? {
         var top = EntitlementTLV(Data(der.dropFirst(8)))
         var envelope = EntitlementTLV(try top.item(0x70))
-        guard top.isAtEnd, try envelope.integer() == 1 else { return false }
+        guard top.isAtEnd, try envelope.integer() == 1 else { return nil }
         var dictionary = EntitlementTLV(try envelope.item(0xb0))
-        guard envelope.isAtEnd else { return false }
+        guard envelope.isAtEnd else { return nil }
         var observed: [String: ProvisioningEntitlementValue] = [:]
         var previous: String?
         while !dictionary.isAtEnd {
             var pair = EntitlementTLV(try dictionary.item(0x30))
             let key = try pair.string()
             guard observed.count < ProvisioningEntitlements.maximumEntries,
-                  previous.map({ $0 < key }) ?? true, entries[key] != nil else { return false }
+                  previous.map({ $0 < key }) ?? true, expectedKeys?.contains(key) ?? true else { return nil }
             observed[key] = try pair.value()
-            guard pair.isAtEnd else { return false }
+            guard pair.isAtEnd else { return nil }
             previous = key
         }
-        return observed == entries
+        return observed
     }
 
     /// The supported designated requirement is the exact M07 identity, generic
