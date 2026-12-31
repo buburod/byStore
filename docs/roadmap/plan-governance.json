@@ -663059,6 +663059,94 @@
           "generation": 2
         }
       ]
+    },
+    "bst-dev-0037-p308-20261231t203104z-t07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0037",
+      "result": "PASS",
+      "revision": "5555cea5fd05798c1c02f07ce65d90e7cce958924f9d0567ecbe37dbbc7879d7",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0037",
+      "evidence_id": "BST-DEV-0037-P308-20261231T203104Z-T07",
+      "method": "Executed pinned Rust fixtures, host ownership regressions, and the linked query probe inside iOS Simulator 27.3.",
+      "observation": "29 host ownership cases, 6 native precursor XCTest cases and three scoped XCTest cases passed. The pinned Rust tests passed 42 peer and completion cases and three selected FFI cases. The rebuilt Simulator archive was linked and executed for readback rejection and matching allocator release.",
+      "sha256": {
+        "Dependencies/IDevice/Build/BaselineABIProbe.c": "272ff2f4669f1a90c418a8e33438fe87b80b4e283675e4406a131d2f6f3fd280",
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "00d4d168c19f2ea99bd60a7cb0fb5b253649e22cf2dd57f824806425fc66de74",
+        "Dependencies/IDevice/Build/GeneratedHeaderManifest.json": "38b4b8d8ffa7aef4c383b3d1a6eb668116f4480e70c01581841e4a568b2d66b1",
+        "Dependencies/IDevice/Build/IDevicePython.py": "03e3dba780452a72c35de885b67433e600e29ce6daedad1c447ce62155aaa623",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0004.patch": "ec0ff5acb27cc017fe7ac7749e7e7a7dde28fbba80124271d0d3cf84da206b6f",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0005.patch": "1cfa98902e86d8bbacdebca9123a396e3f2e09ec3cf18b60abd9abb557af3478",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0032.patch": "6e92aa3f993b716e4d36a7c9decaed26c8d772372354e575ebdfac8b5c9f9cd8",
+        "Dependencies/IDevice/Build/QualifiedABIProbe.c": "ce152331e218112cf5c63e9a41f8067cf7983c0ff8da295c4f2b714d69ac4d36",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/Build/QualifyIDevice.py": "98f33d13954817a8711ec7a88bf17b41465444e3688f27e7db40bfe55ca5af90",
+        "Dependencies/IDevice/Build/QualifyIDevice.sh": "194433d098f2f5334275033b601b828110f3161c86587dba2864a8f4ad27b75a",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "3fc979a99b094ed8aacc582d0ed099b215ae6bd632c240425411699c7924465b",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "8ba8717152aad504d31e4b81edb92018e92488410691e10d1980f4cc56ed58c8",
+        "Dependencies/IDevice/Cargo.lock": "3c1a7710f0cd02f9100e91b97c9f8abc6546f115f7f3255551c990628aea0e16",
+        "Dependencies/IDevice/ffi/src/application_queries.rs": "341df40293bce4f283a4bdcb30b29afbc6dedb7d228e49c54410881866624723",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tls_psk.rs": "f8e1bd5d6b609d6ac112d8a6929609baf28d25bb71f242e02ba77a1ce0f42855",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "162471cbad83dcc58604dc8b1763c23c18e3b47947bc4e1f2d3e79a08776888e",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0037Tests.swift": "c14af35bc3a0074cc78f0a7a41b289e35676f81a309e967ca5346ebadf0b2f8b",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTDEV0003Tests.swift": "8b3f747d96cbf67403b16da5d9481308075d950c4e13571decb8d0c323037c08"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0037/T07",
+          "scope": "20ea292b542810f06015b0bbf04f1abf3c9b9fd3b7fc270fdbc6998330e3dfd0",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0037-p308-20261231t203104z-t16": {
+      "kind": "execution",
+      "owner": "BST-DEV-0037",
+      "result": "PASS",
+      "revision": "5555cea5fd05798c1c02f07ce65d90e7cce958924f9d0567ecbe37dbbc7879d7",
+      "environment": {
+        "kind": "build",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3 (24C60)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0037",
+      "evidence_id": "BST-DEV-0037-P308-20261231T203104Z-T16",
+      "method": "Built both exact Apple targets with the pinned recipe in an isolated workspace. Verified ABI, component and notice inventories from the rebuilt archives.",
+      "observation": "Both local slices reproduce the prior accepted archive and header hashes. All 1,416 archive member identities, deployment settings and native object links were verified. The selected closure has 200 crate identities and inventories exact build-only inputs, recovered notices and the three unresolved upstream notice gaps. No release or physical-device qualification was attached.",
+      "sha256": {
+        "Dependencies/IDevice/Build/BaselineABIProbe.c": "272ff2f4669f1a90c418a8e33438fe87b80b4e283675e4406a131d2f6f3fd280",
+        "Dependencies/IDevice/Build/BuildIDevice.sh": "00d4d168c19f2ea99bd60a7cb0fb5b253649e22cf2dd57f824806425fc66de74",
+        "Dependencies/IDevice/Build/GeneratedHeaderManifest.json": "38b4b8d8ffa7aef4c383b3d1a6eb668116f4480e70c01581841e4a568b2d66b1",
+        "Dependencies/IDevice/Build/IDevicePython.py": "03e3dba780452a72c35de885b67433e600e29ce6daedad1c447ce62155aaa623",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0004.patch": "ec0ff5acb27cc017fe7ac7749e7e7a7dde28fbba80124271d0d3cf84da206b6f",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0005.patch": "1cfa98902e86d8bbacdebca9123a396e3f2e09ec3cf18b60abd9abb557af3478",
+        "Dependencies/IDevice/Build/Patches/BST-DEV-0032.patch": "6e92aa3f993b716e4d36a7c9decaed26c8d772372354e575ebdfac8b5c9f9cd8",
+        "Dependencies/IDevice/Build/QualifiedABIProbe.c": "ce152331e218112cf5c63e9a41f8067cf7983c0ff8da295c4f2b714d69ac4d36",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/Build/QualifyIDevice.py": "98f33d13954817a8711ec7a88bf17b41465444e3688f27e7db40bfe55ca5af90",
+        "Dependencies/IDevice/Build/QualifyIDevice.sh": "194433d098f2f5334275033b601b828110f3161c86587dba2864a8f4ad27b75a",
+        "Dependencies/IDevice/Build/SourcePatchManifest.json": "3fc979a99b094ed8aacc582d0ed099b215ae6bd632c240425411699c7924465b",
+        "Dependencies/IDevice/Build/VerifyBaseline.sh": "8ba8717152aad504d31e4b81edb92018e92488410691e10d1980f4cc56ed58c8",
+        "Dependencies/IDevice/Cargo.lock": "3c1a7710f0cd02f9100e91b97c9f8abc6546f115f7f3255551c990628aea0e16",
+        "Dependencies/IDevice/ffi/src/application_queries.rs": "341df40293bce4f283a4bdcb30b29afbc6dedb7d228e49c54410881866624723",
+        "Dependencies/IDevice/idevice/src/remote_pairing/tls_psk.rs": "f8e1bd5d6b609d6ac112d8a6929609baf28d25bb71f242e02ba77a1ce0f42855",
+        "Dependencies/IDevice/idevice/src/sni.rs": "1ad0b58d0169497c966b6c1772638ecf88b86c9f5579a4007e81ac282d11026f",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0032Tests.swift": "162471cbad83dcc58604dc8b1763c23c18e3b47947bc4e1f2d3e79a08776888e",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0037Tests.swift": "c14af35bc3a0074cc78f0a7a41b289e35676f81a309e967ca5346ebadf0b2f8b",
+        "Packages/ByStoreInfrastructure/Tests/Integration/BSTDEV0003Tests.swift": "8b3f747d96cbf67403b16da5d9481308075d950c4e13571decb8d0c323037c08"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0037/T16",
+          "scope": "76efcf9c036bac75657dfb5ed3e5d57070db4cb9f8d8dbffc990f1cd8e911ded",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
