@@ -666085,6 +666085,114 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ops-0005-p318-20270101t112229z-00591ec79f3f-t08": {
+      "kind": "execution",
+      "owner": "BST-OPS-0005",
+      "result": "PASS",
+      "revision": "5391bd24cbaad60fe9c919cb1566ca707176ef62ab88e7dd5c4c36412f25c167",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0005",
+      "evidence_id": "BST-OPS-0005-P318-20270101T112229Z-00591EC79F3F-T08",
+      "method": "Exercise M11 with the selected M10 proxy adapter, a controlled native owner, independent slot and effect observations, and a real isolated M17 private store. Force a missing acknowledgement, an outbox rollback and a lost commit response.",
+      "observation": "Staged bundle and IPA dispatch, independent readback, commit and removal. Exact P18 attempt survives lost service completion and reopen. A second submission fails.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "2945467a978981cc190c514226b54a30559b562f44233cf7826e1362e3ed8eae",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTDEV0034Tests.swift": "c81da3acdc0d67913e8d404c0134cd6ee33dee436fb40a22ed1e775e4004811e",
+        "Tests/Integration/BSTOPS0002Tests.swift": "de3e0620f628ca50f2cb6c93b8799e249e876c2afcfd8b4ac184fa0025582115",
+        "Tests/Integration/BSTOPS0005Tests.swift": "2dfbf39e33844244a596af6389fcd61842a420023e4749077785479d70cfb3ea",
+        "Tests/Integration/BSTOPS0022Tests.swift": "6465222b7643813e3449aa5f6007f07515d3c7bf4dec3cad0d2dcce3fa29bacb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0005/T08",
+          "scope": "99f7c1152c2c9b913d4a827c3f2149d53d5c4a35c4d91b22cea646610773af8d",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0005-p318-20270101t112229z-00591ec79f3f-t09": {
+      "kind": "execution",
+      "owner": "BST-OPS-0005",
+      "result": "PASS",
+      "revision": "5391bd24cbaad60fe9c919cb1566ca707176ef62ab88e7dd5c4c36412f25c167",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0005",
+      "evidence_id": "BST-OPS-0005-P318-20270101T112229Z-00591EC79F3F-T09",
+      "method": "Exercise M11 with the selected M10 proxy adapter, a controlled native owner, independent slot and effect observations, and a real isolated M17 private store. Force a missing acknowledgement, an outbox rollback and a lost commit response.",
+      "observation": "Exact full-resign versus profile-only refresh, retained originals and independent observation. Wrong build and partial or interrupted effects remain recoverable.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "2945467a978981cc190c514226b54a30559b562f44233cf7826e1362e3ed8eae",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTDEV0034Tests.swift": "c81da3acdc0d67913e8d404c0134cd6ee33dee436fb40a22ed1e775e4004811e",
+        "Tests/Integration/BSTOPS0002Tests.swift": "de3e0620f628ca50f2cb6c93b8799e249e876c2afcfd8b4ac184fa0025582115",
+        "Tests/Integration/BSTOPS0005Tests.swift": "2dfbf39e33844244a596af6389fcd61842a420023e4749077785479d70cfb3ea",
+        "Tests/Integration/BSTOPS0022Tests.swift": "6465222b7643813e3449aa5f6007f07515d3c7bf4dec3cad0d2dcce3fa29bacb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0005/T09",
+          "scope": "8a96d3bd42d0c385b52592efb1a66d72791c080ed6f3461e571d20f91a2b68cb",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0005-p318-20270101t112229z-00591ec79f3f-t15": {
+      "kind": "execution",
+      "owner": "BST-OPS-0005",
+      "result": "PASS",
+      "revision": "5391bd24cbaad60fe9c919cb1566ca707176ef62ab88e7dd5c4c36412f25c167",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0005",
+      "evidence_id": "BST-OPS-0005-P318-20270101T112229Z-00591EC79F3F-T15",
+      "method": "Exercise M11 with the selected M10 proxy adapter, a controlled native owner, independent slot and effect observations, and a real isolated M17 private store. Force a missing acknowledgement, an outbox rollback and a lost commit response.",
+      "observation": "Scoped P08/P18 transactions with current schema, exact generation fence and real outbox rollback. Unknown committed save rechecked with unchanged store revision. Redacted failure and recovery values.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "2945467a978981cc190c514226b54a30559b562f44233cf7826e1362e3ed8eae",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTDEV0034Tests.swift": "c81da3acdc0d67913e8d404c0134cd6ee33dee436fb40a22ed1e775e4004811e",
+        "Tests/Integration/BSTOPS0002Tests.swift": "de3e0620f628ca50f2cb6c93b8799e249e876c2afcfd8b4ac184fa0025582115",
+        "Tests/Integration/BSTOPS0005Tests.swift": "2dfbf39e33844244a596af6389fcd61842a420023e4749077785479d70cfb3ea",
+        "Tests/Integration/BSTOPS0022Tests.swift": "6465222b7643813e3449aa5f6007f07515d3c7bf4dec3cad0d2dcce3fa29bacb"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0005/T15",
+          "scope": "ea90b26db3456974de9100ef9abb2a4ead9ee3ad5f78f125cdb9afdd79a5873a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
