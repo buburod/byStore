@@ -666193,6 +666193,78 @@
           "generation": 1
         }
       ]
+    },
+    "bst-jit-0009-p319-20270101t114320z-564041534350-t12": {
+      "kind": "execution",
+      "owner": "BST-JIT-0009",
+      "result": "PASS",
+      "revision": "29e44f489650cdde5b82c617c459024604031348107e6d792f5673f420039d3e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0009",
+      "evidence_id": "BST-JIT-0009-P319-20270101T114320Z-564041534350-T12",
+      "method": "Exercise DdiAcquisition with controlled verified artifacts, an attempt-bound shared decision owner, a controlled personalization verifier and the selected M10 image adapter with scoped handle allocation and independent pre/post observations. Recheck device, generation, deadline and consent across suspension.",
+      "observation": "Legacy and personalized images, malformed or denied verifier results, build and architecture mismatch, unavailable cells, nonce drift, cancellation, timeout, lost service result and wrong observed image. Includes independent pre/post device queries.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceDeveloperServices.swift": "154a4ff5e60dc6683a5fb6eac129a4b1f29f57d6f85b0a7f2eda4adf37d40d56",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperImageMounting.swift": "511c28cf2f1c3ab4f13ba3494b37a8607396a84e55509b6b1fd24dd52715f013",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0009Tests.swift": "595c8d882eca428d7fda124e931f8e06308a4afd3f6a93869de087840737df32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0009/T12",
+          "scope": "e3e11e2843f35d0ea927c482be5ff93e41d155ffa160e3d7cdd9708c8710528e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0009-p319-20270101t114320z-564041534350-t15": {
+      "kind": "execution",
+      "owner": "BST-JIT-0009",
+      "result": "PASS",
+      "revision": "29e44f489650cdde5b82c617c459024604031348107e6d792f5673f420039d3e",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0009",
+      "evidence_id": "BST-JIT-0009-P319-20270101T114320Z-564041534350-T15",
+      "method": "Exercise DdiAcquisition with controlled verified artifacts, an attempt-bound shared decision owner, a controlled personalization verifier and the selected M10 image adapter with scoped handle allocation and independent pre/post observations. Recheck device, generation, deadline and consent across suspension.",
+      "observation": "Exact non-replayable decision and operation binding, expiry, generation drift, an unsubmitted effect and redacted errors. M08 scoped artifact retention and recovery regressions included.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceDeveloperServices.swift": "154a4ff5e60dc6683a5fb6eac129a4b1f29f57d6f85b0a7f2eda4adf37d40d56",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperImageMounting.swift": "511c28cf2f1c3ab4f13ba3494b37a8607396a84e55509b6b1fd24dd52715f013",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0009Tests.swift": "595c8d882eca428d7fda124e931f8e06308a4afd3f6a93869de087840737df32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0009/T15",
+          "scope": "d79b5df2cbed8e6eb6b44e07ac3876c8531d7b4e46c96a1ac96d9f18e49e9061",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
