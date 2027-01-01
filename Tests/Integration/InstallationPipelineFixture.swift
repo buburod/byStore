@@ -6,9 +6,9 @@ import Foundation
 import XCTest
 
 func withSourcePipeline(_ mode: SourcePipelineFixture.Mode = .success,
-                                source: AcquisitionSource? = nil, interaction: InteractionPolicy = .foreground, kind: OperationKind = .install, autoLaunch: Bool = false,
+                                source: AcquisitionSource? = nil, interaction: InteractionPolicy = .foreground, kind: OperationKind = .install, autoLaunch: Bool = false, useCatalogRelease: Bool = false,
                                 _ body: (SourcePipelineFixture) async throws -> Void) async throws {
-    let f = try await SourcePipelineFixture(mode: mode, source: source, interaction: interaction, kind: kind, autoLaunch: autoLaunch)
+    let f = try await SourcePipelineFixture(mode: mode, source: source, interaction: interaction, kind: kind, autoLaunch: autoLaunch, useCatalogRelease: useCatalogRelease)
     do { try await body(f); try await f.store.close(); f.material.cleanup() }
     catch { try? await f.store.close(); f.material.cleanup(); throw error }
 }
@@ -30,6 +30,8 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
     let initial: OperationSnapshot
     let selection: SelectionContext
     let feed: DecodedCatalogSource
+    let catalogRelease: ReleaseDescriptor
+    let catalogTarget: TargetCompatibility
     let configuration: InstallMaterialConfiguration
     let mode: Mode
     let installedID: InstalledAppID
@@ -44,7 +46,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
     func move(_ value: UInt64) { lock.withLock { ticks = value } }
 
     init(mode: Mode = .success, source importedSource: AcquisitionSource? = nil,
-         interaction: InteractionPolicy = .foreground, kind: OperationKind = .install, autoLaunch: Bool = false) async throws {
+         interaction: InteractionPolicy = .foreground, kind: OperationKind = .install, autoLaunch: Bool = false, useCatalogRelease: Bool = false) async throws {
         self.mode = mode
         verification = try .init(revision: 1)
         let f = try InstallMaterialFixture(interaction: interaction)
@@ -117,6 +119,8 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
             descriptorDigest: item.descriptorDigest, catalogRevision: revision, artifactURL: item.downloadURL,
             contentDigest: item.contentDigest, expectedByteCount: item.byteCount,
             operatingSystems: item.operatingSystems, feedOrder: 0)
+        catalogRelease = release
+        catalogTarget = target
         let global = try SettingScope(installationID: f.base.installation)
         let needsConfirmation = mode == .confirm || mode == .decline || mode == .staleConsent || interaction != .foreground
         let configRow = ConfigurationSetting(identity: .init(id: try .init("SET-029"), scope: global),
@@ -131,7 +135,9 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                 ConfigurationSetting(identity: .init(id: try .init($0), scope: global),
                     value: SettingValue(boolean: false), businessOwner: .artifacts)
             })))
-        if let importedSource {
+        if useCatalogRelease {
+            acquisition = try release.select(for: target, at: f.clock.now())
+        } else if let importedSource {
             acquisition = try .init(download: target.download, operation: f.operation, scope: f.scope.scope,
                 generations: f.scope.generations, source: importedSource, expectedDigest: .init(digest: f.digest),
                 expectedByteCount: f.artifact.byteCount, deadline: f.deadline)
@@ -186,7 +192,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                         try .init(path: $0.path, entitlements: entitlements, privacyKeys: [])
                     })
                 return .init(subject: subject, candidate: inspected,
-                    declarations: try .init(release: sourceRequest.release, source: feed))
+                    declarations: try .init(release: catalogRelease, source: feed))
             }, permissionDecide: { [self] prompt in
                 note("permission-decision")
                 let q = prompt.request
