@@ -665844,6 +665844,105 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dev-0034-p315-20270101t101858z-47fb07226588-t07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0034",
+      "result": "PASS",
+      "revision": "6ed4de1cebb606469482baeeffc3b970681d4355a4c22c9b71560eaee2940a9f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0034",
+      "evidence_id": "BST-DEV-0034-P315-20270101T101858Z-47FB07226588-T07",
+      "method": "Exercise the selected adapter with controlled borrowed file and proxy services through NativeHandleOwner. Check the existing AFC workflow and renewal versus full-resign cases, sanctioned ABI slices, sanitized Simulator logic, both unsigned Release products and owner-bound negative readback.",
+      "observation": "Current selected host ABI and lifetime cases and eight sanitized Simulator cases passed. The retained device and Simulator slices, reports and header hashes matched. The borrowed service drains on cancellation and rejects stale generation and invalid lengths.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreWorkflows/Sources/Device/AfcArtifactUpload.swift": "95f4de830c054705abe1501c1faee67ca840129d8aa5e797f64182365a237dd7",
+        "Tests/Integration/BSTDEV0026Tests.swift": "5e7ff5fc70784cfa276c123ac4c8ed512b428c97ad430591c0bc2ebed1e7045c",
+        "Tests/Integration/BSTDEV0034Tests.swift": "c81da3acdc0d67913e8d404c0134cd6ee33dee436fb40a22ed1e775e4004811e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0034/T07",
+          "scope": "8624ec17d7ed15063762c488237dbd7787516d4857aae06635f4875213dee57b",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0034-p315-20270101t101858z-47fb07226588-t08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0034",
+      "result": "PASS",
+      "revision": "6ed4de1cebb606469482baeeffc3b970681d4355a4c22c9b71560eaee2940a9f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0034",
+      "evidence_id": "BST-DEV-0034-P315-20270101T101858Z-47FB07226588-T08",
+      "method": "Exercise the selected adapter with controlled borrowed file and proxy services through NativeHandleOwner. Check the existing AFC workflow and renewal versus full-resign cases, sanctioned ABI slices, sanitized Simulator logic, both unsigned Release products and owner-bound negative readback.",
+      "observation": "IPA and bundle install, exact stage, independent removal, wrong build, wrong app, partial write, missing terminal response, deadline and cancellation cases passed. Original operation and service identity remain bound through readback.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreWorkflows/Sources/Device/AfcArtifactUpload.swift": "95f4de830c054705abe1501c1faee67ca840129d8aa5e797f64182365a237dd7",
+        "Tests/Integration/BSTDEV0026Tests.swift": "5e7ff5fc70784cfa276c123ac4c8ed512b428c97ad430591c0bc2ebed1e7045c",
+        "Tests/Integration/BSTDEV0034Tests.swift": "c81da3acdc0d67913e8d404c0134cd6ee33dee436fb40a22ed1e775e4004811e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0034/T08",
+          "scope": "6b5a16d1f07fa4379fd42fd16db9bd80466e2607a3543c572de90d7b6a897354",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0034-p315-20270101t101858z-47fb07226588-t09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0034",
+      "result": "PASS",
+      "revision": "6ed4de1cebb606469482baeeffc3b970681d4355a4c22c9b71560eaee2940a9f",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0034",
+      "evidence_id": "BST-DEV-0034-P315-20270101T101858Z-47FB07226588-T09",
+      "method": "Exercise the selected adapter with controlled borrowed file and proxy services through NativeHandleOwner. Check the existing AFC workflow and renewal versus full-resign cases, sanctioned ABI slices, sanitized Simulator logic, both unsigned Release products and owner-bound negative readback.",
+      "observation": "The selected command tests deny profile-only dispatch, with independent profile inventory, normal-renewal and full-resign regressions. Partial or unknown outcomes remain unconfirmed.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreWorkflows/Sources/Device/AfcArtifactUpload.swift": "95f4de830c054705abe1501c1faee67ca840129d8aa5e797f64182365a237dd7",
+        "Tests/Integration/BSTDEV0026Tests.swift": "5e7ff5fc70784cfa276c123ac4c8ed512b428c97ad430591c0bc2ebed1e7045c",
+        "Tests/Integration/BSTDEV0034Tests.swift": "c81da3acdc0d67913e8d404c0134cd6ee33dee436fb40a22ed1e775e4004811e"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0034/T09",
+          "scope": "7dc9a47c34f523a58e5378cd34254fb4e83fc39f3c3dbd3a21615047f8274323",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
