@@ -70,6 +70,7 @@
 		A10C00000000000000000001 /* DeepLinkInstallation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10C00000000000000000003 /* DeepLinkInstallation.swift */; };
 		A01100000000000000000001 /* ViewAppAndShortcutDonation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000005 /* ViewAppAndShortcutDonation.swift */; };
 		A01100000000000000000002 /* ViewAppIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000006 /* ViewAppIntent.swift */; };
+		A33500000000000000000001 /* InstallIPAIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33500000000000000000002 /* InstallIPAIntent.swift */; };
 		A01100000000000000000003 /* ByStoreShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000007 /* ByStoreShortcuts.swift */; };
 		A01100000000000000000004 /* BSTAPP0011Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01100000000000000000008 /* BSTAPP0011Tests.swift */; };
 		A01200000000000000000001 /* ThemesAndAlternateBystoreIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000004 /* ThemesAndAlternateBystoreIcon.swift */; };
@@ -312,6 +313,7 @@
 		A10C00000000000000000003 /* DeepLinkInstallation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeepLinkInstallation.swift; sourceTree = "<group>"; };
 		A01100000000000000000005 /* ViewAppAndShortcutDonation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ViewAppAndShortcutDonation.swift; sourceTree = "<group>"; };
 		A01100000000000000000006 /* ViewAppIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ViewAppIntent.swift; sourceTree = "<group>"; };
+		A33500000000000000000002 /* InstallIPAIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstallIPAIntent.swift; sourceTree = "<group>"; };
 		A01100000000000000000007 /* ByStoreShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ByStoreShortcuts.swift; sourceTree = "<group>"; };
 		A01100000000000000000008 /* BSTAPP0011Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTAPP0011Tests.swift; sourceTree = "<group>"; };
 		A01200000000000000000004 /* ThemesAndAlternateBystoreIcon.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThemesAndAlternateBystoreIcon.swift; sourceTree = "<group>"; };
@@ -832,6 +834,7 @@
 			isa = PBXGroup;
 			children = (
 				A01100000000000000000006 /* ViewAppIntent.swift */,
+				A33500000000000000000002 /* InstallIPAIntent.swift */,
 				A01100000000000000000007 /* ByStoreShortcuts.swift */,
 			);
 			path = Intents;
@@ -1340,6 +1343,7 @@
 				A10C00000000000000000001 /* DeepLinkInstallation.swift in Sources */,
 				A01100000000000000000001 /* ViewAppAndShortcutDonation.swift in Sources */,
 				A01100000000000000000002 /* ViewAppIntent.swift in Sources */,
+				A33500000000000000000001 /* InstallIPAIntent.swift in Sources */,
 				A01100000000000000000003 /* ByStoreShortcuts.swift in Sources */,
 				A01200000000000000000001 /* ThemesAndAlternateBystoreIcon.swift in Sources */,
 				A01200000000000000000002 /* AppearanceSettingsView.swift in Sources */,
