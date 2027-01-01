@@ -1137,6 +1137,10 @@ public struct TargetCompatibility: Hashable, Sendable, CustomStringConvertible, 
     public let context: CatalogRequestContext
     public let download: DownloadIdentity
     public let httpOriginConsent: HTTPOriginConsent?
+    /// M11's explicit destination, separate from M09's source query authority.
+    /// No source ID enters the installed/provisioning owner scope.
+    public let installationScope: Scope?
+    public var acquisitionScope: Scope { installationScope ?? context.scope }
 
     public init(
         sourceApplication: SourceApplicationKey,
@@ -1145,14 +1149,25 @@ public struct TargetCompatibility: Hashable, Sendable, CustomStringConvertible, 
         catalogRevision: CatalogRevision,
         context: CatalogRequestContext,
         download: DownloadIdentity,
-        httpOriginConsent: HTTPOriginConsent? = nil
+        httpOriginConsent: HTTPOriginConsent? = nil,
+        installationScope: Scope? = nil
     ) throws {
         try ReleaseQuery.validateApplicationScope(sourceApplication, revision: catalogRevision, context: context)
-        if let consent = httpOriginConsent {
-            guard consent.scope == context.scope, consent.generations == context.generations else {
+        if let destination = installationScope {
+            guard case .installed(let slot) = destination.appID,
+                  destination.installationID == context.scope.installationID,
+                  destination.accountID == context.scope.accountID, destination.teamID == context.scope.teamID,
+                  destination.deviceID == context.scope.deviceID, slot.deviceID == destination.deviceID,
+                  destination.sourceID == nil, context.generations.device != nil else {
                 throw CatalogContractFailure.invalid(context)
             }
         }
+        if let consent = httpOriginConsent {
+            guard consent.scope == (installationScope ?? context.scope), consent.generations == context.generations else {
+                throw CatalogContractFailure.invalid(context)
+            }
+        }
+        self.installationScope = installationScope
         self.sourceApplication = sourceApplication
         self.operatingSystem = operatingSystem
         self.platform = platform
@@ -1260,7 +1275,7 @@ public struct ReleaseDescriptor: Hashable, Sendable, CustomStringConvertible, Cu
         return try AcquisitionSpec(
             download: target.download,
             operation: target.context.operation,
-            scope: target.context.scope,
+            scope: target.acquisitionScope,
             generations: target.context.generations,
             source: .remote(artifactURL),
             expectedDigest: contentDigest,

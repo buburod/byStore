@@ -117,7 +117,9 @@ public actor InstallationProxyCompletion {
         var result: DeviceObservation?
         var readback: Readback?
         var publication: CommittedOperationEvent?
-        var needsDrain = false
+        // The validated lease is owned by this attempt even if recording the
+        // submission fails before any device call. Release it on that path too.
+        var needsDrain = true
         var phase = FailurePhase.committing
         do {
             latest = try await transition(initial, .effectSubmitted(effectID: effect.effectID, attemptID: attempt, at: clock.now()))

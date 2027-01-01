@@ -193,8 +193,16 @@ public struct SelectionContext: Hashable, Sendable, CustomStringConvertible, Cus
             case .installed(_, let key, _):
                 guard scope.appID == .installed(key) else { throw AppManagementContractFailure.stale(scope) }
             case .catalog(let key, _):
-                guard scope.appID == .catalog(key) else { throw AppManagementContractFailure.stale(scope) }
+                // ENT-14 identifies the selected source. ENT-16 identifies the
+                // installation destination. WF-15 must retain both identities;
+                // a new slot has no invented installed ID or observed revision.
+                if case .installed = scope.appID {
+                    guard scope.sourceID == nil else { throw AppManagementContractFailure.stale(scope) }
+                } else {
+                    guard scope.appID == .catalog(key) else { throw AppManagementContractFailure.stale(scope) }
+                }
             case .imported:
+                if case .installed = scope.appID { break }
                 guard scope.appID == nil else { throw AppManagementContractFailure.stale(scope) }
             }
         } else if scope.appID != nil {
@@ -828,6 +836,32 @@ public struct AppPlan: Hashable, Sendable, CustomStringConvertible, CustomDebugS
                   manifest.artifactID == inputArtifact.id,
                   inputArtifact.manifestID == nil || inputArtifact.manifestID == manifest.id else {
                 throw AppManagementContractFailure.stale(scope, operationID: operationID, attemptID: attemptID)
+            }
+        }
+        if case .installed(let destination) = scope.appID,
+           selection.selectedApplications.contains(where: {
+               switch $0 { case .catalog, .imported: true; case .installed: false }
+           }) {
+            // M11 freezes a source/file choice into one concrete install target.
+            // Selection is not evidence that the slot already exists. The exact
+            // inspected original and M07-authorized main target bind the handoff.
+            guard selection.selectedApplications.count == 1, let manifest,
+                  let main = provisionPlan?.authorization.targets.first(where: { $0.kind == .application }),
+                  main.effectiveBundleID == destination.effectiveBundleID,
+                  main.originalBundleID == manifest.originalMainBundleID else {
+                throw AppManagementContractFailure.stale(scope, operationID: operationID, attemptID: attemptID)
+            }
+            switch selection.selectedApplications[0] {
+            case .catalog(let source, _):
+                guard manifest.originalMainBundleID == source.originalBundleID else {
+                    throw AppManagementContractFailure.stale(scope, operationID: operationID, attemptID: attemptID)
+                }
+            case .imported(let artifact, let selectedManifest, let original):
+                guard inputArtifact?.id == artifact, manifest.originalMainBundleID == original,
+                      selectedManifest == nil || selectedManifest == manifest.id else {
+                    throw AppManagementContractFailure.stale(scope, operationID: operationID, attemptID: attemptID)
+                }
+            case .installed: break
             }
         }
         if let verification {

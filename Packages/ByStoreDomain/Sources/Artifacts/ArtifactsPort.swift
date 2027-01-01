@@ -993,6 +993,13 @@ public struct SigningPlan: Hashable, Sendable, CustomStringConvertible, CustomDe
             $0.kind == .mainApplication || $0.kind == .appExtension
         }.map(\.path))
         let assignedTargets = Set(profileSet.assignments.map(\.targetPath))
+        let mainTargets = Set(manifest.targets.filter { $0.kind == .mainApplication }.map(\.path))
+        // An approved extension-removal customization retains the immutable
+        // original manifest. The advanced stage binds the customization digest,
+        // and the contained signer still requires exact profiles for its live graph.
+        let targetCoverage = assignedTargets == expectedTargets ||
+            (customizationDigest != nil && assignedTargets.isSubset(of: expectedTargets) &&
+             mainTargets.isSubset(of: assignedTargets))
         let scopeTeam = context.scope.accountID.flatMap { accountID in
             context.scope.teamID.map { AccountTeamKey(accountID: accountID, appleTeamID: $0) }
         }
@@ -1008,7 +1015,7 @@ public struct SigningPlan: Hashable, Sendable, CustomStringConvertible, CustomDe
               profileSet.receipt.certainty == .confirmed,
               profileSet.receipt.recovery == .none,
               !expectedTargets.isEmpty,
-              assignedTargets == expectedTargets,
+              targetCoverage,
               scopeTeam != nil,
               profileSet.scope.accountID == scopeTeam?.accountID,
               profileSet.scope.teamID == scopeTeam?.appleTeamID,
