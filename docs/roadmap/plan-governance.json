@@ -666011,6 +666011,80 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dev-0039-p317-20270101t110348z-73bf88b51823-t07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0039",
+      "result": "PASS",
+      "revision": "ce2010781574be5ccd9868488a19bb22bd0f0acf5d7fcfd272d3b377ea7015db",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0039",
+      "evidence_id": "BST-DEV-0039-P317-20270101T110348Z-73BF88B51823-T07",
+      "method": "Exercise scoped M10 calls with controlled selected-service replies, immutable M13 requests, expiring OS permission facts, staged verified image plans, operation and allocator owners. Validate the T07 Simulator and host contracts separately from the service fixtures.",
+      "observation": "Selected host lifetime, interrupted borrow, malformed frames, exact retained products and eight sanitized Simulator cases. Both unsigned Release products have deployment target 15.0.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceDeveloperServices.swift": "154a4ff5e60dc6683a5fb6eac129a4b1f29f57d6f85b0a7f2eda4adf37d40d56",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0039Tests.swift": "896e1aaf8c6cba972347c9374687ec15b62e00bbb9e09dee9352d7f7c14fa7c3",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0039/T07",
+          "scope": "b7b83f76c8a5b78e499c8f0dd45370a33d13f3e96a06bcea401ef29c91cb8c47",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0039-p317-20270101t110348z-73bf88b51823-t12": {
+      "kind": "execution",
+      "owner": "BST-DEV-0039",
+      "result": "PASS",
+      "revision": "ce2010781574be5ccd9868488a19bb22bd0f0acf5d7fcfd272d3b377ea7015db",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0039",
+      "evidence_id": "BST-DEV-0039-P317-20270101T110348Z-73BF88B51823-T12",
+      "method": "Exercise scoped M10 calls with controlled selected-service replies, immutable M13 requests, expiring OS permission facts, staged verified image plans, operation and allocator owners. Validate the T07 Simulator and host contracts separately from the service fixtures.",
+      "observation": "Controlled staged legacy and personalized assets, prior mount, stale nonce, build and service scope, process reuse, missing proof, rejected service and stale query cases. Developer resource lifecycle, permissions and acquisition regressions included.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceDeveloperServices.swift": "154a4ff5e60dc6683a5fb6eac129a4b1f29f57d6f85b0a7f2eda4adf37d40d56",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0039Tests.swift": "896e1aaf8c6cba972347c9374687ec15b62e00bbb9e09dee9352d7f7c14fa7c3",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0039/T12",
+          "scope": "aed9866bbfe2ffa59c6d992cc9a2c1b9226b5e347d5884de603c153fc8e0fa7a",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
