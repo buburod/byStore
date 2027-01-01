@@ -155,6 +155,10 @@ public actor ProfileOnlyRenewal {
                       receipt.recordedAt >= started, receipt.recordedAt <= date(),
                       receipt.certainty == .confirmed, receipt.evidence.level == .independentlyObserved,
                       result.evidence == .readBackVerified else { throw renewalFailure(.unknownOutcome, request.plan, uncertain: true) }
+                let digest = delivery.binding.profileID.digest
+                guard receipt.evidence.expectedDigest == digest, receipt.evidence.actualDigest == digest else {
+                    throw renewalFailure(.integrityFailure, request.plan, uncertain: true)
+                }
                 let attributed = EffectReceipt(operationID: receipt.operationID, effectID: receipt.effectID,
                     scope: receipt.scope, generations: receipt.generations, serviceGeneration: receipt.serviceGeneration,
                     subjectIDs: effect.intent.subjectIDs, recordedAt: receipt.recordedAt,
