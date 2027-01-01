@@ -1,0 +1,986 @@
+diff --git a/idevice/src/remote_pairing/mod.rs b/idevice/src/remote_pairing/mod.rs
+index a48db35..e20528e 100644
+--- a/idevice/src/remote_pairing/mod.rs
++++ b/idevice/src/remote_pairing/mod.rs
+@@ -869,18 +869,7 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+
+         let response = self.send_receive_encrypted_request(request).await?;
+
+-        let listener = find_in_plist(&response, "createListener").unwrap_or(&response);
+-
+-        let port = find_in_plist(listener, "port")
+-            .or_else(|| find_in_plist(listener, "listenerPort"))
+-            .and_then(|p| p.as_unsigned_integer())
+-            .ok_or_else(|| {
+-                IdeviceError::UnexpectedResponse(format!(
+-                    "missing createListener.port in response: {response:?}"
+-                ))
+-            })?;
+-
+-        Ok(port as u16)
++        listener_port(&response)
+     }
+
+     async fn send_pairing_data(
+@@ -950,6 +939,16 @@ impl<R: RpPairingSocketProvider> std::fmt::Debug for RemotePairingClient<R> {
+     }
+ }
+
++fn listener_port(response: &plist::Value) -> Result<u16, IdeviceError> {
++    let listener = find_in_plist(response, "createListener").unwrap_or(response);
++    find_in_plist(listener, "port")
++        .or_else(|| find_in_plist(listener, "listenerPort"))
++        .and_then(plist::Value::as_unsigned_integer)
++        .and_then(|n| u16::try_from(n).ok())
++        .filter(|port| *port != 0)
++        .ok_or_else(|| IdeviceError::UnexpectedResponse("invalid createListener port".into()))
++}
++
+ fn find_in_plist<'a>(value: &'a plist::Value, target: &str) -> Option<&'a plist::Value> {
+     if let Some(dict) = value.as_dictionary() {
+         if let Some(v) = dict.get(target) {
+@@ -1028,3 +1027,29 @@ mod pairing_generation_tests {
+         assert_eq!(stored.to_bytes(), before);
+     }
+ }
++
++#[cfg(test)]
++mod listener_tests {
++    use super::*;
++
++    #[test]
++    fn t07_listener_port_is_validated_without_exposing_peer_text() {
++        for field in ["port", "listenerPort"] {
++            let response = |port: u64| {
++                let mut values = plist::Dictionary::new();
++                values.insert(field.into(), port.into());
++                values.insert("private".into(), "fixture-private".into());
++                plist::Value::Dictionary(values)
++            };
++            for valid in [1, 65535] {
++                assert_eq!(listener_port(&response(valid)).unwrap(), valid as u16);
++            }
++            for invalid in [0, 65536, 65537, u64::MAX] {
++                assert!(listener_port(&response(invalid)).is_err());
++            }
++        }
++        let missing = plist!({"private":"fixture-private"});
++        let error = listener_port(&missing).unwrap_err();
++        assert!(!format!("{error:?}").contains("fixture-private"));
++    }
++}
+diff --git a/idevice/src/remote_pairing/tunnel.rs b/idevice/src/remote_pairing/tunnel.rs
+index e762747..b8f8c47 100644
+--- a/idevice/src/remote_pairing/tunnel.rs
++++ b/idevice/src/remote_pairing/tunnel.rs
+@@ -44,53 +44,7 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
+     debug!("Sent CDTunnel handshake request via TLS");
+
+     let response_data = tls_stream.read_app_data().await?;
+-    let response: serde_json::Value = serde_json::from_slice(handshake_body(&response_data)?)
+-        .map_err(|_| IdeviceError::UnexpectedResponse("invalid CDTunnel handshake body".into()))?;
+-
+-    let client_params =
+-        response
+-            .get("clientParameters")
+-            .ok_or(IdeviceError::UnexpectedResponse(
+-                "missing clientParameters in CDTunnel response".into(),
+-            ))?;
+-
+-    let client_address = client_params
+-        .get("address")
+-        .and_then(|a| a.as_str())
+-        .ok_or(IdeviceError::UnexpectedResponse(
+-            "missing client address in CDTunnel response".into(),
+-        ))?
+-        .to_string();
+-
+-    let mtu = client_params
+-        .get("mtu")
+-        .and_then(|m| m.as_u64())
+-        .unwrap_or(1500) as u16;
+-
+-    let server_address = response
+-        .get("serverAddress")
+-        .and_then(|a| a.as_str())
+-        .ok_or(IdeviceError::UnexpectedResponse(
+-            "missing server address in CDTunnel response".into(),
+-        ))?
+-        .to_string();
+-
+-    let server_rsd_port = response
+-        .get("serverRSDPort")
+-        .and_then(|p| p.as_u64())
+-        .unwrap_or(0) as u16;
+-
+-    let info = TunnelInfo {
+-        client_address,
+-        netmask: client_params
+-            .get("netmask")
+-            .and_then(|n| n.as_str())
+-            .unwrap_or("")
+-            .to_string(),
+-        server_address,
+-        mtu,
+-        server_rsd_port,
+-    };
++    let info = TunnelInfo::from_response(handshake_body(&response_data)?)?;
+
+     debug!("CDTunnel established");
+
+diff --git a/idevice/src/services/rsd.rs b/idevice/src/services/rsd.rs
+index a9ed724..803d368 100644
+--- a/idevice/src/services/rsd.rs
++++ b/idevice/src/services/rsd.rs
+@@ -36,8 +36,10 @@ impl RsdHandshake {
+         let mut xpc_client = RemoteXpcClient::new(socket).await?;
+         xpc_client.do_handshake().await?;
+         xpc_client.send_device_handshake().await?;
+-        let data = xpc_client.recv_root().await?;
++        Self::from_message(xpc_client.recv_root().await?)
++    }
+
++    fn from_message(data: plist::Value) -> Result<Self, IdeviceError> {
+         let services_dict = match data
+             .as_dictionary()
+             .and_then(|x| x.get("Services"))
+@@ -51,6 +53,12 @@ impl RsdHandshake {
+             }
+         };
+
++        if services_dict.len() > 1024 {
++            return Err(IdeviceError::UnexpectedResponse(
++                "too many RSD services".into(),
++            ));
++        }
++
+         // Parse available services
+         let mut services: HashMap<String, RsdService> = HashMap::new();
+         for (name, service) in services_dict.into_iter() {
+@@ -67,10 +75,11 @@ impl RsdHandshake {
+                         .get("Port")
+                         .and_then(|x| x.as_string())
+                         .and_then(|x| x.parse::<u16>().ok())
++                        .filter(|port| *port != 0)
+                     {
+                         Some(e) => e,
+                         None => {
+-                            warn!("Service did not contain port string");
++                            warn!("Service did not contain a valid port");
+                             continue;
+                         }
+                     };
+@@ -124,11 +133,12 @@ impl RsdHandshake {
+         let protocol_version = match data.as_dictionary().and_then(|x| {
+             x.get("MessagingProtocolVersion")
+                 .and_then(|x| x.as_signed_integer())
++                .and_then(|version| usize::try_from(version).ok())
+         }) {
+-            Some(p) => p as usize,
++            Some(p) => p,
+             None => {
+                 return Err(IdeviceError::UnexpectedResponse(
+-                    "missing MessagingProtocolVersion in RSD handshake".into(),
++                    "invalid MessagingProtocolVersion in RSD handshake".into(),
+                 ));
+             }
+         };
+@@ -188,3 +198,60 @@ impl RsdHandshake {
+         T::from_stream(stream).await
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn record(version: i64) -> plist::Value {
++        plist_macro::plist!({
++            "Services": {
++                "accepted":{"Port":"65535","Entitlement":"fixture"},
++                "absent":{"Entitlement":"fixture"},
++                "zero":{"Port":"0","Entitlement":"fixture"},
++                "outOfRange":{"Port":"65536","Entitlement":"fixture"}
++            },
++            "UUID":"fixture",
++            "MessagingProtocolVersion":version,
++            "Properties":{}
++        })
++    }
++
++    #[test]
++    fn t07_only_serves_valid_observed_endpoints() {
++        let value = RsdHandshake::from_message(record(1)).unwrap();
++        assert_eq!(value.services["accepted"].port, 65535);
++        assert_eq!(value.services.len(), 1);
++    }
++
++    #[test]
++    fn t07_service_map_is_bounded_even_for_unavailable_services() {
++        let mut message = record(1);
++        let services = message
++            .as_dictionary_mut()
++            .unwrap()
++            .get_mut("Services")
++            .unwrap()
++            .as_dictionary_mut()
++            .unwrap();
++        for i in services.len()..1024 {
++            services.insert(i.to_string(), plist::Value::Dictionary(Default::default()));
++        }
++        let mut extra = message.clone();
++        extra
++            .as_dictionary_mut()
++            .unwrap()
++            .get_mut("Services")
++            .unwrap()
++            .as_dictionary_mut()
++            .unwrap()
++            .insert("extra".into(), false.into());
++        assert!(RsdHandshake::from_message(message).is_ok());
++        assert!(RsdHandshake::from_message(extra).is_err());
++    }
++
++    #[test]
++    fn t07_negative_protocol_version_is_rejected() {
++        assert!(RsdHandshake::from_message(record(-1)).is_err());
++    }
++}
+diff --git a/idevice/src/tunnel.rs b/idevice/src/tunnel.rs
+index bc69d9a..27a9d98 100644
+--- a/idevice/src/tunnel.rs
++++ b/idevice/src/tunnel.rs
+@@ -30,6 +30,45 @@ pub struct TunnelInfo {
+     pub server_rsd_port: u16,
+ }
+
++impl TunnelInfo {
++    /// Both transports must validate the same wire fields before publishing a tunnel.
++    pub(crate) fn from_response(bytes: &[u8]) -> Result<Self, IdeviceError> {
++        #[derive(serde::Deserialize)]
++        struct Parameters {
++            address: std::net::Ipv6Addr,
++            #[serde(default)]
++            netmask: String,
++            mtu: u16,
++        }
++
++        #[derive(serde::Deserialize)]
++        struct Response {
++            #[serde(rename = "clientParameters")]
++            client: Parameters,
++            #[serde(rename = "serverAddress")]
++            server: std::net::Ipv6Addr,
++            #[serde(rename = "serverRSDPort")]
++            port: std::num::NonZeroU16,
++        }
++
++        let reply: Response = serde_json::from_slice(bytes)
++            .map_err(|_| IdeviceError::UnexpectedResponse("invalid CDTunnel parameters".into()))?;
++        // The adapter derives its MSS by subtracting the IPv6 and TCP headers.
++        if usize::from(reply.client.mtu) <= IPV6_HEADER_SIZE + 20 {
++            return Err(IdeviceError::UnexpectedResponse(
++                "invalid CDTunnel MTU".into(),
++            ));
++        }
++        Ok(Self {
++            client_address: reply.client.address.to_string(),
++            netmask: reply.client.netmask,
++            server_address: reply.server.to_string(),
++            mtu: reply.client.mtu,
++            server_rsd_port: reply.port.get(),
++        })
++    }
++}
++
+ /// A CDTunnel connection that carries raw IPv6 packets.
+ ///
+ /// After handshake, call `send_packet` / `recv_packet` to exchange
+@@ -73,56 +112,8 @@ impl<R: ReadWrite> CdTunnel<R> {
+         let mut response_buf = vec![0u8; response_len];
+         stream.read_exact(&mut response_buf).await?;
+
+-        let response: serde_json::Value = serde_json::from_slice(&response_buf)?;
+-
+-        debug!("CDTunnel handshake response: {response:#?}");
+-
+-        let client_params =
+-            response
+-                .get("clientParameters")
+-                .ok_or(IdeviceError::UnexpectedResponse(
+-                    "missing clientParameters in CDTunnel handshake response".into(),
+-                ))?;
+-
+-        let client_address = client_params
+-            .get("address")
+-            .and_then(|a| a.as_str())
+-            .ok_or(IdeviceError::UnexpectedResponse(
+-                "missing client address in CDTunnel handshake response".into(),
+-            ))?
+-            .to_string();
+-
+-        let mtu = client_params
+-            .get("mtu")
+-            .and_then(|m| m.as_u64())
+-            .unwrap_or(1500) as u16;
+-
+-        let server_address = response
+-            .get("serverAddress")
+-            .and_then(|a| a.as_str())
+-            .ok_or(IdeviceError::UnexpectedResponse(
+-                "missing serverAddress in CDTunnel handshake response".into(),
+-            ))?
+-            .to_string();
+-
+-        let server_rsd_port = response
+-            .get("serverRSDPort")
+-            .and_then(|p| p.as_u64())
+-            .unwrap_or(0) as u16;
+-
+-        let info = TunnelInfo {
+-            client_address,
+-            netmask: client_params
+-                .get("netmask")
+-                .and_then(|n| n.as_str())
+-                .unwrap_or("")
+-                .to_string(),
+-            server_address,
+-            mtu,
+-            server_rsd_port,
+-        };
+-
+-        debug!("CDTunnel established: {info:?}");
++        let info = TunnelInfo::from_response(&response_buf)?;
++        debug!("CDTunnel established");
+
+         Ok(Self {
+             inner: stream,
+@@ -160,3 +151,65 @@ impl<R: ReadWrite> CdTunnel<R> {
+         self.inner
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use serde_json::{Value, json};
++
++    // No device or credential. The peer sends only a framed, synthetic response.
++    async fn handshake(mtu: Value, port: Value) -> Result<TunnelInfo, IdeviceError> {
++        let (client, mut peer) = tokio::io::duplex(1024);
++        let mut reply = json!({
++            "clientParameters": {"address":"fd00::1","mtu":mtu},
++            "serverAddress":"fd00::2", "serverRSDPort":port
++        });
++        if mtu.is_null() {
++            reply["clientParameters"]
++                .as_object_mut()
++                .unwrap()
++                .remove("mtu");
++        }
++        if port.is_null() {
++            reply.as_object_mut().unwrap().remove("serverRSDPort");
++        }
++        let bytes = serde_json::to_vec(&reply).unwrap();
++        peer.write_all(b"CDTunnel").await.unwrap();
++        peer.write_all(&u16::try_from(bytes.len()).unwrap().to_be_bytes())
++            .await
++            .unwrap();
++        peer.write_all(&bytes).await.unwrap();
++        CdTunnel::handshake(client)
++            .await
++            .map(|connection| connection.info)
++    }
++
++    #[tokio::test]
++    async fn t07_preserves_exact_negotiated_values() {
++        for (mtu, port) in [(1280, 1), (16000, 62078), (65535, 65535)] {
++            let info = handshake(json!(mtu), json!(port)).await.unwrap();
++            assert_eq!((info.mtu, info.server_rsd_port), (mtu, port));
++        }
++    }
++
++    #[tokio::test]
++    async fn t07_mtu_must_fit_the_tunnel_and_leave_room_for_payload() {
++        for invalid in [
++            json!(65536),
++            json!(60),
++            json!(0),
++            json!(-1),
++            json!("1500"),
++            Value::Null,
++        ] {
++            assert!(handshake(invalid, json!(1)).await.is_err());
++        }
++    }
++
++    #[tokio::test]
++    async fn t07_rsd_port_is_required_nonzero_and_checked_before_conversion() {
++        for invalid in [json!(65537), json!(0), json!(-1), json!("1"), Value::Null] {
++            assert!(handshake(json!(16000), invalid).await.is_err());
++        }
++    }
++}
+diff --git a/idevice/src/xpc/format.rs b/idevice/src/xpc/format.rs
+index afa8fe1..943d209 100644
+--- a/idevice/src/xpc/format.rs
++++ b/idevice/src/xpc/format.rs
+@@ -288,10 +288,13 @@ impl XPCObject {
+             return Err(XpcError::UnexpectedXpcVersion.into());
+         }
+
+-        Self::decode_object(&mut Cursor::new(&buf[8..]))
++        Self::decode_object(&mut Cursor::new(&buf[8..]), 0)
+     }
+
+-    fn decode_object(mut cursor: &mut Cursor<&[u8]>) -> Result<Self, IdeviceError> {
++    fn decode_object(mut cursor: &mut Cursor<&[u8]>, depth: usize) -> Result<Self, IdeviceError> {
++        if depth > 16 {
++            return Err(XpcError::MalformedXpc.into());
++        }
+         let mut buf_32: [u8; 4] = Default::default();
+         cursor.read_exact(&mut buf_32)?;
+         let xpc_type = u32::from_le_bytes(buf_32);
+@@ -320,7 +323,12 @@ impl XPCObject {
+                     let padding = Self::calculate_padding(key.len() + 1);
+
+                     BufRead::consume(&mut cursor, padding);
+-                    ret.insert(key, Self::decode_object(cursor)?);
++                    if ret
++                        .insert(key, Self::decode_object(cursor, depth + 1)?)
++                        .is_some()
++                    {
++                        return Err(XpcError::MalformedXpc.into());
++                    }
+                 }
+                 Ok(XPCObject::Dictionary(ret))
+             }
+@@ -332,7 +340,7 @@ impl XPCObject {
+
+                 let mut ret = Vec::new();
+                 for _i in 0..num_entries {
+-                    ret.push(Self::decode_object(cursor)?);
++                    ret.push(Self::decode_object(cursor, depth + 1)?);
+                 }
+                 Ok(XPCObject::Array(ret))
+             }
+@@ -366,6 +374,14 @@ impl XPCObject {
+                 cursor.read_exact(&mut buf_32)?;
+                 let l = u32::from_le_bytes(buf_32) as usize;
+                 let padding = Self::calculate_padding(l);
++                if l.saturating_add(padding)
++                    > cursor
++                        .get_ref()
++                        .len()
++                        .saturating_sub(cursor.position() as usize)
++                {
++                    return Err(XpcError::MalformedXpc.into());
++                }
+
+                 let mut key_buf = vec![0; l];
+                 cursor.read_exact(&mut key_buf)?;
+@@ -388,6 +404,14 @@ impl XPCObject {
+                 cursor.read_exact(&mut buf_32)?;
+                 let l = u32::from_le_bytes(buf_32) as usize;
+                 let padding = Self::calculate_padding(l);
++                if l.saturating_add(padding)
++                    > cursor
++                        .get_ref()
++                        .len()
++                        .saturating_sub(cursor.position() as usize)
++                {
++                    return Err(XpcError::MalformedXpc.into());
++                }
+
+                 let mut data = vec![0; l];
+                 cursor.read_exact(&mut data)?;
+@@ -405,7 +429,7 @@ impl XPCObject {
+                 let msg_id = u64::from_le_bytes(id_buf);
+
+                 // The next thing in the stream is a full XPC object
+-                let inner = Self::decode_object(cursor)?;
++                let inner = Self::decode_object(cursor, depth + 1)?;
+                 Ok(XPCObject::FileTransfer {
+                     msg_id,
+                     data: Box::new(inner),
+@@ -515,7 +539,7 @@ impl XPCMessage {
+         let message_id = u64::from_le_bytes([
+             data[16], data[17], data[18], data[19], data[20], data[21], data[22], data[23],
+         ]);
+-        if body_len + 24 > data.len() as u64 {
++        if body_len > (data.len() - 24) as u64 {
+             debug!(
+                 "Body length is {body_len}, but received bytes is {}",
+                 data.len()
+@@ -533,7 +557,7 @@ impl XPCMessage {
+             message_id: Some(message_id),
+         };
+
+-        debug!("Decoded {res:#?}");
++        debug!("Decoded XPC message");
+         Ok(res)
+     }
+
+@@ -592,3 +616,28 @@ impl std::fmt::Debug for XPCMessage {
+         )
+     }
+ }
++
++#[cfg(test)]
++mod t07_tests {
++    use super::*;
++
++    #[test]
++    fn t07_incomplete_fields_are_rejected_within_the_declared_message() {
++        for item in [XPCObject::Data(vec![1]), XPCObject::String("ok".into())] {
++            let encoded = item.encode().unwrap();
++            assert!(XPCObject::decode(&encoded).is_ok());
++            assert!(XPCObject::decode(&encoded[..encoded.len() - 1]).is_err());
++        }
++    }
++
++    #[test]
++    fn t07_control_nesting_is_bounded() {
++        let mut value = XPCObject::Null;
++        for _ in 0..16 {
++            value = XPCObject::Array(vec![value]);
++        }
++        assert!(XPCObject::decode(&value.encode().unwrap()).is_ok());
++        let next = XPCObject::Array(vec![value]);
++        assert!(XPCObject::decode(&next.encode().unwrap()).is_err());
++    }
++}
+diff --git a/idevice/src/xpc/http2/frame.rs b/idevice/src/xpc/http2/frame.rs
+index fa3a70f..e53c801 100644
+--- a/idevice/src/xpc/http2/frame.rs
++++ b/idevice/src/xpc/http2/frame.rs
+@@ -6,6 +6,8 @@ use crate::xpc::errors::XpcError;
+ /// Fixed HTTP/2 frame header size: 3-byte length, 1-byte type, 1-byte flags,
+ /// 4-byte stream id.
+ const FRAME_HEADER_LEN: usize = 9;
++// Our SETTINGS never raises HTTP/2's default maximum frame payload.
++pub(super) const MAX_FRAME_SIZE: usize = 16_384;
+
+ pub trait HttpFrame {
+     fn serialize(&self) -> Vec<u8>;
+@@ -37,7 +39,20 @@ impl Frame {
+         let frame_len = u32::from_be_bytes([0x00, buf[0], buf[1], buf[2]]) as usize;
+         let frame_type = buf[3];
+         let flags = buf[4];
+-        let stream_id = u32::from_be_bytes([buf[5], buf[6], buf[7], buf[8]]);
++        let stream_id = u32::from_be_bytes([buf[5] & 0x7f, buf[6], buf[7], buf[8]]);
++        let valid_header = match frame_type {
++            0 | 1 => stream_id != 0,
++            3 => stream_id != 0 && frame_len == 4,
++            4 => stream_id == 0 && frame_len % 6 == 0 && (flags & 1 == 0 || frame_len == 0),
++            7 => stream_id == 0 && frame_len >= 8,
++            8 => frame_len == 4,
++            _ => true,
++        };
++        if !valid_header || frame_len > MAX_FRAME_SIZE {
++            return Err(IdeviceError::UnexpectedResponse(
++                "invalid HTTP/2 frame header".into(),
++            ));
++        }
+
+         let total = FRAME_HEADER_LEN + frame_len;
+         if buf.len() < total {
+@@ -63,7 +78,7 @@ impl Frame {
+                         u32::from_be_bytes([body[i + 2], body[i + 3], body[i + 4], body[i + 5]]);
+                     settings.push(match setting_type {
+                         0x03 => Setting::MaxConcurrentStreams(value),
+-                        0x04 => Setting::InitialWindowSize(value),
++                        0x04 if value <= i32::MAX as u32 => Setting::InitialWindowSize(value),
+                         _ => return Err(XpcError::UnknownHttpSetting(setting_type).into()),
+                     });
+                     i += 6;
+@@ -74,21 +89,15 @@ impl Frame {
+                     flags,
+                 })
+             }
+-            0x07 => {
+-                let msg = if body.len() < 8 {
+-                    "<MISSING>".to_string()
+-                } else {
+-                    String::from_utf8_lossy(&body[8..]).to_string()
+-                };
+-                return Err(XpcError::HttpGoAway(msg).into());
+-            }
++            // The optional debug field is arbitrary peer data.
++            0x07 => return Err(XpcError::HttpGoAway("peer closed connection".into()).into()),
+             0x08 => {
+-                if body.len() != 4 {
++                let window = u32::from_be_bytes([body[0] & 0x7f, body[1], body[2], body[3]]);
++                if window == 0 {
+                     return Err(IdeviceError::UnexpectedResponse(
+-                        "HTTP/2 window update frame body was not 4 bytes".into(),
++                        "invalid HTTP/2 window increment".into(),
+                     ));
+                 }
+-                let window = u32::from_be_bytes([body[0], body[1], body[2], body[3]]);
+                 Self::WindowUpdate(WindowUpdateFrame {
+                     increment_size: window,
+                     stream_id,
+@@ -206,3 +215,50 @@ impl HttpFrame for DataFrame {
+         res
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn t07_data_waits_for_a_complete_frame_with_exact_consumption() {
++        let mut peer = vec![0, 64, 0, 0, 1, 0, 0, 0, 1];
++        peer.resize(9 + 16384, 0x7f);
++        for size in [0, 8, 9, peer.len() - 1] {
++            assert!(Frame::parse(&peer[..size]).unwrap().is_none());
++        }
++        peer.push(0);
++        let Some((Frame::Data(data), consumed)) = Frame::parse(&peer).unwrap() else {
++            panic!("expected exactly one DATA frame")
++        };
++        assert_eq!(consumed, 9 + 16384);
++        assert_eq!(data.payload, vec![0x7f; 16384]);
++        assert!(data.end_stream);
++    }
++
++    #[test]
++    fn t07_check_advertised_receive_limit_before_waiting_for_body() {
++        assert!(Frame::parse(&[0, 64, 1, 0, 0, 0, 0, 0, 1]).is_err());
++    }
++
++    #[test]
++    fn t07_rejects_malformed_control_frames() {
++        for invalid in [
++            &[0, 0, 0, 0, 0, 0, 0, 0, 0][..],
++            &[0, 0, 1, 4, 0, 0, 0, 0, 0, 1],
++            &[0, 0, 0, 3, 0, 0, 0, 0, 1],
++            &[0, 0, 4, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++        ] {
++            assert!(Frame::parse(invalid).is_err());
++        }
++    }
++
++    #[test]
++    fn t07_goaway_debug_data_stays_private() {
++        let mut frame = vec![0, 0, 23, 7, 0, 0, 0, 0, 0];
++        frame.extend([0; 8]);
++        frame.extend(b"fixture-private");
++        let failure = Frame::parse(&frame).unwrap_err();
++        assert!(!format!("{failure:?}").contains("fixture-private"));
++    }
++}
+diff --git a/idevice/src/xpc/http2/mod.rs b/idevice/src/xpc/http2/mod.rs
+index 7681a03..c2a7762 100644
+--- a/idevice/src/xpc/http2/mod.rs
++++ b/idevice/src/xpc/http2/mod.rs
+@@ -3,7 +3,7 @@
+ use frame::HttpFrame;
+ use std::collections::{HashMap, VecDeque};
+ use tokio::io::{AsyncReadExt, AsyncWriteExt};
+-use tracing::{debug, warn};
++use tracing::debug;
+
+ use crate::{IdeviceError, ReadWrite};
+
+@@ -16,6 +16,8 @@ const HTTP2_MAGIC: &[u8] = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".as_bytes();
+ /// stream (RFC 7540 §6.9.2). The peer can raise the per-stream default via a
+ /// SETTINGS `InitialWindowSize`.
+ const DEFAULT_WINDOW: i64 = 65535;
++pub(super) const MAX_STREAMS: u32 = 100;
++const MAX_PENDING_FRAMES: usize = 256;
+
+ #[derive(Debug)]
+ pub struct Http2Client<R: ReadWrite> {
+@@ -33,6 +35,8 @@ pub struct Http2Client<R: ReadWrite> {
+     /// across reads keeps [`Self::pump`] cancellation-safe: a partially-received
+     /// frame survives a dropped read.
+     recv_buf: Vec<u8>,
++    // Only the one-shot RSD handshake consumes a cumulative frame budget.
++    pub(super) discovery_frames: Option<usize>,
+     /// Streams we finished pushing an outbound file transfer on. The device
+     /// resets them once it has the payload, so a RST_STREAM for one of these is
+     /// normal completion rather than an error.
+@@ -51,6 +55,7 @@ impl<R: ReadWrite> Http2Client<R> {
+             stream_send_windows: HashMap::new(),
+             peer_initial_window: DEFAULT_WINDOW,
+             recv_buf: Vec::new(),
++            discovery_frames: None,
+             finished_file_transfer_streams: std::collections::HashSet::new(),
+         })
+     }
+@@ -65,7 +70,7 @@ impl<R: ReadWrite> Http2Client<R> {
+                 self.recv_buf.drain(..consumed);
+                 return Ok(frame);
+             }
+-            let mut tmp = [0u8; 16384];
++            let mut tmp = [0u8; frame::MAX_FRAME_SIZE];
+             let n = self.inner.read(&mut tmp).await?;
+             if n == 0 {
+                 return Err(IdeviceError::UnexpectedResponse(
+@@ -140,8 +145,7 @@ impl<R: ReadWrite> Http2Client<R> {
+         stream_id: u32,
+         end_stream: bool,
+     ) -> Result<(), IdeviceError> {
+-        const MAX_FRAME_SIZE: usize = 16384;
+-        let mut chunks = payload.chunks(MAX_FRAME_SIZE).peekable();
++        let mut chunks = payload.chunks(frame::MAX_FRAME_SIZE).peekable();
+         // Always send at least one frame, even for an empty payload. An empty
+         // DATA frame costs no flow-control window, so send it directly.
+         if chunks.peek().is_none() {
+@@ -196,9 +200,6 @@ impl<R: ReadWrite> Http2Client<R> {
+     /// Reads the next buffered payload from whichever of `stream_ids` produces
+     /// one first, returning it with the stream it came from.
+     pub async fn read_any(&mut self, stream_ids: &[u32]) -> Result<(u32, Vec<u8>), IdeviceError> {
+-        for id in stream_ids {
+-            self.cache.entry(*id).or_default();
+-        }
+         loop {
+             for id in stream_ids {
+                 if let Some(d) = self.cache.get_mut(id).and_then(|c| c.pop_front()) {
+@@ -210,7 +211,6 @@ impl<R: ReadWrite> Http2Client<R> {
+     }
+
+     pub async fn read(&mut self, stream_id: u32) -> Result<Vec<u8>, IdeviceError> {
+-        self.cache.entry(stream_id).or_default();
+         loop {
+             // Return any frame already buffered for this stream.
+             if let Some(d) = self.cache.get_mut(&stream_id).and_then(|c| c.pop_front()) {
+@@ -225,9 +225,17 @@ impl<R: ReadWrite> Http2Client<R> {
+     /// replenish the peer's receive window for inbound DATA and buffer that DATA
+     /// by stream. GOAWAY / RST_STREAM surface as errors via [`frame::Frame::next`].
+     async fn pump(&mut self) -> Result<(), IdeviceError> {
++        if self.discovery_frames == Some(0) {
++            return Err(IdeviceError::UnexpectedResponse(
++                "RSD frame limit reached".into(),
++            ));
++        }
+         let frame = self.next_frame().await?;
++        if let Some(remaining) = &mut self.discovery_frames {
++            *remaining -= 1;
++        }
+         match frame {
+-            frame::Frame::Settings(settings_frame) if settings_frame.flags != 1 => {
++            frame::Frame::Settings(settings_frame) if settings_frame.flags & 1 == 0 => {
+                 // Adjust every existing stream's send window by the delta in the
+                 // new InitialWindowSize (RFC 7540 §6.9.2), then ack.
+                 for setting in &settings_frame.settings {
+@@ -235,6 +243,11 @@ impl<R: ReadWrite> Http2Client<R> {
+                         let delta = *new as i64 - self.peer_initial_window;
+                         self.peer_initial_window = *new as i64;
+                         for w in self.stream_send_windows.values_mut() {
++                            if *w + delta > i64::from(i32::MAX) {
++                                return Err(IdeviceError::UnexpectedResponse(
++                                    "HTTP/2 flow control limit".into(),
++                                ));
++                            }
+                             *w += delta;
+                         }
+                     }
+@@ -249,18 +262,30 @@ impl<R: ReadWrite> Http2Client<R> {
+                 self.inner.flush().await?;
+             }
+             frame::Frame::WindowUpdate(w) => {
+-                if w.stream_id == 0 {
+-                    self.conn_send_window += w.increment_size as i64;
++                let window = if w.stream_id == 0 {
++                    &mut self.conn_send_window
+                 } else {
+-                    let initial = self.peer_initial_window;
+-                    *self
+-                        .stream_send_windows
++                    if self.stream_send_windows.len() >= MAX_STREAMS as usize
++                        && !self.stream_send_windows.contains_key(&w.stream_id)
++                    {
++                        return Err(IdeviceError::UnexpectedResponse(
++                            "HTTP/2 stream limit".into(),
++                        ));
++                    }
++                    self.stream_send_windows
+                         .entry(w.stream_id)
+-                        .or_insert(initial) += w.increment_size as i64;
++                        .or_insert(self.peer_initial_window)
++                };
++                if *window + i64::from(w.increment_size) > i64::from(i32::MAX) {
++                    return Err(IdeviceError::UnexpectedResponse(
++                        "HTTP/2 flow control limit".into(),
++                    ));
+                 }
++                *window += i64::from(w.increment_size);
+             }
+             frame::Frame::RstStream(rst) => {
+                 if self.finished_file_transfer_streams.remove(&rst.stream_id) {
++                    self.stream_send_windows.remove(&rst.stream_id);
+                     debug!(
+                         "Device reset finished file transfer stream {}",
+                         rst.stream_id
+@@ -278,15 +303,21 @@ impl<R: ReadWrite> Http2Client<R> {
+
+                 let len = data_frame.payload.len() as u32;
+                 let stream_id = data_frame.stream_id;
++                // Bound queued payload and empty-frame overhead, including early DATA.
++                self.cache.retain(|_, queue| !queue.is_empty());
++                if (self.cache.len() >= MAX_STREAMS as usize
++                    && !self.cache.contains_key(&stream_id))
++                    || self.cache.values().map(VecDeque::len).sum::<usize>() >= MAX_PENDING_FRAMES
++                {
++                    return Err(IdeviceError::UnexpectedResponse(
++                        "HTTP/2 receive queue limit".into(),
++                    ));
++                }
+                 // Cache the payload BEFORE any await so a cancelled pump (the poll
+                 // tick interrupting `recv_push`) can never drop it.
+                 self.cache
+                     .entry(stream_id)
+-                    .or_insert_with(|| {
+-                        // Apple sometimes sends data before the stream is "open".
+-                        warn!("Received message for stream ID {stream_id} not in cache");
+-                        VecDeque::new()
+-                    })
++                    .or_default()
+                     .push_back(data_frame.payload);
+                 if len > 0 {
+                     // Replenish the peer's view of our receive window so it keeps
+@@ -317,3 +348,62 @@ impl<R: ReadWrite> Http2Client<R> {
+         Ok(())
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[tokio::test]
++    async fn t07_rejects_flow_overflow_and_unexpected_reset() {
++        let (client, mut peer) = tokio::io::duplex(8192);
++        let mut reader = Http2Client::new(client).await.unwrap();
++        peer.write_all(
++            &frame::WindowUpdateFrame {
++                stream_id: 0,
++                increment_size: i32::MAX as u32,
++            }
++            .serialize(),
++        )
++        .await
++        .unwrap();
++        assert!(reader.pump().await.is_err());
++        assert_eq!(reader.conn_send_window, DEFAULT_WINDOW);
++        peer.write_all(&[0, 0, 4, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0])
++            .await
++            .unwrap();
++        assert!(reader.pump().await.is_err());
++    }
++
++    #[tokio::test]
++    async fn t07_empty_frames_are_also_bounded() {
++        let (client, mut peer) = tokio::io::duplex(8192);
++        let mut reader = Http2Client::new(client).await.unwrap();
++        for n in 1..=257 {
++            peer.write_all(&[0, 0, 0, 0, 0, 0, 0, 0, 1]).await.unwrap();
++            assert_eq!(reader.pump().await.is_ok(), n <= 256);
++        }
++        assert_eq!(reader.cache[&1].len(), 256);
++    }
++
++    #[tokio::test]
++    async fn t07_queue_respects_advertised_concurrent_stream_limit() {
++        let (client, mut peer) = tokio::io::duplex(8192);
++        let mut reader = Http2Client::new(client).await.unwrap();
++        for stream in 1..=101 {
++            peer.write_all(
++                &frame::DataFrame {
++                    stream_id: stream,
++                    payload: vec![1],
++                    end_stream: false,
++                }
++                .serialize(),
++            )
++            .await
++            .unwrap();
++            let result = reader.pump().await;
++            assert_eq!(result.is_ok(), stream <= 100);
++        }
++        assert_eq!(reader.read(1).await.unwrap(), [1]);
++        assert_eq!(reader.read(2).await.unwrap(), [1]);
++    }
++}
+diff --git a/idevice/src/xpc/mod.rs b/idevice/src/xpc/mod.rs
+index bd0c33f..6929990 100644
+--- a/idevice/src/xpc/mod.rs
++++ b/idevice/src/xpc/mod.rs
+@@ -51,7 +51,7 @@ impl<R: ReadWrite> RemoteXpcClient<R> {
+         self.h2_client
+             .set_settings(
+                 vec![
+-                    Setting::MaxConcurrentStreams(100),
++                    Setting::MaxConcurrentStreams(http2::MAX_STREAMS),
+                     Setting::InitialWindowSize(1048576),
+                 ],
+                 0,
+@@ -89,6 +89,9 @@ impl<R: ReadWrite> RemoteXpcClient<R> {
+     ///
+     /// Send this only on the RSD/remoted control connection
+     pub async fn send_device_handshake(&mut self) -> Result<(), IdeviceError> {
++        // The RSD handshake is a single control exchange, at most 256 frames
++        // (4 MiB), with a 1 MiB root message. File streams use their own bounds.
++        self.h2_client.discovery_frames = Some(256);
+         const REMOTE_XPC_VERSION_FLAGS: u64 = 0x0100_0000_0000_0006;
+
+         let msg = xpc!({
+@@ -135,6 +138,12 @@ impl<R: ReadWrite> RemoteXpcClient<R> {
+     /// message yet.
+     fn take_buffered(&mut self, channel: u32) -> Result<Option<XPCMessage>, IdeviceError> {
+         let buf = self.partial.entry(channel).or_default();
++        if self.h2_client.discovery_frames.is_some()
++            && buf.len() >= XPC_WRAPPER_LEN
++            && xpc_body_len(buf) > 1024 * 1024
++        {
++            return Err(IdeviceError::UnexpectedResponse("RSD message limit".into()));
++        }
+         match XPCMessage::decode(buf) {
+             Ok(msg) => {
+                 let consumed = (XPC_WRAPPER_LEN + xpc_body_len(buf)).min(buf.len());
+@@ -316,3 +325,41 @@ fn xpc_body_len(buf: &[u8]) -> usize {
+         buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
+     ]) as usize
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[tokio::test]
++    async fn t07_rsd_exchange_terminates_at_the_frame_budget() {
++        use tokio::io::AsyncWriteExt;
++        let (client, mut peer) = tokio::io::duplex(8192);
++        let mut xpc = RemoteXpcClient::new(client).await.unwrap();
++        xpc.send_device_handshake().await.unwrap();
++        for _ in 0..256 {
++            peer.write_all(&[0, 0, 0, 1, 0, 0, 0, 0, 1]).await.unwrap();
++        }
++        drop(peer);
++        let error = xpc.recv_root().await.unwrap_err();
++        assert!(
++            matches!(error, IdeviceError::UnexpectedResponse(reason) if reason == "RSD frame limit reached")
++        );
++    }
++
++    #[tokio::test]
++    async fn t07_control_message_rejects_excessive_declared_body_before_buffering() {
++        let (client, _peer) = tokio::io::duplex(8192);
++        let mut xpc = RemoteXpcClient::new(client).await.unwrap();
++        xpc.send_device_handshake().await.unwrap();
++        let mut encoded = XPCMessage::new(None, None, None).encode(0).unwrap();
++        encoded[8..16].copy_from_slice(&1_048_576u64.to_le_bytes());
++        xpc.partial.insert(ROOT_CHANNEL, encoded.clone());
++        assert!(xpc.take_buffered(ROOT_CHANNEL).unwrap().is_none());
++        encoded[8..16].copy_from_slice(&1_048_577u64.to_le_bytes());
++        xpc.partial.insert(ROOT_CHANNEL, encoded);
++        assert!(matches!(
++            xpc.take_buffered(ROOT_CHANNEL),
++            Err(IdeviceError::UnexpectedResponse(_))
++        ));
++    }
++}

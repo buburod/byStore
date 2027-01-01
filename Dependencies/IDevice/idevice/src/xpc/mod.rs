@@ -51,7 +51,7 @@ impl<R: ReadWrite> RemoteXpcClient<R> {
         self.h2_client
             .set_settings(
                 vec![
-                    Setting::MaxConcurrentStreams(100),
+                    Setting::MaxConcurrentStreams(http2::MAX_STREAMS),
                     Setting::InitialWindowSize(1048576),
                 ],
                 0,
@@ -89,6 +89,9 @@ impl<R: ReadWrite> RemoteXpcClient<R> {
     ///
     /// Send this only on the RSD/remoted control connection
     pub async fn send_device_handshake(&mut self) -> Result<(), IdeviceError> {
+        // The RSD handshake is a single control exchange, at most 256 frames
+        // (4 MiB), with a 1 MiB root message. File streams use their own bounds.
+        self.h2_client.discovery_frames = Some(256);
         const REMOTE_XPC_VERSION_FLAGS: u64 = 0x0100_0000_0000_0006;
 
         let msg = xpc!({
@@ -135,6 +138,12 @@ impl<R: ReadWrite> RemoteXpcClient<R> {
     /// message yet.
     fn take_buffered(&mut self, channel: u32) -> Result<Option<XPCMessage>, IdeviceError> {
         let buf = self.partial.entry(channel).or_default();
+        if self.h2_client.discovery_frames.is_some()
+            && buf.len() >= XPC_WRAPPER_LEN
+            && xpc_body_len(buf) > 1024 * 1024
+        {
+            return Err(IdeviceError::UnexpectedResponse("RSD message limit".into()));
+        }
         match XPCMessage::decode(buf) {
             Ok(msg) => {
                 let consumed = (XPC_WRAPPER_LEN + xpc_body_len(buf)).min(buf.len());
@@ -315,4 +324,42 @@ fn xpc_body_len(buf: &[u8]) -> usize {
     u64::from_le_bytes([
         buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
     ]) as usize
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn t07_rsd_exchange_terminates_at_the_frame_budget() {
+        use tokio::io::AsyncWriteExt;
+        let (client, mut peer) = tokio::io::duplex(8192);
+        let mut xpc = RemoteXpcClient::new(client).await.unwrap();
+        xpc.send_device_handshake().await.unwrap();
+        for _ in 0..256 {
+            peer.write_all(&[0, 0, 0, 1, 0, 0, 0, 0, 1]).await.unwrap();
+        }
+        drop(peer);
+        let error = xpc.recv_root().await.unwrap_err();
+        assert!(
+            matches!(error, IdeviceError::UnexpectedResponse(reason) if reason == "RSD frame limit reached")
+        );
+    }
+
+    #[tokio::test]
+    async fn t07_control_message_rejects_excessive_declared_body_before_buffering() {
+        let (client, _peer) = tokio::io::duplex(8192);
+        let mut xpc = RemoteXpcClient::new(client).await.unwrap();
+        xpc.send_device_handshake().await.unwrap();
+        let mut encoded = XPCMessage::new(None, None, None).encode(0).unwrap();
+        encoded[8..16].copy_from_slice(&1_048_576u64.to_le_bytes());
+        xpc.partial.insert(ROOT_CHANNEL, encoded.clone());
+        assert!(xpc.take_buffered(ROOT_CHANNEL).unwrap().is_none());
+        encoded[8..16].copy_from_slice(&1_048_577u64.to_le_bytes());
+        xpc.partial.insert(ROOT_CHANNEL, encoded);
+        assert!(matches!(
+            xpc.take_buffered(ROOT_CHANNEL),
+            Err(IdeviceError::UnexpectedResponse(_))
+        ));
+    }
 }

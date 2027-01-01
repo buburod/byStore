@@ -82,6 +82,25 @@
       "purpose": "Expose bounded read-only Installation Proxy and Misagent results with exact native ownership, terminal inventory evidence and redacted failures.",
       "status": "selected-backend local implementation with component and release gates pending",
       "resultTreeSHA256": "24b471f17a4a3a42a2677139ffc0977d19e42cff7c1ee5848a17cd657deaf9fa"
+    },
+    {
+      "id": "BST-VAL-0017",
+      "path": "Dependencies/IDevice/Build/Patches/BST-VAL-0017.patch",
+      "sha256": "0046c9d58cddb509401a6fb40c6e237fbdbdf16a371fc8ab753cf9bcdfa99d6b",
+      "baseRevision": "3e55c8486b2057e40c1f74aaaa1155c82341cf76",
+      "changedPaths": [
+        "idevice/src/remote_pairing/mod.rs",
+        "idevice/src/remote_pairing/tunnel.rs",
+        "idevice/src/services/rsd.rs",
+        "idevice/src/tunnel.rs",
+        "idevice/src/xpc/format.rs",
+        "idevice/src/xpc/http2/frame.rs",
+        "idevice/src/xpc/http2/mod.rs",
+        "idevice/src/xpc/mod.rs"
+      ],
+      "purpose": "Validate negotiated tunnel values and service ports before admission. Bound RSD, XPC and HTTP/2 reads, validate control frames and suppress peer diagnostics.",
+      "status": "Selected IDevice local regression scope. Real-use and distribution gates remain open.",
+      "resultTreeSHA256": "8eb4b8e9b51c1c5a2b11eec095e8bc56227652cca3c89c2b922feb35064a51a4"
     }
   ],
   "generatedInputs": [

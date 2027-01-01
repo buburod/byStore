@@ -44,53 +44,7 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
     debug!("Sent CDTunnel handshake request via TLS");
 
     let response_data = tls_stream.read_app_data().await?;
-    let response: serde_json::Value = serde_json::from_slice(handshake_body(&response_data)?)
-        .map_err(|_| IdeviceError::UnexpectedResponse("invalid CDTunnel handshake body".into()))?;
-
-    let client_params =
-        response
-            .get("clientParameters")
-            .ok_or(IdeviceError::UnexpectedResponse(
-                "missing clientParameters in CDTunnel response".into(),
-            ))?;
-
-    let client_address = client_params
-        .get("address")
-        .and_then(|a| a.as_str())
-        .ok_or(IdeviceError::UnexpectedResponse(
-            "missing client address in CDTunnel response".into(),
-        ))?
-        .to_string();
-
-    let mtu = client_params
-        .get("mtu")
-        .and_then(|m| m.as_u64())
-        .unwrap_or(1500) as u16;
-
-    let server_address = response
-        .get("serverAddress")
-        .and_then(|a| a.as_str())
-        .ok_or(IdeviceError::UnexpectedResponse(
-            "missing server address in CDTunnel response".into(),
-        ))?
-        .to_string();
-
-    let server_rsd_port = response
-        .get("serverRSDPort")
-        .and_then(|p| p.as_u64())
-        .unwrap_or(0) as u16;
-
-    let info = TunnelInfo {
-        client_address,
-        netmask: client_params
-            .get("netmask")
-            .and_then(|n| n.as_str())
-            .unwrap_or("")
-            .to_string(),
-        server_address,
-        mtu,
-        server_rsd_port,
-    };
+    let info = TunnelInfo::from_response(handshake_body(&response_data)?)?;
 
     debug!("CDTunnel established");
 

@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 52 DRAFT, 34 READY, 0 IN_PROGRESS, 308 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 52 DRAFT, 33 READY, 0 IN_PROGRESS, 309 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 31 NOT_RUN, 0 IN_PROGRESS, 69 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 69.
+Validation totals are 30 NOT_RUN, 0 IN_PROGRESS, 70 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 70.
 
-42 committed historical positions. 34 tasks are READY. 34 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 33 tasks are READY. 33 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -368,7 +368,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 310 | [BST-DEV-0035](tasks-197-233.md#bst-dev-0035) | [RUN-134](execution.md#run-134) | Implement scoped app-container service capabilities | M10 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 311 | [BST-DEV-0036](tasks-197-233.md#bst-dev-0036) | [RUN-135](execution.md#run-135) | Implement bounded device diagnostics and heartbeat leases | M10 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 312 | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [RUN-136](execution.md#run-136) | Developer Mode and permissions | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 313 | [BST-VAL-0017](tasks-314-351.md#bst-val-0017) | [RUN-137](execution.md#run-137) | Native ABI, protocol and lifetime regressions | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 313 | [BST-VAL-0017](tasks-314-351.md#bst-val-0017) | [RUN-137](execution.md#run-137) | Native ABI, protocol and lifetime regressions | M10 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 314 | [BST-DEV-0023](tasks-158-196.md#bst-dev-0023) | [RUN-138](execution.md#run-138) | Backend selection | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 315 | [BST-DEV-0034](tasks-197-233.md#bst-dev-0034) | [RUN-138](execution.md#run-138) | Implement selected installation, removal and transfer outcomes | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 316 | [BST-DEV-0038](tasks-197-233.md#bst-dev-0038) | [RUN-139](execution.md#run-139) | Implement strict selected-backend Misagent profile operations | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |

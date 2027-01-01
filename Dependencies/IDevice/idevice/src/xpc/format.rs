@@ -288,10 +288,13 @@ impl XPCObject {
             return Err(XpcError::UnexpectedXpcVersion.into());
         }
 
-        Self::decode_object(&mut Cursor::new(&buf[8..]))
+        Self::decode_object(&mut Cursor::new(&buf[8..]), 0)
     }
 
-    fn decode_object(mut cursor: &mut Cursor<&[u8]>) -> Result<Self, IdeviceError> {
+    fn decode_object(mut cursor: &mut Cursor<&[u8]>, depth: usize) -> Result<Self, IdeviceError> {
+        if depth > 16 {
+            return Err(XpcError::MalformedXpc.into());
+        }
         let mut buf_32: [u8; 4] = Default::default();
         cursor.read_exact(&mut buf_32)?;
         let xpc_type = u32::from_le_bytes(buf_32);
@@ -320,7 +323,12 @@ impl XPCObject {
                     let padding = Self::calculate_padding(key.len() + 1);
 
                     BufRead::consume(&mut cursor, padding);
-                    ret.insert(key, Self::decode_object(cursor)?);
+                    if ret
+                        .insert(key, Self::decode_object(cursor, depth + 1)?)
+                        .is_some()
+                    {
+                        return Err(XpcError::MalformedXpc.into());
+                    }
                 }
                 Ok(XPCObject::Dictionary(ret))
             }
@@ -332,7 +340,7 @@ impl XPCObject {
 
                 let mut ret = Vec::new();
                 for _i in 0..num_entries {
-                    ret.push(Self::decode_object(cursor)?);
+                    ret.push(Self::decode_object(cursor, depth + 1)?);
                 }
                 Ok(XPCObject::Array(ret))
             }
@@ -366,6 +374,14 @@ impl XPCObject {
                 cursor.read_exact(&mut buf_32)?;
                 let l = u32::from_le_bytes(buf_32) as usize;
                 let padding = Self::calculate_padding(l);
+                if l.saturating_add(padding)
+                    > cursor
+                        .get_ref()
+                        .len()
+                        .saturating_sub(cursor.position() as usize)
+                {
+                    return Err(XpcError::MalformedXpc.into());
+                }
 
                 let mut key_buf = vec![0; l];
                 cursor.read_exact(&mut key_buf)?;
@@ -388,6 +404,14 @@ impl XPCObject {
                 cursor.read_exact(&mut buf_32)?;
                 let l = u32::from_le_bytes(buf_32) as usize;
                 let padding = Self::calculate_padding(l);
+                if l.saturating_add(padding)
+                    > cursor
+                        .get_ref()
+                        .len()
+                        .saturating_sub(cursor.position() as usize)
+                {
+                    return Err(XpcError::MalformedXpc.into());
+                }
 
                 let mut data = vec![0; l];
                 cursor.read_exact(&mut data)?;
@@ -405,7 +429,7 @@ impl XPCObject {
                 let msg_id = u64::from_le_bytes(id_buf);
 
                 // The next thing in the stream is a full XPC object
-                let inner = Self::decode_object(cursor)?;
+                let inner = Self::decode_object(cursor, depth + 1)?;
                 Ok(XPCObject::FileTransfer {
                     msg_id,
                     data: Box::new(inner),
@@ -515,7 +539,7 @@ impl XPCMessage {
         let message_id = u64::from_le_bytes([
             data[16], data[17], data[18], data[19], data[20], data[21], data[22], data[23],
         ]);
-        if body_len + 24 > data.len() as u64 {
+        if body_len > (data.len() - 24) as u64 {
             debug!(
                 "Body length is {body_len}, but received bytes is {}",
                 data.len()
@@ -533,7 +557,7 @@ impl XPCMessage {
             message_id: Some(message_id),
         };
 
-        debug!("Decoded {res:#?}");
+        debug!("Decoded XPC message");
         Ok(res)
     }
 
@@ -590,5 +614,30 @@ impl std::fmt::Debug for XPCMessage {
             self.message_id,
             self.message
         )
+    }
+}
+
+#[cfg(test)]
+mod t07_tests {
+    use super::*;
+
+    #[test]
+    fn t07_incomplete_fields_are_rejected_within_the_declared_message() {
+        for item in [XPCObject::Data(vec![1]), XPCObject::String("ok".into())] {
+            let encoded = item.encode().unwrap();
+            assert!(XPCObject::decode(&encoded).is_ok());
+            assert!(XPCObject::decode(&encoded[..encoded.len() - 1]).is_err());
+        }
+    }
+
+    #[test]
+    fn t07_control_nesting_is_bounded() {
+        let mut value = XPCObject::Null;
+        for _ in 0..16 {
+            value = XPCObject::Array(vec![value]);
+        }
+        assert!(XPCObject::decode(&value.encode().unwrap()).is_ok());
+        let next = XPCObject::Array(vec![value]);
+        assert!(XPCObject::decode(&next.encode().unwrap()).is_err());
     }
 }

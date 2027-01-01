@@ -6,6 +6,8 @@ use crate::xpc::errors::XpcError;
 /// Fixed HTTP/2 frame header size: 3-byte length, 1-byte type, 1-byte flags,
 /// 4-byte stream id.
 const FRAME_HEADER_LEN: usize = 9;
+// Our SETTINGS never raises HTTP/2's default maximum frame payload.
+pub(super) const MAX_FRAME_SIZE: usize = 16_384;
 
 pub trait HttpFrame {
     fn serialize(&self) -> Vec<u8>;
@@ -37,7 +39,20 @@ impl Frame {
         let frame_len = u32::from_be_bytes([0x00, buf[0], buf[1], buf[2]]) as usize;
         let frame_type = buf[3];
         let flags = buf[4];
-        let stream_id = u32::from_be_bytes([buf[5], buf[6], buf[7], buf[8]]);
+        let stream_id = u32::from_be_bytes([buf[5] & 0x7f, buf[6], buf[7], buf[8]]);
+        let valid_header = match frame_type {
+            0 | 1 => stream_id != 0,
+            3 => stream_id != 0 && frame_len == 4,
+            4 => stream_id == 0 && frame_len % 6 == 0 && (flags & 1 == 0 || frame_len == 0),
+            7 => stream_id == 0 && frame_len >= 8,
+            8 => frame_len == 4,
+            _ => true,
+        };
+        if !valid_header || frame_len > MAX_FRAME_SIZE {
+            return Err(IdeviceError::UnexpectedResponse(
+                "invalid HTTP/2 frame header".into(),
+            ));
+        }
 
         let total = FRAME_HEADER_LEN + frame_len;
         if buf.len() < total {
@@ -63,7 +78,7 @@ impl Frame {
                         u32::from_be_bytes([body[i + 2], body[i + 3], body[i + 4], body[i + 5]]);
                     settings.push(match setting_type {
                         0x03 => Setting::MaxConcurrentStreams(value),
-                        0x04 => Setting::InitialWindowSize(value),
+                        0x04 if value <= i32::MAX as u32 => Setting::InitialWindowSize(value),
                         _ => return Err(XpcError::UnknownHttpSetting(setting_type).into()),
                     });
                     i += 6;
@@ -74,21 +89,15 @@ impl Frame {
                     flags,
                 })
             }
-            0x07 => {
-                let msg = if body.len() < 8 {
-                    "<MISSING>".to_string()
-                } else {
-                    String::from_utf8_lossy(&body[8..]).to_string()
-                };
-                return Err(XpcError::HttpGoAway(msg).into());
-            }
+            // The optional debug field is arbitrary peer data.
+            0x07 => return Err(XpcError::HttpGoAway("peer closed connection".into()).into()),
             0x08 => {
-                if body.len() != 4 {
+                let window = u32::from_be_bytes([body[0] & 0x7f, body[1], body[2], body[3]]);
+                if window == 0 {
                     return Err(IdeviceError::UnexpectedResponse(
-                        "HTTP/2 window update frame body was not 4 bytes".into(),
+                        "invalid HTTP/2 window increment".into(),
                     ));
                 }
-                let window = u32::from_be_bytes([body[0], body[1], body[2], body[3]]);
                 Self::WindowUpdate(WindowUpdateFrame {
                     increment_size: window,
                     stream_id,
@@ -204,5 +213,52 @@ impl HttpFrame for DataFrame {
         res.extend(self.stream_id.to_be_bytes());
         res.extend(self.payload.clone());
         res
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn t07_data_waits_for_a_complete_frame_with_exact_consumption() {
+        let mut peer = vec![0, 64, 0, 0, 1, 0, 0, 0, 1];
+        peer.resize(9 + 16384, 0x7f);
+        for size in [0, 8, 9, peer.len() - 1] {
+            assert!(Frame::parse(&peer[..size]).unwrap().is_none());
+        }
+        peer.push(0);
+        let Some((Frame::Data(data), consumed)) = Frame::parse(&peer).unwrap() else {
+            panic!("expected exactly one DATA frame")
+        };
+        assert_eq!(consumed, 9 + 16384);
+        assert_eq!(data.payload, vec![0x7f; 16384]);
+        assert!(data.end_stream);
+    }
+
+    #[test]
+    fn t07_check_advertised_receive_limit_before_waiting_for_body() {
+        assert!(Frame::parse(&[0, 64, 1, 0, 0, 0, 0, 0, 1]).is_err());
+    }
+
+    #[test]
+    fn t07_rejects_malformed_control_frames() {
+        for invalid in [
+            &[0, 0, 0, 0, 0, 0, 0, 0, 0][..],
+            &[0, 0, 1, 4, 0, 0, 0, 0, 0, 1],
+            &[0, 0, 0, 3, 0, 0, 0, 0, 1],
+            &[0, 0, 4, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ] {
+            assert!(Frame::parse(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn t07_goaway_debug_data_stays_private() {
+        let mut frame = vec![0, 0, 23, 7, 0, 0, 0, 0, 0];
+        frame.extend([0; 8]);
+        frame.extend(b"fixture-private");
+        let failure = Frame::parse(&frame).unwrap_err();
+        assert!(!format!("{failure:?}").contains("fixture-private"));
     }
 }

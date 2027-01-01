@@ -36,8 +36,10 @@ impl RsdHandshake {
         let mut xpc_client = RemoteXpcClient::new(socket).await?;
         xpc_client.do_handshake().await?;
         xpc_client.send_device_handshake().await?;
-        let data = xpc_client.recv_root().await?;
+        Self::from_message(xpc_client.recv_root().await?)
+    }
 
+    fn from_message(data: plist::Value) -> Result<Self, IdeviceError> {
         let services_dict = match data
             .as_dictionary()
             .and_then(|x| x.get("Services"))
@@ -50,6 +52,12 @@ impl RsdHandshake {
                 ));
             }
         };
+
+        if services_dict.len() > 1024 {
+            return Err(IdeviceError::UnexpectedResponse(
+                "too many RSD services".into(),
+            ));
+        }
 
         // Parse available services
         let mut services: HashMap<String, RsdService> = HashMap::new();
@@ -67,10 +75,11 @@ impl RsdHandshake {
                         .get("Port")
                         .and_then(|x| x.as_string())
                         .and_then(|x| x.parse::<u16>().ok())
+                        .filter(|port| *port != 0)
                     {
                         Some(e) => e,
                         None => {
-                            warn!("Service did not contain port string");
+                            warn!("Service did not contain a valid port");
                             continue;
                         }
                     };
@@ -124,11 +133,12 @@ impl RsdHandshake {
         let protocol_version = match data.as_dictionary().and_then(|x| {
             x.get("MessagingProtocolVersion")
                 .and_then(|x| x.as_signed_integer())
+                .and_then(|version| usize::try_from(version).ok())
         }) {
-            Some(p) => p as usize,
+            Some(p) => p,
             None => {
                 return Err(IdeviceError::UnexpectedResponse(
-                    "missing MessagingProtocolVersion in RSD handshake".into(),
+                    "invalid MessagingProtocolVersion in RSD handshake".into(),
                 ));
             }
         };
@@ -186,5 +196,62 @@ impl RsdHandshake {
         );
         let stream = provider.connect_to_service_port(service.port).await?;
         T::from_stream(stream).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(version: i64) -> plist::Value {
+        plist_macro::plist!({
+            "Services": {
+                "accepted":{"Port":"65535","Entitlement":"fixture"},
+                "absent":{"Entitlement":"fixture"},
+                "zero":{"Port":"0","Entitlement":"fixture"},
+                "outOfRange":{"Port":"65536","Entitlement":"fixture"}
+            },
+            "UUID":"fixture",
+            "MessagingProtocolVersion":version,
+            "Properties":{}
+        })
+    }
+
+    #[test]
+    fn t07_only_serves_valid_observed_endpoints() {
+        let value = RsdHandshake::from_message(record(1)).unwrap();
+        assert_eq!(value.services["accepted"].port, 65535);
+        assert_eq!(value.services.len(), 1);
+    }
+
+    #[test]
+    fn t07_service_map_is_bounded_even_for_unavailable_services() {
+        let mut message = record(1);
+        let services = message
+            .as_dictionary_mut()
+            .unwrap()
+            .get_mut("Services")
+            .unwrap()
+            .as_dictionary_mut()
+            .unwrap();
+        for i in services.len()..1024 {
+            services.insert(i.to_string(), plist::Value::Dictionary(Default::default()));
+        }
+        let mut extra = message.clone();
+        extra
+            .as_dictionary_mut()
+            .unwrap()
+            .get_mut("Services")
+            .unwrap()
+            .as_dictionary_mut()
+            .unwrap()
+            .insert("extra".into(), false.into());
+        assert!(RsdHandshake::from_message(message).is_ok());
+        assert!(RsdHandshake::from_message(extra).is_err());
+    }
+
+    #[test]
+    fn t07_negative_protocol_version_is_rejected() {
+        assert!(RsdHandshake::from_message(record(-1)).is_err());
     }
 }

@@ -3,7 +3,7 @@
 use frame::HttpFrame;
 use std::collections::{HashMap, VecDeque};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tracing::{debug, warn};
+use tracing::debug;
 
 use crate::{IdeviceError, ReadWrite};
 
@@ -16,6 +16,8 @@ const HTTP2_MAGIC: &[u8] = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".as_bytes();
 /// stream (RFC 7540 §6.9.2). The peer can raise the per-stream default via a
 /// SETTINGS `InitialWindowSize`.
 const DEFAULT_WINDOW: i64 = 65535;
+pub(super) const MAX_STREAMS: u32 = 100;
+const MAX_PENDING_FRAMES: usize = 256;
 
 #[derive(Debug)]
 pub struct Http2Client<R: ReadWrite> {
@@ -33,6 +35,8 @@ pub struct Http2Client<R: ReadWrite> {
     /// across reads keeps [`Self::pump`] cancellation-safe: a partially-received
     /// frame survives a dropped read.
     recv_buf: Vec<u8>,
+    // Only the one-shot RSD handshake consumes a cumulative frame budget.
+    pub(super) discovery_frames: Option<usize>,
     /// Streams we finished pushing an outbound file transfer on. The device
     /// resets them once it has the payload, so a RST_STREAM for one of these is
     /// normal completion rather than an error.
@@ -51,6 +55,7 @@ impl<R: ReadWrite> Http2Client<R> {
             stream_send_windows: HashMap::new(),
             peer_initial_window: DEFAULT_WINDOW,
             recv_buf: Vec::new(),
+            discovery_frames: None,
             finished_file_transfer_streams: std::collections::HashSet::new(),
         })
     }
@@ -65,7 +70,7 @@ impl<R: ReadWrite> Http2Client<R> {
                 self.recv_buf.drain(..consumed);
                 return Ok(frame);
             }
-            let mut tmp = [0u8; 16384];
+            let mut tmp = [0u8; frame::MAX_FRAME_SIZE];
             let n = self.inner.read(&mut tmp).await?;
             if n == 0 {
                 return Err(IdeviceError::UnexpectedResponse(
@@ -140,8 +145,7 @@ impl<R: ReadWrite> Http2Client<R> {
         stream_id: u32,
         end_stream: bool,
     ) -> Result<(), IdeviceError> {
-        const MAX_FRAME_SIZE: usize = 16384;
-        let mut chunks = payload.chunks(MAX_FRAME_SIZE).peekable();
+        let mut chunks = payload.chunks(frame::MAX_FRAME_SIZE).peekable();
         // Always send at least one frame, even for an empty payload. An empty
         // DATA frame costs no flow-control window, so send it directly.
         if chunks.peek().is_none() {
@@ -196,9 +200,6 @@ impl<R: ReadWrite> Http2Client<R> {
     /// Reads the next buffered payload from whichever of `stream_ids` produces
     /// one first, returning it with the stream it came from.
     pub async fn read_any(&mut self, stream_ids: &[u32]) -> Result<(u32, Vec<u8>), IdeviceError> {
-        for id in stream_ids {
-            self.cache.entry(*id).or_default();
-        }
         loop {
             for id in stream_ids {
                 if let Some(d) = self.cache.get_mut(id).and_then(|c| c.pop_front()) {
@@ -210,7 +211,6 @@ impl<R: ReadWrite> Http2Client<R> {
     }
 
     pub async fn read(&mut self, stream_id: u32) -> Result<Vec<u8>, IdeviceError> {
-        self.cache.entry(stream_id).or_default();
         loop {
             // Return any frame already buffered for this stream.
             if let Some(d) = self.cache.get_mut(&stream_id).and_then(|c| c.pop_front()) {
@@ -225,9 +225,17 @@ impl<R: ReadWrite> Http2Client<R> {
     /// replenish the peer's receive window for inbound DATA and buffer that DATA
     /// by stream. GOAWAY / RST_STREAM surface as errors via [`frame::Frame::next`].
     async fn pump(&mut self) -> Result<(), IdeviceError> {
+        if self.discovery_frames == Some(0) {
+            return Err(IdeviceError::UnexpectedResponse(
+                "RSD frame limit reached".into(),
+            ));
+        }
         let frame = self.next_frame().await?;
+        if let Some(remaining) = &mut self.discovery_frames {
+            *remaining -= 1;
+        }
         match frame {
-            frame::Frame::Settings(settings_frame) if settings_frame.flags != 1 => {
+            frame::Frame::Settings(settings_frame) if settings_frame.flags & 1 == 0 => {
                 // Adjust every existing stream's send window by the delta in the
                 // new InitialWindowSize (RFC 7540 §6.9.2), then ack.
                 for setting in &settings_frame.settings {
@@ -235,6 +243,11 @@ impl<R: ReadWrite> Http2Client<R> {
                         let delta = *new as i64 - self.peer_initial_window;
                         self.peer_initial_window = *new as i64;
                         for w in self.stream_send_windows.values_mut() {
+                            if *w + delta > i64::from(i32::MAX) {
+                                return Err(IdeviceError::UnexpectedResponse(
+                                    "HTTP/2 flow control limit".into(),
+                                ));
+                            }
                             *w += delta;
                         }
                     }
@@ -249,18 +262,30 @@ impl<R: ReadWrite> Http2Client<R> {
                 self.inner.flush().await?;
             }
             frame::Frame::WindowUpdate(w) => {
-                if w.stream_id == 0 {
-                    self.conn_send_window += w.increment_size as i64;
+                let window = if w.stream_id == 0 {
+                    &mut self.conn_send_window
                 } else {
-                    let initial = self.peer_initial_window;
-                    *self
-                        .stream_send_windows
+                    if self.stream_send_windows.len() >= MAX_STREAMS as usize
+                        && !self.stream_send_windows.contains_key(&w.stream_id)
+                    {
+                        return Err(IdeviceError::UnexpectedResponse(
+                            "HTTP/2 stream limit".into(),
+                        ));
+                    }
+                    self.stream_send_windows
                         .entry(w.stream_id)
-                        .or_insert(initial) += w.increment_size as i64;
+                        .or_insert(self.peer_initial_window)
+                };
+                if *window + i64::from(w.increment_size) > i64::from(i32::MAX) {
+                    return Err(IdeviceError::UnexpectedResponse(
+                        "HTTP/2 flow control limit".into(),
+                    ));
                 }
+                *window += i64::from(w.increment_size);
             }
             frame::Frame::RstStream(rst) => {
                 if self.finished_file_transfer_streams.remove(&rst.stream_id) {
+                    self.stream_send_windows.remove(&rst.stream_id);
                     debug!(
                         "Device reset finished file transfer stream {}",
                         rst.stream_id
@@ -278,15 +303,21 @@ impl<R: ReadWrite> Http2Client<R> {
 
                 let len = data_frame.payload.len() as u32;
                 let stream_id = data_frame.stream_id;
+                // Bound queued payload and empty-frame overhead, including early DATA.
+                self.cache.retain(|_, queue| !queue.is_empty());
+                if (self.cache.len() >= MAX_STREAMS as usize
+                    && !self.cache.contains_key(&stream_id))
+                    || self.cache.values().map(VecDeque::len).sum::<usize>() >= MAX_PENDING_FRAMES
+                {
+                    return Err(IdeviceError::UnexpectedResponse(
+                        "HTTP/2 receive queue limit".into(),
+                    ));
+                }
                 // Cache the payload BEFORE any await so a cancelled pump (the poll
                 // tick interrupting `recv_push`) can never drop it.
                 self.cache
                     .entry(stream_id)
-                    .or_insert_with(|| {
-                        // Apple sometimes sends data before the stream is "open".
-                        warn!("Received message for stream ID {stream_id} not in cache");
-                        VecDeque::new()
-                    })
+                    .or_default()
                     .push_back(data_frame.payload);
                 if len > 0 {
                     // Replenish the peer's view of our receive window so it keeps
@@ -315,5 +346,64 @@ impl<R: ReadWrite> Http2Client<R> {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn t07_rejects_flow_overflow_and_unexpected_reset() {
+        let (client, mut peer) = tokio::io::duplex(8192);
+        let mut reader = Http2Client::new(client).await.unwrap();
+        peer.write_all(
+            &frame::WindowUpdateFrame {
+                stream_id: 0,
+                increment_size: i32::MAX as u32,
+            }
+            .serialize(),
+        )
+        .await
+        .unwrap();
+        assert!(reader.pump().await.is_err());
+        assert_eq!(reader.conn_send_window, DEFAULT_WINDOW);
+        peer.write_all(&[0, 0, 4, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0])
+            .await
+            .unwrap();
+        assert!(reader.pump().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn t07_empty_frames_are_also_bounded() {
+        let (client, mut peer) = tokio::io::duplex(8192);
+        let mut reader = Http2Client::new(client).await.unwrap();
+        for n in 1..=257 {
+            peer.write_all(&[0, 0, 0, 0, 0, 0, 0, 0, 1]).await.unwrap();
+            assert_eq!(reader.pump().await.is_ok(), n <= 256);
+        }
+        assert_eq!(reader.cache[&1].len(), 256);
+    }
+
+    #[tokio::test]
+    async fn t07_queue_respects_advertised_concurrent_stream_limit() {
+        let (client, mut peer) = tokio::io::duplex(8192);
+        let mut reader = Http2Client::new(client).await.unwrap();
+        for stream in 1..=101 {
+            peer.write_all(
+                &frame::DataFrame {
+                    stream_id: stream,
+                    payload: vec![1],
+                    end_stream: false,
+                }
+                .serialize(),
+            )
+            .await
+            .unwrap();
+            let result = reader.pump().await;
+            assert_eq!(result.is_ok(), stream <= 100);
+        }
+        assert_eq!(reader.read(1).await.unwrap(), [1]);
+        assert_eq!(reader.read(2).await.unwrap(), [1]);
     }
 }

@@ -869,18 +869,7 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
 
         let response = self.send_receive_encrypted_request(request).await?;
 
-        let listener = find_in_plist(&response, "createListener").unwrap_or(&response);
-
-        let port = find_in_plist(listener, "port")
-            .or_else(|| find_in_plist(listener, "listenerPort"))
-            .and_then(|p| p.as_unsigned_integer())
-            .ok_or_else(|| {
-                IdeviceError::UnexpectedResponse(format!(
-                    "missing createListener.port in response: {response:?}"
-                ))
-            })?;
-
-        Ok(port as u16)
+        listener_port(&response)
     }
 
     async fn send_pairing_data(
@@ -948,6 +937,16 @@ impl<R: RpPairingSocketProvider> std::fmt::Debug for RemotePairingClient<R> {
             .field("sending_host", &self.sending_host)
             .finish()
     }
+}
+
+fn listener_port(response: &plist::Value) -> Result<u16, IdeviceError> {
+    let listener = find_in_plist(response, "createListener").unwrap_or(response);
+    find_in_plist(listener, "port")
+        .or_else(|| find_in_plist(listener, "listenerPort"))
+        .and_then(plist::Value::as_unsigned_integer)
+        .and_then(|n| u16::try_from(n).ok())
+        .filter(|port| *port != 0)
+        .ok_or_else(|| IdeviceError::UnexpectedResponse("invalid createListener port".into()))
 }
 
 fn find_in_plist<'a>(value: &'a plist::Value, target: &str) -> Option<&'a plist::Value> {
@@ -1026,5 +1025,31 @@ mod pairing_generation_tests {
         assert!(matches!(result, Err(IdeviceError::Timeout)));
         assert_eq!(client.inner.submissions, 2);
         assert_eq!(stored.to_bytes(), before);
+    }
+}
+
+#[cfg(test)]
+mod listener_tests {
+    use super::*;
+
+    #[test]
+    fn t07_listener_port_is_validated_without_exposing_peer_text() {
+        for field in ["port", "listenerPort"] {
+            let response = |port: u64| {
+                let mut values = plist::Dictionary::new();
+                values.insert(field.into(), port.into());
+                values.insert("private".into(), "fixture-private".into());
+                plist::Value::Dictionary(values)
+            };
+            for valid in [1, 65535] {
+                assert_eq!(listener_port(&response(valid)).unwrap(), valid as u16);
+            }
+            for invalid in [0, 65536, 65537, u64::MAX] {
+                assert!(listener_port(&response(invalid)).is_err());
+            }
+        }
+        let missing = plist!({"private":"fixture-private"});
+        let error = listener_port(&missing).unwrap_err();
+        assert!(!format!("{error:?}").contains("fixture-private"));
     }
 }
