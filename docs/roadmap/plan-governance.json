@@ -673905,6 +673905,105 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bak-0016-p333-20270101t203320z-f3d4b07eeb6e-t05": {
+      "kind": "execution",
+      "owner": "BST-BAK-0016",
+      "result": "PASS",
+      "revision": "2b2079c34d70c3f2615ac5219bf232e3f08210f0d94dbac67db6b603eadbcdab",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0016",
+      "evidence_id": "BST-BAK-0016-P333-20270101T203320Z-F3D4B07EEB6E-T05",
+      "method": "Run the actual M12 diagnosis with an injected read-only owner and exact installed selection. Exercise OS boundaries, derived legacy input, modern candidate identity, stale observations, deadlines, cancellation, and storage failure. Verify the unchanged real M17 store revision and exact durable records across reopen and rerun the supported presentation cases.",
+      "observation": "Verified exact normal backup and restore candidate requirements and the unchanged M17 backup and retained original boundaries. Failed reads and diagnosed legacy requests preserve last-good material and storage revisions.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Backups/BackupsPort.swift": "733af431841e8a8ac9010daf6e0c40e636ee8f2f7a2cbaffc9391a8fd89ff071",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "ff2c03433e7ee0296d46d4af37c9865855a92c6fd750be6297bb9d05197a700d",
+        "Packages/ByStoreWorkflows/Sources/Backups/LegacyDeactivationActivation.swift": "f625a5cf9f893af4589b58aab3623ac526240f7b11c4c6927f976ff193977786",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBAK0016Tests.swift": "d6a165a4719abf448e7ec0f62978e45f4b2b731355e682c94106c6e8878d896b",
+        "Tests/Integration/BSTOPS0002Tests.swift": "de3e0620f628ca50f2cb6c93b8799e249e876c2afcfd8b4ac184fa0025582115",
+        "Tests/UI/BSTAPP0025Tests.swift": "17d0d43d2211c5a148104e6a181e5a1815a80f967dd5031627c8b1340cfa8221"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0016/T05",
+          "scope": "334a61f8b2daa38dfd7e24c902aa89d3f6fb1002794864d08e455f89fe7a3014",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0016-p333-20270101t203320z-f3d4b07eeb6e-t11": {
+      "kind": "execution",
+      "owner": "BST-BAK-0016",
+      "result": "PASS",
+      "revision": "2b2079c34d70c3f2615ac5219bf232e3f08210f0d94dbac67db6b603eadbcdab",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0016",
+      "evidence_id": "BST-BAK-0016-P333-20270101T203320Z-F3D4B07EEB6E-T11",
+      "method": "Run the actual M12 diagnosis with an injected read-only owner and exact installed selection. Exercise OS boundaries, derived legacy input, modern candidate identity, stale observations, deadlines, cancellation, and storage failure. Verify the unchanged real M17 store revision and exact durable records across reopen and rerun the supported presentation cases.",
+      "observation": "Verified pre-13.5 compatibility diagnosis, exact 13.5 and iOS 15 boundaries, migrated settings, all historical request kinds, and typed zero-effect unavailability. The eligible modern backup and restore options retain the established owner planning and confirmation rules.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Backups/BackupsPort.swift": "733af431841e8a8ac9010daf6e0c40e636ee8f2f7a2cbaffc9391a8fd89ff071",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "ff2c03433e7ee0296d46d4af37c9865855a92c6fd750be6297bb9d05197a700d",
+        "Packages/ByStoreWorkflows/Sources/Backups/LegacyDeactivationActivation.swift": "f625a5cf9f893af4589b58aab3623ac526240f7b11c4c6927f976ff193977786",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBAK0016Tests.swift": "d6a165a4719abf448e7ec0f62978e45f4b2b731355e682c94106c6e8878d896b",
+        "Tests/Integration/BSTOPS0002Tests.swift": "de3e0620f628ca50f2cb6c93b8799e249e876c2afcfd8b4ac184fa0025582115",
+        "Tests/UI/BSTAPP0025Tests.swift": "17d0d43d2211c5a148104e6a181e5a1815a80f967dd5031627c8b1340cfa8221"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0016/T11",
+          "scope": "5435a292fdf0bbb8be75d7ae12ab331db2ba5045d5c2e9a78a76fc633f0ed9d2",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bak-0016-p333-20270101t203320z-f3d4b07eeb6e-t15": {
+      "kind": "execution",
+      "owner": "BST-BAK-0016",
+      "result": "PASS",
+      "revision": "2b2079c34d70c3f2615ac5219bf232e3f08210f0d94dbac67db6b603eadbcdab",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bak-0016",
+      "evidence_id": "BST-BAK-0016-P333-20270101T203320Z-F3D4B07EEB6E-T15",
+      "method": "Run the actual M12 diagnosis with an injected read-only owner and exact installed selection. Exercise OS boundaries, derived legacy input, modern candidate identity, stale observations, deadlines, cancellation, and storage failure. Verify the unchanged real M17 store revision and exact durable records across reopen and rerun the supported presentation cases.",
+      "observation": "Verified redaction, generation and revision isolation, and unchanged installed profiles, original publication receipt and unresolved journal attempt across protected-store reopen. Existing helper recovery and owner persistence suites pass.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Backups/BackupsPort.swift": "733af431841e8a8ac9010daf6e0c40e636ee8f2f7a2cbaffc9391a8fd89ff071",
+        "Packages/ByStoreDomain/Sources/Settings/M12Settings.swift": "c569c31869e4cb0fcef8330fa5d035cd533d97b62fce10a4291ba904c8b65f3b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "ff2c03433e7ee0296d46d4af37c9865855a92c6fd750be6297bb9d05197a700d",
+        "Packages/ByStoreWorkflows/Sources/Backups/LegacyDeactivationActivation.swift": "f625a5cf9f893af4589b58aab3623ac526240f7b11c4c6927f976ff193977786",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBAK0016Tests.swift": "d6a165a4719abf448e7ec0f62978e45f4b2b731355e682c94106c6e8878d896b",
+        "Tests/Integration/BSTOPS0002Tests.swift": "de3e0620f628ca50f2cb6c93b8799e249e876c2afcfd8b4ac184fa0025582115",
+        "Tests/UI/BSTAPP0025Tests.swift": "17d0d43d2211c5a148104e6a181e5a1815a80f967dd5031627c8b1340cfa8221"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BAK-0016/T15",
+          "scope": "c85c41a8eb229eccec4c0eb84512a5637f4d2320a5bb4b92c5c20fc94bcdeed6",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

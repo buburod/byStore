@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 29 DRAFT, 37 READY, 0 IN_PROGRESS, 328 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 29 DRAFT, 36 READY, 0 IN_PROGRESS, 329 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 25 NOT_RUN, 0 IN_PROGRESS, 75 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 75.
+Validation totals are 24 NOT_RUN, 0 IN_PROGRESS, 76 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 76.
 
-42 committed historical positions. 37 tasks are READY. 37 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 36 tasks are READY. 36 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -388,7 +388,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 330 | [BST-OPS-0014](tasks-197-233.md#bst-ops-0014) | [RUN-147](execution.md#run-147) | Self-install and self-update | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 331 | [BST-OPS-0019](tasks-197-233.md#bst-ops-0019) | [RUN-147](execution.md#run-147) | Manual app refresh | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 332 | [BST-OPS-0023](tasks-197-233.md#bst-ops-0023) | [RUN-147](execution.md#run-147) | Refresh timing/history | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 333 | [BST-BAK-0016](tasks-234-273.md#bst-bak-0016) | [RUN-148](execution.md#run-148) | Legacy deactivation/activation | M12 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
+| 333 | [BST-BAK-0016](tasks-234-273.md#bst-bak-0016) | [RUN-148](execution.md#run-148) | Legacy deactivation/activation | M12 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 334 | [BST-OPS-0020](tasks-197-233.md#bst-ops-0020) | [RUN-149](execution.md#run-149) | Refresh all and partial results | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 335 | [BST-OPS-0024](tasks-197-233.md#bst-ops-0024) | [RUN-149](execution.md#run-149) | Install IPA shortcut | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 336 | [BST-BGD-0004](tasks-234-273.md#bst-bgd-0004) | [RUN-150](execution.md#run-150) | Automatic/background refresh trigger | M14 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
@@ -421,7 +421,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 365 | [BST-APP-0055](tasks-001-038.md#bst-app-0055) | [RUN-163](execution.md#run-163) | Compose scoped maintenance requests with original owner authority | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
-| 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 8 | NOT_RUN | N/A | N/A | N/A |
+| 366 | [BST-APP-0035](tasks-001-038.md#bst-app-0035) | [RUN-164](execution.md#run-164) | Compose backup helper, transfer and restore integration | M01 | DRAFT | NOT_RUN | false | 7 | NOT_RUN | N/A | N/A | N/A |
 | 367 | [BST-VAL-0038](tasks-314-351.md#bst-val-0038) | [RUN-165](execution.md#run-165) | Qualify G12: Widgets and intents | M16 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
 | 368 | [BST-APP-0036](tasks-001-038.md#bst-app-0036) | [RUN-166](execution.md#run-166) | Bind the separately selected local Anisette execution cells | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 369 | [BST-VAL-0029](tasks-314-351.md#bst-val-0029) | [RUN-167](execution.md#run-167) | Qualify G03: Anisette | M04 | READY | BLOCKED | false | 0 | NOT_RUN | WAITING | WAITING | N/A |
