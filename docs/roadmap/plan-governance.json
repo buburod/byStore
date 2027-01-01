@@ -665943,6 +665943,74 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dev-0038-p316-20270101t104105z-4166f19142ff-t07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0038",
+      "result": "PASS",
+      "revision": "74c484400056436dbf8bd78f8949457933e94b83222a2f4fa71b6ae90d0dba15",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0038",
+      "evidence_id": "BST-DEV-0038-P316-20270101T104105Z-4166F19142FF-T07",
+      "method": "Exercise selected C callback signatures and profile-list readback with synthetic M07 metadata, fixture CMS, current submitted M11 intents and allocator-scoped M10 handles. Check normal renewal and full-resign separation, the retained ABI slices and both Release deployments.",
+      "observation": "Exact selected install and removal C signatures, buffer ownership and status release, cancellation, deadline and independent observation covered on host. Both selected manifests and eight sanitized Simulator cases verified separately.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Provisioning/ProvisioningPort.swift": "bb7bbc2fc3140fa31a05da057677d222a7f01ab91cbb17b38aaa74e2398dc868",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceProfileAdapter.swift": "ae8fa09a9d9393c4babdb9a4515c47e0a89ed68cd4f062f92eb2ba108edb8ad9",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0038Tests.swift": "a2e9610c447cdc97f7bba9907bdad0b3490611e5933c428244df9ebde0bc5e66",
+        "Tests/Integration/BSTDEV0005Tests.swift": "68bd7f948591669d549d34b9d73786d721e2739ddbef9f89a7e685f07e468b54"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0038/T07",
+          "scope": "0d7e5300f649fdd72e4ea59543b8d133f19268792230426b166d2471fd91d951",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0038-p316-20270101t104105z-4166f19142ff-t09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0038",
+      "result": "PASS",
+      "revision": "74c484400056436dbf8bd78f8949457933e94b83222a2f4fa71b6ae90d0dba15",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0038",
+      "evidence_id": "BST-DEV-0038-P316-20270101T104105Z-4166F19142FF-T09",
+      "method": "Exercise selected C callback signatures and profile-list readback with synthetic M07 metadata, fixture CMS, current submitted M11 intents and allocator-scoped M10 handles. Check normal renewal and full-resign separation, the retained ABI slices and both Release deployments.",
+      "observation": "Independent main and extension fixtures, exact M07 candidate admission, profile-only and full-resign separation, partial outcomes, missing profile, and no retry after dispatch checked.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Provisioning/ProvisioningPort.swift": "bb7bbc2fc3140fa31a05da057677d222a7f01ab91cbb17b38aaa74e2398dc868",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceProfileAdapter.swift": "ae8fa09a9d9393c4babdb9a4515c47e0a89ed68cd4f062f92eb2ba108edb8ad9",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceQueries.swift": "e7989627758e64af81bb60bb357720c572b1ba6882050297fe00727afb51af07",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0038Tests.swift": "a2e9610c447cdc97f7bba9907bdad0b3490611e5933c428244df9ebde0bc5e66",
+        "Tests/Integration/BSTDEV0005Tests.swift": "68bd7f948591669d549d34b9d73786d721e2739ddbef9f89a7e685f07e468b54"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0038/T09",
+          "scope": "b7020bdfe14ce5752c9d3e789abf6b0a47d22cfe9987cbd7672e53ac55307d45",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
