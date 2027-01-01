@@ -161,6 +161,35 @@ public struct AppManagementRepository: AppRecoveryJournalPort, AppOperationProgr
         return try await journal.commitAppInstallation(command, recovery: recovery, publication: publication)
     }
 
+    /// A fresh foreground recovery authorization can observe an old install after its
+    /// dispatch deadline. The persisted state must already be observation-only; this method
+    /// cannot authorize, submit or retry an effect. M17 still compares the exact journal CAS.
+    public func commitObservedOutcome(
+        _ event: CommittedOperationEvent, installedState: AppInstalledStateSnapshot,
+        holds: [InstalledArtifactHold], recovery: JournalRecoveryMetadata, deadline: MonotonicDeadline
+    ) async throws -> JournalReceipt {
+        guard let terminal = event.terminalSnapshot, terminal.state == .succeeded,
+              event.owner == .appManagement, case .installed(let key) = terminal.scope.appID,
+              key == installedState.key, holds.count <= 2 else {
+            throw AppManagementRepositoryFailure.make(.invalidInput, scope: event.terminalSnapshot?.scope)
+        }
+        let current = try await recoverySnapshot(event.operationID, scope: terminal.scope,
+            generations: terminal.generations, deadline: deadline)
+        guard current.state == .running, current.executionMode == .observationOnly,
+              current.revision == event.event.expectedRevision, current.attemptID == event.attemptID,
+              try CommittedOperationEvent(before: current, event: event.event,
+                  committedSnapshot: terminal) == event else {
+            throw AppManagementRepositoryFailure.make(.userRejected, scope: terminal.scope)
+        }
+        let command = JournalCommand.commitOutcome(event: event, installedState: installedState)
+        try command.validate(owner: .appManagement, at: clock.now())
+        let observed = try await store.recoveryStoreRevision(schema: schema)
+        let publication = try await store.prepareAppInstallationPublication(
+            at: observed, scope: terminal.scope, generations: terminal.generations, holds: holds)
+        try await check(terminal.scope, terminal.generations, deadline: deadline)
+        return try await journal.commitAppInstallation(command, recovery: recovery, publication: publication)
+    }
+
     /// Performs an effect-free local tombstone using the existing scoped slot lock, reducer,
     /// and journal outbox. The decision has no authority outside this exact request.
     public func commitForgetRecord(_ intent: ForgetRecordIntent, approval: AppDecisionApproval) async throws -> JournalReceipt {

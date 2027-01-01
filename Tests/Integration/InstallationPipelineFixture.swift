@@ -192,7 +192,8 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                         try .init(path: $0.path, entitlements: entitlements, privacyKeys: [])
                     })
                 return .init(subject: subject, candidate: inspected,
-                    declarations: try .init(release: catalogRelease, source: feed))
+                    declarations: try .init(release: catalogRelease, source: feed),
+                    baseline: plan.kind == .selfUpdate ? try before.map { try .init(record: $0, inspection: inspected) } : nil)
             }, permissionDecide: { [self] prompt in
                 note("permission-decision")
                 let q = prompt.request
@@ -282,7 +283,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
             }, sign: { [self] prepared in
                 note("sign")
                 let output = try ArtifactRef(id: .init(digest: .init(digest: f.digest), kind: .init("app")),
-                    byteCount: 4, manifestID: f.manifest.id, storageReferenceID: UUID())
+                    byteCount: UInt64(InstallMaterialFixture.originalBytes.count), manifestID: f.manifest.id, storageReferenceID: UUID())
                 let report = try verificationReport(output, failing: mode == .badSignature)
                 let signed = try SigningArtifact(id: .init(recordID: .init(UUID()), contentDigest: .init(digest: f.digest)),
                     artifact: output, plan: XCTUnwrap(prepared.plan.signingPlan), verificationReport: report)

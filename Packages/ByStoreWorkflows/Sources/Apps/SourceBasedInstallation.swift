@@ -124,6 +124,9 @@ public actor FullInstallation {
     /// Release only this job's borrows after drain. Durable original, installed,
     /// profile and uncertain-operation holds remain with their authoritative owners.
     public typealias Release = @Sendable (Request, Resources) async throws -> Void
+    /// M11 binds the private self-replacement handoff through M17 before submission.
+    /// The returned snapshot may advance the journal revision, never its effects or plan.
+    public typealias BindSelfReplacement = @Sendable (Request, Resources) async throws -> OperationSnapshot
 
     private let current: Current
     private let configuration: any ConfigurationPort
@@ -184,6 +187,17 @@ public actor FullInstallation {
     }
 
     public func execute(_ request: Request) async throws -> Result {
+        try await run(request, selfReplacement: nil)
+    }
+
+    public func executeForSelfReplacement(_ request: Request, bind: @escaping BindSelfReplacement) async throws -> Result {
+        guard request.command == .selfUpdate || request.command == .install else {
+            throw installFailure(.invalidInput, request.operation)
+        }
+        return try await run(request, selfReplacement: bind)
+    }
+
+    private func run(_ request: Request, selfReplacement: BindSelfReplacement?) async throws -> Result {
         guard !consumed else { throw installFailure(.unavailable, request.operation) }
         consumed = true
         var resources = Resources()
@@ -283,7 +297,7 @@ public actor FullInstallation {
             try payload.validate(operation: request.identity, scope: request.selection.scope,
                 generations: request.selection.generations, at: clock.now())
             guard payload.artifact.id.digest == signed.artifact.id.digest else { throw installFailure(.integrityFailure, request.operation) }
-            let transfer = try await upload(request, resources)
+            var transfer = try await upload(request, resources)
             resources.transfer = transfer
             try await check(request)
             guard transfer.journal.plan == request.operation, transfer.journal.attemptID == request.attempt,
@@ -300,13 +314,29 @@ public actor FullInstallation {
                 }
             default: throw installFailure(.invalidInput, request.operation)
             }
+            if let selfReplacement {
+                let bound = try await selfReplacement(request, resources)
+                try await check(request)
+                guard bound.plan == transfer.journal.plan, bound.attemptID == transfer.journal.attemptID,
+                      bound.effects == transfer.journal.effects, bound.state == .running,
+                      bound.executionMode == .normal, !bound.cancellationRequested,
+                      bound.revision.rawValue > transfer.journal.revision.rawValue else {
+                    throw installFailure(.staleGeneration, request.operation)
+                }
+                transfer = Transfer(command: transfer.command, lease: transfer.lease, effect: transfer.effect, journal: bound)
+                resources.transfer = transfer
+            }
             let held = resources
+            let needsNextLaunch = selfReplacement != nil
             let current = self.current, deviceCurrent = self.deviceCurrent
             let readback = self.readback, publish = self.publish
             let worker = InstallationProxyCompletion(current: { state, command, lease in
                 try await current(request)
                 try await deviceCurrent(state, command, lease)
             }, perform: perform, observe: { state, receipt in
+                // The running binary cannot confirm its own replacement. Keep the
+                // submitted effect and durable handoff for a fresh launch's readback.
+                if needsNextLaunch { throw installFailure(.unavailable, request.operation, uncertain: true) }
                 let result = try await readback(state, receipt, held)
                 try Self.validate(result, request: request, resources: held)
                 return result
