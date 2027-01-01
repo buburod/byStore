@@ -673791,6 +673791,120 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ops-0023-p332-20270101t200658z-05f73776336a-t08": {
+      "kind": "execution",
+      "owner": "BST-OPS-0023",
+      "result": "PASS",
+      "revision": "983f46e3bf8150cf757ffcefb0ff760f5cb46788c52c2bd90a50963aae86dc76",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0023",
+      "evidence_id": "BST-OPS-0023-P332-20270101T200658Z-05F73776336A-T08",
+      "method": "Run the exact M11 workflow with controlled profile, installer and status peers and real M17 stores. Exercise scoped history reads, terminal outbox replay, rollback, lost receipts, and private-store reopen. Verify exact build and test source membership and inspect the installed-record and journal outcomes.",
+      "observation": "Verified scoped operation and installed-record reads through M17 and the original submitted attempt ledger. Current local fixtures cover exact installed identity, complete and partial profile evidence, cancellation, stale reads and recovery without another dispatch.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/DiagnosticHistoryRepository.swift": "e19529aee32684aef907bb4656d09e666ac0903c816a12259d6a90ca08ae4c57",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "ff2c03433e7ee0296d46d4af37c9865855a92c6fd750be6297bb9d05197a700d",
+        "Packages/ByStoreWorkflows/Sources/Apps/FullResign.swift": "e7653a0488c08c9512db42e175e1ddfbc9b208da970e7fff8d621d3c70428cc4",
+        "Packages/ByStoreWorkflows/Sources/Apps/ManualAppRefresh.swift": "a2c239423ee7e851a5c8c5e9ceb7a26e0313906e320b3f935da7d015dcf53dcd",
+        "Packages/ByStoreWorkflows/Sources/Apps/ProfileOnlyRenewal.swift": "7da1f9544c8d122b7fa6da2d7aec079c0f1e90406c947512cd48e5771f94a716",
+        "Packages/ByStoreWorkflows/Sources/Apps/RefreshTimingHistory.swift": "b3815b1ac1e86daf211e6ef173cb928f236c57a22fbae7b542f41b3b9eed1428",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0023Tests.swift": "70406dcf0af4f0839d9f2df1911582c8e86837034cd2c72c8e9838d8fff9a93d",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0023/T08",
+          "scope": "80e9962374f401af33fb44374850bec1990610cae7337b644a5ce5f2aca69118",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0023-p332-20270101t200658z-05f73776336a-t09": {
+      "kind": "execution",
+      "owner": "BST-OPS-0023",
+      "result": "PASS",
+      "revision": "983f46e3bf8150cf757ffcefb0ff760f5cb46788c52c2bd90a50963aae86dc76",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0023",
+      "evidence_id": "BST-OPS-0023-P332-20270101T200658Z-05F73776336A-T09",
+      "method": "Run the exact M11 workflow with controlled profile, installer and status peers and real M17 stores. Exercise scoped history reads, terminal outbox replay, rollback, lost receipts, and private-store reopen. Verify exact build and test source membership and inspect the installed-record and journal outcomes.",
+      "observation": "Verified profile-only timing against exact main and extension assignments and the separate full-resign result. Acknowledged renewal or resign with a failed save preserves last-good state. Exact readback after a lost save reply resolves only the matching committed publication.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/DiagnosticHistoryRepository.swift": "e19529aee32684aef907bb4656d09e666ac0903c816a12259d6a90ca08ae4c57",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "ff2c03433e7ee0296d46d4af37c9865855a92c6fd750be6297bb9d05197a700d",
+        "Packages/ByStoreWorkflows/Sources/Apps/FullResign.swift": "e7653a0488c08c9512db42e175e1ddfbc9b208da970e7fff8d621d3c70428cc4",
+        "Packages/ByStoreWorkflows/Sources/Apps/ManualAppRefresh.swift": "a2c239423ee7e851a5c8c5e9ceb7a26e0313906e320b3f935da7d015dcf53dcd",
+        "Packages/ByStoreWorkflows/Sources/Apps/ProfileOnlyRenewal.swift": "7da1f9544c8d122b7fa6da2d7aec079c0f1e90406c947512cd48e5771f94a716",
+        "Packages/ByStoreWorkflows/Sources/Apps/RefreshTimingHistory.swift": "b3815b1ac1e86daf211e6ef173cb928f236c57a22fbae7b542f41b3b9eed1428",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0023Tests.swift": "70406dcf0af4f0839d9f2df1911582c8e86837034cd2c72c8e9838d8fff9a93d",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0023/T09",
+          "scope": "c211f0a7d31247d391ff1c90ff0623cfcb644ee88de8c3204c6836e0056cf226",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0023-p332-20270101t200658z-05f73776336a-t15": {
+      "kind": "execution",
+      "owner": "BST-OPS-0023",
+      "result": "PASS",
+      "revision": "983f46e3bf8150cf757ffcefb0ff760f5cb46788c52c2bd90a50963aae86dc76",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0023",
+      "evidence_id": "BST-OPS-0023-P332-20270101T200658Z-05F73776336A-T15",
+      "method": "Run the exact M11 workflow with controlled profile, installer and status peers and real M17 stores. Exercise scoped history reads, terminal outbox replay, rollback, lost receipts, and private-store reopen. Verify exact build and test source membership and inspect the installed-record and journal outcomes.",
+      "observation": "Verified real M17 private-store reopen, rollback, exact outcome readback and existing M18 redacted outbox projection, replay and distinct failed history. No raw error payload is emitted and the original P18 recovery state is kept.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreInfrastructure/Sources/Diagnostics/DiagnosticHistoryRepository.swift": "e19529aee32684aef907bb4656d09e666ac0903c816a12259d6a90ca08ae4c57",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "ff2c03433e7ee0296d46d4af37c9865855a92c6fd750be6297bb9d05197a700d",
+        "Packages/ByStoreWorkflows/Sources/Apps/FullResign.swift": "e7653a0488c08c9512db42e175e1ddfbc9b208da970e7fff8d621d3c70428cc4",
+        "Packages/ByStoreWorkflows/Sources/Apps/ManualAppRefresh.swift": "a2c239423ee7e851a5c8c5e9ceb7a26e0313906e320b3f935da7d015dcf53dcd",
+        "Packages/ByStoreWorkflows/Sources/Apps/ProfileOnlyRenewal.swift": "7da1f9544c8d122b7fa6da2d7aec079c0f1e90406c947512cd48e5771f94a716",
+        "Packages/ByStoreWorkflows/Sources/Apps/RefreshTimingHistory.swift": "b3815b1ac1e86daf211e6ef173cb928f236c57a22fbae7b542f41b3b9eed1428",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0023Tests.swift": "70406dcf0af4f0839d9f2df1911582c8e86837034cd2c72c8e9838d8fff9a93d",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0023/T15",
+          "scope": "4d32b6731798bf1b365b9f9e8ccfdfc827346a12113a7f0a7713c8bdee187973",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
