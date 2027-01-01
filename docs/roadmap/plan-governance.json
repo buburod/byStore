@@ -684121,6 +684121,126 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bgd-0004-p336-20270101t221654z-b5ee1fc724bd-t08": {
+      "kind": "execution",
+      "owner": "BST-BGD-0004",
+      "result": "PASS",
+      "revision": "839cd0d2c8009c451bccb8a0cb6c1eadd68743b354cd011d0a8ce99beb5d7a98",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0004",
+      "evidence_id": "BST-BGD-0004-P336-20270101T221654Z-B5EE1FC724BD-T08",
+      "method": "Execute the real M17 budget lifecycle and deterministic M11 owner readback fixtures. Exercise native UIKit assertion and once-completion mechanics on the approved Simulator. Inspect exact pinned fetch/notification branches; compile Workflows and Infrastructure as Release arm64 for iOS and Simulator, minimum OS 15.",
+      "observation": "PASS. Eighteen focused and thread-sanitized cases, 46 lifecycle/operation and 22 Domain regressions verify exact bounded admission, policy, cancellation, deadline, partial/unknown outcome and M11 readback.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Operations/BackgroundPort.swift": "b2c26a3517df23d7a20d091563971f0d6b439d5c524c942f19d8f70795c510b9",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Tests/BSTBGD0011Tests.swift": "64640efcb8650808c1dabfa2065414eae0a81a61fa31f0ac31d158c002eca70f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "e4b86200d440b5198076b0c3ab6c59a8cd8ec62b7c2b826cdb402da578bdd8f3",
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/BackgroundTriggerAdapter.swift": "ca873898c3daac8fc0c17ed35f1b17515dfa23d60f6dab1ac9f2153c7a9f9ce4",
+        "Packages/ByStoreWorkflows/Sources/Background/AutomaticBackgroundRefreshTrigger.swift": "5f9bfbdd7a908fa87dc23957348576438f0dd335509f41fd577c10990d753ae9",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundTriggerLifecycle.swift": "a040c4481a5a34a61b4e35f7f1a9c5a765ac59e57ed472c308ca02a728b6b89c",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0003Tests.swift": "0b3d9f877ede4f72a9d9a4e6e14234f52c9c58b289458acd05727a8056f1f1bb",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0008Tests.swift": "8c595f197b5effe04fa704aeed59e2aa875ee6867182700972886b67a7008ea4",
+        "Tests/Integration/BSTOPS0020Tests.swift": "f423b4a489a581a623223dba7173fe3f7e270fab0c3ca22f4da2f1e6a3722aca",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0004/T08",
+          "scope": "6a59955cda6077b7536ae9ecea157fd9bd458a57a04778ae23093644e8508cda",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0004-p336-20270101t221654z-b5ee1fc724bd-t13": {
+      "kind": "execution",
+      "owner": "BST-BGD-0004",
+      "result": "PASS",
+      "revision": "839cd0d2c8009c451bccb8a0cb6c1eadd68743b354cd011d0a8ce99beb5d7a98",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0004",
+      "evidence_id": "BST-BGD-0004-P336-20270101T221654Z-B5EE1FC724BD-T13",
+      "method": "Execute the real M17 budget lifecycle and deterministic M11 owner readback fixtures. Exercise native UIKit assertion and once-completion mechanics on the approved Simulator. Inspect exact pinned fetch/notification branches; compile Workflows and Infrastructure as Release arm64 for iOS and Simulator, minimum OS 15.",
+      "observation": "PASS locally. Denied/insufficient OS grants never dispatch; deterministic native expiry before/after handle/callback publication closes once. Owner drain retained; no unknown effect replayed. Physical scheduling G11 remains pending.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Operations/BackgroundPort.swift": "b2c26a3517df23d7a20d091563971f0d6b439d5c524c942f19d8f70795c510b9",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Tests/BSTBGD0011Tests.swift": "64640efcb8650808c1dabfa2065414eae0a81a61fa31f0ac31d158c002eca70f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "e4b86200d440b5198076b0c3ab6c59a8cd8ec62b7c2b826cdb402da578bdd8f3",
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/BackgroundTriggerAdapter.swift": "ca873898c3daac8fc0c17ed35f1b17515dfa23d60f6dab1ac9f2153c7a9f9ce4",
+        "Packages/ByStoreWorkflows/Sources/Background/AutomaticBackgroundRefreshTrigger.swift": "5f9bfbdd7a908fa87dc23957348576438f0dd335509f41fd577c10990d753ae9",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundTriggerLifecycle.swift": "a040c4481a5a34a61b4e35f7f1a9c5a765ac59e57ed472c308ca02a728b6b89c",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0003Tests.swift": "0b3d9f877ede4f72a9d9a4e6e14234f52c9c58b289458acd05727a8056f1f1bb",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0008Tests.swift": "8c595f197b5effe04fa704aeed59e2aa875ee6867182700972886b67a7008ea4",
+        "Tests/Integration/BSTOPS0020Tests.swift": "f423b4a489a581a623223dba7173fe3f7e270fab0c3ca22f4da2f1e6a3722aca",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0004/T13",
+          "scope": "6c24d9249df2379019e342ec597daa7187a2171a2a190e39ac44fb2d7df87e8b",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0004-p336-20270101t221654z-b5ee1fc724bd-t14": {
+      "kind": "execution",
+      "owner": "BST-BGD-0004",
+      "result": "PASS",
+      "revision": "839cd0d2c8009c451bccb8a0cb6c1eadd68743b354cd011d0a8ce99beb5d7a98",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, Simulator 27.3 (24C64)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0004",
+      "evidence_id": "BST-BGD-0004-P336-20270101T221654Z-B5EE1FC724BD-T14",
+      "method": "Execute the real M17 budget lifecycle and deterministic M11 owner readback fixtures. Exercise native UIKit assertion and once-completion mechanics on the approved Simulator. Inspect exact pinned fetch/notification branches; compile Workflows and Infrastructure as Release arm64 for iOS and Simulator, minimum OS 15.",
+      "observation": "PASS. All 35 selected app-hosted Simulator cases executed on approved iOS 27.3 build 24C64 with zero failures/skips. Actual UIKit assertion/completion mechanics and production workflow included.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Operations/BackgroundPort.swift": "b2c26a3517df23d7a20d091563971f0d6b439d5c524c942f19d8f70795c510b9",
+        "Packages/ByStoreDomain/Sources/Settings/M14Settings.swift": "cdfdb48feb3b2aad358fe4d424bc7ba89acd1142151716f88335ca20c1a725e2",
+        "Packages/ByStoreDomain/Tests/BSTBGD0011Tests.swift": "64640efcb8650808c1dabfa2065414eae0a81a61fa31f0ac31d158c002eca70f",
+        "Packages/ByStoreDomain/Tests/BSTCFG0008Tests.swift": "e4b86200d440b5198076b0c3ab6c59a8cd8ec62b7c2b826cdb402da578bdd8f3",
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/BackgroundTriggerAdapter.swift": "ca873898c3daac8fc0c17ed35f1b17515dfa23d60f6dab1ac9f2153c7a9f9ce4",
+        "Packages/ByStoreWorkflows/Sources/Background/AutomaticBackgroundRefreshTrigger.swift": "5f9bfbdd7a908fa87dc23957348576438f0dd335509f41fd577c10990d753ae9",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundTriggerLifecycle.swift": "a040c4481a5a34a61b4e35f7f1a9c5a765ac59e57ed472c308ca02a728b6b89c",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0003Tests.swift": "0b3d9f877ede4f72a9d9a4e6e14234f52c9c58b289458acd05727a8056f1f1bb",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0008Tests.swift": "8c595f197b5effe04fa704aeed59e2aa875ee6867182700972886b67a7008ea4",
+        "Tests/Integration/BSTOPS0020Tests.swift": "f423b4a489a581a623223dba7173fe3f7e270fab0c3ca22f4da2f1e6a3722aca",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0004/T14",
+          "scope": "6227ef8c4ed96bb2cab81cb733826151ccefd675526ebfb8e38709f43e8bc882",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
