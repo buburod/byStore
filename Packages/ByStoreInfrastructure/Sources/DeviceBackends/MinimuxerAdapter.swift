@@ -226,13 +226,44 @@ actor MinimuxerAdapter {
         await selection.servicePort.close(lease)
     }
 
-    /// Selection uses an exact prior session and an explicit, independently admitted
-    /// replacement. The caller cannot infer an alternate from an unavailable capability.
+    /// A backend change on the same target uses the saved M02 revision and an exact
+    /// qualified M10 capability. Recheck both before draining and at the cutover.
+    func replaceBackend(
+        from expected: NativeSessionBinding,
+        to replacement: MinimuxerSelection,
+        request: CapabilityRequest,
+        saved: ConfigSnapshotID,
+        policy: DrainPolicy,
+        confirm: @escaping @Sendable () async throws -> Void
+    ) async throws {
+        guard expected.scope == replacement.session.scope, replacement.session.scope == request.context.scope,
+              replacement.session.configuration == saved, replacement.revision == request.key.backend,
+              replacement.session.backendArtifact == request.key.artifactDigest,
+              replacement.session.route == request.key.route else {
+            throw MinimuxerFailure.make(.staleGeneration, request.context)
+        }
+        try await switchTarget(from: expected, to: replacement, context: request.context,
+                               policy: policy, capability: request, confirm: confirm)
+    }
+
+    /// A target switch retains the admitted replacement and invalidates the old leases.
     func switchTarget(
         from expected: NativeSessionBinding,
         to replacement: MinimuxerSelection,
         context: DeviceRequestContext,
         policy: DrainPolicy
+    ) async throws {
+        try await switchTarget(from: expected, to: replacement, context: context,
+                               policy: policy, capability: nil, confirm: nil)
+    }
+
+    private func switchTarget(
+        from expected: NativeSessionBinding,
+        to replacement: MinimuxerSelection,
+        context: DeviceRequestContext,
+        policy: DrainPolicy,
+        capability: CapabilityRequest?,
+        confirm: (@Sendable () async throws -> Void)?
     ) async throws {
         guard !draining, let previous = selected, previous.session == expected else {
             throw MinimuxerFailure.make(.staleGeneration, context)
@@ -241,6 +272,11 @@ actor MinimuxerAdapter {
               expected.scope.installationID == replacement.session.scope.installationID else {
             throw MinimuxerFailure.make(.invalidInput, context)
         }
+        if expected.scope.deviceID == replacement.session.scope.deviceID,
+           previous.revision != replacement.revision || expected.backendArtifact != replacement.session.backendArtifact,
+           confirm == nil {
+            throw MinimuxerFailure.make(.unavailable, context)
+        }
         if policy == .requireExplicitReplan && (inFlight != 0 || !leases.isEmpty) {
             throw MinimuxerFailure.make(.userRejected, context)
         }
@@ -248,25 +284,39 @@ actor MinimuxerAdapter {
         draining = true
         defer { draining = false }
         let owner = try await replacement.readOwner(context, clock: clock)
-        let cleanup: NativeCloseReceipt
-        if policy == .cancelQueuedWork {
-            cleanup = await previous.drain(policy)
-            await waitForInFlight()
-        } else {
+        if let capability {
+            guard owner.record.peer.protocolKind == capability.key.protocolKind,
+                  owner.serviceGeneration?.serviceID == capability.key.service else {
+                throw MinimuxerFailure.make(.unavailable, context)
+            }
+        }
+        if policy != .cancelQueuedWork {
             await waitForInFlight()
             try await requireCurrent(owner, on: replacement)
-            cleanup = await previous.drain(policy)
         }
+        try await confirm?()
+        try context.validate(currentScope: replacement.session.scope, currentGenerations: replacement.generations,
+                             at: clock.now())
+        let cleanup = await previous.drain(policy)
+        if policy == .cancelQueuedWork { await waitForInFlight() }
 
         // The previous native lifetime has ended. A failed cleanup or displaced
         // replacement must leave admission closed until M10 reconciles it.
         selected = nil
         leases.removeAll()
         if let failure = cleanup.failures.first {
-            throw MinimuxerFailure.make(failure.code, context, phase: .cleaning)
+            throw MinimuxerFailure.make(failure.code, context, phase: .cleaning, uncertain: confirm != nil)
         }
-        try await requireCurrent(owner, on: replacement)
-        selected = replacement
+        do {
+            try await requireCurrent(owner, on: replacement)
+            try await confirm?()
+            try context.validate(currentScope: replacement.session.scope, currentGenerations: replacement.generations,
+                                 at: clock.now())
+            selected = replacement
+        } catch {
+            guard confirm != nil else { throw error }
+            throw MinimuxerFailure.make((error as? Failure)?.code ?? .unknownOutcome, context, uncertain: true)
+        }
     }
 
     private func checkLease(_ lease: DeviceLease) throws -> IssuedLease {
@@ -334,7 +384,7 @@ private enum MinimuxerFailure {
     ) -> Failure {
         Failure(
             classification: FailureClassification(
-                domain: .device, code: code, phase: uncertain ? .observing : phase,
+                domain: .device, code: code, phase: uncertain && phase == .validating ? .observing : phase,
                 retry: uncertain ? .afterReconciliation : .never,
                 effectCertainty: uncertain ? .unknown : .unavailable,
                 recoveryAction: uncertain ? .reconcileEffect : .none
