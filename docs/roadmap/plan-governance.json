@@ -663492,6 +663492,105 @@
           "generation": 1
         }
       ]
+    },
+    "bst-jit-0006-p312-20270101t083847z-t07": {
+      "kind": "execution",
+      "owner": "BST-JIT-0006",
+      "result": "PASS",
+      "revision": "bde9d99ad84147b810ed4dbec209fe7f6165b9c94303c7c3521f526c34cc48ae",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0006",
+      "evidence_id": "BST-JIT-0006-P312-20270101T083847Z-T07",
+      "method": "Compile both iOS 15 package products and exercise the selected M10 readback contract in host fixtures.",
+      "observation": "The exact workflow builds passed. Reads require the device, effective app, selected process and bound service evidence.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Tests/BSTJIT0008Tests.swift": "4ea1bfed26ad407a8d350712c590c854f22d2384892325a1c23d65acf9bf71c3",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0007Tests.swift": "550ec5f09172310f38754e97e8cc77d8d53b93cb1cb0b6ca4de1d9c8951285f2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0006/T07",
+          "scope": "32ebe9f6b4945c42f9f9ccd07a1a6cb6c4569cc3f9f94cab610025fff13e0f57",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0006-p312-20270101t083847z-t12": {
+      "kind": "execution",
+      "owner": "BST-JIT-0006",
+      "result": "PASS",
+      "revision": "bde9d99ad84147b810ed4dbec209fe7f6165b9c94303c7c3521f526c34cc48ae",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0006",
+      "evidence_id": "BST-JIT-0006-P312-20270101T083847Z-T12",
+      "method": "Exercise independent Developer Mode, unlock, app permission, process, image and service prerequisites.",
+      "observation": "Locked, disabled, unauthorized, unsupported, absent and stale inputs retain distinct typed outcomes.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Tests/BSTJIT0008Tests.swift": "4ea1bfed26ad407a8d350712c590c854f22d2384892325a1c23d65acf9bf71c3",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0007Tests.swift": "550ec5f09172310f38754e97e8cc77d8d53b93cb1cb0b6ca4de1d9c8951285f2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0006/T12",
+          "scope": "e231a7dcfcfef34546bf2c1327c73cb5e8df0000eaa8a304ce0d522a0fdc8559",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0006-p312-20270101t083847z-t15": {
+      "kind": "execution",
+      "owner": "BST-JIT-0006",
+      "result": "PASS",
+      "revision": "bde9d99ad84147b810ed4dbec209fe7f6165b9c94303c7c3521f526c34cc48ae",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0006",
+      "evidence_id": "BST-JIT-0006-P312-20270101T083847Z-T15",
+      "method": "Exercise exact scope, app revision and generation, permission replay/expiry, cancellation and diagnostic redaction.",
+      "observation": "Permission could not transfer to another application revision or outlive the observed response. No storage mutation or plaintext secret exposure occurred.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "25df29b2164387fa211999192f3965c0b5fe94fde16ef52a030e53006a719c11",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Tests/BSTJIT0008Tests.swift": "4ea1bfed26ad407a8d350712c590c854f22d2384892325a1c23d65acf9bf71c3",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0007Tests.swift": "550ec5f09172310f38754e97e8cc77d8d53b93cb1cb0b6ca4de1d9c8951285f2"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0006/T15",
+          "scope": "09fba83da31ca79e1beb259971b27d15bbb00dca7ea7c63612e09cd6dd047f9e",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
