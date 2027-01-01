@@ -666427,6 +666427,174 @@
           "generation": 1
         }
       ]
+    },
+    "bst-jit-0003-p321-20270101t131952z-ebc440535f59-t07": {
+      "kind": "execution",
+      "owner": "BST-JIT-0003",
+      "result": "PASS",
+      "revision": "6eb509e99436c83eed6132c8abaab166b7aede52c94e6a90d8152473cae2d942",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0003",
+      "evidence_id": "BST-JIT-0003-P321-20270101T131952Z-EBC440535F59-T07",
+      "method": "Exercise the exact protocol selection with immutable requests and permission facts, controlled attempt results, the real reducer and M17 journal. Check restoration on success, failed device work, persistence failure, cancellation and uncertain outcomes. Include selected native contracts and current direct-owner regressions.",
+      "observation": "Current selected allocator and lifetime tests, two retained native slices and eight sanitized Simulator cases. Both unsigned Release products retain deployment target 15.0.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "4402dfdf63d2c1d661e33fb2c485912b18c1814e552016a5c7f57bee81b41648",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationObservationPort.swift": "82c48be6b3095ea69bb5960069affb00b44b022d956427422423fc1eda76289c",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceDeveloperServices.swift": "154a4ff5e60dc6683a5fb6eac129a4b1f29f57d6f85b0a7f2eda4adf37d40d56",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "e14e0e9e6d7e571bbad1b0cf110282d0af2cb2c476f91c0e02534622221f12af",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreWorkflows/Package.swift": "4a4e000ce827d03b3f6118905e1bd8f21dd12a529e17c455e579f8de49eed764",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperImageMounting.swift": "511c28cf2f1c3ab4f13ba3494b37a8607396a84e55509b6b1fd24dd52715f013",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperResourceLifecycle.swift": "17e2608dfa75b2cf63c5cd00d648371ec2af05a5b2e19a95b8308077a979882f",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DirectDeviceJit.swift": "d39e26fd4b165321a8cf1ba447e44de9a7b0cbc28ebfa8c5ec8581178f31ab9e",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/JitProtocolSelection.swift": "7321f0c938e68407d18d62ffc522c457b469f50f6c1c91c20f803644dbc7d2a0",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a",
+        "Tests/Integration/BSTJIT0002Tests.swift": "b5309da6d3844396126e8e2c1a00a4a548d785c5159ebd2e3c36723cdb7116a1",
+        "Tests/Integration/BSTJIT0003Tests.swift": "319c178fb671a0457c4a8957fc389ae8abd599c1a2b0dde9ef32de85dd02b151",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0009Tests.swift": "595c8d882eca428d7fda124e931f8e06308a4afd3f6a93869de087840737df32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0003/T07",
+          "scope": "730ebd3cc6ad451be1410715ab4f0f8fe0fef12d98427141c136d6d62f3bb4eb",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0003-p321-20270101t131952z-ebc440535f59-t12": {
+      "kind": "execution",
+      "owner": "BST-JIT-0003",
+      "result": "PASS",
+      "revision": "6eb509e99436c83eed6132c8abaab166b7aede52c94e6a90d8152473cae2d942",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0003",
+      "evidence_id": "BST-JIT-0003-P321-20270101T131952Z-EBC440535F59-T12",
+      "method": "Exercise the exact protocol selection with immutable requests and permission facts, controlled attempt results, the real reducer and M17 journal. Check restoration on success, failed device work, persistence failure, cancellation and uncertain outcomes. Include selected native contracts and current direct-owner regressions.",
+      "observation": "Distinct protocol branches, exact running process and service binding, at most three safe attempts, restoration and missing detach. Direct owner regression tests cover selected real M10 adapter and committed operation lifecycles.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "4402dfdf63d2c1d661e33fb2c485912b18c1814e552016a5c7f57bee81b41648",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationObservationPort.swift": "82c48be6b3095ea69bb5960069affb00b44b022d956427422423fc1eda76289c",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceDeveloperServices.swift": "154a4ff5e60dc6683a5fb6eac129a4b1f29f57d6f85b0a7f2eda4adf37d40d56",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "e14e0e9e6d7e571bbad1b0cf110282d0af2cb2c476f91c0e02534622221f12af",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreWorkflows/Package.swift": "4a4e000ce827d03b3f6118905e1bd8f21dd12a529e17c455e579f8de49eed764",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperImageMounting.swift": "511c28cf2f1c3ab4f13ba3494b37a8607396a84e55509b6b1fd24dd52715f013",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperResourceLifecycle.swift": "17e2608dfa75b2cf63c5cd00d648371ec2af05a5b2e19a95b8308077a979882f",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DirectDeviceJit.swift": "d39e26fd4b165321a8cf1ba447e44de9a7b0cbc28ebfa8c5ec8581178f31ab9e",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/JitProtocolSelection.swift": "7321f0c938e68407d18d62ffc522c457b469f50f6c1c91c20f803644dbc7d2a0",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a",
+        "Tests/Integration/BSTJIT0002Tests.swift": "b5309da6d3844396126e8e2c1a00a4a548d785c5159ebd2e3c36723cdb7116a1",
+        "Tests/Integration/BSTJIT0003Tests.swift": "319c178fb671a0457c4a8957fc389ae8abd599c1a2b0dde9ef32de85dd02b151",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0009Tests.swift": "595c8d882eca428d7fda124e931f8e06308a4afd3f6a93869de087840737df32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0003/T12",
+          "scope": "b9f787d75582a43d731ad51a5c9b64e17836366dcf53c49654aa8e70fc40c296",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-jit-0003-p321-20270101t131952z-ebc440535f59-t15": {
+      "kind": "execution",
+      "owner": "BST-JIT-0003",
+      "result": "PASS",
+      "revision": "6eb509e99436c83eed6132c8abaab166b7aede52c94e6a90d8152473cae2d942",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-jit-0003",
+      "evidence_id": "BST-JIT-0003-P321-20270101T131952Z-EBC440535F59-T15",
+      "method": "Exercise the exact protocol selection with immutable requests and permission facts, controlled attempt results, the real reducer and M17 journal. Check restoration on success, failed device work, persistence failure, cancellation and uncertain outcomes. Include selected native contracts and current direct-owner regressions.",
+      "observation": "Actual M17 journal admission and reducer transitions, rollback, restored failure, scope identity, cancellation, uncertain effect and redacted successful and failed results.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "4402dfdf63d2c1d661e33fb2c485912b18c1814e552016a5c7f57bee81b41648",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/DeveloperTools/DeveloperToolsPort.swift": "27a5249f686af036b40fc6d1fc415329434db29417d31e35cb4f18d9563ebff3",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationObservationPort.swift": "82c48be6b3095ea69bb5960069affb00b44b022d956427422423fc1eda76289c",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceDeveloperServices.swift": "154a4ff5e60dc6683a5fb6eac129a4b1f29f57d6f85b0a7f2eda4adf37d40d56",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "e14e0e9e6d7e571bbad1b0cf110282d0af2cb2c476f91c0e02534622221f12af",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreWorkflows/Package.swift": "4a4e000ce827d03b3f6118905e1bd8f21dd12a529e17c455e579f8de49eed764",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DdiAcquisition.swift": "b4adfee03cd70944eed1486d6d3b63c5cec702c31b904a1d4d44723b162887f6",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperImageMounting.swift": "511c28cf2f1c3ab4f13ba3494b37a8607396a84e55509b6b1fd24dd52715f013",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperModeAndPermissions.swift": "7b1eaf6c7493780509c4dcbe5b7542e4097b0eafe3c49dcfd3763f8224f57a64",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DeveloperResourceLifecycle.swift": "17e2608dfa75b2cf63c5cd00d648371ec2af05a5b2e19a95b8308077a979882f",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/DirectDeviceJit.swift": "d39e26fd4b165321a8cf1ba447e44de9a7b0cbc28ebfa8c5ec8581178f31ab9e",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/JitProtocolSelection.swift": "7321f0c938e68407d18d62ffc522c457b469f50f6c1c91c20f803644dbc7d2a0",
+        "Packages/ByStoreWorkflows/Sources/DeveloperTools/SidejitserverIntegration.swift": "7a29373abe2fae589a21cd78a606a24aaab1e02fcd493581e7e6fb885998b83b",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f",
+        "Tests/Integration/BSTJIT0001Tests.swift": "68ed53eb7bae0872a04d833fed37841420329161e59763c175b18deef122182a",
+        "Tests/Integration/BSTJIT0002Tests.swift": "b5309da6d3844396126e8e2c1a00a4a548d785c5159ebd2e3c36723cdb7116a1",
+        "Tests/Integration/BSTJIT0003Tests.swift": "319c178fb671a0457c4a8957fc389ae8abd599c1a2b0dde9ef32de85dd02b151",
+        "Tests/Integration/BSTJIT0005Tests.swift": "21c7b4eeefba6338f50d63964eeffdb2bbe48af5dcdfefcb611815b7b6e21ffe",
+        "Tests/Integration/BSTJIT0006Tests.swift": "3dbd3c8aa38447ca6b09d4b4c85bde5655d96acfba08dd8d489370c1519915e2",
+        "Tests/Integration/BSTJIT0009Tests.swift": "595c8d882eca428d7fda124e931f8e06308a4afd3f6a93869de087840737df32"
+      },
+      "claims": [
+        {
+          "obligation": "BST-JIT-0003/T15",
+          "scope": "4f2b18ea88e75a3f406f49a14f97f36bb96661c36c2ca6deaf866aceda6c698c",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
