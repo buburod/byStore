@@ -674004,6 +674004,102 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ops-0020-p334-20270101t210032z-ebd830b087d5-t08": {
+      "kind": "execution",
+      "owner": "BST-OPS-0020",
+      "result": "PASS",
+      "revision": "d86d2682f5dac7e3fc0e1406009fbf5821f582fbf701809acf6fd219669d9694",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0020",
+      "evidence_id": "BST-OPS-0020-P334-20270101T210032Z-EBD830B087D5-T08",
+      "method": "Execute the real manual profile owner against M17 and controlled peers. Exercise synthetic independent batch applications with real reducer snapshots, plus existing M11/M17 owner regressions. Match exact suite membership, deployed product symbols and source hashes.",
+      "observation": "Exact per-app operations and confirmed installed slots pass the real M17 and manual owner tests; rollback and unknown outcomes retain their original attempt.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreWorkflows/Sources/Apps/ManualAppRefresh.swift": "a2c239423ee7e851a5c8c5e9ceb7a26e0313906e320b3f935da7d015dcf53dcd",
+        "Packages/ByStoreWorkflows/Sources/Apps/ProfileOnlyRenewal.swift": "7da1f9544c8d122b7fa6da2d7aec079c0f1e90406c947512cd48e5771f94a716",
+        "Packages/ByStoreWorkflows/Sources/Apps/RefreshAllAndPartialResults.swift": "890ffcd8f13280e585d6b42f4ec6b4ddb4ac0ed176a702362f42cfa7654548da",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0020Tests.swift": "f423b4a489a581a623223dba7173fe3f7e270fab0c3ca22f4da2f1e6a3722aca",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0020/T08",
+          "scope": "49d01f70fbb0fda8166e3902b00ad770bd6aaa033e40459b3c6bc11480ab3b67",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0020-p334-20270101t210032z-ebd830b087d5-t09": {
+      "kind": "execution",
+      "owner": "BST-OPS-0020",
+      "result": "PASS",
+      "revision": "d86d2682f5dac7e3fc0e1406009fbf5821f582fbf701809acf6fd219669d9694",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0020",
+      "evidence_id": "BST-OPS-0020-P334-20270101T210032Z-EBD830B087D5-T09",
+      "method": "Execute the real manual profile owner against M17 and controlled peers. Exercise synthetic independent batch applications with real reducer snapshots, plus existing M11/M17 owner regressions. Match exact suite membership, deployed product symbols and source hashes.",
+      "observation": "Expiry ordering, self last, independent result preservation and partial extension failures are verified. No partial app becomes aggregate success and no automatic full-resign path is dispatched.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreWorkflows/Sources/Apps/ManualAppRefresh.swift": "a2c239423ee7e851a5c8c5e9ceb7a26e0313906e320b3f935da7d015dcf53dcd",
+        "Packages/ByStoreWorkflows/Sources/Apps/ProfileOnlyRenewal.swift": "7da1f9544c8d122b7fa6da2d7aec079c0f1e90406c947512cd48e5771f94a716",
+        "Packages/ByStoreWorkflows/Sources/Apps/RefreshAllAndPartialResults.swift": "890ffcd8f13280e585d6b42f4ec6b4ddb4ac0ed176a702362f42cfa7654548da",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0020Tests.swift": "f423b4a489a581a623223dba7173fe3f7e270fab0c3ca22f4da2f1e6a3722aca",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0020/T09",
+          "scope": "f3d4cf4da1823af98ee78e06ef6859eed40c97c2b0b33b282f925a0f06c7d4b1",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0020-p334-20270101t210032z-ebd830b087d5-t15": {
+      "kind": "execution",
+      "owner": "BST-OPS-0020",
+      "result": "PASS",
+      "revision": "d86d2682f5dac7e3fc0e1406009fbf5821f582fbf701809acf6fd219669d9694",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0020",
+      "evidence_id": "BST-OPS-0020-P334-20270101T210032Z-EBD830B087D5-T15",
+      "method": "Execute the real manual profile owner against M17 and controlled peers. Exercise synthetic independent batch applications with real reducer snapshots, plus existing M11/M17 owner regressions. Match exact suite membership, deployed product symbols and source hashes.",
+      "observation": "Private M17 state and profile bindings survive reopening. Scope, operation, cancellation and diagnostic protections pass current host, sanitizer and app-hosted regression cases.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreWorkflows/Sources/Apps/ManualAppRefresh.swift": "a2c239423ee7e851a5c8c5e9ceb7a26e0313906e320b3f935da7d015dcf53dcd",
+        "Packages/ByStoreWorkflows/Sources/Apps/ProfileOnlyRenewal.swift": "7da1f9544c8d122b7fa6da2d7aec079c0f1e90406c947512cd48e5771f94a716",
+        "Packages/ByStoreWorkflows/Sources/Apps/RefreshAllAndPartialResults.swift": "890ffcd8f13280e585d6b42f4ec6b4ddb4ac0ed176a702362f42cfa7654548da",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0020Tests.swift": "f423b4a489a581a623223dba7173fe3f7e270fab0c3ca22f4da2f1e6a3722aca",
+        "Tests/Integration/InstallationPipelineFixture.swift": "ecfcff741293e5bf78cbcec669fdfb48df93e7f234fda35a092063924548e305",
+        "Tests/Integration/ManualRefreshFixture.swift": "a8c41ef8de7ff3734d0ed1c69bcebf4f1aa93a68f19e6d12922d373ae5375eb5"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0020/T15",
+          "scope": "385dd40a59be1d2df2b077161009c222b25e9bd8a3f32487abe5164268fa0499",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
