@@ -6,9 +6,9 @@ import Foundation
 import XCTest
 
 func withSourcePipeline(_ mode: SourcePipelineFixture.Mode = .success,
-                                source: AcquisitionSource? = nil, interaction: InteractionPolicy = .foreground, kind: OperationKind = .install,
+                                source: AcquisitionSource? = nil, interaction: InteractionPolicy = .foreground, kind: OperationKind = .install, autoLaunch: Bool = false,
                                 _ body: (SourcePipelineFixture) async throws -> Void) async throws {
-    let f = try await SourcePipelineFixture(mode: mode, source: source, interaction: interaction, kind: kind)
+    let f = try await SourcePipelineFixture(mode: mode, source: source, interaction: interaction, kind: kind, autoLaunch: autoLaunch)
     do { try await body(f); try await f.store.close(); f.material.cleanup() }
     catch { try? await f.store.close(); f.material.cleanup(); throw error }
 }
@@ -44,7 +44,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
     func move(_ value: UInt64) { lock.withLock { ticks = value } }
 
     init(mode: Mode = .success, source importedSource: AcquisitionSource? = nil,
-         interaction: InteractionPolicy = .foreground, kind: OperationKind = .install) async throws {
+         interaction: InteractionPolicy = .foreground, kind: OperationKind = .install, autoLaunch: Bool = false) async throws {
         self.mode = mode
         verification = try .init(revision: 1)
         let f = try InstallMaterialFixture(interaction: interaction)
@@ -123,7 +123,8 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
             value: SettingValue(boolean: needsConfirmation), businessOwner: .operations)
         configuration = try InstallMaterialConfiguration(snapshot: .init(
             id: .init(scope: global.identity, schemaVersion: 1, revision: frozen.operation.context.configurationRevision),
-            scope: global, settings: [configRow, ConfigurationSetting(
+            scope: global, settings: [configRow, ConfigurationSetting(identity: .init(id: try .init("SET-031"), scope: global),
+                value: SettingValue(boolean: autoLaunch), businessOwner: .operations), ConfigurationSetting(
                 identity: .init(id: try .init("SET-048"), scope: global),
                 value: try SettingValue(string: (mode == .customRemove ? M08AppExtensionCustomization.removeAll : .keepAll).rawValue),
                 businessOwner: .artifacts)] + (try ["SET-051","SET-052"].map {
