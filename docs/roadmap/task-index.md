@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 39 DRAFT, 38 READY, 0 IN_PROGRESS, 317 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 39 DRAFT, 37 READY, 0 IN_PROGRESS, 318 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 26 NOT_RUN, 0 IN_PROGRESS, 74 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 74.
+Validation totals are 25 NOT_RUN, 0 IN_PROGRESS, 75 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 75.
 
-42 committed historical positions. 38 tasks are READY. 38 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 37 tasks are READY. 37 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -377,7 +377,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 319 | [BST-JIT-0009](tasks-234-273.md#bst-jit-0009) | [RUN-141](execution.md#run-141) | Authorize personalized image preparation and scoped mounting | M13 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
 | 320 | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [RUN-142](execution.md#run-142) | Direct device JIT | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 321 | [BST-JIT-0003](tasks-234-273.md#bst-jit-0003) | [RUN-143](execution.md#run-143) | JIT protocol selection | M13 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 322 | [BST-VAL-0022](tasks-314-351.md#bst-val-0022) | [RUN-144](execution.md#run-144) | JIT/DDI and server protocol regressions | M13 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 322 | [BST-VAL-0022](tasks-314-351.md#bst-val-0022) | [RUN-144](execution.md#run-144) | JIT/DDI and server protocol regressions | M13 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 323 | [BST-OPS-0016](tasks-197-233.md#bst-ops-0016) | [RUN-145](execution.md#run-145) | Delete app from device | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 324 | [BST-OPS-0021](tasks-197-233.md#bst-ops-0021) | [RUN-145](execution.md#run-145) | Profile-only renewal | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 325 | [BST-OPS-0006](tasks-197-233.md#bst-ops-0006) | [RUN-146](execution.md#run-146) | Source-based installation | M11 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
