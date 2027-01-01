@@ -663378,6 +663378,120 @@
           "generation": 1
         }
       ]
+    },
+    "bst-dev-0036-p311-20270101t082226z-t07": {
+      "kind": "execution",
+      "owner": "BST-DEV-0036",
+      "result": "PASS",
+      "revision": "578a19a4043b5ffd68afef015d0a03af98a1860c8ef7e8d8062a3e46e5c0397d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0036",
+      "evidence_id": "BST-DEV-0036-P311-20270101T082226Z-T07",
+      "method": "Compile both iOS 15 Release package targets and link the exact selected IDevice exports.",
+      "observation": "The registered archives resolved all nine selected ABI references. Diagnostics Relay absence matched the feature manifest. Both exact-source builds passed.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/ffi/src/heartbeat.rs": "e862874af6096bbad7f2329b3b64f213c5c37f32e597c84e9909551988c52a3d",
+        "Dependencies/IDevice/idevice/src/lib.rs": "93b3f38b6e673849b1ed6dbbb01c8d3497fafce94c274847b9789703dc798843",
+        "Dependencies/IDevice/idevice/src/services/heartbeat.rs": "57ace0b39620ca2c1d366ea2d630a06d804eb3e0d32b71ee6b001dd2e9483274",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceBackend.swift": "fef9b7c56a684ceb24d48b2bc182cd8eca754001e4a94789a4c41ffdb4127219",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/MinimuxerAdapter.swift": "cc75e3db5ad1977e58f1ac20bc118fadc964f130daa282a1bfaa2b4e4f3c5406",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0006Tests.swift": "36dcc35784254942154bbac978a90247a1ed6a235f9f1d1e2444c342798f75dd",
+        "Tests/Integration/BSTDEV0035Tests.swift": "6c64453432529018bbb759a1d78ca65158e062ef637ef629ac6a1ede4ee8d1d3",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0036/T07",
+          "scope": "aa154120de81209f1763e85499c31ff1c4e0068def9100bd1f346c2314ce6282",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0036-p311-20270101t082226z-t08": {
+      "kind": "execution",
+      "owner": "BST-DEV-0036",
+      "result": "PASS",
+      "revision": "578a19a4043b5ffd68afef015d0a03af98a1860c8ef7e8d8062a3e46e5c0397d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0036",
+      "evidence_id": "BST-DEV-0036-P311-20270101T082226Z-T08",
+      "method": "Exercise the real selected Minimuxer gateway and the exact operation, device and service generations.",
+      "observation": "Typed process, device, image and allowlisted diagnostics readback remained scoped. Heartbeat delivered liveness only.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/ffi/src/heartbeat.rs": "e862874af6096bbad7f2329b3b64f213c5c37f32e597c84e9909551988c52a3d",
+        "Dependencies/IDevice/idevice/src/lib.rs": "93b3f38b6e673849b1ed6dbbb01c8d3497fafce94c274847b9789703dc798843",
+        "Dependencies/IDevice/idevice/src/services/heartbeat.rs": "57ace0b39620ca2c1d366ea2d630a06d804eb3e0d32b71ee6b001dd2e9483274",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceBackend.swift": "fef9b7c56a684ceb24d48b2bc182cd8eca754001e4a94789a4c41ffdb4127219",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/MinimuxerAdapter.swift": "cc75e3db5ad1977e58f1ac20bc118fadc964f130daa282a1bfaa2b4e4f3c5406",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0006Tests.swift": "36dcc35784254942154bbac978a90247a1ed6a235f9f1d1e2444c342798f75dd",
+        "Tests/Integration/BSTDEV0035Tests.swift": "6c64453432529018bbb759a1d78ca65158e062ef637ef629ac6a1ede4ee8d1d3",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0036/T08",
+          "scope": "8fc345fde73960b00f573c431281030de16cb50e9df5722b757a492907a8a9f6",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-dev-0036-p311-20270101t082226z-t09": {
+      "kind": "execution",
+      "owner": "BST-DEV-0036",
+      "result": "PASS",
+      "revision": "578a19a4043b5ffd68afef015d0a03af98a1860c8ef7e8d8062a3e46e5c0397d",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-dev-0036",
+      "evidence_id": "BST-DEV-0036-P311-20270101T082226Z-T09",
+      "method": "Exercise borrowed-handle drain, session replacement, cancellation, deadline, cleanup and malformed frame tests.",
+      "observation": "Cadence preserves the cancellation and generation fences. Shutdown drained the in-flight borrow and preserved separate cleanup evidence.",
+      "sha256": {
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "df94a177689b36248d7123aec325cf33e5a09077a9329cc23e5318f3506b0f6d",
+        "Dependencies/IDevice/ffi/src/heartbeat.rs": "e862874af6096bbad7f2329b3b64f213c5c37f32e597c84e9909551988c52a3d",
+        "Dependencies/IDevice/idevice/src/lib.rs": "93b3f38b6e673849b1ed6dbbb01c8d3497fafce94c274847b9789703dc798843",
+        "Dependencies/IDevice/idevice/src/services/heartbeat.rs": "57ace0b39620ca2c1d366ea2d630a06d804eb3e0d32b71ee6b001dd2e9483274",
+        "Packages/ByStoreDomain/Sources/Device/DeviceConnectivityPort.swift": "5bf4447f45664d0491e7de4ecee262ab35cbc0e33ee97c47d1fd66da6c86e42e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/DeviceObservationAdapter.swift": "fc82dbccfd9bd17dc09b31eb1b55fa5042cf76f6bf97848e9e124af96d1e4c06",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceBackend.swift": "fef9b7c56a684ceb24d48b2bc182cd8eca754001e4a94789a4c41ffdb4127219",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDevicePairingSession.swift": "95adb557b954d64c65111c2a98c29f6e57b7791aadba5a25d6a64e6763942dcb",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/MinimuxerAdapter.swift": "cc75e3db5ad1977e58f1ac20bc118fadc964f130daa282a1bfaa2b4e4f3c5406",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeBlockingExecutor.swift": "6f040ff39ad701dc245aed06b8b889dcc8f9ac7effa5b5d5bb55576949050c0e",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/NativeHandleOwners.swift": "7a446b66e2e7f86ce9ec92119340ec64ac7e51dcd2af402ffb901517dfd56b54",
+        "Packages/ByStoreInfrastructure/Tests/BSTDEV0006Tests.swift": "36dcc35784254942154bbac978a90247a1ed6a235f9f1d1e2444c342798f75dd",
+        "Tests/Integration/BSTDEV0035Tests.swift": "6c64453432529018bbb759a1d78ca65158e062ef637ef629ac6a1ede4ee8d1d3",
+        "Tests/Integration/BSTDEV0036Tests.swift": "ddeaa74ee9a12822298ff050026d1e6668e5caf67b95e3116306ca17429b685f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-DEV-0036/T09",
+          "scope": "67bb609efbc456648224aecb1e6a73376fd857972a9c7ea3a63b24b161e2be6d",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,

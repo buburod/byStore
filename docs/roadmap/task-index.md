@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 54 DRAFT, 34 READY, 0 IN_PROGRESS, 306 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 52 DRAFT, 35 READY, 0 IN_PROGRESS, 307 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 32 NOT_RUN, 0 IN_PROGRESS, 68 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 68.
+Validation totals are 31 NOT_RUN, 0 IN_PROGRESS, 69 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 69.
 
-42 committed historical positions. 34 tasks are READY. 34 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 35 tasks are READY. 35 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -366,13 +366,13 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 308 | [BST-DEV-0037](tasks-197-233.md#bst-dev-0037) | [RUN-132](execution.md#run-132) | Produce the final repaired IDevice source/artifact/ABI bundle | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | ELIGIBLE | N/A | WAITING |
 | 309 | [BST-DEV-0006](tasks-158-196.md#bst-dev-0006) | [RUN-133](execution.md#run-133) | Factor Minimuxer selected products and preserve capability gateway | M10 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | N/A | WAITING |
 | 310 | [BST-DEV-0035](tasks-197-233.md#bst-dev-0035) | [RUN-134](execution.md#run-134) | Implement scoped app-container service capabilities | M10 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
-| 311 | [BST-DEV-0036](tasks-197-233.md#bst-dev-0036) | [RUN-135](execution.md#run-135) | Implement bounded device diagnostics and heartbeat leases | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 312 | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [RUN-136](execution.md#run-136) | Developer Mode and permissions | M13 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
+| 311 | [BST-DEV-0036](tasks-197-233.md#bst-dev-0036) | [RUN-135](execution.md#run-135) | Implement bounded device diagnostics and heartbeat leases | M10 | IMPLEMENTED | PASS | true | 0 | PASS | N/A | N/A | N/A |
+| 312 | [BST-JIT-0006](tasks-234-273.md#bst-jit-0006) | [RUN-136](execution.md#run-136) | Developer Mode and permissions | M13 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 313 | [BST-VAL-0017](tasks-314-351.md#bst-val-0017) | [RUN-137](execution.md#run-137) | Native ABI, protocol and lifetime regressions | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 314 | [BST-DEV-0023](tasks-158-196.md#bst-dev-0023) | [RUN-138](execution.md#run-138) | Backend selection | M10 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 315 | [BST-DEV-0034](tasks-197-233.md#bst-dev-0034) | [RUN-138](execution.md#run-138) | Implement selected installation, removal and transfer outcomes | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 316 | [BST-DEV-0038](tasks-197-233.md#bst-dev-0038) | [RUN-139](execution.md#run-139) | Implement strict selected-backend Misagent profile operations | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
-| 317 | [BST-DEV-0039](tasks-197-233.md#bst-dev-0039) | [RUN-139](execution.md#run-139) | Deliver scoped selected developer-image and debug service adapters | M10 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
+| 317 | [BST-DEV-0039](tasks-197-233.md#bst-dev-0039) | [RUN-139](execution.md#run-139) | Deliver scoped selected developer-image and debug service adapters | M10 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 318 | [BST-OPS-0005](tasks-197-233.md#bst-ops-0005) | [RUN-140](execution.md#run-140) | Installation Proxy completion | M11 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 319 | [BST-JIT-0009](tasks-234-273.md#bst-jit-0009) | [RUN-141](execution.md#run-141) | Authorize personalized image preparation and scoped mounting | M13 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 320 | [BST-JIT-0002](tasks-234-273.md#bst-jit-0002) | [RUN-142](execution.md#run-142) | Direct device JIT | M13 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
@@ -405,7 +405,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 347 | [BST-PRV-0007](tasks-120-157.md#bst-prv-0007) | [RUN-154](execution.md#run-154) | Profile dump/install/remove | M07 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 348 | [BST-DIA-0009](tasks-274-313.md#bst-dia-0009) | [RUN-155](execution.md#run-155) | Profile diagnostics export | M18 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
 | 349 | [BST-VAL-0023](tasks-314-351.md#bst-val-0023) | [RUN-156](execution.md#run-156) | Budget, cellular and notification regressions | M14 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | WAITING | N/A | N/A |
-| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 4 | NOT_RUN | N/A | N/A | N/A |
+| 350 | [BST-APP-0033](tasks-001-038.md#bst-app-0033) | [RUN-157](execution.md#run-157) | Compose the selected repaired IDevice and route adapters | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
 | 351 | [BST-BAK-0004](tasks-197-233.md#bst-bak-0004) | [RUN-158](execution.md#run-158) | Implement isolated helper launch and foreground continuation | M12 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | N/A | WAITING |
 | 352 | [BST-BAK-0008](tasks-234-273.md#bst-bak-0008) | [RUN-159](execution.md#run-159) | App-data manual backup | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
 | 353 | [BST-BAK-0011](tasks-234-273.md#bst-bak-0011) | [RUN-159](execution.md#run-159) | Manual app-data restore | M12 | DRAFT | BLOCKED | false | 2 | NOT_RUN | N/A | WAITING | N/A |
