@@ -669810,6 +669810,291 @@
           "generation": 1
         }
       ]
+    },
+    "bst-ops-0006-t08-p326-6c04b70db251": {
+      "kind": "execution",
+      "owner": "BST-OPS-0006",
+      "result": "PASS",
+      "revision": "520a3fc0415853ef8b3a02d2b68280d11fbed2c4d6f699c62e3c511b975a9128",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3 (24C60)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0006",
+      "evidence_id": "BST-OPS-0006-T08-P326-6C04B70DB251",
+      "method": "Execute all 25 source-installation assertions and thread sanitizer against the extracted shared fixture, default behavior and unchanged production workflow. Bind the new fixture dependency explicitly.",
+      "observation": "25 predecessor host cases and 25 thread-sanitized cases passed; production sources and acceptance criteria remain unchanged. Current source/runtime qualification retains all existing external requirements.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "4402dfdf63d2c1d661e33fb2c485912b18c1814e552016a5c7f57bee81b41648",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "7efec72272a38d27270ad89f612313d680cc4c1485f8f163e797db3109a51f14",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "ae9a56dd7a3ace08f2538393b9bb62070857852edff7d701090179d0839ebee3",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Provisioning/ProvisioningPort.swift": "bb7bbc2fc3140fa31a05da057677d222a7f01ab91cbb17b38aaa74e2398dc868",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "e14e0e9e6d7e571bbad1b0cf110282d0af2cb2c476f91c0e02534622221f12af",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "235264db6a7fa91c639cf94e252dc55843b616d3ada5ef08cdc9e0a04dce6242",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "d1fff179e7fed4d3e4103abb552b1e6e36242de56f55bd50f23bb5b83da6f068",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "e554c252292115ec7353371b8c1f76217e44ff15f8f1fc19194c3380907479ff",
+        "Packages/ByStoreWorkflows/Sources/Apps/PermissionReview.swift": "85f3b867ddbbfb7e28ccf458c04792da0e0485120bd73bf5cc26f04f819ca731",
+        "Packages/ByStoreWorkflows/Sources/Apps/SourceBasedInstallation.swift": "7825691096958192a1e28e79cdaff00af2ab0c376cecff76c61f72d5c0aab268",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceReleaseSelection.swift": "45c9740b801d81de07085d0849434b1507b983fc8cfa61948040e182fcb3aeeb",
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "0d310e5ad7bfc92a374be079090efb1f8ede1e922230503ead675bf76d8a5071",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0006Tests.swift": "604a7680e9511184e77ffb796921421603090ae27b45c906a0b192b9ece72af7",
+        "Tests/Integration/InstallationPipelineFixture.swift": "64981f7c6befe1a446879326af841b21e7cf2e53c1177f08b677c5a6ab96a38d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0006/T08",
+          "scope": "9d630fd7110dea91a73a93fe48ee6faf27782c6769b0b0816192deec222702d5",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-ops-0006-t09-p326-6c04b70db251": {
+      "kind": "execution",
+      "owner": "BST-OPS-0006",
+      "result": "PASS",
+      "revision": "520a3fc0415853ef8b3a02d2b68280d11fbed2c4d6f699c62e3c511b975a9128",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3 (24C60)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0006",
+      "evidence_id": "BST-OPS-0006-T09-P326-6C04B70DB251",
+      "method": "Execute all 25 source-installation assertions and thread sanitizer against the extracted shared fixture, default behavior and unchanged production workflow. Bind the new fixture dependency explicitly.",
+      "observation": "25 predecessor host cases and 25 thread-sanitized cases passed; production sources and acceptance criteria remain unchanged. Current source/runtime qualification retains all existing external requirements.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "4402dfdf63d2c1d661e33fb2c485912b18c1814e552016a5c7f57bee81b41648",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "7efec72272a38d27270ad89f612313d680cc4c1485f8f163e797db3109a51f14",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "ae9a56dd7a3ace08f2538393b9bb62070857852edff7d701090179d0839ebee3",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Provisioning/ProvisioningPort.swift": "bb7bbc2fc3140fa31a05da057677d222a7f01ab91cbb17b38aaa74e2398dc868",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "e14e0e9e6d7e571bbad1b0cf110282d0af2cb2c476f91c0e02534622221f12af",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "235264db6a7fa91c639cf94e252dc55843b616d3ada5ef08cdc9e0a04dce6242",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "d1fff179e7fed4d3e4103abb552b1e6e36242de56f55bd50f23bb5b83da6f068",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "e554c252292115ec7353371b8c1f76217e44ff15f8f1fc19194c3380907479ff",
+        "Packages/ByStoreWorkflows/Sources/Apps/PermissionReview.swift": "85f3b867ddbbfb7e28ccf458c04792da0e0485120bd73bf5cc26f04f819ca731",
+        "Packages/ByStoreWorkflows/Sources/Apps/SourceBasedInstallation.swift": "7825691096958192a1e28e79cdaff00af2ab0c376cecff76c61f72d5c0aab268",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceReleaseSelection.swift": "45c9740b801d81de07085d0849434b1507b983fc8cfa61948040e182fcb3aeeb",
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "0d310e5ad7bfc92a374be079090efb1f8ede1e922230503ead675bf76d8a5071",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0006Tests.swift": "604a7680e9511184e77ffb796921421603090ae27b45c906a0b192b9ece72af7",
+        "Tests/Integration/InstallationPipelineFixture.swift": "64981f7c6befe1a446879326af841b21e7cf2e53c1177f08b677c5a6ab96a38d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0006/T09",
+          "scope": "8c2a6000c6e88fae5ce4126b4f4d30cf5af8e8d469d23e9e5574061868bbd8f3",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-ops-0006-t15-p326-6c04b70db251": {
+      "kind": "execution",
+      "owner": "BST-OPS-0006",
+      "result": "PASS",
+      "revision": "520a3fc0415853ef8b3a02d2b68280d11fbed2c4d6f699c62e3c511b975a9128",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3 (24C60)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0006",
+      "evidence_id": "BST-OPS-0006-T15-P326-6C04B70DB251",
+      "method": "Execute all 25 source-installation assertions and thread sanitizer against the extracted shared fixture, default behavior and unchanged production workflow. Bind the new fixture dependency explicitly.",
+      "observation": "25 predecessor host cases and 25 thread-sanitized cases passed; production sources and acceptance criteria remain unchanged. Current source/runtime qualification retains all existing external requirements.",
+      "sha256": {
+        "ByStore.xcodeproj/project.pbxproj": "4402dfdf63d2c1d661e33fb2c485912b18c1814e552016a5c7f57bee81b41648",
+        "Dependencies/IDevice/Build/QualifiedArtifactManifest.json": "88143f5a22f5ca0a12e142ad5105b942a26853186416085930cc1f016bc0b994",
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "7efec72272a38d27270ad89f612313d680cc4c1485f8f163e797db3109a51f14",
+        "Packages/ByStoreDomain/Sources/Catalog/CatalogPort.swift": "ae9a56dd7a3ace08f2538393b9bb62070857852edff7d701090179d0839ebee3",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationModels.swift": "dff168eb2e92730d8b83a331a6bcf77aa68325b3067c54ee4e36a269331afcbe",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Provisioning/ProvisioningPort.swift": "bb7bbc2fc3140fa31a05da057677d222a7f01ab91cbb17b38aaa74e2398dc868",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreInfrastructure/Sources/DeviceBackends/IDeviceCommands.swift": "ee8cbd75967fe83c5becd2f69152e832a267bd016739ec1cf2ad9dd105255e9b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/CommittedEventOutbox.swift": "24e08407efcf14954177238f520d170005c87dd21553cc65a7087f08faf10d14",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/OperationJournalStore.swift": "e14e0e9e6d7e571bbad1b0cf110282d0af2cb2c476f91c0e02534622221f12af",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/ArtifactsRepository.swift": "235264db6a7fa91c639cf94e252dc55843b616d3ada5ef08cdc9e0a04dce6242",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/CatalogRepository.swift": "d1fff179e7fed4d3e4103abb552b1e6e36242de56f55bd50f23bb5b83da6f068",
+        "Packages/ByStoreInfrastructure/Sources/Signing/IndependentSignatureVerifier.swift": "c4f918d4b6e73fcd533d5b8dd1a2ff73672ce391492b498ebd6c7332c71ad0fe",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "e554c252292115ec7353371b8c1f76217e44ff15f8f1fc19194c3380907479ff",
+        "Packages/ByStoreWorkflows/Sources/Apps/PermissionReview.swift": "85f3b867ddbbfb7e28ccf458c04792da0e0485120bd73bf5cc26f04f819ca731",
+        "Packages/ByStoreWorkflows/Sources/Apps/SourceBasedInstallation.swift": "7825691096958192a1e28e79cdaff00af2ab0c376cecff76c61f72d5c0aab268",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Packages/ByStoreWorkflows/Sources/Catalog/SourceReleaseSelection.swift": "45c9740b801d81de07085d0849434b1507b983fc8cfa61948040e182fcb3aeeb",
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "0d310e5ad7bfc92a374be079090efb1f8ede1e922230503ead675bf76d8a5071",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0006Tests.swift": "604a7680e9511184e77ffb796921421603090ae27b45c906a0b192b9ece72af7",
+        "Tests/Integration/InstallationPipelineFixture.swift": "64981f7c6befe1a446879326af841b21e7cf2e53c1177f08b677c5a6ab96a38d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0006/T15",
+          "scope": "fb02f25de01496c5922ea8cd1da6e9f39fcf7aa01b6f2a9ee077161fead5f76f",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-ops-0007-p326-20270101t163639z-6c04b70db251-t08": {
+      "kind": "execution",
+      "owner": "BST-OPS-0007",
+      "result": "PASS",
+      "revision": "78b6a82029d75b5aa1c79cd2f261aee61d8b71e4a20fea7401fc5fcf6cc430d0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0007",
+      "evidence_id": "BST-OPS-0007-P326-20270101T163639Z-6C04B70DB251-T08",
+      "method": "Execute actual protected-original, M07 preparation, selected M10 proxy/readback and M17 journal/installed-state/outbox mechanics through the common full workflow. Exercise retained document activation with the actual DocumentAndURLImport actor. Use controlled signer/transport services; no external credential or physical-device operation occurs.",
+      "observation": "File and URL inputs complete the same owner sequence, original retention and independent readback before M17 publication. Required headless decisions, stale consent, cancellation and unavailable route preserve the exact attempt without provisioning/install.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "7efec72272a38d27270ad89f612313d680cc4c1485f8f163e797db3109a51f14",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "e554c252292115ec7353371b8c1f76217e44ff15f8f1fc19194c3380907479ff",
+        "Packages/ByStoreWorkflows/Sources/Apps/LocalIpaInstallation.swift": "3cb6f9a7db021570322b724bcd003b3e603b5f38616592d991b99ec46caad2c6",
+        "Packages/ByStoreWorkflows/Sources/Apps/PermissionReview.swift": "85f3b867ddbbfb7e28ccf458c04792da0e0485120bd73bf5cc26f04f819ca731",
+        "Packages/ByStoreWorkflows/Sources/Apps/SourceBasedInstallation.swift": "7825691096958192a1e28e79cdaff00af2ab0c376cecff76c61f72d5c0aab268",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/DocumentAndUrlImport.swift": "548d30a36847d4f8425d334b73f143789acc51b7bcd9d00cf3b5c47e75e40675",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "0d310e5ad7bfc92a374be079090efb1f8ede1e922230503ead675bf76d8a5071",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0006Tests.swift": "604a7680e9511184e77ffb796921421603090ae27b45c906a0b192b9ece72af7",
+        "Tests/Integration/BSTOPS0007Tests.swift": "18855852193bc9054a189f690bd8aa145b87db03a01a0c863ff10e329c92d4dc",
+        "Tests/Integration/InstallationPipelineFixture.swift": "64981f7c6befe1a446879326af841b21e7cf2e53c1177f08b677c5a6ab96a38d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0007/T08",
+          "scope": "f798307fa48f1fab35a299ba1276d2b703fe8d35ccd42c07fc9e0b968bead7a4",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0007-p326-20270101t163639z-6c04b70db251-t09": {
+      "kind": "execution",
+      "owner": "BST-OPS-0007",
+      "result": "PASS",
+      "revision": "78b6a82029d75b5aa1c79cd2f261aee61d8b71e4a20fea7401fc5fcf6cc430d0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0007",
+      "evidence_id": "BST-OPS-0007-P326-20270101T163639Z-6C04B70DB251-T09",
+      "method": "Execute actual protected-original, M07 preparation, selected M10 proxy/readback and M17 journal/installed-state/outbox mechanics through the common full workflow. Exercise retained document activation with the actual DocumentAndURLImport actor. Use controlled signer/transport services; no external credential or physical-device operation occurs.",
+      "observation": "The imported selection delegates to the full verification/provision/sign/package/install path. Original IDs and exact slot/profile bindings remain intact; invalid content and stale/unknown outcomes cannot become success. Existing renewal/full-resign operation regressions and all predecessor source cases pass.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "7efec72272a38d27270ad89f612313d680cc4c1485f8f163e797db3109a51f14",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "e554c252292115ec7353371b8c1f76217e44ff15f8f1fc19194c3380907479ff",
+        "Packages/ByStoreWorkflows/Sources/Apps/LocalIpaInstallation.swift": "3cb6f9a7db021570322b724bcd003b3e603b5f38616592d991b99ec46caad2c6",
+        "Packages/ByStoreWorkflows/Sources/Apps/PermissionReview.swift": "85f3b867ddbbfb7e28ccf458c04792da0e0485120bd73bf5cc26f04f819ca731",
+        "Packages/ByStoreWorkflows/Sources/Apps/SourceBasedInstallation.swift": "7825691096958192a1e28e79cdaff00af2ab0c376cecff76c61f72d5c0aab268",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/DocumentAndUrlImport.swift": "548d30a36847d4f8425d334b73f143789acc51b7bcd9d00cf3b5c47e75e40675",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "0d310e5ad7bfc92a374be079090efb1f8ede1e922230503ead675bf76d8a5071",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0006Tests.swift": "604a7680e9511184e77ffb796921421603090ae27b45c906a0b192b9ece72af7",
+        "Tests/Integration/BSTOPS0007Tests.swift": "18855852193bc9054a189f690bd8aa145b87db03a01a0c863ff10e329c92d4dc",
+        "Tests/Integration/InstallationPipelineFixture.swift": "64981f7c6befe1a446879326af841b21e7cf2e53c1177f08b677c5a6ab96a38d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0007/T09",
+          "scope": "f0df8361cef8baafec0b27878dd48ad31d9f8fbdc7c6070d63db3a70063df854",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-ops-0007-p326-20270101t163639z-6c04b70db251-t15": {
+      "kind": "execution",
+      "owner": "BST-OPS-0007",
+      "result": "PASS",
+      "revision": "78b6a82029d75b5aa1c79cd2f261aee61d8b71e4a20fea7401fc5fcf6cc430d0",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-197-233.md#bst-ops-0007",
+      "evidence_id": "BST-OPS-0007-P326-20270101T163639Z-6C04B70DB251-T15",
+      "method": "Execute actual protected-original, M07 preparation, selected M10 proxy/readback and M17 journal/installed-state/outbox mechanics through the common full workflow. Exercise retained document activation with the actual DocumentAndURLImport actor. Use controlled signer/transport services; no external credential or physical-device operation occurs.",
+      "observation": "Actual protected originals/profiles and scoped P08/P18/outbox transactions cover rollback, lost save, replay, last-good preservation, exact operation ownership and cleanup separation. Shared fixture dependencies are hashed into new and requalified source receipts; diagnostic boundaries remain redacted.",
+      "sha256": {
+        "Packages/ByStoreDomain/Sources/Apps/AppManagementPort.swift": "a806f850d74f80fca7849f2146027e588e9a41cdcf49de52e4122d0490962555",
+        "Packages/ByStoreDomain/Sources/Artifacts/ArtifactsPort.swift": "7efec72272a38d27270ad89f612313d680cc4c1485f8f163e797db3109a51f14",
+        "Packages/ByStoreDomain/Sources/Operations/Failure.swift": "2a13bf53ab236192a8caeea09f145cda092e1a426b405b904d2a9de3be3b4445",
+        "Packages/ByStoreDomain/Sources/Operations/OperationReducer.swift": "34dc76dcb1ac0d302c815b33bfcf867bead221b0a8da8b48daecd060e965406d",
+        "Packages/ByStoreDomain/Sources/Settings/ConfigurationPort.swift": "3f3246f34b1581a042129c6d43cf062a4a42983e500e97a9382edc21eba1ee31",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/PrivateStore.swift": "98c1024d176b594a3bc234a095c2210e256095234e60ad78673f8eaf7621ea1b",
+        "Packages/ByStoreInfrastructure/Sources/Persistence/Repositories/AppManagementRepository.swift": "bba7ddb53829b695ec7f33e6aff7e7ee82d388e82ec37a5ef6d645bf1d25d4dc",
+        "Packages/ByStoreWorkflows/Sources/Apps/InstallationProxyCompletion.swift": "e554c252292115ec7353371b8c1f76217e44ff15f8f1fc19194c3380907479ff",
+        "Packages/ByStoreWorkflows/Sources/Apps/LocalIpaInstallation.swift": "3cb6f9a7db021570322b724bcd003b3e603b5f38616592d991b99ec46caad2c6",
+        "Packages/ByStoreWorkflows/Sources/Apps/PermissionReview.swift": "85f3b867ddbbfb7e28ccf458c04792da0e0485120bd73bf5cc26f04f819ca731",
+        "Packages/ByStoreWorkflows/Sources/Apps/SourceBasedInstallation.swift": "7825691096958192a1e28e79cdaff00af2ab0c376cecff76c61f72d5c0aab268",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/DocumentAndUrlImport.swift": "548d30a36847d4f8425d334b73f143789acc51b7bcd9d00cf3b5c47e75e40675",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaAndAppDirectoryAcquisition.swift": "e32d680632d66631042666ef6621b8494a2609acd9cbda06840e9f29f2fd8437",
+        "Packages/ByStoreWorkflows/Sources/Artifacts/IpaRepackagingAndExport.swift": "2237a39f13e98441461b90e7ceee2f1b5d8298e34dd54b9e4068507db0c9b3be",
+        "Packages/ByStoreWorkflows/Sources/Provisioning/MainAndExtensionProfiles.swift": "0d310e5ad7bfc92a374be079090efb1f8ede1e922230503ead675bf76d8a5071",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTOPS0006Tests.swift": "604a7680e9511184e77ffb796921421603090ae27b45c906a0b192b9ece72af7",
+        "Tests/Integration/BSTOPS0007Tests.swift": "18855852193bc9054a189f690bd8aa145b87db03a01a0c863ff10e329c92d4dc",
+        "Tests/Integration/InstallationPipelineFixture.swift": "64981f7c6befe1a446879326af841b21e7cf2e53c1177f08b677c5a6ab96a38d"
+      },
+      "claims": [
+        {
+          "obligation": "BST-OPS-0007/T15",
+          "scope": "1c1b55bab83cf4ce3d2a0cfd12b32143b56ad8d5c65f0d6429a2700db975f89b",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
