@@ -6,9 +6,9 @@ import Foundation
 import XCTest
 
 func withSourcePipeline(_ mode: SourcePipelineFixture.Mode = .success,
-                                source: AcquisitionSource? = nil, interaction: InteractionPolicy = .foreground,
+                                source: AcquisitionSource? = nil, interaction: InteractionPolicy = .foreground, kind: OperationKind = .install,
                                 _ body: (SourcePipelineFixture) async throws -> Void) async throws {
-    let f = try await SourcePipelineFixture(mode: mode, source: source, interaction: interaction)
+    let f = try await SourcePipelineFixture(mode: mode, source: source, interaction: interaction, kind: kind)
     do { try await body(f); try await f.store.close(); f.material.cleanup() }
     catch { try? await f.store.close(); f.material.cleanup(); throw error }
 }
@@ -17,12 +17,14 @@ func withSourcePipeline(_ mode: SourcePipelineFixture.Mode = .success,
 final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
     enum Mode: Sendable { case success, removedAfterDownload, badManifest, staleAfterPrepare, badSignature, badVerify,
         wrongUpload, lost, badInstalledRecord, rollback, unknownCommit, cleanup, cancelAtPrepare, expiredAfterSign, staleAfterUpload,
-        confirm, decline, staleConsent, permissionDecline, customName, customRemove, readerFailure, journalFailure, badExpiry, badProfileUUID, routeUnavailable }
+        confirm, decline, staleConsent, permissionDecline, customName, customRemove, readerFailure, journalFailure, badExpiry, badProfileUUID, routeUnavailable, originalUnavailable, wrongCustomization }
     let material: InstallMaterialFixture
     let store: PrivateStore
     let repository: AppManagementRepository
     let artifacts: ArtifactsRepository
-    let sourceRequest: SourceBasedInstallation.Request
+    private let sourceValue: SourceBasedInstallation.Request?
+    var sourceRequest: SourceBasedInstallation.Request { sourceValue! }
+    let before: InstalledApplicationRecord?
     let acquisition: AcquisitionSpec
     let plan: OperationPlan
     let initial: OperationSnapshot
@@ -30,7 +32,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
     let feed: DecodedCatalogSource
     let configuration: InstallMaterialConfiguration
     let mode: Mode
-    let installedID = InstalledAppID(UUID())
+    let installedID: InstalledAppID
     let verification: VerificationPolicy
     private let lock = NSLock()
     private var logs: [String] = []
@@ -42,21 +44,45 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
     func move(_ value: UInt64) { lock.withLock { ticks = value } }
 
     init(mode: Mode = .success, source importedSource: AcquisitionSource? = nil,
-         interaction: InteractionPolicy = .foreground) async throws {
+         interaction: InteractionPolicy = .foreground, kind: OperationKind = .install) async throws {
         self.mode = mode
         verification = try .init(revision: 1)
         let f = try InstallMaterialFixture(interaction: interaction)
         material = f
         let store = try await f.open()
         self.store = store
-        let before = try await f.request(store, sources: .new)
-        plan = before.operation
+        let frozen = try await f.request(store, kind: kind, sources: .new)
+        plan = frozen.operation
         let generations = ConfigurationGenerationFenceCoordinator(initial: [f.scope.scope: f.scope.generations], clock: f.clock)
         let repo = try AppManagementRepository(store: store, schema: f.schema, installationID: f.base.installation,
             generations: generations, clock: f.clock)
         repository = repo
-        artifacts = ArtifactsRepository(store: store, schema: f.schema, files: f.files, rootID: f.base.rootID, clock: f.clock)
-        let state = try await Self.start(before.operation, f.operation, f: f, repo: repo)
+        let owner = ArtifactsRepository(store: store, schema: f.schema, files: f.files, rootID: f.base.rootID, clock: f.clock)
+        artifacts = owner
+        if kind != .install {
+            let original = try await Self.captureOriginal(f, store: store, artifacts: owner)
+            let inspected = try ArtifactOwnershipRecord(subject: .inspected(f.manifest, parent: f.artifact),
+                file: Self.file(original.resource))
+            _ = try await owner.publish(inspected, operation: f.operation, expected: f.revision(store), batchID: UUID(), deadline: f.deadline)
+            let prior = try InstalledApplicationRecord(installedApplicationID: .init(UUID()), key: f.installed,
+                revision: .init(rawValue: 1), scope: f.scope.scope, mainBundlePath: f.targets[0].path,
+                originalMainBundleID: f.manifest.originalMainBundleID,
+                extensions: f.targets.dropFirst().map {
+                    try .init(path: $0.path, parentPath: f.targets[0].path, originalBundleID: $0.originalBundleID,
+                        effectiveBundleID: $0.effectiveBundleID)
+                }, artifactID: f.artifact.id, manifestID: f.manifest.id,
+                signer: .init(identityID: f.replacement.identityID, signingKey: f.replacement.signingKey), profileBindings: [],
+                version: "1", build: "1", installedAt: InstallMaterialFixture.wall.addingTimeInterval(-120),
+                activity: .active, evidence: .init(level: .independentlyObserved))
+            try await Self.seed(prior, file: Self.file(original.resource), f: f, repo: repo)
+            await owner.releaseOriginal(original)
+            before = prior
+            installedID = prior.installedApplicationID
+        } else {
+            before = nil
+            installedID = .init(UUID())
+        }
+        let state = try await Self.start(frozen.operation, f.operation, f: f, repo: repo)
         initial = state
         let source = SourceApplicationKey(sourceID: InstallMaterialFixture.sourceID, originalBundleID: f.manifest.originalMainBundleID)
         let sourceScope = try Scope(installationID: f.base.installation, accountID: f.scope.accountID, teamID: f.scope.teamID,
@@ -96,7 +122,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
         let configRow = ConfigurationSetting(identity: .init(id: try .init("SET-029"), scope: global),
             value: SettingValue(boolean: needsConfirmation), businessOwner: .operations)
         configuration = try InstallMaterialConfiguration(snapshot: .init(
-            id: .init(scope: global.identity, schemaVersion: 1, revision: before.operation.context.configurationRevision),
+            id: .init(scope: global.identity, schemaVersion: 1, revision: frozen.operation.context.configurationRevision),
             scope: global, settings: [configRow, ConfigurationSetting(
                 identity: .init(id: try .init("SET-048"), scope: global),
                 value: try SettingValue(string: (mode == .customRemove ? M08AppExtensionCustomization.removeAll : .keepAll).rawValue),
@@ -108,19 +134,27 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
             acquisition = try .init(download: target.download, operation: f.operation, scope: f.scope.scope,
                 generations: f.scope.generations, source: importedSource, expectedDigest: .init(digest: f.digest),
                 expectedByteCount: f.artifact.byteCount, deadline: f.deadline)
+        } else if kind != .install {
+            acquisition = try .init(download: target.download, operation: f.operation, scope: f.scope.scope,
+                generations: f.scope.generations, source: .localSelection(UUID()), expectedDigest: f.artifact.id.digest,
+                expectedByteCount: f.artifact.byteCount, releaseID: before?.releaseID, deadline: f.deadline)
         } else {
             acquisition = try release.select(for: target, at: f.clock.now())
         }
         let catalogSelection = try SelectionContext(scope: f.scope.scope, selectedApplications: [.catalog(key: source, releaseID: release.id)],
-            configurationRevision: before.operation.context.configurationRevision, generations: f.scope.generations,
+            configurationRevision: frozen.operation.context.configurationRevision, generations: f.scope.generations,
             interactionPolicy: interaction, deadline: f.deadline)
-        if importedSource != nil {
+        if let prior = before {
+            selection = try .init(scope: f.scope.scope, selectedApplications: [.installed(id: prior.installedApplicationID, key: prior.key, revision: prior.revision)],
+                configurationRevision: frozen.operation.context.configurationRevision, generations: f.scope.generations,
+                interactionPolicy: interaction, deadline: f.deadline)
+        } else if importedSource != nil {
             selection = try .init(scope: f.scope.scope, selectedApplications: [.imported(artifactID: f.artifact.id,
                 manifestID: f.manifest.id, originalBundleID: f.manifest.originalMainBundleID)],
-                configurationRevision: before.operation.context.configurationRevision, generations: f.scope.generations,
+                configurationRevision: frozen.operation.context.configurationRevision, generations: f.scope.generations,
                 interactionPolicy: interaction, deadline: f.deadline)
         } else { selection = catalogSelection }
-        sourceRequest = try .init(release: release, target: target, selection: catalogSelection, operation: before.operation, journal: state)
+        sourceValue = kind == .install ? try .init(release: release, target: target, selection: catalogSelection, operation: frozen.operation, journal: state) : nil
     }
 
     func source() -> SourceBasedInstallation {
@@ -134,9 +168,9 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
         }, pipeline: pipeline(), clock: self)
     }
 
-    func installation() throws -> FullInstallation.Request {
-        try .init(command: .install, selection: selection, operation: plan, attempt: material.operation.attemptID,
-            acquisition: acquisition, journal: initial, originalBundleID: material.manifest.originalMainBundleID)
+    func installation(customization: CustomizationPlan? = nil) throws -> FullInstallation.Request {
+        try .init(command: plan.kind == .fullResign ? .fullResign : .install, selection: selection, operation: plan, attempt: material.operation.attemptID,
+            acquisition: acquisition, journal: initial, originalBundleID: material.manifest.originalMainBundleID, customization: customization)
     }
 
     func pipeline() -> FullInstallation {
@@ -164,21 +198,9 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
             }, current: { [self] _ in try await requireCurrent() },
             acquire: { [self] input in
                 note("acquire")
+                if mode == .originalUnavailable { throw fixtureFailure(.unavailable) }
                 XCTAssertEqual(input, acquisition)
-                let authorization = try FileScope(rootID: f.base.rootID, owner: .artifacts, operation: f.operation,
-                    scope: f.scope.scope, generations: f.scope.generations, allowedActions: [.write, .rename, .read], deadline: f.deadline)
-                let stage = try ProtectedFileStage(id: f.artifact.storageReferenceID, source: .artifact(f.artifact),
-                    operation: f.operation, scope: f.scope.scope, generations: f.scope.generations,
-                    digest: f.artifact.id.digest.digest, byteCount: f.artifact.byteCount, deadline: f.deadline)
-                guard case .staged(let staged) = try await f.files.files(.stage(stage), authorization: authorization).outcome,
-                      case .promoted(let file) = try await f.files.files(.promote(staged, expectedRevision: staged.revision),
-                        authorization: authorization).outcome else { throw CocoaError(.fileWriteUnknown) }
-                let request = try OriginalPayloadRequest(artifactID: f.artifact.id, byteCount: f.artifact.byteCount,
-                    operation: f.operation, scope: f.scope.scope, generations: f.scope.generations, deadline: f.deadline)
-                let expected = try await f.revision(store)
-                _ = try await artifacts.rememberOriginal(f.artifact, file: file, request: request, expected: expected, batchID: UUID())
-                let captured = try await artifacts.retainOriginal(request)
-                let leased = try XCTUnwrap(captured)
+                let leased = try await Self.captureOriginal(f, store: store, artifacts: artifacts)
                 lock.withLock { originalLease = leased }
                 return leased.lease
             }, inspect: { [self] _ in
@@ -187,12 +209,13 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                 let original = try XCTUnwrap(lock.withLock { originalLease })
                 let inspected = try ArtifactOwnershipRecord(subject: .inspected(f.manifest, parent: f.artifact),
                     file: Self.file(original.resource))
-                _ = try await artifacts.publish(inspected, operation: f.operation, expected: f.revision(store),
-                    batchID: UUID(), deadline: f.deadline)
+                if before == nil {
+                    _ = try await artifacts.publish(inspected, operation: f.operation, expected: f.revision(store), batchID: UUID(), deadline: f.deadline)
+                }
                 return f.manifest
             }, prepare: { [self] request, original, manifest, approvals in
                 note("prepare")
-                let input = try await f.request(store, policy: mode == .customRemove ? .removeAll : .keepAll, sources: .new)
+                let input = try await f.request(store, policy: mode == .customRemove ? .removeAll : .keepAll, kind: plan.kind, sources: .new)
                 let commands = try await f.commands(input)
                 let result = try await f.acquire(store, input, commands: commands)
                 if case .recoveryRequired(let r) = result {
@@ -209,7 +232,15 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                 var stage = try StageLease(id: UUID(), source: original.artifact, manifest: manifest,
                     operation: f.operation, context: plan.context, deadline: f.deadline, stageRevision: 1, issuedAt: now())
                 var customization: ArtifactPlanDigest?
-                if mode == .customName || mode == .customRemove {
+                if let proposal = request.customization, mode != .wrongCustomization {
+                    let changed = proposal.digest.digest
+                    let output = try proposal.changes.isEmpty ? manifest : BundleManifest(id: .init(digest: changed),
+                        artifactID: .init(digest: .init(digest: changed), kind: .init("customized-bundle")), revision: 2,
+                        originalMainBundleID: manifest.originalMainBundleID, targets: manifest.targets,
+                        platform: manifest.platform, expandedByteCount: manifest.expandedByteCount)
+                    stage = try PreparedBundle(plan: proposal, stage: stage, outputManifest: output, stageRevision: 2).resultingStage
+                    customization = proposal.digest
+                } else if mode == .customName || mode == .customRemove {
                     let changed = try ByStoreDomain.SHA256Digest(bytes: Data(SHA256.hash(data: Data("private-custom-stage".utf8))))
                     let changes: [CustomizationChange] = mode == .customRemove
                         ? f.targets.dropFirst().map { .removeExtension($0.path) }
@@ -231,8 +262,10 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                 let caps = try [DeviceCapability.artifactTransfer, .bundleInstall, .installedAppQuery].map {
                     try Self.capability($0, context: context, hash: f.digest)
                 }
-                let app = try AppPlan(command: .install, selection: request.selection, operationPlan: request.operation,
-                    attemptID: f.operation.attemptID, expectedInstalledApplications: [], capabilitySnapshots: caps,
+                let app = try AppPlan(command: request.command, selection: request.selection, operationPlan: request.operation,
+                    attemptID: f.operation.attemptID, expectedInstalledApplications: try before.map { [try InstalledApplicationExpectation(installedApplicationID: $0.installedApplicationID,
+                        key: $0.key, revision: $0.revision, originalMainBundleID: $0.originalMainBundleID, signer: $0.signer,
+                        extensionBundleIDs: $0.extensions.map(\.effectiveBundleID))] } ?? [], capabilitySnapshots: caps,
                     acquisition: request.acquisition, inputArtifact: original.artifact, manifest: manifest, signingPlan: signing,
                     provisionPlan: input.plan, profileSet: prepared.profiles,
                     profileValidation: .evaluate(prepared.profiles, against: input.plan.authorization, at: InstallMaterialFixture.wall),
@@ -297,6 +330,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
         if mode == .staleAfterPrepare && events.contains("prepare") { throw fixtureFailure(.staleGeneration) }
         if mode == .staleAfterUpload && events.contains("upload") { throw fixtureFailure(.staleGeneration) }
         if mode == .staleConsent && events.contains("confirm") { throw fixtureFailure(.staleGeneration) }
+        if let before, try await record() != before { throw fixtureFailure(.staleGeneration) }
         let current = try await repository.recoverySnapshot(material.operation.operationID, scope: material.scope.scope,
             generations: material.scope.generations, deadline: material.deadline)
         guard current.plan == plan, current.attemptID == material.operation.attemptID,
@@ -335,7 +369,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                 actualDigest: payload.artifact.id.digest.digest))
         state = try await Self.advance(.effectObserved(observed, attemptID: f.operation.attemptID), state: state, repo: repository)
         let command = DeviceCommand.installBundle(application: f.installed, artifact: payload.artifact.id,
-            expectedPriorState: .absent, remoteStagingName: name, expectedByteCount: payload.artifact.byteCount,
+            expectedPriorState: before.map { .present(revision: $0.revision.rawValue, digest: $0.artifactID?.digest.digest) } ?? .absent, remoteStagingName: name, expectedByteCount: payload.artifact.byteCount,
             desiredVersion: try .init(version: mode == .wrongUpload ? "99" : "1", build: "1"))
         let effect = intent(command, kind: .deviceInstall)
         state = try await Self.advance(.effectIntended(effect, at: now()), state: state, repo: repository)
@@ -415,12 +449,12 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                 effectiveBundleID: $0.effectiveBundleID, profileID: profiles.profile(for: $0.path)?.profileID)
         }
         let record = try InstalledApplicationRecord(installedApplicationID: installedID, key: f.installed,
-            revision: .init(rawValue: 1), scope: f.scope.scope, mainBundlePath: f.targets[0].path,
+            revision: .init(rawValue: (before?.revision.rawValue ?? 0) + 1), scope: f.scope.scope, mainBundlePath: f.targets[0].path,
             originalMainBundleID: f.manifest.originalMainBundleID, extensions: extensions, releaseID: acquisition.releaseID,
             artifactID: f.artifact.id, manifestID: f.manifest.id,
             signer: .init(identityID: f.selection.identityID, signingKey: f.selection.signingKey),
             profileBindings: bindings, version: mode == .badInstalledRecord ? "99" : "1", build: "1",
-            installedAt: InstallMaterialFixture.wall,
+            installedAt: before?.installedAt ?? InstallMaterialFixture.wall,
             expiresAt: mode == .badExpiry ? InstallMaterialFixture.wall.addingTimeInterval(1) : profiles.profile(for: f.targets[0].path)?.expiresAt,
             activity: .active, evidence: .init(level: .independentlyObserved))
         let observed = Observation(id: .init(UUID()), operationID: state.operationID, effectID: receipt.effectID,
@@ -430,7 +464,7 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
                 actualDigest: resources.signed?.artifact.id.digest.digest))
         return .init(observation: observed, installed: try .init(operationID: state.operationID, scope: state.scope,
             generations: state.generations, key: record.key, presence: .present, currentRecord: record,
-            lastKnownGoodRecord: nil, observedAt: InstallMaterialFixture.wall, evidence: .init(level: .independentlyObserved)),
+            lastKnownGoodRecord: before, observedAt: InstallMaterialFixture.wall, evidence: .init(level: .independentlyObserved)),
             outcomeDigest: material.digest)
     }
 
@@ -474,6 +508,54 @@ final class SourcePipelineFixture: @unchecked Sendable, MonotonicClock {
         _ = try await repo.persist(.transition(before: state, event: event, committedSnapshot: next),
             recovery: .init(operationResources: .unchanged, eventResources: .resourceFree))
         return next
+    }
+
+    static func captureOriginal(_ f: InstallMaterialFixture, store: PrivateStore, artifacts: ArtifactsRepository) async throws -> OriginalPayloadLease {
+        let request = try OriginalPayloadRequest(artifactID: f.artifact.id, byteCount: f.artifact.byteCount,
+            operation: f.operation, scope: f.scope.scope, generations: f.scope.generations, deadline: f.deadline)
+        if let existing = try await artifacts.retainOriginal(request) { return existing }
+        let authorization = try FileScope(rootID: f.base.rootID, owner: .artifacts, operation: f.operation,
+            scope: f.scope.scope, generations: f.scope.generations, allowedActions: [.write, .rename, .read], deadline: f.deadline)
+        let stage = try ProtectedFileStage(id: f.artifact.storageReferenceID, source: .artifact(f.artifact),
+            operation: f.operation, scope: f.scope.scope, generations: f.scope.generations,
+            digest: f.artifact.id.digest.digest, byteCount: f.artifact.byteCount, deadline: f.deadline)
+        guard case .staged(let staged) = try await f.files.files(.stage(stage), authorization: authorization).outcome,
+              case .promoted(let file) = try await f.files.files(.promote(staged, expectedRevision: staged.revision),
+                authorization: authorization).outcome else { throw CocoaError(.fileWriteUnknown) }
+
+        _ = try await artifacts.rememberOriginal(f.artifact, file: file, request: request, expected: f.revision(store), batchID: UUID())
+        let retained = try await artifacts.retainOriginal(request)
+        return try XCTUnwrap(retained)
+    }
+
+    static func seed(_ prior: InstalledApplicationRecord, file: ProtectedFileReference, f: InstallMaterialFixture, repo: AppManagementRepository) async throws {
+        let op = f.base.newOperation()
+        let context = try FrozenContext(operationID: op.operationID, scope: f.scope.scope, configurationRevision: .init(rawValue: 0),
+            generations: f.scope.generations, deadline: .init(instant: InstallMaterialFixture.wall.addingTimeInterval(60)), interactionPolicy: .foreground)
+        let plan = try OperationPlan(kind: .install, context: context, requestID: XCTUnwrap(op.requestID),
+            version: .init(revision: 1, digest: f.digest), deadline: f.deadline)
+        var state = try await start(plan, op, f: f, repo: repo)
+        let effect = EffectIntent(operationID: op.operationID, effectID: .init(UUID()), attemptID: op.attemptID,
+            planVersion: plan.version, kind: .deviceInstall, scope: f.scope.scope, generations: f.scope.generations,
+            subjectIDs: [.device(prior.key.deviceID), .installedApplication(prior.key)],
+            desiredDigest: f.digest, priorDigest: nil, deadline: f.deadline, requiresObservation: true)
+        state = try await advance(.effectIntended(effect, at: f.clock.now()), state: state, repo: repo)
+        state = try await advance(.effectSubmitted(effectID: effect.effectID, attemptID: op.attemptID, at: f.clock.now()), state: state, repo: repo)
+        let observation = Observation(id: .init(UUID()), operationID: op.operationID, effectID: effect.effectID,
+            scope: f.scope.scope, generations: f.scope.generations, serviceGeneration: nil,
+            subjectIDs: effect.subjectIDs, observedAt: InstallMaterialFixture.wall,
+            evidence: .init(level: .independentlyObserved, expectedDigest: f.digest, actualDigest: f.digest))
+        state = try await advance(.effectObserved(observation, attemptID: op.attemptID), state: state, repo: repo)
+        let committed = OperationCommitReceipt(operationID: op.operationID, attemptID: op.attemptID, planVersion: plan.version,
+            observedEffectIDs: [effect.effectID], outcomeDigest: f.digest, committedAt: InstallMaterialFixture.wall)
+        let event = OperationEvent(operationID: op.operationID, attemptID: op.attemptID, expectedRevision: state.revision,
+            payload: .transition(to: .succeeded, evidence: .committed(committed, at: f.clock.now())))
+        let envelope = try CommittedOperationEvent(before: state, event: event, committedSnapshot: OperationReducer().reduce(state, event))
+        let installed = try AppInstalledStateSnapshot(operationID: op.operationID, scope: f.scope.scope,
+            generations: f.scope.generations, key: prior.key, presence: .present, currentRecord: prior, lastKnownGoodRecord: nil,
+            observedAt: InstallMaterialFixture.wall, evidence: .init(level: .independentlyObserved))
+        _ = try await repo.commitOutcome(envelope, installedState: installed, holds: [InstalledArtifactHold(ownerKey: .manifest(f.manifest.id), artifactID: f.artifact.id, manifestID: f.manifest.id, file: file)],
+            recovery: .init(operationResources: .unchanged, eventResources: .resourceFree))
     }
 
     static func start(_ plan: OperationPlan, _ op: OperationIdentity, f: InstallMaterialFixture, repo: AppManagementRepository) async throws -> OperationSnapshot {

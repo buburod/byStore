@@ -12,6 +12,7 @@ public actor FullInstallation {
         public let acquisition: AcquisitionSpec
         public let journal: OperationSnapshot
         public let originalBundleID: OriginalBundleID
+        public let customization: CustomizationPlan?
         public var identity: OperationIdentity { acquisition.operation }
         public var target: InstalledApplicationKey {
             guard case .installed(let key) = selection.scope.appID else { preconditionFailure("Validated installation target") }
@@ -19,7 +20,8 @@ public actor FullInstallation {
         }
 
         public init(command: AppCommand, selection: SelectionContext, operation: OperationPlan,
-                    attempt: AttemptID, acquisition: AcquisitionSpec, journal: OperationSnapshot, originalBundleID: OriginalBundleID) throws {
+                    attempt: AttemptID, acquisition: AcquisitionSpec, journal: OperationSnapshot, originalBundleID: OriginalBundleID,
+                    customization: CustomizationPlan? = nil) throws {
             let identity = OperationIdentity(operationID: operation.operationID, attemptID: attempt,
                 parentOperationID: operation.parentOperationID, requestID: operation.requestID)
             guard [.install, .reinstall, .update, .fullResign, .selfUpdate].contains(command),
@@ -30,7 +32,8 @@ public actor FullInstallation {
                   operation.context.configurationRevision == selection.configurationRevision,
                   operation.deadline == selection.deadline, journal.plan == operation,
                   journal.attemptID == attempt, journal.state == .running, journal.executionMode == .normal,
-                  journal.effects.isEmpty, !journal.cancellationRequested else { throw installFailure(.staleGeneration, operation) }
+                  journal.effects.isEmpty, !journal.cancellationRequested,
+                  customization.map({ $0.operation == identity }) ?? true else { throw installFailure(.staleGeneration, operation) }
             self.command = command
             self.selection = selection
             self.operation = operation
@@ -38,6 +41,7 @@ public actor FullInstallation {
             self.acquisition = acquisition
             self.journal = journal
             self.originalBundleID = originalBundleID
+            self.customization = customization
         }
         public var debugDescription: String { "FullInstallation.Request(<redacted>)" }
     }
@@ -209,6 +213,9 @@ public actor FullInstallation {
                   original.artifact.manifestID == nil || original.artifact.manifestID == manifest.id else {
                 throw installFailure(.integrityFailure, request.operation)
             }
+            guard request.customization.map({ $0.sourceManifestID == manifest.id }) ?? true else {
+                throw installFailure(.staleGeneration, request.operation)
+            }
             let subject = try PermissionReview.Subject(command: request.command, selection: request.selection,
                 plan: request.operation, attemptID: request.attempt, acquisition: request.acquisition)
             let reviewer = PermissionReview(configuration: configuration, clock: clock, read: permissionRead)
@@ -245,6 +252,7 @@ public actor FullInstallation {
                   prepared.plan.acquisition == request.acquisition, prepared.plan.inputArtifact == original.artifact,
                   prepared.plan.manifest == manifest, let signing = prepared.plan.signingPlan,
                   prepared.plan.profileSet == signing.profileSet, prepared.plan.profileValidation?.isAuthorized == true,
+                  request.customization.map({ $0.digest == signing.customizationDigest }) ?? true,
                   prepared.version.build != nil,
                   resources.approvals.allSatisfy({ prepared.plan.approvals.contains($0) }) else {
                 throw installFailure(.staleGeneration, request.operation)
