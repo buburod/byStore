@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 22 DRAFT, 32 READY, 0 IN_PROGRESS, 340 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 22 DRAFT, 31 READY, 0 IN_PROGRESS, 341 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 21 NOT_RUN, 0 IN_PROGRESS, 79 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 79.
 
-42 committed historical positions. 32 tasks are READY. 32 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 31 tasks are READY. 31 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -400,7 +400,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 342 | [BST-VAL-0024](tasks-314-351.md#bst-val-0024) | [RUN-151](execution.md#run-151) | Widget, intent and independent UI regressions | M16 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 343 | [BST-BGD-0006](tasks-234-273.md#bst-bgd-0006) | [RUN-152](execution.md#run-152) | Background audio keepalive | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 344 | [BST-BGD-0007](tasks-234-273.md#bst-bgd-0007) | [RUN-152](execution.md#run-152) | Background location keepalive | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 345 | [BST-VAL-0003](tasks-274-313.md#bst-val-0003) | [RUN-153](execution.md#run-153) | Qualify exact Rust/native target and feature closure | M17 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
+| 345 | [BST-VAL-0003](tasks-274-313.md#bst-val-0003) | [RUN-153](execution.md#run-153) | Qualify exact Rust/native target and feature closure | M17 | IMPLEMENTED | BLOCKED | false | 0 | PASS | ELIGIBLE | N/A | WAITING |
 | 346 | [BST-VAL-0005](tasks-274-313.md#bst-val-0005) | [RUN-153](execution.md#run-153) | Qualify all ten BIN records and selected artifact correspondences | M17 | READY | BLOCKED | false | 0 | NOT_RUN | PENDING_CODE | N/A | WAITING |
 | 347 | [BST-PRV-0007](tasks-120-157.md#bst-prv-0007) | [RUN-154](execution.md#run-154) | Profile dump/install/remove | M07 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 348 | [BST-DIA-0009](tasks-274-313.md#bst-dia-0009) | [RUN-155](execution.md#run-155) | Profile diagnostics export | M18 | DRAFT | BLOCKED | false | 1 | NOT_RUN | N/A | WAITING | N/A |
