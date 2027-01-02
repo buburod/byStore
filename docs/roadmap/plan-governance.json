@@ -705777,6 +705777,102 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bgd-0010-p339-20270102t105628z-c6e25072e01e-t08": {
+      "kind": "execution",
+      "owner": "BST-BGD-0010",
+      "result": "PASS",
+      "revision": "cb8778273ea9890e8b13b819f3cbd9cfe527f3e16a51b2616bcbafc2206c8de2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0010",
+      "evidence_id": "BST-BGD-0010-P339-20270102T105628Z-C6E25072E01E-T08",
+      "method": "Run the exact M14 workflow and both M01 adapters in a controlled app-hosted composition. Exercise P18 terminal receipt readback through M17 and simulate deadlines and duplicate callbacks without live refresh, account or device operations.",
+      "observation": "PASS. The exact M14 continuation path retains the selected M11 budget and current scope. Real P18 outcome reopen and forged receipt refusal verified.",
+      "sha256": {
+        "Apps/ByStore/Intents/LegacyRefreshIntentHandler.swift": "5d54a468fe7dd9603ba8ca1f8cdc5eb40dc9d083bed3a918bdc115a714531f66",
+        "Apps/ByStore/Intents/RefreshAllAppsIntent.swift": "465ea46967c5d6943a94adf0f37f0eaf3dc157e895a110f5314f1f27fad409d1",
+        "Packages/ByStoreWorkflows/Sources/Background/SiriShortcutsRefresh.swift": "8130c8a75213f24972d4ec21cbeeb1cb9a8429d2f82f262250db5e06b89e9489",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0010Tests.swift": "5e57e20fc96346aea1af99c89cb8c3e96c4952060618e06efb031679adde2ab1",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0010/T08",
+          "scope": "6fd2baa009da3aebbe28c74078a229f97912c33f000a01001e2f3638c91dd927",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0010-p339-20270102t105628z-c6e25072e01e-t13": {
+      "kind": "execution",
+      "owner": "BST-BGD-0010",
+      "result": "PASS",
+      "revision": "cb8778273ea9890e8b13b819f3cbd9cfe527f3e16a51b2616bcbafc2206c8de2",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0010",
+      "evidence_id": "BST-BGD-0010-P339-20270102T105628Z-C6E25072E01E-T13",
+      "method": "Run the exact M14 workflow and both M01 adapters in a controlled app-hosted composition. Exercise P18 terminal receipt readback through M17 and simulate deadlines and duplicate callbacks without live refresh, account or device operations.",
+      "observation": "PASS. Nil work, owner rejection, pre-return and active cancellation, expiry with a suspended timer, stale authority, storage read failure, partial and duplicate callbacks verified.",
+      "sha256": {
+        "Apps/ByStore/Intents/LegacyRefreshIntentHandler.swift": "5d54a468fe7dd9603ba8ca1f8cdc5eb40dc9d083bed3a918bdc115a714531f66",
+        "Apps/ByStore/Intents/RefreshAllAppsIntent.swift": "465ea46967c5d6943a94adf0f37f0eaf3dc157e895a110f5314f1f27fad409d1",
+        "Packages/ByStoreWorkflows/Sources/Background/SiriShortcutsRefresh.swift": "8130c8a75213f24972d4ec21cbeeb1cb9a8429d2f82f262250db5e06b89e9489",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0010Tests.swift": "5e57e20fc96346aea1af99c89cb8c3e96c4952060618e06efb031679adde2ab1",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0010/T13",
+          "scope": "700f181578924d2722b0dc9f01cc4d87885b64ce426c243efcc530fd36303b79",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0010-p339-20270102t105628z-c6e25072e01e-t14": {
+      "kind": "execution",
+      "owner": "BST-BGD-0010",
+      "result": "PASS",
+      "revision": "cb8778273ea9890e8b13b819f3cbd9cfe527f3e16a51b2616bcbafc2206c8de2",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, Simulator 27.3 (24C64)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0010",
+      "evidence_id": "BST-BGD-0010-P339-20270102T105628Z-C6E25072E01E-T14",
+      "method": "Run the exact M14 workflow and both M01 adapters in a controlled app-hosted composition. Exercise P18 terminal receipt readback through M17 and simulate deadlines and duplicate callbacks without live refresh, account or device operations.",
+      "observation": "PASS. 13 focused host cases, 13 under ThreadSanitizer, 26 adjacent host cases, 10 Domain cases and 49 app-hosted Simulator cases passed. Both iOS 15 Release product builds and signed app-hosted build-for-testing passed.",
+      "sha256": {
+        "Apps/ByStore/Intents/LegacyRefreshIntentHandler.swift": "5d54a468fe7dd9603ba8ca1f8cdc5eb40dc9d083bed3a918bdc115a714531f66",
+        "Apps/ByStore/Intents/RefreshAllAppsIntent.swift": "465ea46967c5d6943a94adf0f37f0eaf3dc157e895a110f5314f1f27fad409d1",
+        "Packages/ByStoreWorkflows/Sources/Background/SiriShortcutsRefresh.swift": "8130c8a75213f24972d4ec21cbeeb1cb9a8429d2f82f262250db5e06b89e9489",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0010Tests.swift": "5e57e20fc96346aea1af99c89cb8c3e96c4952060618e06efb031679adde2ab1",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0010/T14",
+          "scope": "d59601ef3babb4095f8c0882d7cf671d49b0a9434aa548e564efb118aabfb55c",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
