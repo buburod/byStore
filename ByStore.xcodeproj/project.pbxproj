@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D34200000000000000001002 /* BSTVAL0024Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34200000000000000000002 /* BSTVAL0024Tests.swift */; };
+		D34200000000000000001001 /* T14ContractAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34200000000000000000001 /* T14ContractAcceptanceTests.swift */; };
 		D34100000000000000001003 /* ManualRefreshFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34100000000000000000003 /* ManualRefreshFixture.swift */; };
 		D34100000000000000001002 /* BSTVAL0019Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34100000000000000000002 /* BSTVAL0019Tests.swift */; };
 		D34100000000000000001001 /* T09ContractAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34100000000000000000001 /* T09ContractAcceptanceTests.swift */; };
@@ -271,6 +273,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D34200000000000000000002 /* BSTVAL0024Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0024Tests.swift; sourceTree = "<group>"; };
+		D34200000000000000000001 /* T14ContractAcceptanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = T14ContractAcceptanceTests.swift; sourceTree = "<group>"; };
 		D34100000000000000000003 /* ManualRefreshFixture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ManualRefreshFixture.swift; sourceTree = "<group>"; };
 		D34100000000000000000002 /* BSTVAL0019Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0019Tests.swift; sourceTree = "<group>"; };
 		D34100000000000000000001 /* T09ContractAcceptanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = T09ContractAcceptanceTests.swift; sourceTree = "<group>"; };
@@ -674,6 +678,8 @@
 				F193C1400000000000000004 /* BSTCAT0014Tests.swift */,
 				F194C1500000000000000004 /* BSTCAT0015Tests.swift */,
 				F195A0200000000000000004 /* BSTOPS0002Tests.swift */,
+				D34200000000000000000002 /* BSTVAL0024Tests.swift */,
+				D34200000000000000000001 /* T14ContractAcceptanceTests.swift */,
 				D34100000000000000000003 /* ManualRefreshFixture.swift */,
 				D34100000000000000000002 /* BSTVAL0019Tests.swift */,
 				D34100000000000000000001 /* T09ContractAcceptanceTests.swift */,
@@ -1243,6 +1249,8 @@
 				F193C1400000000000000002 /* BSTCAT0014Tests.swift in Sources */,
 				F194C1500000000000000002 /* BSTCAT0015Tests.swift in Sources */,
 				F195A0200000000000000002 /* BSTOPS0002Tests.swift in Sources */,
+				D34200000000000000001002 /* BSTVAL0024Tests.swift in Sources */,
+				D34200000000000000001001 /* T14ContractAcceptanceTests.swift in Sources */,
 				D34100000000000000001003 /* ManualRefreshFixture.swift in Sources */,
 				D34100000000000000001002 /* BSTVAL0019Tests.swift in Sources */,
 				D34100000000000000001001 /* T09ContractAcceptanceTests.swift in Sources */,
