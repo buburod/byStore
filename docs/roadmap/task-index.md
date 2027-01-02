@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 23 DRAFT, 36 READY, 0 IN_PROGRESS, 335 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 23 DRAFT, 35 READY, 0 IN_PROGRESS, 336 IMPLEMENTED, 0 BLOCKED.
 
-Validation totals are 24 NOT_RUN, 0 IN_PROGRESS, 76 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 76.
+Validation totals are 23 NOT_RUN, 0 IN_PROGRESS, 77 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 77.
 
-42 committed historical positions. 36 tasks are READY. 36 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 35 tasks are READY. 35 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -395,7 +395,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 337 | [BST-BGD-0005](tasks-234-273.md#bst-bgd-0005) | [RUN-150](execution.md#run-150) | Cellular refresh choreography | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 338 | [BST-BGD-0009](tasks-234-273.md#bst-bgd-0009) | [RUN-150](execution.md#run-150) | Widget refresh routing | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 339 | [BST-BGD-0010](tasks-234-273.md#bst-bgd-0010) | [RUN-150](execution.md#run-150) | Siri/Shortcuts refresh | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 340 | [BST-VAL-0018](tasks-314-351.md#bst-val-0018) | [RUN-151](execution.md#run-151) | Install journal and unknown-effect recovery regressions | M11 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
+| 340 | [BST-VAL-0018](tasks-314-351.md#bst-val-0018) | [RUN-151](execution.md#run-151) | Install journal and unknown-effect recovery regressions | M11 | IMPLEMENTED | PASS | true | 0 | PASS | VERIFIED | N/A | N/A |
 | 341 | [BST-VAL-0019](tasks-314-351.md#bst-val-0019) | [RUN-151](execution.md#run-151) | Profile-only and full-resign separation regressions | M11 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 342 | [BST-VAL-0024](tasks-314-351.md#bst-val-0024) | [RUN-151](execution.md#run-151) | Widget, intent and independent UI regressions | M16 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 343 | [BST-BGD-0006](tasks-234-273.md#bst-bgd-0006) | [RUN-152](execution.md#run-152) | Background audio keepalive | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |

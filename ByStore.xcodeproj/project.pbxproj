@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D34000000000000000001004 /* BSTOPS0021Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34000000000000000000004 /* BSTOPS0021Tests.swift */; };
+		D34000000000000000001003 /* InstallationPipelineFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34000000000000000000003 /* InstallationPipelineFixture.swift */; };
+		D34000000000000000001002 /* BSTVAL0018Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34000000000000000000002 /* BSTVAL0018Tests.swift */; };
+		D34000000000000000001001 /* T08ContractAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34000000000000000000001 /* T08ContractAcceptanceTests.swift */; };
 		D33800000000000000000001 /* RefreshWidgetAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33800000000000000000011 /* RefreshWidgetAction.swift */; };
 		D33800000000000000000002 /* RefreshActionIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33800000000000000000012 /* RefreshActionIntent.swift */; };
 		F598AA1E43104D36D4B57457 /* BSTPOR0010Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */; };
@@ -264,6 +268,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D34000000000000000000004 /* BSTOPS0021Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTOPS0021Tests.swift; sourceTree = "<group>"; };
+		D34000000000000000000003 /* InstallationPipelineFixture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstallationPipelineFixture.swift; sourceTree = "<group>"; };
+		D34000000000000000000002 /* BSTVAL0018Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BSTVAL0018Tests.swift; sourceTree = "<group>"; };
+		D34000000000000000000001 /* T08ContractAcceptanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = T08ContractAcceptanceTests.swift; sourceTree = "<group>"; };
 		D33800000000000000000011 /* RefreshWidgetAction.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RefreshWidgetAction.swift; sourceTree = "<group>"; };
 		D33800000000000000000012 /* RefreshActionIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Intents/RefreshActionIntent.swift; sourceTree = "<group>"; };
 		234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTPOR0010Tests.swift; sourceTree = SOURCE_ROOT; };
@@ -660,6 +668,10 @@
 				F193C1400000000000000004 /* BSTCAT0014Tests.swift */,
 				F194C1500000000000000004 /* BSTCAT0015Tests.swift */,
 				F195A0200000000000000004 /* BSTOPS0002Tests.swift */,
+				D34000000000000000000004 /* BSTOPS0021Tests.swift */,
+				D34000000000000000000003 /* InstallationPipelineFixture.swift */,
+				D34000000000000000000002 /* BSTVAL0018Tests.swift */,
+				D34000000000000000000001 /* T08ContractAcceptanceTests.swift */,
 				F196A0200000000000000004 /* BSTOPS0003Tests.swift */,
 				F199A0200000000000000004 /* BSTOPS0009Tests.swift */,
 				F200A0200000000000000004 /* BSTOPS0010Tests.swift */,
@@ -1222,6 +1234,10 @@
 				F193C1400000000000000002 /* BSTCAT0014Tests.swift in Sources */,
 				F194C1500000000000000002 /* BSTCAT0015Tests.swift in Sources */,
 				F195A0200000000000000002 /* BSTOPS0002Tests.swift in Sources */,
+				D34000000000000000001004 /* BSTOPS0021Tests.swift in Sources */,
+				D34000000000000000001003 /* InstallationPipelineFixture.swift in Sources */,
+				D34000000000000000001002 /* BSTVAL0018Tests.swift in Sources */,
+				D34000000000000000001001 /* T08ContractAcceptanceTests.swift in Sources */,
 				F196A0200000000000000002 /* BSTOPS0003Tests.swift in Sources */,
 				F199A0200000000000000002 /* BSTOPS0009Tests.swift in Sources */,
 				F200A0200000000000000002 /* BSTOPS0010Tests.swift in Sources */,
