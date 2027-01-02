@@ -737033,6 +737033,102 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bgd-0006-p343-20270102t141111z-6bc1119c7564-t08": {
+      "kind": "execution",
+      "owner": "BST-BGD-0006",
+      "result": "PASS",
+      "revision": "799c80c517bbda35d5d4b1bf0aa8e93c3e1679a14d46dd5ab03ace487f5b6e85",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0006",
+      "evidence_id": "BST-BGD-0006-P343-20270102T141111Z-6BC1119C7564-T08",
+      "method": "Exercise the customer-scoped M14 owner with controlled player, exact M02 policy, current budget and deterministic deadline and interruption delivery. Read back the app-hosted fixtures and the AVFAudio adapter compiled into both iOS 15 packages.",
+      "observation": "PASS. Exact frozen policy, live M02 configuration and admitted P13 budget checked before starting. Wrong generation, foreign lease and authority withdrawal exercised.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "778b2336b5e1d097c43483d4e819adc1c9e31e6f099aa09fdc075e8613596520",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0006/T08",
+          "scope": "a2732492c40ba47ecb56b54cc00699a784e081f952ce36efedae71cbc47c44b0",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0006-p343-20270102t141111z-6bc1119c7564-t13": {
+      "kind": "execution",
+      "owner": "BST-BGD-0006",
+      "result": "PASS",
+      "revision": "799c80c517bbda35d5d4b1bf0aa8e93c3e1679a14d46dd5ab03ace487f5b6e85",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0006",
+      "evidence_id": "BST-BGD-0006-P343-20270102T141111Z-6BC1119C7564-T13",
+      "method": "Exercise the customer-scoped M14 owner with controlled player, exact M02 policy, current budget and deterministic deadline and interruption delivery. Read back the app-hosted fixtures and the AVFAudio adapter compiled into both iOS 15 packages.",
+      "observation": "PASS. Interruption and budget revocation stop the exact resource. Bounded expiry, held lifetime, cancelled read, start/stop faults and typed unknown readback preserve owner state.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "778b2336b5e1d097c43483d4e819adc1c9e31e6f099aa09fdc075e8613596520",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0006/T13",
+          "scope": "1f554b533430ce6df0ca6d8d00352eda4ee4bf4189ee364301c7fc16827eb34e",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0006-p343-20270102t141111z-6bc1119c7564-t14": {
+      "kind": "execution",
+      "owner": "BST-BGD-0006",
+      "result": "PASS",
+      "revision": "799c80c517bbda35d5d4b1bf0aa8e93c3e1679a14d46dd5ab03ace487f5b6e85",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, Simulator 27.3 (24C64)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0006",
+      "evidence_id": "BST-BGD-0006-P343-20270102T141111Z-6BC1119C7564-T14",
+      "method": "Exercise the customer-scoped M14 owner with controlled player, exact M02 policy, current budget and deterministic deadline and interruption delivery. Read back the app-hosted fixtures and the AVFAudio adapter compiled into both iOS 15 packages.",
+      "observation": "PASS. 14 focused host cases, 14 under ThreadSanitizer, 34 adjacent host cases, 22 Domain cases and 57 app-hosted Simulator cases passed. Both iOS 15 Release product builds and signed app-hosted build-for-testing passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "778b2336b5e1d097c43483d4e819adc1c9e31e6f099aa09fdc075e8613596520",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0006/T14",
+          "scope": "a569724c1ea09e87a9488b7e71945e965fd2b4c879bc88b8999a99efd28aba4b",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
