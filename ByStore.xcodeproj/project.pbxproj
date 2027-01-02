@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D33800000000000000000001 /* RefreshWidgetAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33800000000000000000011 /* RefreshWidgetAction.swift */; };
+		D33800000000000000000002 /* RefreshActionIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33800000000000000000012 /* RefreshActionIntent.swift */; };
 		F598AA1E43104D36D4B57457 /* BSTPOR0010Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */; };
 		1C058B54B66D4ED7B7182025 /* BSTAPP0039Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD9C082A255747E8B232F690 /* BSTAPP0039Tests.swift */; };
 		7393F88D631EB940E1138C9B /* PortalComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8A427387405419EB217703 /* PortalComposition.swift */; };
@@ -262,6 +264,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D33800000000000000000011 /* RefreshWidgetAction.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RefreshWidgetAction.swift; sourceTree = "<group>"; };
+		D33800000000000000000012 /* RefreshActionIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Intents/RefreshActionIntent.swift; sourceTree = "<group>"; };
 		234CC7FA38148A31AF1ED09E /* BSTPOR0010Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTPOR0010Tests.swift; sourceTree = SOURCE_ROOT; };
 		AD9C082A255747E8B232F690 /* BSTAPP0039Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Integration/BSTAPP0039Tests.swift; sourceTree = SOURCE_ROOT; };
 		5D8A427387405419EB217703 /* PortalComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps/ByStore/App/PortalComposition.swift; sourceTree = SOURCE_ROOT; };
@@ -605,6 +609,7 @@
 			isa = PBXGroup;
 			children = (
 				EDDA657BD370586D7101EFF2 /* ByStoreWidgetBundle.swift */,
+				D33800000000000000000012 /* RefreshActionIntent.swift */,
 				A1581BA66A9B073C53C602DE /* Resources */,
 			);
 			name = ByStoreWidgets;
@@ -835,6 +840,7 @@
 			children = (
 				A01100000000000000000006 /* ViewAppIntent.swift */,
 				A33500000000000000000002 /* InstallIPAIntent.swift */,
+				D33800000000000000000011 /* RefreshWidgetAction.swift */,
 				A01100000000000000000007 /* ByStoreShortcuts.swift */,
 			);
 			path = Intents;
@@ -1160,6 +1166,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				037EBCD906C7415A4BF6E9CD /* ByStoreWidgetBundle.swift in Sources */,
+				D33800000000000000000002 /* RefreshActionIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1344,6 +1351,7 @@
 				A01100000000000000000001 /* ViewAppAndShortcutDonation.swift in Sources */,
 				A01100000000000000000002 /* ViewAppIntent.swift in Sources */,
 				A33500000000000000000001 /* InstallIPAIntent.swift in Sources */,
+				D33800000000000000000001 /* RefreshWidgetAction.swift in Sources */,
 				A01100000000000000000003 /* ByStoreShortcuts.swift in Sources */,
 				A01200000000000000000001 /* ThemesAndAlternateBystoreIcon.swift in Sources */,
 				A01200000000000000000002 /* AppearanceSettingsView.swift in Sources */,

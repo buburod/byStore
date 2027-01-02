@@ -5,11 +5,11 @@
 <!-- BEGIN ROADMAP COUNTS -->
 **394 tasks** and **3,035 staged task edges** (2552 implementation, 383 qualification, 25 real use, 75 distribution).
 
-Implementation totals are 23 DRAFT, 38 READY, 0 IN_PROGRESS, 333 IMPLEMENTED, 0 BLOCKED.
+Implementation totals are 23 DRAFT, 37 READY, 0 IN_PROGRESS, 334 IMPLEMENTED, 0 BLOCKED.
 
 Validation totals are 24 NOT_RUN, 0 IN_PROGRESS, 76 PASS, 0 FAIL, 294 BLOCKED. Derived DONE is 76.
 
-42 committed historical positions. 38 tasks are READY. 38 unfinished tasks have zero pending named implementation outputs.
+42 committed historical positions. 37 tasks are READY. 37 unfinished tasks have zero pending named implementation outputs.
 
 
 
@@ -393,7 +393,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 335 | [BST-OPS-0024](tasks-197-233.md#bst-ops-0024) | [RUN-149](execution.md#run-149) | Install IPA shortcut | M11 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 336 | [BST-BGD-0004](tasks-234-273.md#bst-bgd-0004) | [RUN-150](execution.md#run-150) | Automatic/background refresh trigger | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 337 | [BST-BGD-0005](tasks-234-273.md#bst-bgd-0005) | [RUN-150](execution.md#run-150) | Cellular refresh choreography | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
-| 338 | [BST-BGD-0009](tasks-234-273.md#bst-bgd-0009) | [RUN-150](execution.md#run-150) | Widget refresh routing | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
+| 338 | [BST-BGD-0009](tasks-234-273.md#bst-bgd-0009) | [RUN-150](execution.md#run-150) | Widget refresh routing | M14 | IMPLEMENTED | BLOCKED | false | 0 | PASS | N/A | WAITING | N/A |
 | 339 | [BST-BGD-0010](tasks-234-273.md#bst-bgd-0010) | [RUN-150](execution.md#run-150) | Siri/Shortcuts refresh | M14 | READY | BLOCKED | false | 0 | NOT_RUN | N/A | WAITING | N/A |
 | 340 | [BST-VAL-0018](tasks-314-351.md#bst-val-0018) | [RUN-151](execution.md#run-151) | Install journal and unknown-effect recovery regressions | M11 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
 | 341 | [BST-VAL-0019](tasks-314-351.md#bst-val-0019) | [RUN-151](execution.md#run-151) | Profile-only and full-resign separation regressions | M11 | READY | NOT_RUN | false | 0 | NOT_RUN | PENDING_CODE | N/A | N/A |
@@ -416,7 +416,7 @@ See [execution rules](planning-and-rules.md#production-readiness-and-evidence).
 | 358* | [BST-APP-0034](tasks-001-038.md#bst-app-0034) | [RUN-162](execution.md#run-162) | Compose the app-operation command and committed projection paths | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 359 | [BST-APP-0041](tasks-001-038.md#bst-app-0041) | [RUN-163](execution.md#run-163) | Compose the direct and explicit server developer-tool routes | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
 | 360 | [BST-APP-0042](tasks-001-038.md#bst-app-0042) | [RUN-163](execution.md#run-163) | Compose OS background opportunities and assertion lifecycle | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
-| 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 3 | NOT_RUN | N/A | N/A | N/A |
+| 361 | [BST-APP-0053](tasks-001-038.md#bst-app-0053) | [RUN-163](execution.md#run-163) | Compose authorized shortcut and App Intent command ingress | M01 | DRAFT | NOT_RUN | false | 2 | NOT_RUN | N/A | N/A | N/A |
 | 362 | [BST-APP-0043](tasks-001-038.md#bst-app-0043) | [RUN-163](execution.md#run-163) | Compose the ordered notification consumer and routing boundary | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 363 | [BST-APP-0054](tasks-001-038.md#bst-app-0054) | [RUN-163](execution.md#run-163) | Compose committed widget projection and safe app navigation | M01 | READY | NOT_RUN | false | 0 | NOT_RUN | N/A | N/A | N/A |
 | 364 | [BST-APP-0044](tasks-001-038.md#bst-app-0044) | [RUN-163](execution.md#run-163) | Compose redacted diagnostics and support observation | M01 | DRAFT | NOT_RUN | false | 1 | NOT_RUN | N/A | N/A | N/A |
