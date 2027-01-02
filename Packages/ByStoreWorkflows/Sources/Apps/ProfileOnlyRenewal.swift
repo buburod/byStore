@@ -95,6 +95,7 @@ public actor ProfileOnlyRenewal {
     private let clock: any MonotonicClock
     private let date: @Sendable () -> Date
     private var consumed = false
+    private var pendingInstallation = false
 
     public init(prepare: @escaping Prepare, current: @escaping Current, perform: @escaping Perform,
                 drain: @escaping @Sendable (Delivery) async throws -> Void, persist: @escaping Persist,
@@ -110,25 +111,54 @@ public actor ProfileOnlyRenewal {
     }
 
     public func execute(_ request: Request) async throws -> Result {
+        let deferred = try await deferInstallation(request)
+        return try await deferred.resume({})
+    }
+
+    /// M14 may group already prepared profiles. Only this owner releases or
+    /// installs the transferred leases, including when a group is interrupted.
+    struct Deferred: Sendable {
+        let ready: Bool
+        let resume: @Sendable (@Sendable () async throws -> Void) async throws -> Result
+    }
+
+    func deferInstallation(_ request: Request) async throws -> Deferred {
         guard !consumed else { throw renewalFailure(.unavailable, request.plan) }
         consumed = true
+        var prepared: Prepared?
+        var failure: Failure?
+        do {
+            try await check(request)
+            let batch = try await prepare(request)
+            prepared = batch
+            try await check(request)
+            try validate(batch, request)
+        } catch { failure = normalized(error, request, uncertain: false) }
+        pendingInstallation = true
+        return Deferred(ready: failure == nil) { [self, prepared, failure] admission in
+            try await install(request, prepared: prepared, failure: failure, admission: admission)
+        }
+    }
+
+    private func install(_ request: Request, prepared: Prepared?, failure: Failure?,
+                         admission: @Sendable () async throws -> Void) async throws -> Result {
+        guard pendingInstallation else { throw renewalFailure(.duplicateIdentity, request.plan) }
+        pendingInstallation = false
         var state = request.journal
         var confirmed: [Confirmation] = []
         var pending: Delivery?
         var reply: DeviceObservation?
         var cleanup: Failure?
-        var resources: [Delivery] = []
+        let resources = prepared?.deliveries ?? []
         var drained = Set<UUID>()
         var cleanupPending: [Delivery] = []
         var publication: CommittedOperationEvent?
         var installed: AppInstalledStateSnapshot?
         do {
+            if let failure { throw failure }
             try await check(request)
-            let prepared = try await prepare(request)
-            resources = prepared.deliveries
-            try await check(request)
-            try validate(prepared, request)
-            let ordered = prepared.deliveries.sorted { $0.binding.target.path.rawValue < $1.binding.target.path.rawValue }
+            try await admission()
+            let ordered = resources.sorted { $0.binding.target.path.rawValue < $1.binding.target.path.rawValue }
             for delivery in ordered {
                 state = try await apply(.effectIntended(assignmentIntent(delivery, request), at: clock.now()), state)
             }
@@ -141,6 +171,7 @@ public actor ProfileOnlyRenewal {
                     throw renewalFailure(.integrityFailure, request.plan, uncertain: true)
                 }
                 try await check(request)
+                try await admission()
                 pending = delivery
                 let started = date()
                 // The device service observes profiles. M11 separately attributes the

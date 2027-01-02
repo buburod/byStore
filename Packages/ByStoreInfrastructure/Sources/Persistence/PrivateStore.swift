@@ -145,7 +145,9 @@ public actor PrivateStore {
     static let portalMutationWriterSchemaVersion: UInt32 = 27
     // V28 admits the M06 acquisition lifecycle and fences its protected resources and M05 handoff.
     static let certificateAcquisitionWriterSchemaVersion: UInt32 = 28
-    static let configurationWriterSchemaVersion: UInt32 = certificateAcquisitionWriterSchemaVersion
+    /// V29 reserves P18 kind 109 for M14. The Core Data model and prior codecs are unchanged.
+    static let cellularWriterSchemaVersion: UInt32 = 29
+    static let configurationWriterSchemaVersion: UInt32 = cellularWriterSchemaVersion
 
     static func supportsRecoveryProtocol(_ version: UInt32) -> Bool {
         version == recoveryWriterSchemaVersion || version == generationAdmissionWriterSchemaVersion
@@ -162,6 +164,7 @@ public actor PrivateStore {
             || version == accountTransferWriterSchemaVersion || version == diagnosticsWriterSchemaVersion
             || version == diagnosticsLogWriterSchemaVersion || version == diagnosticsHistoryWriterSchemaVersion
             || version == portalMutationWriterSchemaVersion || version == certificateAcquisitionWriterSchemaVersion
+            || version == cellularWriterSchemaVersion
     }
 
     /// Configuration and generation-admission remain available to every supported writer
@@ -4157,6 +4160,16 @@ public actor PrivateStore {
                 }
                 let envelope = try JournalStorageCodec.decode(JournalStorageEnvelope.self, from: payload)
                 try envelope.validate(kind: kind)
+                if kind == .cellularRestoration {
+                    guard schema.version >= Self.cellularWriterSchemaVersion, recordRevision <= storeRevision else {
+                        throw StoreMigrationError.invalidSnapshot
+                    }
+                    let row = try JournalStorageCodec.decode(CellularJournalRow.self, from: envelope.payload)
+                    try row.validate(key: key, scope: scope, generations: generations, operation: operation,
+                                     revision: recordRevision)
+                    if case .pending = row.content { _ = try row.record(schema: schema) }
+                    continue
+                }
                 try validateJournalPayloadForWriterUpgrade(
                     envelope.payload, kind: kind, key: key, scope: scope, generations: generations, operation: operation
                 )
@@ -4479,6 +4492,9 @@ public actor PrivateStore {
             }
             _ = try row.parentPlanVersion.reconstruct()
             _ = try row.childPlanVersion.reconstruct()
+        case .cellularRestoration:
+            // Requires the row revision and schema checked by the writer upgrade above.
+            throw StoreMigrationError.invalidSnapshot
         case .consumerAcknowledgement:
             let row = try JournalStorageCodec.decode(JournalStoredConsumerAcknowledgement.self, from: bytes)
             guard let owner = OperationOwner(rawValue: row.owner),
@@ -23648,5 +23664,153 @@ extension PrivateStore {
         let subject = try AccountTeamScope(scope: claim.scope, generations: claim.generations)
         let (command, effect) = try record.issuance(subject: subject, deadline: deadline)
         try claim.validateAcquisition(command, effect: effect, usage: binding.usage)
+    }
+}
+
+// MARK: - M14 installation-wide restoration on the existing P18 writer
+
+extension PrivateStore {
+    func cellularTransaction(_ change: CellularRestorationChange?, schema: StoreSchema,
+                             deadline: MonotonicDeadline?) async throws -> CellularRestorationRecord? {
+        let gate = PrivateStoreProcessGate.shared
+        await gate.acquire()
+        do {
+            guard case .ready = readiness, openedSchema == schema, schema.version >= Self.cellularWriterSchemaVersion,
+                  let context = writerContext else { throw PrivateStoreFailure.make(.unavailable) }
+            let installation = installationID
+            let clock = self.clock
+            let fault = armedFault
+            if change != nil {
+                try applyFileProtectionIfPresent(phase: .beforeCommit)
+                switch fault {
+                case .diskFullBeforeSave, .saveFailedBeforeCommit, .unknownBeforeSave, .unknownAfterSave, .failAfterFirstMutation:
+                    armedFault = .none
+                default: break
+                }
+            }
+            let cancellation = ConfigurationGenerationCancellation()
+            let result = try await withTaskCancellationHandler {
+                try await context.perform { () throws -> CellularRestorationRecord? in
+                    var saving = false
+                    do {
+                        context.refreshAllObjects()
+                        let revision = try Self.storeMetadataRevision(schema: schema, installationID: installation, in: context)
+                        let key = CellularJournalRow.key(installation)
+                        let active = try Self.readCellularRow(key, installation, revision, in: context)?.record(schema: schema)
+                        guard let change else { return active }
+                        let (next, overflow) = revision.addingReportingOverflow(1)
+                        guard !overflow else { throw PrivateStoreFailure.make(.invariantViolation) }
+                        try Self.stageCellular(change, active: active, installation: installation,
+                                               next: next, in: context)
+                        try Self.incrementStoreRevision(schema: schema, installationID: installation, in: context)
+                        guard !cancellation.isCancelled else { throw PrivateStoreFailure.make(.cancelled) }
+                        guard let deadline, !deadline.isExpired(at: clock.now()) else {
+                            throw PrivateStoreFailure.make(.deadlineExceeded)
+                        }
+                        switch fault {
+                        case .diskFullBeforeSave, .saveFailedBeforeCommit, .failAfterFirstMutation:
+                            throw PrivateStoreFailure.make(.persistenceFailure)
+                        case .unknownBeforeSave: throw PrivateStoreFailure.make(.unknownOutcome, certainty: .unknown)
+                        default: break
+                        }
+                        saving = true
+                        try context.save()
+                        return nil
+                    } catch {
+                        context.rollback()
+                        context.refreshAllObjects()
+                        if saving { throw PrivateStoreFailure.make(.unknownOutcome, certainty: .unknown) }
+                        throw error as? Failure ?? PrivateStoreFailure.make(.persistenceFailure)
+                    }
+                }
+            } onCancel: { cancellation.cancel() }
+            if change != nil {
+                do { try applyFileProtectionIfPresent(phase: .afterCommit) }
+                catch {
+                    readiness = .unavailable(PrivateStoreFailure.make(.persistenceFailure))
+                    throw PrivateStoreFailure.make(.unknownOutcome, certainty: .unknown)
+                }
+                if fault == .unknownAfterSave { throw PrivateStoreFailure.make(.unknownOutcome, certainty: .unknown) }
+            }
+            await gate.release()
+            return result
+        } catch {
+            await gate.release()
+            throw error as? Failure ?? PrivateStoreFailure.make(.persistenceFailure)
+        }
+    }
+
+    private static func readCellularRow(_ key: String, _ installation: InstallationID, _ revision: UInt64,
+                                        in context: NSManagedObjectContext) throws -> CellularJournalRow? {
+        let query = NSFetchRequest<NSManagedObject>(entityName: "OwnerRecord")
+        query.fetchLimit = 2
+        query.predicate = NSPredicate(format: "keyFingerprint == %@", key)
+        let rows = try context.fetch(query)
+        guard let row = rows.first else { return nil }
+        let stored = try validateJournalStorageRow(row, key: key, kind: .cellularRestoration, as: CellularJournalRow.self)
+        guard rows.count == 1, stored.scope.installationID == installation, stored.revision <= revision,
+              let value = parseRevision(row.value(forKey: "recordRevision")),
+              let scope = row.value(forKey: "scopeData") as? Data,
+              let generations = row.value(forKey: "generationsData") as? Data,
+              let operation = row.value(forKey: "operationData") as? Data else {
+            throw PrivateStoreFailure.make(.integrityFailure)
+        }
+        try stored.validate(key: key, scope: PrivatePersistenceKey.decode(Scope.self, from: scope),
+            generations: PrivatePersistenceKey.decode(ContextGenerations.self, from: generations),
+            operation: PrivatePersistenceKey.decode(OperationIdentity.self, from: operation), revision: value)
+        return stored
+    }
+
+    private static func stageCellular(_ change: CellularRestorationChange, active: CellularRestorationRecord?,
+                                      installation: InstallationID, next: UInt64, in context: NSManagedObjectContext) throws {
+        let plan: CellularRestorationPlan
+        let phase: CellularRestorationRecord.Phase
+        var resolution: CellularRestorationChange.Resolution?
+        switch change {
+        case .reserve(let candidate):
+            guard active == nil, candidate.originalState == .enabled, candidate.work.scope.installationID == installation else {
+                throw PrivateStoreFailure.make(.conflictingIdentity)
+            }
+            plan = candidate
+            phase = .reserved
+        case .advance(let expected, let target):
+            guard expected == active, expected.phase.allows(target) else { throw PrivateStoreFailure.make(.staleGeneration) }
+            plan = expected.plan
+            phase = target
+        case .finish(let expected, let reason):
+            guard expected == active,
+                  reason == .observedOriginal || expected.phase == .reserved || expected.phase == .offRequested else {
+                throw PrivateStoreFailure.make(.staleGeneration)
+            }
+            plan = expected.plan
+            phase = expected.phase
+            resolution = reason
+        }
+        let work = plan.work
+        let finished = CellularJournalRow.key(installation, completed: work.operationID)
+        guard try readCellularRow(finished, installation, next - 1, in: context) == nil else {
+            throw PrivateStoreFailure.make(.duplicateIdentity)
+        }
+        // Admission and the off fence require a live, untouched M11 operation.
+        // Cleanup remains possible after M11 has committed or entered recovery.
+        if resolution == nil && (phase == .reserved || phase == .offRequested) {
+            guard let operation = try loadOperation(work.operationID, installationID: installation, context: context) else {
+                throw PrivateStoreFailure.make(.unavailable)
+            }
+            let state = try JournalStorageCodec.snapshot(from: operation.snapshot)
+            try validateStoredOperation(operation, snapshot: state, owner: .appManagement,
+                                        scope: work.scope, generations: work.generations)
+            guard state.plan.kind == .profileRefresh, state.attemptID == work.attemptID, state.plan.requestID == work.requestID,
+                  state.plan.parentOperationID == work.identity.parentOperationID, state.revision == plan.operationRevision,
+                  state.plan.context.configurationRevision == plan.configurationRevision,
+                  state.state == .running, state.effects.isEmpty, !state.cancellationRequested else {
+                throw PrivateStoreFailure.make(.staleGeneration)
+            }
+        }
+        let key = CellularJournalRow.key(installation)
+        if resolution != nil { try deleteJournalRecord(key: key, kind: .cellularRestoration, context: context) }
+        let row = CellularJournalRow(plan: plan, revision: next, phase: phase, resolution: resolution)
+        try writeJournalRecord(row, key: resolution == nil ? key : finished, kind: .cellularRestoration,
+            scope: work.scope, generations: work.generations, operation: work.identity, revision: next, context: context)
     }
 }

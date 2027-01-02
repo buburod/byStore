@@ -2677,3 +2677,49 @@ public extension PersistenceSecurityPort {
         throw PersistenceContractFailure.make(.unavailable)
     }
 }
+
+/// One private installation-wide P18 reservation. Only M14 selects a transition.
+/// Requested phases are durable before the corresponding OS call and never replayed.
+public struct CellularRestorationRecord: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum Phase: String, Codable, Sendable {
+        case reserved, offRequested, offAcknowledged, offObserved, onRequested, onAcknowledged
+
+        public func allows(_ next: Phase) -> Bool {
+            switch (self, next) {
+            case (.reserved, .offRequested), (.offRequested, .offAcknowledged),
+                 (.offRequested, .offObserved), (.offAcknowledged, .offObserved),
+                 (.offObserved, .onRequested), (.onRequested, .onAcknowledged): true
+            default: false
+            }
+        }
+    }
+
+    public let plan: CellularRestorationPlan
+    public let phase: Phase
+    public let storeRevision: StoreRevision
+
+    public init(plan: CellularRestorationPlan, phase: Phase, storeRevision: StoreRevision) throws {
+        guard plan.originalState == .enabled, storeRevision.value > 0,
+              storeRevision.scope == plan.work.scope, storeRevision.generations == plan.work.generations else {
+            throw PersistenceContractFailure.invalid(scope: plan.work.scope)
+        }
+        self.plan = plan
+        self.phase = phase
+        self.storeRevision = storeRevision
+    }
+    public var description: String { "CellularRestorationRecord(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum CellularRestorationChange: Sendable {
+    case reserve(CellularRestorationPlan)
+    case advance(CellularRestorationRecord, CellularRestorationRecord.Phase)
+    case finish(CellularRestorationRecord, Resolution)
+
+    public enum Resolution: String, Codable, Sendable { case notSubmitted, observedOriginal }
+}
+
+public protocol CellularRestorationStore: Sendable {
+    func pendingCellularRestoration() async throws -> CellularRestorationRecord?
+    func commitCellularRestoration(_ change: CellularRestorationChange, deadline: MonotonicDeadline) async throws
+}

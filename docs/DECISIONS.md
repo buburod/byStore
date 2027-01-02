@@ -741,6 +741,8 @@ cancellation. Source lacks durable universal recovery/readback.
 
 **Consequences:** Dedup RequestID+plan; explicit conflict keys/parent lock token; reconcile unknown effects before
 replay, no silent mutation rollback. Terminal retry creates linked new operation; self-update reconciles next launch.
+The ADR-020 cellular companion belongs to the same P18 journal. M17 serializes M14 transitions without
+taking over app operations or treating shortcut handoff as an M11 application effect.
 
 **Database recreation allocation (BST-DIA-0008):** M17 retains the exclusive private writer and recovery authority.
 An approved recreation binds the exact committed installation revision and SET-069 request to a verified recovery
@@ -776,6 +778,15 @@ adapters.
 **Decision:** M14 owns budgets/triggers/exactly-once OS callbacks; submits common M11 profile refresh, supports
 foreground continuation and optional qualified audio/location/cellular modes with explicit restoration.
 
+**Accepted amendment for BST-BGD-0005.** The volatile SideStore flag can disappear between a Shortcuts
+handoff and its callback, and batch failure can skip cleanup. Keep budgets, callbacks and native handles in
+P13. Store only M14's typed original-state intent, frozen preferences, exact scope and operation binding,
+route generation, revision and progress in M17/P18. Reserve before off, fence each launch before handoff,
+and separate acknowledgement from independent observation. Cancellation and thrown installs drain M11 work
+and attempt bounded cleanup. On restart reacquire authority and reobserve. Never repeat an uncertain handoff.
+Restore only an attributable change with current permission. Retain uncertainty for user intervention and
+preserve every committed app outcome. M01 supplies supported iOS integration. M02 remains the settings writer.
+
 **Rationale / evidence boundary:** Source older extended task is audio playback; PipelineRunner UIKit assertion and
 newer services are distinct. No found BGTaskScheduler call, no indefinite budget promise.
 
@@ -788,7 +799,7 @@ The accepted mission constraints additionally derive from the user instruction r
 
 **Validation / resolution gate:** Q14; T08/T13/T14, G11/G12.
 
-**Related modules:** M11,M14,M15,M16. **Related roadmap requirements:** Contract/ENT/SET/WF coverage and scoped
+**Related modules:** M01,M02,M11,M14,M15,M16,M17. **Related roadmap requirements:** Contract/ENT/SET/WF coverage and scoped
 implementation-vs-qualification dependencies; no tasks assigned in this phase.
 
 <a id="adr-021"></a>

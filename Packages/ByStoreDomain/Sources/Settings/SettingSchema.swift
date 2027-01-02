@@ -274,10 +274,8 @@ public enum SettingValueConstraint: String, CaseIterable, Codable, Hashable, Sen
         }
     }
 
-    /// The upstream implementation converts seconds to UInt64 nanoseconds before sleeping.
-    /// Keep the accepted input below that exact representational limit, with integer division
-    /// leaving room for Double rounding at the conversion boundary.
-    static let maximumCellularShortcutDelaySeconds = Double(UInt64.max / 1_000_000_000)
+    /// SET-101/102. The configured wait must also fit the live execution budget.
+    static let maximumCellularShortcutDelaySeconds = 30.0
 
     private static func validatedAnisetteOverride(
         _ value: SettingValue,

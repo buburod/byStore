@@ -2666,10 +2666,11 @@ private final class P18ExecutionAttemptProbe: @unchecked Sendable {
 #if os(macOS)
 private func p18AwaitStableFixture(under root: URL) async throws {
     // macOS may update directory change times several seconds after backup exclusion
-    // reads back as applied. Require quiet metadata before capturing the exact comparison.
+    // reads back as applied. Delays over ten seconds outlasted the previous eight-second
+    // quiet period. Settle only during setup. Every post-operation comparison stays exact.
     let clock = ContinuousClock()
-    let deadline = clock.now + .seconds(24)
-    let quietPeriod: Duration = .seconds(8)
+    let deadline = clock.now + .seconds(40)
+    let quietPeriod: Duration = .seconds(15)
     var previous = try p18FilesystemSnapshot(under: root)
     var stableSince = clock.now
     while clock.now < deadline {

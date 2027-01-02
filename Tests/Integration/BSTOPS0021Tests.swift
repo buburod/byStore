@@ -206,16 +206,18 @@ final class BSTOPS0021Tests: XCTestCase {
     }
 }
 
-private func withRenewal(mode: RenewalFixture.Mode = .success,
+func withRenewal(mode: RenewalFixture.Mode = .success, isolation: isolated (any Actor)? = #isolation,
                          _ body: (RenewalFixture) async throws -> Void) async throws {
     let f = try await RenewalFixture(mode: mode)
     do { try await body(f); try await f.store.close(); f.material.cleanup() }
     catch { try? await f.store.close(); f.material.cleanup(); throw error }
 }
 
-private final class RenewalFixture: @unchecked Sendable {
+final class RenewalFixture: @unchecked Sendable {
     enum Mode: Sendable { case success, lostSecond, ackOnly, staleAfter, rollback, lostCommit, drain, cancelReply }
-    let material: RenewalMaterialFixture
+    fileprivate let material: RenewalMaterialFixture
+    var storage: ArtifactRepositoryFixture { material.base }
+    var schema: StoreSchema { material.schema }
     let store: PrivateStore
     let repository: AppManagementRepository
     let before: InstalledApplicationRecord
@@ -227,11 +229,12 @@ private final class RenewalFixture: @unchecked Sendable {
     var events: [String] { lock.withLock { log } }
     func note(_ value: String) { lock.withLock { log.append(value) } }
 
-    init(mode: Mode) async throws {
+    init(mode: Mode, alongside first: RenewalFixture? = nil) async throws {
         self.mode = mode
-        let f = try RenewalMaterialFixture()
+        let f = try RenewalMaterialFixture(sibling: first?.material)
         material = f
-        let store = try await f.open()
+        let store: PrivateStore
+        if let first { store = first.store } else { store = try await f.open() }
         self.store = store
         let inputs = try await f.request(store, kind: .profileRefresh, sources: .new)
         let commands = try await f.commands(inputs)
@@ -376,7 +379,7 @@ private final class RenewalFixture: @unchecked Sendable {
         return next
     }
 
-    static func start(_ plan: OperationPlan, _ op: OperationIdentity, f: RenewalMaterialFixture,
+    fileprivate static func start(_ plan: OperationPlan, _ op: OperationIdentity, f: RenewalMaterialFixture,
                       repo: AppManagementRepository) async throws -> OperationSnapshot {
         let initial = try OperationSnapshot(plan: plan, attemptID: op.attemptID)
         _ = try await repo.persist(.admit(plan: plan, initialSnapshot: initial),
@@ -389,7 +392,7 @@ private final class RenewalFixture: @unchecked Sendable {
             state: queued, repo: repo)
     }
 
-    static func seed(_ prior: InstalledApplicationRecord, f: RenewalMaterialFixture, repo: AppManagementRepository) async throws {
+    fileprivate static func seed(_ prior: InstalledApplicationRecord, f: RenewalMaterialFixture, repo: AppManagementRepository) async throws {
         let op = f.base.newOperation()
         let context = try FrozenContext(operationID: op.operationID, scope: f.scope.scope, configurationRevision: .init(rawValue: 0),
             generations: f.scope.generations, deadline: .init(instant: RenewalMaterialFixture.wall.addingTimeInterval(60)), interactionPolicy: .foreground)
@@ -453,12 +456,12 @@ private struct RenewalMaterialFixture: Sendable {
     var clock: ArtifactRepositoryClock { base.clock }
     var deadline: MonotonicDeadline { base.deadline }
 
-    init(extensionEntitlement: Bool = false) throws {
-        let base = try ArtifactRepositoryFixture(teamScoped: true)
+    init(extensionEntitlement: Bool = false, sibling: RenewalMaterialFixture? = nil) throws {
+        let base = try sibling?.base ?? ArtifactRepositoryFixture(teamScoped: true)
         self.base = base
         let teamScope = try XCTUnwrap(base.team)
         let team = AccountTeamKey(accountID: teamScope.accountID, appleTeamID: try XCTUnwrap(teamScope.teamID))
-        let baseID = "org.example.private.main"
+        let baseID = sibling == nil ? "org.example.private.main" : "org.example.private.sibling"
         let mainPath = try BundleRelativePath(rawValue: "Payload/Private.app")
         let empty = try ProvisioningEntitlements(entries: [])
         let main = try BundleTarget(path: mainPath, kind: .application, originalBundleID: .init(baseID),
@@ -473,7 +476,7 @@ private struct RenewalMaterialFixture: Sendable {
         }
         let targets = [main] + extensions
         self.targets = targets
-        let installed = InstalledApplicationKey(deviceID: .init(UUID()), effectiveBundleID: main.effectiveBundleID)
+        let installed = InstalledApplicationKey(deviceID: sibling?.installed.deviceID ?? .init(UUID()), effectiveBundleID: main.effectiveBundleID)
         self.installed = installed
         let scope = try AccountTeamScope(scope: .init(installationID: base.installation, accountID: team.accountID,
             teamID: team.appleTeamID, deviceID: installed.deviceID, appID: .installed(installed)),
@@ -554,7 +557,8 @@ private struct RenewalMaterialFixture: Sendable {
         for index in 0...targets.count * 2 {
             // The test reader supplies synthetic verified metadata. It exercises
             // digest/file binding and does not claim cryptographic CMS qualification.
-            let bytes = Data("private-CMS-fixture-\(index)".utf8)
+            let prefix = sibling == nil ? "private-CMS-fixture" : "private-CMS-sibling"
+            let bytes = Data("\(prefix)-\(index)".utf8)
             let id = try ProfileID(digest: .init(bytes: Data(SHA256.hash(data: bytes))))
             let artifact = try ArtifactRef(id: .init(digest: .init(digest: id.digest), kind: .init("profile")),
                 byteCount: UInt64(bytes.count), storageReferenceID: UUID())

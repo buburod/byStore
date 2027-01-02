@@ -256,6 +256,7 @@ enum JournalRecordKind: Int16, Codable, Sendable {
     case recoveryProposal = 106
     case parentLockCapability = 107
     case consumerAcknowledgement = 108
+    case cellularRestoration = 109
 }
 
 struct JournalStorageEnvelope: Codable, Sendable {
@@ -1814,4 +1815,90 @@ private struct JournalStoredEventIdentity: Codable, Sendable {
 private struct JournalOperationDeadlineMetadata: Codable, Sendable {
     let wallDeadline: Date
     let originalRemainingNanoseconds: UInt64
+}
+
+extension OperationJournalStore: CellularRestorationStore {
+    public func pendingCellularRestoration() async throws -> CellularRestorationRecord? {
+        try await store.cellularTransaction(nil, schema: schema, deadline: nil)
+    }
+
+    public func commitCellularRestoration(_ change: CellularRestorationChange, deadline: MonotonicDeadline) async throws {
+        _ = try await store.cellularTransaction(change, schema: schema, deadline: deadline)
+    }
+}
+
+/// P18 V1. Only an unresolved intent retains the two private shortcut names.
+/// Completion replaces it with a replay fence for the original M11 operation.
+struct CellularJournalRow: Codable, Sendable {
+    enum Content: Codable, Sendable {
+        case pending(original: String, operationRevision: EventSequence, route: ScopeGeneration,
+                     configuration: ConfigurationRevision, off: String, on: String, offDelay: Double?,
+                     onDelay: Double?, phase: CellularRestorationRecord.Phase)
+        case finished(CellularRestorationChange.Resolution)
+    }
+
+    let version: UInt8
+    let operation: OperationIdentity
+    let scope: Scope
+    let generations: ContextGenerations
+    let revision: UInt64
+    let content: Content
+
+    init(plan: CellularRestorationPlan, revision: UInt64, phase: CellularRestorationRecord.Phase,
+         resolution: CellularRestorationChange.Resolution?) {
+        version = 1
+        operation = plan.work.identity
+        scope = plan.work.scope
+        generations = plan.work.generations
+        self.revision = revision
+        content = resolution.map(Content.finished) ?? .pending(original: plan.originalState.rawValue,
+            operationRevision: plan.operationRevision, route: plan.routeGeneration, configuration: plan.configurationRevision,
+            off: plan.off.value, on: plan.on.value, offDelay: plan.offDelay, onDelay: plan.onDelay, phase: phase)
+    }
+
+    static func key(_ installation: InstallationID, completed operation: OperationID? = nil) -> String {
+        JournalStorageCodec.fingerprint("cellular-v1-\(installation.rawValue.uuidString)",
+                                        operation?.rawValue.uuidString ?? "pending")
+    }
+
+    func validate(key: String, scope: Scope, generations: ContextGenerations, operation: OperationIdentity,
+                  revision: UInt64) throws {
+        let expected: String
+        switch content {
+        case .pending: expected = Self.key(scope.installationID)
+        case .finished: expected = Self.key(scope.installationID, completed: operation.operationID)
+        }
+        guard version == 1, revision > 0, self.revision == revision, expected == key,
+              self.scope == scope, self.generations == generations, self.operation == operation,
+              operation.requestID != nil, scope.deviceID != nil, generations.device != nil else {
+            throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+    }
+
+    func record(schema: StoreSchema) throws -> CellularRestorationRecord {
+        guard case let .pending(original, sequence, route, configuration, off, on, offDelay, onDelay, phase) = content,
+              original == CellularConnectivityState.enabled.rawValue else {
+            throw JournalInfrastructureFailure.make(.integrityFailure)
+        }
+        // Re-run the same M02 descriptors on reopening. Do not bind a new preference
+        // or revive a monotonic deadline from the previous process.
+        let global = try SettingScope(identity: Scope(installationID: scope.installationID))
+        func setting(_ id: String, _ value: SettingValue) throws -> ConfigurationSetting {
+            .init(identity: .init(id: try SettingID(id), scope: global), value: value, businessOwner: .background)
+        }
+        var values = try [
+            setting(M14Settings.turnOffDataShortcutNameSettingID, .init(string: off)),
+            setting(M14Settings.turnOnDataShortcutNameSettingID, .init(string: on)),
+            setting(M14Settings.cellularRefreshEnabledSettingID, .init(boolean: true))
+        ]
+        if let offDelay { values.append(try setting(M14Settings.turnOffDataBaseDelaySettingID, .init(decimal: offDelay))) }
+        if let onDelay { values.append(try setting(M14Settings.turnOnDataBaseDelaySettingID, .init(decimal: onDelay))) }
+        let snapshot = try ConfigSnapshot(id: .init(scope: global.identity, schemaVersion: SettingSchema.v1Version,
+            revision: configuration), scope: global, settings: values)
+        let plan = try CellularRestorationPlan(work: .init(identity: operation, kind: .profileRefresh, scope: scope,
+            generations: generations), originalState: .enabled, operationRevision: sequence, routeGeneration: route,
+            configuration: M14BackgroundConfiguration(snapshot: snapshot, expectedScope: global))
+        return try .init(plan: plan, phase: phase, storeRevision: .init(schemaID: schema.id,
+            schemaVersion: schema.version, scope: scope, generations: generations, value: revision))
+    }
 }

@@ -987,3 +987,57 @@ public protocol BackgroundPort: Sendable {
     func expire(_ lease: BudgetLeaseID) async
     func foreground() async throws -> [OperationID]
 }
+
+/// The durable part of a cellular cleanup intent. A new execution opportunity must
+/// supply its own deadline. M02 settings are frozen before the first handoff.
+public struct CellularRestorationPlan: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let work: BackgroundWorkReference
+    public let originalState: CellularConnectivityState
+    public let operationRevision: EventSequence
+    public let routeGeneration: ScopeGeneration
+    public let configurationRevision: ConfigurationRevision
+    public let off: M14ShortcutName
+    public let on: M14ShortcutName
+    public let offDelay: Double?
+    public let onDelay: Double?
+
+    public init(work: BackgroundWorkReference, originalState: CellularConnectivityState,
+                operationRevision: EventSequence, routeGeneration: ScopeGeneration,
+                configuration: M14BackgroundConfiguration) throws {
+        guard configuration.scope.identity.installationID == work.scope.installationID,
+              configuration.isCellularRefreshEnabled,
+              configuration.turnOffDataShortcutName != configuration.turnOnDataShortcutName else {
+            throw BackgroundContractFailure.invalid(work.scope, identity: work.identity)
+        }
+        self.work = work
+        self.originalState = originalState
+        self.operationRevision = operationRevision
+        self.routeGeneration = routeGeneration
+        configurationRevision = configuration.revision
+        off = configuration.turnOffDataShortcutName
+        on = configuration.turnOnDataShortcutName
+        offDelay = configuration.turnOffDataBaseDelayOverride
+        onDelay = configuration.turnOnDataBaseDelayOverride
+    }
+
+    public func intent(deadline: MonotonicDeadline) throws -> CellularRestorationIntent {
+        try .init(requestID: work.requestID, operation: work.identity, scope: work.scope,
+                  generations: work.generations, originalState: originalState, deadline: deadline)
+    }
+
+    public var description: String { "CellularRestorationPlan(<redacted>)" }
+    public var debugDescription: String { description }
+}
+
+public enum CellularShortcutLaunch: Sendable, Equatable {
+    /// The OS was never called.
+    case notSubmitted
+    /// The OS returned its open result. Neither result proves the network state.
+    case acknowledged, declined
+    case unknown
+}
+
+public protocol CellularShortcutClient: Sendable {
+    @MainActor func launch(_ name: M14ShortcutName, deadline: MonotonicDeadline,
+                           authorized: @escaping @MainActor @Sendable () -> Bool) async -> CellularShortcutLaunch
+}
