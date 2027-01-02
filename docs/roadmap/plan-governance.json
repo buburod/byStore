@@ -737129,6 +737129,213 @@
           "generation": 1
         }
       ]
+    },
+    "bst-bgd-0006-t08-p344-3e9d3ededeaa": {
+      "kind": "execution",
+      "owner": "BST-BGD-0006",
+      "result": "PASS",
+      "revision": "9c1548af3fd66f0db66f250a62b5239409218ff79c2103c3642025e49b5ef956",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3 (24C60)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0006",
+      "evidence_id": "BST-BGD-0006-T08-P344-3E9D3EDEDEAA",
+      "method": "Exercise the actual shared M14 policy and current P13 budget with deterministic authorization, location-delivery and service-switch witnesses. Compare the audio and location source membership and current iOS 15 compile and approved Simulator run results.",
+      "observation": "The exact prior audio cases passed on the host, under ThreadSanitizer and on the approved Simulator. Cross-mode tests verify that the same owner drains the old player and never transfers an uncertain cleanup to the next scope. Current Release products contain the shared owner and both isolated adapters.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "968447bb4b7ea282753adbe48834f25c90888ef4e06c8e0bb20111d40320c8ee",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundKeepalive.swift": "d713609046a98f99ca5fdc5544cb653519e29d4a9aac8cacb4765e337e8a9c9f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0006/T08",
+          "scope": "a2732492c40ba47ecb56b54cc00699a784e081f952ce36efedae71cbc47c44b0",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-bgd-0006-t13-p344-3e9d3ededeaa": {
+      "kind": "execution",
+      "owner": "BST-BGD-0006",
+      "result": "PASS",
+      "revision": "9c1548af3fd66f0db66f250a62b5239409218ff79c2103c3642025e49b5ef956",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, iOS and Simulator SDK 27.3 (24C60)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0006",
+      "evidence_id": "BST-BGD-0006-T13-P344-3E9D3EDEDEAA",
+      "method": "Exercise the actual shared M14 policy and current P13 budget with deterministic authorization, location-delivery and service-switch witnesses. Compare the audio and location source membership and current iOS 15 compile and approved Simulator run results.",
+      "observation": "The exact prior audio cases passed on the host, under ThreadSanitizer and on the approved Simulator. Cross-mode tests verify that the same owner drains the old player and never transfers an uncertain cleanup to the next scope. Current Release products contain the shared owner and both isolated adapters.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "968447bb4b7ea282753adbe48834f25c90888ef4e06c8e0bb20111d40320c8ee",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundKeepalive.swift": "d713609046a98f99ca5fdc5544cb653519e29d4a9aac8cacb4765e337e8a9c9f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0006/T13",
+          "scope": "1f554b533430ce6df0ca6d8d00352eda4ee4bf4189ee364301c7fc16827eb34e",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-bgd-0006-t14-p344-3e9d3ededeaa": {
+      "kind": "execution",
+      "owner": "BST-BGD-0006",
+      "result": "PASS",
+      "revision": "9c1548af3fd66f0db66f250a62b5239409218ff79c2103c3642025e49b5ef956",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, iOS Simulator 27.3 (24C64)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0006",
+      "evidence_id": "BST-BGD-0006-T14-P344-3E9D3EDEDEAA",
+      "method": "Exercise the actual shared M14 policy and current P13 budget with deterministic authorization, location-delivery and service-switch witnesses. Compare the audio and location source membership and current iOS 15 compile and approved Simulator run results.",
+      "observation": "The exact prior audio cases passed on the host, under ThreadSanitizer and on the approved Simulator. Cross-mode tests verify that the same owner drains the old player and never transfers an uncertain cleanup to the next scope. Current Release products contain the shared owner and both isolated adapters.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "968447bb4b7ea282753adbe48834f25c90888ef4e06c8e0bb20111d40320c8ee",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundKeepalive.swift": "d713609046a98f99ca5fdc5544cb653519e29d4a9aac8cacb4765e337e8a9c9f"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0006/T14",
+          "scope": "a569724c1ea09e87a9488b7e71945e965fd2b4c879bc88b8999a99efd28aba4b",
+          "generation": 2
+        }
+      ]
+    },
+    "bst-bgd-0007-p344-20270102t144309z-3e9d3ededeaa-t08": {
+      "kind": "execution",
+      "owner": "BST-BGD-0007",
+      "result": "PASS",
+      "revision": "7658ea9e6b733008b8141ccc472bd1913ec2c3e5dfdd08e82869587bf38e9d7c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0007",
+      "evidence_id": "BST-BGD-0007-P344-20270102T144309Z-3E9D3EDEDEAA-T08",
+      "method": "Exercise the actual shared M14 policy and current P13 budget with deterministic authorization, location-delivery and service-switch witnesses. Compare the audio and location source membership and current iOS 15 compile and approved Simulator run results.",
+      "observation": "PASS. Exact foreground action and reread precede permission dispatch. Policy and lease identity, generations and prior scope isolation remain fenced.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/LocationKeepaliveAdapter.swift": "4572f47c6d42a32a22cb835f7a3417cd4c7aba35d8e0a05433ba2d42101ecba3",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "968447bb4b7ea282753adbe48834f25c90888ef4e06c8e0bb20111d40320c8ee",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundKeepalive.swift": "d713609046a98f99ca5fdc5544cb653519e29d4a9aac8cacb4765e337e8a9c9f",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundLocationKeepalive.swift": "fee0fbee9c451ce5a376c903be148d41d5dc115ebe9fd68e173d841a09a51ceb",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/BSTBGD0007Tests.swift": "ec707fd70a47f7b698f49039fd907989e7292a1160002cac185147af8a234f93",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0007/T08",
+          "scope": "2bae19e70bc47a4adab6317d7ee1f35b4dbdf784b850ed93968a25469ebea9ad",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0007-p344-20270102t144309z-3e9d3ededeaa-t13": {
+      "kind": "execution",
+      "owner": "BST-BGD-0007",
+      "result": "PASS",
+      "revision": "7658ea9e6b733008b8141ccc472bd1913ec2c3e5dfdd08e82869587bf38e9d7c",
+      "environment": {
+        "kind": "host",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0007",
+      "evidence_id": "BST-BGD-0007-P344-20270102T144309Z-3E9D3EDEDEAA-T13",
+      "method": "Exercise the actual shared M14 policy and current P13 budget with deterministic authorization, location-delivery and service-switch witnesses. Compare the audio and location source membership and current iOS 15 compile and approved Simulator run results.",
+      "observation": "PASS. No premature running claim; denied and revoked permission, mode handoff, pending-start expiry, cleanup failure and safe stop verified.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/LocationKeepaliveAdapter.swift": "4572f47c6d42a32a22cb835f7a3417cd4c7aba35d8e0a05433ba2d42101ecba3",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "968447bb4b7ea282753adbe48834f25c90888ef4e06c8e0bb20111d40320c8ee",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundKeepalive.swift": "d713609046a98f99ca5fdc5544cb653519e29d4a9aac8cacb4765e337e8a9c9f",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundLocationKeepalive.swift": "fee0fbee9c451ce5a376c903be148d41d5dc115ebe9fd68e173d841a09a51ceb",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/BSTBGD0007Tests.swift": "ec707fd70a47f7b698f49039fd907989e7292a1160002cac185147af8a234f93",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0007/T13",
+          "scope": "eae4e07c56c40c09dd59368df1efa45cbc011b823e56866747a2327d603898c6",
+          "generation": 1
+        }
+      ]
+    },
+    "bst-bgd-0007-p344-20270102t144309z-3e9d3ededeaa-t14": {
+      "kind": "execution",
+      "owner": "BST-BGD-0007",
+      "result": "PASS",
+      "revision": "7658ea9e6b733008b8141ccc472bd1913ec2c3e5dfdd08e82869587bf38e9d7c",
+      "environment": {
+        "kind": "app-hosted",
+        "identity": "arm64 macOS 27.3.1 (26C91), Xcode 27.3 (27C47), Swift 6.4.4, Simulator 27.3 (24C64)",
+        "toolchain_sha256": "d9c84abf852b58e0936150d813d57b72bcba7f4afcfbe968dd3b8fe28d79e983"
+      },
+      "record": "docs/roadmap/tasks-234-273.md#bst-bgd-0007",
+      "evidence_id": "BST-BGD-0007-P344-20270102T144309Z-3E9D3EDEDEAA-T14",
+      "method": "Exercise the actual shared M14 policy and current P13 budget with deterministic authorization, location-delivery and service-switch witnesses. Compare the audio and location source membership and current iOS 15 compile and approved Simulator run results.",
+      "observation": "PASS. Passed 9 focused location, 48 adjacent including 14 audio, 23 audio and location cases under ThreadSanitizer, 22 Domain and 67 approved app-hosted Simulator cases. Both generic iOS 15 Release builds passed.",
+      "sha256": {
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/AudioKeepaliveAdapter.swift": "319087264a44d28a7da1c75760aa785aba2e7b6b2128432bf3d256b28f2d737b",
+        "Packages/ByStoreInfrastructure/Sources/SystemServices/LocationKeepaliveAdapter.swift": "4572f47c6d42a32a22cb835f7a3417cd4c7aba35d8e0a05433ba2d42101ecba3",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundAudioKeepalive.swift": "968447bb4b7ea282753adbe48834f25c90888ef4e06c8e0bb20111d40320c8ee",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundKeepalive.swift": "d713609046a98f99ca5fdc5544cb653519e29d4a9aac8cacb4765e337e8a9c9f",
+        "Packages/ByStoreWorkflows/Sources/Background/BackgroundLocationKeepalive.swift": "fee0fbee9c451ce5a376c903be148d41d5dc115ebe9fd68e173d841a09a51ceb",
+        "Tests/Integration/ArtifactRepositoryFixture.swift": "13c9da565e59d9401dda4cf7edb29b92b55437b82e2fa11003defb185b5ab1e1",
+        "Tests/Integration/BSTBGD0001Tests.swift": "d7cee0017445df01e94fab2523fab5609747f00ae4fe32c6a9f67fda7413ba2e",
+        "Tests/Integration/BSTBGD0002Tests.swift": "ed059f603b1ff333900a05c8c9909bfba0b53e14c93ff2e190322412dc806f77",
+        "Tests/Integration/BSTBGD0004Tests.swift": "5a50c45d5d4a76aabd38c2c337a87e3154fe6730a027345e7a19ad4139ae9995",
+        "Tests/Integration/BSTBGD0006Tests.swift": "543c0251eb7a23b579855d9470c1a58037db2c5a24fe2f276a0f3d31389cb2ec",
+        "Tests/Integration/BSTBGD0007Tests.swift": "ec707fd70a47f7b698f49039fd907989e7292a1160002cac185147af8a234f93",
+        "Tests/Integration/DeterministicOperationFixtures.swift": "8e6e2761cba039e72e8317e8bc540124a459d11d810333e5c871f21fecb0ab01"
+      },
+      "claims": [
+        {
+          "obligation": "BST-BGD-0007/T14",
+          "scope": "0f6eb9ebf9a0575ce2d55ce610815ef34459857fce2623a46d1f9bf2df20eed3",
+          "generation": 1
+        }
+      ]
     }
   },
   "version": 2,
